@@ -649,7 +649,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
 			_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 			sidewalk_boxes += 1
-			_add_sidewalk_expansion_joint(sidewalk_joint_tool, grid_pos, arm_center_along, along_x, sidewalk_width)
+			_add_sidewalk_expansion_joint(sidewalk_joint_tool, grid_pos, sidewalk_center, along_x, sidewalk_width)
 			sidewalk_joint_boxes += 1
 
 	# A dead-end stub receives a transverse curb cap at the unconnected end.
