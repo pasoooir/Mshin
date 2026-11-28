@@ -61,10 +61,13 @@ static var _shared_white_material: StandardMaterial3D
 static var _shared_sidewalk_joint_material: StandardMaterial3D
 
 func _ready() -> void:
-	if not BuildManager.building_placed.is_connected(_on_building_placed):
-		BuildManager.building_placed.connect(_on_building_placed)
-	if not BuildManager.building_removed.is_connected(_on_building_removed):
-		BuildManager.building_removed.connect(_on_building_removed)
+	# Building frontage is renderer-only; keep headless gameplay tests free
+	# from procedural mesh refreshes and their rendering-server dependencies.
+	if DisplayServer.get_name() != "headless":
+		if not BuildManager.building_placed.is_connected(_on_building_placed):
+			BuildManager.building_placed.connect(_on_building_placed)
+		if not BuildManager.building_removed.is_connected(_on_building_removed):
+			BuildManager.building_removed.connect(_on_building_removed)
 	print("[RoadSystem] Ready")
 
 func set_road_mode(active: bool) -> void:
