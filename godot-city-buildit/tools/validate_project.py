@@ -1044,7 +1044,7 @@ for visual_contract in [
     "MEDIAN_SEGMENT_LENGTH * 0.5",
     "func _add_highway_longitudinal_marking_with_access_gap(",
     "func _build_highway_access_markings()",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 12.45",
+    "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
     "func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:",
     "func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:",
