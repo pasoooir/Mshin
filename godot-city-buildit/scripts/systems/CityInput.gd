@@ -636,10 +636,12 @@ func _handle_tap(screen_position: Vector2) -> void:
 			_set_status(road_system.get_road_upgrade_error(cell))
 		return
 	if road_system and road_system.is_road_mode:
-		if road_system.place_road(cell):
-			_set_status("Road placed. Tap an adjacent tile to continue (50 Simoleons).")
+		var path: Array[Vector2i] = [cell]
+		var validation: Dictionary = road_system.validate_road_path(path)
+		if bool(validation.get("valid", false)) and road_system.place_road_path(path):
+			_set_status("Road placed. Cost: %d Simoleons." % int(validation.get("cost", 0)))
 		else:
-			_set_status(road_system.get_road_placement_error(cell))
+			_set_status(str(validation.get("error", road_system.get_road_placement_error(cell))))
 		return
 	if BuildManager.is_placing:
 		var grid := BuildManager.world_to_grid(world_position)
