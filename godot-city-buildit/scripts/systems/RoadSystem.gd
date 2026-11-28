@@ -778,6 +778,20 @@ func get_road_lane_widths(level: int) -> Array[float]:
 func get_road_lane_count(level: int) -> int:
 	return get_road_lane_widths(level).size() * 2
 
+func get_junction_turn_types(level: int) -> Array[String]:
+	var lane_count := get_road_lane_widths(level).size()
+	var turn_types: Array[String] = []
+	for lane_index in range(lane_count):
+		if lane_count >= 2 and lane_index == 0:
+			turn_types.append("left")
+		elif lane_count == 2 and lane_index == 1:
+			turn_types.append("straight_right")
+		elif lane_count >= 3 and lane_index == lane_count - 1:
+			turn_types.append("right")
+		else:
+			turn_types.append("straight")
+	return turn_types
+
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
 	var offsets: Array[float] = _lane_divider_offsets(road_level)
@@ -811,6 +825,7 @@ func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, di
 	# of each outward-facing road arm. Lane centres come from the same boundary
 	# data used to paint separators, so arrows remain centred after upgrades.
 	var lane_widths := get_road_lane_widths(road_level)
+	var turn_types := get_junction_turn_types(road_level)
 	var lateral := _direction_to_world(Vector2i(-direction.y, direction.x))
 	var forward := -_direction_to_world(direction)
 	var lateral_offset := 0.0
@@ -819,14 +834,7 @@ func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, di
 		var lane_center_offset := lateral_offset + lane_width * 0.5
 		var lane_center := _direction_to_world(direction) * 0.80 + lateral * lane_center_offset
 		lane_center.y = 0.098
-		var turn_kind := "straight"
-		if lane_widths.size() >= 2 and lane_index == 0:
-			turn_kind = "left"
-		elif lane_widths.size() == 2 and lane_index == 1:
-			turn_kind = "straight_right"
-		elif lane_widths.size() >= 3 and lane_index == lane_widths.size() - 1:
-			turn_kind = "right"
-		_append_lane_direction_arrow(surface_tool, grid_pos, lane_center, forward, lateral, turn_kind)
+		_append_lane_direction_arrow(surface_tool, grid_pos, lane_center, forward, lateral, turn_types[lane_index])
 		lateral_offset += lane_width
 
 func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, forward: Vector3, lateral: Vector3, turn_kind: String) -> void:
