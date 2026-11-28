@@ -1,9 +1,29 @@
 extends RefCounted
 class_name RoadSurfaceMaterial
 
-# Shared, seamless asphalt material for both the divided motorway and city roads.
-# Generated locally at runtime: no external CDN or network dependency.
+# The motorway and every buildable city road share these exact locally
+# generated seamless maps. Materials remain independent so each surface can
+# choose its own UV density and tint without regenerating texture resources.
+static var _shared_albedo_texture: ImageTexture
+static var _shared_normal_texture: ImageTexture
+
+
 static func create_asphalt_material() -> StandardMaterial3D:
+	_ensure_shared_textures()
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _shared_albedo_texture
+	material.normal_enabled = true
+	material.normal_texture = _shared_normal_texture
+	material.normal_scale = 0.24
+	material.roughness = 0.97
+	material.metallic = 0.0
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return material
+
+
+static func _ensure_shared_textures() -> void:
+	if _shared_albedo_texture != null and _shared_normal_texture != null:
+		return
 	const TEXTURE_SIZE := 256
 	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
 	var heights := PackedFloat32Array()
@@ -33,12 +53,5 @@ static func create_asphalt_material() -> StandardMaterial3D:
 			normal_image.set_pixel(x, y, Color(0.5 - dx, 0.5 - dy, 1.0, 1.0))
 	image.generate_mipmaps()
 	normal_image.generate_mipmaps()
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = ImageTexture.create_from_image(image)
-	material.normal_enabled = true
-	material.normal_texture = ImageTexture.create_from_image(normal_image)
-	material.normal_scale = 0.24
-	material.roughness = 0.97
-	material.metallic = 0.0
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	return material
+	_shared_albedo_texture = ImageTexture.create_from_image(image)
+	_shared_normal_texture = ImageTexture.create_from_image(normal_image)
