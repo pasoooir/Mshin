@@ -616,7 +616,11 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 
 	_add_road_markings(marking_tool, white_marking_tool, sidewalk_tool, grid_pos, tile_kind, arms, road_level)
 	marking_boxes = _count_marking_boxes(tile_kind, arms, grid_pos)
-	white_marking_boxes = arms.size() * 5 if tile_kind == TILE_CROSS else arms.size() * _lane_divider_offsets(road_level).size() * 2
+	if tile_kind in [TILE_CROSS, TILE_T]:
+		# Every active approach gets five zebra stripes plus one stop bar.
+		white_marking_boxes = arms.size() * 6
+	else:
+		white_marking_boxes = arms.size() * _lane_divider_offsets(road_level).size() * 2
 	if tile_kind == TILE_CROSS:
 		sidewalk_boxes += 4
 
@@ -682,19 +686,24 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
+	if tile_kind in [TILE_CROSS, TILE_T]:
+		# Zebra crossings and stop bars are painted on every open approach,
+		# including the terminating approach of a T-junction.
+		for direction in arms:
+			_add_crosswalk(white_surface_tool, grid_pos, direction)
+			_add_stop_line(white_surface_tool, grid_pos, direction)
+		if tile_kind == TILE_CROSS:
+			# Small raised corner pads keep pedestrian space visually connected
+			# through a four-way intersection instead of ending sidewalks abruptly.
+			for x_side in [-1.0, 1.0]:
+				for z_side in [-1.0, 1.0]:
+					var corner_center := Vector3(x_side * 0.82, 0.095, z_side * 0.82)
+					_append_top_quad(sidewalk_surface_tool, grid_pos, corner_center, Vector3(0.34, 0.06, 0.34))
+			return
+
 	if tile_kind != TILE_CROSS:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
-	if tile_kind == TILE_CROSS:
-		for direction in arms:
-			_add_crosswalk(white_surface_tool, grid_pos, direction)
-		# Small raised corner pads keep pedestrian space visually connected
-		# through a four-way intersection instead of ending sidewalks abruptly.
-		for x_side in [-1.0, 1.0]:
-			for z_side in [-1.0, 1.0]:
-				var corner_center := Vector3(x_side * 0.82, 0.095, z_side * 0.82)
-				_append_top_quad(sidewalk_surface_tool, grid_pos, corner_center, Vector3(0.34, 0.06, 0.34))
-		return
 
 	if tile_kind == TILE_CORNER:
 		for direction in arms:
@@ -770,6 +779,14 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 		center.y = 0.089
 		var stripe_size := Vector3(0.10, 0.006, 0.075) if direction.x != 0 else Vector3(0.075, 0.006, 0.10)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
+
+func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
+	# Stop bars sit on the vehicle side of the zebra crossing and span the
+	# carriageway, not the sidewalk or curb.
+	var center := _direction_to_world(direction) * 0.36
+	center.y = 0.09
+	var stop_bar_size := Vector3(0.065, 0.006, 1.12) if direction.x != 0 else Vector3(1.12, 0.006, 0.065)
+	_append_top_quad(surface_tool, grid_pos, center, stop_bar_size)
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
