@@ -58,6 +58,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 
 func _ready() -> void:
 	_test_camera_gesture_math()
+	_test_road_grid_line_cardinal_continuity()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -324,6 +325,33 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		hud.call("_close_production_panel")
 		probe.queue_free()
 		await get_tree().process_frame
+
+
+func _test_road_grid_line_cardinal_continuity() -> void:
+	var probe := CityInputScript.new()
+	var cases: Array = [
+		[Vector2i.ZERO, Vector2i(4, 4)],
+		[Vector2i.ZERO, Vector2i(5, 2)],
+		[Vector2i.ZERO, Vector2i(2, 5)],
+		[Vector2i(4, -3), Vector2i(-2, 1)],
+		[Vector2i(-5, 2), Vector2i(3, -4)],
+		[Vector2i(7, 7), Vector2i(7, 7)],
+		[Vector2i(0, 0), Vector2i(6, 0)],
+		[Vector2i(0, 0), Vector2i(0, -6)]
+	]
+	for case_variant in cases:
+		var start: Vector2i = case_variant[0]
+		var finish: Vector2i = case_variant[1]
+		var cells: Array[Vector2i] = probe._grid_line(start, finish)
+		var expected_steps := absi(finish.x - start.x) + absi(finish.y - start.y)
+		_check(cells.size() == expected_steps, "Road drag from %s to %s must emit exactly one cell per cardinal grid step." % [str(start), str(finish)])
+		var previous := start
+		for cell in cells:
+			var manhattan_distance := absi(cell.x - previous.x) + absi(cell.y - previous.y)
+			_check(manhattan_distance == 1, "Road drag path %s to %s contains a diagonal or disconnected step: %s -> %s." % [str(start), str(finish), str(previous), str(cell)])
+			previous = cell
+		_check(previous == finish, "Road drag path must end on the exact touched grid cell.")
+	probe.free()
 
 func _test_camera_gesture_math() -> void:
 	var blocked_touch := InputEventScreenTouch.new()
