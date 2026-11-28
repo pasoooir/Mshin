@@ -467,6 +467,9 @@ func _on_building_removed(building_id: String) -> void:
 
 
 func _refresh_building_frontage_roads(frontage_roads: Array[Vector2i]) -> void:
+	# Headless tests exercise placement/access rules, not renderer resources.
+	if DisplayServer.get_name() == "headless":
+		return
 	# Rebuild all affected road tiles first, then refresh each render chunk once.
 	# This avoids repeatedly rebuilding the same chunk for large building fronts.
 	var affected_cells: Dictionary = {}
