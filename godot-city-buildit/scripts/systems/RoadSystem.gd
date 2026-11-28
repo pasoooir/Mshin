@@ -338,6 +338,29 @@ func restore_road(grid_pos: Vector2i) -> bool:
 func place_road_at_world(world_pos: Vector3) -> bool:
 	return place_road(BuildManager.world_to_grid(world_pos))
 
+func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
+	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
+		return 0
+	# Simulate Gateway reachability after demolition without mutating live state.
+	var visited: Dictionary = {}
+	var pending: Array[Vector2i] = [GATEWAY_ROAD_CELL]
+	var cursor := 0
+	while cursor < pending.size():
+		var current := pending[cursor]
+		cursor += 1
+		if current == grid_pos or visited.has(current) or not roads.has(current):
+			continue
+		visited[current] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour: Vector2i = current + direction
+			if neighbour != grid_pos and roads.has(neighbour) and not visited.has(neighbour):
+				pending.append(neighbour)
+	var disconnected := 0
+	for cell in roads.keys():
+		if cell != grid_pos and not visited.has(cell):
+			disconnected += 1
+	return disconnected
+
 func remove_road(grid_pos: Vector2i) -> bool:
 	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
 		return false
