@@ -1093,8 +1093,10 @@ func _build_highway_reflectors() -> void:
 	for side in [-1.0, 1.0]:
 		for index in range(0, 70):
 			var z := -HIGHWAY_LENGTH * 0.5 + 5.0 + float(index) * 10.0
-			shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.19, z))
-			median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
+			if not _is_highway_clearance_gap(side, z):
+				shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.19, z))
+			if absf(z) > HIGHWAY_GATEWAY_CLEARANCE_HALF:
+				median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
 	var reflector_mesh := BoxMesh.new()
 	reflector_mesh.size = Vector3(0.12, 0.035, 0.22)
 	var reflector_material := StandardMaterial3D.new()
@@ -1114,6 +1116,8 @@ func _build_highway_reflectors() -> void:
 	for side in [-1.0, 1.0]:
 		for index in range(0, 140):
 			var z := -HIGHWAY_LENGTH * 0.5 + 2.5 + float(index) * 2.5
+			if _is_highway_clearance_gap(side, z):
+				continue
 			rumble_positions.append(Vector3(HIGHWAY_CENTER_X + side * 11.92, 0.174, z))
 	var rumble_mesh := BoxMesh.new()
 	rumble_mesh.size = Vector3(0.11, 0.008, 0.62)
