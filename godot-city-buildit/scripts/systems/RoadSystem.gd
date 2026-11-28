@@ -307,7 +307,19 @@ func place_road_path(path_cells: Array[Vector2i]) -> bool:
 
 
 func place_road(grid_pos: Vector2i) -> bool:
-	return place_road_path([grid_pos])
+	# Preserve the legacy single-tile contract for save tools and systems that
+	# intentionally place one tile. Interactive drag construction uses the
+	# atomic place_road_path() transaction instead.
+	if get_road_placement_error(grid_pos) != "":
+		return false
+	if not EconomyManager.spend_simoleons(ROAD_COST):
+		return false
+	roads[grid_pos] = null
+	invalidate_road_connectivity_cache()
+	_refresh_road_neighborhood(grid_pos)
+	road_placed.emit(grid_pos)
+	_queue_service_recalculation()
+	return true
 
 func restore_road(grid_pos: Vector2i) -> bool:
 	# Save restoration bypasses new-placement restrictions (e.g. reserved asphalt),
