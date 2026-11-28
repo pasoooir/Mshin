@@ -817,8 +817,8 @@ func _build_coastal_highway() -> void:
 
 	var post_positions: Array[Vector3] = []
 	for side in [-1.0, 1.0]:
-		for index in range(0, 117):
-			var post_z := -HIGHWAY_LENGTH * 0.5 + 6.0 + float(index) * 6.0
+		for index in range(0, 116):
+			var post_z := -HIGHWAY_LENGTH * 0.5 + 4.0 + float(index) * 6.0
 			if side > 0.0 and absf(post_z) < HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 2.0:
 				continue
 			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.39, post_z))
@@ -1027,12 +1027,15 @@ func _add_highway_sign(position: Vector3, heading: String, subheading: String) -
 
 
 func _build_highway_reflectors() -> void:
-	# Reflective studs mark the motorway guardrail and outer shoulder at night.
-	var positions: Array[Vector3] = []
+	# Reflective studs mark the outer shoulder and raised median. Both batches
+	# are MultiMesh instances so the added night detail remains inexpensive.
+	var shoulder_positions: Array[Vector3] = []
+	var median_positions: Array[Vector3] = []
 	for side in [-1.0, 1.0]:
 		for index in range(0, 70):
 			var z := -HIGHWAY_LENGTH * 0.5 + 5.0 + float(index) * 10.0
-			positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.19, z))
+			shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.19, z))
+			median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
 	var reflector_mesh := BoxMesh.new()
 	reflector_mesh.size = Vector3(0.12, 0.035, 0.22)
 	var reflector_material := StandardMaterial3D.new()
@@ -1041,8 +1044,26 @@ func _build_highway_reflectors() -> void:
 	reflector_material.emission_enabled = true
 	reflector_material.emission = Color("#D9C982")
 	reflector_material.emission_energy_multiplier = 0.18
-	var reflectors := _make_world_multimesh("HighwayShoulderReflectors", reflector_mesh, positions, reflector_material)
-	add_child(reflectors)
+	var shoulder_reflectors := _make_world_multimesh("HighwayShoulderReflectors", reflector_mesh, shoulder_positions, reflector_material)
+	add_child(shoulder_reflectors)
+	var median_reflectors := _make_world_multimesh("HighwayMedianReflectors", reflector_mesh, median_positions, reflector_material)
+	add_child(median_reflectors)
+
+	# Repeated transverse grooves create a subtle rumble-strip band just
+	# outside each white carriageway edge line.
+	var rumble_positions: Array[Vector3] = []
+	for side in [-1.0, 1.0]:
+		for index in range(0, 140):
+			var z := -HIGHWAY_LENGTH * 0.5 + 2.5 + float(index) * 2.5
+			rumble_positions.append(Vector3(HIGHWAY_CENTER_X + side * 11.92, 0.174, z))
+	var rumble_mesh := BoxMesh.new()
+	rumble_mesh.size = Vector3(0.11, 0.008, 0.62)
+	var rumble_material := StandardMaterial3D.new()
+	rumble_material.albedo_color = Color("#777E7A")
+	rumble_material.roughness = 1.0
+	var rumble_strips := _make_world_multimesh("HighwayShoulderRumbleStrips", rumble_mesh, rumble_positions, rumble_material)
+	rumble_strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rumble_strips)
 
 
 func _build_highway_lighting() -> void:
