@@ -39,8 +39,7 @@ func _clear_emulated_mouse_pointer() -> void:
 	pointer_moved.erase(-1)
 	pointer_hold_elapsed.erase(-1)
 	pointer_last_position.erase(-1)
-	road_stroke_active.erase(-1)
-	road_stroke_last_cell.erase(-1)
+	_cancel_road_stroke(-1)
 
 func _process(delta: float) -> void:
 	# Modal detail views own the whole pointer session. This also clears a
@@ -594,8 +593,8 @@ func _end_road_stroke(pointer_id: int) -> void:
 	var was_valid := bool(road_stroke_preview_valid.get(pointer_id, false))
 	var road_system = _road_system()
 	if was_valid and road_system != null:
+		var result: Dictionary = road_system.validate_road_path(path)
 		if road_system.place_road_path(path):
-			var result: Dictionary = road_system.validate_road_path(path)
 			_set_status("Road route built: %d tiles · %d Simoleons." % [(result.get("cells", []) as Array).size(), int(result.get("cost", 0))])
 		else:
 			_set_status("Road route was not built. Funds or map conditions changed; no partial route was placed.")
