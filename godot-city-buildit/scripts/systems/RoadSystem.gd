@@ -848,9 +848,9 @@ func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i,
 	var turn_sign := -1.0 if turn_kind == "left" else 1.0
 	var branch_direction := lateral * turn_sign
 	var branch_origin := center + forward * 0.045
-	_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.045, branch_direction, forward, 0.12, 0.035)
-	var turn_tip := branch_origin + branch_direction * 0.13
-	var turn_base := turn_tip - branch_direction * 0.075
+	_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.03, branch_direction, forward, 0.08, 0.035)
+	var turn_tip := branch_origin + branch_direction * 0.09
+	var turn_base := turn_tip - branch_direction * 0.05
 	_append_top_triangle(surface_tool, grid_pos, turn_tip, turn_base + forward * 0.065, turn_base - forward * 0.065)
 
 func _append_oriented_marking_quad(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, axis: Vector3, cross_axis: Vector3, length: float, width: float) -> void:
