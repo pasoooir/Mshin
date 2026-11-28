@@ -59,7 +59,6 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
-	_test_highway_gateway_route_topology()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -5431,6 +5430,7 @@ func _test_persistence_event_signal_coverage() -> void:
 
 func _run_gameplay_test() -> void:
 	await get_tree().process_frame
+	_test_highway_gateway_route_topology()
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
