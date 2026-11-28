@@ -698,6 +698,40 @@ func build_highway_route(northbound: bool) -> Array[Vector2i]:
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
 	return route
 
+func is_highway_route_transition_valid(from_cell: Vector2i, to_cell: Vector2i) -> bool:
+	# The motorway is a north/south corridor at HIGHWAY_GRID_X. Its only
+	# connection to the city is the east/west access crossing at z = -1.
+	# Reject diagonal steps, side-road exits from the motorway and turns that
+	# leave the reserved connector corridor.
+	if absi(to_cell.x - from_cell.x) + absi(to_cell.y - from_cell.y) != 1:
+		return false
+	if from_cell.x == HIGHWAY_GRID_X or to_cell.x == HIGHWAY_GRID_X:
+		if from_cell.x == HIGHWAY_GRID_X and to_cell.x == HIGHWAY_GRID_X:
+			return true
+		return from_cell.y == -1 and to_cell.y == -1 and absi(from_cell.x - to_cell.x) == 1
+	var from_on_connector := from_cell.y == -1 and from_cell.x >= HIGHWAY_GRID_X + 1 and from_cell.x <= -24
+	var to_on_connector := to_cell.y == -1 and to_cell.x >= HIGHWAY_GRID_X + 1 and to_cell.x <= -24
+	if from_on_connector or to_on_connector:
+		return from_cell.y == -1 and to_cell.y == -1 and absi(from_cell.x - to_cell.x) == 1
+	return true
+
+
+func is_highway_route_valid(route: Array[Vector2i], northbound: bool) -> bool:
+	if route.size() < 4:
+		return false
+	var outer_z := HIGHWAY_MAX_GRID_Z if northbound else HIGHWAY_MIN_GRID_Z
+	var expected_start := Vector2i(HIGHWAY_GRID_X, outer_z)
+	if route.front() != expected_start or route.back() != expected_start:
+		return false
+	var gateway: Vector2i = Vector2i(_get_road_system().GATEWAY_ROAD_CELL)
+	if not route.has(gateway):
+		return false
+	for index in range(route.size() - 1):
+		if not is_highway_route_transition_valid(route[index], route[index + 1]):
+			return false
+	return true
+
+
 func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 	var road_system = _get_road_system()
 	if not road_system:
@@ -723,6 +757,9 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 	var return_step := 1 if northbound else -1
 	for z in range(entry_z + return_step, outer_z + return_step, return_step):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	if not is_highway_route_valid(route, northbound):
+		push_error("TrafficManager rejected an invalid highway-to-city round trip route.")
+		return []
 	return route
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
