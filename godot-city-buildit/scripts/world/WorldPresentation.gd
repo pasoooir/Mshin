@@ -1043,10 +1043,62 @@ func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> 
 
 
 func _build_highway_signage() -> void:
-	# Compact bilingual-free wayfinding signs, batched into a small number of
-	# nodes. Label3D remains legible at the close/medium camera distances.
+	# Roadside signs plus two overhead gantries keep directions legible from
+	# both the overview and close gateway camera distances.
 	_add_highway_sign(Vector3(HIGHWAY_CENTER_X - 15.8, 3.0, -24.0), "MShin City", "GATEWAY")
 	_add_highway_sign(Vector3(HIGHWAY_CENTER_X + 15.8, 3.0, 24.0), "CITY ACCESS", "EXIT 01")
+	_add_highway_sign_gantry(-28.0, "CITY ACCESS", "EXIT 01  →")
+	_add_highway_sign_gantry(28.0, "MSHIN CITY", "GATEWAY  ←")
+
+
+func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.09
+	post_mesh.bottom_radius = 0.13
+	post_mesh.height = 3.3
+	var post_material := StandardMaterial3D.new()
+	post_material.albedo_color = Color("#AEB8BA")
+	post_material.metallic = 0.55
+	post_material.roughness = 0.48
+	var post_positions: Array[Vector3] = [
+		Vector3(HIGHWAY_CENTER_X - 14.2, 1.65, z_position),
+		Vector3(HIGHWAY_CENTER_X + 14.2, 1.65, z_position)
+	]
+	var posts := _make_world_multimesh("HighwaySignGantryPosts", post_mesh, post_positions, post_material)
+	add_child(posts)
+
+	var beam := MeshInstance3D.new()
+	beam.name = "HighwaySignGantryBeam"
+	var beam_mesh := BoxMesh.new()
+	beam_mesh.size = Vector3(28.4, 0.16, 0.2)
+	beam.mesh = beam_mesh
+	beam.position = Vector3(HIGHWAY_CENTER_X, 3.1, z_position)
+	beam.material_override = post_material
+	add_child(beam)
+
+	var board := MeshInstance3D.new()
+	board.name = "HighwayOverheadSign"
+	var board_mesh := BoxMesh.new()
+	board_mesh.size = Vector3(5.8, 1.15, 0.18)
+	board.mesh = board_mesh
+	board.position = Vector3(HIGHWAY_CENTER_X, 3.85, z_position - 0.12)
+	var board_material := StandardMaterial3D.new()
+	board_material.albedo_color = Color("#17445C")
+	board_material.roughness = 0.76
+	board.material_override = board_material
+	add_child(board)
+
+	var label := Label3D.new()
+	label.name = "HighwayOverheadSignText"
+	label.text = heading + "\n" + subheading
+	label.font_size = 48
+	label.pixel_size = 0.004
+	label.modulate = Color("#FFFFFF")
+	label.outline_size = 8
+	label.outline_modulate = Color("#102A39")
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(HIGHWAY_CENTER_X, 3.86, z_position - 0.23)
+	add_child(label)
 
 
 func _add_highway_sign(position: Vector3, heading: String, subheading: String) -> void:
