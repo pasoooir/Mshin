@@ -29,7 +29,7 @@ const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
 const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
 const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]
-const HIGHWAY_SHOULDER_LINE_OFFSET := 12.45
+const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0
 const HIGHWAY_LAMP_COUNT := 12
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
@@ -887,6 +887,7 @@ func _build_highway_access_markings() -> void:
 
 
 
+
 func _build_highway_access_ramps() -> void:
 	# Two separate slip ramps connect the city-side edge of the gateway
 	# connector to the outer edge of the east carriageway. Their paths stay
@@ -895,46 +896,41 @@ func _build_highway_access_ramps() -> void:
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.albedo_color = Color("#E8ECE8")
-	var ramp_specs: Array[Dictionary] = [
-		{
-			"name": "HighwayRamp_Exit",
-			"points": [
-				Vector3(-43.4, 0.178, -11.5),
-				Vector3(-36.0, 0.178, -9.0),
-				Vector3(-27.5, 0.178, -5.3),
-				Vector3(-16.5, 0.178, -3.15)
-			]
-		},
-		{
-			"name": "HighwayRamp_Entry",
-			"points": [
-				Vector3(-16.5, 0.178, 3.15),
-				Vector3(-27.5, 0.178, 5.3),
-				Vector3(-36.0, 0.178, 9.0),
-				Vector3(-43.4, 0.178, 11.5)
-			]
-		}
+	var widths: Array[float] = [3.2, 3.4, 3.7, 4.0]
+	var exit_points: Array[Vector3] = [
+		Vector3(-43.4, 0.178, -11.5),
+		Vector3(-36.0, 0.178, -9.0),
+		Vector3(-27.5, 0.178, -5.3),
+		Vector3(-16.5, 0.178, -3.15)
 	]
-	for ramp_spec in ramp_specs:
-		var points: Array[Vector3] = ramp_spec["points"]
-		var widths: Array[float] = [3.2, 3.4, 3.7, 4.0]
-		var ramp := MeshInstance3D.new()
-		ramp.name = str(ramp_spec["name"])
-		ramp.mesh = _create_tapered_road_mesh(points, widths)
-		ramp.material_override = ramp_material
-		ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(ramp)
-		var left_edge := _offset_road_path(points, widths, -1.0)
-		var right_edge := _offset_road_path(points, widths, 1.0)
-		for edge_index in range(2):
-			var edge_points: Array[Vector3] = left_edge if edge_index == 0 else right_edge
-			var edge_widths: Array[float] = [0.075, 0.075, 0.075, 0.075]
-			var edge := MeshInstance3D.new()
-			edge.name = str(ramp_spec["name"]) + "_Edge_%d" % edge_index
-			edge.mesh = _create_tapered_road_mesh(edge_points, edge_widths)
-			edge.material_override = edge_material
-			edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(edge)
+	var entry_points: Array[Vector3] = [
+		Vector3(-16.5, 0.178, 3.15),
+		Vector3(-27.5, 0.178, 5.3),
+		Vector3(-36.0, 0.178, 9.0),
+		Vector3(-43.4, 0.178, 11.5)
+	]
+	_add_highway_ramp("HighwayRamp_Exit", exit_points, widths, ramp_material, edge_material)
+	_add_highway_ramp("HighwayRamp_Entry", entry_points, widths, ramp_material, edge_material)
+
+
+func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:
+	var ramp := MeshInstance3D.new()
+	ramp.name = ramp_name
+	ramp.mesh = _create_tapered_road_mesh(points, widths)
+	ramp.material_override = ramp_material
+	ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ramp)
+	var left_edge := _offset_road_path(points, widths, -1.0)
+	var right_edge := _offset_road_path(points, widths, 1.0)
+	for edge_index in range(2):
+		var edge_points: Array[Vector3] = left_edge if edge_index == 0 else right_edge
+		var edge_widths: Array[float] = [0.075, 0.075, 0.075, 0.075]
+		var edge := MeshInstance3D.new()
+		edge.name = ramp_name + "_Edge_%d" % edge_index
+		edge.mesh = _create_tapered_road_mesh(edge_points, edge_widths)
+		edge.material_override = edge_material
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(edge)
 
 
 func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:
