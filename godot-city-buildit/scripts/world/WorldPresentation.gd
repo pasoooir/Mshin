@@ -963,17 +963,23 @@ func _build_highway_access_ramps() -> void:
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	edge_material.albedo_color = Color("#E8ECE8")
-	var widths: Array[float] = [3.2, 3.4, 3.7, 4.0]
+	var widths: Array[float] = [3.2, 3.3, 3.4, 3.5, 3.7, 3.9, 4.0]
 	var exit_points: Array[Vector3] = [
 		Vector3(-43.4, 0.178, -11.5),
+		Vector3(-40.0, 0.178, -10.8),
 		Vector3(-36.0, 0.178, -9.0),
+		Vector3(-31.5, 0.178, -7.0),
 		Vector3(-27.5, 0.178, -5.3),
+		Vector3(-22.0, 0.178, -4.0),
 		Vector3(-16.5, 0.178, -3.15)
 	]
 	var entry_points: Array[Vector3] = [
 		Vector3(-16.5, 0.178, 3.15),
+		Vector3(-22.0, 0.178, 4.0),
 		Vector3(-27.5, 0.178, 5.3),
+		Vector3(-31.5, 0.178, 7.0),
 		Vector3(-36.0, 0.178, 9.0),
+		Vector3(-40.0, 0.178, 10.8),
 		Vector3(-43.4, 0.178, 11.5)
 	]
 	_add_highway_ramp("HighwayRamp_Exit", exit_points, widths, ramp_material, edge_material)
@@ -993,7 +999,7 @@ func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[
 		var edge_points: Array[Vector3] = left_edge.duplicate() if edge_index == 0 else right_edge.duplicate()
 		for point_index in range(edge_points.size()):
 			edge_points[point_index] += Vector3(0.0, 0.014, 0.0)
-		var edge_widths: Array[float] = [0.11, 0.11, 0.11, 0.11]
+		var edge_widths: Array[float] = [0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11]
 		var edge := MeshInstance3D.new()
 		edge.name = ramp_name + "_Edge_%d" % edge_index
 		edge.mesh = _create_tapered_road_mesh(edge_points, edge_widths)
