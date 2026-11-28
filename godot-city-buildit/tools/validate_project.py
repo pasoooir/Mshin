@@ -1008,7 +1008,7 @@ for visual_contract in [
     "const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
     "const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
     "const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
+    "const HIGHWAY_SHOULDER_LINE_OFFSET := 12.45",
     "const HIGHWAY_SHOULDER_WIDTH := 26.8",
     "const TERRAIN_HALF_DEPTH := 320.0",
     "const TERRAIN_LEFT := -420.0",
