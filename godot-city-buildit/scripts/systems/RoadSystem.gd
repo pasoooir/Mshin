@@ -21,7 +21,9 @@ const ROAD_SURFACE_Y: float = 0.04
 const ROAD_SURFACE_HEIGHT: float = 0.08
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
 const ROAD_RENDER_CHUNK_SIZE: int = 8
-const CROSSWALK_STRIPE_COUNT: int = 9
+const CROSSWALK_STRIPE_COUNT: int = 5
+const CROSSWALK_DEPTH: float = 0.36
+const CROSSWALK_STRIPE_DEPTH: float = 0.055
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 
 const DIR_UP := Vector2i(0, -1)
@@ -847,15 +849,15 @@ func get_stop_line_span(level: int) -> float:
 	return ROAD_HALF_WIDTH_BY_LEVEL[clampi(level, 1, 4) - 1] * 2.0 - 0.16
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
-	var lateral := Vector2i(-direction.y, direction.x)
 	var span := get_crosswalk_span(road_level)
-	var stripe_spacing := span / float(CROSSWALK_STRIPE_COUNT - 1)
-	var stripe_width := stripe_spacing * 0.58
+	var stripe_spacing := CROSSWALK_DEPTH / float(CROSSWALK_STRIPE_COUNT - 1)
 	for stripe_index in range(CROSSWALK_STRIPE_COUNT):
-		var lateral_offset := -span * 0.5 + stripe_spacing * float(stripe_index)
-		var center := _direction_to_world(direction) * 0.57 + _direction_to_world(lateral) * lateral_offset
+		# Each zebra bar runs across the full carriageway; the bars are spaced
+		# along the direction of travel to form a proper crossing band.
+		var longitudinal_offset := (float(stripe_index) - float(CROSSWALK_STRIPE_COUNT - 1) * 0.5) * stripe_spacing
+		var center := _direction_to_world(direction) * (0.60 + longitudinal_offset)
 		center.y = 0.089
-		var stripe_size := Vector3(0.10, 0.006, stripe_width) if direction.x != 0 else Vector3(stripe_width, 0.006, 0.10)
+		var stripe_size := Vector3(CROSSWALK_STRIPE_DEPTH, 0.006, span) if direction.x != 0 else Vector3(span, 0.006, CROSSWALK_STRIPE_DEPTH)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
 
 func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
@@ -879,16 +881,16 @@ func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, di
 	for lane_index in range(lane_widths.size()):
 		var lane_width: float = lane_widths[lane_index]
 		var lane_center_offset := lateral_offset + lane_width * 0.5
-		var lane_center := _direction_to_world(direction) * 0.80 + lateral * lane_center_offset
+		var lane_center := _direction_to_world(direction) * 0.92 + lateral * lane_center_offset
 		lane_center.y = 0.098
 		_append_lane_direction_arrow(surface_tool, grid_pos, lane_center, forward, lateral, turn_types[lane_index])
 		lateral_offset += lane_width
 
 func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, forward: Vector3, lateral: Vector3, turn_kind: String) -> void:
 	# Straight stem and triangular head.
-	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.035, forward, lateral, 0.17, 0.035)
-	var straight_tip := center + forward * 0.17
-	var straight_base := center + forward * 0.065
+	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.03, forward, lateral, 0.12, 0.035)
+	var straight_tip := center + forward * 0.12
+	var straight_base := center + forward * 0.045
 	_append_top_triangle(surface_tool, grid_pos, straight_tip, straight_base + lateral * 0.075, straight_base - lateral * 0.075)
 	if turn_kind not in ["left", "right", "straight_right"]:
 		return
