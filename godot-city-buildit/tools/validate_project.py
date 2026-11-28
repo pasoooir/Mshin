@@ -1115,7 +1115,10 @@ for road_contract in [
     "func _get_curb_material(", "road_placed.emit(grid_pos)",
     "road_removed.emit(grid_pos)", "func validate_road_path(",
     "func place_road_path(", "EconomyManager.spend_simoleons(total_cost)",
-    "func get_road_placement_error("
+    "func get_road_placement_error(",
+    "func get_disconnected_road_count_if_removed(",
+    "func get_disconnected_building_count_if_removed(",
+    "func _building_has_access_to_network("
 ]:
     if road_contract not in road_source:
         errors.append(f"Road visual/gameplay contract is missing: {road_contract}")
@@ -1140,6 +1143,14 @@ else:
         if asphalt_contract not in road_surface_material_source:
             errors.append(f"Shared asphalt material contract is missing: {asphalt_contract}")
 gameplay_smoke = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
+for demolition_contract in [
+    "get_disconnected_road_count_if_removed(Vector2i(0, 0)) > 0",
+    "get_disconnected_building_count_if_removed(Vector2i(0, 0)) > 0",
+    "removes highway access from %d buildings",
+]:
+    source = road_source if "get_disconnected" in demolition_contract else (ROOT / "scripts/systems/CityInput.gd").read_text(encoding="utf-8")
+    if demolition_contract not in source and demolition_contract not in gameplay_smoke:
+        errors.append(f"Road demolition impact warning contract is missing: {demolition_contract}")
 performance_monitor_source = (ROOT / "scripts/autoload/PerformanceMonitor.gd").read_text(encoding="utf-8")
 for contract in [
     "func _capture_render_metrics()", "func _build_render_metrics_report()",
