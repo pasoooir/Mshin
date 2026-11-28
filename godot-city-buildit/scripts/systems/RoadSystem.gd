@@ -881,16 +881,16 @@ func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, di
 	for lane_index in range(lane_widths.size()):
 		var lane_width: float = lane_widths[lane_index]
 		var lane_center_offset := lateral_offset + lane_width * 0.5
-		var lane_center := _direction_to_world(direction) * 0.92 + lateral * lane_center_offset
+		var lane_center := _direction_to_world(direction) * 0.93 + lateral * lane_center_offset
 		lane_center.y = 0.098
 		_append_lane_direction_arrow(surface_tool, grid_pos, lane_center, forward, lateral, turn_types[lane_index])
 		lateral_offset += lane_width
 
 func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, forward: Vector3, lateral: Vector3, turn_kind: String) -> void:
 	# Straight stem and triangular head.
-	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.03, forward, lateral, 0.12, 0.035)
-	var straight_tip := center + forward * 0.12
-	var straight_base := center + forward * 0.045
+	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.02, forward, lateral, 0.09, 0.035)
+	var straight_tip := center + forward * 0.09
+	var straight_base := center + forward * 0.035
 	_append_top_triangle(surface_tool, grid_pos, straight_tip, straight_base + lateral * 0.075, straight_base - lateral * 0.075)
 	if turn_kind not in ["left", "right", "straight_right"]:
 		return
