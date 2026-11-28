@@ -1072,16 +1072,16 @@ func _add_highway_sign_gantry(z_position: float, heading: String, subheading: St
 	var beam_mesh := BoxMesh.new()
 	beam_mesh.size = Vector3(28.4, 0.16, 0.2)
 	beam.mesh = beam_mesh
-	beam.position = Vector3(HIGHWAY_CENTER_X, 3.1, z_position)
+	beam.position = Vector3(HIGHWAY_CENTER_X, 3.35, z_position)
 	beam.material_override = post_material
 	add_child(beam)
 
 	var board := MeshInstance3D.new()
 	board.name = "HighwayOverheadSign"
 	var board_mesh := BoxMesh.new()
-	board_mesh.size = Vector3(5.8, 1.15, 0.18)
+	board_mesh.size = Vector3(5.8, 0.14, 1.6)
 	board.mesh = board_mesh
-	board.position = Vector3(HIGHWAY_CENTER_X, 3.85, z_position - 0.12)
+	board.position = Vector3(HIGHWAY_CENTER_X, 3.52, z_position)
 	var board_material := StandardMaterial3D.new()
 	board_material.albedo_color = Color("#17445C")
 	board_material.roughness = 0.76
@@ -1091,13 +1091,14 @@ func _add_highway_sign_gantry(z_position: float, heading: String, subheading: St
 	var label := Label3D.new()
 	label.name = "HighwayOverheadSignText"
 	label.text = heading + "\n" + subheading
-	label.font_size = 48
-	label.pixel_size = 0.004
+	label.font_size = 54
+	label.pixel_size = 0.006
 	label.modulate = Color("#FFFFFF")
 	label.outline_size = 8
 	label.outline_modulate = Color("#102A39")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(HIGHWAY_CENTER_X, 3.86, z_position - 0.23)
+	label.position = Vector3(HIGHWAY_CENTER_X, 3.61, z_position)
+	label.rotation.x = -PI * 0.5
 	add_child(label)
 
 
