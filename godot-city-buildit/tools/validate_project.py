@@ -1040,8 +1040,10 @@ for visual_contract in [
     "carriageway_mesh.subdivide_depth = 32",
     "HighwayCarriageway_Westbound",
     "HighwayCarriageway_Eastbound",
-    "const MEDIAN_OPENING_LENGTH := 8.0",
+    "const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0",
     "MEDIAN_SEGMENT_LENGTH * 0.5",
+    "func _add_highway_longitudinal_marking_with_access_gap(",
+    "func _build_highway_access_markings()",
     'highway_asphalt.albedo_color = Color("#555C59")',
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
@@ -1059,8 +1061,8 @@ for visual_contract in [
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0):
-    errors.append("The six-lane permanent highway must retain its city connector")
+if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0):
+    errors.append("The six-lane permanent highway must retain its marked city connector")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
@@ -1068,8 +1070,8 @@ if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
-if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0):
-    errors.append("Highway lane markings must be batched and repeated along the full road")
+if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0) or "HIGHWAY_ACCESS_OPENING_LENGTH" not in lane_body.group(0):
+    errors.append("Highway lane markings must be batched along the full road and cleared at the access opening")
 
 starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if starter_world_builder is None:

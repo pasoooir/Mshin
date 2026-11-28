@@ -158,8 +158,11 @@ func _ready() -> void:
 		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
 		"const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
 		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
-		"const MEDIAN_OPENING_LENGTH := 8.0",
-		"MEDIAN_SEGMENT_LENGTH * 0.5"
+		"const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0",
+		"MEDIAN_SEGMENT_LENGTH * 0.5",
+		"func _add_highway_longitudinal_marking_with_access_gap(",
+		"func _build_highway_access_markings()",
+		"if absf(lane_z) <= HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 1.0:"
 	]:
 		if not world_source.contains(highway_contract):
 			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)

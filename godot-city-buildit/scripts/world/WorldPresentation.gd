@@ -24,6 +24,7 @@ const HIGHWAY_SHOULDER_WIDTH := 26.8
 const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
+const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
 const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
@@ -752,17 +753,16 @@ func _build_coastal_highway() -> void:
 	# not 124 individual MeshInstance3D nodes.
 	_add_highway_lane_dashes()
 	for edge_x in [HIGHWAY_CENTER_X - 11.35, HIGHWAY_CENTER_X + 11.35]:
-		_add_road_marking(Vector3(edge_x, 0.164, 0.0), Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0), Color("#E8ECE8"))
+		_add_highway_longitudinal_marking_with_access_gap(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"))
 	for shoulder_line_x in [HIGHWAY_CENTER_X - HIGHWAY_SHOULDER_LINE_OFFSET, HIGHWAY_CENTER_X + HIGHWAY_SHOULDER_LINE_OFFSET]:
-		_add_road_marking(Vector3(shoulder_line_x, 0.164, 0.0), Vector3(0.10, 0.012, HIGHWAY_LENGTH - 2.0), Color("#DDE2DE"))
+		_add_highway_longitudinal_marking_with_access_gap(shoulder_line_x, 0.164, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"))
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
+		_add_highway_longitudinal_marking_with_access_gap(median_line_x, 0.164, 0.085, HIGHWAY_LENGTH - 2.0, Color("#F2C84B"))
 
 	# Two full-height concrete median sections leave an 8 m opening exactly
 	# where the city connector crosses the motorway.
 	var median_mesh := BoxMesh.new()
-	const MEDIAN_OPENING_LENGTH := 8.0
-	const MEDIAN_SEGMENT_LENGTH := (HIGHWAY_LENGTH - MEDIAN_OPENING_LENGTH) * 0.5
+	const MEDIAN_SEGMENT_LENGTH := (HIGHWAY_LENGTH - HIGHWAY_ACCESS_OPENING_LENGTH) * 0.5
 	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, MEDIAN_SEGMENT_LENGTH)
 	var median_multimesh := MultiMesh.new()
 	median_multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -770,7 +770,7 @@ func _build_coastal_highway() -> void:
 	median_multimesh.instance_count = 2
 	for index in range(2):
 		var side := -1.0 if index == 0 else 1.0
-		median_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, side * (MEDIAN_OPENING_LENGTH * 0.5 + MEDIAN_SEGMENT_LENGTH * 0.5))))
+		median_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, side * (HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + MEDIAN_SEGMENT_LENGTH * 0.5))))
 	var median := MultiMeshInstance3D.new()
 	median.name = "HighwayConcreteMedian"
 	median.multimesh = median_multimesh
@@ -824,8 +824,32 @@ func _build_coastal_highway() -> void:
 	access_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 	add_child(access_road)
+	_build_highway_access_markings()
 
+func _add_highway_longitudinal_marking_with_access_gap(x: float, y: float, width: float, total_length: float, color: Color) -> void:
+	# Stop motorway lane/edge/median paint at the city crossing instead of
+	# allowing highway lines to show through the perpendicular connector.
+	var gap_length := HIGHWAY_ACCESS_OPENING_LENGTH + 0.8
+	var segment_length := (total_length - gap_length) * 0.5
+	for side in [-1.0, 1.0]:
+		var center_z := float(side) * (gap_length * 0.5 + segment_length * 0.5)
+		_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
 
+func _build_highway_access_markings() -> void:
+	# The gateway connector is a two-way urban access road. Give it its own
+	# centreline, edge lines and stop bars; the motorway markings terminate at
+	# the crossing opening above.
+	const CONNECTOR_CENTER_X := -42.75
+	const CONNECTOR_LENGTH := 52.5
+	const CONNECTOR_MARKING_Y := 0.185
+	for offset in [-0.09, 0.09]:
+		_add_road_marking(Vector3(CONNECTOR_CENTER_X, CONNECTOR_MARKING_Y, offset), Vector3(CONNECTOR_LENGTH, 0.012, 0.075), Color("#F2C84B"))
+	for edge_z in [-3.72, 3.72]:
+		_add_road_marking(Vector3(CONNECTOR_CENTER_X, CONNECTOR_MARKING_Y, edge_z), Vector3(CONNECTOR_LENGTH, 0.012, 0.10), Color("#E8ECE8"))
+	var west_carriageway_outer_edge := HIGHWAY_CENTER_X - HIGHWAY_CARRIAGEWAY_OFFSET - HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	var east_carriageway_outer_edge := HIGHWAY_CENTER_X + HIGHWAY_CARRIAGEWAY_OFFSET + HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	for stop_x in [west_carriageway_outer_edge - 0.6, east_carriageway_outer_edge + 0.6]:
+		_add_road_marking(Vector3(stop_x, CONNECTOR_MARKING_Y, 0.0), Vector3(0.10, 0.012, 7.2), Color("#F4F4EF"))
 
 func _build_highway_lighting() -> void:
 	# Twelve full-size motorway luminaires, batched by geometry to keep the
@@ -905,7 +929,10 @@ func _add_highway_lane_dashes() -> void:
 		for side in [-1.0, 1.0]:
 			var lane_x: float = HIGHWAY_CENTER_X + float(side) * lane_offset
 			for segment in range(-55, 56):
-				lane_positions.append(Vector3(lane_x, 0.164, float(segment) * 6.0))
+				var lane_z := float(segment) * 6.0
+				if absf(lane_z) <= HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 1.0:
+					continue
+				lane_positions.append(Vector3(lane_x, 0.164, lane_z))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = dash_mesh
