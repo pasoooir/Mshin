@@ -2222,6 +2222,10 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	_check(BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "The impact-preview fixture must initially have Gateway-connected road access.")
 	_check(road_system.get_disconnected_road_count_if_removed(Vector2i(0, 0)) > 0, "Road demolition impact preview must detect the far road segment that would lose Gateway connectivity.")
 	_check(road_system.get_disconnected_building_count_if_removed(Vector2i(0, 0)) > 0, "Road demolition impact preview must detect buildings that would lose their only Gateway-connected road access.")
+	if previous_registered_impact_building == null:
+		BuildManager.buildings.erase(disconnected_building.building_id)
+	else:
+		BuildManager.buildings[disconnected_building.building_id] = previous_registered_impact_building
 	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
 	_check(not road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Removing both bridge tiles must disconnect the far road segment from the highway gateway.")
 	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside a disconnected road segment must lose valid road access.")
@@ -2409,10 +2413,6 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	disconnected_home.queue_free()
 	disconnected_construction.queue_free()
 	disconnected_factory.queue_free()
-	if previous_registered_impact_building == null:
-		BuildManager.buildings.erase(disconnected_building.building_id)
-	else:
-		BuildManager.buildings[disconnected_building.building_id] = previous_registered_impact_building
 	disconnected_building.queue_free()
 	EconomyManager.simoleons = saved_simoleons
 
