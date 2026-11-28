@@ -855,7 +855,7 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 		# Each zebra bar runs across the full carriageway; the bars are spaced
 		# along the direction of travel to form a proper crossing band.
 		var longitudinal_offset := (float(stripe_index) - float(CROSSWALK_STRIPE_COUNT - 1) * 0.5) * stripe_spacing
-		var center := _direction_to_world(direction) * (0.60 + longitudinal_offset)
+		var center := _direction_to_world(direction) * (0.58 + longitudinal_offset)
 		center.y = 0.089
 		var stripe_size := Vector3(CROSSWALK_STRIPE_DEPTH, 0.006, span) if direction.x != 0 else Vector3(span, 0.006, CROSSWALK_STRIPE_DEPTH)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
@@ -863,7 +863,7 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	# Stop bars sit on the vehicle side of the zebra crossing and span almost
 	# the full carriageway, leaving a small clear margin at each curb.
-	var center := _direction_to_world(direction) * 0.36
+	var center := _direction_to_world(direction) * 0.30
 	center.y = 0.09
 	var span := get_stop_line_span(road_level)
 	var stop_bar_size := Vector3(0.065, 0.006, span) if direction.x != 0 else Vector3(span, 0.006, 0.065)
