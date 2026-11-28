@@ -341,6 +341,9 @@ func place_road_at_world(world_pos: Vector3) -> bool:
 func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
 	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
 		return 0
+	# Count only tiles newly disconnected by this removal; pre-existing isolated
+	# legacy segments must not inflate the warning shown to the player.
+	var previously_disconnected := roads.size() - get_gateway_connected_roads().size()
 	# Simulate Gateway reachability after demolition without mutating live state.
 	var visited: Dictionary = {}
 	var pending: Array[Vector2i] = [GATEWAY_ROAD_CELL]
@@ -355,11 +358,8 @@ func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
 			var neighbour: Vector2i = current + direction
 			if neighbour != grid_pos and roads.has(neighbour) and not visited.has(neighbour):
 				pending.append(neighbour)
-	var disconnected := 0
-	for cell in roads.keys():
-		if cell != grid_pos and not visited.has(cell):
-			disconnected += 1
-	return disconnected
+	var disconnected_after_removal := roads.size() - 1 - visited.size()
+	return maxi(0, disconnected_after_removal - previously_disconnected)
 
 func remove_road(grid_pos: Vector2i) -> bool:
 	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
