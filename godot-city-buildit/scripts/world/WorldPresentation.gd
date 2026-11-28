@@ -956,6 +956,7 @@ func _build_highway_access_ramps() -> void:
 	# outside the live through lanes and taper to the carriageway edge.
 	var ramp_material := _create_asphalt_material()
 	ramp_material.albedo_color = Color("#555C59")
+	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.albedo_color = Color("#E8ECE8")
@@ -1025,7 +1026,8 @@ func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> 
 			surface.set_normal(Vector3.UP)
 			surface.set_uv(Vector2(vertex.x / 8.0, vertex.z / 8.0))
 			surface.add_vertex(vertex)
-	surface.generate_normals()
+	# Vertices carry explicit upward normals; keep them rather than allowing
+	# generated normals to flip on the tapered, non-indexed strip mesh.
 	return surface.commit()
 
 
