@@ -452,16 +452,39 @@ func _on_building_placed(building_data: Dictionary) -> void:
 		var cell: Vector2i = cell_variant
 		affected.append(cell)
 	_building_frontage_roads[building_id] = affected
-	for cell in affected:
-		_refresh_road_neighborhood(cell)
+	_refresh_building_frontage_roads(affected)
 
 
 func _on_building_removed(building_id: String) -> void:
 	var affected: Array = _building_frontage_roads.get(building_id, [])
 	_building_frontage_roads.erase(building_id)
+	var affected_cells: Array[Vector2i] = []
 	for cell_variant in affected:
 		var cell: Vector2i = cell_variant
-		_refresh_road_neighborhood(cell)
+		affected_cells.append(cell)
+	_refresh_building_frontage_roads(affected_cells)
+
+
+
+func _refresh_building_frontage_roads(frontage_roads: Array[Vector2i]) -> void:
+	# Rebuild all affected road tiles first, then refresh each render chunk once.
+	# This avoids repeatedly rebuilding the same chunk for large building fronts.
+	var affected_cells: Dictionary = {}
+	for road_cell in frontage_roads:
+		if not roads.has(road_cell):
+			continue
+		affected_cells[road_cell] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour := road_cell + direction
+			if roads.has(neighbour):
+				affected_cells[neighbour] = true
+	var cells_to_refresh: Array[Vector2i] = []
+	for cell_variant in affected_cells.keys():
+		var cell: Vector2i = cell_variant
+		cells_to_refresh.append(cell)
+		_refresh_road_mesh(cell)
+	if not cells_to_refresh.is_empty():
+		_refresh_road_render_chunks_for_cells(cells_to_refresh)
 
 
 func _queue_service_recalculation() -> void:
