@@ -736,6 +736,10 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
+	# Continuous edge guides keep tier-one residential roads readable.
+	if tile_kind not in [TILE_CROSS, TILE_T]:
+		for direction in arms:
+			_add_road_edge_lines(white_surface_tool, grid_pos, direction, road_level)
 	if tile_kind in [TILE_CROSS, TILE_T]:
 		# Zebra crossings and stop bars are painted on every open approach,
 		# including the terminating approach of a T-junction.
@@ -743,7 +747,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 			_add_crosswalk(white_surface_tool, grid_pos, direction, road_level)
 			_add_stop_line(white_surface_tool, grid_pos, direction, road_level)
 			_add_junction_turn_arrows(white_surface_tool, grid_pos, direction, road_level)
-		if tile_kind == TILE_CROSS:
+		if tile_kind in [TILE_CROSS, TILE_T]:
 			# Small raised corner pads keep pedestrian space visually connected
 			# through a four-way intersection instead of ending sidewalks abruptly.
 			for x_side in [-1.0, 1.0]:
@@ -839,6 +843,25 @@ func get_junction_turn_types(level: int) -> Array[String]:
 		else:
 			turn_types.append("straight")
 	return turn_types
+
+
+func _add_road_edge_lines(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
+	var lateral := Vector2i(-direction.y, direction.x)
+	var edge_offset := ROAD_HALF_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1] - 0.055
+	for side in [-1.0, 1.0]:
+		var center := _direction_to_world(direction) * 0.52 + _direction_to_world(lateral) * (edge_offset * float(side))
+		center.y = 0.091
+		var size := Vector3(0.46, 0.006, ROAD_EDGE_LINE_WIDTH) if direction.x != 0 else Vector3(ROAD_EDGE_LINE_WIDTH, 0.006, 0.46)
+		_append_top_quad(surface_tool, grid_pos, center, size)
+
+
+func _add_sidewalk_expansion_joint(surface_tool: SurfaceTool, grid_pos: Vector2i, arm_center: Vector3, along_x: bool, sidewalk_width: float) -> void:
+	# Transverse concrete joints divide each metre-long sidewalk slab.
+	var center := arm_center
+	center.y = 0.061
+	var joint_size := Vector3(SIDEWALK_JOINT_WIDTH, 0.002, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.002, SIDEWALK_JOINT_WIDTH)
+	_append_top_quad(surface_tool, grid_pos, center, joint_size)
+
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
@@ -958,6 +981,16 @@ func _get_asphalt_material() -> StandardMaterial3D:
 		return _shared_asphalt_material
 	_shared_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
 	return _shared_asphalt_material
+
+
+func _get_sidewalk_joint_material() -> StandardMaterial3D:
+	if _shared_sidewalk_joint_material != null:
+		return _shared_sidewalk_joint_material
+	_shared_sidewalk_joint_material = StandardMaterial3D.new()
+	_shared_sidewalk_joint_material.albedo_color = Color(0.47, 0.49, 0.46)
+	_shared_sidewalk_joint_material.roughness = 1.0
+	return _shared_sidewalk_joint_material
+
 
 func _get_sidewalk_material() -> StandardMaterial3D:
 	if _shared_sidewalk_material != null:
