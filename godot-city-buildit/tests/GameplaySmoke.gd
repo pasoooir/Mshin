@@ -327,6 +327,49 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		await get_tree().process_frame
 
 
+func _test_highway_gateway_route_topology() -> void:
+	# Use deterministic synthetic highway trips here: the live city save is
+	# restored asynchronously by GameBootstrap and is not guaranteed to exist
+	# when early GameplaySmoke assertions run.
+	var northbound: Array[Vector2i] = []
+	for z in range(TrafficManager.HIGHWAY_MAX_GRID_Z, -2, -1):
+		northbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+	for x in range(TrafficManager.HIGHWAY_GRID_X + 1, -22):
+		northbound.append(Vector2i(x, -1))
+	for x in range(-24, TrafficManager.HIGHWAY_GRID_X - 1, -1):
+		northbound.append(Vector2i(x, -1))
+	for z in range(0, TrafficManager.HIGHWAY_MAX_GRID_Z + 1):
+		northbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+
+	var southbound: Array[Vector2i] = []
+	for z in range(TrafficManager.HIGHWAY_MIN_GRID_Z, 0):
+		southbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+	for x in range(TrafficManager.HIGHWAY_GRID_X + 1, -22):
+		southbound.append(Vector2i(x, -1))
+	for x in range(-24, TrafficManager.HIGHWAY_GRID_X - 1, -1):
+		southbound.append(Vector2i(x, -1))
+	for z in range(-2, TrafficManager.HIGHWAY_MIN_GRID_Z - 1, -1):
+		southbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+
+	var gateway := Vector2i(-23, -1)
+	_check(TrafficManager.is_highway_route_valid(northbound, true), "Northbound highway route must pass the reserved Gateway and return to its external highway source.")
+	_check(TrafficManager.is_highway_route_valid(southbound, false), "Southbound highway route must pass the reserved Gateway and return to its external highway source.")
+	_check(northbound.has(gateway) and southbound.has(gateway), "Both motorway directions must pass through the single protected city Gateway.")
+	for route in [northbound, southbound]:
+		for index in range(route.size() - 1):
+			_check(TrafficManager.is_highway_route_transition_valid(route[index], route[index + 1]), "Motorway route contains an illegal turn or leaves the reserved gateway corridor: %s -> %s." % [str(route[index]), str(route[index + 1])])
+	_check(not TrafficManager.is_highway_route_transition_valid(Vector2i(-28, -2), Vector2i(-27, -2)), "Motorway traffic must not exit the carriageway away from the reserved gateway crossing.")
+	_check(not TrafficManager.is_highway_route_transition_valid(Vector2i(-27, -1), Vector2i(-27, 0)), "Gateway connector traffic must not turn off the reserved access corridor.")
+	var vehicle := TrafficVehicle.new()
+	vehicle.vehicle_kind = "highway"
+	vehicle.lane_index = 1
+	var north_lane := vehicle._lane_position(Vector2i(-28, -2), Vector2i(0, -1))
+	var south_lane := vehicle._lane_position(Vector2i(-28, -2), Vector2i(0, 1))
+	var centre_x := float(TrafficManager.HIGHWAY_GRID_X) * 2.0 + 1.0
+	_check(north_lane.x > centre_x and south_lane.x < centre_x, "Opposing motorway traffic must occupy physically separated carriageways.")
+	vehicle.free()
+
+
 func _test_road_grid_line_cardinal_continuity() -> void:
 	var probe := CityInputScript.new()
 	var cases: Array = [
@@ -5408,6 +5451,7 @@ func _test_persistence_event_signal_coverage() -> void:
 
 func _run_gameplay_test() -> void:
 	await get_tree().process_frame
+	_test_highway_gateway_route_topology()
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
