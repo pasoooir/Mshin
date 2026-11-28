@@ -162,6 +162,15 @@ func _ready() -> void:
 		"MEDIAN_SEGMENT_LENGTH * 0.5",
 		"func _add_highway_longitudinal_marking_with_access_gap(",
 		"func _build_highway_access_markings()",
+		"func _build_highway_access_ramps()",
+		"func _build_highway_signage()",
+		"func _build_highway_reflectors()",
+		"func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
+		"func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
+		"HighwayRamp_Entry",
+		"HighwayRamp_Exit",
+		"HighwayGuardrailPosts",
+		"HighwayShoulderRumbleStrips",
 		"if absf(lane_z) <= HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 1.0:"
 	]:
 		if not world_source.contains(highway_contract):
