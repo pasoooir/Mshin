@@ -713,8 +713,8 @@ func _build_coastal_highway() -> void:
 	var highway_asphalt := _create_asphalt_material()
 	# Match the city-road material's world-space texel density (one repeat per
 	# eight metres). The previous 9x72 scale compressed the aggregate across
-	# the motorway width and tinted it almost black compared with city asphalt.
-	highway_asphalt.albedo_color = Color.WHITE
+	# the motorway width while retaining the deliberate charcoal motorway tone used to distinguish high-speed infrastructure from local streets.
+	highway_asphalt.albedo_color = Color("#555C59")
 	highway_asphalt.uv1_scale = Vector3(HIGHWAY_CARRIAGEWAY_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)
 	const CARRIAGEWAY_WIDTH := HIGHWAY_CARRIAGEWAY_WIDTH
 	const CARRIAGEWAY_OFFSET := HIGHWAY_CARRIAGEWAY_OFFSET
