@@ -5,6 +5,7 @@ const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
+const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -59,6 +60,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
+	_test_shared_asphalt_material_contract()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -368,6 +370,19 @@ func _test_highway_gateway_route_topology() -> void:
 	var centre_x := float(TrafficManager.HIGHWAY_GRID_X) * 2.0 + 1.0
 	_check(north_lane.x > centre_x and south_lane.x < centre_x, "Opposing motorway traffic must occupy physically separated carriageways.")
 	vehicle.free()
+
+
+func _test_shared_asphalt_material_contract() -> void:
+	# Highway and city surfaces need the same aggregate maps, but independent
+	# material instances so UV density and surface tint cannot leak between them.
+	var highway_material := RoadSurfaceMaterialScript.create_asphalt_material()
+	var city_material := RoadSurfaceMaterialScript.create_asphalt_material()
+	_check(highway_material != city_material, "Motorway and city asphalt must use separate material instances so their UV settings remain independent.")
+	_check(highway_material.albedo_texture != null and highway_material.albedo_texture == city_material.albedo_texture, "Motorway and city asphalt must reuse one cached local albedo aggregate texture.")
+	_check(highway_material.normal_enabled and city_material.normal_enabled and highway_material.normal_texture != null and highway_material.normal_texture == city_material.normal_texture, "Motorway and city asphalt must reuse one cached normal map for consistent aggregate relief.")
+	_check(is_equal_approx(highway_material.roughness, 0.97) and is_equal_approx(city_material.roughness, 0.97), "Both road classes must retain the same dry asphalt roughness.")
+	highway_material.free()
+	city_material.free()
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
