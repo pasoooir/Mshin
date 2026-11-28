@@ -1044,7 +1044,7 @@ for visual_contract in [
     "MEDIAN_SEGMENT_LENGTH * 0.5",
     "func _add_highway_longitudinal_marking_with_access_gap(",
     "func _build_highway_access_markings()",
-    "highway_asphalt.albedo_color = Color.WHITE",
+    "highway_asphalt.albedo_color = Color(\"#555C59\")",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
     "func _build_creek_channel(",
