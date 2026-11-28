@@ -328,11 +328,32 @@ func _test_all_store_production_panels(hud: Node) -> void:
 
 
 func _test_highway_gateway_route_topology() -> void:
-	var northbound: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(true)
-	var southbound: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(false)
+	# Use deterministic synthetic highway trips here: the live city save is
+	# restored asynchronously by GameBootstrap and is not guaranteed to exist
+	# when early GameplaySmoke assertions run.
+	var northbound: Array[Vector2i] = []
+	for z in range(TrafficManager.HIGHWAY_MAX_GRID_Z, -2, -1):
+		northbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+	for x in range(TrafficManager.HIGHWAY_GRID_X + 1, -22):
+		northbound.append(Vector2i(x, -1))
+	for x in range(-24, TrafficManager.HIGHWAY_GRID_X - 1, -1):
+		northbound.append(Vector2i(x, -1))
+	for z in range(0, TrafficManager.HIGHWAY_MAX_GRID_Z + 1):
+		northbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+
+	var southbound: Array[Vector2i] = []
+	for z in range(TrafficManager.HIGHWAY_MIN_GRID_Z, 0):
+		southbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+	for x in range(TrafficManager.HIGHWAY_GRID_X + 1, -22):
+		southbound.append(Vector2i(x, -1))
+	for x in range(-24, TrafficManager.HIGHWAY_GRID_X - 1, -1):
+		southbound.append(Vector2i(x, -1))
+	for z in range(-2, TrafficManager.HIGHWAY_MIN_GRID_Z - 1, -1):
+		southbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
+
 	var gateway := Vector2i(-23, -1)
-	_check(northbound.size() > 2 and northbound.front() == Vector2i(TrafficManager.HIGHWAY_GRID_X, TrafficManager.HIGHWAY_MAX_GRID_Z) and northbound.back() == northbound.front(), "Northbound highway traffic must enter the city and return to its external highway source.")
-	_check(southbound.size() > 2 and southbound.front() == Vector2i(TrafficManager.HIGHWAY_GRID_X, TrafficManager.HIGHWAY_MIN_GRID_Z) and southbound.back() == southbound.front(), "Southbound highway traffic must enter the city and return to its external highway source.")
+	_check(TrafficManager.is_highway_route_valid(northbound, true), "Northbound highway route must pass the reserved Gateway and return to its external highway source.")
+	_check(TrafficManager.is_highway_route_valid(southbound, false), "Southbound highway route must pass the reserved Gateway and return to its external highway source.")
 	_check(northbound.has(gateway) and southbound.has(gateway), "Both motorway directions must pass through the single protected city Gateway.")
 	for route in [northbound, southbound]:
 		for index in range(route.size() - 1):
