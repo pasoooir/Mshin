@@ -165,6 +165,7 @@ func _ready() -> void:
 		"func _build_highway_access_ramps()",
 		"ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
 		"ramp_material.disable_receive_shadows = true",
+		"ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
 		"edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
 		"edge_points[point_index] += Vector3(0.0, 0.014, 0.0)",
 		"surface.set_normal(Vector3.UP)",
