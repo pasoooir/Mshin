@@ -49,6 +49,12 @@ func _process(delta: float) -> void:
 	var from_cell: Vector2i = route[_segment_index]
 	var to_cell: Vector2i = route[_segment_index + 1]
 	var travel_direction: Vector2i = to_cell - from_cell
+	if vehicle_kind == "highway" and not TrafficManager.is_highway_route_transition_valid(from_cell, to_cell):
+		push_error("TrafficVehicle stopped: invalid motorway or gateway transition %s -> %s." % [str(from_cell), str(to_cell)])
+		_started = false
+		TrafficManager.release_all_junction_entries(self)
+		queue_free()
+		return
 	lane_direction = travel_direction
 	var from_position: Vector3
 	var to_position: Vector3
