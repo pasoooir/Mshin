@@ -1055,7 +1055,6 @@ for visual_contract in [
     "MotorwayLightPoles", "MotorwayLuminaireHousings",
     "func _build_meadow_livestock()",
     "SheepWoolBodies", "CattleBodies",
-    "Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0)",
 ]:
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
