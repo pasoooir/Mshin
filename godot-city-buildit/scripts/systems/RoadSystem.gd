@@ -51,6 +51,7 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
+var _building_frontage_roads: Dictionary = {}
 
 static var _shared_asphalt_material: StandardMaterial3D
 static var _shared_sidewalk_material: StandardMaterial3D
@@ -60,6 +61,10 @@ static var _shared_white_material: StandardMaterial3D
 static var _shared_sidewalk_joint_material: StandardMaterial3D
 
 func _ready() -> void:
+	if not BuildManager.building_placed.is_connected(_on_building_placed):
+		BuildManager.building_placed.connect(_on_building_placed)
+	if not BuildManager.building_removed.is_connected(_on_building_removed):
+		BuildManager.building_removed.connect(_on_building_removed)
 	print("[RoadSystem] Ready")
 
 func set_road_mode(active: bool) -> void:
@@ -425,6 +430,40 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	_queue_service_recalculation()
 	return true
 
+
+func _on_building_placed(building_data: Dictionary) -> void:
+	var anchor: Vector2i = building_data.get("grid_pos", Vector2i.ZERO)
+	var definition: Dictionary = building_data.get("definition", {})
+	var size: Vector2i = definition.get("size", Vector2i.ONE)
+	var frontage_cells: Dictionary = {}
+	for x in range(size.x):
+		for cell in [anchor + Vector2i(x, -1), anchor + Vector2i(x, size.y)]:
+			if roads.has(cell):
+				frontage_cells[cell] = true
+	for y in range(size.y):
+		for cell in [anchor + Vector2i(-1, y), anchor + Vector2i(size.x, y)]:
+			if roads.has(cell):
+				frontage_cells[cell] = true
+	var building_id := str(building_data.get("id", ""))
+	if building_id.is_empty():
+		return
+	var affected: Array[Vector2i] = []
+	for cell_variant in frontage_cells.keys():
+		var cell: Vector2i = cell_variant
+		affected.append(cell)
+	_building_frontage_roads[building_id] = affected
+	for cell in affected:
+		_refresh_road_neighborhood(cell)
+
+
+func _on_building_removed(building_id: String) -> void:
+	var affected: Array = _building_frontage_roads.get(building_id, [])
+	_building_frontage_roads.erase(building_id)
+	for cell_variant in affected:
+		var cell: Vector2i = cell_variant
+		_refresh_road_neighborhood(cell)
+
+
 func _queue_service_recalculation() -> void:
 	if _service_recalc_queued:
 		return
@@ -640,12 +679,27 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
 			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5)
 			curb_center.y = 0.09
-			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
-			_append_box(curb_tool, grid_pos, curb_center, curb_size)
-			curb_boxes += 1
-
 			var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
 			sidewalk_center.y = 0.03
+			var building_frontage := BuildManager.building_cells.has(grid_pos + side_direction)
+			if building_frontage:
+				# Lower the curb only where a registered building footprint meets
+				# this road tile, then pave a flush pedestrian/driveway apron.
+				var curb_segment_size := Vector3(0.23, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 0.23)
+				for segment_side in [-1.0, 1.0]:
+					var segment_center := curb_center + _direction_to_world(direction) * (0.39 * float(segment_side))
+					_append_box(curb_tool, grid_pos, segment_center, curb_segment_size)
+					curb_boxes += 1
+				var apron_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + (CURB_WIDTH + sidewalk_width) * 0.5)
+				apron_center.y = 0.061
+				var apron_size := Vector3(0.56, 0.002, CURB_WIDTH + sidewalk_width) if along_x else Vector3(CURB_WIDTH + sidewalk_width, 0.002, 0.56)
+				_append_top_quad(sidewalk_tool, grid_pos, apron_center, apron_size)
+				sidewalk_boxes += 1
+			else:
+				var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
+				_append_box(curb_tool, grid_pos, curb_center, curb_size)
+				curb_boxes += 1
+
 			var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
 			_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 			sidewalk_boxes += 1
