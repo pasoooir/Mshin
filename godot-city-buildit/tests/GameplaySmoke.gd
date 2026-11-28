@@ -381,8 +381,6 @@ func _test_shared_asphalt_material_contract() -> void:
 	_check(highway_material.albedo_texture != null and highway_material.albedo_texture == city_material.albedo_texture, "Motorway and city asphalt must reuse one cached local albedo aggregate texture.")
 	_check(highway_material.normal_enabled and city_material.normal_enabled and highway_material.normal_texture != null and highway_material.normal_texture == city_material.normal_texture, "Motorway and city asphalt must reuse one cached normal map for consistent aggregate relief.")
 	_check(is_equal_approx(highway_material.roughness, 0.97) and is_equal_approx(city_material.roughness, 0.97), "Both road classes must retain the same dry asphalt roughness.")
-	highway_material.free()
-	city_material.free()
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
