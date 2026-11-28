@@ -723,7 +723,10 @@ func is_highway_route_valid(route: Array[Vector2i], northbound: bool) -> bool:
 	var expected_start := Vector2i(HIGHWAY_GRID_X, outer_z)
 	if route.front() != expected_start or route.back() != expected_start:
 		return false
-	var gateway: Vector2i = Vector2i(_get_road_system().GATEWAY_ROAD_CELL)
+	var road_system = _get_road_system()
+	if not road_system:
+		return false
+	var gateway: Vector2i = Vector2i(road_system.GATEWAY_ROAD_CELL)
 	if not route.has(gateway):
 		return false
 	for index in range(route.size() - 1):
