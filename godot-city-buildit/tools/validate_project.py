@@ -1046,6 +1046,8 @@ for visual_contract in [
     "func _build_highway_access_markings()",
     "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
+    "ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "surface.set_normal(Vector3.UP)",
     "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
     "const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0",
     "const HIGHWAY_RAMP_CLEARANCE_HALF := 2.5",
