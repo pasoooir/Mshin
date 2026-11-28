@@ -1115,7 +1115,8 @@ for road_contract in [
     "for x in range(chunk_key.x * ROAD_RENDER_CHUNK_SIZE", "for z in range(chunk_key.y * ROAD_RENDER_CHUNK_SIZE",
     "func _add_crosswalk(", "func _get_sidewalk_material(",
     "func _get_curb_material(", "road_placed.emit(grid_pos)",
-    "road_removed.emit(grid_pos)", "EconomyManager.spend_simoleons(ROAD_COST)",
+    "road_removed.emit(grid_pos)", "func validate_road_path(",
+    "func place_road_path(", "EconomyManager.spend_simoleons(total_cost)",
     "func get_road_placement_error("
 ]:
     if road_contract not in road_source:
