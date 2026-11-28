@@ -958,6 +958,7 @@ func _build_highway_access_ramps() -> void:
 	ramp_material.albedo_color = Color("#555C59")
 	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ramp_material.disable_receive_shadows = true
+	ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
