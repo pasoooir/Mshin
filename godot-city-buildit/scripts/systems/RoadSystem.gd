@@ -911,7 +911,9 @@ func get_junction_turn_types(level: int) -> Array[String]:
 	var lane_count := get_road_lane_widths(level).size()
 	var turn_types: Array[String] = []
 	for lane_index in range(lane_count):
-		if lane_count >= 2 and lane_index == 0:
+		if lane_count == 1:
+			turn_types.append("straight_left_right")
+		elif lane_count >= 2 and lane_index == 0:
 			turn_types.append("left")
 		elif lane_count == 2 and lane_index == 1:
 			turn_types.append("straight_right")
@@ -996,20 +998,26 @@ func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, di
 		lateral_offset += lane_width
 
 func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, forward: Vector3, lateral: Vector3, turn_kind: String) -> void:
-	# Straight stem and triangular head.
+	# Every lane keeps a straight stem; shared two-lane streets also show
+	# both permitted turns, while wider roads assign turns to dedicated lanes.
 	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.02, forward, lateral, 0.09, 0.035)
 	var straight_tip := center + forward * 0.09
 	var straight_base := center + forward * 0.035
 	_append_top_triangle(surface_tool, grid_pos, straight_tip, straight_base + lateral * 0.075, straight_base - lateral * 0.075)
-	if turn_kind not in ["left", "right", "straight_right"]:
-		return
-	var turn_sign := -1.0 if turn_kind == "left" else 1.0
-	var branch_direction := lateral * turn_sign
-	var branch_origin := center + forward * 0.045
-	_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.03, branch_direction, forward, 0.08, 0.035)
-	var turn_tip := branch_origin + branch_direction * 0.09
-	var turn_base := turn_tip - branch_direction * 0.05
-	_append_top_triangle(surface_tool, grid_pos, turn_tip, turn_base + forward * 0.065, turn_base - forward * 0.065)
+	var turn_signs: Array[float] = []
+	if turn_kind == "straight_left_right":
+		turn_signs = [-1.0, 1.0]
+	elif turn_kind == "left":
+		turn_signs = [-1.0]
+	elif turn_kind in ["right", "straight_right"]:
+		turn_signs = [1.0]
+	for turn_sign in turn_signs:
+		var branch_direction := lateral * turn_sign
+		var branch_origin := center + forward * 0.045
+		_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.03, branch_direction, forward, 0.08, 0.035)
+		var turn_tip := branch_origin + branch_direction * 0.09
+		var turn_base := turn_tip - branch_direction * 0.05
+		_append_top_triangle(surface_tool, grid_pos, turn_tip, turn_base + forward * 0.065, turn_base - forward * 0.065)
 
 func _append_oriented_marking_quad(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, axis: Vector3, cross_axis: Vector3, length: float, width: float) -> void:
 	var along := axis.normalized() * (length * 0.5)
