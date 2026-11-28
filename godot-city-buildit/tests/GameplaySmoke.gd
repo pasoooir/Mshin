@@ -388,9 +388,11 @@ func _test_shared_asphalt_material_contract() -> void:
 func _test_city_road_surface_detail_contract() -> void:
 	_check(RoadSystemScript.ROAD_EDGE_LINE_WIDTH > 0.0 and RoadSystemScript.ROAD_EDGE_LINE_WIDTH < 0.05, "City roads must use narrow, consistent painted edge guides.")
 	_check(RoadSystemScript.SIDEWALK_JOINT_WIDTH > 0.0 and RoadSystemScript.SIDEWALK_JOINT_WIDTH < RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0], "Sidewalk expansion joints must remain visible but fit inside the narrowest sidewalk.")
+	var road_probe = RoadSystemScript.new()
 	for tier in range(1, 5):
 		var expected_lane_count := tier * 2
-		_check(RoadSystemScript.new().get_road_lane_count(tier) == expected_lane_count, "Road tier %d must preserve its lane-count contract after surface detailing." % tier)
+		_check(road_probe.get_road_lane_count(tier) == expected_lane_count, "Road tier %d must preserve its lane-count contract after surface detailing." % tier)
+	road_probe.free()
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
