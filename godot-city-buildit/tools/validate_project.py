@@ -1066,6 +1066,8 @@ for visual_contract in [
     "func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
     "HighwayOverheadSign",
     "HighwaySignGantryPosts",
+    "board_mesh.size = Vector3(5.8, 0.14, 1.6)",
+    "label.rotation.x = -PI * 0.5",
     "func _build_highway_reflectors()",
     "HighwayShoulderReflectors",
     "HighwayMedianReflectors",
