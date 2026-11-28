@@ -453,7 +453,7 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	var roads = road_system if road_system != null else _road_system()
 	if roads != null and roads.has_road(grid):
 		_clear_bulldoze_highlight()
-		var disconnected_count := roads.get_disconnected_road_count_if_removed(grid)
+		var disconnected_count: int = int(roads.get_disconnected_road_count_if_removed(grid))
 		if pending_bulldoze_road_cell != grid:
 			pending_bulldoze_road_cell = grid
 			if disconnected_count > 0:
