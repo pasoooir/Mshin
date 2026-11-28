@@ -22,6 +22,7 @@ var road_preview_meshes: Dictionary = {}
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
+var pending_bulldoze_road_cell: Vector2i = Vector2i(2147483647, 2147483647)
 
 func _ready() -> void:
 	camera = get_viewport().get_camera_3d()
@@ -419,6 +420,7 @@ func _is_road_upgrade_mode() -> bool:
 	return road_system != null and road_system.is_road_upgrade_mode
 
 func set_bulldoze_mode(active: bool) -> void:
+	pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 	_clear_bulldoze_highlight()
 	bulldoze_mode = active
 	if active:
@@ -429,6 +431,7 @@ func set_bulldoze_mode(active: bool) -> void:
 			road_system.set_road_mode(false)
 
 func set_bulldoze_road_mode(active: bool) -> void:
+	pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 	_clear_bulldoze_highlight()
 	bulldoze_road_mode = active
 	if active:
@@ -450,11 +453,24 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	var roads = road_system if road_system != null else _road_system()
 	if roads != null and roads.has_road(grid):
 		_clear_bulldoze_highlight()
+		var disconnected_count: int = int(roads.get_disconnected_road_count_if_removed(grid))
+		if pending_bulldoze_road_cell != grid:
+			pending_bulldoze_road_cell = grid
+			if disconnected_count > 0:
+				_set_status("Warning: removing this tile disconnects %d road tiles from the highway. Tap this same tile again to confirm, or tap elsewhere to cancel." % disconnected_count)
+			else:
+				_set_status("Confirm road demolition: tap this same tile again to remove it. Tap elsewhere to cancel.")
+			return
+		pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 		if roads.remove_road(grid):
-			_set_status("Road tile removed. Buildings and the rest of the road network were left untouched.")
+			if disconnected_count > 0:
+				_set_status("Road removed. %d road tiles are now disconnected from the highway; restore an alternate connection." % disconnected_count)
+			else:
+				_set_status("Road tile removed.")
 		else:
 			_set_status("Could not remove this road tile.")
 		return
+	pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 	if bulldoze_road_mode:
 		_clear_bulldoze_highlight()
 		_set_status("No road on this tile. Road bulldozer only removes asphalt.")

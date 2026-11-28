@@ -1043,8 +1043,6 @@ for visual_contract in [
     "const MEDIAN_OPENING_LENGTH := 8.0",
     "MEDIAN_SEGMENT_LENGTH * 0.5",
     'highway_asphalt.albedo_color = Color("#555C59")',
-    "material.normal_enabled = true",
-    "normal_image.generate_mipmaps()",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
     "func _build_creek_channel(",
@@ -1057,7 +1055,6 @@ for visual_contract in [
     "MotorwayLightPoles", "MotorwayLuminaireHousings",
     "func _build_meadow_livestock()",
     "SheepWoolBodies", "CattleBodies",
-    "Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0)",
 ]:
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
@@ -1108,7 +1105,8 @@ for road_contract in [
     "TILE_END", "TILE_STRAIGHT", "TILE_CORNER", "TILE_T", "TILE_CROSS",
     "func _refresh_road_neighborhood(", "func _refresh_road_mesh(",
     "func _create_road_mesh(", "SurfaceTool.new()", "ArrayMesh.new()",
-    "func _create_asphalt_textures(", "normal_enabled = true",
+    "RoadSurfaceMaterialScript = preload(\"res://scripts/systems/RoadSurfaceMaterial.gd\")",
+    "func _get_asphalt_material(",
     "ROAD_TEXTURE_WORLD_SCALE", "func _add_road_markings(",
     "const ROAD_RENDER_CHUNK_SIZE: int = 8", "func _rebuild_road_render_chunk(",
     "func _refresh_road_render_chunks_for_cells(", "append_from(tile_node.mesh, surface_index, local_transform)",
@@ -1127,10 +1125,20 @@ if "func _refresh_road_neighborhood" in road_source:
     refresh_body = re.search(r"func _refresh_road_neighborhood\(.*?(?=\nfunc |\Z)", road_source, re.S)
     if refresh_body is None or "CARDINAL_DIRECTIONS" not in refresh_body.group(0):
         errors.append("Placing/removing a road must refresh all four neighboring road meshes")
-if "func _create_asphalt_textures" in road_source:
-    asphalt_body = re.search(r"func _create_asphalt_textures\(.*?(?=\nfunc |\Z)", road_source, re.S)
-    if asphalt_body is None or "normal_image" not in asphalt_body.group(0) or "fine_grain" not in asphalt_body.group(0) or "image.generate_mipmaps()" not in asphalt_body.group(0) or "normal_image.generate_mipmaps()" not in asphalt_body.group(0):
-        errors.append("Asphalt must include natural grain variation and a generated normal map")
+road_surface_material_path = ROOT / "scripts/systems/RoadSurfaceMaterial.gd"
+if not road_surface_material_path.is_file():
+    errors.append("Shared road/highway asphalt material factory is missing")
+else:
+    road_surface_material_source = road_surface_material_path.read_text(encoding="utf-8")
+    for asphalt_contract in [
+        "static func create_asphalt_material() -> StandardMaterial3D:",
+        "var fine_grain :=",
+        "material.normal_enabled = true",
+        "normal_image.generate_mipmaps()",
+        "Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0)",
+    ]:
+        if asphalt_contract not in road_surface_material_source:
+            errors.append(f"Shared asphalt material contract is missing: {asphalt_contract}")
 gameplay_smoke = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
 performance_monitor_source = (ROOT / "scripts/autoload/PerformanceMonitor.gd").read_text(encoding="utf-8")
 for contract in [

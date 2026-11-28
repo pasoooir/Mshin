@@ -2211,6 +2211,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "The far end of the seeded starter connector must be connected to the gateway.")
 
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway bridge tile must be removable for the connectivity test.")
+	_check(road_system.get_disconnected_road_count_if_removed(Vector2i(0, 0)) > 0, "Road demolition impact preview must detect the far road segment that would lose Gateway connectivity.")
 	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
 	_check(not road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Removing both bridge tiles must disconnect the far road segment from the highway gateway.")
 	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside a disconnected road segment must lose valid road access.")
@@ -5664,14 +5665,18 @@ func _run_gameplay_test() -> void:
 		_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
 		input_node.set_bulldoze_road_mode(true)
 		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected asphalt tile.")
+		_check(road_system.has_road(test_road_cell), "First road-only bulldozer tap must request confirmation without removing asphalt.")
+		input_node._handle_bulldoze_cell(test_road_cell, road_system)
+		_check(not road_system.has_road(test_road_cell), "Confirmed road-only bulldozer action did not remove the selected asphalt tile.")
 		input_node.set_bulldoze_road_mode(false)
 		# The general bulldozer must also remove road tiles without touching buildings.
 		var general_road_cell := Vector2i(18, 0)
 		_check(road_system.place_road(general_road_cell), "Could not create test road tile for general bulldozer.")
 		input_node.set_bulldoze_mode(true)
 		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove a road tile.")
+		_check(road_system.has_road(general_road_cell), "First general bulldozer tap must request confirmation without removing asphalt.")
+		input_node._handle_bulldoze_cell(general_road_cell, road_system)
+		_check(not road_system.has_road(general_road_cell), "Confirmed general bulldozer action did not remove a road tile.")
 		input_node.set_bulldoze_mode(false)
 		# General building demolition requires a second tap and unregisters the whole footprint.
 		var demo_cell := Vector2i(12, 1)

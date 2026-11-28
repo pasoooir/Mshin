@@ -1,5 +1,7 @@
 extends Node3D
 
+const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+
 signal road_placed(grid_pos: Vector2i)
 signal road_removed(grid_pos: Vector2i)
 signal road_upgraded(grid_pos: Vector2i, new_level: int)
@@ -338,6 +340,29 @@ func restore_road(grid_pos: Vector2i) -> bool:
 func place_road_at_world(world_pos: Vector3) -> bool:
 	return place_road(BuildManager.world_to_grid(world_pos))
 
+func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
+	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
+		return 0
+	# Count only tiles newly disconnected by this removal; pre-existing isolated
+	# legacy segments must not inflate the warning shown to the player.
+	var previously_disconnected := roads.size() - get_gateway_connected_roads().size()
+	# Simulate Gateway reachability after demolition without mutating live state.
+	var visited: Dictionary = {}
+	var pending: Array[Vector2i] = [GATEWAY_ROAD_CELL]
+	var cursor := 0
+	while cursor < pending.size():
+		var current := pending[cursor]
+		cursor += 1
+		if current == grid_pos or visited.has(current) or not roads.has(current):
+			continue
+		visited[current] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour: Vector2i = current + direction
+			if neighbour != grid_pos and roads.has(neighbour) and not visited.has(neighbour):
+				pending.append(neighbour)
+	var disconnected_after_removal := roads.size() - 1 - visited.size()
+	return maxi(0, disconnected_after_removal - previously_disconnected)
+
 func remove_road(grid_pos: Vector2i) -> bool:
 	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
 		return false
@@ -591,7 +616,11 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 
 	_add_road_markings(marking_tool, white_marking_tool, sidewalk_tool, grid_pos, tile_kind, arms, road_level)
 	marking_boxes = _count_marking_boxes(tile_kind, arms, grid_pos)
-	white_marking_boxes = arms.size() * 5 if tile_kind == TILE_CROSS else arms.size() * _lane_divider_offsets(road_level).size() * 2
+	if tile_kind in [TILE_CROSS, TILE_T]:
+		# Every active approach gets five zebra stripes plus one stop bar.
+		white_marking_boxes = arms.size() * 6
+	else:
+		white_marking_boxes = arms.size() * _lane_divider_offsets(road_level).size() * 2
 	if tile_kind == TILE_CROSS:
 		sidewalk_boxes += 4
 
@@ -657,19 +686,24 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
+	if tile_kind in [TILE_CROSS, TILE_T]:
+		# Zebra crossings and stop bars are painted on every open approach,
+		# including the terminating approach of a T-junction.
+		for direction in arms:
+			_add_crosswalk(white_surface_tool, grid_pos, direction)
+			_add_stop_line(white_surface_tool, grid_pos, direction)
+		if tile_kind == TILE_CROSS:
+			# Small raised corner pads keep pedestrian space visually connected
+			# through a four-way intersection instead of ending sidewalks abruptly.
+			for x_side in [-1.0, 1.0]:
+				for z_side in [-1.0, 1.0]:
+					var corner_center := Vector3(x_side * 0.82, 0.095, z_side * 0.82)
+					_append_top_quad(sidewalk_surface_tool, grid_pos, corner_center, Vector3(0.34, 0.06, 0.34))
+			return
+
 	if tile_kind != TILE_CROSS:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
-	if tile_kind == TILE_CROSS:
-		for direction in arms:
-			_add_crosswalk(white_surface_tool, grid_pos, direction)
-		# Small raised corner pads keep pedestrian space visually connected
-		# through a four-way intersection instead of ending sidewalks abruptly.
-		for x_side in [-1.0, 1.0]:
-			for z_side in [-1.0, 1.0]:
-				var corner_center := Vector3(x_side * 0.82, 0.095, z_side * 0.82)
-				_append_top_quad(sidewalk_surface_tool, grid_pos, corner_center, Vector3(0.34, 0.06, 0.34))
-		return
 
 	if tile_kind == TILE_CORNER:
 		for direction in arms:
@@ -746,6 +780,14 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 		var stripe_size := Vector3(0.10, 0.006, 0.075) if direction.x != 0 else Vector3(0.075, 0.006, 0.10)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
 
+func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
+	# Stop bars sit on the vehicle side of the zebra crossing and span the
+	# carriageway, not the sidewalk or curb.
+	var center := _direction_to_world(direction) * 0.36
+	center.y = 0.09
+	var stop_bar_size := Vector3(0.065, 0.006, 1.12) if direction.x != 0 else Vector3(1.12, 0.006, 0.065)
+	_append_top_quad(surface_tool, grid_pos, center, stop_bar_size)
+
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
 		return 0
@@ -768,51 +810,8 @@ func _add_surface(array_mesh: ArrayMesh, surface_tool: SurfaceTool, material: Ma
 func _get_asphalt_material() -> StandardMaterial3D:
 	if _shared_asphalt_material != null:
 		return _shared_asphalt_material
-	var texture_pair := _create_asphalt_textures()
-	_shared_asphalt_material = StandardMaterial3D.new()
-	_shared_asphalt_material.albedo_texture = texture_pair[0]
-	_shared_asphalt_material.normal_enabled = true
-	_shared_asphalt_material.normal_texture = texture_pair[1]
-	_shared_asphalt_material.normal_scale = 0.24
-	_shared_asphalt_material.roughness = 0.97
-	_shared_asphalt_material.metallic = 0.0
-	_shared_asphalt_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_shared_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
 	return _shared_asphalt_material
-
-
-func _create_asphalt_textures() -> Array[Texture2D]:
-	const TEXTURE_SIZE: int = 256
-	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
-	var heights := PackedFloat32Array()
-	heights.resize(TEXTURE_SIZE * TEXTURE_SIZE)
-	for y in range(TEXTURE_SIZE):
-		var angle_y := TAU * float(y) / float(TEXTURE_SIZE)
-		for x in range(TEXTURE_SIZE):
-			var angle_x := TAU * float(x) / float(TEXTURE_SIZE)
-			# Integer-frequency trigonometric layers tile seamlessly in both
-			# directions, so neighboring road cells never show texture seams.
-			var broad := sin(angle_x * 2.0 + cos(angle_y * 3.0)) * 0.55 + cos(angle_y * 2.0 - sin(angle_x * 3.0)) * 0.45
-			var medium := sin(angle_x * 7.0 + angle_y * 5.0) * 0.5 + cos(angle_x * 11.0 - angle_y * 9.0) * 0.5
-			var grain := sin(angle_x * 37.0 + angle_y * 29.0) * 0.5 + cos(angle_x * 53.0 - angle_y * 47.0) * 0.5
-			var fine_grain := sin(angle_x * 83.0 + angle_y * 71.0) * 0.5 + cos(angle_x * 97.0 - angle_y * 89.0) * 0.5
-			var aggregate_signal := sin(angle_x * 61.0 + cos(angle_y * 73.0)) * cos(angle_y * 67.0 - sin(angle_x * 59.0))
-			var aggregate := 0.025 if aggregate_signal > 0.985 else (-0.025 if aggregate_signal < -0.985 else 0.0)
-			var height_value := clampf(0.235 + broad * 0.032 + medium * 0.018 + grain * 0.009 + fine_grain * 0.004 + aggregate, 0.12, 0.34)
-			heights[y * TEXTURE_SIZE + x] = height_value
-			image.set_pixel(x, y, Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0))
-	var normal_image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
-	for y in range(TEXTURE_SIZE):
-		for x in range(TEXTURE_SIZE):
-			var left := heights[y * TEXTURE_SIZE + posmod(x - 1, TEXTURE_SIZE)]
-			var right := heights[y * TEXTURE_SIZE + posmod(x + 1, TEXTURE_SIZE)]
-			var up := heights[posmod(y - 1, TEXTURE_SIZE) * TEXTURE_SIZE + x]
-			var down := heights[posmod(y + 1, TEXTURE_SIZE) * TEXTURE_SIZE + x]
-			var dx := (right - left) * 4.0
-			var dy := (down - up) * 4.0
-			normal_image.set_pixel(x, y, Color(0.5 - dx, 0.5 - dy, 1.0, 1.0))
-	image.generate_mipmaps()
-	normal_image.generate_mipmaps()
-	return [ImageTexture.create_from_image(image), ImageTexture.create_from_image(normal_image)]
 
 func _get_sidewalk_material() -> StandardMaterial3D:
 	if _shared_sidewalk_material != null:
