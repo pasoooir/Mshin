@@ -957,8 +957,10 @@ func _build_highway_access_ramps() -> void:
 	var ramp_material := _create_asphalt_material()
 	ramp_material.albedo_color = Color("#555C59")
 	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ramp_material.disable_receive_shadows = true
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	edge_material.albedo_color = Color("#E8ECE8")
 	var widths: Array[float] = [3.2, 3.4, 3.7, 4.0]
 	var exit_points: Array[Vector3] = [
@@ -987,8 +989,10 @@ func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[
 	var left_edge := _offset_road_path(points, widths, -1.0)
 	var right_edge := _offset_road_path(points, widths, 1.0)
 	for edge_index in range(2):
-		var edge_points: Array[Vector3] = left_edge if edge_index == 0 else right_edge
-		var edge_widths: Array[float] = [0.075, 0.075, 0.075, 0.075]
+		var edge_points: Array[Vector3] = left_edge.duplicate() if edge_index == 0 else right_edge.duplicate()
+		for point_index in range(edge_points.size()):
+			edge_points[point_index] += Vector3(0.0, 0.014, 0.0)
+		var edge_widths: Array[float] = [0.11, 0.11, 0.11, 0.11]
 		var edge := MeshInstance3D.new()
 		edge.name = ramp_name + "_Edge_%d" % edge_index
 		edge.mesh = _create_tapered_road_mesh(edge_points, edge_widths)
