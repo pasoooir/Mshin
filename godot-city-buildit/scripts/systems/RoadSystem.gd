@@ -389,7 +389,10 @@ func get_disconnected_building_count_if_removed(grid_pos: Vector2i) -> int:
 	for building in BuildManager.buildings.values():
 		if not is_instance_valid(building):
 			continue
-		var definition: Dictionary = building.get("definition")
+		var definition_value: Variant = building.get("definition")
+		if not definition_value is Dictionary:
+			continue
+		var definition: Dictionary = definition_value
 		if definition.is_empty():
 			continue
 		var anchor: Vector2i = building.get("grid_pos")
