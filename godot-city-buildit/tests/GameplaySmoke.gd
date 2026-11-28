@@ -6661,6 +6661,28 @@ func _run_gameplay_test() -> void:
 	_check(home != null and home.upgrade_in_progress and home.upgrade_stage == 2, "Second residential upgrade must remain in progress before save.")
 	home.upgrade_finish_unix = int(Time.get_unix_time_from_system()) + 3600
 
+	# Verify that each road tier adds real, evenly sized lanes and that
+	# junction turn arrows follow right-hand traffic from inner to outer lanes.
+	var expected_lane_counts: Array[int] = [2, 4, 6, 8]
+	var expected_turns: Array[Array] = [
+		["straight"],
+		["left", "straight_right"],
+		["left", "straight", "right"],
+		["left", "straight", "straight", "right"]
+	]
+	var previous_road_half_width := 0.0
+	for tier in range(1, 5):
+		var lane_widths: Array[float] = road_system.get_road_lane_widths(tier)
+		_check(road_system.get_road_lane_count(tier) == expected_lane_counts[tier - 1], "Road tier %d must expose the correct total lane count." % tier)
+		_check(road_system.get_junction_turn_types(tier) == expected_turns[tier - 1], "Road tier %d must assign left/straight/right arrows to the correct approach lanes." % tier)
+		_check(lane_widths.size() > 0, "Road tier %d must expose at least one lane per direction." % tier)
+		for lane_width in lane_widths:
+			_check(absf(lane_width - lane_widths[0]) <= 0.002, "Road tier %d must divide each carriageway into equal-width lanes." % tier)
+		var road_half_width: float = RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[tier - 1]
+		_check(road_half_width > previous_road_half_width, "Each road upgrade tier must visibly widen the carriageway.")
+		_check(is_equal_approx(road_half_width + RoadSystemScript.CURB_WIDTH + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[tier - 1], 1.0), "Road tier %d must keep asphalt, curb and sidewalk within its two-metre grid cell." % tier)
+		previous_road_half_width = road_half_width
+
 	# Verify the four supported road tiers, their real unlock levels and the
 	# researched upper-end per-tile upgrade costs before persisting the city.
 	var road_upgrade_cell := Vector2i(0, 0)

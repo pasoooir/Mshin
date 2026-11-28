@@ -10,8 +10,10 @@ signal road_mode_changed(active: bool)
 const GRID_SIZE: float = 2.0
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 50
-const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [0.66, 0.70, 0.74, 0.78]
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.24, 0.20, 0.16, 0.12]
+# Each tier widens the carriageway while keeping curb + sidewalk inside
+# the two-metre road cell. Lane-divider offsets are boundaries, not lane centres.
+const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [0.58, 0.66, 0.74, 0.82]
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.34, 0.26, 0.18, 0.10]
 const CURB_WIDTH: float = 0.08
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
@@ -692,6 +694,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		for direction in arms:
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
 			_add_stop_line(white_surface_tool, grid_pos, direction)
+			_add_junction_turn_arrows(white_surface_tool, grid_pos, direction, road_level)
 		if tile_kind == TILE_CROSS:
 			# Small raised corner pads keep pedestrian space visually connected
 			# through a four-way intersection instead of ending sidewalks abruptly.
@@ -751,14 +754,43 @@ func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direc
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _lane_divider_offsets(level: int) -> Array[float]:
+	# Return equal-width lane boundaries for one traffic direction. The centre
+	# double-yellow line remains at zero; these are the dashed lane separators.
 	match clampi(level, 1, 4):
 		2:
-			return [0.28]
+			return [0.33]
 		3:
-			return [0.28, 0.52]
+			return [0.247, 0.493]
 		4:
-			return [0.28, 0.52, 0.70]
+			return [0.205, 0.410, 0.615]
 	return []
+
+func get_road_lane_widths(level: int) -> Array[float]:
+	var tier := clampi(level, 1, 4)
+	var boundaries: Array[float] = [0.0]
+	boundaries.append_array(_lane_divider_offsets(tier))
+	boundaries.append(ROAD_HALF_WIDTH_BY_LEVEL[tier - 1])
+	var widths: Array[float] = []
+	for index in range(boundaries.size() - 1):
+		widths.append(boundaries[index + 1] - boundaries[index])
+	return widths
+
+func get_road_lane_count(level: int) -> int:
+	return get_road_lane_widths(level).size() * 2
+
+func get_junction_turn_types(level: int) -> Array[String]:
+	var lane_count := get_road_lane_widths(level).size()
+	var turn_types: Array[String] = []
+	for lane_index in range(lane_count):
+		if lane_count >= 2 and lane_index == 0:
+			turn_types.append("left")
+		elif lane_count == 2 and lane_index == 1:
+			turn_types.append("straight_right")
+		elif lane_count >= 3 and lane_index == lane_count - 1:
+			turn_types.append("right")
+		else:
+			turn_types.append("straight")
+	return turn_types
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
@@ -787,6 +819,62 @@ func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 	center.y = 0.09
 	var stop_bar_size := Vector3(0.065, 0.006, 1.12) if direction.x != 0 else Vector3(1.12, 0.006, 0.065)
 	_append_top_quad(surface_tool, grid_pos, center, stop_bar_size)
+
+func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
+	# Right-hand traffic approaches the junction on the positive lateral side
+	# of each outward-facing road arm. Lane centres come from the same boundary
+	# data used to paint separators, so arrows remain centred after upgrades.
+	var lane_widths := get_road_lane_widths(road_level)
+	var turn_types := get_junction_turn_types(road_level)
+	var lateral := _direction_to_world(Vector2i(-direction.y, direction.x))
+	var forward := -_direction_to_world(direction)
+	var lateral_offset := 0.0
+	for lane_index in range(lane_widths.size()):
+		var lane_width: float = lane_widths[lane_index]
+		var lane_center_offset := lateral_offset + lane_width * 0.5
+		var lane_center := _direction_to_world(direction) * 0.80 + lateral * lane_center_offset
+		lane_center.y = 0.098
+		_append_lane_direction_arrow(surface_tool, grid_pos, lane_center, forward, lateral, turn_types[lane_index])
+		lateral_offset += lane_width
+
+func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, forward: Vector3, lateral: Vector3, turn_kind: String) -> void:
+	# Straight stem and triangular head.
+	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.035, forward, lateral, 0.17, 0.035)
+	var straight_tip := center + forward * 0.17
+	var straight_base := center + forward * 0.065
+	_append_top_triangle(surface_tool, grid_pos, straight_tip, straight_base + lateral * 0.075, straight_base - lateral * 0.075)
+	if turn_kind not in ["left", "right", "straight_right"]:
+		return
+	var turn_sign := -1.0 if turn_kind == "left" else 1.0
+	var branch_direction := lateral * turn_sign
+	var branch_origin := center + forward * 0.045
+	_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.03, branch_direction, forward, 0.08, 0.035)
+	var turn_tip := branch_origin + branch_direction * 0.09
+	var turn_base := turn_tip - branch_direction * 0.05
+	_append_top_triangle(surface_tool, grid_pos, turn_tip, turn_base + forward * 0.065, turn_base - forward * 0.065)
+
+func _append_oriented_marking_quad(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, axis: Vector3, cross_axis: Vector3, length: float, width: float) -> void:
+	var along := axis.normalized() * (length * 0.5)
+	var across := cross_axis.normalized() * (width * 0.5)
+	var p0 := center - along - across
+	var p1 := center - along + across
+	var p2 := center + along + across
+	var p3 := center + along - across
+	_append_top_triangle(surface_tool, grid_pos, p0, p1, p2)
+	_append_top_triangle(surface_tool, grid_pos, p0, p2, p3)
+
+func _append_top_triangle(surface_tool: SurfaceTool, grid_pos: Vector2i, a: Vector3, b: Vector3, c: Vector3) -> void:
+	if (b - a).cross(c - a).y < 0.0:
+		var swap_point := b
+		b = c
+		c = swap_point
+	for point in [a, b, c]:
+		surface_tool.set_normal(Vector3.UP)
+		surface_tool.set_uv(Vector2(
+			(float(grid_pos.x) * GRID_SIZE + GRID_HALF + point.x) / ROAD_TEXTURE_WORLD_SCALE,
+			(float(grid_pos.y) * GRID_SIZE + GRID_HALF + point.z) / ROAD_TEXTURE_WORLD_SCALE
+		))
+		surface_tool.add_vertex(point)
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
