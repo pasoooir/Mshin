@@ -525,6 +525,10 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 			break
 
 func _grid_line(start: Vector2i, finish: Vector2i) -> Array[Vector2i]:
+	# Road tiles connect cardinally only. Standard Bresenham advances X and Y
+	# in the same iteration for diagonal lines, creating corner-touching tiles
+	# that are visually adjacent but disconnected in RoadSystem's graph.
+	# Emit each axis step separately so every consecutive tile shares an edge.
 	var cells: Array[Vector2i] = []
 	var x: int = start.x
 	var y: int = start.y
@@ -538,10 +542,11 @@ func _grid_line(start: Vector2i, finish: Vector2i) -> Array[Vector2i]:
 		if doubled_error > -dy:
 			error -= dy
 			x += sx
+			cells.append(Vector2i(x, y))
 		if doubled_error < dx:
 			error += dx
 			y += sy
-		cells.append(Vector2i(x, y))
+			cells.append(Vector2i(x, y))
 	return cells
 
 func _end_road_stroke(pointer_id: int) -> void:
