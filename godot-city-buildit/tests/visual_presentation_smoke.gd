@@ -163,6 +163,8 @@ func _ready() -> void:
 		"func _add_highway_longitudinal_marking_with_access_gap(",
 		"func _build_highway_access_markings()",
 		"func _build_highway_access_ramps()",
+		"ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
+		"surface.set_normal(Vector3.UP)",
 		"func _build_highway_signage()",
 		"func _build_highway_reflectors()",
 		"func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
