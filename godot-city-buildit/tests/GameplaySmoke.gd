@@ -2179,6 +2179,31 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._refresh_processing()
 
 
+
+func _test_road_path_transaction(road_system) -> void:
+	var first_cell := Vector2i(2, 0)
+	var second_cell := Vector2i(3, 0)
+	var invalid_path: Array[Vector2i] = [first_cell, second_cell, Vector2i(1000, 1000)]
+	var funds_before := EconomyManager.simoleons
+	var invalid_result: Dictionary = road_system.validate_road_path(invalid_path)
+	_check(not bool(invalid_result.get("valid", true)), "A road path containing an out-of-world tile must fail validation before any placement.")
+	_check(not road_system.place_road_path(invalid_path), "An invalid road path must not be partially committed.")
+	_check(not road_system.has_road(first_cell) and not road_system.has_road(second_cell), "Failed route validation must leave every planned road tile untouched.")
+	_check(EconomyManager.simoleons == funds_before, "Failed route validation must not deduct Simoleons.")
+	var valid_path: Array[Vector2i] = [first_cell, second_cell]
+	var valid_result: Dictionary = road_system.validate_road_path(valid_path)
+	_check(bool(valid_result.get("valid", false)) and int(valid_result.get("cost", -1)) == 2 * RoadSystemScript.ROAD_COST, "A connected two-tile route must validate with the exact aggregate cost.")
+	if bool(valid_result.get("valid", false)):
+		_check(road_system.place_road_path(valid_path), "A fully validated connected route must commit successfully.")
+		_check(road_system.has_road(first_cell) and road_system.has_road(second_cell), "A committed route must create every planned tile.")
+		_check(EconomyManager.simoleons == funds_before - 2 * RoadSystemScript.ROAD_COST, "A committed route must deduct the aggregate route cost exactly once.")
+		road_system.remove_road(second_cell)
+		road_system.remove_road(first_cell)
+		EconomyManager.add_simoleons(2 * RoadSystemScript.ROAD_COST)
+	_check(not road_system.has_road(first_cell) and not road_system.has_road(second_cell), "Road path transaction test must clean up its temporary tiles.")
+	_check(EconomyManager.simoleons == funds_before, "Road path transaction test must restore the original Simoleon balance.")
+
+
 func _test_road_gateway_connectivity(road_system) -> void:
 	var saved_simoleons := EconomyManager.simoleons
 	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "The seeded highway gateway tile must belong to the connected road network.")
@@ -5479,6 +5504,7 @@ func _run_gameplay_test() -> void:
 		return
 	road_system.seed_starter_access()
 	_test_road_gateway_connectivity(road_system)
+	_test_road_path_transaction(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
 	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
