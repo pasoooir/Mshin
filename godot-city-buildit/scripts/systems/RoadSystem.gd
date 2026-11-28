@@ -24,6 +24,8 @@ const ROAD_RENDER_CHUNK_SIZE: int = 8
 const CROSSWALK_STRIPE_COUNT: int = 5
 const CROSSWALK_DEPTH: float = 0.36
 const CROSSWALK_STRIPE_DEPTH: float = 0.055
+const ROAD_EDGE_LINE_WIDTH: float = 0.025
+const SIDEWALK_JOINT_WIDTH: float = 0.018
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 
 const DIR_UP := Vector2i(0, -1)
@@ -55,6 +57,7 @@ static var _shared_sidewalk_material: StandardMaterial3D
 static var _shared_curb_material: StandardMaterial3D
 static var _shared_yellow_material: StandardMaterial3D
 static var _shared_white_material: StandardMaterial3D
+static var _shared_sidewalk_joint_material: StandardMaterial3D
 
 func _ready() -> void:
 	print("[RoadSystem] Ready")
@@ -597,17 +600,20 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	var white_marking_tool := SurfaceTool.new()
 	var curb_tool := SurfaceTool.new()
 	var sidewalk_tool := SurfaceTool.new()
+	var sidewalk_joint_tool := SurfaceTool.new()
 	asphalt_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	marking_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	white_marking_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	curb_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sidewalk_joint_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var asphalt_boxes := 0
 	var marking_boxes := 0
 	var white_marking_boxes := 0
 	var curb_boxes := 0
 	var sidewalk_boxes := 0
+	var sidewalk_joint_boxes := 0
 
 	# Build the road surface as connected half-cell arms. A connected
 	# perpendicular neighbor expands that side to the tile edge; otherwise
@@ -643,6 +649,8 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
 			_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 			sidewalk_boxes += 1
+			_add_sidewalk_expansion_joint(sidewalk_joint_tool, grid_pos, arm_center_along, along_x, sidewalk_width)
+			sidewalk_joint_boxes += 1
 
 	# A dead-end stub receives a transverse curb cap at the unconnected end.
 	var connections := get_road_connections(grid_pos)
@@ -661,7 +669,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		# Every approach gets a full-width zebra crossing and one stop bar.
 		white_marking_boxes = arms.size() * (CROSSWALK_STRIPE_COUNT + 1)
 	else:
-		white_marking_boxes = arms.size() * _lane_divider_offsets(road_level).size() * 2
+		white_marking_boxes = arms.size() * (_lane_divider_offsets(road_level).size() * 2 + 2)
 	if tile_kind == TILE_CROSS:
 		sidewalk_boxes += 4
 
@@ -671,6 +679,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	_add_surface(road_mesh, white_marking_tool, _get_white_marking_material(), white_marking_boxes)
 	_add_surface(road_mesh, curb_tool, _get_curb_material(), curb_boxes)
 	_add_surface(road_mesh, sidewalk_tool, _get_sidewalk_material(), sidewalk_boxes)
+	_add_surface(road_mesh, sidewalk_joint_tool, _get_sidewalk_joint_material(), sidewalk_joint_boxes)
 
 	var instance := MeshInstance3D.new()
 	instance.name = "Road_%d_%d_L%d_%s" % [grid_pos.x, grid_pos.y, road_level, tile_kind]
