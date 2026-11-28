@@ -59,6 +59,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
+	_test_highway_gateway_route_topology()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -325,6 +326,28 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		hud.call("_close_production_panel")
 		probe.queue_free()
 		await get_tree().process_frame
+
+
+func _test_highway_gateway_route_topology() -> void:
+	var northbound: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(true)
+	var southbound: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(false)
+	var gateway := Vector2i(-23, -1)
+	_check(northbound.size() > 2 and northbound.front() == Vector2i(TrafficManager.HIGHWAY_GRID_X, TrafficManager.HIGHWAY_MAX_GRID_Z) and northbound.back() == northbound.front(), "Northbound highway traffic must enter the city and return to its external highway source.")
+	_check(southbound.size() > 2 and southbound.front() == Vector2i(TrafficManager.HIGHWAY_GRID_X, TrafficManager.HIGHWAY_MIN_GRID_Z) and southbound.back() == southbound.front(), "Southbound highway traffic must enter the city and return to its external highway source.")
+	_check(northbound.has(gateway) and southbound.has(gateway), "Both motorway directions must pass through the single protected city Gateway.")
+	for route in [northbound, southbound]:
+		for index in range(route.size() - 1):
+			_check(TrafficManager.is_highway_route_transition_valid(route[index], route[index + 1]), "Motorway route contains an illegal turn or leaves the reserved gateway corridor: %s -> %s." % [str(route[index]), str(route[index + 1])])
+	_check(not TrafficManager.is_highway_route_transition_valid(Vector2i(-28, -2), Vector2i(-27, -2)), "Motorway traffic must not exit the carriageway away from the reserved gateway crossing.")
+	_check(not TrafficManager.is_highway_route_transition_valid(Vector2i(-27, -1), Vector2i(-27, 0)), "Gateway connector traffic must not turn off the reserved access corridor.")
+	var vehicle := TrafficVehicle.new()
+	vehicle.vehicle_kind = "highway"
+	vehicle.lane_index = 1
+	var north_lane := vehicle._lane_position(Vector2i(-28, -2), Vector2i(0, -1))
+	var south_lane := vehicle._lane_position(Vector2i(-28, -2), Vector2i(0, 1))
+	var centre_x := float(TrafficManager.HIGHWAY_GRID_X) * 2.0 + 1.0
+	_check(north_lane.x > centre_x and south_lane.x < centre_x, "Opposing motorway traffic must occupy physically separated carriageways.")
+	vehicle.free()
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
