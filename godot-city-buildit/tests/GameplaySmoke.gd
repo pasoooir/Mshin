@@ -6680,6 +6680,7 @@ func _run_gameplay_test() -> void:
 		["left", "straight", "straight", "right"]
 	]
 	var previous_road_half_width := 0.0
+	var previous_crosswalk_span := 0.0
 	for tier in range(1, 5):
 		var lane_widths: Array[float] = road_system.get_road_lane_widths(tier)
 		_check(road_system.get_road_lane_count(tier) == expected_lane_counts[tier - 1], "Road tier %d must expose the correct total lane count." % tier)
@@ -6690,7 +6691,13 @@ func _run_gameplay_test() -> void:
 		var road_half_width: float = RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[tier - 1]
 		_check(road_half_width > previous_road_half_width, "Each road upgrade tier must visibly widen the carriageway.")
 		_check(is_equal_approx(road_half_width + RoadSystemScript.CURB_WIDTH + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[tier - 1], 1.0), "Road tier %d must keep asphalt, curb and sidewalk within its two-metre grid cell." % tier)
+		var crosswalk_span: float = road_system.get_crosswalk_span(tier)
+		var stop_line_span: float = road_system.get_stop_line_span(tier)
+		_check(crosswalk_span > previous_crosswalk_span, "Crosswalks must widen with every road upgrade tier.")
+		_check(crosswalk_span < road_half_width * 2.0, "Crosswalk stripes must remain inside the asphalt edges.")
+		_check(stop_line_span > 0.0 and stop_line_span < crosswalk_span, "Stop bars must span nearly the full road width while leaving a curb margin.")
 		previous_road_half_width = road_half_width
+		previous_crosswalk_span = crosswalk_span
 
 	# Verify the four supported road tiers, their real unlock levels and the
 	# researched upper-end per-tile upgrade costs before persisting the city.
