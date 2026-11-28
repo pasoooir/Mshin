@@ -735,14 +735,14 @@ func _build_coastal_highway() -> void:
 	# Contrasting shoulder strips sit just inside the asphalt edge and are
 	# batched into one draw call for mobile rendering.
 	var shoulder_strip_mesh := BoxMesh.new()
-	shoulder_strip_mesh.size = Vector3(1.45, 0.012, HIGHWAY_LENGTH - 2.0)
+	shoulder_strip_mesh.size = Vector3(1.25, 0.012, HIGHWAY_LENGTH - 2.0)
 	var shoulder_strips := MultiMesh.new()
 	shoulder_strips.transform_format = MultiMesh.TRANSFORM_3D
 	shoulder_strips.mesh = shoulder_strip_mesh
 	shoulder_strips.instance_count = 2
 	for index in range(2):
 		var side := -1.0 if index == 0 else 1.0
-		shoulder_strips.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + side * 10.25, 0.163, 0.0)))
+		shoulder_strips.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + side * 12.45, 0.163, 0.0)))
 	var shoulder_strip_instance := MultiMeshInstance3D.new()
 	shoulder_strip_instance.name = "HighwayShoulderStrips"
 	shoulder_strip_instance.multimesh = shoulder_strips
@@ -755,9 +755,9 @@ func _build_coastal_highway() -> void:
 	# Three lanes in each direction. Four dashed separators are one MultiMesh,
 	# not 124 individual MeshInstance3D nodes.
 	_add_highway_lane_dashes()
-	for edge_x in [HIGHWAY_CENTER_X - 11.35, HIGHWAY_CENTER_X + 11.35]:
+	for edge_x in [HIGHWAY_CENTER_X - 11.6, HIGHWAY_CENTER_X + 11.6]:
 		_add_highway_longitudinal_marking_with_access_gap(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"))
-	for shoulder_line_x in [HIGHWAY_CENTER_X - HIGHWAY_SHOULDER_LINE_OFFSET, HIGHWAY_CENTER_X + HIGHWAY_SHOULDER_LINE_OFFSET]:
+	for shoulder_line_x in [HIGHWAY_CENTER_X - 12.45, HIGHWAY_CENTER_X + 12.45]:
 		_add_highway_longitudinal_marking_with_access_gap(shoulder_line_x, 0.164, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"))
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		_add_highway_longitudinal_marking_with_access_gap(median_line_x, 0.164, 0.085, HIGHWAY_LENGTH - 2.0, Color("#F2C84B"))
@@ -830,6 +830,9 @@ func _build_coastal_highway() -> void:
 
 	add_child(access_road)
 	_build_highway_access_markings()
+	_build_highway_access_transitions()
+	_build_highway_signage()
+	_build_highway_reflectors()
 
 func _add_highway_longitudinal_marking_with_access_gap(x: float, y: float, width: float, total_length: float, color: Color) -> void:
 	# Stop motorway lane/edge/median paint at the city crossing instead of
@@ -855,6 +858,137 @@ func _build_highway_access_markings() -> void:
 	var east_carriageway_outer_edge := HIGHWAY_CENTER_X + HIGHWAY_CARRIAGEWAY_OFFSET + HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
 	for stop_x in [west_carriageway_outer_edge - 0.6, east_carriageway_outer_edge + 0.6]:
 		_add_road_marking(Vector3(stop_x, CONNECTOR_MARKING_Y, 0.0), Vector3(0.10, 0.012, 7.2), Color("#F4F4EF"))
+
+
+func _build_highway_access_transitions() -> void:
+	# Tapered asphalt aprons soften the at-grade gateway connection. They are
+	# deliberately kept within the city-side verge and do not cross live lanes.
+	var transition_material := _create_asphalt_material()
+	transition_material.uv1_scale = Vector3(1.0, 1.0, 1.0)
+	for side in [-1.0, 1.0]:
+		var points: Array[Vector3] = [
+			Vector3(-17.2, 0.178, side * 3.15),
+			Vector3(-14.6, 0.178, side * 3.35),
+			Vector3(-11.8, 0.178, side * 4.65),
+			Vector3(-9.0, 0.178, side * 6.6)
+		]
+		var widths: Array[float] = [2.4, 2.8, 3.2, 3.6]
+		var ramp_mesh := _create_tapered_road_mesh(points, widths)
+		var ramp := MeshInstance3D.new()
+		ramp.name = "HighwayGatewayTransition_North" if side < 0.0 else "HighwayGatewayTransition_South"
+		ramp.mesh = ramp_mesh
+		ramp.material_override = transition_material
+		ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ramp)
+		var taper_edge := MeshInstance3D.new()
+		taper_edge.name = "HighwayGatewayTransitionEdge"
+		var edge_mesh := BoxMesh.new()
+		edge_mesh.size = Vector3(0.09, 0.014, 5.0)
+		taper_edge.mesh = edge_mesh
+		taper_edge.position = Vector3(-12.2, 0.195, side * 5.3)
+		var edge_material := StandardMaterial3D.new()
+		edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge_material.albedo_color = Color("#E8ECE8")
+		taper_edge.material_override = edge_material
+		add_child(taper_edge)
+
+
+func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if points.size() < 2 or points.size() != widths.size():
+		return surface.commit()
+	for index in range(points.size() - 1):
+		var start: Vector3 = points[index]
+		var finish: Vector3 = points[index + 1]
+		var tangent := Vector2(finish.x - start.x, finish.z - start.z).normalized()
+		var lateral := Vector3(-tangent.y, 0.0, tangent.x)
+		var a := start - lateral * widths[index] * 0.5
+		var b := start + lateral * widths[index] * 0.5
+		var c := finish - lateral * widths[index + 1] * 0.5
+		var d := finish + lateral * widths[index + 1] * 0.5
+		for vertex in [a, c, b, b, c, d]:
+			surface.set_normal(Vector3.UP)
+			surface.set_uv(Vector2(vertex.x / 8.0, vertex.z / 8.0))
+			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _build_highway_signage() -> void:
+	# Compact bilingual-free wayfinding signs, batched into a small number of
+	# nodes. Label3D remains legible at the close/medium camera distances.
+	_add_highway_sign(Vector3(HIGHWAY_CENTER_X - 15.8, 3.0, -24.0), "MShin City", "GATEWAY")
+	_add_highway_sign(Vector3(HIGHWAY_CENTER_X + 15.8, 3.0, 24.0), "CITY ACCESS", "EXIT 01")
+
+
+func _add_highway_sign(position: Vector3, heading: String, subheading: String) -> void:
+	var sign_root := Node3D.new()
+	sign_root.name = "HighwayWayfindingSign"
+	sign_root.position = position
+	add_child(sign_root)
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.055
+	pole_mesh.bottom_radius = 0.075
+	pole_mesh.height = 3.0
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color("#68747A")
+	pole_material.metallic = 0.55
+	pole_material.roughness = 0.55
+	for x_offset in [-0.95, 0.95]:
+		var pole := MeshInstance3D.new()
+		pole.mesh = pole_mesh
+		pole.position = Vector3(x_offset, -1.5, 0.0)
+		pole.material_override = pole_material
+		sign_root.add_child(pole)
+	var board := MeshInstance3D.new()
+	var board_mesh := BoxMesh.new()
+	board_mesh.size = Vector3(2.35, 1.05, 0.12)
+	board.mesh = board_mesh
+	board.position = Vector3(0.0, 0.15, 0.0)
+	var board_material := StandardMaterial3D.new()
+	board_material.albedo_color = Color("#176247")
+	board_material.roughness = 0.82
+	board.material_override = board_material
+	sign_root.add_child(board)
+	var title := Label3D.new()
+	title.text = heading
+	title.font_size = 58
+	title.pixel_size = 0.004
+	title.position = Vector3(0.0, 0.34, -0.071)
+	title.modulate = Color("#FFFFFF")
+	title.outline_size = 8
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign_root.add_child(title)
+	var subtitle := Label3D.new()
+	subtitle.text = subheading
+	subtitle.font_size = 34
+	subtitle.pixel_size = 0.004
+	subtitle.position = Vector3(0.0, -0.12, -0.073)
+	subtitle.modulate = Color("#F5D66A")
+	subtitle.outline_size = 6
+	subtitle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign_root.add_child(subtitle)
+
+
+func _build_highway_reflectors() -> void:
+	# Reflective studs mark the motorway guardrail and outer shoulder at night.
+	var positions: Array[Vector3] = []
+	for side in [-1.0, 1.0]:
+		for index in range(0, 70):
+			var z := -HIGHWAY_LENGTH * 0.5 + 5.0 + float(index) * 10.0
+			positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.19, z))
+	var reflector_mesh := BoxMesh.new()
+	reflector_mesh.size = Vector3(0.12, 0.035, 0.22)
+	var reflector_material := StandardMaterial3D.new()
+	reflector_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	reflector_material.albedo_color = Color("#F4E7A8")
+	reflector_material.emission_enabled = true
+	reflector_material.emission = Color("#D9C982")
+	reflector_material.emission_energy_multiplier = 0.18
+	var reflectors := _make_world_multimesh("HighwayShoulderReflectors", reflector_mesh, positions, reflector_material)
+	add_child(reflectors)
+
 
 func _build_highway_lighting() -> void:
 	# Twelve full-size motorway luminaires, batched by geometry to keep the
