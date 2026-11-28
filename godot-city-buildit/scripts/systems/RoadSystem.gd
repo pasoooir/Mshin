@@ -238,17 +238,76 @@ func get_road_placement_error(grid_pos: Vector2i) -> String:
 		return "Not enough Simoleons. Each road tile costs 50."
 	return ""
 
-func place_road(grid_pos: Vector2i) -> bool:
-	if get_road_placement_error(grid_pos) != "":
+func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:
+	var connected: Dictionary = get_gateway_connected_roads().duplicate()
+	var planned: Dictionary = {}
+	var new_cells: Array[Vector2i] = []
+	for cell in path_cells:
+		if planned.has(cell):
+			continue
+		planned[cell] = true
+		if roads.has(cell):
+			if connected.has(cell):
+				continue
+			var joins_existing := false
+			for direction in CARDINAL_DIRECTIONS:
+				if connected.has(cell + direction):
+					joins_existing = true
+					break
+			if not joins_existing:
+				return {"valid": false, "error": "The route crosses a road section that is not connected to the highway Gateway.", "cells": new_cells, "cost": new_cells.size() * ROAD_COST}
+			connected[cell] = true
+			continue
+		if not BuildManager.is_inside_world(cell):
+			return {"valid": false, "error": "This tile is outside the buildable city area.", "cells": new_cells, "cost": new_cells.size() * ROAD_COST}
+		if not LandExpansionManager.is_cell_unlocked(cell):
+			return {"valid": false, "error": "This plot is locked. Expand city land before building roads.", "cells": new_cells, "cost": new_cells.size() * ROAD_COST}
+		if not LandExpansionManager.is_cell_road_buildable(cell):
+			return {"valid": false, "error": "This tile is reserved for the permanent highway asphalt corridor.", "cells": new_cells, "cost": new_cells.size() * ROAD_COST}
+		if not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+			return {"valid": false, "error": "This tile is occupied by a building.", "cells": new_cells, "cost": new_cells.size() * ROAD_COST}
+		var joins_network := false
+		for direction in CARDINAL_DIRECTIONS:
+			if connected.has(cell + direction):
+				joins_network = true
+				break
+		if not joins_network:
+			return {"valid": false, "error": "Road must connect to the active highway network.", "cells": new_cells, "cost": new_cells.size() * ROAD_COST}
+		connected[cell] = true
+		new_cells.append(cell)
+	var total_cost := new_cells.size() * ROAD_COST
+	if not EconomyManager.can_afford(total_cost):
+		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % total_cost, "cells": new_cells, "cost": total_cost}
+	return {"valid": true, "error": "", "cells": new_cells, "cost": total_cost}
+
+
+func place_road_path(path_cells: Array[Vector2i]) -> bool:
+	var validation := validate_road_path(path_cells)
+	if not bool(validation.get("valid", false)):
 		return false
-	if not EconomyManager.spend_simoleons(ROAD_COST):
+	var new_cells: Array = validation.get("cells", [])
+	var total_cost := int(validation.get("cost", 0))
+	if new_cells.is_empty():
+		return true
+	if not EconomyManager.spend_simoleons(total_cost):
 		return false
-	roads[grid_pos] = null
+	# Validation and payment complete before any tile is committed. Build the
+	# full logical graph first, then refresh meshes so every tile sees final
+	# junction topology rather than transient intermediate states.
+	for cell_variant in new_cells:
+		var cell: Vector2i = cell_variant
+		roads[cell] = null
 	invalidate_road_connectivity_cache()
-	_refresh_road_neighborhood(grid_pos)
-	road_placed.emit(grid_pos)
+	for cell_variant in new_cells:
+		var cell: Vector2i = cell_variant
+		_refresh_road_neighborhood(cell)
+		road_placed.emit(cell)
 	_queue_service_recalculation()
 	return true
+
+
+func place_road(grid_pos: Vector2i) -> bool:
+	return place_road_path([grid_pos])
 
 func restore_road(grid_pos: Vector2i) -> bool:
 	# Save restoration bypasses new-placement restrictions (e.g. reserved asphalt),
