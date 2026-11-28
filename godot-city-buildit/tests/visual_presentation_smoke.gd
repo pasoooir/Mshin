@@ -181,6 +181,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Pacific motorway must retain charcoal asphalt contrast")
 		get_tree().quit(1)
 		return
+	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
+	if bootstrap_source.contains('status.text = "WORLD:'):
+		push_error("[VisualPresentationSmoke] World-render diagnostics must stay out of the player-facing HUD status label")
+		get_tree().quit(1)
+		return
 	# Compatibility/WebGL terrain uses authored, unshaded vertex colours so the palette
 	# is not washed out by stacked lighting or the old procedural spatial shader.
 	var terrain_material_source := world_source
