@@ -420,6 +420,7 @@ func _is_road_upgrade_mode() -> bool:
 	return road_system != null and road_system.is_road_upgrade_mode
 
 func set_bulldoze_mode(active: bool) -> void:
+	pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 	_clear_bulldoze_highlight()
 	bulldoze_mode = active
 	if active:
@@ -430,6 +431,7 @@ func set_bulldoze_mode(active: bool) -> void:
 			road_system.set_road_mode(false)
 
 func set_bulldoze_road_mode(active: bool) -> void:
+	pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 	_clear_bulldoze_highlight()
 	bulldoze_road_mode = active
 	if active:
