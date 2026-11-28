@@ -704,7 +704,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			curb_center.y = 0.09
 			var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
 			sidewalk_center.y = 0.03
-			var building_frontage := BuildManager.building_cells.has(grid_pos + side_direction)
+			var building_frontage := _is_building_frontage_center(grid_pos, side_direction)
 			if building_frontage:
 				# Lower the curb only where a registered building footprint meets
 				# this road tile, then pave a flush pedestrian/driveway apron.
@@ -922,6 +922,23 @@ func get_junction_turn_types(level: int) -> Array[String]:
 		else:
 			turn_types.append("straight")
 	return turn_types
+
+
+
+func _is_building_frontage_center(road_cell: Vector2i, side_direction: Vector2i) -> bool:
+	var building = BuildManager.building_cells.get(road_cell + side_direction)
+	if not is_instance_valid(building):
+		return false
+	var building_anchor: Vector2i = building.grid_pos
+	var building_size: Vector2i = building.definition.get("size", Vector2i.ONE)
+	# One centered curb cut per building frontage avoids a row of driveway
+	# gaps when a larger footprint touches multiple road tiles.
+	if side_direction.y != 0:
+		var frontage_center_x := building_anchor.x + floori(float(building_size.x - 1) * 0.5)
+		return road_cell.x == frontage_center_x
+	var frontage_center_y := building_anchor.y + floori(float(building_size.y - 1) * 0.5)
+	return road_cell.y == frontage_center_y
+
 
 
 func _add_road_edge_lines(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
