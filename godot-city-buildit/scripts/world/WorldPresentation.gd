@@ -764,9 +764,9 @@ func _build_coastal_highway() -> void:
 	# not 124 individual MeshInstance3D nodes.
 	_add_highway_lane_dashes()
 	for side in [-1.0, 1.0]:
-		var edge_x := HIGHWAY_CENTER_X + side * 11.6
+		var edge_x: float = HIGHWAY_CENTER_X + float(side) * 11.6
 		_add_highway_longitudinal_marking_with_gaps(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"), side)
-		var shoulder_line_x := HIGHWAY_CENTER_X + side * HIGHWAY_SHOULDER_LINE_OFFSET
+		var shoulder_line_x: float = HIGHWAY_CENTER_X + float(side) * HIGHWAY_SHOULDER_LINE_OFFSET
 		_add_highway_longitudinal_marking_with_gaps(shoulder_line_x, 0.164, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"), side)
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		_add_highway_longitudinal_marking_with_access_gap(median_line_x, 0.164, 0.085, HIGHWAY_LENGTH - 2.0, Color("#F2C84B"))
