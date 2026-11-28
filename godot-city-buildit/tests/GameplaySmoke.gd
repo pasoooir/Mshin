@@ -61,6 +61,7 @@ func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
 	_test_shared_asphalt_material_contract()
+	_test_city_road_surface_detail_contract()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -381,6 +382,15 @@ func _test_shared_asphalt_material_contract() -> void:
 	_check(highway_material.albedo_texture != null and highway_material.albedo_texture == city_material.albedo_texture, "Motorway and city asphalt must reuse one cached local albedo aggregate texture.")
 	_check(highway_material.normal_enabled and city_material.normal_enabled and highway_material.normal_texture != null and highway_material.normal_texture == city_material.normal_texture, "Motorway and city asphalt must reuse one cached normal map for consistent aggregate relief.")
 	_check(is_equal_approx(highway_material.roughness, 0.97) and is_equal_approx(city_material.roughness, 0.97), "Both road classes must retain the same dry asphalt roughness.")
+
+
+
+func _test_city_road_surface_detail_contract() -> void:
+	_check(RoadSystemScript.ROAD_EDGE_LINE_WIDTH > 0.0 and RoadSystemScript.ROAD_EDGE_LINE_WIDTH < 0.05, "City roads must use narrow, consistent painted edge guides.")
+	_check(RoadSystemScript.SIDEWALK_JOINT_WIDTH > 0.0 and RoadSystemScript.SIDEWALK_JOINT_WIDTH < RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0], "Sidewalk expansion joints must remain visible but fit inside the narrowest sidewalk.")
+	for tier in range(1, 5):
+		var expected_lane_count := tier * 2
+		_check(RoadSystemScript.new().get_road_lane_count(tier) == expected_lane_count, "Road tier %d must preserve its lane-count contract after surface detailing." % tier)
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
