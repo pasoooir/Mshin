@@ -454,17 +454,18 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	if roads != null and roads.has_road(grid):
 		_clear_bulldoze_highlight()
 		var disconnected_count: int = int(roads.get_disconnected_road_count_if_removed(grid))
+		var disconnected_building_count: int = int(roads.get_disconnected_building_count_if_removed(grid))
 		if pending_bulldoze_road_cell != grid:
 			pending_bulldoze_road_cell = grid
-			if disconnected_count > 0:
-				_set_status("Warning: removing this tile disconnects %d road tiles from the highway. Tap this same tile again to confirm, or tap elsewhere to cancel." % disconnected_count)
+			if disconnected_count > 0 or disconnected_building_count > 0:
+				_set_status("Warning: removing this tile disconnects %d road tiles and removes highway access from %d buildings. Tap this same tile again to confirm, or tap elsewhere to cancel." % [disconnected_count, disconnected_building_count])
 			else:
 				_set_status("Confirm road demolition: tap this same tile again to remove it. Tap elsewhere to cancel.")
 			return
 		pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 		if roads.remove_road(grid):
-			if disconnected_count > 0:
-				_set_status("Road removed. %d road tiles are now disconnected from the highway; restore an alternate connection." % disconnected_count)
+			if disconnected_count > 0 or disconnected_building_count > 0:
+				_set_status("Road removed. %d road tiles disconnected; %d buildings lost highway access. Restore an alternate connection." % [disconnected_count, disconnected_building_count])
 			else:
 				_set_status("Road tile removed.")
 		else:
