@@ -907,7 +907,7 @@ func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> 
 		var b := start + lateral * widths[index] * 0.5
 		var c := finish - lateral * widths[index + 1] * 0.5
 		var d := finish + lateral * widths[index + 1] * 0.5
-		for vertex in [a, c, b, b, c, d]:
+		for vertex in [a, b, c, b, d, c]:
 			surface.set_normal(Vector3.UP)
 			surface.set_uv(Vector2(vertex.x / 8.0, vertex.z / 8.0))
 			surface.add_vertex(vertex)
