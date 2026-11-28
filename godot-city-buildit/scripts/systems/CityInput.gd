@@ -22,6 +22,7 @@ var road_preview_meshes: Dictionary = {}
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
+var pending_bulldoze_road_cell: Vector2i = Vector2i(2147483647, 2147483647)
 
 func _ready() -> void:
 	camera = get_viewport().get_camera_3d()
@@ -450,11 +451,24 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	var roads = road_system if road_system != null else _road_system()
 	if roads != null and roads.has_road(grid):
 		_clear_bulldoze_highlight()
+		var disconnected_count := _count_roads_disconnected_by_removal(roads, grid)
+		if pending_bulldoze_road_cell != grid:
+			pending_bulldoze_road_cell = grid
+			if disconnected_count > 0:
+				_set_status("Warning: removing this tile disconnects %d road tiles from the highway. Tap this same tile again to confirm, or tap elsewhere to cancel." % disconnected_count)
+			else:
+				_set_status("Confirm road demolition: tap this same tile again to remove it. Tap elsewhere to cancel.")
+			return
+		pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 		if roads.remove_road(grid):
-			_set_status("Road tile removed. Buildings and the rest of the road network were left untouched.")
+			if disconnected_count > 0:
+				_set_status("Road removed. %d road tiles are now disconnected from the highway; restore an alternate connection." % disconnected_count)
+			else:
+				_set_status("Road tile removed.")
 		else:
 			_set_status("Could not remove this road tile.")
 		return
+	pending_bulldoze_road_cell = Vector2i(2147483647, 2147483647)
 	if bulldoze_road_mode:
 		_clear_bulldoze_highlight()
 		_set_status("No road on this tile. Road bulldozer only removes asphalt.")
@@ -480,6 +494,33 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	building.queue_free()
 	pending_bulldoze_building_id = ""
 	_set_status("%s demolished. City cells, population, factory slots and services were updated." % removed_name)
+
+func _count_roads_disconnected_by_removal(road_system, removed_cell: Vector2i) -> int:
+	# Simulate the remaining cardinal road graph without mutating the live city.
+	# This reports the exact number of road tiles that would lose Gateway reachability.
+	var road_cells: Dictionary = road_system.roads
+	var gateway := Vector2i(-23, -1)
+	if not road_cells.has(gateway):
+		return 0
+	var visited: Dictionary = {}
+	var pending: Array[Vector2i] = [gateway]
+	var directions: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	var cursor := 0
+	while cursor < pending.size():
+		var current := pending[cursor]
+		cursor += 1
+		if current == removed_cell or visited.has(current) or not road_cells.has(current):
+			continue
+		visited[current] = true
+		for direction in directions:
+			var neighbour := current + direction
+			if neighbour != removed_cell and road_cells.has(neighbour) and not visited.has(neighbour):
+				pending.append(neighbour)
+	var disconnected := 0
+	for cell in road_cells.keys():
+		if cell != removed_cell and not visited.has(cell):
+			disconnected += 1
+	return disconnected
 
 func _road_system():
 	var scene = get_tree().current_scene
