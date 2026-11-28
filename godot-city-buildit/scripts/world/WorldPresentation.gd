@@ -784,19 +784,26 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-	# One batched guardrail mesh: continuous on the outer edge and opened on
-	# the city-facing side so the connector and sidewalks remain unobstructed.
+
+	# Three steel W-beam rails per side with regularly spaced posts. The
+	# city-side barrier is physically opened only at the gateway crossing.
 	var rail_mesh := BoxMesh.new()
-	rail_mesh.size = Vector3(0.14, 0.58, HIGHWAY_LENGTH)
+	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	var rails := MultiMesh.new()
 	rails.transform_format = MultiMesh.TRANSFORM_3D
 	rails.mesh = rail_mesh
-	rails.instance_count = 3
-	rails.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - 13.35, 0.46, 0.0)))
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 0.48))
-		rails.set_instance_transform(index + 1, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + 13.35, 0.46, side * 49.5)))
+	rail_mesh.subdivide_depth = 32
+	rails.instance_count = 9
+	var rail_level_heights: Array[float] = [0.30, 0.52, 0.72]
+	var east_segment_length := (HIGHWAY_LENGTH - HIGHWAY_ACCESS_OPENING_LENGTH) * 0.5
+	for level_index in range(3):
+		var rail_y: float = rail_level_heights[level_index]
+		rails.set_instance_transform(level_index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - 13.35, rail_y, 0.0)))
+		for segment_index in range(2):
+			var side := -1.0 if segment_index == 0 else 1.0
+			var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, east_segment_length / HIGHWAY_LENGTH))
+			var center_z := side * (HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + east_segment_length * 0.5)
+			rails.set_instance_transform(3 + level_index * 2 + segment_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + 13.35, rail_y, center_z)))
 	var guardrails := MultiMeshInstance3D.new()
 	guardrails.name = "HighwayGuardrails"
 	guardrails.multimesh = rails
@@ -807,6 +814,25 @@ func _build_coastal_highway() -> void:
 	guardrails.material_override = guardrail_material
 	guardrails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(guardrails)
+
+	var post_positions: Array[Vector3] = []
+	for side in [-1.0, 1.0]:
+		for index in range(0, 117):
+			var post_z := -HIGHWAY_LENGTH * 0.5 + 6.0 + float(index) * 6.0
+			if side > 0.0 and absf(post_z) < HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 2.0:
+				continue
+			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.39, post_z))
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.045
+	post_mesh.bottom_radius = 0.055
+	post_mesh.height = 0.78
+	var post_material := StandardMaterial3D.new()
+	post_material.albedo_color = Color("#778187")
+	post_material.metallic = 0.58
+	post_material.roughness = 0.52
+	var guardrail_posts := _make_world_multimesh("HighwayGuardrailPosts", post_mesh, post_positions, post_material)
+	guardrail_posts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(guardrail_posts)
 
 	# The existing sidewalks stop at the access opening, preserving the city
 	# pedestrian edge while avoiding a floating strip across the carriageway.
