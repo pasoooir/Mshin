@@ -25,6 +25,9 @@ const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
 const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0
+const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
+const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0
+const HIGHWAY_RAMP_CLEARANCE_HALF := 2.5
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
 const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
@@ -732,17 +735,22 @@ func _build_coastal_highway() -> void:
 		carriageway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(carriageway)
 
-	# Contrasting shoulder strips sit just inside the asphalt edge and are
-	# batched into one draw call for mobile rendering.
+
+	# Shoulder bands are split at the gateway and both slip-ramp crossings;
+	# a continuous strip here would visually cover the ramp pavement.
 	var shoulder_strip_mesh := BoxMesh.new()
 	shoulder_strip_mesh.size = Vector3(1.25, 0.012, HIGHWAY_LENGTH - 2.0)
+	var shoulder_segments := _get_highway_segment_specs(HIGHWAY_LENGTH - 2.0)
 	var shoulder_strips := MultiMesh.new()
 	shoulder_strips.transform_format = MultiMesh.TRANSFORM_3D
 	shoulder_strips.mesh = shoulder_strip_mesh
-	shoulder_strips.instance_count = 2
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		shoulder_strips.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + side * 12.45, 0.163, 0.0)))
+	shoulder_strips.instance_count = shoulder_segments.size()
+	for index in range(shoulder_segments.size()):
+		var segment: Vector3 = shoulder_segments[index]
+		var segment_length := segment.z - segment.y
+		var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, segment_length / (HIGHWAY_LENGTH - 2.0)))
+		var center_z := (segment.y + segment.z) * 0.5
+		shoulder_strips.set_instance_transform(index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.163, center_z)))
 	var shoulder_strip_instance := MultiMeshInstance3D.new()
 	shoulder_strip_instance.name = "HighwayShoulderStrips"
 	shoulder_strip_instance.multimesh = shoulder_strips
@@ -755,10 +763,11 @@ func _build_coastal_highway() -> void:
 	# Three lanes in each direction. Four dashed separators are one MultiMesh,
 	# not 124 individual MeshInstance3D nodes.
 	_add_highway_lane_dashes()
-	for edge_x in [HIGHWAY_CENTER_X - 11.6, HIGHWAY_CENTER_X + 11.6]:
-		_add_highway_longitudinal_marking_with_access_gap(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"))
-	for shoulder_line_x in [HIGHWAY_CENTER_X - HIGHWAY_SHOULDER_LINE_OFFSET, HIGHWAY_CENTER_X + HIGHWAY_SHOULDER_LINE_OFFSET]:
-		_add_highway_longitudinal_marking_with_access_gap(shoulder_line_x, 0.164, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"))
+	for side in [-1.0, 1.0]:
+		var edge_x := HIGHWAY_CENTER_X + side * 11.6
+		_add_highway_longitudinal_marking_with_gaps(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"), side)
+		var shoulder_line_x := HIGHWAY_CENTER_X + side * HIGHWAY_SHOULDER_LINE_OFFSET
+		_add_highway_longitudinal_marking_with_gaps(shoulder_line_x, 0.164, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"), side)
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		_add_highway_longitudinal_marking_with_access_gap(median_line_x, 0.164, 0.085, HIGHWAY_LENGTH - 2.0, Color("#F2C84B"))
 
@@ -785,25 +794,27 @@ func _build_coastal_highway() -> void:
 	add_child(median)
 
 
-	# Three steel W-beam rails per side with regularly spaced posts. The
-	# city-side barrier is physically opened only at the gateway crossing.
+
+	# Three steel W-beam rails per side. The segment list preserves the
+	# gateway opening and two separate ramp portals on the city-facing edge.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
+	rail_mesh.subdivide_depth = 32
+	var rail_segments := _get_highway_segment_specs(HIGHWAY_LENGTH)
 	var rails := MultiMesh.new()
 	rails.transform_format = MultiMesh.TRANSFORM_3D
 	rails.mesh = rail_mesh
-	rail_mesh.subdivide_depth = 32
-	rails.instance_count = 9
+	rails.instance_count = rail_segments.size() * 3
 	var rail_level_heights: Array[float] = [0.30, 0.52, 0.72]
-	var east_segment_length := (HIGHWAY_LENGTH - HIGHWAY_ACCESS_OPENING_LENGTH) * 0.5
 	for level_index in range(3):
 		var rail_y: float = rail_level_heights[level_index]
-		rails.set_instance_transform(level_index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - 13.35, rail_y, 0.0)))
-		for segment_index in range(2):
-			var side := -1.0 if segment_index == 0 else 1.0
-			var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, east_segment_length / HIGHWAY_LENGTH))
-			var center_z := side * (HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + east_segment_length * 0.5)
-			rails.set_instance_transform(3 + level_index * 2 + segment_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + 13.35, rail_y, center_z)))
+		for segment_index in range(rail_segments.size()):
+			var segment: Vector3 = rail_segments[segment_index]
+			var segment_length := segment.z - segment.y
+			var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, segment_length / HIGHWAY_LENGTH))
+			var center_z := (segment.y + segment.z) * 0.5
+			var rail_index := level_index * rail_segments.size() + segment_index
+			rails.set_instance_transform(rail_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * 13.35, rail_y, center_z)))
 	var guardrails := MultiMeshInstance3D.new()
 	guardrails.name = "HighwayGuardrails"
 	guardrails.multimesh = rails
@@ -819,7 +830,7 @@ func _build_coastal_highway() -> void:
 	for side in [-1.0, 1.0]:
 		for index in range(0, 116):
 			var post_z := -HIGHWAY_LENGTH * 0.5 + 4.0 + float(index) * 6.0
-			if side > 0.0 and absf(post_z) < HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 2.0:
+			if _is_highway_clearance_gap(side, post_z):
 				continue
 			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.39, post_z))
 	var post_mesh := CylinderMesh.new()
@@ -836,8 +847,10 @@ func _build_coastal_highway() -> void:
 
 	# The existing sidewalks stop at the access opening, preserving the city
 	# pedestrian edge while avoiding a floating strip across the carriageway.
-	_add_sidewalk_segment(-49.5, 91.0)
-	_add_sidewalk_segment(49.5, 91.0)
+	_add_sidewalk_segment(-54.25, 81.5)
+	_add_sidewalk_segment(-6.45, 4.1)
+	_add_sidewalk_segment(6.45, 4.1)
+	_add_sidewalk_segment(54.25, 81.5)
 
 	var access_road := MeshInstance3D.new()
 	access_road.name = "HighwayCityConnector"
@@ -868,6 +881,55 @@ func _add_highway_longitudinal_marking_with_access_gap(x: float, y: float, width
 	for side in [-1.0, 1.0]:
 		var center_z := float(side) * (gap_length * 0.5 + segment_length * 0.5)
 		_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
+
+
+func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
+	var gaps: Array[Vector2] = []
+	if side > 0.0:
+		gaps.append(Vector2(-HIGHWAY_RAMP_CLEARANCE_CENTER - HIGHWAY_RAMP_CLEARANCE_HALF, -HIGHWAY_RAMP_CLEARANCE_CENTER + HIGHWAY_RAMP_CLEARANCE_HALF))
+	gaps.append(Vector2(-HIGHWAY_GATEWAY_CLEARANCE_HALF, HIGHWAY_GATEWAY_CLEARANCE_HALF))
+	if side > 0.0:
+		gaps.append(Vector2(HIGHWAY_RAMP_CLEARANCE_CENTER - HIGHWAY_RAMP_CLEARANCE_HALF, HIGHWAY_RAMP_CLEARANCE_CENTER + HIGHWAY_RAMP_CLEARANCE_HALF))
+	return gaps
+
+
+func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:
+	var segments: Array[Vector3] = []
+	var half_length := total_length * 0.5
+	for side in [-1.0, 1.0]:
+		var cursor := -half_length
+		for gap in _get_highway_clearance_gaps(side):
+			if gap.x > cursor:
+				segments.append(Vector3(float(side), cursor, minf(gap.x, half_length)))
+			cursor = maxf(cursor, gap.y)
+		if cursor < half_length:
+			segments.append(Vector3(float(side), cursor, half_length))
+	return segments
+
+
+func _is_highway_clearance_gap(side: float, z_position: float) -> bool:
+	for gap in _get_highway_clearance_gaps(side):
+		if z_position >= gap.x and z_position <= gap.y:
+			return true
+	return false
+
+
+func _add_highway_longitudinal_marking_with_gaps(x: float, y: float, width: float, total_length: float, color: Color, side: float) -> void:
+	var half_length := total_length * 0.5
+	var cursor := -half_length
+	for gap in _get_highway_clearance_gaps(side):
+		var gap_start := clampf(gap.x, -half_length, half_length)
+		var gap_end := clampf(gap.y, -half_length, half_length)
+		if gap_start > cursor:
+			var segment_length := gap_start - cursor
+			var center_z := (cursor + gap_start) * 0.5
+			_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
+		cursor = maxf(cursor, gap_end)
+	if cursor < half_length:
+		var segment_length := half_length - cursor
+		var center_z := (cursor + half_length) * 0.5
+		_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
+
 
 func _build_highway_access_markings() -> void:
 	# The gateway connector is a two-way urban access road. Give it its own
