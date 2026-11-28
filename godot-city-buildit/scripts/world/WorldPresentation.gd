@@ -955,7 +955,7 @@ func _build_highway_access_ramps() -> void:
 	# connector to the outer edge of the east carriageway. Their paths stay
 	# outside the live through lanes and taper to the carriageway edge.
 	var ramp_material := _create_asphalt_material()
-	ramp_material.albedo_color = Color("#555C59")
+	ramp_material.albedo_color = Color("#858B87")
 	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ramp_material.disable_receive_shadows = true
 	ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
