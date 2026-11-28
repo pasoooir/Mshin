@@ -1046,6 +1046,13 @@ for visual_contract in [
     "func _build_highway_access_markings()",
     "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
+    "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
+    "const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0",
+    "const HIGHWAY_RAMP_CLEARANCE_HALF := 2.5",
+    "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
+    "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
+    "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
+    "func _add_highway_longitudinal_marking_with_gaps(",
     "func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:",
     "func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:",
     "func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:",
@@ -1075,7 +1082,7 @@ for visual_contract in [
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0):
+if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_access_ramps()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
     errors.append("The six-lane permanent highway must retain its marked city connector")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
