@@ -342,14 +342,11 @@ func restore_road(grid_pos: Vector2i) -> bool:
 func place_road_at_world(world_pos: Vector3) -> bool:
 	return place_road(BuildManager.world_to_grid(world_pos))
 
-func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
-	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
-		return 0
-	# Count only tiles newly disconnected by this removal; pre-existing isolated
-	# legacy segments must not inflate the warning shown to the player.
-	var previously_disconnected := roads.size() - get_gateway_connected_roads().size()
-	# Simulate Gateway reachability after demolition without mutating live state.
+func _get_gateway_connected_roads_if_removed(grid_pos: Vector2i) -> Dictionary:
 	var visited: Dictionary = {}
+	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(GATEWAY_ROAD_CELL):
+		return visited
+	# Simulate Gateway reachability after demolition without mutating live state.
 	var pending: Array[Vector2i] = [GATEWAY_ROAD_CELL]
 	var cursor := 0
 	while cursor < pending.size():
@@ -362,8 +359,47 @@ func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
 			var neighbour: Vector2i = current + direction
 			if neighbour != grid_pos and roads.has(neighbour) and not visited.has(neighbour):
 				pending.append(neighbour)
-	var disconnected_after_removal := roads.size() - 1 - visited.size()
+	return visited
+
+func get_disconnected_road_count_if_removed(grid_pos: Vector2i) -> int:
+	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
+		return 0
+	# Count only tiles newly disconnected by this removal; pre-existing isolated
+	# legacy segments must not inflate the warning shown to the player.
+	var previously_disconnected := roads.size() - get_gateway_connected_roads().size()
+	var connected_after := _get_gateway_connected_roads_if_removed(grid_pos)
+	var disconnected_after_removal := roads.size() - 1 - connected_after.size()
 	return maxi(0, disconnected_after_removal - previously_disconnected)
+
+func _building_has_access_to_network(anchor: Vector2i, size: Vector2i, connected_roads: Dictionary) -> bool:
+	for x in range(size.x):
+		if connected_roads.has(anchor + Vector2i(x, -1)) or connected_roads.has(anchor + Vector2i(x, size.y)):
+			return true
+	for y in range(size.y):
+		if connected_roads.has(anchor + Vector2i(-1, y)) or connected_roads.has(anchor + Vector2i(size.x, y)):
+			return true
+	return false
+
+func get_disconnected_building_count_if_removed(grid_pos: Vector2i) -> int:
+	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
+		return 0
+	var connected_before := get_gateway_connected_roads()
+	var connected_after := _get_gateway_connected_roads_if_removed(grid_pos)
+	var affected_buildings := 0
+	for building in BuildManager.buildings.values():
+		if not is_instance_valid(building):
+			continue
+		var definition_value: Variant = building.get("definition")
+		if not definition_value is Dictionary:
+			continue
+		var definition: Dictionary = definition_value
+		if definition.is_empty():
+			continue
+		var anchor: Vector2i = building.get("grid_pos")
+		var size: Vector2i = definition.get("size", Vector2i(2, 2))
+		if _building_has_access_to_network(anchor, size, connected_before) and not _building_has_access_to_network(anchor, size, connected_after):
+			affected_buildings += 1
+	return affected_buildings
 
 func remove_road(grid_pos: Vector2i) -> bool:
 	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
