@@ -15,6 +15,10 @@ const LONG_PRESS_SECONDS: float = 0.55
 var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
+var road_stroke_start_cell: Dictionary = {}
+var road_stroke_preview_cells: Dictionary = {}
+var road_stroke_preview_valid: Dictionary = {}
+var road_preview_meshes: Dictionary = {}
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
@@ -205,8 +209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pointer_hold_elapsed.clear()
 		pointer_last_position.clear()
 		placement_rotate_pointer.clear()
-		road_stroke_active.clear()
-		road_stroke_last_cell.clear()
+		_cancel_all_road_strokes()
 		move_pointer_id = -999
 		multi_touch_gesture = false
 		# Both world handlers must observe a blocked pointer to clear their own state.
@@ -329,7 +332,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					BuildManager.cancel_move()
 					move_pointer_id = -999
 					_set_status("Move cancelled. Building returned to its original location.")
-				_end_road_stroke(event.index)
+				_cancel_road_stroke(event.index)
 				_clear_touch_pointer_state(event.index)
 				# Let CameraController observe the same cancelled release.
 				return
@@ -487,42 +490,79 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	road_stroke_active[pointer_id] = true
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null:
-		_set_status("Tap or drag directly on the ground to lay asphalt.")
+		_set_status("Tap or drag directly on the ground to preview asphalt.")
 		return
 	var cell: Vector2i = BuildManager.world_to_grid(world_position)
+	road_stroke_start_cell[pointer_id] = cell
 	road_stroke_last_cell[pointer_id] = cell
+	_update_road_stroke_preview(pointer_id, cell)
+
+func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
+	var world_position: Variant = _raycast_ground(screen_position)
+	if world_position == null or not road_stroke_start_cell.has(pointer_id):
+		return
+	var target_cell: Vector2i = BuildManager.world_to_grid(world_position)
+	if road_stroke_last_cell.get(pointer_id, target_cell) == target_cell:
+		return
+	road_stroke_last_cell[pointer_id] = target_cell
+	_update_road_stroke_preview(pointer_id, target_cell)
+
+func _update_road_stroke_preview(pointer_id: int, target_cell: Vector2i) -> void:
 	var road_system = _road_system()
 	if road_system == null:
 		_set_status("Road system is unavailable.")
 		return
-	if road_system.has_road(cell):
-		_set_status("Drag from this road to extend the asphalt network.")
-	elif road_system.place_road(cell):
-		_set_status("Road placed. Keep dragging to pave a connected route (50 per tile).")
+	var start_cell: Vector2i = road_stroke_start_cell.get(pointer_id, target_cell)
+	var path: Array[Vector2i] = [start_cell]
+	path.append_array(_grid_line(start_cell, target_cell))
+	var validation: Dictionary = road_system.validate_road_path(path)
+	road_stroke_preview_cells[pointer_id] = path
+	road_stroke_preview_valid[pointer_id] = bool(validation.get("valid", false))
+	_rebuild_road_preview_meshes(pointer_id, path, bool(validation.get("valid", false)))
+	var count := (validation.get("cells", []) as Array).size()
+	if bool(validation.get("valid", false)):
+		_set_status("Preview: %d new tiles · %d Simoleons. Release to build or cancel to discard." % [count, int(validation.get("cost", 0))])
 	else:
-		_set_status(road_system.get_road_placement_error(cell))
+		_set_status("Invalid road route: " + str(validation.get("error", "Cannot build this route.")))
 
-func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
-	var world_position: Variant = _raycast_ground(screen_position)
-	if world_position == null or not road_stroke_last_cell.has(pointer_id):
-		return
-	var target_cell: Vector2i = BuildManager.world_to_grid(world_position)
-	var previous: Vector2i = road_stroke_last_cell[pointer_id]
-	if target_cell == previous:
-		return
+func _rebuild_road_preview_meshes(pointer_id: int, cells: Array[Vector2i], valid: bool) -> void:
+	_clear_road_preview_meshes(pointer_id)
 	var road_system = _road_system()
 	if road_system == null:
 		return
-	for cell in _grid_line(previous, target_cell):
-		if road_system.has_road(cell):
-			road_stroke_last_cell[pointer_id] = cell
-			continue
-		if road_system.place_road(cell):
-			road_stroke_last_cell[pointer_id] = cell
-			_set_status("Paving connected road... 50 Simoleons per tile.")
-		else:
-			_set_status(road_system.get_road_placement_error(cell))
-			break
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.12, 0.88, 0.28, 0.52) if valid else Color(0.95, 0.12, 0.10, 0.58)
+	var created: Array[MeshInstance3D] = []
+	for cell in cells:
+		var tile := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.72, 0.055, 1.72)
+		tile.mesh = box
+		tile.material_override = material
+		tile.position = BuildManager.grid_to_world(cell) + Vector3(0.0, 0.14, 0.0)
+		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		road_system.add_child(tile)
+		created.append(tile)
+	road_preview_meshes[pointer_id] = created
+
+func _clear_road_preview_meshes(pointer_id: int) -> void:
+	var previous: Array = road_preview_meshes.get(pointer_id, [])
+	for mesh in previous:
+		if is_instance_valid(mesh):
+			mesh.queue_free()
+	road_preview_meshes.erase(pointer_id)
+
+func _cancel_road_stroke(pointer_id: int) -> void:
+	road_stroke_active.erase(pointer_id)
+	road_stroke_last_cell.erase(pointer_id)
+	road_stroke_start_cell.erase(pointer_id)
+	road_stroke_preview_cells.erase(pointer_id)
+	road_stroke_preview_valid.erase(pointer_id)
+	_clear_road_preview_meshes(pointer_id)
+
+
 
 func _grid_line(start: Vector2i, finish: Vector2i) -> Array[Vector2i]:
 	# Road tiles connect cardinally only. Standard Bresenham advances X and Y
@@ -550,12 +590,28 @@ func _grid_line(start: Vector2i, finish: Vector2i) -> Array[Vector2i]:
 	return cells
 
 func _end_road_stroke(pointer_id: int) -> void:
-	road_stroke_active.erase(pointer_id)
-	road_stroke_last_cell.erase(pointer_id)
+	var path: Array[Vector2i] = road_stroke_preview_cells.get(pointer_id, [])
+	var was_valid := bool(road_stroke_preview_valid.get(pointer_id, false))
+	var road_system = _road_system()
+	if was_valid and road_system != null:
+		if road_system.place_road_path(path):
+			var result: Dictionary = road_system.validate_road_path(path)
+			_set_status("Road route built: %d tiles · %d Simoleons." % [(result.get("cells", []) as Array).size(), int(result.get("cost", 0))])
+		else:
+			_set_status("Road route was not built. Funds or map conditions changed; no partial route was placed.")
+	elif not path.is_empty():
+		_set_status("Road route discarded. Correct the invalid section and try again.")
+	_cancel_road_stroke(pointer_id)
 
 func _cancel_all_road_strokes() -> void:
+	var pointer_ids: Array = road_stroke_active.keys()
+	for pointer_id in pointer_ids:
+		_cancel_road_stroke(int(pointer_id))
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
+	road_stroke_start_cell.clear()
+	road_stroke_preview_cells.clear()
+	road_stroke_preview_valid.clear()
 
 func _handle_tap(screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
