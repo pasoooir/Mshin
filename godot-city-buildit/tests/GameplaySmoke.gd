@@ -6743,7 +6743,7 @@ func _run_gameplay_test() -> void:
 	# junction turn arrows follow right-hand traffic from inner to outer lanes.
 	var expected_lane_counts: Array[int] = [2, 4, 6, 8]
 	var expected_turns: Array[Array] = [
-		["straight"],
+		["straight_left_right"],
 		["left", "straight_right"],
 		["left", "straight", "right"],
 		["left", "straight", "straight", "right"]
