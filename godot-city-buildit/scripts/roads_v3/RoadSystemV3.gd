@@ -1,8 +1,8 @@
 class_name RoadSystemV3
 extends "res://scripts/roads_v3/RoadNetworkRuntimeV3.gd"
-## City road domain layer over the independent V3 graph/runtime.
-## Highway carriageways and connector are graph-owned but rendered by
-## WorldPresentation; ramps and city roads are rendered by the V3 runtime.
+## Authoritative V3 domain and renderer for city roads, highway carriageways,
+## Gateway connector, slip ramps, shoulders, edge markings and junctions.
+## WorldPresentation contributes only non-asphalt motorway infrastructure.
 
 const GATEWAY_PATH_ID := "__highway_gateway_connector__"
 const HIGHWAY_EASTBOUND_PATH_ID := "__highway_eastbound__"
