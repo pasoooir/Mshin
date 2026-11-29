@@ -705,7 +705,7 @@ func _build_coastal_highway() -> void:
 	# to non-road infrastructure layered over that authoritative geometry.
 	_add_highway_lane_dashes()
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
+		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
 
 	# Raised concrete median between the two independent carriageway paths.
 	var median_mesh := BoxMesh.new()
