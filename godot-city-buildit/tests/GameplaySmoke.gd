@@ -333,7 +333,7 @@ func _test_highway_traffic_visual() -> void:
 	var traffic := HighwayTrafficVisualScript.new()
 	traffic.name = "HighwayTrafficSmokeProbe"
 	add_child(traffic)
-	_check(traffic.get_vehicle_count() == 24, "The six-lane motorway must display four vehicles in each lane.")
+	_check(traffic.get_vehicle_count() == 28, "The seven-lane motorway must display four vehicles in each lane.")
 	var start := traffic.get_vehicle_position(0)
 	var lane := traffic.get_vehicle_lane(0)
 	_check(int(lane.get("direction", 0)) != 0, "Every motorway vehicle must have an explicit travel direction.")
@@ -348,7 +348,7 @@ func _test_highway_traffic_visual() -> void:
 	for _frame in range(1800):
 		traffic._process(0.1)
 	print("[GameplaySmoke] traffic lane changes total=%d eastbound=%d westbound=%d diagnostics=%s" % [traffic.get_completed_lane_change_count(), traffic.get_completed_lane_change_count_for_direction(1), traffic.get_completed_lane_change_count_for_direction(-1), str(traffic.get_overtake_diagnostics())])
-	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute motorway simulation must complete repeated safe overtaking lane changes.")
+	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute seven-lane motorway simulation must complete repeated safe overtaking lane changes.")
 	_check(traffic.get_completed_lane_change_count_for_direction(1) > 0 and traffic.get_completed_lane_change_count_for_direction(-1) > 0, "Both eastbound and westbound carriageways must complete safe overtakes outside the interchange weaving zone.")
 	_check(traffic.get_completed_city_entry_count() > 0, "City-origin vehicles must merge onto both directional carriageways and reach their motorway sinks.")
 	_check(traffic.get_completed_city_exit_count() > 0, "Motorway vehicles must take directional exit ramps and reach the city sink.")
