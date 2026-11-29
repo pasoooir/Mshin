@@ -1170,6 +1170,9 @@ for graph_contract in [
     "func set_path_widths(",
     "func are_paths_connected(",
     "func get_connected_component(",
+    "func _collect_path_crossings(new_points: PackedVector3Array) -> Array[Dictionary]:",
+    "func _segment_intersection_weights(",
+    "func _split_path_at_knot(",
     "func validate()",
     "func to_dict()",
 ]:
