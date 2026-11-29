@@ -2670,7 +2670,7 @@ func _test_sewage_service_happiness() -> void:
 	GameManager.level = 8
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
-	if road_system is RoadSystemV3Script:
+	if road_system:
 		road_system.initialize_gateway()
 
 	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
@@ -2732,6 +2732,566 @@ func _test_sewage_service_happiness() -> void:
 	GameManager.level = saved_level
 	GameManager.population = saved_population
 	ServiceManager.recalculate_from_buildings()
+
+func _test_power_water_coverage_preview() -> void:
+	var power_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["power_wind"])
+	var water_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["water_tower"])
+	var sewage_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["sewage_small"])
+	var waste_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["waste_dump_small"])
+	_check(bool(power_preview.get("visible", false)), "Power placement must show a coverage preview.")
+	_check(bool(water_preview.get("visible", false)), "Water placement must show a coverage preview.")
+	_check(not bool(sewage_preview.get("visible", false)), "Sewage placement must not show a misleading local-radius preview.")
+	_check(not bool(waste_preview.get("visible", false)), "Waste placement must not show a misleading local-radius preview.")
+	_check(bool(sewage_preview.get("network_required", false)) and sewage_preview.get("network_scope", "") == "citywide", "Sewage placement must communicate city-wide road-network service.")
+	_check(bool(waste_preview.get("network_required", false)) and waste_preview.get("network_scope", "") == "citywide", "Waste placement must communicate city-wide road-network service.")
+	_check(is_equal_approx(float(power_preview.get("radius", -1.0)), ServiceManager.coverage_radius), "Power preview radius must match the live ServiceManager coverage radius.")
+	_check(is_equal_approx(float(water_preview.get("radius", -1.0)), ServiceManager.coverage_radius), "Water preview radius must match the live ServiceManager coverage radius.")
+	_check(power_preview.get("disc_color", Color.WHITE) != water_preview.get("disc_color", Color.WHITE), "Power and Water coverage previews must use distinct colors.")
+	_check(not bool(GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["factory_small"]).get("visible", false)), "Non-service buildings must not show a coverage preview.")
+
+func _test_waste_service_happiness() -> void:
+	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
+	var saved_level := GameManager.level
+	var saved_population := GameManager.population
+	BuildManager.buildings.clear()
+	GameManager.level = 14
+	GameManager.population = 1000
+	var road_system = get_node_or_null("World/RoadSystem")
+	if road_system:
+		road_system.initialize_gateway()
+
+	var low_home := _create_service_test_home("waste_low_home", 1, Vector2i(1, 1))
+	var medium_home := _create_service_test_home("waste_medium_home", 2, Vector2i(1, 1))
+	var high_home := _create_service_test_home("waste_high_home", 5, Vector2i(1, 1))
+	var extra_homes: Array[FireHazardTestBuilding] = []
+	for index in range(10):
+		extra_homes.append(_create_service_test_home("waste_extra_home_%d" % index, 1, Vector2i(1, 1)))
+	var disconnected_home := _create_service_test_home("waste_disconnected_home", 1, Vector2i(35, 35))
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.demand_waste == 19, "Waste demand must count all completed homes, including uninhabited and disconnected homes.")
+	_check(ServiceManager.demand_power == 19 and ServiceManager.demand_water == 19, "Power and water demand must use the same low/medium/high home demand units.")
+	var baseline_happiness := HappinessManager.calculate_home_happiness(low_home)
+
+	var expected_capacities := {"waste_dump_small": 15, "waste_dump": 31, "waste_incinerator": 40, "waste_recycling": 70}
+	var service_positions := {"waste_dump_small": Vector2i(1, -3), "waste_dump": Vector2i(1, -4), "waste_incinerator": Vector2i(1, -3), "waste_recycling": Vector2i(1, -3)}
+	for waste_id in expected_capacities.keys():
+		var facility := FireHazardTestBuilding.new()
+		add_child(facility)
+		facility.building_id = "waste_test_" + waste_id
+		facility.building_type = waste_id
+		facility.definition = BuildManager.building_types[waste_id]
+		facility.status = "completed"
+		facility.grid_pos = service_positions[waste_id]
+		facility.global_position = Vector3.ZERO
+		BuildManager.buildings[facility.building_id] = facility
+		ServiceManager.recalculate_from_buildings()
+		var expected_capacity: int = expected_capacities[waste_id]
+		_check(ServiceManager.total_waste == expected_capacity, "Waste tier capacity must match its catalog data: " + waste_id)
+		_check(ServiceManager.workforce_served_ids.has(facility.building_id), "Waste processing capacity must require a staffed, operational provider: " + waste_id)
+		_check(ServiceManager.demand_waste == 19, "Waste demand must remain independent of capacity.")
+		_check(not ServiceManager.waste_served_ids.has(disconnected_home.building_id), "A home without Gateway road access must not receive waste service.")
+		if expected_capacity == 15:
+			_check(ServiceManager.used_waste == 15, "A 15-unit waste facility must serve only 15 of the 18 connected demand units.")
+			_check(ServiceManager.waste_served_ids.size() == 10, "A small waste facility must leave three connected low-demand homes unserved.")
+		else:
+			_check(ServiceManager.used_waste == 18, "A larger waste facility must serve all connected demand units.")
+			_check(ServiceManager.waste_served_ids.size() == 13, "A sufficient waste facility must serve all connected homes.")
+		_check(HappinessManager._home_has_extra_service(low_home), "A waste-served home must count as receiving an extra service.")
+		_check(HappinessManager.calculate_home_happiness(low_home) > baseline_happiness, "Waste service must improve happiness by replacing the shortage penalty with the service bonus.")
+
+		facility.status = "constructing"
+		ServiceManager.recalculate_from_buildings()
+		_check(ServiceManager.total_waste == 0 and ServiceManager.used_waste == 0, "A waste facility under construction must not contribute capacity: " + waste_id)
+		_check(not ServiceManager.waste_served_ids.has(low_home.building_id), "A waste facility under construction must not serve homes: " + waste_id)
+
+		facility.status = "completed"
+		facility.grid_pos = Vector2i(35, 35)
+		ServiceManager.recalculate_from_buildings()
+		_check(ServiceManager.total_waste == 0, "A waste facility disconnected from the Gateway must not contribute capacity: " + waste_id)
+
+		BuildManager.buildings.erase(facility.building_id)
+		remove_child(facility)
+		facility.free()
+
+	for home in [low_home, medium_home, high_home, disconnected_home]:
+		BuildManager.buildings.erase(home.building_id)
+		remove_child(home)
+		home.free()
+	for home in extra_homes:
+		BuildManager.buildings.erase(home.building_id)
+		remove_child(home)
+		home.free()
+	BuildManager.buildings = saved_buildings
+	GameManager.level = saved_level
+	GameManager.population = saved_population
+	ServiceManager.recalculate_from_buildings()
+
+
+func _test_power_water_gateway_access() -> void:
+	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
+	var saved_level := GameManager.level
+	var saved_population := GameManager.population
+	BuildManager.buildings.clear()
+	GameManager.level = 15
+	GameManager.population = 1000
+	var road_system = get_node_or_null("World/RoadSystem")
+	if road_system:
+		road_system.initialize_gateway()
+
+	var connected_home := _create_service_test_home("utility_connected_home", 1, Vector2i(1, 1))
+	var disconnected_home := _create_service_test_home("utility_disconnected_home", 1, Vector2i(35, 35))
+	var power_plant := FireHazardTestBuilding.new()
+	add_child(power_plant)
+	power_plant.building_id = "utility_test_power"
+	power_plant.building_type = "power_wind"
+	power_plant.definition = BuildManager.building_types["power_wind"]
+	power_plant.status = "completed"
+	power_plant.grid_pos = Vector2i(35, 35)
+	power_plant.global_position = Vector3.ZERO
+	BuildManager.buildings[power_plant.building_id] = power_plant
+
+	var water_plant := FireHazardTestBuilding.new()
+	add_child(water_plant)
+	water_plant.building_id = "utility_test_water"
+	water_plant.building_type = "water_tower"
+	water_plant.definition = BuildManager.building_types["water_tower"]
+	water_plant.status = "completed"
+	water_plant.grid_pos = Vector2i(35, 35)
+	water_plant.global_position = Vector3.ZERO
+	BuildManager.buildings[water_plant.building_id] = water_plant
+
+	var sewage_plant := FireHazardTestBuilding.new()
+	add_child(sewage_plant)
+	sewage_plant.building_id = "utility_test_sewage"
+	sewage_plant.building_type = "sewage_small"
+	sewage_plant.definition = BuildManager.building_types["sewage_small"]
+	sewage_plant.status = "completed"
+	sewage_plant.grid_pos = Vector2i(35, 35)
+	sewage_plant.global_position = Vector3.ZERO
+	BuildManager.buildings[sewage_plant.building_id] = sewage_plant
+
+	var waste_plant := FireHazardTestBuilding.new()
+	add_child(waste_plant)
+	waste_plant.building_id = "utility_test_waste"
+	waste_plant.building_type = "waste_dump_small"
+	waste_plant.definition = BuildManager.building_types["waste_dump_small"]
+	waste_plant.status = "completed"
+	waste_plant.grid_pos = Vector2i(35, 35)
+	waste_plant.global_position = Vector3.ZERO
+	BuildManager.buildings[waste_plant.building_id] = waste_plant
+
+	GameManager.level = 1
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.demand_power == 0 and ServiceManager.demand_water == 0, "Level 1 starter homes must not consume household Power and Water.")
+	_check(ServiceManager.power_served_ids.has(connected_home.building_id) and ServiceManager.water_served_ids.has(connected_home.building_id), "Household Power and Water are treated as satisfied at Level 1 without utility plants.")
+	_check(ServiceManager.demand_sewage == 0 and ServiceManager.demand_waste == 0, "Household Sewage and Waste demand stays dormant before its unlock level.")
+	GameManager.level = 2
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.demand_power == 2 and ServiceManager.demand_water == 2, "All completed starter homes begin consuming Power and Water at Level 2.")
+	_check(not ServiceManager.power_served_ids.has(connected_home.building_id) and not ServiceManager.water_served_ids.has(connected_home.building_id), "From Level 2, missing household utilities become real service shortages.")
+	_check(ServiceManager.total_power == 0 and ServiceManager.total_water == 0, "Disconnected power and water facilities must not contribute operational city capacity.")
+	_check(not ServiceManager.power_served_ids.has(connected_home.building_id) and not ServiceManager.water_served_ids.has(connected_home.building_id), "Nearby disconnected utilities must not serve a connected home.")
+	# At Level 4, Power and Water are unlocked. Zero operational capacity must
+	# still lower happiness exactly as the city service warnings report.
+	GameManager.level = 4
+	_check(is_equal_approx(HappinessManager.calculate_home_happiness(connected_home), 55.0), "Unlocked but unavailable Power and Water must apply both residential happiness penalties even when total capacity is zero.")
+	_check(is_equal_approx(HappinessManager.calculate_home_happiness(disconnected_home), 15.0), "A road-isolated home with unavailable unlocked utilities must receive road, power and water penalties.")
+	_check(not ServiceManager.power_served_ids.has(disconnected_home.building_id) and not ServiceManager.water_served_ids.has(disconnected_home.building_id), "A home without Gateway road access must not receive power or water.")
+
+	# The Level 4 happiness assertions above intentionally test only Power and
+	# Water. Restore Level 15 before validating the later-unlocked sewage and
+	# waste operating contracts; otherwise those demands are correctly gated off.
+	GameManager.level = 15
+	power_plant.grid_pos = Vector2i(1, -2)
+	water_plant.grid_pos = Vector2i(1, -2)
+	sewage_plant.grid_pos = Vector2i(1, -2)
+	waste_plant.grid_pos = Vector2i(1, -2)
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.total_power == int(BuildManager.building_types["power_wind"].get("power", 0)), "A Gateway-connected power plant must contribute its catalog capacity.")
+	_check(ServiceManager.total_water == int(BuildManager.building_types["water_tower"].get("water", 0)), "A Gateway-connected water facility must contribute its catalog capacity.")
+	_check(ServiceManager.power_served_ids.has(connected_home.building_id) and ServiceManager.water_served_ids.has(connected_home.building_id), "Connected local utility coverage must serve a connected nearby home.")
+	_check(not ServiceManager.power_served_ids.has(disconnected_home.building_id) and not ServiceManager.water_served_ids.has(disconnected_home.building_id), "Connected utilities must not serve a home isolated from the Gateway.")
+
+	var commercial_consumer := FireHazardTestBuilding.new()
+	add_child(commercial_consumer)
+	commercial_consumer.building_id = "utility_test_commercial_consumer"
+	commercial_consumer.building_type = "building_supplies"
+	commercial_consumer.definition = BuildManager.building_types["building_supplies"]
+	commercial_consumer.status = "completed"
+	commercial_consumer.grid_pos = Vector2i(1, 1)
+	commercial_consumer.global_position = Vector3.ZERO
+	BuildManager.buildings[commercial_consumer.building_id] = commercial_consumer
+	ServiceManager.recalculate_from_buildings()
+	var industrial_consumer := FireHazardTestBuilding.new()
+	add_child(industrial_consumer)
+	industrial_consumer.building_id = "utility_test_industrial_consumer"
+	industrial_consumer.building_type = "factory_small"
+	industrial_consumer.definition = BuildManager.building_types["factory_small"]
+	industrial_consumer.status = "completed"
+	industrial_consumer.grid_pos = Vector2i(1, 1)
+	industrial_consumer.global_position = Vector3.ZERO
+	BuildManager.buildings[industrial_consumer.building_id] = industrial_consumer
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.demand_power >= 4 and ServiceManager.demand_water >= 3, "City utility demand must include household, commercial and industrial production consumers.")
+	_check(ServiceManager.demand_sewage == 5 and ServiceManager.demand_waste == 5, "Sewage and waste demand must include connected commercial and industrial operations and disconnected household demand.")
+	_check(ServiceManager.sewage_served_ids.has(commercial_consumer.building_id) and ServiceManager.waste_served_ids.has(commercial_consumer.building_id), "Commercial operations must receive sewage and waste capacity when the city has available capacity.")
+	_check(ServiceManager.sewage_served_ids.has(industrial_consumer.building_id) and ServiceManager.waste_served_ids.has(industrial_consumer.building_id), "Industrial operations must receive sewage and waste capacity when the city has available capacity.")
+	_check(ServiceManager.power_served_ids.has(commercial_consumer.building_id) and ServiceManager.water_served_ids.has(commercial_consumer.building_id), "A connected commercial producer must receive both power and water when local capacity is available.")
+	_check(ServiceManager.power_served_ids.has(industrial_consumer.building_id) and ServiceManager.water_served_ids.has(industrial_consumer.building_id), "A connected industrial producer must receive its higher catalog-profile power demand and water.")
+	_check(BuildManager.is_building_operational(commercial_consumer) and BuildManager.is_building_operational(industrial_consumer), "Connected and utility-served commercial and industrial producers must be operational.")
+	_check(ServiceManager.demand_workers == 5 and ServiceManager.employed_workers == 5 and ServiceManager.workforce_served_ids.has(sewage_plant.building_id) and ServiceManager.workforce_served_ids.has(waste_plant.building_id) and ServiceManager.workforce_served_ids.has(commercial_consumer.building_id) and ServiceManager.workforce_served_ids.has(industrial_consumer.building_id), "Sewage/waste providers and commercial/industrial production must reserve their catalog-profile workforce from occupied residents.")
+	var saved_connected_population := connected_home.current_population
+	var saved_disconnected_population := disconnected_home.current_population
+	connected_home.current_population = 0
+	disconnected_home.current_population = 0
+	var staffed_sewage_capacity_before := ServiceManager.total_sewage
+	var staffed_waste_capacity_before := ServiceManager.total_waste
+	GameManager.population = 0
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.total_sewage == 0 and ServiceManager.total_waste == 0, "Sewage and waste facilities must stop contributing capacity when their workforce is exhausted.")
+	_check(ServiceManager.available_workers == 0 and ServiceManager.employed_workers == 0, "A city with no occupied residents must have no available workforce.")
+	_check(not BuildManager.is_building_operational(commercial_consumer) and not BuildManager.is_building_operational(industrial_consumer), "Commercial and industrial production must stop when workforce is exhausted.")
+	connected_home.current_population = saved_connected_population
+	disconnected_home.current_population = saved_disconnected_population
+	GameManager.population = 1000
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.total_sewage >= staffed_sewage_capacity_before and ServiceManager.total_waste >= staffed_waste_capacity_before, "Restoring the workforce must restore sewage and waste treatment capacity.")
+	_check(BuildManager.is_building_operational(commercial_consumer) and BuildManager.is_building_operational(industrial_consumer), "Restoring occupied residents must restore the workforce supply.")
+	power_plant.status = "constructing"
+	ServiceManager.recalculate_from_buildings()
+	_check(not ServiceManager.power_served_ids.has(commercial_consumer.building_id) and not BuildManager.is_building_operational(commercial_consumer), "A commercial producer must stop operating when its required power service is lost.")
+	_check(not ServiceManager.power_served_ids.has(industrial_consumer.building_id) and not BuildManager.is_building_operational(industrial_consumer), "An industrial producer must stop operating when its required power service is lost.")
+	power_plant.status = "completed"
+	ServiceManager.recalculate_from_buildings()
+	_check(BuildManager.is_building_operational(commercial_consumer) and BuildManager.is_building_operational(industrial_consumer), "Restoring connected power must reactivate commercial and industrial producers.")
+	sewage_plant.status = "constructing"
+	ServiceManager.recalculate_from_buildings()
+	_check(not ServiceManager.sewage_served_ids.has(commercial_consumer.building_id) and not BuildManager.is_building_operational(commercial_consumer), "Commercial production must stop when sewage treatment capacity is lost.")
+	sewage_plant.status = "completed"
+	ServiceManager.recalculate_from_buildings()
+	waste_plant.status = "constructing"
+	ServiceManager.recalculate_from_buildings()
+	_check(not ServiceManager.waste_served_ids.has(industrial_consumer.building_id) and not BuildManager.is_building_operational(industrial_consumer), "Industrial production must stop when waste processing capacity is lost.")
+	waste_plant.status = "completed"
+	ServiceManager.recalculate_from_buildings()
+	_check(BuildManager.is_building_operational(commercial_consumer) and BuildManager.is_building_operational(industrial_consumer), "Restoring sewage and waste capacity must reactivate production.")
+	for consumer in [commercial_consumer, industrial_consumer]:
+		BuildManager.buildings.erase(consumer.building_id)
+		remove_child(consumer)
+		consumer.free()
+
+	for test_building in [power_plant, water_plant, sewage_plant, waste_plant, connected_home, disconnected_home]:
+		BuildManager.buildings.erase(test_building.building_id)
+		remove_child(test_building)
+		test_building.free()
+	BuildManager.buildings = saved_buildings
+	GameManager.level = saved_level
+	GameManager.population = saved_population
+	ServiceManager.recalculate_from_buildings()
+
+
+func _test_emergency_service_tier_happiness() -> void:
+	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
+	var saved_level := GameManager.level
+	var saved_simoleons := EconomyManager.simoleons
+	var saved_coverage_radius := ServiceManager.coverage_radius
+	BuildManager.buildings.clear()
+	GameManager.level = 16
+	# Keep the home outside the utility providers' local radius while placing
+	# each emergency station close enough to those providers to remain powered
+	# and staffed. This leaves headroom to measure the existing +8 happiness bonus.
+	ServiceManager.coverage_radius = 10.0
+	var road_system = get_node_or_null("World/RoadSystem")
+	if road_system:
+		road_system.initialize_gateway()
+
+	var home := _create_service_test_home("emergency_service_test_home", 1, Vector2i(1, 1))
+	home.current_population = 100
+	home.set_meta("immigration_population_initialized", true)
+	var disconnected_home := _create_service_test_home("emergency_service_disconnected_home", 1, Vector2i(35, 35))
+	disconnected_home.current_population = 0
+	disconnected_home.set_meta("immigration_population_initialized", true)
+	var power_provider := FireHazardTestBuilding.new()
+	add_child(power_provider)
+	power_provider.building_id = "emergency_test_power"
+	power_provider.building_type = "power_wind"
+	power_provider.definition = BuildManager.building_types["power_wind"]
+	power_provider.status = "completed"
+	power_provider.grid_pos = Vector2i(1, -2)
+	power_provider.global_position = Vector3(15.0, 0.0, 0.0)
+	BuildManager.buildings[power_provider.building_id] = power_provider
+	var water_provider := FireHazardTestBuilding.new()
+	add_child(water_provider)
+	water_provider.building_id = "emergency_test_water"
+	water_provider.building_type = "water_tower"
+	water_provider.definition = BuildManager.building_types["water_tower"]
+	water_provider.status = "completed"
+	water_provider.grid_pos = Vector2i(1, -2)
+	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
+	BuildManager.buildings[water_provider.building_id] = water_provider
+	ServiceManager.recalculate_from_buildings()
+	var baseline_happiness := HappinessManager.calculate_home_happiness(home)
+	_check(baseline_happiness <= 92.0, "Emergency happiness test baseline must leave room for the existing +8 service bonus.")
+	var service_cases := {
+		"fire": {"bonus": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
+		"police": {"bonus": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
+		"health": {"bonus": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
+	}
+	for service_group in service_cases:
+		var service_case: Dictionary = service_cases[service_group]
+		var bonus := float(service_case["bonus"])
+		var served_ids: Dictionary = ServiceManager.get(str(service_case["served_key"]))
+		for service_id in service_case["ids"]:
+			var facility := FireHazardTestBuilding.new()
+			add_child(facility)
+			facility.building_id = "emergency_service_test_" + service_id
+			facility.building_type = service_id
+			facility.definition = BuildManager.building_types[service_id]
+			facility.status = "completed"
+			facility.grid_pos = Vector2i(1, -2)
+			var coverage_tiles := float(facility.definition.get("coverage_tiles", ServiceManager.DEFAULT_EMERGENCY_COVERAGE_TILES))
+			var radius := coverage_tiles * BuildManager.GRID_SIZE
+			facility.global_position = Vector3(radius - 0.1, 0.0, 0.0)
+			# Put both utility providers between the home and this station: the
+			# home stays outside the 10 m utility radius while the station remains
+			# inside it, including the larger 24-tile hospital/precinct tiers.
+			var provider_x := maxf(ServiceManager.coverage_radius + 0.5, radius - 5.0)
+			power_provider.global_position = Vector3(provider_x, 0.0, 0.0)
+			water_provider.global_position = Vector3(provider_x, 0.0, 0.0)
+			BuildManager.buildings[facility.building_id] = facility
+			ServiceManager.recalculate_from_buildings()
+			print("[GameplaySmoke] emergency tier ", service_id, " operational=", BuildManager.is_building_operational(facility), " power=", ServiceManager.power_served_ids.has(facility.building_id), " water=", ServiceManager.water_served_ids.has(facility.building_id), " workers=", ServiceManager.workforce_served_ids.has(facility.building_id), " population=", GameManager.population, " available_workers=", ServiceManager.available_workers, " road=", BuildManager.has_road_access(facility.grid_pos, facility.definition.get("size", Vector2i.ONE)))
+			_check(str(facility.definition.get("service_group", "")) == service_group, "Emergency service catalog tier must belong to its declared service group: " + service_id)
+			_check(served_ids.has(home.building_id), "Every connected emergency service tier must serve a connected home inside its catalog radius: " + service_id)
+			var coverage_warnings: Dictionary = HappinessManager.get_city_service_warnings().get("counts", {})
+			_check(int(coverage_warnings.get(service_group, -1)) == 1, "Emergency service warnings must count only the disconnected unserved home: " + service_id)
+			_check(not served_ids.has(disconnected_home.building_id), "Emergency service must not serve a home without Gateway road access: " + service_id)
+			_check(is_equal_approx(HappinessManager.calculate_home_happiness(home), baseline_happiness + bonus), "Every connected emergency service tier must provide its existing happiness bonus: " + service_id)
+			_check(HappinessManager._home_has_extra_service(home), "Every connected emergency service tier must count as an extra service: " + service_id)
+
+			facility.status = "constructing"
+			ServiceManager.recalculate_from_buildings()
+			_check(not served_ids.has(home.building_id), "An emergency facility under construction must not provide coverage: " + service_id)
+			var construction_warnings: Dictionary = HappinessManager.get_city_service_warnings().get("counts", {})
+			_check(int(construction_warnings.get(service_group, -1)) == 2, "Emergency service warnings must include all homes when the provider is under construction: " + service_id)
+			_check(is_equal_approx(HappinessManager.calculate_home_happiness(home), baseline_happiness), "An emergency facility under construction must not provide happiness: " + service_id)
+
+			facility.status = "completed"
+			facility.global_position = Vector3(radius + 0.1, 0.0, 0.0)
+			ServiceManager.recalculate_from_buildings()
+			_check(not served_ids.has(home.building_id), "An emergency facility outside its tier coverage radius must not serve a home: " + service_id)
+
+			facility.global_position = Vector3.ZERO
+			facility.grid_pos = Vector2i(35, 35)
+			ServiceManager.recalculate_from_buildings()
+			_check(not served_ids.has(home.building_id), "An emergency facility disconnected from Gateway must not serve a nearby home: " + service_id)
+
+			BuildManager.buildings.erase(facility.building_id)
+			remove_child(facility)
+			facility.free()
+			ServiceManager.recalculate_from_buildings()
+
+	# The per-tier assertions above intentionally used a narrow radius to
+	# separate household and station utility coverage. Restore the normal city
+	# radius for the following road-cut/workforce recovery scenario.
+	ServiceManager.coverage_radius = saved_coverage_radius
+	power_provider.global_position = Vector3(15.0, 0.0, 0.0)
+	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
+	# A home loses all local emergency coverage when its only Gateway-adjacent
+	# road tile is removed, and regains it when the road is restored.
+	var fire_facility := FireHazardTestBuilding.new()
+	add_child(fire_facility)
+	fire_facility.building_id = "emergency_road_cut_fire"
+	fire_facility.definition = BuildManager.building_types["fire_station"]
+	fire_facility.status = "completed"
+	fire_facility.grid_pos = Vector2i(1, -2)
+	fire_facility.global_position = Vector3.ZERO
+	BuildManager.buildings[fire_facility.building_id] = fire_facility
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.fire_served_ids.has(home.building_id), "A connected, powered and staffed Fire Station must cover a connected nearby home.")
+	power_provider.status = "constructing"
+	ServiceManager.recalculate_from_buildings()
+	_check(not ServiceManager.fire_served_ids.has(home.building_id), "Emergency coverage must stop when its required power supply is lost.")
+	power_provider.status = "completed"
+	var old_home_population := home.current_population
+	home.current_population = 0
+	ServiceManager.recalculate_from_buildings()
+	_check(not ServiceManager.fire_served_ids.has(home.building_id), "Emergency coverage must stop when the station has no available workforce.")
+	home.current_population = old_home_population
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring station workforce must restore emergency coverage.")
+	_check(ServiceManager.served_fire_homes == 1 and ServiceManager.demand_fire_homes == 2, "Emergency service HUD metrics must report covered homes against all completed homes.")
+	if road_system is RoadSystemV3Script:
+		_check(road_system.remove_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Emergency coverage test must be able to remove the city's only starter-access path.")
+		ServiceManager.recalculate_from_buildings()
+		_check(not ServiceManager.fire_served_ids.has(home.building_id), "Removing the home's only Gateway-connected V3 access path must revoke Fire coverage.")
+		_check(not ServiceManager.police_served_ids.has(home.building_id) and not ServiceManager.health_served_ids.has(home.building_id), "Removing the home's V3 access path must revoke every emergency service.")
+		_check(road_system.initialize_gateway(), "Emergency coverage test must restore the permanent starter-access path.")
+		ServiceManager.recalculate_from_buildings()
+		_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring the Road V3 Gateway access path must restore Fire coverage.")
+		_check(ServiceManager.served_fire_homes == 1, "Restoring Road V3 access must restore the emergency covered-home metric.")
+
+	BuildManager.buildings.erase(fire_facility.building_id)
+	remove_child(fire_facility)
+	fire_facility.free()
+	for provider in [power_provider, water_provider]:
+		BuildManager.buildings.erase(provider.building_id)
+		remove_child(provider)
+		provider.free()
+	for home_node in [home, disconnected_home]:
+		BuildManager.buildings.erase(home_node.building_id)
+		remove_child(home_node)
+		home_node.free()
+	BuildManager.buildings = saved_buildings
+	GameManager.level = saved_level
+	EconomyManager.simoleons = saved_simoleons
+	ServiceManager.coverage_radius = saved_coverage_radius
+	ServiceManager.recalculate_from_buildings()
+
+func _test_fire_hazard_state_machine() -> void:
+	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
+	var saved_timers: Dictionary = FireHazardManager.unprotected_time.duplicate()
+	var saved_smoking: Dictionary = FireHazardManager.smoking_ids.duplicate()
+	var saved_coverage_radius := ServiceManager.coverage_radius
+	BuildManager.buildings.clear()
+	ServiceManager.coverage_radius = 40.0
+	FireHazardManager.unprotected_time.clear()
+	FireHazardManager.smoking_ids.clear()
+	var road_system = get_node_or_null("World/RoadSystem")
+	if road_system:
+		road_system.initialize_gateway()
+
+	var home = FireHazardTestBuilding.new()
+	add_child(home)
+	home.building_id = "fire_test_home"
+	home.building_type = "residential_1"
+	home.definition = {"category": "residential", "size": Vector2i(2, 2)}
+	home.status = "completed"
+	home.grid_pos = Vector2i(1, 1)
+	home.global_position = Vector3.ZERO
+	home.current_population = 100
+	home.set_meta("immigration_population_initialized", true)
+	BuildManager.buildings[home.building_id] = home
+
+	var station = FireHazardTestBuilding.new()
+	add_child(station)
+	station.building_id = "fire_test_station"
+	station.building_type = "fire_station"
+	station.definition = BuildManager.building_types["fire_station"]
+	station.status = "completed"
+	station.grid_pos = Vector2i(1, -2)
+	station.global_position = Vector3(30.1, 0.0, 0.0)
+	BuildManager.buildings[station.building_id] = station
+	var power_provider := FireHazardTestBuilding.new()
+	add_child(power_provider)
+	power_provider.building_id = "fire_test_power"
+	power_provider.definition = BuildManager.building_types["power_wind"]
+	power_provider.status = "completed"
+	power_provider.grid_pos = Vector2i(1, -2)
+	power_provider.global_position = Vector3(15.0, 0.0, 0.0)
+	BuildManager.buildings[power_provider.building_id] = power_provider
+	var water_provider := FireHazardTestBuilding.new()
+	add_child(water_provider)
+	water_provider.building_id = "fire_test_water"
+	water_provider.definition = BuildManager.building_types["water_tower"]
+	water_provider.status = "completed"
+	water_provider.grid_pos = Vector2i(1, -2)
+	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
+	BuildManager.buildings[water_provider.building_id] = water_provider
+	ServiceManager.recalculate_from_buildings()
+
+	FireHazardManager._evaluate_hazards(10.0)
+	_check(not FireHazardManager.smoking_ids.has(home.building_id), "A residential home must not smoke before 20 seconds without fire coverage.")
+	FireHazardManager._evaluate_hazards(10.1)
+	_check(FireHazardManager.smoking_ids.has(home.building_id), "An uncovered completed home must start smoking after 20 seconds.")
+	station.global_position = Vector3(30.0, 0.0, 0.0)
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(0.0)
+	_check(not FireHazardManager.smoking_ids.has(home.building_id), "A fire station exactly 15 tiles away must immediately stop smoke.")
+	station.global_position = Vector3(30.1, 0.0, 0.0)
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(19.9)
+	_check(not FireHazardManager.smoking_ids.has(home.building_id), "Losing fire coverage must restart the full 20-second warning timer.")
+	FireHazardManager.reset_for_city_load()
+	_check(is_zero_approx(float(FireHazardManager.unprotected_time.get(home.building_id, -1.0))), "Loading a city must reset uncovered time to zero.")
+	FireHazardManager._evaluate_hazards(19.9)
+	_check(not FireHazardManager.smoking_ids.has(home.building_id), "A restored uncovered home must wait another full 20 seconds.")
+	FireHazardManager._evaluate_hazards(0.2)
+	_check(FireHazardManager.smoking_ids.has(home.building_id), "Smoke must resume after a fresh continuous 20-second uncovered interval.")
+
+	station.definition = {"category": "service", "service_group": "fire", "fire": 1, "coverage_tiles": 10}
+	station.global_position = Vector3(20.1, 0.0, 0.0)
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(0.0)
+	FireHazardManager._evaluate_hazards(20.0)
+	_check(FireHazardManager.smoking_ids.has(home.building_id), "Small Fire Station must use its own 10-tile coverage, not the default 15-tile radius.")
+	station.definition = {"category": "service", "service_group": "fire", "fire": 1, "coverage_tiles": 22}
+	station.global_position = Vector3(44.0, 0.0, 0.0)
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(0.0)
+	_check(not FireHazardManager.smoking_ids.has(home.building_id), "Deluxe Fire Station must cover homes within its 22-tile radius and stop smoke immediately.")
+
+	# A station that loses Gateway access must stop suppressing fire hazards.
+	station.grid_pos = Vector2i(35, 35)
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(20.0)
+	_check(FireHazardManager.smoking_ids.has(home.building_id), "A fire station disconnected from Gateway must not suppress residential fire hazards.")
+
+	home.status = "constructing"
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(0.0)
+	_check(not FireHazardManager.smoking_ids.has(home.building_id), "Homes still under construction must not remain in the fire hazard system.")
+	home.status = "completed"
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(0.0)
+	BuildManager.buildings.erase(home.building_id)
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager._evaluate_hazards(0.0)
+	_check(not FireHazardManager.unprotected_time.has(home.building_id) and not FireHazardManager.smoking_ids.has(home.building_id), "Demolished homes must have all fire hazard state cleared.")
+
+	remove_child(home)
+	home.free()
+	remove_child(station)
+	station.free()
+	for provider in [power_provider, water_provider]:
+		BuildManager.buildings.erase(provider.building_id)
+		remove_child(provider)
+		provider.free()
+	BuildManager.buildings = saved_buildings
+	ServiceManager.coverage_radius = saved_coverage_radius
+	FireHazardManager.unprotected_time = saved_timers
+	FireHazardManager.smoking_ids = saved_smoking
+	ServiceManager.recalculate_from_buildings()
+	FireHazardManager.on_city_changed()
+
+func _test_placement_rotation_contract() -> void:
+	var rectangular_definition := {"size": Vector2i(2, 3)}
+	var rotated_definition: Dictionary = BuildManager._definition_for_rotation(rectangular_definition, 1)
+	_check(rotated_definition.get("size") == Vector2i(3, 2), "A quarter-turn must swap a rectangular building footprint.")
+	_check(BuildManager.get_building_size("residential_villa", 1) == Vector2i(2, 2), "Square building footprints must remain unchanged when rotated.")
+	BuildManager.select_building("residential_villa")
+	_check(BuildManager.rotate_placement() and BuildManager.placement_rotation_quarters == 1, "Placement rotation must advance by one quarter-turn.")
+	BuildManager.rotate_placement()
+	BuildManager.rotate_placement()
+	BuildManager.rotate_placement()
+	_check(BuildManager.placement_rotation_quarters == 0, "Placement rotation must wrap after four quarter-turns.")
+	var hud = get_node_or_null("HUD")
+	_check(hud != null, "Placement rotation controls require the main HUD.")
+	if hud != null:
+		hud._on_placement_mode(true)
+		var placement_controls := hud.find_child("PlacementControls", true, false) as Control
+		var rotate_button := hud.find_child("RotatePlacementButton", true, false) as Button
+		var cancel_button := hud.find_child("CancelPlacementButton", true, false) as Button
+		_check(placement_controls != null and placement_controls.visible, "Placement mode must reveal dedicated mobile placement controls.")
+		_check(rotate_button != null and rotate_button.custom_minimum_size.x >= 100.0 and rotate_button.tooltip_text.contains("90"), "The rotate action must be an obvious, thumb-sized 90-degree control.")
+		_check(cancel_button != null and cancel_button.custom_minimum_size.y >= 48.0, "Placement must expose a touch-sized Cancel control, not rely on a keyboard.")
+		hud._on_rotate_placement_pressed()
+		_check(BuildManager.placement_rotation_quarters == 1, "The on-screen rotate action must advance the selected building by 90 degrees.")
+		hud._on_cancel_pressed()
+		_check(placement_controls != null and not placement_controls.visible, "Placement controls must disappear when placement is cancelled.")
+	else:
+		BuildManager.cancel_placement()
+	BuildManager.cancel_placement()
 
 
 func _test_building_model_loader_contract() -> void:
