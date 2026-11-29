@@ -348,6 +348,10 @@ func _test_highway_traffic_visual() -> void:
 	for _frame in range(1800):
 		traffic._process(0.1)
 	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute motorway simulation must complete repeated safe overtaking lane changes.")
+	_check(traffic.get_completed_city_entry_count() > 0, "City-origin vehicles must merge onto both directional carriageways and reach their motorway sinks.")
+	_check(traffic.get_completed_city_exit_count() > 0, "Motorway vehicles must take directional exit ramps and reach the city sink.")
+	_check(traffic.get_completed_through_trip_count() > 0 and traffic.get_despawned_vehicle_count() > 0, "Through traffic must leave the finite motorway endpoints instead of looping or teleporting.")
+	_check(traffic.get_spawned_vehicle_count() > 24, "The motorway traffic source must replenish vehicles during sustained simulation.")
 	traffic.free()
 
 func _test_city_road_surface_detail_contract() -> void:
@@ -4948,11 +4952,13 @@ func _run_gameplay_test() -> void:
 	if road_system == null or road_system.get_script() != RoadSystemV3Script:
 		_finish(1)
 		return
-	_check(road_system.get_path_count() >= 6, "Road V3 must seed the divided highway, one two-way gateway connector and the free starter street.")
+	_check(road_system.get_path_count() >= 8, "Road V3 must seed both carriageways, four directional ramps, the gateway and the starter street.")
 	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "The single two-way city connector must belong to the live Road V3 gateway graph.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), "The city connector must meet the city-facing motorway carriageway.")
-	_check(not road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID), "The city connector must not cross the motorway median or create a second ramp.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), "Eastbound entry and exit ramps must connect to the city gateway.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID), "Westbound entry and exit ramps must connect to the city gateway.")
 	_check(road_system.should_render_path(RoadSystemV3Script.GATEWAY_PATH_ID) and road_system.should_render_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Road V3 must render the two-way gateway and continuous starter street.")
+	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
+		_check(road_system.should_render_path(ramp_id) and road_system.is_path_gateway_connected(ramp_id), "Every directional ramp must render and connect to the city gateway: %s" % ramp_id)
 	var live_gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
 	var live_gateway_widths: PackedFloat32Array = live_gateway.get("widths", PackedFloat32Array())
 	_check(live_gateway_widths.size() == 2 and is_equal_approx(live_gateway_widths[0], 8.0) and is_equal_approx(live_gateway_widths[1], 8.0), "The city connector must be exactly two lanes, one in each direction.")
