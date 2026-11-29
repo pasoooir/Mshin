@@ -88,6 +88,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-system.log; then exit 1; fi
           grep -F "[RoadSystemV3Smoke] PASS" /tmp/godot-road-v3-system.log
 
+      - name: Independent Road V3 legacy tile migration smoke test
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/RoadSystemV3MigrationSmoke.gd 2>&1 | tee /tmp/godot-road-v3-migration.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-migration.log; then exit 1; fi
+          grep -F "[RoadSystemV3MigrationSmoke] PASS" /tmp/godot-road-v3-migration.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail
