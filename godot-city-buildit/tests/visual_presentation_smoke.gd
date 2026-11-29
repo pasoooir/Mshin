@@ -150,12 +150,23 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
-	# Verify that both ramp surfaces meet the actual carriageway edge,
-	# pass through the guardrail portal and terminate inside the connector.
+	# The gateway connector must stay on the city-facing side of the motorway.
+	# The westbound guardrail and central median remain continuous; only the
+	# east-side connector throat and two ramp portals are opened.
 	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
 	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
-	if east_clearance_gaps.size() != 3 or west_clearance_gaps.size() != 1:
-		push_error("[VisualPresentationSmoke] Motorway guardrail portals must include two slip-ramp gaps and the central city gateway")
+	if east_clearance_gaps.size() != 3 or not west_clearance_gaps.is_empty():
+		push_error("[VisualPresentationSmoke] Only the city-facing guardrail may open for the connector and two slip ramps")
+		get_tree().quit(1)
+		return
+	if presentation._is_highway_clearance_gap(-1.0, 0.0) or not presentation._is_highway_clearance_gap(1.0, 0.0):
+		push_error("[VisualPresentationSmoke] The central gateway throat must not cut through the westbound guardrail")
+		get_tree().quit(1)
+		return
+	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
+	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x or connector_bounds.y - connector_bounds.x > 30.0:
+		push_error("[VisualPresentationSmoke] City connector must begin at the east carriageway edge and must not cross the motorway")
 		get_tree().quit(1)
 		return
 	var ramp_specs: Array[Dictionary] = presentation._get_highway_ramp_specs()
@@ -200,9 +211,8 @@ func _ready() -> void:
 		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
 		"const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
 		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
-		"const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0",
-		"MEDIAN_SEGMENT_LENGTH * 0.5",
-		"func _add_highway_longitudinal_marking_with_access_gap(",
+		"median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
+		"func _get_highway_connector_bounds() -> Vector2:",
 		"func _build_highway_access_markings()",
 		"func _build_highway_access_ramps()",
 		"func _get_highway_ramp_specs() -> Array[Dictionary]:",
@@ -226,7 +236,7 @@ func _ready() -> void:
 		"HighwayRamp_Exit",
 		"HighwayGuardrailPosts",
 		"HighwayShoulderRumbleStrips",
-		"if absf(lane_z) <= HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 1.0:"
+		"if side > 0.0:"
 	]:
 		if not world_source.contains(highway_contract):
 			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)
