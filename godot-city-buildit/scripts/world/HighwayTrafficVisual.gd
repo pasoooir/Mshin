@@ -151,6 +151,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary) -> void:
 		var target_offset := HIGHWAY_LANE_OFFSETS[candidate_lane]
 		var target_x := HIGHWAY_CENTER_X - target_offset if direction > 0 else HIGHWAY_CENTER_X + target_offset
 		vehicle["lane_change_from_x"] = node.position.x
+		vehicle["lane_change_from_index"] = current_lane
 		vehicle["lane_change_to_x"] = target_x
 		vehicle["lane_change_elapsed"] = 0.0
 		vehicle["changing_lane"] = true
@@ -172,7 +173,10 @@ func _get_lane_gaps(vehicle_index: int, lane_index: int, direction: int) -> Dict
 		if other_index == vehicle_index:
 			continue
 		var other: Dictionary = _vehicles[other_index]
-		if int(other["direction"]) != direction or int(other["lane_index"]) != lane_index:
+		var occupies_lane := int(other["lane_index"]) == lane_index
+		if bool(other.get("changing_lane", false)):
+			occupies_lane = occupies_lane or int(other.get("lane_change_from_index", -1)) == lane_index
+		if int(other["direction"]) != direction or not occupies_lane:
 			continue
 		var other_node := other.get("node") as Node3D
 		if not is_instance_valid(other_node):
@@ -224,6 +228,7 @@ func _build_fleet() -> void:
 					"decision_timer": _rng.randf_range(0.5, 5.0),
 					"changing_lane": false,
 					"lane_change_from_x": lane_x,
+					"lane_change_from_index": lane_index,
 					"lane_change_to_x": lane_x,
 					"lane_change_elapsed": 0.0,
 					"lane_change_cooldown": _rng.randf_range(0.0, 2.0)
