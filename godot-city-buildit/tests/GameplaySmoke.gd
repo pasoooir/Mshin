@@ -5249,6 +5249,9 @@ func _run_gameplay_test() -> void:
 
 	await _wait_seconds(4.5)
 	var home = _find_building("residential_1")
+	if not is_instance_valid(home):
+		_check(false, "Residential upgrade acceptance cannot continue because the starter home was not placed.")
+		return
 	var city_needs_snapshot: Dictionary = CityDemandManager.get_city_snapshot()
 	_check(int(city_needs_snapshot.get("summary", {}).get("homes", 0)) >= 1, "City Needs must aggregate completed residential buildings.")
 	var nails_need_found := false
