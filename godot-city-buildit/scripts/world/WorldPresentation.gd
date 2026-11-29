@@ -984,52 +984,7 @@ func _build_highway_access_ramps() -> void:
 		push_error("[WorldPresentation] Highway ramps require the authoritative Road V3 runtime.")
 		return
 	if not road_system.initialize_gateway():
-		push_error("[WorldPresentation] Road V3 could not initialize the highway gateway before ramp registration.")
-		return
-	for ramp_spec in _get_highway_ramp_specs():
-		var points := PackedVector3Array()
-		var widths := PackedFloat32Array()
-		for point in ramp_spec.get("points", []):
-			points.append(point)
-		for width in ramp_spec.get("widths", []):
-			widths.append(float(width))
-		if not road_system.register_highway_ramp(str(ramp_spec.get("name", "")), points, widths):
-			push_error("[WorldPresentation] Road V3 rejected highway ramp: " + str(ramp_spec.get("name", "")))
-
-func _get_highway_ramp_specs() -> Array[Dictionary]:
-	# The slip ramps start exactly at the outer edge of the eastbound
-	# carriageway, pass through the two matching guardrail/shoulder gaps, and
-	# finish at the two edges of the city connector's eastern terminus.
-	# The first and last sections deliberately overlap the carriageway and
-	# gateway slab by 18 cm. This removes hairline cracks caused by raster
-	# precision while the ramp top eases between the two road deck heights.
-	# Each ramp retains a full-width motorway throat, then narrows to one
-	# 4 m city-bound lane. The two terminal lanes meet edge-to-edge inside the
-	# 8 m connector instead of overlapping as two 6.4 m slabs.
-	var widths: Array[float] = [6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0]
-	var exit_points: Array[Vector3] = [
-		Vector3(-43.58, 0.159, -11.5),
-		Vector3(-40.0, 0.162, -10.8),
-		Vector3(-36.0, 0.166, -9.0),
-		Vector3(-31.5, 0.170, -7.0),
-		Vector3(-27.5, 0.174, -5.3),
-		Vector3(-22.0, 0.177, -3.6),
-		Vector3(-16.32, 0.179, -2.0)
-	]
-	var entry_points: Array[Vector3] = [
-		Vector3(-43.58, 0.159, 11.5),
-		Vector3(-40.0, 0.162, 10.8),
-		Vector3(-36.0, 0.166, 9.0),
-		Vector3(-31.5, 0.170, 7.0),
-		Vector3(-27.5, 0.174, 5.3),
-		Vector3(-22.0, 0.177, 3.6),
-		Vector3(-16.32, 0.179, 2.0)
-	]
-	return [
-		{"name": "highway_ramp_exit", "points": exit_points, "widths": widths},
-		{"name": "highway_ramp_entry", "points": entry_points, "widths": widths}
-	]
-
+		push_error("[WorldPresentation] Road V3 could not initialize its highway, gateway and ramp graph.")
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
