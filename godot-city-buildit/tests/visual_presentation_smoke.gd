@@ -225,6 +225,13 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Road V3 must generate one asphalt mesh for every visible highway and connector path")
 		get_tree().quit(1)
 		return
+	var gateway_markings_start := world_source.find("func _build_highway_access_markings()")
+	var gateway_markings_end := world_source.find("func _build_highway_city_connector()", gateway_markings_start)
+	var gateway_markings_source := world_source.substr(gateway_markings_start, gateway_markings_end - gateway_markings_start)
+	if not gateway_markings_source.contains("for offset in [-0.09, 0.09]") or not gateway_markings_source.contains("#F2C84B"):
+		push_error("[VisualPresentationSmoke] The two-way city connector must retain its double-yellow centre separator")
+		get_tree().quit(1)
+		return
 	if not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), 1.8) or not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.GATEWAY_PATH_ID), 0.55):
 		push_error("[VisualPresentationSmoke] Highway and Gateway shoulder widths must follow their road class")
 		get_tree().quit(1)
