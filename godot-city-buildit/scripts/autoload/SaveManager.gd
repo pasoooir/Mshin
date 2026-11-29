@@ -5,9 +5,10 @@ signal save_failed(reason: String)
 signal load_completed(success: bool)
 
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
+const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 
 const SAVE_PATH: String = "user://pasoo_city_buildit_save.json"
-const SAVE_VERSION: int = 5
+const SAVE_VERSION: int = 6
 const AUTOSAVE_INTERVAL: float = 30.0
 
 var autosave_elapsed: float = 0.0
@@ -201,16 +202,20 @@ func capture_region_snapshot() -> Dictionary:
 		return {}
 	var road_system = scene.get_node("World/RoadSystem")
 	var road_data: Array = []
-	for cell in road_system.roads.keys():
-		road_data.append([int(cell.x), int(cell.y), road_system.get_road_level(cell)])
-	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
-	var gateway_saved := false
-	for saved_road in road_data:
-		if Vector2i(int(saved_road[0]), int(saved_road[1])) == gateway_position:
-			gateway_saved = true
-			break
-	if not gateway_saved:
-		road_data.append([gateway_position.x, gateway_position.y, 1])
+	var road_network_v3: Dictionary = {}
+	if road_system is RoadSystemV3Script:
+		road_network_v3 = road_system.to_dict()
+	else:
+		for cell in road_system.roads.keys():
+			road_data.append([int(cell.x), int(cell.y), road_system.get_road_level(cell)])
+		var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
+		var gateway_saved := false
+		for saved_road in road_data:
+			if Vector2i(int(saved_road[0]), int(saved_road[1])) == gateway_position:
+				gateway_saved = true
+				break
+		if not gateway_saved:
+			road_data.append([gateway_position.x, gateway_position.y, 1])
 	var building_data: Array = []
 	for building in BuildManager.buildings.values():
 		if not is_instance_valid(building):
@@ -251,6 +256,7 @@ func capture_region_snapshot() -> Dictionary:
 	return {
 		"storage": StorageManager.to_save_dict(),
 		"roads": road_data,
+		"road_network_v3": road_network_v3,
 		"buildings": building_data,
 		"epic_projects": EpicProjectManager.to_save_dict(),
 		"land_expansion": LandExpansionManager.to_save_dict(),
@@ -298,6 +304,7 @@ func save_game(sync_profile: bool = true) -> bool:
 		"achievements": AchievementManager.to_save_dict(),
 		"regions": RegionManager.to_save_dict(),
 		"roads": road_data,
+		"road_network_v3": region_snapshot.get("road_network_v3", {}),
 		"buildings": building_data,
 		"tutorial": _capture_tutorial_state(),
 		"preferences": {
@@ -382,6 +389,7 @@ func load_game() -> bool:
 	# Version 5 stores inventory per region. Older saves migrate their single
 	# global inventory into the currently active region without losing items.
 	var region_roads: Array = region_snapshot.get("roads", parsed.get("roads", []))
+	var region_road_network_v3: Dictionary = region_snapshot.get("road_network_v3", parsed.get("road_network_v3", {}))
 	var region_buildings: Array = region_snapshot.get("buildings", parsed.get("buildings", []))
 	var region_epic_projects: Dictionary = region_snapshot.get("epic_projects", parsed.get("epic_projects", {}))
 	EconomyManager.simoleons = 100000000
@@ -396,7 +404,7 @@ func load_game() -> bool:
 	_apply_saved_region_storage(region_snapshot, storage_data)
 	TradeManager.from_save_dict(parsed.get("trade", {}))
 
-	if not _restore_region_world(region_roads, region_buildings, region_epic_projects, false, region_snapshot.get("land_expansion", {})):
+	if not _restore_region_world(region_roads, region_buildings, region_epic_projects, false, region_snapshot.get("land_expansion", {}), region_road_network_v3):
 		is_loading = false
 		load_completed.emit(false)
 		return false
@@ -468,7 +476,7 @@ func _set_restore_error(message: String) -> void:
 	push_error(message)
 
 
-func _restore_region_world(road_data: Array, building_data: Array, epic_data: Dictionary, _allow_empty_region: bool, land_expansion_data: Dictionary = {}) -> bool:
+func _restore_region_world(road_data: Array, building_data: Array, epic_data: Dictionary, _allow_empty_region: bool, land_expansion_data: Dictionary = {}, road_network_v3: Dictionary = {}) -> bool:
 	last_restore_error = ""
 	var scene = get_tree().current_scene
 	if scene == null:
@@ -606,7 +614,8 @@ func load_region_snapshot(snapshot: Dictionary) -> bool:
 		snapshot.get("buildings", []),
 		snapshot.get("epic_projects", {}),
 		true,
-		snapshot.get("land_expansion", {})
+		snapshot.get("land_expansion", {}),
+		snapshot.get("road_network_v3", {})
 	)
 	EconomyManager.simoleons = previous_simoleons
 	if not success:
