@@ -38,8 +38,10 @@ func _run() -> void:
 		assert(roads.is_path_gateway_connected(path_id))
 	var junction_node := roads.graph.get_path_endpoint_nodes("legacy_road_0000").y
 	assert(roads.graph.get_node_paths(junction_node).size() == 3)
-	assert(absf(float(roads.graph.get_path("legacy_road_0000")["widths"][2]) - 1.32) < 0.001)
-	assert(absf(float(roads.graph.get_path("legacy_road_0002")["widths"][1]) - 1.48) < 0.001)
+	var migrated_level_two_sample: Dictionary = roads.get_nearest_road_sample(Vector3(-41.0, RoadSystem.GATEWAY_SURFACE_Y, -1.0))
+	var migrated_level_three_sample: Dictionary = roads.get_nearest_road_sample(Vector3(-41.0, RoadSystem.GATEWAY_SURFACE_Y, 1.0))
+	assert(not migrated_level_two_sample.is_empty() and absf(float(migrated_level_two_sample.get("width", 0.0)) - 1.32) < 0.001)
+	assert(not migrated_level_three_sample.is_empty() and absf(float(migrated_level_three_sample.get("width", 0.0)) - 1.48) < 0.001)
 	var before_invalid := roads.to_dict()
 	var invalid_migration := roads.migrate_legacy_roads([[-23, -1, 1], [20, 20, 1]])
 	assert(not bool(invalid_migration.get("valid", false)))
