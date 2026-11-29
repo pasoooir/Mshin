@@ -1008,7 +1008,7 @@ for visual_contract in [
     "const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
     "const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
     "const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
+    "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "const HIGHWAY_SHOULDER_WIDTH := 26.8",
     "const TERRAIN_HALF_DEPTH := 320.0",
     "const TERRAIN_LEFT := -420.0",
@@ -1044,6 +1044,39 @@ for visual_contract in [
     "MEDIAN_SEGMENT_LENGTH * 0.5",
     "func _add_highway_longitudinal_marking_with_access_gap(",
     "func _build_highway_access_markings()",
+    "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
+    "func _build_highway_access_ramps()",
+    "func _get_highway_ramp_specs() -> Array[Dictionary]:",
+    "ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "ramp_material.disable_receive_shadows = true",
+    "ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
+    "edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "edge_points[point_index] += Vector3(0.0, 0.014, 0.0)",
+    "surface.set_normal(Vector3.UP)",
+    "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
+    "const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0",
+    "const HIGHWAY_RAMP_CLEARANCE_HALF := 2.5",
+    "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
+    "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
+    "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
+    "func _add_highway_longitudinal_marking_with_gaps(",
+    "func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:",
+    "func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:",
+    "func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:",
+    "func _build_highway_signage()",
+    "func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
+    "HighwayOverheadSign",
+    "HighwaySignGantryPosts",
+    "board_mesh.size = Vector3(5.8, 1.6, 0.14)",
+    "label.rotation.x = -PI * 0.5",
+    "func _build_highway_reflectors()",
+    "HighwayShoulderReflectors",
+    "HighwayMedianReflectors",
+    "HighwayShoulderRumbleStrips",
+    "HighwayGuardrailPosts",
+    "HighwayRamp_Entry",
+    "HighwayRamp_Exit",
+    "HighwayRamp_Exit",
     "highway_asphalt.albedo_color = Color(\"#555C59\")",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
@@ -1061,7 +1094,7 @@ for visual_contract in [
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0):
+if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_access_ramps()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
     errors.append("The six-lane permanent highway must retain its marked city connector")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)

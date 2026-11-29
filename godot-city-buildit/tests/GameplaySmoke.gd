@@ -61,6 +61,7 @@ func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
 	_test_shared_asphalt_material_contract()
+	_test_city_road_surface_detail_contract()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -381,6 +382,31 @@ func _test_shared_asphalt_material_contract() -> void:
 	_check(highway_material.albedo_texture != null and highway_material.albedo_texture == city_material.albedo_texture, "Motorway and city asphalt must reuse one cached local albedo aggregate texture.")
 	_check(highway_material.normal_enabled and city_material.normal_enabled and highway_material.normal_texture != null and highway_material.normal_texture == city_material.normal_texture, "Motorway and city asphalt must reuse one cached normal map for consistent aggregate relief.")
 	_check(is_equal_approx(highway_material.roughness, 0.97) and is_equal_approx(city_material.roughness, 0.97), "Both road classes must retain the same dry asphalt roughness.")
+
+
+
+func _test_city_road_surface_detail_contract() -> void:
+	_check(RoadSystemScript.ROAD_EDGE_LINE_WIDTH > 0.0 and RoadSystemScript.ROAD_EDGE_LINE_WIDTH < 0.05, "City roads must use narrow, consistent painted edge guides.")
+	_check(RoadSystemScript.SIDEWALK_JOINT_WIDTH > 0.0 and RoadSystemScript.SIDEWALK_JOINT_WIDTH < RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0], "Sidewalk expansion joints must remain visible but fit inside the narrowest sidewalk.")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	for frontage_contract in [
+		"func _is_building_frontage_center(road_cell: Vector2i, side_direction: Vector2i) -> bool:",
+		"func _on_building_placed(building_data: Dictionary) -> void:",
+		"func _on_building_removed(building_id: String) -> void:",
+		"func _refresh_building_frontage_roads(frontage_roads: Array[Vector2i]) -> void:",
+		"func _add_road_edge_lines(",
+		"func _add_sidewalk_expansion_joint("
+	]:
+		_check(road_source.contains(frontage_contract), "Building frontage and pedestrian surface contract is missing: " + frontage_contract)
+	_check(road_source.contains("_direction_to_world(direction) * 0.5") and road_source.contains("Vector3(1.02, 0.006, ROAD_EDGE_LINE_WIDTH)"), "City road edge markings must cover each full tile half-cell and meet continuously at tile boundaries.")
+	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var finish_move_start := build_manager_source.find("func finish_move() -> bool:")
+	var finish_move_end := build_manager_source.find("func cancel_move()", finish_move_start)
+	var finish_move_source := build_manager_source.substr(finish_move_start, finish_move_end - finish_move_start) if finish_move_start >= 0 and finish_move_end > finish_move_start else ""
+	var removed_signal_index := finish_move_source.find("building_removed.emit(building.building_id)")
+	var placed_signal_index := finish_move_source.find("building_placed.emit({")
+	_check(removed_signal_index >= 0 and placed_signal_index > removed_signal_index, "Moving a building must refresh its old and new road frontage in order.")
+	_check(finish_move_source.contains("\"type\": building.building_type") and finish_move_source.contains("\"definition\": building.definition"), "Moving a building must preserve the complete placement-event identity and footprint data.")
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
@@ -6731,7 +6757,7 @@ func _run_gameplay_test() -> void:
 	# junction turn arrows follow right-hand traffic from inner to outer lanes.
 	var expected_lane_counts: Array[int] = [2, 4, 6, 8]
 	var expected_turns: Array[Array] = [
-		["straight"],
+		["straight_left_right"],
 		["left", "straight_right"],
 		["left", "straight", "right"],
 		["left", "straight", "straight", "right"]

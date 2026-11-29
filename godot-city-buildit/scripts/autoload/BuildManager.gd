@@ -692,11 +692,24 @@ func finish_move() -> bool:
 	if not moving_preview_valid or not can_move_to(target):
 		cancel_move()
 		return false
+	# Road frontage meshes cache their building-adjacency state. Notify the
+	# road renderer while the old footprint is still unregistered, then again
+	# after the new footprint has been committed.
+	building_removed.emit(building.building_id)
 	building.grid_pos = target
 	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	for cell in get_footprint_cells(target, size):
 		building_cells[cell] = building
 	building.global_position = grid_to_world(target) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
+	building_placed.emit({
+		"id": building.building_id,
+		"type": building.building_type,
+		"grid_pos": target,
+		"definition": building.definition,
+		"rotation_y": building.rotation.y,
+		"status": building.status,
+		"upgrade_stage": building.upgrade_stage
+	})
 	if building.has_method("set_move_preview"):
 		building.set_move_preview(false, true)
 	moving_building = null

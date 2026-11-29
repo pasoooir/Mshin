@@ -24,6 +24,8 @@ const ROAD_RENDER_CHUNK_SIZE: int = 8
 const CROSSWALK_STRIPE_COUNT: int = 5
 const CROSSWALK_DEPTH: float = 0.36
 const CROSSWALK_STRIPE_DEPTH: float = 0.055
+const ROAD_EDGE_LINE_WIDTH: float = 0.025
+const SIDEWALK_JOINT_WIDTH: float = 0.018
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 
 const DIR_UP := Vector2i(0, -1)
@@ -49,14 +51,23 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
+var _building_frontage_roads: Dictionary = {}
 
 static var _shared_asphalt_material: StandardMaterial3D
 static var _shared_sidewalk_material: StandardMaterial3D
 static var _shared_curb_material: StandardMaterial3D
 static var _shared_yellow_material: StandardMaterial3D
 static var _shared_white_material: StandardMaterial3D
+static var _shared_sidewalk_joint_material: StandardMaterial3D
 
 func _ready() -> void:
+	# Building frontage is renderer-only; keep headless gameplay tests free
+	# from procedural mesh refreshes and their rendering-server dependencies.
+	if DisplayServer.get_name() != "headless":
+		if not BuildManager.building_placed.is_connected(_on_building_placed):
+			BuildManager.building_placed.connect(_on_building_placed)
+		if not BuildManager.building_removed.is_connected(_on_building_removed):
+			BuildManager.building_removed.connect(_on_building_removed)
 	print("[RoadSystem] Ready")
 
 func set_road_mode(active: bool) -> void:
@@ -422,6 +433,66 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	_queue_service_recalculation()
 	return true
 
+
+func _on_building_placed(building_data: Dictionary) -> void:
+	var anchor: Vector2i = building_data.get("grid_pos", Vector2i.ZERO)
+	var definition: Dictionary = building_data.get("definition", {})
+	var size: Vector2i = definition.get("size", Vector2i.ONE)
+	var frontage_cells: Dictionary = {}
+	for x in range(size.x):
+		for cell in [anchor + Vector2i(x, -1), anchor + Vector2i(x, size.y)]:
+			if roads.has(cell):
+				frontage_cells[cell] = true
+	for y in range(size.y):
+		for cell in [anchor + Vector2i(-1, y), anchor + Vector2i(size.x, y)]:
+			if roads.has(cell):
+				frontage_cells[cell] = true
+	var building_id := str(building_data.get("id", ""))
+	if building_id.is_empty():
+		return
+	var affected: Array[Vector2i] = []
+	for cell_variant in frontage_cells.keys():
+		var cell: Vector2i = cell_variant
+		affected.append(cell)
+	_building_frontage_roads[building_id] = affected
+	_refresh_building_frontage_roads(affected)
+
+
+func _on_building_removed(building_id: String) -> void:
+	var affected: Array = _building_frontage_roads.get(building_id, [])
+	_building_frontage_roads.erase(building_id)
+	var affected_cells: Array[Vector2i] = []
+	for cell_variant in affected:
+		var cell: Vector2i = cell_variant
+		affected_cells.append(cell)
+	_refresh_building_frontage_roads(affected_cells)
+
+
+
+func _refresh_building_frontage_roads(frontage_roads: Array[Vector2i]) -> void:
+	# Headless tests exercise placement/access rules, not renderer resources.
+	if DisplayServer.get_name() == "headless":
+		return
+	# Rebuild all affected road tiles first, then refresh each render chunk once.
+	# This avoids repeatedly rebuilding the same chunk for large building fronts.
+	var affected_cells: Dictionary = {}
+	for road_cell in frontage_roads:
+		if not roads.has(road_cell):
+			continue
+		affected_cells[road_cell] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour := road_cell + direction
+			if roads.has(neighbour):
+				affected_cells[neighbour] = true
+	var cells_to_refresh: Array[Vector2i] = []
+	for cell_variant in affected_cells.keys():
+		var cell: Vector2i = cell_variant
+		cells_to_refresh.append(cell)
+		_refresh_road_mesh(cell)
+	if not cells_to_refresh.is_empty():
+		_refresh_road_render_chunks_for_cells(cells_to_refresh)
+
+
 func _queue_service_recalculation() -> void:
 	if _service_recalc_queued:
 		return
@@ -597,17 +668,20 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	var white_marking_tool := SurfaceTool.new()
 	var curb_tool := SurfaceTool.new()
 	var sidewalk_tool := SurfaceTool.new()
+	var sidewalk_joint_tool := SurfaceTool.new()
 	asphalt_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	marking_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	white_marking_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	curb_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sidewalk_joint_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var asphalt_boxes := 0
 	var marking_boxes := 0
 	var white_marking_boxes := 0
 	var curb_boxes := 0
 	var sidewalk_boxes := 0
+	var sidewalk_joint_boxes := 0
 
 	# Build the road surface as connected half-cell arms. A connected
 	# perpendicular neighbor expands that side to the tile edge; otherwise
@@ -634,15 +708,32 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
 			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5)
 			curb_center.y = 0.09
-			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
-			_append_box(curb_tool, grid_pos, curb_center, curb_size)
-			curb_boxes += 1
-
 			var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
 			sidewalk_center.y = 0.03
+			var building_frontage := _is_building_frontage_center(grid_pos, side_direction)
+			if building_frontage:
+				# Lower the curb only where a registered building footprint meets
+				# this road tile, then pave a flush pedestrian/driveway apron.
+				var curb_segment_size := Vector3(0.23, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 0.23)
+				for segment_side in [-1.0, 1.0]:
+					var segment_center := curb_center + _direction_to_world(direction) * (0.39 * float(segment_side))
+					_append_box(curb_tool, grid_pos, segment_center, curb_segment_size)
+					curb_boxes += 1
+				var apron_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + (CURB_WIDTH + sidewalk_width) * 0.5)
+				apron_center.y = 0.061
+				var apron_size := Vector3(0.56, 0.002, CURB_WIDTH + sidewalk_width) if along_x else Vector3(CURB_WIDTH + sidewalk_width, 0.002, 0.56)
+				_append_top_quad(sidewalk_tool, grid_pos, apron_center, apron_size)
+				sidewalk_boxes += 1
+			else:
+				var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
+				_append_box(curb_tool, grid_pos, curb_center, curb_size)
+				curb_boxes += 1
+
 			var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
 			_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 			sidewalk_boxes += 1
+			_add_sidewalk_expansion_joint(sidewalk_joint_tool, grid_pos, sidewalk_center, along_x, sidewalk_width)
+			sidewalk_joint_boxes += 1
 
 	# A dead-end stub receives a transverse curb cap at the unconnected end.
 	var connections := get_road_connections(grid_pos)
@@ -661,7 +752,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		# Every approach gets a full-width zebra crossing and one stop bar.
 		white_marking_boxes = arms.size() * (CROSSWALK_STRIPE_COUNT + 1)
 	else:
-		white_marking_boxes = arms.size() * _lane_divider_offsets(road_level).size() * 2
+		white_marking_boxes = arms.size() * (_lane_divider_offsets(road_level).size() * 2 + 2)
 	if tile_kind == TILE_CROSS:
 		sidewalk_boxes += 4
 
@@ -671,6 +762,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	_add_surface(road_mesh, white_marking_tool, _get_white_marking_material(), white_marking_boxes)
 	_add_surface(road_mesh, curb_tool, _get_curb_material(), curb_boxes)
 	_add_surface(road_mesh, sidewalk_tool, _get_sidewalk_material(), sidewalk_boxes)
+	_add_surface(road_mesh, sidewalk_joint_tool, _get_sidewalk_joint_material(), sidewalk_joint_boxes)
 
 	var instance := MeshInstance3D.new()
 	instance.name = "Road_%d_%d_L%d_%s" % [grid_pos.x, grid_pos.y, road_level, tile_kind]
@@ -727,6 +819,10 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
+	# Continuous edge guides keep tier-one residential roads readable.
+	if tile_kind not in [TILE_CROSS, TILE_T]:
+		for direction in arms:
+			_add_road_edge_lines(white_surface_tool, grid_pos, direction, road_level)
 	if tile_kind in [TILE_CROSS, TILE_T]:
 		# Zebra crossings and stop bars are painted on every open approach,
 		# including the terminating approach of a T-junction.
@@ -734,7 +830,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 			_add_crosswalk(white_surface_tool, grid_pos, direction, road_level)
 			_add_stop_line(white_surface_tool, grid_pos, direction, road_level)
 			_add_junction_turn_arrows(white_surface_tool, grid_pos, direction, road_level)
-		if tile_kind == TILE_CROSS:
+		if tile_kind in [TILE_CROSS, TILE_T]:
 			# Small raised corner pads keep pedestrian space visually connected
 			# through a four-way intersection instead of ending sidewalks abruptly.
 			for x_side in [-1.0, 1.0]:
@@ -821,7 +917,9 @@ func get_junction_turn_types(level: int) -> Array[String]:
 	var lane_count := get_road_lane_widths(level).size()
 	var turn_types: Array[String] = []
 	for lane_index in range(lane_count):
-		if lane_count >= 2 and lane_index == 0:
+		if lane_count == 1:
+			turn_types.append("straight_left_right")
+		elif lane_count >= 2 and lane_index == 0:
 			turn_types.append("left")
 		elif lane_count == 2 and lane_index == 1:
 			turn_types.append("straight_right")
@@ -830,6 +928,44 @@ func get_junction_turn_types(level: int) -> Array[String]:
 		else:
 			turn_types.append("straight")
 	return turn_types
+
+
+
+func _is_building_frontage_center(road_cell: Vector2i, side_direction: Vector2i) -> bool:
+	var building = BuildManager.building_cells.get(road_cell + side_direction)
+	if not is_instance_valid(building):
+		return false
+	var building_anchor: Vector2i = building.grid_pos
+	var building_size: Vector2i = building.definition.get("size", Vector2i.ONE)
+	# One centered curb cut per building frontage avoids a row of driveway
+	# gaps when a larger footprint touches multiple road tiles.
+	if side_direction.y != 0:
+		var frontage_center_x := building_anchor.x + floori(float(building_size.x - 1) * 0.5)
+		return road_cell.x == frontage_center_x
+	var frontage_center_y := building_anchor.y + floori(float(building_size.y - 1) * 0.5)
+	return road_cell.y == frontage_center_y
+
+
+
+func _add_road_edge_lines(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
+	var lateral := Vector2i(-direction.y, direction.x)
+	var edge_offset := ROAD_HALF_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1] - 0.055
+	for side in [-1.0, 1.0]:
+		# Each road tile contributes one full half-cell segment. Adjacent
+		# segments meet at tile boundaries, producing continuous edge lines.
+		var center := _direction_to_world(direction) * 0.5 + _direction_to_world(lateral) * (edge_offset * float(side))
+		center.y = 0.091
+		var size := Vector3(1.02, 0.006, ROAD_EDGE_LINE_WIDTH) if direction.x != 0 else Vector3(ROAD_EDGE_LINE_WIDTH, 0.006, 1.02)
+		_append_top_quad(surface_tool, grid_pos, center, size)
+
+
+func _add_sidewalk_expansion_joint(surface_tool: SurfaceTool, grid_pos: Vector2i, arm_center: Vector3, along_x: bool, sidewalk_width: float) -> void:
+	# Transverse concrete joints divide each metre-long sidewalk slab.
+	var center := arm_center
+	center.y = 0.061
+	var joint_size := Vector3(SIDEWALK_JOINT_WIDTH, 0.002, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.002, SIDEWALK_JOINT_WIDTH)
+	_append_top_quad(surface_tool, grid_pos, center, joint_size)
+
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
@@ -887,20 +1023,26 @@ func _add_junction_turn_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, di
 		lateral_offset += lane_width
 
 func _append_lane_direction_arrow(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, forward: Vector3, lateral: Vector3, turn_kind: String) -> void:
-	# Straight stem and triangular head.
+	# Every lane keeps a straight stem; shared two-lane streets also show
+	# both permitted turns, while wider roads assign turns to dedicated lanes.
 	_append_oriented_marking_quad(surface_tool, grid_pos, center - forward * 0.02, forward, lateral, 0.09, 0.035)
 	var straight_tip := center + forward * 0.09
 	var straight_base := center + forward * 0.035
 	_append_top_triangle(surface_tool, grid_pos, straight_tip, straight_base + lateral * 0.075, straight_base - lateral * 0.075)
-	if turn_kind not in ["left", "right", "straight_right"]:
-		return
-	var turn_sign := -1.0 if turn_kind == "left" else 1.0
-	var branch_direction := lateral * turn_sign
-	var branch_origin := center + forward * 0.045
-	_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.03, branch_direction, forward, 0.08, 0.035)
-	var turn_tip := branch_origin + branch_direction * 0.09
-	var turn_base := turn_tip - branch_direction * 0.05
-	_append_top_triangle(surface_tool, grid_pos, turn_tip, turn_base + forward * 0.065, turn_base - forward * 0.065)
+	var turn_signs: Array[float] = []
+	if turn_kind == "straight_left_right":
+		turn_signs = [-1.0, 1.0]
+	elif turn_kind == "left":
+		turn_signs = [-1.0]
+	elif turn_kind in ["right", "straight_right"]:
+		turn_signs = [1.0]
+	for turn_sign in turn_signs:
+		var branch_direction := lateral * turn_sign
+		var branch_origin := center + forward * 0.045
+		_append_oriented_marking_quad(surface_tool, grid_pos, branch_origin + branch_direction * 0.03, branch_direction, forward, 0.08, 0.035)
+		var turn_tip := branch_origin + branch_direction * 0.09
+		var turn_base := turn_tip - branch_direction * 0.05
+		_append_top_triangle(surface_tool, grid_pos, turn_tip, turn_base + forward * 0.065, turn_base - forward * 0.065)
 
 func _append_oriented_marking_quad(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3, axis: Vector3, cross_axis: Vector3, length: float, width: float) -> void:
 	var along := axis.normalized() * (length * 0.5)
@@ -949,6 +1091,16 @@ func _get_asphalt_material() -> StandardMaterial3D:
 		return _shared_asphalt_material
 	_shared_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
 	return _shared_asphalt_material
+
+
+func _get_sidewalk_joint_material() -> StandardMaterial3D:
+	if _shared_sidewalk_joint_material != null:
+		return _shared_sidewalk_joint_material
+	_shared_sidewalk_joint_material = StandardMaterial3D.new()
+	_shared_sidewalk_joint_material.albedo_color = Color(0.47, 0.49, 0.46)
+	_shared_sidewalk_joint_material.roughness = 1.0
+	return _shared_sidewalk_joint_material
+
 
 func _get_sidewalk_material() -> StandardMaterial3D:
 	if _shared_sidewalk_material != null:
