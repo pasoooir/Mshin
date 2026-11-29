@@ -104,6 +104,13 @@ func get_path_ids() -> PackedStringArray:
 	result.sort()
 	return result
 
+func get_node_ids() -> PackedInt32Array:
+	var result := PackedInt32Array()
+	for node_id in _nodes.keys():
+		result.append(int(node_id))
+	result.sort()
+	return result
+
 func get_node_position(node_id: int) -> Vector3:
 	if not _nodes.has(node_id):
 		return Vector3.INF
