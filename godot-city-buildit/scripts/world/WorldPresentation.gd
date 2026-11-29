@@ -976,24 +976,27 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 	# The slip ramps start exactly at the outer edge of the eastbound
 	# carriageway, pass through the two matching guardrail/shoulder gaps, and
 	# finish at the two edges of the city connector's eastern terminus.
-	var widths: Array[float] = [3.2, 3.3, 3.4, 3.5, 3.7, 3.9, 4.0]
+	# The first and last sections deliberately overlap the carriageway and
+	# gateway slab by 18 cm. This removes hairline cracks caused by raster
+	# precision while the ramp top eases between the two road deck heights.
+	var widths: Array[float] = [5.6, 4.8, 4.0, 3.6, 4.0, 4.8, 5.6]
 	var exit_points: Array[Vector3] = [
-		Vector3(-43.4, 0.178, -11.5),
-		Vector3(-40.0, 0.178, -10.8),
-		Vector3(-36.0, 0.178, -9.0),
-		Vector3(-31.5, 0.178, -7.0),
-		Vector3(-27.5, 0.178, -5.3),
-		Vector3(-22.0, 0.178, -4.0),
-		Vector3(-16.5, 0.178, -3.15)
+		Vector3(-43.58, 0.159, -11.5),
+		Vector3(-40.0, 0.162, -10.8),
+		Vector3(-36.0, 0.166, -9.0),
+		Vector3(-31.5, 0.170, -7.0),
+		Vector3(-27.5, 0.174, -5.3),
+		Vector3(-22.0, 0.177, -4.0),
+		Vector3(-16.32, 0.179, -3.15)
 	]
 	var entry_points: Array[Vector3] = [
-		Vector3(-43.4, 0.178, 11.5),
-		Vector3(-40.0, 0.178, 10.8),
-		Vector3(-36.0, 0.178, 9.0),
-		Vector3(-31.5, 0.178, 7.0),
-		Vector3(-27.5, 0.178, 5.3),
-		Vector3(-22.0, 0.178, 4.0),
-		Vector3(-16.5, 0.178, 3.15)
+		Vector3(-43.58, 0.159, 11.5),
+		Vector3(-40.0, 0.162, 10.8),
+		Vector3(-36.0, 0.166, 9.0),
+		Vector3(-31.5, 0.170, 7.0),
+		Vector3(-27.5, 0.174, 5.3),
+		Vector3(-22.0, 0.177, 4.0),
+		Vector3(-16.32, 0.179, 3.15)
 	]
 	return [
 		{"name": "HighwayRamp_Exit", "points": exit_points, "widths": widths},
@@ -1025,12 +1028,33 @@ func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[
 
 func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:
 	var result: Array[Vector3] = []
+	if points.size() < 2 or points.size() != widths.size():
+		return result
 	for index in range(points.size()):
-		var before: Vector3 = points[maxi(0, index - 1)]
-		var after: Vector3 = points[mini(points.size() - 1, index + 1)]
-		var tangent := Vector2(after.x - before.x, after.z - before.z).normalized()
-		var lateral := Vector3(-tangent.y, 0.0, tangent.x)
-		result.append(points[index] + lateral * widths[index] * 0.5 * side)
+		var previous_direction := Vector2(
+			points[index].x - points[maxi(0, index - 1)].x,
+			points[index].z - points[maxi(0, index - 1)].z
+		).normalized()
+		var next_direction := Vector2(
+			points[mini(points.size() - 1, index + 1)].x - points[index].x,
+			points[mini(points.size() - 1, index + 1)].z - points[index].z
+		).normalized()
+		if index == 0:
+			previous_direction = next_direction
+		elif index == points.size() - 1:
+			next_direction = previous_direction
+		var previous_normal := Vector2(-previous_direction.y, previous_direction.x)
+		var next_normal := Vector2(-next_direction.y, next_direction.x)
+		var miter := (previous_normal + next_normal).normalized()
+		if miter.length_squared() < 0.0001:
+			miter = next_normal
+		var denominator := maxf(absf(miter.dot(next_normal)), 0.35)
+		var half_width := widths[index] * 0.5
+		# Limit acute-corner miters to avoid spikes while preserving the full
+		# pavement width through ordinary highway-ramp bends.
+		var miter_length := minf(half_width / denominator, half_width * 2.0)
+		var offset := Vector3(miter.x, 0.0, miter.y) * miter_length * side
+		result.append(points[index] + offset)
 	return result
 
 
