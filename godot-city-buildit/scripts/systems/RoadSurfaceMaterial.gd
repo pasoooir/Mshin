@@ -14,8 +14,8 @@ static func create_asphalt_material() -> StandardMaterial3D:
 	material.albedo_texture = _shared_albedo_texture
 	material.normal_enabled = true
 	material.normal_texture = _shared_normal_texture
-	material.normal_scale = 0.24
-	material.roughness = 0.97
+	material.normal_scale = 0.055
+	material.roughness = 0.88
 	material.metallic = 0.0
 	# All road classes are solid opaque geometry. Explicitly disable alpha
 	# blending so the surface cannot disappear behind terrain in GL/WebGL.
@@ -43,7 +43,7 @@ static func _ensure_shared_textures() -> void:
 			var fine_grain := sin(angle_x * 83.0 + angle_y * 71.0) * 0.5 + cos(angle_x * 97.0 - angle_y * 89.0) * 0.5
 			var aggregate_signal := sin(angle_x * 61.0 + cos(angle_y * 73.0)) * cos(angle_y * 67.0 - sin(angle_x * 59.0))
 			var aggregate := 0.022 if aggregate_signal > 0.985 else (-0.022 if aggregate_signal < -0.985 else 0.0)
-			var height_value := clampf(0.235 + broad * 0.032 + medium * 0.018 + grain * 0.009 + fine_grain * 0.004 + aggregate, 0.12, 0.34)
+			var height_value := clampf(0.355 + broad * 0.014 + medium * 0.008 + grain * 0.004 + fine_grain * 0.002 + aggregate * 0.35, 0.30, 0.42)
 			heights[y * TEXTURE_SIZE + x] = height_value
 			image.set_pixel(x, y, Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0))
 	var normal_image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
