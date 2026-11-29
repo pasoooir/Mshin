@@ -1,7 +1,7 @@
 class_name RoadSystemV3
 extends "res://scripts/roads_v3/RoadNetworkRuntimeV3.gd"
 ## Authoritative V3 domain and renderer for city roads, highway carriageways,
-## Gateway connector, slip ramps, shoulders, edge markings and junctions.
+## Gateway connector, shoulders, edge markings and junctions.
 ## WorldPresentation contributes only non-asphalt motorway infrastructure.
 
 const GATEWAY_PATH_ID := "__highway_gateway_connector__"
@@ -18,7 +18,6 @@ const HIGHWAY_HALF_LENGTH := 350.0
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const GATEWAY_CONNECTOR_START_X := -43.38
 const GATEWAY_CONNECTOR_END_X := -16.5
-const GATEWAY_ANCHOR := Vector3(-45.0, 0.175, -1.0)
 const GATEWAY_SURFACE_Y := 0.175
 const HIGHWAY_SURFACE_Y := 0.164
 const LEGACY_GATEWAY_CELL := Vector2i(-23, -1)
@@ -49,6 +48,17 @@ func initialize_gateway() -> bool:
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
 	if candidate == null:
 		return false
+	return _normalize_gateway_candidate(candidate)
+
+func restore_network(snapshot: Dictionary) -> bool:
+	# Saved networks from earlier builds can contain separate entry/exit ramps.
+	# Normalize them before committing so legacy ramps never flash into view.
+	var candidate := RoadGraphV3.from_dict(snapshot)
+	if candidate == null:
+		return false
+	return _normalize_gateway_candidate(candidate)
+
+func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 	# Rebuild the protected connector paths so older saves cannot retain the
 	# former split ramps or the previous narrow/offset gateway geometry.
 	for old_path_id in candidate.get_path_ids():
@@ -82,7 +92,7 @@ func initialize_gateway() -> bool:
 		HIGHWAY_CONNECTOR_STUB_PATH_ID,
 		PackedVector3Array([
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
-			GATEWAY_ANCHOR
+			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
 		]),
 		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
 	):
@@ -105,16 +115,14 @@ func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: Pack
 	return candidate.add_path(path_id, points, widths)
 
 func _get_gateway_points() -> PackedVector3Array:
-	# One continuous two-way road: one lane in each direction. The short
-	# angled lead-in meets the highway connector at the permanent gateway node.
+	# One straight two-way road: exactly one lane in each direction.
 	return PackedVector3Array([
-		GATEWAY_ANCHOR,
 		Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
 	])
 
 func _get_gateway_widths() -> PackedFloat32Array:
-	return PackedFloat32Array([8.0, 8.0, 8.0])
+	return PackedFloat32Array([8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
 	# Legacy ramp IDs are deliberately hidden even if an old save contains one.
@@ -808,7 +816,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		HIGHWAY_CONNECTOR_STUB_PATH_ID,
 		PackedVector3Array([
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
-			GATEWAY_ANCHOR
+			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
 		]),
 		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
 	):
@@ -829,7 +837,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 func clear_city_paths() -> bool:
 	# Rebuild the protected motorway and single city-gateway topology from
 	# canonical source geometry. Merely deleting city paths leaves stale #cross/#split fragments
-	# behind when a city road had intersected a permanent ramp stub.
+	# behind when a city road had intersected the permanent city connector.
 	var candidate := _build_canonical_protected_graph()
 	return _commit_candidate(candidate) if candidate != null else false
 
