@@ -1065,7 +1065,7 @@ for visual_contract in [
     "surface.set_normal(Vector3.UP)",
     "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
     "const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0",
-    "const HIGHWAY_RAMP_CLEARANCE_HALF := 2.5",
+    "const HIGHWAY_RAMP_CLEARANCE_HALF := 3.4",
     "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
     "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
