@@ -23,7 +23,7 @@ func _run() -> void:
 	assert(runtime.get_rendered_junction_count() == 1)
 	assert(runtime.get_child_count() == 16)
 	var snapshot := runtime.to_dict()
-	var restored := Runtime.new()
+	var restored := RuntimeScript.new()
 	root.add_child(restored)
 	assert(restored.restore_network(snapshot))
 	await process_frame
