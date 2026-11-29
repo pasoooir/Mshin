@@ -1019,11 +1019,36 @@ func is_path_gateway_connected(path_id: String) -> bool:
 	return graph.are_paths_connected(path_id, GATEWAY_PATH_ID)
 
 func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0.0) -> bool:
+	if not is_finite(world_position.x) or not is_finite(world_position.y) or not is_finite(world_position.z):
+		return false
 	if not is_finite(extra_clearance) or extra_clearance < 0.0:
 		return false
-	var sample := get_nearest_road_sample(world_position, GATEWAY_PATH_ID)
-	if sample.is_empty():
+	var best_distance := INF
+	var best_width := 0.0
+	for path_id in graph.get_path_ids():
+		# The motorway and its ramps are connected to the gateway for vehicle
+		# routing, but they are not local street frontage for building access.
+		if _is_protected_path_id(str(path_id)) and not str(path_id).begins_with(GATEWAY_PATH_ID) and not str(path_id).begins_with(STARTER_ACCESS_PATH_ID):
+			continue
+		if not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):
+			continue
+		var path: Dictionary = graph.get_path(str(path_id))
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+		for point_index in range(points.size() - 1):
+			var start: Vector3 = points[point_index]
+			var finish: Vector3 = points[point_index + 1]
+			var segment := Vector2(finish.x - start.x, finish.z - start.z)
+			var segment_length_squared := segment.length_squared()
+			if segment_length_squared <= 0.00000001:
+				continue
+			var offset := Vector2(world_position.x - start.x, world_position.z - start.z)
+			var weight := clampf(offset.dot(segment) / segment_length_squared, 0.0, 1.0)
+			var closest := start.lerp(finish, weight)
+			var distance := Vector2(world_position.x - closest.x, world_position.z - closest.z).length()
+			if distance < best_distance:
+				best_distance = distance
+				best_width = lerpf(widths[point_index], widths[point_index + 1], weight)
+	if best_distance == INF:
 		return false
-	if float(sample["distance"]) > float(sample["width"]) * 0.5 + extra_clearance:
-		return false
-	return true
+	return best_distance <= best_width * 0.5 + extra_clearance
