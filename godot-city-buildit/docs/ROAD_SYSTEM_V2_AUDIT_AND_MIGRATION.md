@@ -66,9 +66,14 @@ Initial repository inspection covered the main scene, road and traffic scripts, 
 
 The legacy cell grid remains an adapter/index for land occupancy and old saves during migration. It must not remain the source of truth for rendered road geometry.
 
-## Open PR review
+## Merged PR review (2026-11-29)
 
-PR #760 (highway ramp widening and guardrail portal changes) is open and targets main. Its changes touch the existing WorldPresentation ramp constants/specification and VisualPresentationSmoke. It is not merged as part of this audit. Its geometry assumptions must be re-evaluated against the replacement ramp generator before deciding whether to port or close it.
+The following road-system PRs are merged into main:
+- #761 establishes the initial Road System V2 data resources, bounded join geometry, continuous road mesh generator, network manager and geometry smoke probes. Its original scope explicitly excludes live-scene replacement, traffic/building adapters, save migration and WebGL visual acceptance.
+- #762 routes permanent highway slip-ramp pavement through RoadPathData and RoadMeshGenerator and reuses RoadGeometryUtils join frames. Its PR description explicitly states that the legacy city-road grid renderer and save/traffic/building adapters remain.
+- #760 widens ramp pavement and matching guardrail portals and extends VisualPresentationSmoke with width/portal assertions.
+
+These merges are incremental geometry/foundation work, not completion of the V2 migration. At the audit base commit, main still instantiates the legacy RoadSystem node; RoadNetworkManager is not part of the live scene hierarchy. WorldPresentation uses the V2 path/mesh helpers for the highway ramps, while the city grid, gameplay adapters and persistence remain legacy-owned.
 
 ## Deletion policy
 
