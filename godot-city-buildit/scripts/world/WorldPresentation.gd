@@ -66,7 +66,15 @@ func _ready() -> void:
 	LandExpansionManager.land_changed.connect(_on_land_expansion_changed)
 	BuildManager.placement_mode_changed.connect(_refresh_build_grid_visibility)
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
-	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
+	if not is_instance_valid(_road_system_cache) or _road_system_cache.get_script() != RoadSystemV3Script:
+		push_error("[WorldPresentation] The authoritative Road V3 system must exist before highway infrastructure is built.")
+		return
+	# Sibling _ready order is not a topology dependency: initialize the graph
+	# here before guardrail openings, ramp piers, and traffic read its geometry.
+	if not _road_system_cache.initialize_gateway():
+		push_error("[WorldPresentation] Road V3 interchange initialization failed before infrastructure rendering.")
+		return
+	if _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
 	_build_environment()
 	_build_terrain()
