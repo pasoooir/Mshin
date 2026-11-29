@@ -4,11 +4,13 @@ extends Node3D
 ## Mutations are staged on a candidate graph and fully rendered before commit.
 
 const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
+const Geometry = preload("res://scripts/roads_v3/geometry/RoadGeometryV3.gd")
 const AsphaltGenerator = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControllerV3.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+const WayfindingGenerator = preload("res://scripts/roads_v3/geometry/RoadWayfindingMeshGeneratorV3.gd")
 
 const SHOULDER_WIDTH := 0.34
 const EDGE_LINE_WIDTH := 0.12
@@ -32,6 +34,7 @@ var _junction_render_nodes: Dictionary = {}
 var _asphalt_material: StandardMaterial3D
 var _shoulder_material: StandardMaterial3D
 var _marking_material: StandardMaterial3D
+var _wayfinding_material: StandardMaterial3D
 var _preview_material: StandardMaterial3D
 var _stroke_preview_node: MeshInstance3D
 
@@ -296,6 +299,12 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 func should_render_path(_path_id: String) -> bool:
 	return true
 
+func should_render_lane_guides(_path_id: String) -> bool:
+	return true
+
+func should_render_street_lighting(_path_id: String) -> bool:
+	return true
+
 func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for path_id in source_graph.get_path_ids():
@@ -320,10 +329,19 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 			if marking_mesh == null:
 				push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging returned a null side for path: " + str(path_id))
 				return null
+		var lane_guides: ArrayMesh = null
+		var direction_arrows: ArrayMesh = null
+		if should_render_lane_guides(str(path_id)):
+			lane_guides = WayfindingGenerator.build_center_dashes(points, widths, 0.72, 0.48, 0.035, _wayfinding_material)
+			direction_arrows = WayfindingGenerator.build_direction_arrows(points, widths, _wayfinding_material)
 		result[path_id] = {
 			"asphalt": asphalt_mesh,
 			"shoulders": shoulders,
-			"markings": markings
+			"markings": markings,
+			"lane_guides": lane_guides,
+			"direction_arrows": direction_arrows,
+			"points": points,
+			"widths": widths
 		}
 	return result
 
@@ -343,7 +361,11 @@ func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		if junction_mesh == null:
 			push_warning("[RoadNetworkRuntimeV3] Junction mesh staging failed at node %d; incident paths: %s" % [int(node_id), str(source_graph.get_node_paths(node_id))])
 			return null
-		result[node_id] = junction_mesh
+		var crosswalk_mesh := WayfindingGenerator.build_junction_crosswalks(source_graph, node_id, _wayfinding_material)
+		result[node_id] = {
+			"surface": junction_mesh,
+			"crosswalks": crosswalk_mesh
+		}
 	return result
 
 func _instantiate_path_render_nodes(meshes_by_path: Dictionary) -> Dictionary:
@@ -360,16 +382,126 @@ func _instantiate_path_render_nodes(meshes_by_path: Dictionary) -> Dictionary:
 			var marking_node := _mesh_node("RoadV3_EdgeLine_%d_%s" % [index, str(path_id)], markings[index])
 			marking_node.position.y += MARKING_LIFT
 			nodes.append(marking_node)
+		for detail_key in ["lane_guides", "direction_arrows"]:
+			var detail_mesh: ArrayMesh = meshes[detail_key]
+			if detail_mesh != null:
+				var detail_node := _mesh_node("RoadV3_%s_%s" % [str(detail_key), str(path_id)], detail_mesh)
+				detail_node.position.y += MARKING_LIFT
+				nodes.append(detail_node)
+		if should_render_street_lighting(str(path_id)):
+			var lighting_node := _build_street_lighting_node(str(path_id), meshes["points"], meshes["widths"])
+			if lighting_node != null:
+				nodes.append(lighting_node)
 		result[path_id] = nodes
 	return result
 
 func _instantiate_junction_render_nodes(meshes_by_node: Dictionary) -> Dictionary:
 	var result := {}
 	for node_id in meshes_by_node.keys():
-		var junction_node := _mesh_node("RoadV3_Junction_%d" % int(node_id), meshes_by_node[node_id])
+		var details: Dictionary = meshes_by_node[node_id]
+		var junction_node := _mesh_node("RoadV3_Junction_%d" % int(node_id), details["surface"])
 		junction_node.position.y += JUNCTION_LIFT
-		result[node_id] = [junction_node]
+		var nodes: Array[Node3D] = [junction_node]
+		var crosswalk_mesh: ArrayMesh = details["crosswalks"]
+		if crosswalk_mesh != null:
+			var crosswalk_node := _mesh_node("RoadV3_Crosswalk_%d" % int(node_id), crosswalk_mesh)
+			crosswalk_node.position.y += MARKING_LIFT
+			nodes.append(crosswalk_node)
+		result[node_id] = nodes
 	return result
+
+func _build_street_lighting_node(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> Node3D:
+	if not Geometry.is_valid_centerline(points, widths):
+		return null
+	var total_length := 0.0
+	for index in range(1, points.size()):
+		total_length += points[index - 1].distance_to(points[index])
+	if total_length < 7.0:
+		return null
+	var pole_positions: Array[Vector3] = []
+	var head_positions: Array[Vector3] = []
+	var light_positions: Array[Vector3] = []
+	var distance := 6.0
+	var lamp_index := 0
+	while distance < total_length - 2.5 and lamp_index < 10:
+		var sample := _sample_road_path(points, widths, distance)
+		if sample.is_empty():
+			return null
+		var tangent: Vector3 = sample["tangent"]
+		var side := Vector3(-tangent.z, 0.0, tangent.x)
+		if lamp_index % 2 == 1:
+			side = -side
+		var lateral := float(sample["width"]) * 0.5 + 0.38
+		var base: Vector3 = sample["position"] + side * lateral
+		pole_positions.append(base + Vector3.UP * 1.35)
+		var head := base + Vector3.UP * 2.72 - side * 0.34
+		head_positions.append(head)
+		light_positions.append(head + Vector3.DOWN * 0.08)
+		lamp_index += 1
+		distance += 22.0
+	if pole_positions.is_empty():
+		return null
+	var root := Node3D.new()
+	root.name = "RoadV3_StreetLighting_" + path_id
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.035
+	pole_mesh.bottom_radius = 0.055
+	pole_mesh.height = 2.7
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color("#66737A")
+	pole_material.metallic = 0.55
+	pole_material.roughness = 0.48
+	root.add_child(_make_runtime_multimesh("StreetLightPoles", pole_mesh, pole_positions, pole_material))
+	var head_mesh := BoxMesh.new()
+	head_mesh.size = Vector3(0.48, 0.09, 0.26)
+	var head_material := StandardMaterial3D.new()
+	head_material.albedo_color = Color("#F7E8B4")
+	head_material.emission_enabled = true
+	head_material.emission = Color("#FFE3A0")
+	head_material.emission_energy_multiplier = 0.72
+	head_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	root.add_child(_make_runtime_multimesh("StreetLightHeads", head_mesh, head_positions, head_material))
+	for index in range(light_positions.size()):
+		var light := OmniLight3D.new()
+		light.name = "StreetLightGlow_%d" % index
+		light.position = light_positions[index]
+		light.light_color = Color("#FFE8BD")
+		light.light_energy = 0.55
+		light.omni_range = 4.5
+		light.shadow_enabled = false
+		root.add_child(light)
+	return root
+
+func _sample_road_path(points: PackedVector3Array, widths: PackedFloat32Array, target_distance: float) -> Dictionary:
+	var remaining := target_distance
+	for index in range(1, points.size()):
+		var segment := points[index] - points[index - 1]
+		var segment_length := segment.length()
+		if segment_length <= 0.0001:
+			continue
+		if remaining <= segment_length or index == points.size() - 1:
+			var ratio := clampf(remaining / segment_length, 0.0, 1.0)
+			return {
+				"position": points[index - 1].lerp(points[index], ratio),
+				"tangent": segment.normalized(),
+				"width": lerpf(widths[index - 1], widths[index], ratio)
+			}
+		remaining -= segment_length
+	return {}
+
+func _make_runtime_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material) -> MultiMeshInstance3D:
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.instance_count = positions.size()
+	for index in range(positions.size()):
+		multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, positions[index]))
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multimesh
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
 
 func _mesh_node(node_name: String, mesh: ArrayMesh) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -396,6 +528,10 @@ func _create_materials() -> void:
 	_marking_material = StandardMaterial3D.new()
 	_marking_material.albedo_color = Color("#E6E7DF")
 	_marking_material.roughness = 0.82
+	_wayfinding_material = StandardMaterial3D.new()
+	_wayfinding_material.albedo_color = Color("#F7F5E9")
+	_wayfinding_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_wayfinding_material.roughness = 0.82
 	_preview_material = StandardMaterial3D.new()
 	_preview_material.albedo_color = Color(0.18, 0.88, 0.35, 0.48)
 	_preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
