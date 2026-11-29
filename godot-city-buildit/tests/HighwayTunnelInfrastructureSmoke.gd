@@ -1,7 +1,6 @@
 extends SceneTree
 
 const TunnelScript = preload("res://scripts/world/HighwayTunnelInfrastructure.gd")
-const WorldScript = preload("res://scripts/world/WorldPresentation.gd")
 
 func _initialize() -> void:
 	var infrastructure = TunnelScript.new()
