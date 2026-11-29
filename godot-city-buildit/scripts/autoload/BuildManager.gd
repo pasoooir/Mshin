@@ -309,7 +309,10 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 				return false
 		elif not LandExpansionManager.is_cell_buildable(cell):
 			return false
-		if road_system and road_system.has_road(cell):
+		if road_system is RoadSystemV3Script:
+			if road_system.has_road_near_position(grid_to_world(cell), ROAD_V3_SHOULDER_CLEARANCE):
+				return false
+		elif road_system and road_system.has_road(cell):
 			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
@@ -322,6 +325,22 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null:
+		return false
+	if road_system is RoadSystemV3Script:
+		for x in range(size.x):
+			var north_point := Vector3(float(anchor.x + x) * 2.0 + 1.0, 0.175, float(anchor.y) * 2.0)
+			var south_point := Vector3(float(anchor.x + x) * 2.0 + 1.0, 0.175, float(anchor.y + size.y) * 2.0)
+			if road_system.has_gateway_road_access(north_point, ROAD_V3_ACCESS_CLEARANCE):
+				return true
+			if road_system.has_gateway_road_access(south_point, ROAD_V3_ACCESS_CLEARANCE):
+				return true
+		for y in range(size.y):
+			var west_point := Vector3(float(anchor.x) * 2.0, 0.175, float(anchor.y + y) * 2.0 + 1.0)
+			var east_point := Vector3(float(anchor.x + size.x) * 2.0, 0.175, float(anchor.y + y) * 2.0 + 1.0)
+			if road_system.has_gateway_road_access(west_point, ROAD_V3_ACCESS_CLEARANCE):
+				return true
+			if road_system.has_gateway_road_access(east_point, ROAD_V3_ACCESS_CLEARANCE):
+				return true
 		return false
 	for x in range(size.x):
 		var north := anchor + Vector2i(x, -1)
@@ -632,7 +651,10 @@ func get_restore_placement_block_reason(grid_pos: Vector2i, type_id: String, rot
 	for cell in get_footprint_cells(grid_pos, size):
 		if not LandExpansionManager.is_cell_unlocked(cell):
 			return "footprint cell %s is locked land" % str(cell)
-		if road_system != null and road_system.has_road(cell):
+		if road_system is RoadSystemV3Script:
+			if road_system.has_road_near_position(grid_to_world(cell), ROAD_V3_SHOULDER_CLEARANCE):
+				return "footprint cell %s overlaps a Road V3 surface or shoulder" % str(cell)
+		elif road_system != null and road_system.has_road(cell):
 			return "footprint cell %s is occupied by a road" % str(cell)
 		if building_cells.has(cell):
 			var occupant = building_cells[cell]
