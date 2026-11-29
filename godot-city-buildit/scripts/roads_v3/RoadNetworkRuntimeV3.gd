@@ -261,9 +261,14 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	network_changed.emit(graph.get_path_count(), graph.get_junction_count())
 	return true
 
+func should_render_path(_path_id: String) -> bool:
+	return true
+
 func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for path_id in source_graph.get_path_ids():
+		if not should_render_path(path_id):
+			continue
 		var path := source_graph.get_path(path_id)
 		var points: PackedVector3Array = path["points"]
 		var widths: PackedFloat32Array = path["widths"]
