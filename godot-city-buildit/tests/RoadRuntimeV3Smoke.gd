@@ -32,6 +32,10 @@ func _run() -> void:
 	assert(restored.get_rendered_junction_count() == 1)
 	assert(not runtime.add_path("bad-width", PackedVector3Array([Vector3.ZERO, Vector3(5.0, 0.0, 0.0)]), PackedFloat32Array([0.0, 6.0])))
 	assert(runtime.get_path_count() == 3)
+	var vertical_only := PackedVector3Array([Vector3.ZERO, Vector3(0.0, 5.0, 0.0)])
+	assert(not runtime.add_path("invalid-render", vertical_only, widths))
+	assert(runtime.get_path_count() == 3)
+	assert(runtime.to_dict() == snapshot)
 	assert(runtime.remove_path("north"))
 	await process_frame
 	assert(runtime.get_path_count() == 2)
