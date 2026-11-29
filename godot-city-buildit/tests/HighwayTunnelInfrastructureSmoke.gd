@@ -15,9 +15,11 @@ func _initialize() -> void:
 	var ridge_centers: Array[Vector3] = infrastructure.get_mountain_ridge_centers()
 	if not _require(ridge_centers.size() == 2, "expected exactly two mountain ridges at tunnel portals"):
 		return
-	if not _require(infrastructure.get_child_count() == 4, "expected two mountain ridges and two tunnel assemblies"):
+	if not _require(infrastructure.get_child_count() == 6, "expected two side mountain ranges, two portal ridges and two tunnel assemblies"):
 		return
 
+	if not _require(infrastructure.get_node_or_null("HighwayMountainFlankWest") is MeshInstance3D and infrastructure.get_node_or_null("HighwayMountainFlankEast") is MeshInstance3D, "mountain ranges must flank both sides of the motorway"):
+		return
 	for index in range(specs.size()):
 		var spec: Dictionary = specs[index]
 		var ridge_center: Vector3 = ridge_centers[index]
