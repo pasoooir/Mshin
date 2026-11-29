@@ -55,6 +55,77 @@ func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: Pac
 	var normalized_points := points.duplicate()
 	normalized_points[0] = _nodes[start_node]["position"]
 	normalized_points[normalized_points.size() - 1] = _nodes[end_node]["position"]
+	var crossings := _collect_path_crossings(normalized_points)
+	if crossings.is_empty():
+		return _store_path_between_nodes(path_id, normalized_points, widths, start_node, end_node)
+
+	# Split farther points first on each existing path. Earlier intersections
+	# remain in the original first half after each split, so their geometry is stable.
+	crossings.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
+		var first_id := str(first["existing_path_id"])
+		var second_id := str(second["existing_path_id"])
+		if first_id != second_id:
+			return first_id < second_id
+		return float(first["existing_distance"]) > float(second["existing_distance"])
+	)
+	for crossing in crossings:
+		var split_position: Vector3 = crossing["existing_position"]
+		var split_node := _resolve_or_split_endpoint(split_position)
+		if split_node < 0:
+			return false
+		crossing["node_id"] = split_node
+		crossing["position"] = _nodes[split_node]["position"]
+
+	crossings.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
+		if int(first["new_segment_index"]) != int(second["new_segment_index"]):
+			return int(first["new_segment_index"]) < int(second["new_segment_index"])
+		return float(first["new_weight"]) < float(second["new_weight"])
+	)
+	var current_node := start_node
+	var current_points := PackedVector3Array([normalized_points[0]])
+	var current_widths := PackedFloat32Array([widths[0]])
+	var crossing_cursor := 0
+	var piece_index := 0
+	for segment_index in range(normalized_points.size() - 1):
+		while crossing_cursor < crossings.size() and int(crossings[crossing_cursor]["new_segment_index"]) == segment_index:
+			var crossing: Dictionary = crossings[crossing_cursor]
+			var crossing_position: Vector3 = crossing["position"]
+			var crossing_width := lerpf(widths[segment_index], widths[segment_index + 1], float(crossing["new_weight"]))
+			if current_points[current_points.size() - 1].distance_to(crossing_position) < MIN_PATH_LENGTH:
+				return false
+			current_points.append(crossing_position)
+			current_widths.append(crossing_width)
+			var piece_id := _crossing_piece_id(path_id, piece_index)
+			if not _store_path_between_nodes(piece_id, current_points, current_widths, current_node, int(crossing["node_id"])):
+				return false
+			piece_index += 1
+			current_node = int(crossing["node_id"])
+			current_points = PackedVector3Array([crossing_position])
+			current_widths = PackedFloat32Array([crossing_width])
+			crossing_cursor += 1
+		var next_point: Vector3 = normalized_points[segment_index + 1]
+		if current_points[current_points.size() - 1].distance_to(next_point) < MIN_PATH_LENGTH:
+			return false
+		current_points.append(next_point)
+		current_widths.append(widths[segment_index + 1])
+	return _store_path_between_nodes(_crossing_piece_id(path_id, piece_index), current_points, current_widths, current_node, end_node)
+
+func _crossing_piece_id(base_id: String, piece_index: int) -> String:
+	if piece_index == 0:
+		return base_id
+	var candidate := "%s#cross-%d" % [base_id, piece_index]
+	while _paths.has(candidate):
+		candidate += "-x"
+	return candidate
+
+func _store_path_between_nodes(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array, start_node: int, end_node: int) -> bool:
+	if _paths.has(path_id) or not _nodes.has(start_node) or not _nodes.has(end_node) or start_node == end_node:
+		return false
+	if points.size() < 2 or widths.size() != points.size():
+		return false
+	var normalized_points := points.duplicate()
+	normalized_points[0] = _nodes[start_node]["position"]
+	normalized_points[normalized_points.size() - 1] = _nodes[end_node]["position"]
 	var normalized_length := 0.0
 	for index in range(1, normalized_points.size()):
 		var segment_length := normalized_points[index - 1].distance_to(normalized_points[index])
@@ -71,6 +142,59 @@ func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: Pac
 	_nodes[start_node]["paths"].append(path_id)
 	_nodes[end_node]["paths"].append(path_id)
 	return true
+
+func _collect_path_crossings(new_points: PackedVector3Array) -> Array[Dictionary]:
+	var crossings: Array[Dictionary] = []
+	var new_distance_before := PackedFloat32Array()
+	var distance := 0.0
+	for index in range(new_points.size() - 1):
+		new_distance_before.append(distance)
+		distance += new_points[index].distance_to(new_points[index + 1])
+	for existing_path_id in _paths.keys():
+		var existing: Dictionary = _paths[existing_path_id]
+		var existing_points: PackedVector3Array = existing["points"]
+		var existing_distance_before := 0.0
+		for existing_index in range(existing_points.size() - 1):
+			var existing_start: Vector3 = existing_points[existing_index]
+			var existing_end: Vector3 = existing_points[existing_index + 1]
+			var existing_length := existing_start.distance_to(existing_end)
+			for new_index in range(new_points.size() - 1):
+				var intersection := _segment_intersection_weights(new_points[new_index], new_points[new_index + 1], existing_start, existing_end)
+				if intersection.is_empty():
+					continue
+				var new_weight := float(intersection["first"])
+				var existing_weight := float(intersection["second"])
+				var new_position := new_points[new_index].lerp(new_points[new_index + 1], new_weight)
+				var existing_position := existing_start.lerp(existing_end, existing_weight)
+				if absf(new_position.y - existing_position.y) > SEGMENT_SNAP_DISTANCE:
+					continue
+				crossings.append({
+					"new_segment_index": new_index,
+					"new_weight": new_weight,
+					"new_distance": float(new_distance_before[new_index]) + new_points[new_index].distance_to(new_points[new_index + 1]) * new_weight,
+					"existing_path_id": str(existing_path_id),
+					"existing_distance": existing_distance_before + existing_length * existing_weight,
+					"existing_position": existing_position
+				})
+			existing_distance_before += existing_length
+	return crossings
+
+func _segment_intersection_weights(first_start: Vector3, first_end: Vector3, second_start: Vector3, second_end: Vector3) -> Dictionary:
+	var first_origin := Vector2(first_start.x, first_start.z)
+	var first_direction := Vector2(first_end.x - first_start.x, first_end.z - first_start.z)
+	var second_origin := Vector2(second_start.x, second_start.z)
+	var second_direction := Vector2(second_end.x - second_start.x, second_end.z - second_start.z)
+	var denominator := first_direction.cross(second_direction)
+	if absf(denominator) <= 0.00001:
+		return {}
+	var offset := second_origin - first_origin
+	var first_weight := offset.cross(second_direction) / denominator
+	var second_weight := offset.cross(first_direction) / denominator
+	if first_weight <= SEGMENT_ENDPOINT_EXCLUSION or first_weight >= 1.0 - SEGMENT_ENDPOINT_EXCLUSION:
+		return {}
+	if second_weight <= SEGMENT_ENDPOINT_EXCLUSION or second_weight >= 1.0 - SEGMENT_ENDPOINT_EXCLUSION:
+		return {}
+	return {"first": first_weight, "second": second_weight}
 
 func _resolve_or_split_endpoint(position: Vector3) -> int:
 	for node_id in _nodes.keys():
