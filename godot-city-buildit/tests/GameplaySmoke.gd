@@ -6,6 +6,7 @@ const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
+const RoadDetailMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -333,6 +334,25 @@ func _test_vehicle_simulation_removed() -> void:
 	_check(not FileAccess.file_exists("res://scripts/systems/TrafficVehicle.gd"), "The moving vehicle class must be absent from the game.")
 	_check(get_tree().root.find_children("TrafficManager", "", true, false).is_empty(), "No live traffic manager node may exist.")
 	_check(get_tree().root.find_children("*", "TrafficVehicle", true, false).is_empty(), "No moving vehicle nodes may exist.")
+
+func _test_city_road_surface_detail_contract() -> void:
+	var points := PackedVector3Array([Vector3(-8.0, 0.0, 0.0), Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, -8.0)])
+	var widths := PackedFloat32Array([6.0, 6.0, 6.0])
+	var shoulders := RoadDetailMeshGeneratorV3Script.build_shoulder_surfaces(points, widths, 1.5)
+	var markings := RoadDetailMeshGeneratorV3Script.build_edge_markings(points, widths, 0.12, 0.18)
+	_check(shoulders.size() == 2, "Road V3 must generate independent left and right shoulder ribbons.")
+	_check(markings.size() == 2, "Road V3 must generate independent left and right edge markings.")
+	for mesh in shoulders + markings:
+		_check(mesh != null and mesh.get_surface_count() == 1, "Every Road V3 shoulder and edge marking must produce one valid mesh surface.")
+		if mesh == null:
+			continue
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		_check(vertices.size() >= 6 and normals.size() == vertices.size(), "Road V3 detail mesh must have complete vertex normals.")
+		for index in range(mini(vertices.size(), normals.size())):
+			_check(is_finite(vertices[index].x) and is_finite(vertices[index].y) and is_finite(vertices[index].z), "Road V3 detail mesh vertices must remain finite.")
+			_check(normals[index].dot(Vector3.UP) > 0.99, "Road V3 detail mesh normals must face upward.")
 
 func _test_shared_asphalt_material_contract() -> void:
 	# Highway and city surfaces need the same aggregate maps, but independent
@@ -5053,7 +5073,7 @@ func _run_gameplay_test() -> void:
 	EconomyManager.simoleons = restore_gate_money
 	GameManager.level = restore_gate_level
 	GameManager.population = restore_gate_population
-	var disconnected_route := road_system.validate_road_path([Vector2i(20, 20), Vector2i(21, 20)])
+	var disconnected_route: Dictionary = road_system.validate_road_path([Vector2i(20, 20), Vector2i(21, 20)])
 	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
 	_test_drag_gestures_do_not_place()
