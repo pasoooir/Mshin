@@ -19,7 +19,7 @@ const RAMP_START_STUB_PREFIX := "__ramp_stub_start__"
 const RAMP_END_STUB_PREFIX := "__ramp_stub_end__"
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_WESTBOUND_X := -61.0
-const HIGHWAY_HALF_LENGTH := 450.0
+const HIGHWAY_HALF_LENGTH := 350.0
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const GATEWAY_CONNECTOR_START_X := -43.38
 const GATEWAY_CONNECTOR_END_X := -16.5
@@ -925,12 +925,12 @@ func _get_directional_ramp_definitions() -> Array[Dictionary]:
 		},
 		{
 			"id": WESTBOUND_ENTRY_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 240.0), Vector3(-35.0, city_y, 50.0), Vector3(-65.0, highway_y, 180.0), 5.6),
+			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 200.0), Vector3(-24.0, city_y, 90.0), Vector3(-100.0, highway_y, 110.0), 5.8),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_EXIT_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -240.0), Vector3(-17.5, city_y, 0.0), Vector3(-65.0, highway_y, -180.0), Vector3(-35.0, city_y, -50.0), 5.6),
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -200.0), Vector3(-17.5, city_y, 0.0), Vector3(-100.0, highway_y, -110.0), Vector3(-24.0, city_y, -90.0), 5.8),
 			"widths": _make_ramp_widths(17)
 		}
 	]
