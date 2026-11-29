@@ -43,6 +43,8 @@ func _run() -> void:
 	assert(bool(validation.get("valid", false)))
 	assert(roads.place_build_path("city-main", connected_points, widths))
 	assert(roads.is_path_gateway_connected("city-main"))
+	var city_frontage_node := roads.graph.get_path_endpoint_nodes("city-main").x
+	assert(roads.graph.get_node_paths(city_frontage_node).size() >= 4)
 	var tee_points := PackedVector3Array([Vector3(-30.0, 0.175, -8.0), Vector3(-30.0, 0.175, 0.0)])
 	assert(roads.validate_build_path("north-tee", tee_points, widths).get("valid", false))
 	assert(roads.place_build_path("north-tee", tee_points, widths))
