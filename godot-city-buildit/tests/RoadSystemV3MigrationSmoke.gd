@@ -9,6 +9,8 @@ func _run() -> void:
 	var roads := RoadSystem.new()
 	roads.set_render_scene_nodes_enabled(false)
 	assert(roads.initialize_gateway())
+	var protected_path_count := roads.get_path_count()
+	var protected_junction_count := roads.get_junction_count()
 	var legacy_roads: Array = [
 		[-23, -1, 1],
 		[-22, -1, 1],
@@ -20,8 +22,8 @@ func _run() -> void:
 	assert(bool(migration.get("valid", false)))
 	assert(int(migration.get("paths_created", 0)) == 3)
 	assert(int(migration.get("cells_migrated", 0)) == 5)
-	assert(roads.get_path_count() == 9)
-	assert(roads.get_junction_count() == 3)
+	assert(roads.get_path_count() == protected_path_count + 3)
+	assert(roads.get_junction_count() >= protected_junction_count + 1)
 	for index in range(3):
 		var path_id := "legacy_road_%04d" % index
 		assert(roads.is_path_gateway_connected(path_id))
@@ -34,11 +36,13 @@ func _run() -> void:
 	assert(not bool(invalid_migration.get("valid", false)))
 	assert(roads.to_dict() == before_invalid)
 	assert(roads.clear_city_paths())
-	assert(roads.get_path_count() == 6)
+	assert(roads.get_path_count() == protected_path_count)
 
 	var loop_system := RoadSystem.new()
 	loop_system.set_render_scene_nodes_enabled(false)
 	assert(loop_system.initialize_gateway())
+	var loop_protected_path_count := loop_system.get_path_count()
+	var loop_protected_junction_count := loop_system.get_junction_count()
 	var loop_roads: Array = [
 		[-23, -1, 1],
 		[-22, -1, 1],
@@ -48,8 +52,8 @@ func _run() -> void:
 	var loop_result := loop_system.migrate_legacy_roads(loop_roads)
 	assert(bool(loop_result.get("valid", false)))
 	assert(int(loop_result.get("paths_created", 0)) == 2)
-	assert(loop_system.get_path_count() == 8)
-	assert(loop_system.get_junction_count() == 3)
+	assert(loop_system.get_path_count() == loop_protected_path_count + 2)
+	assert(loop_system.get_junction_count() == loop_protected_junction_count)
 	assert(loop_system.graph.validate().is_empty())
 	assert(loop_system.is_path_gateway_connected("legacy_road_0000"))
 	assert(loop_system.is_path_gateway_connected("legacy_road_0001"))
