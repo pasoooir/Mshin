@@ -262,7 +262,7 @@ func _ready() -> void:
 	# Highway ramps must route through the shared Road System V2 geometry
 	# implementation rather than retaining a second bespoke miter algorithm.
 	var tapered_mesh_start := world_source.find("func _create_tapered_road_mesh(")
-	var tapered_mesh_end := world_source.find("\n\nfunc _build_highway_signage()", tapered_mesh_start)
+	var tapered_mesh_end := world_source.find("\nfunc _build_highway_signage()", tapered_mesh_start)
 	var tapered_mesh_source := world_source.substr(tapered_mesh_start, tapered_mesh_end - tapered_mesh_start)
 	if not tapered_mesh_source.contains("RoadMeshGeneratorScript.build_surface(path)") or not tapered_mesh_source.contains("RoadPathDataScript.new()") or not world_source.contains("RoadGeometryUtilsScript.build_join_frames(centerline, packed_widths)"):
 		push_error("[VisualPresentationSmoke] Highway ramps must use the shared Road System V2 path, mesh and join-frame generators")
