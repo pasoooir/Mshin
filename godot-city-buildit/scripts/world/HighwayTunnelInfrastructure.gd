@@ -46,7 +46,7 @@ func _build_mountain_flanks() -> void:
 		mesh.radial_segments = 32
 		mesh.rings = 16
 		mountain.mesh = mesh
-		mountain.position = Vector3(_highway_center_x + side * (_road_envelope_width * 0.5 + MOUNTAIN_RADIUS_X * 0.72), MOUNTAIN_HEIGHT * 0.42, 0.0)
+		mountain.position = Vector3(_highway_center_x + side * (_road_envelope_width * 0.5 + MOUNTAIN_RADIUS_X + 2.0), MOUNTAIN_HEIGHT * 0.42, 0.0)
 		mountain.scale = Vector3(MOUNTAIN_RADIUS_X, MOUNTAIN_RADIUS_Y, MOUNTAIN_RADIUS_Z)
 		mountain.material_override = _mountain_material()
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -61,7 +61,7 @@ func _build_mountain_flanks() -> void:
 			shoulder_mesh.radial_segments = 20
 			shoulder_mesh.rings = 10
 			shoulder.mesh = shoulder_mesh
-			shoulder.position = Vector3(_highway_center_x + side * (_road_envelope_width * 0.5 + 13.0), 7.0, end_sign * (half_length - 8.0))
+			shoulder.position = Vector3(_highway_center_x + side * (_road_envelope_width * 0.5 + 25.0), 7.0, end_sign * (half_length - 8.0))
 			shoulder.scale = Vector3(23.0, 17.0, 38.0)
 			shoulder.material_override = _mountain_material()
 			shoulder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
