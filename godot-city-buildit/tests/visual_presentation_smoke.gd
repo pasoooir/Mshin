@@ -262,10 +262,14 @@ func _ready() -> void:
 	# Highway ramps must route through the shared Road System V2 geometry
 	# implementation rather than retaining a second bespoke miter algorithm.
 	var tapered_mesh_start := world_source.find("func _create_tapered_road_mesh(")
-	var tapered_mesh_end := world_source.find("\\n\\nfunc _build_highway_signage()", tapered_mesh_start)
+	var tapered_mesh_end := world_source.find("\n\nfunc _build_highway_signage()", tapered_mesh_start)
 	var tapered_mesh_source := world_source.substr(tapered_mesh_start, tapered_mesh_end - tapered_mesh_start)
 	if not tapered_mesh_source.contains("RoadMeshGeneratorScript.build_surface(path)") or not tapered_mesh_source.contains("RoadPathDataScript.new()") or not tapered_mesh_source.contains("RoadGeometryUtilsScript.build_join_frames("):
 		push_error("[VisualPresentationSmoke] Highway ramps must use the shared Road System V2 path, mesh and join-frame generators")
+		get_tree().quit(1)
+		return
+	if not world_source.contains('ramp_material.albedo_color = Color("#555C59")') or not world_source.contains("ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED"):
+		push_error("[VisualPresentationSmoke] Highway slip ramps must use opaque charcoal textured motorway asphalt")
 		get_tree().quit(1)
 		return
 	if world_source.contains("var miter_length := minf(half_width / denominator, half_width * 2.0)"):
