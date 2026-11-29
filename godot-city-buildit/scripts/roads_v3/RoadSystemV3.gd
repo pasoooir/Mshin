@@ -945,8 +945,8 @@ func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, cont
 		var x := inverse_t * inverse_t * inverse_t * start.x + 3.0 * inverse_t * inverse_t * t * control_a.x + 3.0 * inverse_t * t * t * control_b.x + t * t * t * finish.x
 		var z := inverse_t * inverse_t * inverse_t * start.z + 3.0 * inverse_t * inverse_t * t * control_a.z + 3.0 * inverse_t * t * t * control_b.z + t * t * t * finish.z
 		var base_y := lerpf(start.y, finish.y, t)
-		# A sinusoidal vertical curve has zero grade at both ground-level
-		# endpoints and a smooth crest over the opposing carriageway.
+		# A smooth sinusoidal vertical profile controls grade along the long
+		# flyover loop and creates a rounded crest over the opposing carriageway.
 		var deck_profile := sin(PI * t)
 		var y := base_y + deck_profile * maxf(0.0, overpass_height)
 		points.append(Vector3(x, y, z))
