@@ -84,24 +84,24 @@ func _create_vehicle(body_color: Color, direction: int) -> Node3D:
 	var tire_material := _material(Color("#111416"), 0.9)
 	var headlight_material := _material(Color("#FFF0C5"), 0.25)
 	var tail_material := _material(Color("#C92F2F"), 0.35, 0.0, Color("#7D1111"))
-	_add_box(vehicle, "Body", Vector3(1.12, 0.38, 2.28), Vector3(0.0, 0.36, 0.0), body_material)
-	_add_box(vehicle, "Cabin", Vector3(0.91, 0.39, 1.12), Vector3(0.0, 0.72, 0.08), glass_material)
-	_add_box(vehicle, "Hood", Vector3(0.94, 0.13, 0.58), Vector3(0.0, 0.57, -0.72), body_material)
-	_add_box(vehicle, "FrontBumper", Vector3(1.02, 0.11, 0.10), Vector3(0.0, 0.23, -1.12), tire_material)
-	_add_box(vehicle, "RearBumper", Vector3(1.02, 0.11, 0.10), Vector3(0.0, 0.23, 1.12), tire_material)
+	_add_box(vehicle, "Body", Vector3(1.62, 0.45, 3.90), Vector3(0.0, 0.36, 0.0), body_material)
+	_add_box(vehicle, "Cabin", Vector3(1.34, 0.44, 1.78), Vector3(0.0, 0.88, 0.12), glass_material)
+	_add_box(vehicle, "Hood", Vector3(1.34, 0.16, 1.05), Vector3(0.0, 0.66, -1.12), body_material)
+	_add_box(vehicle, "FrontBumper", Vector3(1.48, 0.14, 0.12), Vector3(0.0, 0.30, -1.95), tire_material)
+	_add_box(vehicle, "RearBumper", Vector3(1.48, 0.14, 0.12), Vector3(0.0, 0.30, 1.95), tire_material)
 	for side in [-1.0, 1.0]:
-		_add_box(vehicle, "Headlight", Vector3(0.16, 0.09, 0.035), Vector3(side * 0.36, 0.42, -1.145), headlight_material)
-		_add_box(vehicle, "TailLight", Vector3(0.16, 0.09, 0.035), Vector3(side * 0.36, 0.42, 1.145), tail_material)
-		for axle_z in [-0.70, 0.70]:
+		_add_box(vehicle, "Headlight", Vector3(0.22, 0.12, 0.04), Vector3(side * 0.54, 0.46, -1.99), headlight_material)
+		_add_box(vehicle, "TailLight", Vector3(0.22, 0.12, 0.04), Vector3(side * 0.54, 0.46, 1.99), tail_material)
+		for axle_z in [-1.22, 1.22]:
 			var wheel := MeshInstance3D.new()
 			wheel.name = "Wheel"
 			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.22
-			wheel_mesh.bottom_radius = 0.22
-			wheel_mesh.height = 0.16
+			wheel_mesh.top_radius = 0.28
+			wheel_mesh.bottom_radius = 0.28
+			wheel_mesh.height = 0.20
 			wheel.mesh = wheel_mesh
 			wheel.rotation.z = PI * 0.5
-			wheel.position = Vector3(side * 0.55, 0.22, axle_z)
+			wheel.position = Vector3(side * 0.78, 0.28, axle_z)
 			wheel.material_override = tire_material
 			wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vehicle.add_child(wheel)
