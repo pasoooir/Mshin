@@ -130,7 +130,7 @@ func _prepare_route_cache() -> bool:
 			if segment_length < 0.05:
 				push_error("[HighwayTrafficVisual] Degenerate route segment in " + str(route_id))
 				_routes.clear()
-				return
+				return false
 			length += segment_length
 			cumulative.append(length)
 		route["cumulative"] = cumulative
