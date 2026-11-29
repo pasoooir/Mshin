@@ -7,6 +7,7 @@ const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
+const HighwayTrafficVisualScript = preload("res://scripts/world/HighwayTrafficVisual.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -74,6 +75,7 @@ func _ready() -> void:
 	_build_land_expansion_markers()
 	_build_city_grid()
 	_build_coastal_highway()
+	_build_highway_traffic()
 	_build_highway_lighting()
 	# Keep the playable city visually clear and avoid hundreds of decorative
 	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
@@ -83,6 +85,11 @@ func _ready() -> void:
 	_build_shoreline_details()
 	_build_cargo_ship_visual()
 	_build_sunlight()
+
+func _build_highway_traffic() -> void:
+	var traffic := HighwayTrafficVisualScript.new()
+	traffic.name = "HighwayTraffic"
+	add_child(traffic)
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
