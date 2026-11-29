@@ -132,6 +132,13 @@ func _test_road_geometry_v2_foundation() -> void:
 	if ribbon != null:
 		var bounds: AABB = ribbon.get_aabb()
 		_check(bounds.size.x > 10.0 and bounds.size.z > 10.0, "A curved road ribbon must span its full path and pavement width.")
+		var road_uvs: PackedVector2Array = ribbon.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var max_u := 0.0
+		var max_v := 0.0
+		for uv in road_uvs:
+			max_u = maxf(max_u, uv.x)
+			max_v = maxf(max_v, uv.y)
+		_check(is_equal_approx(max_u, 0.75) and is_equal_approx(max_v, 2.5), "Road V2 asphalt UVs must retain the shared eight-metre world texture scale.")
 
 	var standard_profile = RoadProfileScript.new()
 	_check(standard_profile.is_valid(), "The standard road profile resource must pass its own dimensional validation.")

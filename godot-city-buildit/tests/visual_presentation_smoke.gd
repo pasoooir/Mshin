@@ -259,17 +259,21 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] City road chunk surface routing is incomplete: " + required_city_surface_route)
 			get_tree().quit(1)
 			return
-	# Curved highway slip ramps must use one shared offset boundary per path knot;
-	# independent segment normals create visible triangular gaps at every bend.
+	# Highway ramps must route through the shared Road System V2 geometry
+	# implementation rather than retaining a second bespoke miter algorithm.
 	var tapered_mesh_start := world_source.find("func _create_tapered_road_mesh(")
-	var tapered_mesh_end := world_source.find("\n\nfunc ", tapered_mesh_start + 1)
+	var tapered_mesh_end := world_source.find("\nfunc _build_highway_signage()", tapered_mesh_start)
 	var tapered_mesh_source := world_source.substr(tapered_mesh_start, tapered_mesh_end - tapered_mesh_start)
-	if not tapered_mesh_source.contains("var left_edge := _offset_road_path(points, widths, -1.0)") or not tapered_mesh_source.contains("var right_edge := _offset_road_path(points, widths, 1.0)") or tapered_mesh_source.contains("var lateral := Vector3(-tangent.y, 0.0, tangent.x)"):
-		push_error("[VisualPresentationSmoke] Tapered highway ramps must use continuous shared miter boundaries")
+	if not tapered_mesh_source.contains("RoadMeshGeneratorScript.build_surface(path)") or not tapered_mesh_source.contains("RoadPathDataScript.new()") or not world_source.contains("RoadGeometryUtilsScript.build_join_frames(centerline, packed_widths)"):
+		push_error("[VisualPresentationSmoke] Highway ramps must use the shared Road System V2 path, mesh and join-frame generators")
 		get_tree().quit(1)
 		return
 	if not world_source.contains('ramp_material.albedo_color = Color("#555C59")') or not world_source.contains("ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED"):
 		push_error("[VisualPresentationSmoke] Highway slip ramps must use opaque charcoal textured motorway asphalt")
+		get_tree().quit(1)
+		return
+	if world_source.contains("var miter_length := minf(half_width / denominator, half_width * 2.0)"):
+		push_error("[VisualPresentationSmoke] WorldPresentation must not retain its legacy independent ramp-miter implementation")
 		get_tree().quit(1)
 		return
 	var ramp_probe_points: Array[Vector3] = [Vector3(0.0, 0.2, 0.0), Vector3(4.0, 0.2, 2.0), Vector3(8.0, 0.2, 0.0)]
