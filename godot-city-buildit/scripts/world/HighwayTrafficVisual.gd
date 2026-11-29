@@ -14,6 +14,8 @@ const HIGHWAY_FOLLOW_LOOKAHEAD := 150.0
 # Start the lane change before following logic begins reducing speed at the safe-gap threshold.
 const HIGHWAY_OVERTAKE_TRIGGER_GAP := 105.0
 const HIGHWAY_OVERTAKE_SPEED_DELTA := 2.0
+const HIGHWAY_OVERTAKE_RETURN_GAP := 105.0
+const HIGHWAY_PASSING_LANE_INDEX := 2
 const HIGHWAY_REAR_SAFE_GAP := 24.0
 const HIGHWAY_FRONT_SAFE_GAP := 42.0
 const HIGHWAY_LANE_CHANGE_DURATION := 1.45
@@ -243,7 +245,10 @@ func _process(delta: float) -> void:
 			vehicle["decision_timer"] = _rng.randf_range(2.8, 7.5)
 		if str(vehicle["route_kind"]) == "through" and not bool(vehicle["changing_lane"]):
 			_vehicles[index] = vehicle
-			_try_overtake(index, lead, current_sample)
+			if int(vehicle["lane_index"]) == HIGHWAY_PASSING_LANE_INDEX:
+				_try_return_to_cruising_lane(index, lead, current_sample)
+			else:
+				_try_overtake(index, lead, current_sample)
 			vehicle = _vehicles[index]
 		if bool(vehicle["changing_lane"]):
 			vehicle["lane_change_elapsed"] = float(vehicle["lane_change_elapsed"]) + safe_delta
@@ -254,6 +259,8 @@ func _process(delta: float) -> void:
 				vehicle["changing_lane"] = false
 				vehicle["lane_index"] = int(vehicle["lane_change_to_lane"])
 				vehicle["lane_offset"] = HIGHWAY_LANE_OFFSETS[int(vehicle["lane_index"])]
+				if int(vehicle["lane_index"]) == int(vehicle["return_lane_index"]):
+					vehicle["return_lane_index"] = -1
 				_completed_lane_changes += 1
 				if int(vehicle["direction"]) > 0:
 					_completed_eastbound_lane_changes += 1
@@ -337,6 +344,7 @@ func _spawn_vehicle(route_id: String, lane_index: int, progress: float) -> void:
 		"lane_change_from_offset": lane_offset,
 		"lane_change_to_offset": lane_offset,
 		"lane_change_to_lane": actual_lane,
+		"return_lane_index": -1,
 		"lane_change_elapsed": 0.0,
 		"lane_change_cooldown": _rng.randf_range(0.0, 2.0)
 	})
@@ -444,50 +452,90 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		_overtake_rejected_zone += 1
 		return
 	var current_lane := int(vehicle["lane_index"])
-	var candidate_lanes: Array[int] = []
-	if current_lane > 0:
-		candidate_lanes.append(current_lane - 1)
-	if current_lane < HIGHWAY_LANE_OFFSETS.size() - 1:
-		candidate_lanes.append(current_lane + 1)
-	for candidate_lane in candidate_lanes:
-		var gaps := _get_lane_gaps(vehicle_index, candidate_lane)
-		if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
-			_overtake_rejected_gap += 1
-			continue
-		var node := vehicle.get("node") as Node3D
-		if not is_instance_valid(node):
-			return
-		vehicle["lane_change_from_offset"] = float(vehicle["lane_offset"])
-		vehicle["lane_change_to_offset"] = HIGHWAY_LANE_OFFSETS[candidate_lane]
-		vehicle["lane_change_to_lane"] = candidate_lane
-		vehicle["lane_change_elapsed"] = 0.0
-		vehicle["changing_lane"] = true
-		vehicle["lane_change_cooldown"] = HIGHWAY_LANE_CHANGE_COOLDOWN
-		_overtake_started += 1
-		if own_direction > 0:
-			_overtake_eastbound_started += 1
-		else:
-			_overtake_westbound_started += 1
-		_vehicles[vehicle_index] = vehicle
+	if current_lane >= HIGHWAY_PASSING_LANE_INDEX:
 		return
+	var candidate_lane := HIGHWAY_PASSING_LANE_INDEX
+	var gaps := _get_lane_gaps(vehicle_index, candidate_lane)
+	if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
+		_overtake_rejected_gap += 1
+		return
+	var node := vehicle.get("node") as Node3D
+	if not is_instance_valid(node):
+		return
+	vehicle["return_lane_index"] = current_lane
+	vehicle["lane_change_from_offset"] = float(vehicle["lane_offset"])
+	vehicle["lane_change_to_offset"] = HIGHWAY_LANE_OFFSETS[candidate_lane]
+	vehicle["lane_change_to_lane"] = candidate_lane
+	vehicle["lane_change_elapsed"] = 0.0
+	vehicle["changing_lane"] = true
+	vehicle["lane_change_cooldown"] = HIGHWAY_LANE_CHANGE_COOLDOWN
+	_overtake_started += 1
+	if own_direction > 0:
+		_overtake_eastbound_started += 1
+	else:
+		_overtake_westbound_started += 1
+	_vehicles[vehicle_index] = vehicle
+
+func _try_return_to_cruising_lane(vehicle_index: int, lead: Dictionary, own_sample: Dictionary) -> void:
+	var vehicle: Dictionary = _vehicles[vehicle_index]
+	var return_lane := int(vehicle.get("return_lane_index", -1))
+	if return_lane < 0 or return_lane >= HIGHWAY_PASSING_LANE_INDEX:
+		return
+	if float(vehicle["lane_change_cooldown"]) > 0.0:
+		return
+	var own_position: Vector3 = own_sample["position"]
+	if absf(own_position.z) < 180.0:
+		return
+	if not lead.is_empty() and float(lead["gap"]) < HIGHWAY_OVERTAKE_RETURN_GAP:
+		return
+	var gaps := _get_lane_gaps(vehicle_index, return_lane)
+	if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
+		return
+	vehicle["lane_change_from_offset"] = float(vehicle["lane_offset"])
+	vehicle["lane_change_to_offset"] = HIGHWAY_LANE_OFFSETS[return_lane]
+	vehicle["lane_change_to_lane"] = return_lane
+	vehicle["lane_change_elapsed"] = 0.0
+	vehicle["changing_lane"] = true
+	vehicle["lane_change_cooldown"] = HIGHWAY_LANE_CHANGE_COOLDOWN
+	_vehicles[vehicle_index] = vehicle
 
 func _get_lane_gaps(vehicle_index: int, lane_index: int) -> Dictionary:
 	var source: Dictionary = _vehicles[vehicle_index]
-	var route_id := str(source["route_id"])
-	var progress := float(source["progress"])
+	var source_route: Dictionary = _routes[str(source["route_id"])]
+	var source_sample := _sample_route(source_route, float(source["progress"]), HIGHWAY_LANE_OFFSETS[lane_index])
+	if source_sample.is_empty():
+		return {"front": 0.0, "rear": 0.0}
+	var target_position: Vector3 = source_sample["position"]
+	var target_tangent: Vector3 = source_sample["tangent"]
+	var own_direction := int(source["direction"])
 	var front_gap := HIGHWAY_FOLLOW_LOOKAHEAD
 	var rear_gap := HIGHWAY_FOLLOW_LOOKAHEAD
 	for other_index in range(_vehicles.size()):
 		if other_index == vehicle_index:
 			continue
 		var other: Dictionary = _vehicles[other_index]
-		if str(other["route_id"]) != route_id or int(other["lane_index"]) != lane_index:
+		if int(other["direction"]) != own_direction:
 			continue
-		var gap := float(other["progress"]) - progress
-		if gap > 0.5:
-			front_gap = minf(front_gap, gap)
-		elif gap < -0.5:
-			rear_gap = minf(rear_gap, -gap)
+		var other_route: Dictionary = _routes[str(other["route_id"])]
+		var occupied_offsets: Array[float] = [float(other["lane_offset"])]
+		if bool(other["changing_lane"]):
+			occupied_offsets.append(float(other["lane_change_from_offset"]))
+			occupied_offsets.append(float(other["lane_change_to_offset"]))
+		for occupied_offset in occupied_offsets:
+			var other_sample := _sample_route(other_route, float(other["progress"]), occupied_offset)
+			if other_sample.is_empty():
+				continue
+			var separation: Vector3 = other_sample["position"] - target_position
+			var forward_gap := separation.dot(target_tangent)
+			if absf(forward_gap) <= 0.5 or absf(forward_gap) >= HIGHWAY_FOLLOW_LOOKAHEAD:
+				continue
+			var lateral_separation := (separation - target_tangent * forward_gap).length()
+			if lateral_separation > 2.7:
+				continue
+			if forward_gap > 0.0:
+				front_gap = minf(front_gap, forward_gap)
+			else:
+				rear_gap = minf(rear_gap, -forward_gap)
 	return {"front": front_gap, "rear": rear_gap}
 
 func _create_vehicle(body_color: Color) -> Node3D:
