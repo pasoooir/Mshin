@@ -11,6 +11,7 @@ const HIGHWAY_ACCELERATION := 1.65
 const HIGHWAY_BRAKING := 3.8
 const HIGHWAY_SAFE_GAP := 22.0
 const HIGHWAY_FOLLOW_LOOKAHEAD := 150.0
+# Start the lane change before following logic begins reducing speed at the safe-gap threshold.
 const HIGHWAY_OVERTAKE_TRIGGER_GAP := 105.0
 const HIGHWAY_OVERTAKE_SPEED_DELTA := 2.0
 const HIGHWAY_REAR_SAFE_GAP := 24.0
