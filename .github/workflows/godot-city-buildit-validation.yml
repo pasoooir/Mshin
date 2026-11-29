@@ -74,6 +74,13 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-road-v3-details.log; then exit 1; fi
           grep -F "[RoadDetailV3Smoke] PASS" /tmp/godot-road-v3-details.log
 
+      - name: Independent Road V3 runtime rendering and persistence smoke test
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/RoadRuntimeV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3-runtime.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-road-v3-runtime.log; then exit 1; fi
+          grep -F "[RoadRuntimeV3Smoke] PASS" /tmp/godot-road-v3-runtime.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail
