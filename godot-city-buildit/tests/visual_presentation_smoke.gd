@@ -256,7 +256,10 @@ func _ready() -> void:
 			return
 	# Curved highway slip ramps must use one shared offset boundary per path knot;
 	# independent segment normals create visible triangular gaps at every bend.
-	if not world_source.contains("var left_edge := _offset_road_path(points, widths, -1.0)") or not world_source.contains("var right_edge := _offset_road_path(points, widths, 1.0)") or world_source.contains("var lateral := Vector3(-tangent.y, 0.0, tangent.x)"):
+	var tapered_mesh_start := world_source.find("func _create_tapered_road_mesh(")
+	var tapered_mesh_end := world_source.find("\n\nfunc ", tapered_mesh_start + 1)
+	var tapered_mesh_source := world_source.substr(tapered_mesh_start, tapered_mesh_end - tapered_mesh_start)
+	if not tapered_mesh_source.contains("var left_edge := _offset_road_path(points, widths, -1.0)") or not tapered_mesh_source.contains("var right_edge := _offset_road_path(points, widths, 1.0)") or tapered_mesh_source.contains("var lateral := Vector3(-tangent.y, 0.0, tangent.x)"):
 		push_error("[VisualPresentationSmoke] Tapered highway ramps must use continuous shared miter boundaries")
 		get_tree().quit(1)
 		return
