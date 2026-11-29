@@ -4,7 +4,7 @@ extends RefCounted
 ## A path is an authored centreline with a width profile. Only coincident path
 ## endpoints become graph junctions; intermediate knots never create shortcuts.
 
-const ENDPOINT_SNAP_DISTANCE := 0.02
+const ENDPOINT_SNAP_DISTANCE := 0.35
 const SEGMENT_SNAP_DISTANCE := 0.45
 const SEGMENT_ENDPOINT_EXCLUSION := 0.02
 const MIN_PATH_LENGTH := 0.05
@@ -40,24 +40,33 @@ func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32
 	if total_length < MIN_PATH_LENGTH:
 		return false
 	var candidate := RoadGraphV3.from_dict(to_dict())
-	if candidate == null or not candidate._add_path_mutating(path_id, points, widths, total_length):
+	if candidate == null or not candidate._add_path_mutating(path_id, points, widths):
 		return false
 	_nodes = candidate._nodes
 	_paths = candidate._paths
 	_next_node_id = candidate._next_node_id
 	return true
 
-func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array, total_length: float) -> bool:
+func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	var start_node := _resolve_or_split_endpoint(points[0])
 	var end_node := _resolve_or_split_endpoint(points[points.size() - 1])
 	if start_node < 0 or end_node < 0 or start_node == end_node:
 		return false
+	var normalized_points := points.duplicate()
+	normalized_points[0] = _nodes[start_node]["position"]
+	normalized_points[normalized_points.size() - 1] = _nodes[end_node]["position"]
+	var normalized_length := 0.0
+	for index in range(1, normalized_points.size()):
+		var segment_length := normalized_points[index - 1].distance_to(normalized_points[index])
+		if segment_length < MIN_PATH_LENGTH:
+			return false
+		normalized_length += segment_length
 	_paths[path_id] = {
 		"start_node": start_node,
 		"end_node": end_node,
-		"points": points.duplicate(),
+		"points": normalized_points,
 		"widths": widths.duplicate(),
-		"length": total_length
+		"length": normalized_length
 	}
 	_nodes[start_node]["paths"].append(path_id)
 	_nodes[end_node]["paths"].append(path_id)
