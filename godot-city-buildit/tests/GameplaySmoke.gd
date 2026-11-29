@@ -3033,7 +3033,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	var emergency_home_access_path_id := "emergency_home_access"
 	var emergency_home_access_points := PackedVector3Array([
 		Vector3(3.0, 0.175, 1.0),
-		Vector3(3.0, 0.175, 8.0)
+		Vector3(9.0, 0.175, 1.0)
 	])
 	_check(
 		road_system is RoadSystemV3Script
