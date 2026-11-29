@@ -74,8 +74,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Buildable starter plots must remain evenly lit without terrain cavity shading")
 		get_tree().quit(1)
 		return
-	if natural_terrain_ao < 0.86 or natural_terrain_ao > 1.0 or natural_terrain_ao >= 1.0:
-		push_error("[VisualPresentationSmoke] Natural terrain must apply restrained Compatibility-safe vertex cavity shading")
+	if not is_equal_approx(natural_terrain_ao, 1.0):
+		push_error("[VisualPresentationSmoke] Flat golf-course terrain must not apply cavity or slope darkening")
 		get_tree().quit(1)
 		return
 	if absf(presentation._terrain_height(coast_sample, 0.0)) > 0.01:
@@ -88,8 +88,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Starter build plots must remain perfectly level")
 		get_tree().quit(1)
 		return
-	if absf(outer_meadow_height) < 0.65 or absf(outer_meadow_height) > 3.5:
-		push_error("[VisualPresentationSmoke] Outer meadow must have visible but restrained rolling terrain relief; sampled height=%s" % outer_meadow_height)
+	if absf(outer_meadow_height) > 0.001:
+		push_error("[VisualPresentationSmoke] Golf-course terrain must remain level outside the starter plots; sampled height=%s" % outer_meadow_height)
 		get_tree().quit(1)
 		return
 	var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)
@@ -320,15 +320,17 @@ func _ready() -> void:
 	var terrain_material_source := world_source
 	for required_terrain_layer in [
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
-		"var macro_field := sin(point.x * 0.019 + point.z * 0.015)",
-		"var secondary_field := sin(point.x * 0.043 - point.z * 0.037)",
-		"var biome_soil_mask := smoothstep(0.58, 0.88, soil_field)",
-		"Color(\"#987B5D\")",
+		"var broad := sin(point.x * 0.012 + point.z * 0.009)",
+		"var fine := sin(point.x * 0.19 + point.z * 0.17)",
+		"Color(\"#54864A\")",
+		"Color(\"#6F9D58\")",
+		"func _coastline(z: float) -> float:",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)",
-		"var meadow_sage := Color(\"#89966D\")",
-		"var sunlit_straw := Color(\"#B5A071\")",
+		"var turf := Color(\"#54864A\").lerp(Color(\"#6F9D58\"),",
+		"func _terrain_vertex_ao(_x: float, _z: float) -> float:",
+		"func _terrain_height(_x: float, _z: float) -> float:",
+		"return 0.0",
 		"material.vertex_color_use_as_albedo = true",
 		"material.albedo_color = Color.WHITE",
 		"render_mode unshaded, cull_disabled;",
