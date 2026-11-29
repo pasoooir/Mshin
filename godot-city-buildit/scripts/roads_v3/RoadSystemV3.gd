@@ -38,6 +38,10 @@ var is_road_upgrade_mode: bool = false
 var _next_city_path_serial: int = 1
 
 func _ready() -> void:
+	# Headless gameplay tests need the authoritative graph and generated-mesh
+	# counts, but the dummy renderer cannot host MeshInstance3D surfaces.
+	if DisplayServer.get_name() == "headless":
+		set_render_scene_nodes_enabled(false)
 	if not initialize_gateway():
 		push_error("[RoadSystemV3] Failed to initialize the permanent highway topology.")
 
