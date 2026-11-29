@@ -137,6 +137,47 @@ func get_path_count() -> int:
 func get_junction_count() -> int:
 	return graph.get_junction_count()
 
+func get_nearest_road_sample(world_position: Vector3) -> Dictionary:
+	if not is_finite(world_position.x) or not is_finite(world_position.y) or not is_finite(world_position.z):
+		return {}
+	var best: Dictionary = {}
+	var best_distance := INF
+	for path_id in graph.get_path_ids():
+		var path := graph.get_path(path_id)
+		var points: PackedVector3Array = path["points"]
+		var widths: PackedFloat32Array = path["widths"]
+		for index in range(points.size() - 1):
+			var start := points[index]
+			var finish := points[index + 1]
+			var segment := Vector2(finish.x - start.x, finish.z - start.z)
+			var segment_length_squared := segment.length_squared()
+			if segment_length_squared <= 0.00000001:
+				continue
+			var offset := Vector2(world_position.x - start.x, world_position.z - start.z)
+			var weight := clampf(offset.dot(segment) / segment_length_squared, 0.0, 1.0)
+			var closest := start.lerp(finish, weight)
+			var distance := Vector2(world_position.x - closest.x, world_position.z - closest.z).length()
+			if distance < best_distance:
+				best_distance = distance
+				best = {
+					"path_id": path_id,
+					"point": closest,
+					"distance": distance,
+					"width": lerpf(widths[index], widths[index + 1], weight),
+					"segment_index": index,
+					"segment_weight": weight
+				}
+	return best
+
+func has_road_near_position(world_position: Vector3, extra_clearance: float = 0.0) -> bool:
+	if not is_finite(extra_clearance) or extra_clearance < 0.0:
+		return false
+	var sample := get_nearest_road_sample(world_position)
+	return not sample.is_empty() and float(sample["distance"]) <= float(sample["width"]) * 0.5 + extra_clearance
+
+func are_paths_connected(first_path_id: String, second_path_id: String) -> bool:
+	return graph.are_paths_connected(first_path_id, second_path_id)
+
 func get_rendered_path_count() -> int:
 	return _path_render_nodes.size()
 
