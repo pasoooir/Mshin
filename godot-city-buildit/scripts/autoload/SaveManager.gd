@@ -496,7 +496,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if is_instance_valid(building):
 			building.queue_free()
 	BuildManager.buildings.clear()
-	if road_system is RoadSystemV3Script:
+	if road_system is RoadSystemV3:
 		if not road_network_v3.is_empty():
 			if not road_system.restore_network(road_network_v3):
 				_set_restore_error("[CityRestore] Road V3 snapshot could not be restored or failed topology validation.")
