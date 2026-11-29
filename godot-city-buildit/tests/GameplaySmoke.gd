@@ -3185,19 +3185,31 @@ func _test_achievements() -> void:
 	var previous_ship_departures := TradeManager.ship_departures
 	AchievementManager.from_save_dict({})
 	var achievement_road_system = get_node_or_null("World/RoadSystem")
-	_check(is_instance_valid(achievement_road_system), "Road achievement regression requires the live RoadSystem.")
+	_check(is_instance_valid(achievement_road_system) and achievement_road_system.get_script() == RoadSystemV3Script, "Road achievement regression requires the live Road V3 graph.")
 	if is_instance_valid(achievement_road_system):
-		var previous_road_tiles: Dictionary = achievement_road_system.roads.duplicate()
-		achievement_road_system.roads.clear()
-		for road_index in range(50):
-			achievement_road_system.roads[Vector2i(road_index, 0)] = null
+		var previous_road_network: Dictionary = achievement_road_system.to_dict()
+		achievement_road_system.clear_city_paths()
+		var widths_50 := PackedFloat32Array([1.16, 1.16, 1.16])
+		var points_50 := PackedVector3Array([
+			Vector3(3.0, 0.175, 1.0),
+			Vector3(80.0, 0.175, 1.0),
+			Vector3(80.0, 0.175, 24.0)
+		])
+		_check(achievement_road_system.place_build_path("achievement_road_50", points_50, widths_50), "Road V3 must accept a connected 50-cell equivalent achievement test path.")
+		_check(achievement_road_system.get_road_cell_equivalent_count() == 50, "Connected City progress must count actual connected V3 road length, not path count.")
 		AchievementManager._check_achievements()
-		_check(not bool(AchievementManager.unlocked.get("road_network", false)), "The 50 free starter highway tiles must not unlock Connected City on a fresh city.")
-		for road_index in range(50, 75):
-			achievement_road_system.roads[Vector2i(road_index, 0)] = null
+		_check(not bool(AchievementManager.unlocked.get("road_network", false)), "A 50-cell connected city-road network must not unlock the 75-cell achievement.")
+		achievement_road_system.remove_build_path("achievement_road_50")
+		var points_75 := PackedVector3Array([
+			Vector3(3.0, 0.175, 1.0),
+			Vector3(80.0, 0.175, 1.0),
+			Vector3(80.0, 0.175, 74.0)
+		])
+		_check(achievement_road_system.place_build_path("achievement_road_75", points_75, widths_50), "Road V3 must accept a connected 75-cell equivalent achievement test path.")
+		_check(achievement_road_system.get_road_cell_equivalent_count() == 75, "Road V3 connected city-road length must report exactly 75 two-metre cell equivalents.")
 		AchievementManager._check_achievements()
-		_check(bool(AchievementManager.unlocked.get("road_network", false)), "Connected City must unlock only after the road network reaches 75 tiles.")
-		achievement_road_system.roads = previous_road_tiles
+		_check(bool(AchievementManager.unlocked.get("road_network", false)), "Connected City must unlock only after the connected V3 road network reaches 75 cell equivalents.")
+		_check(achievement_road_system.restore_network(previous_road_network), "Road achievement test must restore the exact previous Road V3 snapshot.")
 	BuildManager.buildings = {}
 	GameManager.level = 10
 	GameManager.population = 10000
