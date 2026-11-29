@@ -248,10 +248,15 @@ func _ready() -> void:
 	for ramp_id in required_ramps:
 		var ramp: Dictionary = road_system.graph.get_path(ramp_id)
 		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
-		if points.size() < 5 or not road_system.should_render_path(ramp_id) or not road_system.is_path_gateway_connected(ramp_id):
-			push_error("[VisualPresentationSmoke] Directional ramp is not a continuous rendered gateway route: " + ramp_id)
+		if points.size() != 17 or ramp.get("widths", PackedFloat32Array()).size() != 17 or not road_system.should_render_path(ramp_id) or not road_system.is_path_gateway_connected(ramp_id):
+			push_error("[VisualPresentationSmoke] Directional ramp must be a smooth sampled, rendered, gateway-connected route: " + ramp_id)
 			get_tree().quit(1)
 			return
+		for point_index in range(1, points.size()):
+			if points[point_index - 1].distance_to(points[point_index]) < 0.05:
+				push_error("[VisualPresentationSmoke] Ramp curve contains a degenerate segment: " + ramp_id)
+				get_tree().quit(1)
+				return
 		if not is_equal_approx(road_system.get_path_shoulder_width(ramp_id), 0.65):
 			push_error("[VisualPresentationSmoke] Ramp shoulders must use the dedicated ramp road class")
 			get_tree().quit(1)
@@ -259,14 +264,31 @@ func _ready() -> void:
 	for elevated_ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
 		var elevated_path: Dictionary = road_system.graph.get_path(elevated_ramp_id)
 		var elevated_points: PackedVector3Array = elevated_path.get("points", PackedVector3Array())
-		var has_overpass_clearance := false
-		for point in elevated_points:
-			if point.y >= 4.5:
-				has_overpass_clearance = true
-		if not has_overpass_clearance:
-			push_error("[VisualPresentationSmoke] Westbound ramps must be grade-separated above the eastbound carriageway")
+		var crossing_clearance := 0.0
+		for point_index in range(1, elevated_points.size()):
+			var first: Vector3 = elevated_points[point_index - 1]
+			var second: Vector3 = elevated_points[point_index]
+			if (first.x - RoadSystemV3Script.HIGHWAY_EASTBOUND_X) * (second.x - RoadSystemV3Script.HIGHWAY_EASTBOUND_X) > 0.0:
+				continue
+			var dx := second.x - first.x
+			if absf(dx) < 0.0001:
+				continue
+			var weight := clampf((RoadSystemV3Script.HIGHWAY_EASTBOUND_X - first.x) / dx, 0.0, 1.0)
+			crossing_clearance = lerpf(first.y, second.y, weight)
+		if crossing_clearance < 5.5:
+			push_error("[VisualPresentationSmoke] Westbound flyover must maintain at least 5.5 m road-surface clearance above eastbound traffic: " + elevated_ramp_id)
 			get_tree().quit(1)
 			return
+	var eastbound_ramps_are_at_grade := true
+	for at_grade_ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
+		var at_grade_path: Dictionary = road_system.graph.get_path(at_grade_ramp_id)
+		for point in at_grade_path.get("points", PackedVector3Array()):
+			if point.y > 0.25:
+				eastbound_ramps_are_at_grade = false
+	if not eastbound_ramps_are_at_grade:
+		push_error("[VisualPresentationSmoke] Eastbound ramps must remain at motorway surface level")
+		get_tree().quit(1)
+		return
 	if not road_system.graph.get_path(RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty():
 		push_error("[VisualPresentationSmoke] The obsolete direct connector stub must not be generated")
 		get_tree().quit(1)
