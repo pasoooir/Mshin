@@ -19,7 +19,7 @@ var _path_chunks: Dictionary = {}
 var _dirty_chunks: Dictionary = {}
 
 
-func get_path(path_id: String) -> RoadPathData:
+func find_path(path_id: String) -> RoadPathData:
 	return _paths_by_id.get(path_id) as RoadPathData
 
 
