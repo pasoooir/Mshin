@@ -30,6 +30,11 @@ var _vehicles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _spawn_timer := 1.2
 var _spawn_serial := 0
+var _overtake_trigger_checks := 0
+var _overtake_started := 0
+var _overtake_rejected_speed := 0
+var _overtake_rejected_zone := 0
+var _overtake_rejected_gap := 0
 var _completed_lane_changes := 0
 var _completed_eastbound_lane_changes := 0
 var _completed_westbound_lane_changes := 0
@@ -66,6 +71,15 @@ func _ready() -> void:
 
 func get_vehicle_count() -> int:
 	return _vehicles.size()
+
+func get_overtake_diagnostics() -> Dictionary:
+	return {
+		"trigger_checks": _overtake_trigger_checks,
+		"started": _overtake_started,
+		"rejected_speed": _overtake_rejected_speed,
+		"rejected_zone": _overtake_rejected_zone,
+		"rejected_gap": _overtake_rejected_gap
+	}
 
 func get_completed_lane_change_count() -> int:
 	return _completed_lane_changes
@@ -388,14 +402,17 @@ func _find_lead_vehicle(vehicle_index: int, own_sample: Dictionary) -> Dictionar
 func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary) -> void:
 	if lead.is_empty() or float(lead["gap"]) > HIGHWAY_OVERTAKE_TRIGGER_GAP:
 		return
+	_overtake_trigger_checks += 1
 	var vehicle: Dictionary = _vehicles[vehicle_index]
 	if float(vehicle["lane_change_cooldown"]) > 0.0:
 		return
 	if float(vehicle["target_speed"]) < float(lead["speed"]) + HIGHWAY_OVERTAKE_SPEED_DELTA:
+		_overtake_rejected_speed += 1
 		return
 	var own_position: Vector3 = own_sample["position"]
 	# Do not initiate a lane change inside the interchange weaving zone.
 	if absf(own_position.z) < 135.0:
+		_overtake_rejected_zone += 1
 		return
 	var current_lane := int(vehicle["lane_index"])
 	var candidate_lanes: Array[int] = []
@@ -406,6 +423,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 	for candidate_lane in candidate_lanes:
 		var gaps := _get_lane_gaps(vehicle_index, candidate_lane)
 		if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
+			_overtake_rejected_gap += 1
 			continue
 		var node := vehicle.get("node") as Node3D
 		if not is_instance_valid(node):
@@ -416,6 +434,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		vehicle["lane_change_elapsed"] = 0.0
 		vehicle["changing_lane"] = true
 		vehicle["lane_change_cooldown"] = HIGHWAY_LANE_CHANGE_COOLDOWN
+		_overtake_started += 1
 		_vehicles[vehicle_index] = vehicle
 		return
 
