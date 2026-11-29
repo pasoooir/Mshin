@@ -151,16 +151,6 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 		return false
 	if not _ensure_topology_path(
 		candidate,
-		HIGHWAY_CONNECTOR_STUB_PATH_ID,
-		PackedVector3Array([
-			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
-			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
-		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
-	):
-		return false
-	if not _ensure_topology_path(
-		candidate,
 		STARTER_ACCESS_PATH_ID,
 		PackedVector3Array([
 			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
@@ -884,15 +874,6 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 	):
 		return null
 	if not candidate.add_path(GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
-		return null
-	if not candidate.add_path(
-		HIGHWAY_CONNECTOR_STUB_PATH_ID,
-		PackedVector3Array([
-			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
-			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
-		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
-	):
 		return null
 	if not candidate.add_path(
 		STARTER_ACCESS_PATH_ID,
