@@ -42,7 +42,7 @@ func _run() -> void:
 	assert(roads.get_junction_count() == highway_junctions + 3)
 	assert(roads.get_connected_paths("north-tee").has(ramp_id))
 	assert(roads.is_path_gateway_connected("north-tee"))
-	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
+	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, -1.0)))
 	var split_gateway_ids := PackedStringArray()
 	for path_id in roads.graph.get_path_ids():
 		if path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"):
