@@ -14,8 +14,8 @@ func _ready() -> void:
 
 	var highway_traffic := HighwayTrafficVisualScript.new()
 	add_child(highway_traffic)
-	if highway_traffic.get_vehicle_count() != 24:
-		push_error("[VisualPresentationSmoke] Six-lane motorway must spawn four moving vehicles per lane")
+	if highway_traffic.get_vehicle_count() != 28:
+		push_error("[VisualPresentationSmoke] Seven-lane motorway must spawn four moving vehicles per lane")
 		get_tree().quit(1)
 		return
 	var traffic_start := highway_traffic.get_vehicle_position(0)
