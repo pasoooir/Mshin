@@ -489,7 +489,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if is_instance_valid(building):
 			building.queue_free()
 	BuildManager.buildings.clear()
-	if not road_system is RoadSystemV3Script:
+	if road_system.get_script() != RoadSystemV3Script:
 		_set_restore_error("[CityRestore] Refusing to restore: the active scene is not using Road V3.")
 		return false
 	if not road_network_v3.is_empty():
