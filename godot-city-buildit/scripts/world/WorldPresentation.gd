@@ -27,7 +27,7 @@ const HIGHWAY_MEDIAN_WIDTH := 0.8
 const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0
 const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
 const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0
-const HIGHWAY_RAMP_CLEARANCE_HALF := 2.5
+const HIGHWAY_RAMP_CLEARANCE_HALF := 3.4
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
 const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
@@ -1009,7 +1009,7 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 	# The first and last sections deliberately overlap the carriageway and
 	# gateway slab by 18 cm. This removes hairline cracks caused by raster
 	# precision while the ramp top eases between the two road deck heights.
-	var widths: Array[float] = [5.6, 4.8, 4.0, 3.6, 4.0, 4.8, 5.6]
+	var widths: Array[float] = [6.4, 6.0, 5.8, 5.6, 5.8, 6.0, 6.4]
 	var exit_points: Array[Vector3] = [
 		Vector3(-43.58, 0.159, -11.5),
 		Vector3(-40.0, 0.162, -10.8),
