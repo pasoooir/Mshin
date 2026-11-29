@@ -302,7 +302,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Road V3 must use shared local asphalt material and shoulder ribbons")
 		get_tree().quit(1)
 		return
-	var ramp_end_widths: Array[float] = ramp_specs[0]["widths"]
+	var ramp_end_widths: PackedFloat32Array = ramp_specs[0]["widths"]
 	if ramp_end_widths[0] < 5.5 or ramp_end_widths[-1] < 3.8 or ramp_end_widths[-1] > 4.2 or ramp_specs[0]["points"][0].y < 0.158 or ramp_specs[0]["points"][-1].y < 0.178:
 		push_error("[VisualPresentationSmoke] Highway ramps must retain a motorway-width throat and meet the 4 m connector lane at deck height")
 		get_tree().quit(1)
