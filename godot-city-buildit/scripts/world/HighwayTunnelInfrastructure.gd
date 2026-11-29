@@ -15,6 +15,8 @@ var _highway_center_x := -55.7
 var _highway_length := 700.0
 var _road_envelope_width := 26.0
 var _geometry_built := false
+var _mountain_vertex_counts: Array[int] = []
+var _tunnel_roof_vertex_counts: Array[int] = []
 
 func configure(center_x: float, highway_length: float, road_envelope_width: float) -> void:
 	_highway_center_x = center_x
@@ -28,6 +30,15 @@ func get_tunnel_specs() -> Array[Dictionary]:
 		{"id": "north", "center": Vector3(_highway_center_x, ROAD_SURFACE_Y, -half_length + TUNNEL_LENGTH * 0.5), "length": TUNNEL_LENGTH, "half_width": half_width, "clear_height": TUNNEL_CLEAR_HEIGHT},
 		{"id": "south", "center": Vector3(_highway_center_x, ROAD_SURFACE_Y, half_length - TUNNEL_LENGTH * 0.5), "length": TUNNEL_LENGTH, "half_width": half_width, "clear_height": TUNNEL_CLEAR_HEIGHT}
 	]
+
+func get_geometry_report() -> Dictionary:
+	return {
+		"built": _geometry_built,
+		"mountain_count": _mountain_vertex_counts.size(),
+		"mountain_vertex_counts": _mountain_vertex_counts.duplicate(),
+		"tunnel_roof_count": _tunnel_roof_vertex_counts.size(),
+		"tunnel_roof_vertex_counts": _tunnel_roof_vertex_counts.duplicate()
+	}
 
 func get_mountain_ridge_centers() -> Array[Vector3]:
 	var centers: Array[Vector3] = []
@@ -120,6 +131,7 @@ func _create_mountain_arch_shell(inner_half_width: float, inner_clear_height: fl
 			_add_triangle(surface, outer0, outer1, inner0)
 			_add_triangle(surface, outer1, inner1, inner0)
 	surface.generate_normals()
+	_mountain_vertex_counts.append(LONGITUDINAL_SEGMENTS * (PORTAL_SEGMENTS * 12 + 12) + PORTAL_SEGMENTS * 12)
 	return surface.commit()
 
 func _build_tunnel_bores() -> void:
@@ -160,6 +172,7 @@ func _add_tunnel_arch(parent: Node3D, half_width: float, clear_height: float, ha
 			var p11 := Vector3(cos(a1) * half_width, sin(a1) * clear_height, z1)
 			_add_quad(surface, p00, p01, p10, p11)
 	surface.generate_normals()
+	_tunnel_roof_vertex_counts.append(PORTAL_SEGMENTS * LONGITUDINAL_SEGMENTS * 6)
 	var arch := MeshInstance3D.new()
 	arch.name = "ContinuousTunnelRoof"
 	arch.mesh = surface.commit()
