@@ -45,10 +45,49 @@ func _ready() -> void:
 		push_error("[RoadSystemV3] Failed to initialize the permanent highway topology.")
 
 func initialize_gateway() -> bool:
+	if _has_current_gateway_topology():
+		return true
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
 	if candidate == null:
 		return false
 	return _normalize_gateway_candidate(candidate)
+
+func _has_current_gateway_topology() -> bool:
+	var required_path_ids := [
+		HIGHWAY_EASTBOUND_PATH_ID,
+		HIGHWAY_WESTBOUND_PATH_ID,
+		HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		GATEWAY_PATH_ID,
+		STARTER_ACCESS_PATH_ID
+	]
+	for required_path_id in required_path_ids:
+		if graph.get_path(required_path_id).is_empty():
+			return false
+	for existing_path_id in graph.get_path_ids():
+		if existing_path_id.begins_with(HIGHWAY_RAMP_PREFIX) or existing_path_id.begins_with(RAMP_START_STUB_PREFIX) or existing_path_id.begins_with(RAMP_END_STUB_PREFIX):
+			return false
+	var gateway: Dictionary = graph.get_path(GATEWAY_PATH_ID)
+	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
+	var gateway_widths: PackedFloat32Array = gateway.get("widths", PackedFloat32Array())
+	if gateway_points.size() < 2 or gateway_widths.size() != gateway_points.size():
+		return false
+	if not is_equal_approx(gateway_points[0].x, GATEWAY_CONNECTOR_START_X) or not is_equal_approx(gateway_points[0].z, 0.0):
+		return false
+	for point in gateway_points:
+		if not is_equal_approx(point.z, 0.0):
+			return false
+	for width in gateway_widths:
+		if not is_equal_approx(width, 8.0):
+			return false
+	var connector_stub: Dictionary = graph.get_path(HIGHWAY_CONNECTOR_STUB_PATH_ID)
+	var stub_points: PackedVector3Array = connector_stub.get("points", PackedVector3Array())
+	if stub_points.size() != 2 or not is_equal_approx(stub_points[1].x, GATEWAY_CONNECTOR_START_X) or not is_equal_approx(stub_points[1].z, 0.0):
+		return false
+	var starter_access: Dictionary = graph.get_path(STARTER_ACCESS_PATH_ID)
+	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
+	if starter_points.size() < 2 or starter_points[0].distance_to(Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)) > 0.001:
+		return false
+	return true
 
 func restore_network(snapshot: Dictionary) -> bool:
 	# Saved networks from earlier builds can contain separate entry/exit ramps.
