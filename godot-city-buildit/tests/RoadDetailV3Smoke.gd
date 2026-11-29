@@ -48,6 +48,9 @@ func _run() -> void:
 		assert(absf(mesh.get_aabb().size.z - 2.0) < 0.01)
 	var straight_markings := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.18)
 	assert(straight_markings.size() == 2)
+	var single_outer_edge := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.16, null, [-1.0])
+	assert(single_outer_edge.size() == 1)
+	assert(absf(single_outer_edge[0].get_aabb().size.z - 0.12) < 0.01)
 	for mesh in straight_markings:
 		assert(absf(mesh.get_aabb().size.z - 0.12) < 0.01)
 
