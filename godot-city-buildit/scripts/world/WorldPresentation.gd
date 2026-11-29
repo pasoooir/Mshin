@@ -847,8 +847,8 @@ func _build_highway_access_markings() -> void:
 	const CONNECTOR_MARKING_Y := 0.185
 	for offset in [-0.09, 0.09]:
 		_add_road_marking(Vector3(connector_center_x, CONNECTOR_MARKING_Y, offset), Vector3(connector_length, 0.012, 0.075), Color("#F2C84B"))
-	for edge_z in [-3.72, 3.72]:
-		_add_road_marking(Vector3(connector_center_x, CONNECTOR_MARKING_Y, edge_z), Vector3(connector_length, 0.012, 0.10), Color("#E8ECE8"))
+	# V3 owns the connector's white edge lines; keep only the double-yellow
+	# centre separator here to avoid drawing a second set of edge markings.
 
 
 
