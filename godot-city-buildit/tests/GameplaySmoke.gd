@@ -1051,18 +1051,29 @@ func _test_live_production_queue_eta() -> void:
 	_check(int(queue_probe.slots[1].get("finish_unix", 0)) > now and int(queue_probe.slots[2].get("finish_unix", 0)) == 0, "A newer order in a lower free slot must not jump an older queued order.")
 
 
+	# Use a synthetic supplier/material pair so unrelated factories in the live
+	# GameplaySmoke scene cannot legitimately lower this fixture ETA to zero.
+	var factory_probe_type := "__gameplay_smoke_parallel_factory__"
+	var factory_probe_material := "__gameplay_smoke_parallel_raw__"
+	var had_factory_probe_type := ProductionManager.factory_materials.has(factory_probe_type)
+	var previous_factory_probe_materials: Array = ProductionManager.factory_materials.get(factory_probe_type, []).duplicate()
+	ProductionManager.factory_materials[factory_probe_type] = [factory_probe_material]
 	var factory_probe = ProductionComponentScript.new()
 	factory_probe.is_factory = true
-	factory_probe.factory_type = "snowberry_farm"
+	factory_probe.factory_type = factory_probe_type
 	factory_probe.slot_count = 2
 	var factory_slots: Array[Dictionary] = [
-		{"item_id":"snowberry", "finish_unix":now + 60, "ready":false},
-		{"item_id":"snowberry", "finish_unix":now + 25, "ready":false}
+		{"item_id":factory_probe_material, "finish_unix":now + 60, "ready":false},
+		{"item_id":factory_probe_material, "finish_unix":now + 25, "ready":false}
 	]
 	factory_probe.slots = factory_slots
 	add_child(factory_probe)
-	var factory_delay := ProductionManager.get_live_factory_queue_delay_seconds("snowberry")
+	var factory_delay := ProductionManager.get_live_factory_queue_delay_seconds(factory_probe_material)
 	_check(factory_delay >= 25.0 and factory_delay <= 26.0, "Raw-material ETA must use the earliest available parallel factory slot.")
+	if had_factory_probe_type:
+		ProductionManager.factory_materials[factory_probe_type] = previous_factory_probe_materials
+	else:
+		ProductionManager.factory_materials.erase(factory_probe_type)
 
 	# Flour Bag and Cream both come from Farmer's Market. Their production
 	# must serialize on that shared supplier, while Bread Roll then runs at the
