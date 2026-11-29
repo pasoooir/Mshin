@@ -156,12 +156,12 @@ func _build_initial_fleet() -> void:
 				# Seed a realistic spread of driver speeds. The faster first
 				# vehicle in each lane catches the slower second vehicle early,
 				# while the staggered neighboring lane leaves a safe merge gap.
-				var initial_speeds: Array[float] = [31.0, 19.0, 26.0, 22.0]
+				var initial_speeds: Array[float] = [31.0, 25.0, 26.0, 22.0]
 				var vehicle_index := _vehicles.size() - 1
 				var initial_vehicle: Dictionary = _vehicles[vehicle_index]
 				initial_vehicle["speed"] = initial_speeds[slot]
 				initial_vehicle["target_speed"] = initial_speeds[slot]
-				initial_vehicle["decision_timer"] = 14.0
+				initial_vehicle["decision_timer"] = 26.0
 				_vehicles[vehicle_index] = initial_vehicle
 
 func _process(delta: float) -> void:
