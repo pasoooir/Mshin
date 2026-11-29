@@ -5,7 +5,6 @@ signal save_failed(reason: String)
 signal load_completed(success: bool)
 
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
-const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 
 const SAVE_PATH: String = "user://pasoo_city_buildit_save.json"
 const SAVE_VERSION: int = 6
@@ -203,7 +202,7 @@ func capture_region_snapshot() -> Dictionary:
 	var road_system = scene.get_node("World/RoadSystem")
 	var road_data: Array = []
 	var road_network_v3: Dictionary = {}
-	if road_system is RoadSystemV3Script:
+	if road_system is RoadSystemV3:
 		road_network_v3 = road_system.to_dict()
 	else:
 		for cell in road_system.roads.keys():
