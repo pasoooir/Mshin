@@ -242,11 +242,11 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 				ring.append(current_cell)
 				var next_cell := Vector2i(2147483647, 2147483647)
 				var current_neighbors: Array = adjacency[current_cell]
-					for possible_next_variant in current_neighbors:
-						var possible_next: Vector2i = possible_next_variant
-						if possible_next != previous_cell:
-							next_cell = possible_next
-							break
+				for possible_next_variant in current_neighbors:
+					var possible_next: Vector2i = possible_next_variant
+					if possible_next != previous_cell:
+						next_cell = possible_next
+						break
 				if next_cell.x == 2147483647:
 					break
 				var next_edge := _legacy_edge_key(current_cell, next_cell)
