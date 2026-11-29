@@ -118,24 +118,20 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 
-	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadSystemV3.gd")
+	var road_runtime_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
+	var road_mesh_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
+	var road_detail_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
+	var road_junction_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
 	if presentation._is_build_overlay_active():
 		push_error("[VisualPresentationSmoke] The placement grid must be hidden during normal city viewing")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("func _append_top_quad(") or road_source.contains("_append_box(asphalt_tool,") or road_source.contains("_append_box(sidewalk_tool,"):
-		push_error("[VisualPresentationSmoke] Horizontal road surfaces must use top-face-only geometry to avoid hidden bottom/side triangles")
+	if not road_runtime_source.contains("func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:") or not road_runtime_source.contains("func _commit_candidate(") or not road_mesh_source.contains("func build_surface(") or not road_detail_source.contains("func build_shoulder_surfaces(") or not road_detail_source.contains("func build_edge_markings(") or not road_junction_source.contains("func build_junction_surface("):
+		push_error("[VisualPresentationSmoke] Road V3 must generate staged asphalt, shoulders, edge markings and junction meshes from graph paths")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("const ROAD_RENDER_CHUNK_SIZE: int = 8") or not road_source.contains("func _rebuild_road_render_chunk(") or not road_source.contains("append_from(tile_node.mesh, surface_index, local_transform)") or not road_source.contains("for x in range(chunk_key.x * ROAD_RENDER_CHUNK_SIZE") or not road_source.contains("for z in range(chunk_key.y * ROAD_RENDER_CHUNK_SIZE") or not road_source.contains("func get_road_render_chunk_count()") or road_source.contains("add_child(new_mesh)"):
-		push_error("[VisualPresentationSmoke] Road geometry must be batched into editable 8x8 spatial render chunks, not submitted as one scene node per tile")
-		get_tree().quit(1)
-		return
-	if not road_source.contains("instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF"):
-		push_error("[VisualPresentationSmoke] Repeated road tiles must not consume the shadow-caster pass")
-		get_tree().quit(1)
-		return
-	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not road_source.contains("signal road_mode_changed(active: bool)"):
+	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not road_runtime_source.contains("signal road_mode_changed(active: bool)"):
 		push_error("[VisualPresentationSmoke] Build grid visibility must follow building placement and road editing modes")
 		get_tree().quit(1)
 		return
@@ -267,20 +263,20 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] WorldPresentation must not duplicate Road V3 highway asphalt or shoulder geometry")
 		get_tree().quit(1)
 		return
-	var road_runtime_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
 	if not road_runtime_source.contains("RoadSurfaceMaterialScript.create_asphalt_material()") or not road_runtime_source.contains("DetailGenerator.build_shoulder_surfaces"):
 		push_error("[VisualPresentationSmoke] Road V3 must use the shared local asphalt maps and generate shoulder ribbons")
 		get_tree().quit(1)
 		return
 	road_system.free()
-	for required_city_surface_route in [
-		'for _surface_index in range(6):',
-		'"MshinRoadAsphalt": return 0',
-		'"MshinRoadSidewalkJoint": return 5',
-		'_get_sidewalk_joint_material()'
+	for required_city_road_route in [
+		"func place_road_path(path_cells: Array[Vector2i]) -> bool:",
+		"func upgrade_road(cell: Vector2i) -> bool:",
+		"func remove_road(cell: Vector2i) -> bool:",
+		"func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:",
+		"func get_road_cell_equivalent_count() -> int:"
 	]:
-		if not road_source.contains(required_city_surface_route):
-			push_error("[VisualPresentationSmoke] City road chunk surface routing is incomplete: " + required_city_surface_route)
+		if not road_source.contains(required_city_road_route):
+			push_error("[VisualPresentationSmoke] City-road placement, upgrade, demolition or access contract is missing: " + required_city_road_route)
 			get_tree().quit(1)
 			return
 	# Curved highway ramps use the same Road V3 centreline and mesh generator as city roads.
@@ -344,7 +340,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Compatibility-safe colour-accurate vertex-colour meadow is incomplete: " + required_terrain_layer)
 			get_tree().quit(1)
 			return
-	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest"):
+	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or road_runtime_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest") or road_runtime_source.contains("HTTPRequest"):
 		push_error("[VisualPresentationSmoke] Terrain and road textures must be fully local; runtime CDN/HTTP requests are forbidden")
 		get_tree().quit(1)
 		return
