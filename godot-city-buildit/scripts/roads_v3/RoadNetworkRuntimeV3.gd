@@ -8,6 +8,7 @@ const AsphaltGenerator = preload("res://scripts/roads_v3/geometry/RoadMeshGenera
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
 const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControllerV3.gd")
+const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 
 const SHOULDER_WIDTH := 0.34
 const EDGE_LINE_WIDTH := 0.025
@@ -43,6 +44,9 @@ func set_render_scene_nodes_enabled(enabled: bool) -> void:
 
 func get_generated_path_mesh_count() -> int:
 	return _generated_path_mesh_count
+
+func get_path_shoulder_width(_path_id: String) -> float:
+	return SHOULDER_WIDTH
 
 func get_generated_junction_mesh_count() -> int:
 	return _generated_junction_mesh_count
@@ -288,7 +292,7 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		var asphalt_mesh := AsphaltGenerator.build_surface(points, widths, _asphalt_material)
 		if asphalt_mesh == null:
 			return null
-		var shoulders := DetailGenerator.build_shoulder_surfaces(points, widths, SHOULDER_WIDTH, _shoulder_material)
+		var shoulders := DetailGenerator.build_shoulder_surfaces(points, widths, get_path_shoulder_width(path_id), _shoulder_material)
 		if shoulders.size() != 2 or shoulders[0] == null or shoulders[1] == null:
 			return null
 		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
@@ -354,14 +358,14 @@ func _free_staged_nodes(staged: Dictionary) -> void:
 				node.free()
 
 func _create_materials() -> void:
-	_asphalt_material = StandardMaterial3D.new()
-	_asphalt_material.albedo_color = Color("#454B4A")
-	_asphalt_material.roughness = 0.96
-	_asphalt_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_shoulder_material = StandardMaterial3D.new()
-	_shoulder_material.albedo_color = Color("#555C59")
-	_shoulder_material.roughness = 0.98
-	_shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Use the same locally generated seamless aggregate and normal maps for
+	# every road class; no CDN or runtime network dependency is involved.
+	_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
+	_asphalt_material.albedo_color = Color("#555C59")
+	_asphalt_material.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 8.0, 1.0)
+	_shoulder_material = RoadSurfaceMaterialScript.create_asphalt_material()
+	_shoulder_material.albedo_color = Color("#737A76")
+	_shoulder_material.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 8.0, 1.0)
 	_marking_material = StandardMaterial3D.new()
 	_marking_material.albedo_color = Color("#E6E7DF")
 	_marking_material.roughness = 0.82
