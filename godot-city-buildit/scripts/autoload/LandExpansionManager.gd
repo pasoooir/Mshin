@@ -25,6 +25,8 @@ const MIN_CELL_Y := -160
 const MAX_CELL_Y_EXCLUSIVE := 160
 const HIGHWAY_RESERVED_TILE_MIN_X := -5
 const HIGHWAY_RESERVED_TILE_MAX_X := -4
+const HIGHWAY_ASPHALT_MIN_CELL_X := -34
+const HIGHWAY_ASPHALT_MAX_CELL_X := -24
 const EXPANSION_ITEM_IDS := ["dozer_wheel", "dozer_blade", "dozer_exhaust"]
 
 var owned_tiles: Dictionary = {}
@@ -126,17 +128,21 @@ func is_cell_unlocked(cell: Vector2i) -> bool:
 		return false
 	return is_cell_inside_coastal_build_boundary(cell)
 
+func is_cell_in_highway_asphalt_reserve(cell: Vector2i) -> bool:
+	# This is the complete protected asphalt corridor, not only the seeded
+	# Gateway rows. Keep it queryable before land ownership checks so callers
+	# can return the correct permanent-infrastructure rejection reason.
+	return cell.x >= HIGHWAY_ASPHALT_MIN_CELL_X and cell.x <= HIGHWAY_ASPHALT_MAX_CELL_X
+
 func is_cell_buildable(cell: Vector2i) -> bool:
-	if not is_cell_unlocked(cell):
+	if not is_cell_unlocked(cell) or is_cell_in_highway_asphalt_reserve(cell):
 		return false
-	# Reserve the western highway asphalt cells, including the Gateway-adjacent rows.
-	# Existing saved Gateway roads use restore_road(); new buildings/roads cannot overlap asphalt.
-	return not (cell.x >= -34 and cell.x <= -24)
+	return true
 
 func is_cell_road_buildable(cell: Vector2i) -> bool:
-	if not is_cell_unlocked(cell):
+	if not is_cell_unlocked(cell) or is_cell_in_highway_asphalt_reserve(cell):
 		return false
-	return not (cell.x >= -34 and cell.x <= -24)
+	return true
 
 func are_cells_unlocked(cells: Array[Vector2i]) -> bool:
 	if cells.is_empty():
