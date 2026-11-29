@@ -183,6 +183,17 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Guardrail geometry must be derived from the live Road V3 ramp graph")
 		get_tree().quit(1)
 		return
+	var world_ready_start := world_source.find("func _ready() -> void:")
+	var highway_build_start := world_source.find("func _build_coastal_highway()")
+	var road_init_position := world_source.find("_road_system_cache.initialize_gateway()", world_ready_start)
+	if world_ready_start < 0 or highway_build_start < 0 or road_init_position < world_ready_start or road_init_position > highway_build_start:
+		push_error("[VisualPresentationSmoke] Road V3 must initialize before highway guardrails and ramps are instantiated")
+		get_tree().quit(1)
+		return
+	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 4:
+		push_error("[VisualPresentationSmoke] Rendered guardrail segments must contain exactly two ramp openings on the city-facing side")
+		get_tree().quit(1)
+		return
 	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
 	for gap_index in range(2):
 		var ramp_id := RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID if gap_index == 0 else RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID
