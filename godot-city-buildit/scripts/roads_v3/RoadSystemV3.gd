@@ -8,6 +8,7 @@ const GATEWAY_PATH_ID := "__highway_gateway_connector__"
 const HIGHWAY_EASTBOUND_PATH_ID := "__highway_eastbound__"
 const HIGHWAY_WESTBOUND_PATH_ID := "__highway_westbound__"
 const HIGHWAY_CONNECTOR_STUB_PATH_ID := "__highway_connector_stub__"
+const STARTER_ACCESS_PATH_ID := "__starter_city_access__"
 const HIGHWAY_RAMP_PREFIX := "__highway_ramp__"
 const RAMP_START_STUB_PREFIX := "__ramp_stub_start__"
 const RAMP_END_STUB_PREFIX := "__ramp_stub_end__"
@@ -94,7 +95,7 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([1.16, 8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
-	return path_id.begins_with(HIGHWAY_RAMP_PREFIX) or not _is_protected_path_id(path_id)
+	return path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(STARTER_ACCESS_PATH_ID) or not _is_protected_path_id(path_id)
 
 func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
 	for path_id in source_graph.get_node_paths(node_id):
@@ -632,6 +633,8 @@ func _is_protected_path_id(path_id: String) -> bool:
 		or path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID + "#split-")
 		or path_id == HIGHWAY_WESTBOUND_PATH_ID
 		or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID + "#split-")
+		or path_id == STARTER_ACCESS_PATH_ID
+		or path_id.begins_with(STARTER_ACCESS_PATH_ID + "#split-")
 		or path_id == HIGHWAY_CONNECTOR_STUB_PATH_ID
 		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID + "#split-")
 		or path_id.begins_with(RAMP_START_STUB_PREFIX)
