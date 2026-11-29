@@ -5,6 +5,7 @@ var _expansion_preview_active := false
 
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
+const RoadMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
@@ -698,33 +699,15 @@ func _is_build_overlay_active() -> bool:
 	return bool(_road_system_cache.get("is_road_mode")) or bool(_road_system_cache.get("is_road_upgrade_mode"))
 
 
-func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:
-	# A single, upward-facing top surface avoids the exposed box sidewalls and
-	# bottom faces that alias against the terrain at mobile overview distances.
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var left_x := center_x - width * 0.5
-	var right_x := center_x + width * 0.5
-	for z_index in range(length_segments):
-		var z0 := -length * 0.5 + length * float(z_index) / float(length_segments)
-		var z1 := -length * 0.5 + length * float(z_index + 1) / float(length_segments)
-		for x_index in range(width_segments):
-			var x0 := lerpf(left_x, right_x, float(x_index) / float(width_segments))
-			var x1 := lerpf(left_x, right_x, float(x_index + 1) / float(width_segments))
-			var a := Vector3(x0, surface_y, z0)
-			var b := Vector3(x0, surface_y, z1)
-			var c := Vector3(x1, surface_y, z0)
-			var d := Vector3(x1, surface_y, z1)
-			for vertex in [a, b, c, c, b, d]:
-				surface.set_normal(Vector3.UP)
-				surface.set_uv(Vector2(
-					(vertex.x - left_x) / width,
-					(vertex.z + length * 0.5) / length
-				))
-				surface.add_vertex(vertex)
-	return surface.commit()
-
-
+func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, _width_segments: int = 2, _length_segments: int = 32) -> ArrayMesh:
+	# Permanent motorway surfaces use the same Road V3 centreline/width mesh
+	# generator as every city road and ramp. No legacy strip triangulator remains.
+	var points := PackedVector3Array([
+		Vector3(center_x, surface_y, -length * 0.5),
+		Vector3(center_x, surface_y, length * 0.5)
+	])
+	var widths := PackedFloat32Array([width, width])
+	return RoadMeshGeneratorV3Script.build_surface(points, widths)
 func _build_coastal_highway() -> void:
 	# The highway is a permanent landmark, not a buildable city road. Its
 	# carriageways, shoulders, median and connector are deliberately separate.
