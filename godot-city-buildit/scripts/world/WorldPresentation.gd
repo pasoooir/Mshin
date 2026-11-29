@@ -1003,15 +1003,18 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 	# The first and last sections deliberately overlap the carriageway and
 	# gateway slab by 18 cm. This removes hairline cracks caused by raster
 	# precision while the ramp top eases between the two road deck heights.
-	var widths: Array[float] = [6.4, 6.0, 5.8, 5.6, 5.8, 6.0, 6.4]
+	# Each ramp retains a full-width motorway throat, then narrows to one
+	# 4 m city-bound lane. The two terminal lanes meet edge-to-edge inside the
+	# 8 m connector instead of overlapping as two 6.4 m slabs.
+	var widths: Array[float] = [6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0]
 	var exit_points: Array[Vector3] = [
 		Vector3(-43.58, 0.159, -11.5),
 		Vector3(-40.0, 0.162, -10.8),
 		Vector3(-36.0, 0.166, -9.0),
 		Vector3(-31.5, 0.170, -7.0),
 		Vector3(-27.5, 0.174, -5.3),
-		Vector3(-22.0, 0.177, -4.0),
-		Vector3(-16.32, 0.179, -3.15)
+		Vector3(-22.0, 0.177, -3.6),
+		Vector3(-16.32, 0.179, -2.0)
 	]
 	var entry_points: Array[Vector3] = [
 		Vector3(-43.58, 0.159, 11.5),
@@ -1019,8 +1022,8 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 		Vector3(-36.0, 0.166, 9.0),
 		Vector3(-31.5, 0.170, 7.0),
 		Vector3(-27.5, 0.174, 5.3),
-		Vector3(-22.0, 0.177, 4.0),
-		Vector3(-16.32, 0.179, 3.15)
+		Vector3(-22.0, 0.177, 3.6),
+		Vector3(-16.32, 0.179, 2.0)
 	]
 	return [
 		{"name": "HighwayRamp_Exit", "points": exit_points, "widths": widths},
