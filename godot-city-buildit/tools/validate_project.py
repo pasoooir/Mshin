@@ -1822,7 +1822,7 @@ if 'TrafficManager="' in project or 'TrafficManager=' in project:
     errors.append("The legacy TrafficManager must not be registered as a project autoload")
 highway_traffic_source = (ROOT / "scripts/world/HighwayTrafficVisual.gd").read_text(encoding="utf-8")
 for contract in [
-    "const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
+    "const HIGHWAY_LANE_OFFSETS: Array[float] = [-3.5, 0.0, 3.5]",
     "const HIGHWAY_LANE_SPEED := 26.0",
     "func get_vehicle_count() -> int:",
     "func _process(delta: float) -> void:",
