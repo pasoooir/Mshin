@@ -73,13 +73,16 @@ func update_stroke_preview() -> bool:
 		_stroke_preview_node = MeshInstance3D.new()
 		_stroke_preview_node.name = "RoadV3_StrokePreview"
 		_stroke_preview_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stroke_preview_node.mesh = preview_mesh
 		add_child(_stroke_preview_node)
-	_stroke_preview_node.mesh = preview_mesh
+	else:
+		_stroke_preview_node.mesh = preview_mesh
 	return true
 
 func clear_stroke_preview() -> void:
 	if is_instance_valid(_stroke_preview_node):
-		_stroke_preview_node.free()
+		_stroke_preview_node.hide()
+		_stroke_preview_node.queue_free()
 	_stroke_preview_node = null
 
 func get_stroke_preview_points() -> PackedVector3Array:
