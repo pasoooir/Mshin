@@ -346,7 +346,7 @@ func is_path_gateway_connected(path_id: String) -> bool:
 func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0.0) -> bool:
 	if not is_finite(extra_clearance) or extra_clearance < 0.0:
 		return false
-	var sample := get_nearest_road_sample(world_position)
+	var sample := get_nearest_road_sample(world_position, GATEWAY_PATH_ID)
 	if sample.is_empty():
 		return false
 	if float(sample["distance"]) > float(sample["width"]) * 0.5 + extra_clearance:
