@@ -162,6 +162,27 @@ func _test_road_geometry_v2_foundation() -> void:
 	_check(not network_manager.remove_path("long_diagonal"), "Road network manager must reject removal of an unknown path.")
 	network_manager.free()
 
+	var city_graph_manager = RoadNetworkManagerScript.new()
+	var city_graph = RoadNetworkDataScript.new()
+	var city_edge_a = RoadPathDataScript.new()
+	city_edge_a.stable_id = "city_edge_a_b"
+	city_edge_a.centerline = PackedVector3Array([Vector3.ZERO, Vector3(2.0, 0.0, 0.0)])
+	city_edge_a.widths = PackedFloat32Array([1.2, 1.2])
+	var city_edge_a_cells: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT]
+	city_edge_a.source_legacy_cells = city_edge_a_cells
+	city_graph.paths.append(city_edge_a)
+	var city_edge_b = RoadPathDataScript.new()
+	city_edge_b.stable_id = "city_edge_b_c"
+	city_edge_b.centerline = PackedVector3Array([Vector3(2.0, 0.0, 0.0), Vector3(4.0, 0.0, 0.0)])
+	city_edge_b.widths = PackedFloat32Array([1.2, 1.2])
+	var city_edge_b_cells: Array[Vector2i] = [Vector2i.RIGHT, Vector2i(2, 0)]
+	city_edge_b.source_legacy_cells = city_edge_b_cells
+	city_graph.paths.append(city_edge_b)
+	_check(city_graph_manager.replace_network(city_graph), "Road V2 must accept the city-grid compatibility graph.")
+	_check(city_graph_manager.get_legacy_cell_connections(Vector2i.RIGHT) == [Vector2i.ZERO, Vector2i(2, 0)], "Road V2 must index both neighbours of a legacy city cell deterministically.")
+	_check(city_graph_manager.get_connected_legacy_cells(Vector2i.ZERO).size() == 3, "Road V2 gateway traversal must reach every cell in a connected city-road chain.")
+	city_graph_manager.free()
+
 	var invalid_network = RoadNetworkDataScript.new()
 	var network_path = RoadPathDataScript.new()
 	network_path.stable_id = "network_path"
