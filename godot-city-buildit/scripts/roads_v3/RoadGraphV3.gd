@@ -70,7 +70,9 @@ func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: Pac
 	)
 	for crossing in crossings:
 		var split_position: Vector3 = crossing["existing_position"]
-		var split_node := _resolve_or_split_endpoint(split_position)
+		var split_node := int(crossing.get("existing_node_id", -1))
+		if split_node < 0:
+			split_node = _resolve_or_split_endpoint(split_position)
 		if split_node < 0:
 			return false
 		crossing["node_id"] = split_node
@@ -150,6 +152,35 @@ func _collect_path_crossings(new_points: PackedVector3Array) -> Array[Dictionary
 	for index in range(new_points.size() - 1):
 		new_distance_before.append(distance)
 		distance += new_points[index].distance_to(new_points[index + 1])
+	# A new route can pass through an existing graph node (for example,
+	# turning a two-way bend into a four-way crossing). Segment intersections
+	# alone miss these because the old road segments end exactly at the node.
+	for node_id in _nodes.keys():
+		var node_position: Vector3 = _nodes[node_id]["position"]
+		for new_index in range(new_points.size() - 1):
+			var new_start: Vector3 = new_points[new_index]
+			var new_end: Vector3 = new_points[new_index + 1]
+			var segment := Vector2(new_end.x - new_start.x, new_end.z - new_start.z)
+			var segment_length_squared := segment.length_squared()
+			if segment_length_squared <= 0.00000001:
+				continue
+			var offset := Vector2(node_position.x - new_start.x, node_position.z - new_start.z)
+			var weight := clampf(offset.dot(segment) / segment_length_squared, 0.0, 1.0)
+			if weight <= SEGMENT_ENDPOINT_EXCLUSION or weight >= 1.0 - SEGMENT_ENDPOINT_EXCLUSION:
+				continue
+			var projection := new_start.lerp(new_end, weight)
+			var horizontal_distance := Vector2(node_position.x - projection.x, node_position.z - projection.z).length()
+			if horizontal_distance > ENDPOINT_SNAP_DISTANCE or absf(node_position.y - projection.y) > SEGMENT_SNAP_DISTANCE:
+				continue
+			crossings.append({
+				"new_segment_index": new_index,
+				"new_weight": weight,
+				"new_distance": float(new_distance_before[new_index]) + new_start.distance_to(new_end) * weight,
+				"existing_path_id": "",
+				"existing_distance": 0.0,
+				"existing_position": node_position,
+				"existing_node_id": int(node_id)
+			})
 	for existing_path_id in _paths.keys():
 		var existing: Dictionary = _paths[existing_path_id]
 		var existing_points: PackedVector3Array = existing["points"]
