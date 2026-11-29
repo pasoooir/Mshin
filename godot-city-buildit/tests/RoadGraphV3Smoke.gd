@@ -125,6 +125,26 @@ func _run() -> void:
 	assert(absf(float(knot_crossing_graph.get_path(knot_continuation_id)["widths"][0]) - 6.0) < 0.001)
 	assert(knot_crossing_graph.validate().is_empty())
 
+	# Two crossings against the same existing path are split from farthest
+	# to nearest without losing the earlier segment or its width profile.
+	var multi_cross_graph = RoadGraphScript.new()
+	assert(multi_cross_graph.add_path("multi-mainline", PackedVector3Array([
+		Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)
+	]), PackedFloat32Array([4.0, 8.0])))
+	assert(multi_cross_graph.add_path("multi-detour", PackedVector3Array([
+		Vector3(-5.0, 0.0, -10.0), Vector3(-5.0, 0.0, 10.0),
+		Vector3(5.0, 0.0, 10.0), Vector3(5.0, 0.0, -10.0)
+	]), PackedFloat32Array([6.0, 6.0, 6.0, 6.0])))
+	assert(multi_cross_graph.get_path_count() == 6)
+	assert(multi_cross_graph.get_junction_count() == 2)
+	assert(multi_cross_graph.are_paths_connected("multi-mainline", "multi-detour"))
+	var four_way_nodes := 0
+	for multi_node_id in multi_cross_graph.get_node_ids():
+		if multi_cross_graph.get_node_paths(multi_node_id).size() == 4:
+			four_way_nodes += 1
+	assert(four_way_nodes == 2)
+	assert(multi_cross_graph.validate().is_empty())
+
 	# A vertically separated crossing is not a junction (e.g. bridge overpass).
 	var overpass_graph = RoadGraphScript.new()
 	assert(overpass_graph.add_path("ground-road", PackedVector3Array([
