@@ -548,7 +548,7 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 	var camera_zoom_before_blocked_drag := float(camera.get("current_zoom"))
 	var building_count_before_blocked_drag := BuildManager.buildings.size()
 	var road_system_before_blocked_drag = get_node_or_null("World/RoadSystem")
-	var road_count_before_blocked_drag := int(road_system_before_blocked_drag.get_road_count()) if is_instance_valid(road_system_before_blocked_drag) else -1
+	var road_count_before_blocked_drag := int(road_system_before_blocked_drag.get_path_count()) if is_instance_valid(road_system_before_blocked_drag) else -1
 	var world_first_drag := InputEventScreenDrag.new()
 	world_first_drag.index = 43
 	world_first_drag.position = world_position + Vector2(38.0, 18.0)
@@ -557,7 +557,7 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 	_check(camera.get("touch_points").is_empty(), "HUD capture after a world-first touch must clear the camera's existing pointer.")
 	_check(city_input.get("pointer_start").is_empty() and city_input.get("road_stroke_active").is_empty(), "HUD capture after a world-first touch must clear CityInput pointer and road-stroke state.")
 	_check(camera.global_position.distance_to(camera_position_before_blocked_drag) <= 0.001 and camera.rotation_degrees.distance_to(camera_rotation_before_blocked_drag) <= 0.001 and is_equal_approx(float(camera.get("current_zoom")), camera_zoom_before_blocked_drag), "A world finger moving after HUD capture must not pan, rotate or zoom the camera.")
-	_check(BuildManager.buildings.size() == building_count_before_blocked_drag and (not is_instance_valid(road_system_before_blocked_drag) or int(road_system_before_blocked_drag.get_road_count()) == road_count_before_blocked_drag), "A world finger moving after HUD capture must not commit a building or road action.")
+	_check(BuildManager.buildings.size() == building_count_before_blocked_drag and (not is_instance_valid(road_system_before_blocked_drag) or int(road_system_before_blocked_drag.get_path_count()) == road_count_before_blocked_drag), "A world finger moving after HUD capture must not commit a building or road action.")
 	var world_first_release := InputEventScreenTouch.new()
 	world_first_release.index = 43
 	world_first_release.pressed = false
@@ -5393,7 +5393,7 @@ func _run_gameplay_test() -> void:
 	GameManager.xp_changed.disconnect(xp_restore_listener)
 	var restored_home = _find_building("residential_1")
 	_check(road_system.get_path_count() == saved_road_path_count, "Road network was not restored from save.")
-	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "Save/load must restore the permanent highway gateway before other road tiles.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "Save/load must restore the permanent highway gateway before other road tiles.")
 	_check(road_system.get_road_level(Vector2i(0, 1)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
 	_check(BuildManager.buildings.size() == 5, "All five buildings were not restored from save.")
 	_check(restored_home != null and restored_home.upgrade_stage == 2, "House upgrade stage was not restored.")
