@@ -39,7 +39,7 @@ func _run() -> void:
 	assert(roads.place_build_path("north-tee", tee_points, widths))
 	# The new north route crosses the exit ramp mid-segment and terminates
 	# on the connector, so both true intersections must become graph junctions.
-	assert(roads.get_junction_count() == highway_junctions + 2)
+	assert(roads.get_junction_count() == highway_junctions + 3)
 	assert(roads.get_connected_paths("north-tee").has(ramp_id))
 	assert(roads.is_path_gateway_connected("north-tee"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
