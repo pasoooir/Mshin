@@ -51,9 +51,15 @@ func is_valid() -> bool:
 	for path in paths:
 		if not junction_by_id.has(path.start_node) or not junction_by_id.has(path.end_node):
 			return false
-		if not junction_by_id[path.start_node].connected_path_ids.has(path.id):
+		var start_junction: RoadJunctionDataV3 = junction_by_id[path.start_node]
+		var end_junction: RoadJunctionDataV3 = junction_by_id[path.end_node]
+		if not start_junction.connected_path_ids.has(path.id):
 			return false
-		if not junction_by_id[path.end_node].connected_path_ids.has(path.id):
+		if not end_junction.connected_path_ids.has(path.id):
+			return false
+		if start_junction.position.distance_to(path.points[0]) > 0.02:
+			return false
+		if end_junction.position.distance_to(path.points[path.points.size() - 1]) > 0.02:
 			return false
 	for junction in junctions:
 		for path_id in junction.connected_path_ids:
