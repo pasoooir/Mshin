@@ -87,7 +87,36 @@ func _run() -> void:
 	for path_id in roads.graph.get_path_ids():
 		assert(path_id.begins_with("__highway_") or path_id.begins_with("__ramp_stub_"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
+	var migration_system := RoadSystem.new()
+	migration_system.set_render_scene_nodes_enabled(false)
+	var legacy_cells: Array = [
+		[-23, -1, 1],
+		[-22, -1, 2],
+		[-21, -1, 3],
+		[-21, 0, 1],
+		[-21, 1, 2]
+	]
+	var migration := migration_system.migrate_legacy_roads(legacy_cells)
+	assert(bool(migration.get("valid", false)))
+	assert(int(migration.get("cells_migrated", 0)) == 5)
+	assert(int(migration.get("paths_created", 0)) == 2)
+	for migrated_path_id in migration_system.graph.get_path_ids():
+		if migrated_path_id.begins_with("legacy_road_"):
+			assert(migration_system.is_path_gateway_connected(migrated_path_id))
+	assert(migration_system.graph.validate().is_empty())
+
+	var invalid_migration_system := RoadSystem.new()
+	invalid_migration_system.set_render_scene_nodes_enabled(false)
+	var invalid_migration := invalid_migration_system.migrate_legacy_roads([
+		[-23, -1, 1],
+		[20, 20, 1]
+	])
+	assert(not bool(invalid_migration.get("valid", false)))
+	assert(invalid_migration_system.get_path_count() == 4)
+
 	roads.free()
 	restored.free()
-	print("[RoadSystemV3Smoke] PASS: highway topology, entry/exit ramp graph/render, gateway-connected placement, T-junctions, access, persistence and protected clearing")
+	migration_system.free()
+	invalid_migration_system.free()
+	print("[RoadSystemV3Smoke] PASS: highway topology, entry/exit ramp graph/render, gateway-connected placement, T-junctions, access, persistence, protected clearing and legacy save migration")
 	quit(0)
