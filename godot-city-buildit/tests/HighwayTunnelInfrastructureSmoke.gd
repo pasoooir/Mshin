@@ -59,7 +59,7 @@ func _initialize() -> void:
 	if not _require(world_source.find("_build_highway_tunnel_infrastructure()") < world_source.find("_build_highway_traffic()"), "tunnel integration must precede traffic construction"):
 		return
 
-	infrastructure.queue_free()
+	infrastructure.free()
 	print("[HighwayTunnelInfrastructureSmoke] PASS: generated mountain shells, continuous passable tunnel bores and aligned motorway portals")
 	quit(0)
 
