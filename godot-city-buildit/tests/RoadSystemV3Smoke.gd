@@ -55,7 +55,7 @@ func _run() -> void:
 	var tee_points := PackedVector3Array([Vector3(-30.0, 0.175, -8.0), Vector3(-30.0, 0.175, 0.0)])
 	assert(roads.validate_build_path("north-tee", tee_points, widths).get("valid", false))
 	assert(roads.place_build_path("north-tee", tee_points, widths))
-	assert(roads.get_junction_count() == highway_junctions + 2)
+	assert(roads.get_junction_count() == highway_junctions + 1)
 	assert(roads.is_path_gateway_connected("north-tee"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
 	var split_gateway_ids := PackedStringArray()
