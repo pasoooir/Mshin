@@ -82,8 +82,6 @@ func recalculate_city() -> void:
 		population_total += int(building.current_population)
 
 	GameManager.set_population(population_total)
-	TrafficManager.recalculate_from_roads()
-	# Re-score after the updated population has changed city-wide traffic demand.
 	happiness_total = 0.0
 	for home in homes:
 		var updated_score := calculate_home_happiness(home)
@@ -266,8 +264,6 @@ func calculate_home_happiness(home: Node3D) -> float:
 			score += 6.0
 		else:
 			score -= 6.0
-	if has_node("/root/TrafficManager"):
-		score += TrafficManager.get_happiness_penalty()
 	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0):
 		score += 8.0
 	return clampf(score, 0.0, 100.0)

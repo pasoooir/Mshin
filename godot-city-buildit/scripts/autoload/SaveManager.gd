@@ -4,10 +4,10 @@ signal save_completed(path: String)
 signal save_failed(reason: String)
 signal load_completed(success: bool)
 
-const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
+const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 
 const SAVE_PATH: String = "user://pasoo_city_buildit_save.json"
-const SAVE_VERSION: int = 5
+const SAVE_VERSION: int = 6
 const AUTOSAVE_INTERVAL: float = 30.0
 
 var autosave_elapsed: float = 0.0
@@ -200,17 +200,14 @@ func capture_region_snapshot() -> Dictionary:
 	if scene == null or scene.get_node_or_null("World/RoadSystem") == null:
 		return {}
 	var road_system = scene.get_node("World/RoadSystem")
+	if not road_system.get_script() == RoadSystemV3Script:
+		push_error("[SaveManager] Refusing to save: the active scene is not using Road V3.")
+		return {}
 	var road_data: Array = []
-	for cell in road_system.roads.keys():
-		road_data.append([int(cell.x), int(cell.y), road_system.get_road_level(cell)])
-	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
-	var gateway_saved := false
-	for saved_road in road_data:
-		if Vector2i(int(saved_road[0]), int(saved_road[1])) == gateway_position:
-			gateway_saved = true
-			break
-	if not gateway_saved:
-		road_data.append([gateway_position.x, gateway_position.y, 1])
+	var road_network_v3: Dictionary = road_system.to_dict()
+	if road_network_v3.is_empty():
+		push_error("[SaveManager] Refusing to save: Road V3 returned an empty network snapshot.")
+		return {}
 	var building_data: Array = []
 	for building in BuildManager.buildings.values():
 		if not is_instance_valid(building):
@@ -251,6 +248,7 @@ func capture_region_snapshot() -> Dictionary:
 	return {
 		"storage": StorageManager.to_save_dict(),
 		"roads": road_data,
+		"road_network_v3": road_network_v3,
 		"buildings": building_data,
 		"epic_projects": EpicProjectManager.to_save_dict(),
 		"land_expansion": LandExpansionManager.to_save_dict(),
@@ -298,6 +296,7 @@ func save_game(sync_profile: bool = true) -> bool:
 		"achievements": AchievementManager.to_save_dict(),
 		"regions": RegionManager.to_save_dict(),
 		"roads": road_data,
+		"road_network_v3": region_snapshot.get("road_network_v3", {}),
 		"buildings": building_data,
 		"tutorial": _capture_tutorial_state(),
 		"preferences": {
@@ -382,6 +381,7 @@ func load_game() -> bool:
 	# Version 5 stores inventory per region. Older saves migrate their single
 	# global inventory into the currently active region without losing items.
 	var region_roads: Array = region_snapshot.get("roads", parsed.get("roads", []))
+	var region_road_network_v3: Dictionary = region_snapshot.get("road_network_v3", parsed.get("road_network_v3", {}))
 	var region_buildings: Array = region_snapshot.get("buildings", parsed.get("buildings", []))
 	var region_epic_projects: Dictionary = region_snapshot.get("epic_projects", parsed.get("epic_projects", {}))
 	EconomyManager.simoleons = 100000000
@@ -396,7 +396,7 @@ func load_game() -> bool:
 	_apply_saved_region_storage(region_snapshot, storage_data)
 	TradeManager.from_save_dict(parsed.get("trade", {}))
 
-	if not _restore_region_world(region_roads, region_buildings, region_epic_projects, false, region_snapshot.get("land_expansion", {})):
+	if not _restore_region_world(region_roads, region_buildings, region_epic_projects, false, region_snapshot.get("land_expansion", {}), region_road_network_v3):
 		is_loading = false
 		load_completed.emit(false)
 		return false
@@ -468,7 +468,7 @@ func _set_restore_error(message: String) -> void:
 	push_error(message)
 
 
-func _restore_region_world(road_data: Array, building_data: Array, epic_data: Dictionary, _allow_empty_region: bool, land_expansion_data: Dictionary = {}) -> bool:
+func _restore_region_world(road_data: Array, building_data: Array, epic_data: Dictionary, _allow_empty_region: bool, land_expansion_data: Dictionary = {}, road_network_v3: Dictionary = {}) -> bool:
 	last_restore_error = ""
 	var scene = get_tree().current_scene
 	if scene == null:
@@ -489,61 +489,19 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if is_instance_valid(building):
 			building.queue_free()
 	BuildManager.buildings.clear()
-	road_system.clear_roads()
-	var pending_roads: Array = road_data.duplicate(true)
-	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
-	var gateway_index := -1
-	for index in range(pending_roads.size()):
-		var road: Variant = pending_roads[index]
-		if road is Array and road.size() >= 2 and Vector2i(int(road[0]), int(road[1])) == gateway_position:
-			gateway_index = index
-			break
-	if gateway_index < 0:
-		if not pending_roads.is_empty():
-			_set_restore_error("[CityRestore] Road restore stopped: saved road list has %d entries but no permanent highway gateway at %s." % [pending_roads.size(), str(gateway_position)])
-			return false
-		if not road_system.restore_road(gateway_position):
-			_set_restore_error("[CityRestore] Road restore stopped: could not create the default gateway tile at %s." % str(gateway_position))
+	if road_system.get_script() != RoadSystemV3Script:
+		_set_restore_error("[CityRestore] Refusing to restore: the active scene is not using Road V3.")
+		return false
+	if not road_network_v3.is_empty():
+		if not road_system.restore_network(road_network_v3):
+			_set_restore_error("[CityRestore] Road V3 snapshot could not be restored or failed topology validation.")
 			return false
 	else:
-		if not road_system.restore_road(gateway_position):
-			_set_restore_error("[CityRestore] Road restore stopped: permanent highway gateway tile %s could not be restored." % str(gateway_position))
+		var migration_result: Dictionary = road_system.migrate_legacy_roads(road_data)
+		if not bool(migration_result.get("valid", false)):
+			_set_restore_error("[CityRestore] Legacy road migration failed: %s" % str(migration_result.get("error", "unknown migration error")))
 			return false
-		pending_roads.remove_at(gateway_index)
-	while not pending_roads.is_empty():
-		var placed_road_this_pass := false
-		for index in range(pending_roads.size() - 1, -1, -1):
-			var road: Variant = pending_roads[index]
-			if not (road is Array) or road.size() < 2:
-				_set_restore_error("[CityRestore] Invalid road record at pending index %d: %s" % [index, str(road)])
-				return false
-			var road_position := Vector2i(int(road[0]), int(road[1]))
-			if road_system.has_road(road_position):
-				pending_roads.remove_at(index)
-				placed_road_this_pass = true
-				continue
-			var connected := false
-			for direction in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				# During legacy v5 tile replay, use the cell adapter to avoid
-				# rebuilding the V2 graph after every restored tile.
-				if road_system.is_legacy_road_connected_to_gateway(road_position + direction):
-					connected = true
-					break
-			if connected and road_system.restore_road(road_position):
-				var saved_road_level := int(road[2]) if road.size() >= 3 else 1
-				road_system.restore_road_level(road_position, saved_road_level)
-				pending_roads.remove_at(index)
-				placed_road_this_pass = true
-		if not placed_road_this_pass:
-			var unresolved: Array[String] = []
-			for pending in pending_roads:
-				if pending is Array and pending.size() >= 2:
-					unresolved.append(str(Vector2i(int(pending[0]), int(pending[1]))))
-				else:
-					unresolved.append("invalid_record=" + str(pending))
-			_set_restore_error("[CityRestore] Road restore stopped: no remaining tile connects to the gateway. Unresolved road cells: %s" % ", ".join(unresolved))
-			return false
-	road_system.flush_road_network_v2_sync()
+
 	var restored_building_count := 0
 	for saved_index in range(building_data.size()):
 		var saved_building: Variant = building_data[saved_index]
@@ -591,7 +549,8 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 			if restored_building.status == "completed":
 				restored_building.set_meta("immigration_population_initialized", true)
 	EpicProjectManager.from_save_dict(epic_data)
-	print("[CityRestore] Completed: restored_buildings=%d/%d roads=%d" % [restored_building_count, building_data.size(), road_system.roads.size()])
+	var restored_road_count: int = int(road_system.get_path_count())
+	print("[CityRestore] Completed: restored_buildings=%d/%d roads=%d" % [restored_building_count, building_data.size(), restored_road_count])
 	return true
 
 func load_region_snapshot(snapshot: Dictionary) -> bool:
@@ -606,7 +565,8 @@ func load_region_snapshot(snapshot: Dictionary) -> bool:
 		snapshot.get("buildings", []),
 		snapshot.get("epic_projects", {}),
 		true,
-		snapshot.get("land_expansion", {})
+		snapshot.get("land_expansion", {}),
+		snapshot.get("road_network_v3", {})
 	)
 	EconomyManager.simoleons = previous_simoleons
 	if not success:

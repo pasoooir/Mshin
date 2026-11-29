@@ -320,11 +320,12 @@ for contract in [
     if contract not in camera_controller_source:
         errors.append(f"Camera ground-anchor/ownership contract is missing: {contract}")
 service_manager_source = (ROOT / "scripts/autoload/ServiceManager.gd").read_text(encoding="utf-8")
-traffic_manager_source = (ROOT / "scripts/autoload/TrafficManager.gd").read_text(encoding="utf-8")
-traffic_vehicle_source = (ROOT / "scripts/systems/TrafficVehicle.gd").read_text(encoding="utf-8")
-road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
 happiness_manager_source = (ROOT / "scripts/autoload/HappinessManager.gd").read_text(encoding="utf-8")
 gameplay_smoke_source = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
+road_v3_system_smoke_source = (ROOT / "tests/RoadSystemV3Smoke.gd").read_text(encoding="utf-8")
+road_v3_graph_smoke_source = (ROOT / "tests/RoadGraphV3Smoke.gd").read_text(encoding="utf-8")
+road_v3_mesh_smoke_source = (ROOT / "tests/RoadMeshV3Smoke.gd").read_text(encoding="utf-8")
+road_v3_build_access_smoke_source = (ROOT / "tests/RoadV3BuildAccessSmoke.gd").read_text(encoding="utf-8")
 notification_preferences_smoke_source = (ROOT / "tests/notification_preferences_smoke.gd").read_text(encoding="utf-8")
 haptics_manager_source = (ROOT / "scripts/autoload/HapticsManager.gd").read_text(encoding="utf-8")
 production_component_source = (ROOT / "scripts/production/ProductionComponent.gd").read_text(encoding="utf-8")
@@ -638,8 +639,10 @@ for contract in [
 ]:
     if contract not in cargo_ship_visual_source:
         errors.append(f"Passenger ferry visual contract is missing: {contract}")
-if "const SAVE_VERSION: int = 5" not in save_manager_source:
-    errors.append("Save format must be version 5 for independent per-region warehouse inventories")
+if "const SAVE_VERSION: int = 6" not in save_manager_source:
+    errors.append("Save format must be version 6 for Road V3 snapshots and per-region warehouse inventories")
+if '"road_network_v3"' not in save_manager_source or "migrate_legacy_roads" not in save_manager_source:
+    errors.append("SaveManager must persist Road V3 networks and migrate legacy road tiles")
 for contract in [
     "func _test_trade_depot_and_global_market()",
     "must accept a valid item listing",
@@ -772,6 +775,14 @@ for contract in [
 # Visual-quality contracts: local Build SVGs, hidden roof labels, grounded trees and shared shadows.
 building_source = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
 # The Building Supplies shop is the first detailed, colour-separated commercial hero asset.
+road_v3_visual_sources = "".join((ROOT / relative_path).read_text(encoding="utf-8") for relative_path in [
+    "scripts/roads_v3/RoadSystemV3.gd",
+    "scripts/roads_v3/geometry/RoadGeometryV3.gd",
+    "scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd",
+    "scripts/roads_v3/RoadNetworkRuntimeV3.gd",
+    "scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd",
+    "scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd",
+])
 for visual_contract in [
     'if building_type == "building_supplies" or subtype == "building_supplies":',
     "func _build_building_supplies_showcase(",
@@ -1004,14 +1015,10 @@ for visual_contract in [
     'color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.18)',
     "const HIGHWAY_LANE_COUNT := 6",
     "const HIGHWAY_LANE_COUNT := 6",
-    "const HIGHWAY_ASPHALT_WIDTH := 24.0",
     "const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
+    "func _build_coastal_highway() -> void:",
     "const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
     "const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
-    "func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:",
-    "shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)",
-    "const HIGHWAY_SHOULDER_WIDTH := 26.8",
     "const TERRAIN_HALF_DEPTH := 320.0",
     "const TERRAIN_LEFT := -420.0",
     "const TERRAIN_DIVISIONS := 192",
@@ -1037,34 +1044,29 @@ for visual_contract in [
     "func _add_highway_lane_dashes(",
     "HighwayConcreteMedian",
     "HighwayGuardrails",
-    "highway_asphalt.uv1_scale = Vector3(HIGHWAY_CARRIAGEWAY_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)",
-    "connector_asphalt.uv1_scale = Vector3(connector_length / 8.0, 8.0 / 8.0, 1.0)",
-    "carriageway.mesh = _create_highway_surface_mesh(",
-    "HighwayCarriageway_Westbound",
-    "HighwayCarriageway_Eastbound",
     "const HIGHWAY_CONNECTOR_END_X := -16.5",
     "const HIGHWAY_CONNECTOR_OVERLAP := 0.18",
     "median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
     "func _get_highway_connector_bounds() -> Vector2:",
-    "access_road.mesh = _create_highway_surface_mesh(connector_center_x, connector_length, 8.0, 0.175, 4, 2)",
     "func _build_highway_access_markings()",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
-    "func _get_highway_ramp_specs() -> Array[Dictionary]:",
-    "const RoadPathDataScript = preload(\"res://scripts/roads/data/RoadPathData.gd\")",
-    "const RoadGeometryUtilsScript = preload(\"res://scripts/roads/geometry/RoadGeometryUtils.gd\")",
-    "const RoadMeshGeneratorScript = preload(\"res://scripts/roads/geometry/RoadMeshGenerator.gd\")",
-    "RoadMeshGeneratorScript.build_surface(path)",
-    "RoadGeometryUtilsScript.build_join_frames(centerline, packed_widths)",
-    "ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "ramp_material.disable_receive_shadows = true",
-    'ramp_material.albedo_color = Color("#555C59")',
-    "ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED",
-    "Vector3(-43.58, 0.159, -11.5)",
-    "Vector3(-16.32, 0.179, -2.0)",
-    "var widths: Array[float] = [6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0]",
-    "edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "edge_points[point_index] += Vector3(0.0, 0.014, 0.0)",
+    "func _build_highway_access_ramps()",
+    "road_system.initialize_gateway()",
+    "RoadSystemV3Script",
+    "func _register_builtin_highway_ramps() -> bool:",
+    "func _get_builtin_highway_ramp_specs() -> Array[Dictionary]:",
+    "HIGHWAY_RAMP_PREFIX",
+    "RoadGeometryV3",
+    "func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:",
+    "func get_path_shoulder_width(path_id: String) -> float:",
+    "func should_render_path(path_id: String) -> bool:",
+    "path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID)",
+    "path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID)",
+    "RoadSurfaceMaterialScript.create_asphalt_material()",
+    "DetailGenerator.build_shoulder_surfaces(points, widths, get_path_shoulder_width(path_id), _shoulder_material)",
+    "func build_shoulder_surfaces(",
+    "func build_edge_markings(",
+    "func build_surface(",
     "surface.set_normal(Vector3.UP)",
     "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
     "const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0",
@@ -1072,10 +1074,7 @@ for visual_contract in [
     "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
     "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
-    "func _add_highway_longitudinal_marking_with_gaps(",
-    "func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:",
-    "func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:",
-    "func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:",
+    "func register_highway_ramp(",
     "func _build_highway_signage()",
     "func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
     "HighwayOverheadSign",
@@ -1087,10 +1086,9 @@ for visual_contract in [
     "HighwayMedianReflectors",
     "HighwayShoulderRumbleStrips",
     "HighwayGuardrailPosts",
-    "HighwayRamp_Entry",
-    "HighwayRamp_Exit",
-    "HighwayRamp_Exit",
-    "highway_asphalt.albedo_color = Color(\"#555C59\")",
+    "highway_ramp_entry",
+    "highway_ramp_exit",
+    "highway_ramp_exit",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
     "func _build_creek_channel(",
@@ -1104,11 +1102,13 @@ for visual_contract in [
     "func _build_meadow_livestock()",
     "SheepWoolBodies", "CattleBodies",
 ]:
-    if visual_contract not in world_source:
+    if visual_contract not in world_source + road_v3_visual_sources:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_access_ramps()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
-    errors.append("The six-lane permanent highway must retain its marked city connector")
+if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayConcreteMedian" not in highway_body.group(0) or "HighwayGuardrails" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_access_ramps()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
+    errors.append("The six-lane permanent highway must retain its non-asphalt infrastructure and marked city connector")
+elif "HighwayCarriageway" in highway_body.group(0) or "_create_highway_surface_mesh" in highway_body.group(0) or "HighwayShoulder" in highway_body.group(0):
+    errors.append("WorldPresentation must not duplicate asphalt, shoulder or connector surfaces owned by Road V3")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
@@ -1146,37 +1146,51 @@ for icon_name, (category, icon_id) in build_icon_paths.items():
     if bit_depth != 8 or color_type != 6:
         errors.append(f"Required Build icon must be PNG-32 RGBA: {category}/{icon_id}.png")
 
-# Road rendering must be neighbor-driven, connected, seamless and independent from gameplay rules.
-road_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
+# Road V3 is the only authoritative city-road graph, placement, persistence and rendering runtime.
+road_v3_source = (ROOT / "scripts/roads_v3/RoadSystemV3.gd").read_text(encoding="utf-8")
+road_v3_runtime_source = (ROOT / "scripts/roads_v3/RoadNetworkRuntimeV3.gd").read_text(encoding="utf-8")
+road_v3_graph_source = (ROOT / "scripts/roads_v3/RoadGraphV3.gd").read_text(encoding="utf-8")
 for road_contract in [
-    "func get_road_connections(", "func get_road_tile_kind(",
-    "TILE_END", "TILE_STRAIGHT", "TILE_CORNER", "TILE_T", "TILE_CROSS",
-    "func _refresh_road_neighborhood(", "func _refresh_road_mesh(",
-    "func _create_road_mesh(", "SurfaceTool.new()", "ArrayMesh.new()",
-    "RoadSurfaceMaterialScript = preload(\"res://scripts/systems/RoadSurfaceMaterial.gd\")",
-    "func _get_asphalt_material(",
-    "ROAD_TEXTURE_WORLD_SCALE", "func _add_road_markings(",
-    "const ROAD_RENDER_CHUNK_SIZE: int = 8", "func _rebuild_road_render_chunk(",
-    "func _refresh_road_render_chunks_for_cells(", "append_from(tile_node.mesh, surface_index, local_transform)",
-    "for x in range(chunk_key.x * ROAD_RENDER_CHUNK_SIZE", "for z in range(chunk_key.y * ROAD_RENDER_CHUNK_SIZE",
-    "func _add_crosswalk(", "func get_crosswalk_span(", "func get_stop_line_span(",
-    "const CROSSWALK_STRIPE_COUNT: int = 5", "func _get_sidewalk_material(",
-    "func _get_curb_material(", "road_placed.emit(grid_pos)",
-    "road_removed.emit(grid_pos)", "func validate_road_path(",
-    "func place_road_path(", "EconomyManager.spend_simoleons(total_cost)",
-    "func get_road_placement_error(",
-    "func get_disconnected_road_count_if_removed(",
-    "func get_disconnected_building_count_if_removed(",
-    "func _building_has_access_to_network("
+    "func initialize_gateway() -> bool:",
+    "func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:",
+    "func validate_road_path(path_cells: Array) -> Dictionary:",
+    "func place_road_path(path_cells: Array[Vector2i]) -> bool:",
+    "func validate_active_stroke() -> Dictionary:",
+    "func commit_active_stroke() -> bool:",
+    "func get_road_cell_equivalent_count() -> int:",
+    "func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:",
+    "func update_path_widths(path_id: String, widths: PackedFloat32Array) -> bool:",
 ]:
-    if road_contract not in road_source:
-        errors.append(f"Road visual/gameplay contract is missing: {road_contract}")
-if "BoxMesh.new()" in road_source or "line_mesh" in road_source:
-    errors.append("Road tiles must use the combined neighbor-driven mesh, not isolated BoxMesh strips")
-if "func _refresh_road_neighborhood" in road_source:
-    refresh_body = re.search(r"func _refresh_road_neighborhood\(.*?(?=\nfunc |\Z)", road_source, re.S)
-    if refresh_body is None or "CARDINAL_DIRECTIONS" not in refresh_body.group(0):
-        errors.append("Placing/removing a road must refresh all four neighboring road meshes")
+    if road_contract not in road_v3_source + road_v3_runtime_source:
+        errors.append(f"Road V3 city-system contract is missing: {road_contract}")
+for graph_contract in [
+    "func add_path(",
+    "func set_path_widths(",
+    "func are_paths_connected(",
+    "func get_connected_component(",
+    "func _collect_path_crossings(new_points: PackedVector3Array) -> Array[Dictionary]:",
+    "func _segment_intersection_weights(",
+    "func _split_path_at_knot(",
+    "func validate()",
+    "func to_dict()",
+]:
+    if graph_contract not in road_v3_graph_source:
+        errors.append(f"Road V3 graph invariant contract is missing: {graph_contract}")
+for legacy_road_file in [
+    ROOT / "scripts/systems/RoadSystem.gd",
+    ROOT / "scripts/roads/systems/RoadNetworkManager.gd",
+    ROOT / "scripts/roads/data/RoadNetworkData.gd",
+    ROOT / "scripts/roads/data/RoadPathData.gd",
+    ROOT / "scripts/roads/data/RoadJunctionData.gd",
+    ROOT / "scripts/roads/geometry/RoadGeometryUtils.gd",
+    ROOT / "scripts/roads/geometry/RoadMeshGenerator.gd",
+    ROOT / "scripts/roads/geometry/RoadJunctionGenerator.gd",
+    ROOT / "scripts/roads/systems/RoadValidation.gd",
+]:
+    if legacy_road_file.exists():
+        errors.append(f"Legacy Road V1/V2 runtime file still exists: {legacy_road_file.relative_to(ROOT)}")
+if "RoadSystem.gd" in main_scene_source or "scripts/systems/RoadSystem.gd" in main_scene_source:
+    errors.append("Main scene must instantiate Road V3, not the legacy RoadSystem")
 road_surface_material_path = ROOT / "scripts/systems/RoadSurfaceMaterial.gd"
 if not road_surface_material_path.is_file():
     errors.append("Shared road/highway asphalt material factory is missing")
@@ -1197,13 +1211,13 @@ else:
             errors.append(f"Shared asphalt material contract is missing: {asphalt_contract}")
 gameplay_smoke = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
 for demolition_contract in [
-    "get_disconnected_road_count_if_removed(Vector2i(0, 0)) > 0",
-    "get_disconnected_building_count_if_removed(Vector2i(0, 0)) > 0",
-    "removes highway access from %d buildings",
+    "func get_disconnected_road_count_if_removed(cell: Vector2i) -> int:",
+    "func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:",
 ]:
-    source = road_source if "get_disconnected" in demolition_contract else (ROOT / "scripts/systems/CityInput.gd").read_text(encoding="utf-8")
-    if demolition_contract not in source and demolition_contract not in gameplay_smoke:
-        errors.append(f"Road demolition impact warning contract is missing: {demolition_contract}")
+    if demolition_contract not in road_v3_source:
+        errors.append(f"Road V3 demolition-impact analysis contract is missing: {demolition_contract}")
+if "removes highway access from %d buildings" not in city_input_source:
+    errors.append("Road V3 demolition confirmation must warn when buildings lose gateway access")
 performance_monitor_source = (ROOT / "scripts/autoload/PerformanceMonitor.gd").read_text(encoding="utf-8")
 for contract in [
     "func _capture_render_metrics()", "func _build_render_metrics_report()",
@@ -1230,15 +1244,17 @@ for contract in [
 ]:
     if contract not in gameplay_smoke:
         errors.append(f"Performance benchmark regression test is missing: {contract}")
-for road_test in [
-    "three-neighbor starter-road tile", "must be an End/stub",
-    "must produce a Straight tile", "must produce a T-junction",
-    "must produce a Cross intersection", "refresh the center to Corner",
-    "mesh was not refreshed after deleting the connecting road",
-    "Road placement must retain the existing 50-Simoleon cost"
+for road_test, source in [
+    ("[RoadGraphV3Smoke] PASS", road_v3_graph_smoke_source),
+    ("[RoadMeshV3Smoke] PASS", road_v3_mesh_smoke_source),
+    ("[RoadSystemV3Smoke] PASS", road_v3_system_smoke_source),
+    ("[RoadV3BuildAccessSmoke] PASS", road_v3_build_access_smoke_source),
+    ("miter and bevel joins", road_v3_mesh_smoke_source),
+    ("T-junctions", road_v3_system_smoke_source),
+    ("legacy save migration", road_v3_system_smoke_source),
 ]:
-    if road_test not in gameplay_smoke:
-        errors.append(f"Road auto-tiling regression test is missing: {road_test}")
+    if road_test not in source:
+        errors.append(f"Road V3 automated regression test is missing: {road_test}")
 # Long-press building relocation must cover every requested buildable type and keep its core contracts.
 build_manager_source = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 city_input_source = (ROOT / "scripts/systems/CityInput.gd").read_text(encoding="utf-8")
@@ -1605,7 +1621,7 @@ for contract in [
 for contract in [
     "func _test_emergency_service_tier_happiness() -> void:",
     "Emergency service must not serve a home without Gateway road access",
-    "Cutting the home's Gateway road must revoke every emergency service.",
+    "Removing the home's V3 access path must revoke every emergency service.",
     "A fire station disconnected from Gateway must not suppress residential fire hazards.",
     "_test_emergency_service_tier_happiness()",
 ]:
@@ -1708,27 +1724,24 @@ for contract in [
     if contract not in happiness_manager_source:
         errors.append(f"Emergency service-group happiness contract is missing: {contract}")
 for contract in [
-    "GATEWAY_ROAD_CELL",
-    "func get_gateway_connected_roads()",
-    "func is_road_connected_to_gateway(",
-    "func invalidate_road_connectivity_cache()",
-    "func clear_roads()",
-    "func restore_road(grid_pos: Vector2i) -> bool:",
-    "Road must connect to the active highway network.",
-    "if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):",
+    "func is_path_gateway_connected(path_id: String) -> bool:",
+    "func has_gateway_road_access(world_position: Vector3",
+    "func validate_build_path(",
+    "func validate_active_stroke() -> Dictionary:",
+    "func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:",
 ]:
-    if contract not in road_system_source:
-        errors.append(f"Road gateway connectivity contract is missing: {contract}")
-if "road_system.is_road_connected_to_gateway(" not in build_manager:
-    errors.append("Building road access must require a path-connected road tile.")
+    if contract not in road_v3_source:
+        errors.append(f"Road V3 gateway connectivity/migration contract is missing: {contract}")
+if "road_system.has_gateway_road_access(" not in build_manager:
+    errors.append("Building road access must require a Road V3 path connected to the permanent gateway.")
 for contract in [
-    "func _test_road_gateway_connectivity(",
-    "must disconnect the far road segment from the highway gateway",
-    "must not extend a disconnected road segment",
-    "Restoring the bridge must reconnect the far road segment",
+    "Road V3 must seed the divided highway, gateway connector and free starter street.",
+    "New Road V3 city paths must remain connected to the highway gateway.",
+    "A disconnected Road V3 route was incorrectly accepted.",
+    "Road V3 snapshot could not be restored",
 ]:
-    if contract not in gameplay_smoke_source:
-        errors.append(f"Road gateway connectivity regression test is missing: {contract}")
+    if contract not in gameplay_smoke_source + save_manager_source:
+        errors.append(f"Road V3 gateway/persistence regression assertion is missing: {contract}")
 
 for contract in [
     "func _test_emergency_service_tier_happiness() -> void:",
@@ -1737,8 +1750,8 @@ for contract in [
     "An emergency facility under construction must not provide coverage",
     "An emergency facility outside its tier coverage radius must not serve a home",
     "An emergency facility disconnected from Gateway must not serve a nearby home",
-    "Cutting the home's Gateway road must revoke every emergency service.",
-    "Restoring Gateway road access must restore Fire coverage.",
+    "Removing the home's only Gateway-connected V3 access path must revoke Fire coverage.",
+    "Restoring the Road V3 Gateway access path must restore Fire coverage.",
 ]:
     if contract not in gameplay_smoke_source:
         errors.append(f"Emergency service-tier regression test is missing: {contract}")
@@ -1790,175 +1803,33 @@ for contract in [
     if contract not in gameplay_smoke_source:
         errors.append(f"Household utility progression regression test is missing: {contract}")
 
-# A real 3D vehicle must traverse the connected Gateway graph and return.
-if traffic_manager_source.count("func _select_junction_approach(") != 1:
-    errors.append("TrafficManager must declare exactly one junction approach selector")
-
-for contract in [
-    "func build_gateway_round_trip_route() -> Array[Vector2i]",
-    "func _build_round_trip_route_from(start: Vector2i) -> Array[Vector2i]",
-    "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
-    "func get_road_cell_travel_cost(grid_cell: Vector2i) -> float:",
-    "func build_route_between(start: Vector2i, goal: Vector2i) -> Array[Vector2i]:",
-    "func _build_low_cost_route(start: Vector2i, goal: Vector2i, connected_roads: Dictionary) -> Array[Vector2i]:",
-    "func spawn_vehicle_now() -> TrafficVehicle:",
-    "func spawn_emergency_vehicle(station: Node3D) -> TrafficVehicle:",
-    "func build_station_patrol_route(station: Node3D) -> Array[Vector2i]",
-    "func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> float:",
-    "func is_junction_cell(grid_cell: Vector2i) -> bool:",
-    "func _junction_queue_counts(junction_cell: Vector2i) -> Dictionary:",
-    "func _select_junction_approach(counts: Dictionary, waiting: Dictionary) -> Vector2i:",
-    "func _update_junction_controllers(delta: float) -> void:",
-    "func _junction_movements_conflict(from_a: Vector2i, to_a: Vector2i, from_b: Vector2i, to_b: Vector2i, junction_cell: Vector2i) -> bool:",
-    "const JUNCTION_EXIT_CLEARANCE_CELLS: int = 2",
-    "const JUNCTION_MOVEMENT_CURVE_SAMPLES: int = 8",
-    "for index_a in range(path_a.size() - 1):",
-    "for offset in range(JUNCTION_EXIT_CLEARANCE_CELLS):",
-    "not _blocked_road_cells.has(neighbour)",
-    "func _is_junction_exit_clear(vehicle: TrafficVehicle, junction_cell: Vector2i, exit_cell: Vector2i) -> bool:",
-    "func _approach_has_right_of_way(approach: Vector2i, counts: Dictionary) -> bool:",
-
-    "func set_road_cell_blocked(grid_cell: Vector2i, blocked: bool) -> bool:",
-    "func set_road_cell_blocked_by_source(grid_cell: Vector2i, source_id: String, blocked: bool) -> bool:",
-    "var _road_block_sources: Dictionary = {}",
-    "func _nearest_connected_road(target: Vector2i, connected_roads: Dictionary) -> Vector2i:",
-    "func _validate_active_vehicle_routes(connected_roads: Dictionary) -> void:",
-    "func request_junction_entry(vehicle: TrafficVehicle, junction_cell: Vector2i, from_cell: Vector2i = Vector2i.ZERO) -> bool:",
-    "JUNCTION_YELLOW_SECONDS: float = 1.0",
-    "JUNCTION_ALL_RED_SECONDS: float = 0.5",
-    "JUNCTION_RIGHT_OF_WAY_MAX_WAIT_SECONDS: float = 8.0",
-    "func release_junction_entry(vehicle: TrafficVehicle, junction_cell: Vector2i) -> void:",
-    "CITY_SPEED_MULTIPLIER: float = 4.0",
-    "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
-    "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
-    "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
-    "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
-    "LANE_CENTER_OFFSET: float = 0.32",
-    "HIGHWAY_GRID_X: int = -28",
-    "HIGHWAY_WORLD_X: float = -55.0",
-    "func build_highway_route(northbound: bool) -> Array[Vector2i]",
-    "func spawn_highway_vehicle_now() -> TrafficVehicle:",
-    "func _update_emergency_dispatch(delta: float) -> void:",
-    "func _validate_active_vehicle_routes(connected_roads: Dictionary) -> void:",
+# The city intentionally has no moving-vehicle or traffic-simulation runtime.
+for forbidden_path in [
+    ROOT / "scripts/autoload/TrafficManager.gd",
+    ROOT / "scripts/systems/TrafficVehicle.gd",
 ]:
-    if contract not in traffic_manager_source:
-        errors.append(f"Road traffic and emergency fleet contract is missing: {contract}")
-for contract in [
-    "class_name TrafficVehicle",
-    "extends Node3D",
-    "func replace_route(new_route: Array[Vector2i]) -> void:",
-    "signal route_completed",
-    "func _process(delta: float) -> void:",
-    "route_distance += step",
-    "TrafficManager.get_safe_vehicle_speed(self, desired_speed)",
-    "TrafficManager.request_junction_entry(self, to_cell, from_cell)",
-    "var junction_entry_denied := false",
-    "if junction_entry_denied:",
-    "TrafficManager.release_junction_entry(self, from_cell)",
-    "TrafficManager.get_speed_for_segment(from_cell, to_cell, vehicle_kind)",
-    "var lane_offset: float = 0.32",
-    "var ground_height: float = 0.05",
-    '"EmergencyLightbar"',
+    if forbidden_path.exists():
+        errors.append(f"Removed vehicle simulation file still exists: {forbidden_path.relative_to(ROOT)}")
+if 'TrafficManager="' in project or 'TrafficManager=' in project:
+    errors.append("TrafficManager must not be registered as a project autoload")
+for label, source in [
+    ("HUD", hud),
+    ("HappinessManager", happiness_manager_source),
+    ("SaveManager", save_manager_source),
+    ("BuildManager", build_manager),
+    ("CityInput", city_input_source),
+    ("WorldPresentation", world_source),
 ]:
-    if contract not in traffic_vehicle_source:
-        errors.append(f"3D traffic vehicle movement contract is missing: {contract}")
+    if "TrafficManager" in source or "TrafficVehicle" in source:
+        errors.append(f"{label} still references the removed vehicle/traffic runtime")
 for contract in [
-    "func _test_gateway_vehicle_route(",
-    "The simulated vehicle route must start and finish at the permanent Gateway",
-    "The simulated vehicle must advance along its road route",
-    "The city route planner must find a valid path between connected road destinations",
-    "The city traffic network must count vehicles currently occupying a road segment",
-    "Motorway vehicles must contribute to city road occupancy after entering the city",
-    "Highway vehicles with different motorway lane indices must still follow the same city lane safely",
-    "Merged highway traffic must obey the city-road minimum following gap",
-    "Route planning must divert around a heavily occupied road when a connected alternative has lower travel cost",
-    "func _test_traffic_lane_rules_and_emergency_fleet(",
-    "City vehicles must use the required 4x speed multiplier",
-    "External highway vehicles must use the required 16x speed multiplier",
-    "Northbound motorway traffic must run only toward the north exit",
-    "Southbound motorway traffic must run only toward the south exit",
-    "visible external six-lane motorway must spawn its own traffic fleet",
-    "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector",
-    "A highway trip must finish back at its motorway exit after completing the city loop",
-    "Highway entry and city exit must use opposite directions on adjacent carriageways",
-    "Highway entry and exit must occupy physically separate adjacent carriageways",
-    "Each motorway lane index must map to its own physical lane position",
-    "All three motorway lanes per carriageway must remain physically separated",
-    "An empty city must cap the complete public traffic loop at four vehicles",
-    "Public traffic capacity must grow gradually with real city population",
-    "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles",
-    "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit",
-    "A fifth highway vehicle must be rejected while the empty-city traffic loop is full",
-    "A city-side trip must also be rejected when the shared highway/city traffic cap is full",
-    "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city",
-    "Completed highway trips must be removed from the active traffic fleet",
-    "Motorway vehicle routes must enter the city through the permanent Gateway",
-    "Only the frontmost stopped vehicle may resume controlled crawl after four seconds",
-    "A queued junction approach must receive an initial green phase",
-    "A missing junction controller phase must never be treated as implicit green permission",
-    "A vehicle already admitted to a junction must retain permission to clear after yellow begins",
-    "A fully yielding four-way queue must resume after one approach reaches the eight-second fairness override",
-    "A conflicting approach must not enter during another approach",
-    "No new vehicle may enter during yellow clearance",
-    "Yellow must be followed by an all-red clearance interval",
-    "The longest-waiting competing approach must receive the next green phase to prevent starvation",
-    "A downstream exit cell already being occupied by another vehicle must be rejected",
-    "A connected road cell must accept a temporary traffic blockage",
-    "The permanent highway Gateway must never be marked as blocked",
-    "A blocked two-lane road tile must be removed from effective traffic capacity",
-    "Clearing a temporary blockage must restore the road tile's traffic capacity",
-    "Vehicles must recalculate their route when an incident marks a road cell blocked",
-    "An active vehicle must reroute through the surviving parallel road after its planned road cell is closed",
-    "Opposing straight-through movements on separated right-hand lanes must be compatible",
-    "Crossing straight-through movements must be classified as conflicting",
-    "A left turn must conflict with an opposing straight-through movement",
-    "Turning paths must be sampled as curved swept centre-lines rather than a single straight chord",
-    "A junction entry must be denied when the second downstream storage cell is occupied",
-    "New city trips must remain buildable while avoiding a temporarily blocked road cell",
-    "Clearing one incident must not reopen a road that remains blocked by another incident",
-    "The road must reopen only after every incident source clears its closure",
-    "A vehicle must yield to queued traffic approaching from its right",
-    "Right-hand priority must select the approach that has right of way",
-    "The eight-second fairness override must prevent permanent starvation under right-hand yielding",
-    "A fully yielding four-way queue must remain all-red until the eight-second fairness override",
-    "An exit without Gateway-connected road space must be rejected",
-    "The maximum frontmost stopped-vehicle wait must be exactly four seconds",
-    "A follower must never bypass its stopped leader",
-    "same-lane vehicle ahead is inside the minimum safe gap",
-    "An operational police station must automatically dispatch a police vehicle",
-    "An operational fire station must automatically dispatch a fire engine",
+    "Traffic simulation must not be registered as an autoload.",
+    "The vehicle and traffic simulation script must be absent from the game.",
+    "The moving vehicle class must be absent from the game.",
+    "No moving vehicle nodes may exist.",
 ]:
     if contract not in gameplay_smoke_source:
-        errors.append(f"Road traffic/emergency fleet regression test is missing: {contract}")
-
-# Road tier changes must alter the network's traffic capacity and city happiness.
-for contract in [
-    "RESIDENTS_PER_TRAFFIC_UNIT: int = 50",
-    "var traffic_demand: int = 0",
-    "var road_capacity: int = 0",
-    "func recalculate_from_roads()",
-    "var lane_count: int = road_system.get_road_level(road_cell) * 2",
-    "func get_happiness_penalty() -> float:",
-    "if congestion_ratio >= 1.0:",
-]:
-    if contract not in traffic_manager_source:
-        errors.append(f"Road traffic-capacity contract is missing: {contract}")
-for contract in [
-    "TrafficManager.traffic_changed.connect(_on_traffic_changed)",
-    "TrafficManager.traffic_demand, TrafficManager.road_capacity",
-    "TrafficManager.get_congestion_percent()",
-]:
-    if contract not in hud:
-        errors.append(f"Traffic demand/capacity UI contract is missing: {contract}")
-for contract in [
-    "func _test_road_traffic_capacity(",
-    "Fifty connected two-lane road tiles must provide 100 traffic units of capacity",
-    "Five Avenue tiles must add 30 traffic-capacity units to the Gateway network",
-    "Road capacity upgrades must remove the traffic happiness penalty",
-]:
-    if contract not in gameplay_smoke_source:
-        errors.append(f"Road traffic-capacity regression test is missing: {contract}")
+        errors.append(f"Vehicle-removal regression assertion is missing: {contract}")
 
 # Solid-waste facilities remain distinct from sewage and expose generic numeric capacity.
 for waste_id, expected_capacity, expected_level, expected_size, expected_pollution, expected_radius in [
@@ -2138,8 +2009,10 @@ if 'FireHazardManager="*res://scripts/autoload/FireHazardManager.gd"' not in pro
 if '"fire":1' not in build_manager:
     errors.append("Fire Station definition must expose the numeric fire coverage key")
 save_manager_source = (ROOT / "scripts/autoload/SaveManager.gd").read_text(encoding="utf-8")
-if "road_system.clear_roads()" not in save_manager_source or "RoadSystemScript.GATEWAY_ROAD_CELL" not in save_manager_source:
-    errors.append("City load must clear the old road network and restore its gateway before other road tiles")
+if "RoadSystemV3Script = preload" not in save_manager_source or "road_system.restore_network(road_network_v3)" not in save_manager_source or "migrate_legacy_roads(road_data)" not in save_manager_source:
+    errors.append("City load must restore Road V3 snapshots and perform a one-time migration of legacy road data")
+if "road_system.clear_roads()" in save_manager_source or "RoadSystemScript.GATEWAY_ROAD_CELL" in save_manager_source:
+    errors.append("SaveManager must not retain Road V1/V2 runtime restoration paths")
 if "FireHazardManager.reset_for_city_load()" not in save_manager_source:
     errors.append("City load must restart fire warning timers from zero")
 if "func set_fire_smoke(active: bool)" not in building_source or "CPUParticles3D.new()" not in building_source:

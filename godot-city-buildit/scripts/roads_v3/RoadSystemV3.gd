@@ -1,0 +1,960 @@
+class_name RoadSystemV3
+extends "res://scripts/roads_v3/RoadNetworkRuntimeV3.gd"
+## Authoritative V3 domain and renderer for city roads, highway carriageways,
+## Gateway connector, slip ramps, shoulders, edge markings and junctions.
+## WorldPresentation contributes only non-asphalt motorway infrastructure.
+
+const GATEWAY_PATH_ID := "__highway_gateway_connector__"
+const HIGHWAY_EASTBOUND_PATH_ID := "__highway_eastbound__"
+const HIGHWAY_WESTBOUND_PATH_ID := "__highway_westbound__"
+const HIGHWAY_CONNECTOR_STUB_PATH_ID := "__highway_connector_stub__"
+const STARTER_ACCESS_PATH_ID := "__starter_city_access__"
+const HIGHWAY_RAMP_PREFIX := "__highway_ramp__"
+const RAMP_START_STUB_PREFIX := "__ramp_stub_start__"
+const RAMP_END_STUB_PREFIX := "__ramp_stub_end__"
+const HIGHWAY_EASTBOUND_X := -49.0
+const HIGHWAY_WESTBOUND_X := -61.0
+const HIGHWAY_HALF_LENGTH := 350.0
+const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
+const GATEWAY_CONNECTOR_START_X := -43.38
+const GATEWAY_CONNECTOR_END_X := -16.5
+const GATEWAY_ANCHOR := Vector3(-45.0, 0.175, -1.0)
+const GATEWAY_SURFACE_Y := 0.175
+const HIGHWAY_SURFACE_Y := 0.164
+const LEGACY_GATEWAY_CELL := Vector2i(-23, -1)
+const ROAD_COST_PER_CELL := 50
+const ROAD_UPGRADE_COSTS_PER_LEVEL := [300, 1200, 1500]
+const ROAD_UPGRADE_REQUIRED_LEVELS := [9, 15, 20]
+const CITY_ROAD_WIDTHS := [1.16, 1.32, 1.48, 1.64]
+const ROAD_SURFACE_Y := 0.175
+const ROAD_ACCESS_CLEARANCE := 0.35
+const LEGACY_CARDINAL_DIRECTIONS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
+signal road_placed(grid_pos: Vector2i)
+signal road_removed(grid_pos: Vector2i)
+signal road_upgraded(grid_pos: Vector2i, new_level: int)
+
+var is_road_upgrade_mode: bool = false
+var _next_city_path_serial: int = 1
+
+func _ready() -> void:
+	# Headless gameplay tests need the authoritative graph and generated-mesh
+	# counts, but the dummy renderer cannot host MeshInstance3D surfaces.
+	if DisplayServer.get_name() == "headless":
+		set_render_scene_nodes_enabled(false)
+	if not initialize_gateway():
+		push_error("[RoadSystemV3] Failed to initialize the permanent highway topology.")
+
+func initialize_gateway() -> bool:
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null:
+		return false
+	if not _ensure_topology_path(
+		candidate,
+		HIGHWAY_EASTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return false
+	if not _ensure_topology_path(
+		candidate,
+		HIGHWAY_WESTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return false
+	if not _ensure_topology_path(candidate, GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
+		return false
+	if not _ensure_topology_path(
+		candidate,
+		HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
+	):
+		return false
+	if not _ensure_topology_path(
+		candidate,
+		STARTER_ACCESS_PATH_ID,
+		PackedVector3Array([
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 1.0),
+			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+		]),
+		PackedFloat32Array([1.16, 1.16, 1.16])
+	):
+		return false
+	if not _commit_candidate(candidate):
+		return false
+	return _register_builtin_highway_ramps()
+
+func _register_builtin_highway_ramps() -> bool:
+	for ramp_spec in _get_builtin_highway_ramp_specs():
+		var ramp_id := HIGHWAY_RAMP_PREFIX + str(ramp_spec["name"])
+		if not graph.get_path(ramp_id).is_empty():
+			continue
+		if not register_highway_ramp(
+			str(ramp_spec["name"]),
+			ramp_spec["points"],
+			ramp_spec["widths"]
+		):
+			return false
+	return true
+
+func _get_builtin_highway_ramp_specs() -> Array[Dictionary]:
+	var widths := PackedFloat32Array([6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0])
+	var exit_points := PackedVector3Array([
+		Vector3(-43.58, 0.159, -11.5),
+		Vector3(-40.0, 0.162, -10.8),
+		Vector3(-36.0, 0.166, -9.0),
+		Vector3(-31.5, 0.170, -7.0),
+		Vector3(-27.5, 0.174, -5.3),
+		Vector3(-22.0, 0.177, -3.6),
+		Vector3(-16.32, 0.179, -2.0)
+	])
+	var entry_points := PackedVector3Array([
+		Vector3(-43.58, 0.159, 11.5),
+		Vector3(-40.0, 0.162, 10.8),
+		Vector3(-36.0, 0.166, 9.0),
+		Vector3(-31.5, 0.170, 7.0),
+		Vector3(-27.5, 0.174, 5.3),
+		Vector3(-22.0, 0.177, 3.6),
+		Vector3(-16.32, 0.179, 2.0)
+	])
+	return [
+		{"name": "highway_ramp_exit", "points": exit_points, "widths": widths},
+		{"name": "highway_ramp_entry", "points": entry_points, "widths": widths}
+	]
+
+func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
+	if not candidate.get_path(path_id).is_empty():
+		return true
+	return candidate.add_path(path_id, points, widths)
+
+func _get_gateway_points() -> PackedVector3Array:
+	return PackedVector3Array([
+		GATEWAY_ANCHOR,
+		Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0),
+		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
+	])
+
+func _get_gateway_widths() -> PackedFloat32Array:
+	return PackedFloat32Array([1.16, 8.0, 8.0])
+
+func should_render_path(path_id: String) -> bool:
+	# All permanent highway, Gateway, ramp, connector and city-road asphalt is
+	# rendered from this graph. Only topology-only nodes remain hidden.
+	return (
+		path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID)
+		or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID)
+		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID)
+		or path_id.begins_with(GATEWAY_PATH_ID)
+		or path_id.begins_with(STARTER_ACCESS_PATH_ID)
+		or path_id.begins_with(HIGHWAY_RAMP_PREFIX)
+		or path_id.begins_with(RAMP_START_STUB_PREFIX)
+		or path_id.begins_with(RAMP_END_STUB_PREFIX)
+		or not _is_protected_path_id(path_id)
+	)
+
+func get_path_shoulder_width(path_id: String) -> float:
+	if path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID) or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID):
+		return 1.8
+	if path_id.begins_with(GATEWAY_PATH_ID) or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID):
+		return 0.55
+	if path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX):
+		return 0.8
+	return super.get_path_shoulder_width(path_id)
+
+func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
+	for path_id in source_graph.get_node_paths(node_id):
+		if should_render_path(path_id):
+			return true
+	return false
+
+func validate_build_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> Dictionary:
+	if path_id.strip_edges().is_empty() or _is_protected_path_id(path_id):
+		return {"valid": false, "error": "Invalid or reserved road path identifier."}
+	if graph.get_path(path_id).size() > 0:
+		return {"valid": false, "error": "A road path with this identifier already exists."}
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null:
+		return {"valid": false, "error": "The current Road V3 graph could not be cloned."}
+	if not candidate.add_path(path_id, points, widths):
+		return {"valid": false, "error": "The road geometry is invalid or could not join the network."}
+	if not candidate.are_paths_connected(path_id, GATEWAY_PATH_ID):
+		return {"valid": false, "error": "The road must connect to the permanent highway gateway."}
+	return {"valid": true, "error": "", "path_id": path_id}
+
+func place_build_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
+	var validation := validate_build_path(path_id, points, widths)
+	if not bool(validation.get("valid", false)):
+		return false
+	return add_path(path_id, points, widths)
+
+func register_highway_ramp(ramp_name: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
+	if ramp_name.strip_edges().is_empty() or points.size() < 2 or points.size() != widths.size():
+		return false
+	var suffix := ramp_name.to_lower().replace(" ", "_")
+	var ramp_path_id := HIGHWAY_RAMP_PREFIX + suffix
+	if graph.get_path(GATEWAY_PATH_ID).is_empty() or not graph.get_path(ramp_path_id).is_empty():
+		return false
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null:
+		return false
+	var start_stub_id := RAMP_START_STUB_PREFIX + suffix
+	var end_stub_id := RAMP_END_STUB_PREFIX + suffix
+	var start_stub := PackedVector3Array([
+		Vector3(HIGHWAY_EASTBOUND_X, points[0].y, points[0].z),
+		points[0]
+	])
+	var start_stub_widths := PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, widths[0]])
+	var end_stub := PackedVector3Array([
+		points[points.size() - 1],
+		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
+	])
+	var end_stub_widths := PackedFloat32Array([widths[widths.size() - 1], 8.0])
+	if not candidate.add_path(start_stub_id, start_stub, start_stub_widths):
+		return false
+	if not candidate.add_path(ramp_path_id, points, widths):
+		return false
+	if not candidate.add_path(end_stub_id, end_stub, end_stub_widths):
+		return false
+	if not candidate.are_paths_connected(ramp_path_id, GATEWAY_PATH_ID):
+		return false
+	return _commit_candidate(candidate)
+
+func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
+	if not initialize_gateway():
+		return {"valid": false, "error": "The permanent highway topology could not be initialized."}
+	var cell_levels: Dictionary = {}
+	for record in legacy_roads:
+		if not record is Array or record.size() < 2:
+			return {"valid": false, "error": "A legacy road record is malformed."}
+		var cell := Vector2i(int(record[0]), int(record[1]))
+		var level := clampi(int(record[2]) if record.size() >= 3 else 1, 1, 4)
+		cell_levels[cell] = maxi(level, int(cell_levels.get(cell, 1)))
+	cell_levels[LEGACY_GATEWAY_CELL] = 1
+
+	var cells: Array[Vector2i] = []
+	for cell in cell_levels.keys():
+		cells.append(cell)
+	cells.sort_custom(func(first: Vector2i, second: Vector2i) -> bool:
+			return first.x < second.x or (first.x == second.x and first.y < second.y)
+	)
+	var adjacency: Dictionary = {}
+	var total_edges := 0
+	for cell in cells:
+		var neighbors: Array[Vector2i] = []
+		for direction in LEGACY_CARDINAL_DIRECTIONS:
+			var neighbor: Vector2i = cell + direction
+			if cell_levels.has(neighbor):
+				neighbors.append(neighbor)
+		adjacency[cell] = neighbors
+		total_edges += neighbors.size()
+	total_edges = int(total_edges / 2.0)
+
+	for cell in cells:
+		var cell_neighbors: Array = adjacency[cell]
+		if cell_neighbors.is_empty() and cell != LEGACY_GATEWAY_CELL:
+			return {"valid": false, "error": "The legacy road data contains an isolated road tile at %s." % str(cell)}
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null:
+		return {"valid": false, "error": "The current Road V3 graph could not be cloned."}
+	for existing_path_id in candidate.get_path_ids():
+		if not _is_protected_path_id(existing_path_id):
+			if not candidate.remove_path(existing_path_id):
+				return {"valid": false, "error": "Could not clear the previous city-road graph."}
+
+	var visited_edges: Dictionary = {}
+	var chains: Array = []
+	for start_cell in cells:
+		var start_neighbors: Array = adjacency[start_cell]
+		if start_neighbors.size() == 2 and start_cell != LEGACY_GATEWAY_CELL:
+			continue
+		for neighbor in start_neighbors:
+			var first_edge := _legacy_edge_key(start_cell, neighbor)
+			if visited_edges.has(first_edge):
+				continue
+			var chain: Array[Vector2i] = [start_cell]
+			var previous_cell := start_cell
+			var current_cell: Vector2i = neighbor
+			visited_edges[first_edge] = true
+			chain.append(current_cell)
+			while current_cell != LEGACY_GATEWAY_CELL:
+				var current_neighbors: Array = adjacency[current_cell]
+				if current_neighbors.size() != 2:
+					break
+				var next_cell: Vector2i = current_neighbors[0]
+				if next_cell == previous_cell:
+					next_cell = current_neighbors[1]
+				var next_edge := _legacy_edge_key(current_cell, next_cell)
+				if visited_edges.has(next_edge):
+					break
+				visited_edges[next_edge] = true
+				previous_cell = current_cell
+				current_cell = next_cell
+				chain.append(current_cell)
+			if chain.size() >= 3 and chain[chain.size() - 1] == start_cell:
+				chain.pop_back()
+				var gateway_loop_mid := maxi(1, int(chain.size() / 2))
+				var gateway_loop_first: Array[Vector2i] = []
+				var gateway_loop_second: Array[Vector2i] = [chain[0]]
+				for index in range(gateway_loop_mid + 1):
+					gateway_loop_first.append(chain[index])
+				for index in range(chain.size() - 1, gateway_loop_mid - 1, -1):
+					gateway_loop_second.append(chain[index])
+				if gateway_loop_first.size() >= 2 and gateway_loop_second.size() >= 2:
+					chains.append(gateway_loop_first)
+					chains.append(gateway_loop_second)
+			elif chain.size() >= 2:
+				chains.append(chain)
+
+	# Any remaining unvisited edges belong to closed degree-two loops. Split
+	# each loop into two endpoint-to-endpoint paths sharing opposite graph nodes.
+	for start_cell in cells:
+		for neighbor in adjacency[start_cell]:
+			var first_edge := _legacy_edge_key(start_cell, neighbor)
+			if visited_edges.has(first_edge):
+				continue
+			var ring: Array[Vector2i] = [start_cell]
+			var previous_cell := start_cell
+			var current_cell: Vector2i = neighbor
+			visited_edges[first_edge] = true
+			while current_cell != start_cell:
+				ring.append(current_cell)
+				var next_cell := Vector2i(2147483647, 2147483647)
+				var current_neighbors: Array = adjacency[current_cell]
+				for possible_next_variant in current_neighbors:
+					var possible_next: Vector2i = possible_next_variant
+					if possible_next != previous_cell:
+						next_cell = possible_next
+						break
+				if next_cell.x == 2147483647:
+					break
+				var next_edge := _legacy_edge_key(current_cell, next_cell)
+				if visited_edges.has(next_edge) and next_cell != start_cell:
+					break
+				visited_edges[next_edge] = true
+				previous_cell = current_cell
+				current_cell = next_cell
+			if current_cell == start_cell and ring.size() >= 3:
+				var opposite_index := maxi(1, int(ring.size() / 2))
+				var first_loop: Array[Vector2i] = []
+				var second_loop: Array[Vector2i] = [ring[0]]
+				for index in range(opposite_index + 1):
+					first_loop.append(ring[index])
+				for index in range(ring.size() - 1, opposite_index - 1, -1):
+					second_loop.append(ring[index])
+				if first_loop.size() >= 2 and second_loop.size() >= 2:
+					chains.append(first_loop)
+					chains.append(second_loop)
+
+	if visited_edges.size() != total_edges:
+		return {"valid": false, "error": "The legacy road cells contain an unresolved or malformed loop."}
+	var path_index := 0
+	for chain_variant in chains:
+		var chain: Array = chain_variant
+		if chain.size() < 2:
+			continue
+		var points := PackedVector3Array()
+		var widths := PackedFloat32Array()
+		for cell_variant in chain:
+			var cell: Vector2i = cell_variant
+			points.append(_legacy_cell_to_world(cell))
+			widths.append(_legacy_width_for_level(int(cell_levels.get(cell, 1))))
+		var path_id := "legacy_road_%04d" % path_index
+		if not candidate.add_path(path_id, points, widths):
+			return {"valid": false, "error": "Could not migrate legacy road chain %s." % str(chain)}
+		path_index += 1
+	for path_id in candidate.get_path_ids():
+		if path_id.begins_with("legacy_road_") and not candidate.are_paths_connected(path_id, GATEWAY_PATH_ID):
+			return {"valid": false, "error": "A legacy road component is disconnected from the highway gateway."}
+	if not candidate.validate().is_empty():
+		return {"valid": false, "error": "The migrated Road V3 graph failed topology validation."}
+	if not _commit_candidate(candidate):
+		return {"valid": false, "error": "The migrated Road V3 graph could not be rendered or committed."}
+	return {"valid": true, "paths_created": path_index, "cells_migrated": cell_levels.size()}
+
+func _legacy_cell_to_world(cell: Vector2i) -> Vector3:
+	return Vector3(float(cell.x) * 2.0 + 1.0, GATEWAY_SURFACE_Y, float(cell.y) * 2.0 + 1.0)
+
+func _legacy_width_for_level(level: int) -> float:
+	match clampi(level, 1, 4):
+		1: return 1.16
+		2: return 1.32
+		3: return 1.48
+		_: return 1.64
+
+func _legacy_edge_key(first: Vector2i, second: Vector2i) -> String:
+	var a := first
+	var b := second
+	if a.x > b.x or (a.x == b.x and a.y > b.y):
+		a = second
+		b = first
+	return "%d,%d|%d,%d" % [a.x, a.y, b.x, b.y]
+
+func _get_autoload_node(autoload_name: String) -> Node:
+	return get_node_or_null("/root/" + autoload_name) if is_inside_tree() else null
+
+func set_road_mode(active: bool) -> void:
+	is_road_upgrade_mode = false
+	if active:
+		var build_manager := _get_autoload_node("BuildManager")
+		if build_manager != null:
+			build_manager.call("cancel_placement")
+	super.set_road_mode(active)
+
+func set_road_upgrade_mode(active: bool) -> void:
+	is_road_mode = false
+	is_road_upgrade_mode = active
+	if active:
+		cancel_stroke()
+		var build_manager := _get_autoload_node("BuildManager")
+		if build_manager != null:
+			build_manager.call("cancel_placement")
+	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
+
+func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
+	var nearest := get_nearest_road_sample(start, GATEWAY_PATH_ID)
+	if nearest.is_empty() or float(nearest["distance"]) > float(nearest["width"]) * 0.5 + ROAD_ACCESS_CLEARANCE:
+		return false
+	return super.begin_stroke(nearest["point"], width)
+
+func append_stroke_point(point: Vector3, width: float = 1.16) -> bool:
+	var nearest := get_nearest_road_sample(point, GATEWAY_PATH_ID)
+	var snapped_point := point
+	if not nearest.is_empty() and float(nearest["distance"]) <= float(nearest["width"]) * 0.5 + ROAD_ACCESS_CLEARANCE:
+		snapped_point = nearest["point"]
+	return super.append_stroke_point(snapped_point, width)
+
+func validate_active_stroke() -> Dictionary:
+	var points := get_stroke_preview_points()
+	var widths := get_stroke_preview_widths()
+	if points.size() < 2:
+		return {"valid": false, "error": "Drag from an existing road to another connected point.", "cells": [], "cost": 0}
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null:
+		return {"valid": false, "error": "The Road V3 graph could not be staged.", "cells": [], "cost": 0}
+	var path_id := "__active_stroke_validation__"
+	var serial := 0
+	while not candidate.get_path(path_id).is_empty():
+		serial += 1
+		path_id = "__active_stroke_validation_%d__" % serial
+	if not candidate.add_path(path_id, points, widths):
+		return {"valid": false, "error": "The stroke geometry cannot join the road network.", "cells": [], "cost": 0}
+	if not candidate.are_paths_connected(path_id, GATEWAY_PATH_ID):
+		return {"valid": false, "error": "The route must connect to the permanent highway network at both ends.", "cells": [], "cost": 0}
+	var build_manager := _get_autoload_node("BuildManager")
+	var land_manager := _get_autoload_node("LandExpansionManager")
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if build_manager == null or land_manager == null or economy_manager == null:
+		return {"valid": false, "error": "City services are not ready for road construction.", "cells": [], "cost": 0}
+	var cells: Dictionary = {}
+	var cost := 0
+	for segment_index in range(points.size() - 1):
+		var segment_start: Vector3 = points[segment_index]
+		var segment_end: Vector3 = points[segment_index + 1]
+		var sample_count := maxi(1, ceili(segment_start.distance_to(segment_end) / 0.5))
+		for sample_index in range(sample_count + 1):
+			var sample_position := segment_start.lerp(segment_end, float(sample_index) / float(sample_count))
+			var cell: Vector2i = build_manager.call("world_to_grid", sample_position)
+			if cells.has(cell):
+				continue
+			cells[cell] = true
+			if bool(land_manager.call("is_cell_in_highway_asphalt_reserve", cell)):
+				return {"valid": false, "error": "The route crosses the permanent highway asphalt corridor.", "cells": cells.keys(), "cost": cost}
+			if has_road(cell):
+				continue
+			if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
+				return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
+			if not bool(land_manager.call("is_cell_road_buildable", cell)) or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
+				return {"valid": false, "error": "The route crosses a reserved or occupied plot.", "cells": cells.keys(), "cost": cost}
+			cost += ROAD_COST_PER_CELL
+	if not bool(economy_manager.call("can_afford", cost)):
+		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": cells.keys(), "cost": cost}
+	return {"valid": true, "error": "", "cells": cells.keys(), "cost": cost}
+
+func commit_active_stroke() -> bool:
+	var validation := validate_active_stroke()
+	if not bool(validation.get("valid", false)):
+		return false
+	var cost := int(validation.get("cost", 0))
+	var cells: Array = validation.get("cells", [])
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if economy_manager == null:
+		return false
+	if cost > 0 and not bool(economy_manager.call("spend_simoleons", cost)):
+		return false
+	var path_id := "city_road_%06d" % _next_city_path_serial
+	while not graph.get_path(path_id).is_empty():
+		_next_city_path_serial += 1
+		path_id = "city_road_%06d" % _next_city_path_serial
+	_next_city_path_serial += 1
+	if not super.commit_stroke(path_id):
+		if cost > 0:
+			economy_manager.call("add_simoleons", cost)
+		return false
+	for cell_variant in cells:
+		var cell: Vector2i = cell_variant
+		road_placed.emit(cell)
+	return true
+
+func _cell_world_position(cell: Vector2i) -> Vector3:
+	return Vector3(float(cell.x) * 2.0 + 1.0, ROAD_SURFACE_Y, float(cell.y) * 2.0 + 1.0)
+
+func _path_id_at_cell(cell: Vector2i) -> String:
+	var sample := get_nearest_road_sample(_cell_world_position(cell))
+	if sample.is_empty() or float(sample["distance"]) > maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE):
+		return ""
+	var path_id := str(sample["path_id"])
+	if _is_protected_path_id(path_id):
+		return ""
+	return path_id
+
+func has_road(cell: Vector2i) -> bool:
+	var sample := get_nearest_road_sample(_cell_world_position(cell))
+	return not sample.is_empty() and float(sample["distance"]) <= maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE)
+
+func has_road_near_position(world_position: Vector3, clearance: float = ROAD_ACCESS_CLEARANCE) -> bool:
+	if not is_finite(clearance) or clearance < 0.0:
+		return false
+	var sample := get_nearest_road_sample(world_position)
+	return not sample.is_empty() and float(sample["distance"]) <= float(sample["width"]) * 0.5 + clearance
+
+func is_road_connected_to_gateway(cell: Vector2i) -> bool:
+	var sample := get_nearest_road_sample(_cell_world_position(cell), GATEWAY_PATH_ID)
+	return not sample.is_empty() and float(sample["distance"]) <= maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE) and is_path_gateway_connected(str(sample["path_id"]))
+
+func validate_road_path(path_cells: Array) -> Dictionary:
+	if path_cells.size() < 2:
+		return {"valid": false, "error": "A road route needs at least two connected points.", "cells": [], "cost": 0}
+	var build_manager := _get_autoload_node("BuildManager")
+	var land_manager := _get_autoload_node("LandExpansionManager")
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if build_manager == null or land_manager == null or economy_manager == null:
+		return {"valid": false, "error": "City services are not ready for road construction.", "cells": [], "cost": 0}
+	var points := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	var unique_cells: Array[Vector2i] = []
+	for cell in path_cells:
+		if not unique_cells.is_empty() and unique_cells[unique_cells.size() - 1] == cell:
+			continue
+		if bool(land_manager.call("is_cell_in_highway_asphalt_reserve", cell)):
+			return {"valid": false, "error": "This tile is reserved for the permanent highway asphalt corridor.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+		if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
+			return {"valid": false, "error": "This road route crosses land that is outside the unlocked build area.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+		if not has_road(cell):
+			if not bool(land_manager.call("is_cell_road_buildable", cell)):
+				return {"valid": false, "error": "This tile is reserved for the permanent highway corridor.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+			if not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
+				return {"valid": false, "error": "This tile is occupied by a building.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+		unique_cells.append(cell)
+		points.append(_cell_world_position(cell))
+		widths.append(CITY_ROAD_WIDTHS[0])
+	if unique_cells.size() < 2:
+		return {"valid": false, "error": "The route does not contain a new road segment.", "cells": unique_cells, "cost": 0}
+	var path_id := "__validation_candidate__"
+	var serial := 0
+	while not graph.get_path(path_id).is_empty():
+		serial += 1
+		path_id = "__validation_candidate_%d__" % serial
+	var validation := validate_build_path(path_id, points, widths)
+	var new_cell_count := 0
+	for cell in unique_cells:
+		if not has_road(cell):
+			new_cell_count += 1
+	var cost := new_cell_count * ROAD_COST_PER_CELL
+	if not bool(validation.get("valid", false)):
+		return {"valid": false, "error": str(validation.get("error", "The route does not connect to the highway network.")), "cells": unique_cells, "cost": cost}
+	if not bool(economy_manager.call("can_afford", cost)):
+		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": unique_cells, "cost": cost}
+	return {"valid": true, "error": "", "cells": unique_cells, "cost": cost}
+
+func place_road_path(path_cells: Array[Vector2i]) -> bool:
+	var validation := validate_road_path(path_cells)
+	if not bool(validation.get("valid", false)):
+		return false
+	var cells: Array = validation["cells"]
+	var new_cells: Array[Vector2i] = []
+	var points := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	for cell_variant in cells:
+		var cell: Vector2i = cell_variant
+		points.append(_cell_world_position(cell))
+		widths.append(CITY_ROAD_WIDTHS[0])
+		if not has_road(cell):
+			new_cells.append(cell)
+	if new_cells.is_empty():
+		return true
+	var cost := int(validation["cost"])
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if economy_manager == null or not bool(economy_manager.call("spend_simoleons", cost)):
+		return false
+	var path_id := "city_road_%06d" % _next_city_path_serial
+	while not graph.get_path(path_id).is_empty():
+		_next_city_path_serial += 1
+		path_id = "city_road_%06d" % _next_city_path_serial
+	_next_city_path_serial += 1
+	if not place_build_path(path_id, points, widths):
+		economy_manager.call("add_simoleons", cost)
+		return false
+	for cell in new_cells:
+		road_placed.emit(cell)
+	return true
+
+func get_road_cell_equivalent_count() -> int:
+	var total_length := 0.0
+	for path_id in graph.get_path_ids():
+		if _is_protected_path_id(path_id):
+			continue
+		var path := graph.get_path(path_id)
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		for index in range(points.size() - 1):
+			total_length += points[index].distance_to(points[index + 1])
+	return roundi(total_length / 2.0)
+
+func get_road_level(cell: Vector2i) -> int:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty():
+		return 1
+	var path := graph.get_path(path_id)
+	var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+	if widths.is_empty():
+		return 1
+	var width := widths[0]
+	for value in widths:
+		width = maxf(width, value)
+	for index in range(CITY_ROAD_WIDTHS.size()):
+		if width <= float(CITY_ROAD_WIDTHS[index]) + 0.01:
+			return index + 1
+	return 4
+
+func get_road_level_name(level: int) -> String:
+	match clampi(level, 1, 4):
+		1: return "2-lane road"
+		2: return "4-lane road"
+		3: return "6-lane road"
+		_: return "Avenue"
+
+func get_road_upgrade_cost(cell: Vector2i) -> int:
+	var level := get_road_level(cell)
+	return int(ROAD_UPGRADE_COSTS_PER_LEVEL[level - 1]) if level < 4 else 0
+
+func get_road_upgrade_error(cell: Vector2i) -> String:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty():
+		return "Tap an existing city road to upgrade it. Highway and ramp surfaces are permanent."
+	if not is_path_gateway_connected(path_id):
+		return "Road must connect to the highway Gateway before upgrading."
+	var level := get_road_level(cell)
+	if level >= 4:
+		return "This road is already an Avenue."
+	var required_level := int(ROAD_UPGRADE_REQUIRED_LEVELS[level - 1])
+	var game_manager := _get_autoload_node("GameManager")
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if game_manager == null or economy_manager == null:
+		return "City services are not ready for road upgrades."
+	if int(game_manager.get("level")) < required_level:
+		return "Unlocks at City Level %d." % required_level
+	var cost := get_road_upgrade_cost(cell)
+	if not bool(economy_manager.call("can_afford", cost)):
+		return "Not enough Simoleons. Upgrade costs %d." % cost
+	return ""
+
+func upgrade_road(cell: Vector2i) -> bool:
+	var error := get_road_upgrade_error(cell)
+	if not error.is_empty():
+		return false
+	var path_id := _path_id_at_cell(cell)
+	var path := graph.get_path(path_id)
+	var old_widths: PackedFloat32Array = path["widths"]
+	var new_level := get_road_level(cell) + 1
+	var new_widths := PackedFloat32Array()
+	for _index in range(old_widths.size()):
+		new_widths.append(float(CITY_ROAD_WIDTHS[new_level - 1]))
+	var cost := get_road_upgrade_cost(cell)
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if economy_manager == null or not bool(economy_manager.call("spend_simoleons", cost)):
+		return false
+	if not update_path_widths(path_id, new_widths):
+		economy_manager.call("add_simoleons", cost)
+		return false
+	road_upgraded.emit(cell, new_level)
+	return true
+
+func get_road_placement_error(cell: Vector2i) -> String:
+	var validation := validate_road_path([cell, cell + Vector2i.RIGHT])
+	return "" if bool(validation.get("valid", false)) else str(validation.get("error", "Cannot build road here."))
+
+func _polyline_length(points: PackedVector3Array) -> float:
+	var total := 0.0
+	for index in range(points.size() - 1):
+		total += points[index].distance_to(points[index + 1])
+	return total
+
+func _point_at_polyline_distance(points: PackedVector3Array, widths: PackedFloat32Array, distance: float) -> Dictionary:
+	var remaining := clampf(distance, 0.0, _polyline_length(points))
+	for index in range(points.size() - 1):
+		var segment_length := points[index].distance_to(points[index + 1])
+		if remaining <= segment_length or index == points.size() - 2:
+			var weight := clampf(remaining / maxf(segment_length, 0.0001), 0.0, 1.0)
+			return {
+				"point": points[index].lerp(points[index + 1], weight),
+				"width": lerpf(widths[index], widths[index + 1], weight)
+			}
+		remaining -= segment_length
+	return {"point": points[points.size() - 1], "width": widths[widths.size() - 1]}
+
+func _slice_polyline(points: PackedVector3Array, widths: PackedFloat32Array, start_distance: float, end_distance: float) -> Dictionary:
+	var total := _polyline_length(points)
+	var start := clampf(start_distance, 0.0, total)
+	var finish := clampf(end_distance, start, total)
+	if finish - start < 0.05:
+		return {"points": PackedVector3Array(), "widths": PackedFloat32Array()}
+	var result_points := PackedVector3Array()
+	var result_widths := PackedFloat32Array()
+	var start_sample := _point_at_polyline_distance(points, widths, start)
+	result_points.append(start_sample["point"])
+	result_widths.append(float(start_sample["width"]))
+	var traversed := 0.0
+	for index in range(1, points.size() - 1):
+		traversed += points[index - 1].distance_to(points[index])
+		if traversed > start + 0.001 and traversed < finish - 0.001:
+			result_points.append(points[index])
+			result_widths.append(widths[index])
+	var end_sample := _point_at_polyline_distance(points, widths, finish)
+	if result_points[result_points.size() - 1].distance_to(end_sample["point"]) > 0.001:
+		result_points.append(end_sample["point"])
+		result_widths.append(float(end_sample["width"]))
+	else:
+		result_widths[result_widths.size() - 1] = float(end_sample["width"])
+	return {"points": result_points, "widths": result_widths}
+
+func _apply_road_cut(candidate: RoadGraphV3, path_id: String, world_position: Vector3) -> bool:
+	if candidate == null or _is_protected_path_id(path_id):
+		return false
+	var path := candidate.get_path(path_id)
+	if path.is_empty():
+		return false
+	var points: PackedVector3Array = path["points"]
+	var widths: PackedFloat32Array = path["widths"]
+	var nearest := get_nearest_road_sample(world_position)
+	if nearest.is_empty() or str(nearest["path_id"]) != path_id:
+		return false
+	var segment_index := int(nearest["segment_index"])
+	var segment_weight := float(nearest["segment_weight"])
+	var distance_along := 0.0
+	for index in range(segment_index):
+		distance_along += points[index].distance_to(points[index + 1])
+	distance_along += points[segment_index].distance_to(points[segment_index + 1]) * segment_weight
+	var total := _polyline_length(points)
+	var cut_start := maxf(0.0, distance_along - 1.0)
+	var cut_end := minf(total, distance_along + 1.0)
+	if not candidate.remove_path(path_id):
+		return false
+	var slices := [
+		{"side": "left", "start": 0.0, "end": cut_start},
+		{"side": "right", "start": cut_end, "end": total}
+	]
+	for slice_data in slices:
+		var slice := _slice_polyline(points, widths, float(slice_data["start"]), float(slice_data["end"]))
+		var slice_points: PackedVector3Array = slice["points"]
+		var slice_widths: PackedFloat32Array = slice["widths"]
+		if slice_points.size() < 2:
+			continue
+		var new_id := "%s_cut_%s_%06d" % [path_id, str(slice_data["side"]), _next_city_path_serial]
+		while not candidate.get_path(new_id).is_empty():
+			_next_city_path_serial += 1
+			new_id = "%s_cut_%s_%06d" % [path_id, str(slice_data["side"]), _next_city_path_serial]
+		_next_city_path_serial += 1
+		if not candidate.add_path(new_id, slice_points, slice_widths):
+			return false
+	return candidate.validate().is_empty()
+
+func remove_road(cell: Vector2i) -> bool:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty() or _is_protected_path_id(path_id):
+		return false
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if not _apply_road_cut(candidate, path_id, _cell_world_position(cell)):
+		return false
+	if not _commit_candidate(candidate):
+		return false
+	road_removed.emit(cell)
+	return true
+
+func get_disconnected_road_count_if_removed(cell: Vector2i) -> int:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty() or _is_protected_path_id(path_id):
+		return 0
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if not _apply_road_cut(candidate, path_id, _cell_world_position(cell)):
+		return 0
+	var disconnected_length := 0.0
+	for other_id in candidate.get_path_ids():
+		if _is_protected_path_id(other_id):
+			continue
+		if not candidate.are_paths_connected(other_id, GATEWAY_PATH_ID):
+			var disconnected_path := candidate.get_path(other_id)
+			var disconnected_points: PackedVector3Array = disconnected_path.get("points", PackedVector3Array())
+			disconnected_length += _polyline_length(disconnected_points)
+	return roundi(disconnected_length / 2.0)
+
+func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty() or _is_protected_path_id(path_id):
+		return 0
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if not _apply_road_cut(candidate, path_id, _cell_world_position(cell)):
+		return 0
+	var candidate_system := RoadSystemV3.new()
+	candidate_system.set_render_scene_nodes_enabled(false)
+	candidate_system.graph = candidate
+	var build_manager := _get_autoload_node("BuildManager")
+	if build_manager == null:
+		candidate_system.free()
+		return 0
+	var count := 0
+	var buildings: Dictionary = build_manager.get("buildings")
+	var building_types: Dictionary = build_manager.get("building_types")
+	for building in buildings.values():
+		if not is_instance_valid(building):
+			continue
+		var definition: Dictionary = building_types.get(building.building_type, {})
+		var size: Vector2i = definition.get("size", Vector2i.ONE)
+		var has_access := false
+		for x in range(size.x):
+			for frontage in [building.grid_pos + Vector2i(x, -1), building.grid_pos + Vector2i(x, size.y)]:
+				if candidate_system.has_gateway_road_access(_cell_world_position(frontage), ROAD_ACCESS_CLEARANCE):
+					has_access = true
+		for y in range(size.y):
+			for frontage in [building.grid_pos + Vector2i(-1, y), building.grid_pos + Vector2i(size.x, y)]:
+				if candidate_system.has_gateway_road_access(_cell_world_position(frontage), ROAD_ACCESS_CLEARANCE):
+					has_access = true
+		if not has_access:
+			count += 1
+	candidate_system.free()
+	return count
+
+func remove_build_path(path_id: String) -> bool:
+	if _is_protected_path_id(path_id):
+		return false
+	return remove_path(path_id)
+
+func _build_canonical_protected_graph() -> RoadGraphV3:
+	var candidate := RoadGraphV3.new()
+	if not candidate.add_path(
+		HIGHWAY_EASTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return null
+	if not candidate.add_path(
+		HIGHWAY_WESTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return null
+	if not candidate.add_path(GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
+		return null
+	if not candidate.add_path(
+		HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_START_X, HIGHWAY_SURFACE_Y, 0.0)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
+	):
+		return null
+	if not candidate.add_path(
+		STARTER_ACCESS_PATH_ID,
+		PackedVector3Array([
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 1.0),
+			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+		]),
+		PackedFloat32Array([1.16, 1.16, 1.16])
+	):
+		return null
+	for ramp_spec in _get_builtin_highway_ramp_specs():
+		var suffix := str(ramp_spec["name"])
+		var points: PackedVector3Array = ramp_spec["points"]
+		var widths: PackedFloat32Array = ramp_spec["widths"]
+		var start_stub := PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, points[0].y, points[0].z),
+			points[0]
+		])
+		var end_stub := PackedVector3Array([
+			points[points.size() - 1],
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
+		])
+		if not candidate.add_path(
+			RAMP_START_STUB_PREFIX + suffix,
+			start_stub,
+			PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, widths[0]])
+		):
+			return null
+		if not candidate.add_path(HIGHWAY_RAMP_PREFIX + suffix, points, widths):
+			return null
+		if not candidate.add_path(
+			RAMP_END_STUB_PREFIX + suffix,
+			end_stub,
+			PackedFloat32Array([widths[widths.size() - 1], 8.0])
+		):
+			return null
+		if not candidate.are_paths_connected(HIGHWAY_RAMP_PREFIX + suffix, GATEWAY_PATH_ID):
+			return null
+	if not candidate.validate().is_empty():
+		return null
+	return candidate
+
+func clear_city_paths() -> bool:
+	# Rebuild the protected motorway/gateway/ramp topology from canonical source
+	# geometry. Merely deleting city paths leaves stale #cross/#split fragments
+	# behind when a city road had intersected a permanent ramp stub.
+	var candidate := _build_canonical_protected_graph()
+	return _commit_candidate(candidate) if candidate != null else false
+
+func _is_protected_path_id(path_id: String) -> bool:
+	return (
+		path_id == GATEWAY_PATH_ID
+		or path_id.begins_with(GATEWAY_PATH_ID + "#split-")
+		or path_id == HIGHWAY_EASTBOUND_PATH_ID
+		or path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID + "#split-")
+		or path_id == HIGHWAY_WESTBOUND_PATH_ID
+		or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID + "#split-")
+		or path_id == STARTER_ACCESS_PATH_ID
+		or path_id.begins_with(STARTER_ACCESS_PATH_ID + "#split-")
+		or path_id == HIGHWAY_CONNECTOR_STUB_PATH_ID
+		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID + "#split-")
+		or path_id.begins_with(RAMP_START_STUB_PREFIX)
+		or path_id.begins_with(RAMP_END_STUB_PREFIX)
+		or path_id.begins_with(HIGHWAY_RAMP_PREFIX)
+	)
+
+func is_path_gateway_connected(path_id: String) -> bool:
+	return graph.are_paths_connected(path_id, GATEWAY_PATH_ID)
+
+func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0.0) -> bool:
+	if not is_finite(extra_clearance) or extra_clearance < 0.0:
+		return false
+	var sample := get_nearest_road_sample(world_position, GATEWAY_PATH_ID)
+	if sample.is_empty():
+		return false
+	if float(sample["distance"]) > float(sample["width"]) * 0.5 + extra_clearance:
+		return false
+	return true

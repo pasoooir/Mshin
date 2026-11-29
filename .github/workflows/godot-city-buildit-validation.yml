@@ -53,6 +53,48 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Independent Road V3 topology smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/RoadGraphV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-road-v3.log; then exit 1; fi
+          grep -F "[RoadGraphV3Smoke] PASS" /tmp/godot-road-v3.log
+
+      - name: Independent Road V3 mesh geometry smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/RoadMeshV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3-mesh.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-road-v3-mesh.log; then exit 1; fi
+          grep -F "[RoadMeshV3Smoke] PASS" /tmp/godot-road-v3-mesh.log
+
+      - name: Independent Road V3 shoulders and edge markings smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/RoadDetailV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3-details.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-road-v3-details.log; then exit 1; fi
+          grep -F "[RoadDetailV3Smoke] PASS" /tmp/godot-road-v3-details.log
+
+      - name: Independent Road V3 runtime mesh staging and persistence smoke test
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/RoadRuntimeV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3-runtime.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-runtime.log; then exit 1; fi
+          grep -F "[RoadRuntimeV3Smoke] PASS" /tmp/godot-road-v3-runtime.log
+
+      - name: Independent Road V3 gateway-connected system smoke test
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/RoadSystemV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3-system.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-system.log; then exit 1; fi
+          grep -F "[RoadSystemV3Smoke] PASS" /tmp/godot-road-v3-system.log
+
+      - name: Independent Road V3 legacy tile migration smoke test
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/RoadSystemV3MigrationSmoke.gd 2>&1 | tee /tmp/godot-road-v3-migration.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-migration.log; then exit 1; fi
+          grep -F "[RoadSystemV3MigrationSmoke] PASS" /tmp/godot-road-v3-migration.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail
@@ -153,7 +195,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Accept licenses without invoking the deprecated "tools" package.
           { yes || true; } | "$ANDROID_SDKMANAGER" --licenses >/dev/null
           "$ANDROID_SDKMANAGER" --install \
             "platform-tools" \
@@ -219,7 +260,7 @@ jobs:
           APK="godot-city-buildit/build/android/PasooCityBuildIt.apk"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING"
+          printf '%s\\n' "$BADGING"
           grep -Fq "package: name='com.pasoo.citybuildit'" <<< "$BADGING"
           grep -Fq "application-label:'Pasoo City BuildIt'" <<< "$BADGING"
           sha256sum "$APK"
