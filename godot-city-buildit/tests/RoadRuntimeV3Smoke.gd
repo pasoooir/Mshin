@@ -7,7 +7,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var runtime := RuntimeScript.new()
-	root.add_child(runtime)
 	var widths := PackedFloat32Array([6.0, 6.0])
 	assert(runtime.add_path("west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), widths))
 	print("[RoadRuntimeV3Smoke] after west")
@@ -34,7 +33,6 @@ func _run() -> void:
 	assert(runtime.are_paths_connected("west", "north"))
 	var snapshot := runtime.to_dict()
 	var restored := RuntimeScript.new()
-	root.add_child(restored)
 	assert(restored.restore_network(snapshot))
 	print("[RoadRuntimeV3Smoke] after restore")
 	await process_frame
@@ -57,7 +55,6 @@ func _run() -> void:
 	assert(runtime.get_rendered_path_count() == 2)
 	assert(not runtime.remove_path("missing"))
 	var stroke_runtime := RuntimeScript.new()
-	root.add_child(stroke_runtime)
 	assert(not stroke_runtime.begin_stroke(Vector3.ZERO, 6.0))
 	stroke_runtime.set_road_mode(true)
 	assert(stroke_runtime.begin_stroke(Vector3(-5.0, 0.0, 0.0), 6.0))
