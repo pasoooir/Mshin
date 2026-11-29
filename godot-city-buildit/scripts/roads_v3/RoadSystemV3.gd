@@ -90,9 +90,19 @@ func _has_current_gateway_topology() -> bool:
 	for required_path_id in required_path_ids:
 		if graph.get_path(required_path_id).is_empty():
 			return false
+	if not graph.get_path(HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty():
+		return false
 	for ramp_id in [EASTBOUND_ENTRY_RAMP_ID, EASTBOUND_EXIT_RAMP_ID, WESTBOUND_ENTRY_RAMP_ID, WESTBOUND_EXIT_RAMP_ID]:
 		if graph.get_path(ramp_id).is_empty() or not graph.are_paths_connected(ramp_id, GATEWAY_PATH_ID):
 			return false
+	if not graph.are_paths_connected(EASTBOUND_ENTRY_RAMP_ID, HIGHWAY_EASTBOUND_PATH_ID):
+		return false
+	if not graph.are_paths_connected(EASTBOUND_EXIT_RAMP_ID, HIGHWAY_EASTBOUND_PATH_ID):
+		return false
+	if not graph.are_paths_connected(WESTBOUND_ENTRY_RAMP_ID, HIGHWAY_WESTBOUND_PATH_ID):
+		return false
+	if not graph.are_paths_connected(WESTBOUND_EXIT_RAMP_ID, HIGHWAY_WESTBOUND_PATH_ID):
+		return false
 	var gateway: Dictionary = graph.get_path(GATEWAY_PATH_ID)
 	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
 	var gateway_widths: PackedFloat32Array = gateway.get("widths", PackedFloat32Array())
