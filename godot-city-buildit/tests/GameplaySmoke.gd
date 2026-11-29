@@ -350,6 +350,8 @@ func _test_highway_traffic_visual() -> void:
 	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute motorway simulation must complete repeated safe overtaking lane changes.")
 	_check(traffic.get_completed_city_entry_count() > 0, "City-origin vehicles must merge onto both directional carriageways and reach their motorway sinks.")
 	_check(traffic.get_completed_city_exit_count() > 0, "Motorway vehicles must take directional exit ramps and reach the city sink.")
+	_check(traffic.get_completed_city_entry_count_for_direction(1) > 0 and traffic.get_completed_city_entry_count_for_direction(-1) > 0, "Both eastbound and westbound city-entry ramps must carry completed trips.")
+	_check(traffic.get_completed_city_exit_count_for_direction(1) > 0 and traffic.get_completed_city_exit_count_for_direction(-1) > 0, "Both eastbound and westbound city-exit ramps must carry completed trips.")
 	_check(traffic.get_completed_through_trip_count() > 0 and traffic.get_despawned_vehicle_count() > 0, "Through traffic must leave the finite motorway endpoints instead of looping or teleporting.")
 	_check(traffic.get_spawned_vehicle_count() > 24, "The motorway traffic source must replenish vehicles during sustained simulation.")
 	traffic.free()
