@@ -6,6 +6,15 @@ const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+const RoadGeometryUtilsScript = preload("res://scripts/roads/geometry/RoadGeometryUtils.gd")
+const RoadMeshGeneratorScript = preload("res://scripts/roads/geometry/RoadMeshGenerator.gd")
+const RoadPathDataScript = preload("res://scripts/roads/data/RoadPathData.gd")
+const RoadProfileScript = preload("res://scripts/roads/data/RoadProfile.gd")
+const RoadNetworkManagerScript = preload("res://scripts/roads/systems/RoadNetworkManager.gd")
+const RoadNetworkDataScript = preload("res://scripts/roads/data/RoadNetworkData.gd")
+const RoadJunctionDataScript = preload("res://scripts/roads/data/RoadJunctionData.gd")
+const RoadValidationScript = preload("res://scripts/roads/systems/RoadValidation.gd")
+const RoadJunctionGeneratorScript = preload("res://scripts/roads/geometry/RoadJunctionGenerator.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -60,6 +69,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
+	_test_road_geometry_v2_foundation()
 	_test_shared_asphalt_material_contract()
 	_test_city_road_surface_detail_contract()
 	_test_hud_touch_session_ownership()
@@ -71,6 +81,108 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
+
+
+func _test_road_geometry_v2_foundation() -> void:
+	var straight_points := PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 10.0),
+		Vector3(0.0, 0.0, 20.0)
+	])
+	var straight_widths := PackedFloat32Array([8.0, 8.0, 8.0])
+	var straight_frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(straight_points, straight_widths)
+	_check(straight_frames.size() == 3, "Road V2 must create one bounded join frame for every valid centerline knot.")
+	for frame in straight_frames:
+		_check(not bool(frame.get("bevel", true)), "A straight road must not create unnecessary bevel joins.")
+		var left: Vector3 = frame["left_out"]
+		var right: Vector3 = frame["right_out"]
+		_check(is_equal_approx(left.distance_to(right), 8.0), "Straight road offset boundaries must preserve the authored full pavement width.")
+
+	var curve_points := PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(10.0, 0.0, 0.0),
+		Vector3(10.0, 0.0, 10.0)
+	])
+	var curve_frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(curve_points, PackedFloat32Array([6.0, 6.0, 6.0]))
+	_check(curve_frames.size() == 3 and not bool(curve_frames[1].get("bevel", true)), "A regular 90-degree road bend must use a bounded miter join.")
+
+	var sharp_points := PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(10.0, 0.0, 0.0),
+		Vector3(0.5, 0.0, 1.5)
+	])
+	var sharp_frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(sharp_points, PackedFloat32Array([6.0, 6.0, 6.0]))
+	_check(sharp_frames.size() == 3 and bool(sharp_frames[1].get("bevel", false)), "An acute road reversal must fall back to a bevel instead of producing an unbounded miter spike.")
+
+	var duplicate_points := PackedVector3Array([
+		Vector3.ZERO,
+		Vector3.ZERO,
+		Vector3(0.0, 0.0, 5.0)
+	])
+	_check(RoadGeometryUtilsScript.build_join_frames(duplicate_points, PackedFloat32Array([6.0, 6.0, 6.0])).is_empty(), "Degenerate centerline segments must be rejected before mesh generation.")
+
+	var path_data = RoadPathDataScript.new()
+	path_data.stable_id = "road_v2_curve_probe"
+	path_data.profile_id = "street_standard"
+	path_data.centerline = curve_points
+	path_data.widths = PackedFloat32Array([6.0, 6.0, 6.0])
+	_check(path_data.is_valid(), "Road path resources must validate their centerline and per-knot widths.")
+	var ribbon: ArrayMesh = RoadMeshGeneratorScript.build_surface(path_data)
+	_check(ribbon != null and ribbon.get_surface_count() == 1, "A valid curved road path must produce one continuous ArrayMesh surface.")
+	if ribbon != null:
+		var bounds: AABB = ribbon.get_aabb()
+		_check(bounds.size.x > 10.0 and bounds.size.z > 10.0, "A curved road ribbon must span its full path and pavement width.")
+
+	var standard_profile = RoadProfileScript.new()
+	_check(standard_profile.is_valid(), "The standard road profile resource must pass its own dimensional validation.")
+	standard_profile.has_median = false
+	standard_profile.median_width = 1.0
+	_check(not standard_profile.is_valid(), "A road profile must reject a nonzero median width when median support is disabled.")
+
+	var graph_path = RoadPathDataScript.new()
+	graph_path.stable_id = "long_diagonal"
+	graph_path.centerline = PackedVector3Array([Vector3.ZERO, Vector3(100.0, 0.0, 100.0)])
+	graph_path.widths = PackedFloat32Array([6.0, 6.0])
+	var network_manager = RoadNetworkManagerScript.new()
+	_check(network_manager.add_path(graph_path), "Road network manager must accept a valid path with a stable ID.")
+	_check(network_manager.get_path_ids() == ["long_diagonal"], "Road network manager must expose deterministic path IDs.")
+	_check(network_manager.find_path("long_diagonal") != null, "Road network manager must expose stored path lookup without shadowing Node.get_path().")
+	_check(network_manager.find_path("missing_path") == null, "Road network manager must return null for an unknown path ID.")
+	_check(network_manager.get_chunk_count() >= 4, "A long diagonal road must be indexed into every render chunk crossed by its segment bounds.")
+	var dirty_chunks: Array[Vector2i] = network_manager.consume_dirty_chunks()
+	_check(dirty_chunks.size() >= 4 and network_manager.consume_dirty_chunks().is_empty(), "Dirty render chunks must be returned once and cleared after consumption.")
+	_check(network_manager.remove_path("long_diagonal"), "Road network manager must remove an existing path.")
+	_check(not network_manager.remove_path("long_diagonal"), "Road network manager must reject removal of an unknown path.")
+	network_manager.free()
+
+	var invalid_network = RoadNetworkDataScript.new()
+	var network_path = RoadPathDataScript.new()
+	network_path.stable_id = "network_path"
+	network_path.centerline = PackedVector3Array([Vector3.ZERO, Vector3(10.0, 0.0, 0.0)])
+	network_path.widths = PackedFloat32Array([6.0, 6.0])
+	invalid_network.paths.append(network_path)
+	var dangling_junction = RoadJunctionDataScript.new()
+	dangling_junction.stable_id = "dangling_junction"
+	var dangling_path_ids: Array[String] = ["network_path", "missing_path"]
+	dangling_junction.connected_path_ids = dangling_path_ids
+	invalid_network.junctions.append(dangling_junction)
+	_check(not RoadValidationScript.validate_network(invalid_network).is_empty(), "Road network validation must reject junctions that reference missing path IDs.")
+
+	var t_arms: Array[Dictionary] = [
+		{"direction": Vector3(0.0, 0.0, -1.0), "width": 6.0},
+		{"direction": Vector3(1.0, 0.0, 0.0), "width": 6.0},
+		{"direction": Vector3(-1.0, 0.0, 0.0), "width": 6.0}
+	]
+	var t_junction: ArrayMesh = RoadJunctionGeneratorScript.build_junction_mesh(Vector3.ZERO, t_arms)
+	_check(t_junction != null and t_junction.get_surface_count() == 1, "A three-arm T junction must produce one continuous filled deck mesh.")
+	if t_junction != null:
+		var t_vertices: PackedVector3Array = t_junction.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_check(t_vertices.size() >= 9, "A T junction deck must contain triangulated surface geometry.")
+
+	var cross_arms: Array[Dictionary] = t_arms.duplicate()
+	cross_arms.append({"direction": Vector3(0.0, 0.0, 1.0), "width": 6.0})
+	var cross_junction: ArrayMesh = RoadJunctionGeneratorScript.build_junction_mesh(Vector3.ZERO, cross_arms)
+	_check(cross_junction != null and cross_junction.get_surface_count() == 1, "A four-arm junction must produce one continuous filled deck mesh.")
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
