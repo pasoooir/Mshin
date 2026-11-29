@@ -150,13 +150,12 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
-	# The gateway connector must stay on the city-facing side of the motorway.
-	# The westbound guardrail and central median remain continuous; only the
-	# east-side connector throat and two ramp portals are opened.
+	# The city gateway is one two-way road, not two independent slip ramps.
+	# Only the city-facing guardrail opens, exactly once, at the connector.
 	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
 	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
-	if east_clearance_gaps.size() != 3 or not west_clearance_gaps.is_empty():
-		push_error("[VisualPresentationSmoke] Only the city-facing guardrail may open for the connector and two slip ramps")
+	if east_clearance_gaps.size() != 1 or not west_clearance_gaps.is_empty():
+		push_error("[VisualPresentationSmoke] The single city connector must have exactly one east-side guardrail opening")
 		get_tree().quit(1)
 		return
 	if presentation._is_highway_clearance_gap(-1.0, 0.0) or not presentation._is_highway_clearance_gap(1.0, 0.0):
@@ -172,72 +171,33 @@ func _ready() -> void:
 	var road_system := RoadSystemV3Script.new()
 	road_system.set_render_scene_nodes_enabled(false)
 	if not road_system.initialize_gateway():
-		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent highway and ramp graph")
+		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent highway and single city connector")
 		get_tree().quit(1)
 		return
-	var ramp_specs: Array[Dictionary] = road_system._get_builtin_highway_ramp_specs()
-	var carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
-	for ramp_spec in ramp_specs:
-		var ramp_points: PackedVector3Array = ramp_spec["points"]
-		var ramp_widths: PackedFloat32Array = ramp_spec["widths"]
-		if ramp_points.size() < 25 or ramp_widths.size() != ramp_points.size():
-			push_error("[VisualPresentationSmoke] Each motorway slip ramp must retain at least 25 smooth tapered samples")
-			get_tree().quit(1)
-			return
-		for sample_index in range(1, ramp_points.size()):
-			if ramp_points[sample_index].distance_to(ramp_points[sample_index - 1]) <= 0.001:
-				push_error("[VisualPresentationSmoke] Slip ramp samples must form a continuous non-degenerate centreline")
-				get_tree().quit(1)
-				return
-			if ramp_widths[sample_index] > ramp_widths[sample_index - 1] + 0.001:
-				push_error("[VisualPresentationSmoke] Slip ramp width must taper monotonically toward the city")
-				get_tree().quit(1)
-				return
-		if ramp_points[0].x > carriageway_outer_edge - 0.15 or ramp_points[0].x < carriageway_outer_edge - 0.25:
-			push_error("[VisualPresentationSmoke] Slip ramp must overlap the east carriageway edge by 15-25 cm to prevent a visible pavement seam")
-			get_tree().quit(1)
-			return
-		var guardrail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
-		var portal_z := NAN
-		for sample_index in range(ramp_points.size() - 1):
-			var sample_a := ramp_points[sample_index]
-			var sample_b := ramp_points[sample_index + 1]
-			if (guardrail_x - sample_a.x) * (guardrail_x - sample_b.x) <= 0.0 and not is_equal_approx(sample_a.x, sample_b.x):
-				var portal_t := clampf((guardrail_x - sample_a.x) / (sample_b.x - sample_a.x), 0.0, 1.0)
-				portal_z = lerpf(sample_a.z, sample_b.z, portal_t)
-				break
-		if not is_finite(portal_z):
-			push_error("[VisualPresentationSmoke] Slip ramp centreline must cross its matching guardrail portal")
-			get_tree().quit(1)
-			return
-		if not presentation._is_highway_clearance_gap(1.0, portal_z):
-			push_error("[VisualPresentationSmoke] Slip ramp centreline must pass through its matching guardrail portal")
-			get_tree().quit(1)
-			return
-		var portal_gap_width := 0.0
-		for portal_gap in presentation._get_highway_clearance_gaps(1.0):
-			if portal_z >= portal_gap.x and portal_z <= portal_gap.y:
-				portal_gap_width = portal_gap.y - portal_gap.x
-		if (portal_gap_width < 6.8 and not is_equal_approx(portal_gap_width, 6.8)) or ramp_widths[0] < 5.5 or ramp_widths[1] < 5.5 or ramp_widths[-1] < 3.8 or ramp_widths[-1] > 4.2:
-			push_error("[VisualPresentationSmoke] Slip ramp must retain a 5.5 m motorway throat, taper to a 4 m city lane and fit its 6.8 m guardrail portal")
-			get_tree().quit(1)
-			return
-		if absf(ramp_points[-1].x - (-16.32)) > 0.02 or absf(absf(ramp_points[-1].z) - 2.0) > 0.05:
-			push_error("[VisualPresentationSmoke] Slip ramp terminal centreline must align with its half-width city connector lane")
-			get_tree().quit(1)
-			return
+	var gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
+	var gateway_points: PackedVector3Array = gateway["points"]
+	var gateway_widths: PackedFloat32Array = gateway["widths"]
+	if gateway_points.size() != 2 or gateway_widths.size() != 2 or not is_equal_approx(gateway_widths[0], 8.0) or not is_equal_approx(gateway_widths[1], 8.0):
+		push_error("[VisualPresentationSmoke] Gateway must be one constant-width two-lane road, not a pair of tapered ramps")
+		get_tree().quit(1)
+		return
+	if not is_equal_approx(gateway_points[0].z, 0.0) or not is_equal_approx(gateway_points[1].z, 0.0) or gateway_points[1].x <= gateway_points[0].x:
+		push_error("[VisualPresentationSmoke] The two-way connector must be straight and continuous from motorway to city")
+		get_tree().quit(1)
+		return
+	var starter_access: Dictionary = road_system.graph.get_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID)
+	var starter_points: PackedVector3Array = starter_access["points"]
+	var starter_widths: PackedFloat32Array = starter_access["widths"]
+	if starter_points.size() != 2 or starter_points[0].distance_to(gateway_points[-1]) > 0.001 or not is_equal_approx(starter_widths[0], gateway_widths[-1]) or not is_equal_approx(starter_widths[-1], 1.16):
+		push_error("[VisualPresentationSmoke] City street must join the two-lane gateway continuously and taper to the starter street")
+		get_tree().quit(1)
+		return
 	var required_highway_paths := [
 		RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID,
 		RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID,
 		RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID,
 		RoadSystemV3Script.GATEWAY_PATH_ID,
-		RoadSystemV3Script.STARTER_ACCESS_PATH_ID,
-		RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry",
-		RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit",
-		RoadSystemV3Script.RAMP_START_STUB_PREFIX + "highway_ramp_entry",
-		RoadSystemV3Script.RAMP_END_STUB_PREFIX + "highway_ramp_entry",
-		RoadSystemV3Script.RAMP_START_STUB_PREFIX + "highway_ramp_exit",
-		RoadSystemV3Script.RAMP_END_STUB_PREFIX + "highway_ramp_exit"
+		RoadSystemV3Script.STARTER_ACCESS_PATH_ID
 	]
 	for path_id in required_highway_paths:
 		if road_system.graph.get_path(path_id).is_empty():
@@ -246,6 +206,11 @@ func _ready() -> void:
 			return
 		if not road_system.should_render_path(path_id):
 			push_error("[VisualPresentationSmoke] Permanent highway path is not rendered by Road V3: " + path_id)
+			get_tree().quit(1)
+			return
+	for path_id in road_system.graph.get_path_ids():
+		if path_id.begins_with(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RoadSystemV3Script.RAMP_START_STUB_PREFIX) or path_id.begins_with(RoadSystemV3Script.RAMP_END_STUB_PREFIX):
+			push_error("[VisualPresentationSmoke] Legacy slip-ramp geometry must not be generated or rendered")
 			get_tree().quit(1)
 			return
 	if not road_system.should_render_path(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID) or not road_system.should_render_path(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID):
@@ -257,7 +222,7 @@ func _ready() -> void:
 		if road_system.should_render_path(path_id):
 			expected_road_mesh_count += 1
 	if road_system.get_generated_path_mesh_count() != expected_road_mesh_count:
-		push_error("[VisualPresentationSmoke] Road V3 must generate one asphalt mesh for every visible highway, ramp and connector path")
+		push_error("[VisualPresentationSmoke] Road V3 must generate one asphalt mesh for every visible highway and connector path")
 		get_tree().quit(1)
 		return
 	if not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), 1.8) or not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.GATEWAY_PATH_ID), 0.55):
@@ -271,7 +236,7 @@ func _ready() -> void:
 		"HighwayGuardrails",
 		"HighwayGuardrailPosts",
 		"_build_highway_access_markings()",
-		"_build_highway_access_ramps()",
+		"_build_highway_city_connector()",
 		"_build_highway_signage()",
 		"_build_highway_reflectors()"
 	]:
@@ -299,7 +264,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] City-road placement, upgrade, demolition or access contract is missing: " + required_city_road_route)
 			get_tree().quit(1)
 			return
-	# Curved highway ramps use the same Road V3 centreline and mesh generator as city roads.
+	# Curved-road geometry still uses the shared Road V3 centreline and mesh generator.
 	var ramp_probe_points := PackedVector3Array([Vector3(0.0, 0.2, 0.0), Vector3(4.0, 0.2, 2.0), Vector3(8.0, 0.2, 0.0)])
 	var ramp_probe_widths := PackedFloat32Array([3.0, 3.5, 4.0])
 	var ramp_probe_mesh: ArrayMesh = RoadMeshGeneratorV3Script.build_surface(ramp_probe_points, ramp_probe_widths)
@@ -316,19 +281,6 @@ func _ready() -> void:
 		return
 	if not road_runtime_source.contains("RoadSurfaceMaterialScript.create_asphalt_material()") or not road_runtime_source.contains("DetailGenerator.build_shoulder_surfaces"):
 		push_error("[VisualPresentationSmoke] Road V3 must use shared local asphalt material and shoulder ribbons")
-		get_tree().quit(1)
-		return
-	var ramp_end_widths: PackedFloat32Array = ramp_specs[0]["widths"]
-	if ramp_end_widths[0] < 5.5 or ramp_end_widths[-1] < 3.8 or ramp_end_widths[-1] > 4.2 or ramp_specs[0]["points"][0].y < 0.158 or ramp_specs[0]["points"][-1].y < 0.178:
-		push_error("[VisualPresentationSmoke] Highway ramps must retain a motorway-width throat and meet the 4 m connector lane at deck height")
-		get_tree().quit(1)
-		return
-	var exit_terminal: Vector3 = ramp_specs[0]["points"][-1]
-	var entry_terminal: Vector3 = ramp_specs[1]["points"][-1]
-	var exit_terminal_half_width: float = ramp_specs[0]["widths"][-1] * 0.5
-	var entry_terminal_half_width: float = ramp_specs[1]["widths"][-1] * 0.5
-	if absf((exit_terminal.z + exit_terminal_half_width) - (entry_terminal.z - entry_terminal_half_width)) > 0.05 or absf(exit_terminal.z - entry_terminal.z + exit_terminal_half_width + entry_terminal_half_width) > 0.05:
-		push_error("[VisualPresentationSmoke] Entry and exit ramp terminal edges must meet without overlap or a pavement gap")
 		get_tree().quit(1)
 		return
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
