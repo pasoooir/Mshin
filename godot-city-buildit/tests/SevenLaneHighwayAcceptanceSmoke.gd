@@ -19,6 +19,8 @@ func _initialize() -> void:
 	if not _require(west_widths.size() >= 2 and is_equal_approx(west_widths[0], 11.2), "westbound three-lane carriageway must be 11.2m wide"):
 		return
 
+	if not _require(is_equal_approx(roads.get_path_shoulder_width(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID), 1.8) and is_equal_approx(roads.get_path_shoulder_width(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID), 1.8), "both carriageways must retain continuous 1.8m shoulders"):
+		return
 	var routes := roads.get_directional_traffic_routes()
 	var east_route: Dictionary = routes.get("eastbound_through", {})
 	var west_route: Dictionary = routes.get("westbound_through", {})
@@ -77,6 +79,8 @@ func _initialize() -> void:
 	if not _require(world_source.contains("HIGHWAY_LANE_COUNT := 7"), "world presentation must declare seven total lanes"):
 		return
 	if not _require(world_source.contains("HIGHWAY_LANE_DIVIDER_X"), "all lane divider markings must be explicitly generated"):
+		return
+	if not _require(world_source.contains("range(-58, 59)"), "lane markings must continue through both tunnel portals"):
 		return
 	if not _require(traffic_source.contains("_get_route_lane_offsets(route)"), "traffic must consume route-specific lane offsets"):
 		return
