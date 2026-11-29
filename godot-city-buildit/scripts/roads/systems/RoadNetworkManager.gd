@@ -87,7 +87,7 @@ func replace_network(network: RoadNetworkData) -> bool:
 
 
 
-func get_legacy_cell_connections(cell: Vector2i) -> Array[Vector2i]:
+func get_legacy_cell_neighbours(cell: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var neighbours: Dictionary = _legacy_cell_neighbors.get(cell, {})
 	for neighbour in neighbours.keys():
@@ -98,6 +98,13 @@ func get_legacy_cell_connections(cell: Vector2i) -> Array[Vector2i]:
 			return a.y < b.y
 		return a.x < b.x
 	)
+	return result
+
+
+func get_legacy_cell_connections(cell: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for neighbour in get_legacy_cell_neighbours(cell):
+		result.append(neighbour - cell)
 	return result
 
 
@@ -113,7 +120,7 @@ func get_connected_legacy_cells(start_cell: Vector2i) -> Dictionary:
 		if connected.has(current):
 			continue
 		connected[current] = true
-		for neighbour in get_legacy_cell_connections(current):
+		for neighbour in get_legacy_cell_neighbours(current):
 			if not connected.has(neighbour):
 				pending.append(neighbour)
 	return connected
