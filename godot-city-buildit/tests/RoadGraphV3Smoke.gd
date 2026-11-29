@@ -79,6 +79,43 @@ func _run() -> void:
 	var split_restored = RoadGraphScript.from_dict(split_snapshot)
 	assert(split_restored != null and split_restored.validate().is_empty())
 	assert(split_restored.to_dict() == split_snapshot)
+
+	# A true interior-to-interior crossing must split both roads and create
+	# one degree-four graph junction, not merely overlap two independent meshes.
+	var crossing_graph = RoadGraphScript.new()
+	assert(crossing_graph.add_path("east-west", PackedVector3Array([
+		Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)
+	]), PackedFloat32Array([4.0, 8.0])))
+	assert(crossing_graph.add_path("north-south", PackedVector3Array([
+		Vector3(0.0, 0.0, -10.0), Vector3(0.0, 0.0, 10.0)
+	]), widths))
+	assert(crossing_graph.get_path_count() == 4)
+	assert(crossing_graph.get_junction_count() == 1)
+	var crossing_node := crossing_graph.get_path_endpoint_nodes("east-west").y
+	assert(crossing_graph.get_node_paths(crossing_node).size() == 4)
+	assert(crossing_graph.are_paths_connected("east-west", "north-south"))
+	var east_west_split_id := ""
+	for crossing_path_id in crossing_graph.get_path_ids():
+		if crossing_path_id.begins_with("east-west#split-"):
+			east_west_split_id = crossing_path_id
+	assert(not east_west_split_id.is_empty())
+	assert(absf(float(crossing_graph.get_path("east-west")["widths"][1]) - 6.0) < 0.001)
+	assert(absf(float(crossing_graph.get_path(east_west_split_id)["widths"][0]) - 6.0) < 0.001)
+	assert(crossing_graph.validate().is_empty())
+
+	# A vertically separated crossing is not a junction (e.g. bridge overpass).
+	var overpass_graph = RoadGraphScript.new()
+	assert(overpass_graph.add_path("ground-road", PackedVector3Array([
+		Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)
+	]), widths))
+	assert(overpass_graph.add_path("bridge-road", PackedVector3Array([
+		Vector3(0.0, 1.0, -10.0), Vector3(0.0, 1.0, 10.0)
+	]), widths))
+	assert(overpass_graph.get_path_count() == 2)
+	assert(overpass_graph.get_junction_count() == 0)
+	assert(not overpass_graph.are_paths_connected("ground-road", "bridge-road"))
+	assert(overpass_graph.validate().is_empty())
+
 	assert(split_graph.remove_path("tee"))
 	assert(split_graph.get_junction_count() == 0)
 	assert(split_graph.are_paths_connected("mainline", split_continuation))
@@ -106,5 +143,5 @@ func _run() -> void:
 	assert(placement.begin_stroke(Vector3.ZERO, 6.0))
 	placement.cancel_stroke()
 	assert(not placement.is_active())
-	print("[RoadGraphV3Smoke] PASS: endpoint topology, mid-segment splitting, junction detection, width validation, persistence and path removal")
+	print("[RoadGraphV3Smoke] PASS: endpoint and interior-crossing topology, grade-separated overpasses, mid-segment splitting, junction detection, width validation, persistence and path removal")
 	quit(0)
