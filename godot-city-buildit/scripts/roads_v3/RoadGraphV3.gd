@@ -97,8 +97,6 @@ func _resolve_or_split_endpoint(position: Vector3) -> int:
 			best_segment_index = index
 			best_weight = weight
 			best_projection = projection
-		if not best_path_id.is_empty():
-			continue
 	if not best_path_id.is_empty():
 		return _split_path_at(best_path_id, best_segment_index, best_weight, best_projection)
 	return _find_or_create_endpoint(position)
