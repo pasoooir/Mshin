@@ -94,12 +94,12 @@ static func _add_triangle(surface: SurfaceTool, input_a: Vector3, input_b: Vecto
 	var second_uv := uv_b
 	var third_uv := uv_c
 	if (b - input_a).cross(c - input_a).dot(Vector3.UP) < 0.0:
-		var swap := b
+		var swap_vertex := b
 		b = c
-		c = swap
-		swap = second_uv
+		c = swap_vertex
+		var swap_uv := second_uv
 		second_uv = third_uv
-		third_uv = swap
+		third_uv = swap_uv
 	surface.set_uv(uv_a)
 	surface.add_vertex(input_a)
 	surface.set_uv(second_uv)
