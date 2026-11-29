@@ -934,7 +934,7 @@ func _get_directional_ramp_definitions() -> Array[Dictionary]:
 			"id": WESTBOUND_EXIT_RAMP_ID,
 			# The westbound exit diverges through its own outer-shoulder
 			# opening, loops outside the motorway and rises over eastbound traffic.
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -350.0), Vector3(-17.5, city_y, 0.0), Vector3(-180.0, highway_y, -280.0), Vector3(-40.0, highway_y, -120.0), 5.8, 0.72),
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -300.0), Vector3(-17.5, city_y, 0.0), Vector3(-180.0, highway_y, -280.0), Vector3(-40.0, highway_y, -120.0), 5.8, 0.72),
 			"widths": _make_ramp_widths(17)
 		}
 	]
