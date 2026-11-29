@@ -5,6 +5,8 @@ extends RefCounted
 ## endpoints become graph junctions; intermediate knots never create shortcuts.
 
 const ENDPOINT_SNAP_DISTANCE := 0.02
+const SEGMENT_SNAP_DISTANCE := 0.45
+const SEGMENT_ENDPOINT_EXCLUSION := 0.02
 const MIN_PATH_LENGTH := 0.05
 const MIN_ROAD_WIDTH := 1.0
 const MAX_ROAD_WIDTH := 64.0
@@ -37,12 +39,18 @@ func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32
 			total_length += segment_length
 	if total_length < MIN_PATH_LENGTH:
 		return false
+	var candidate := RoadGraphV3.from_dict(to_dict())
+	if candidate == null or not candidate._add_path_mutating(path_id, points, widths, total_length):
+		return false
+	_nodes = candidate._nodes
+	_paths = candidate._paths
+	_next_node_id = candidate._next_node_id
+	return true
 
-	var start_node := _find_or_create_endpoint(points[0])
-	var end_node := _find_or_create_endpoint(points[points.size() - 1])
-	if start_node == end_node:
-		if _nodes.has(start_node) and _nodes[start_node]["paths"].is_empty():
-			_nodes.erase(start_node)
+func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array, total_length: float) -> bool:
+	var start_node := _resolve_or_split_endpoint(points[0])
+	var end_node := _resolve_or_split_endpoint(points[points.size() - 1])
+	if start_node < 0 or end_node < 0 or start_node == end_node:
 		return false
 	_paths[path_id] = {
 		"start_node": start_node,
@@ -54,6 +62,105 @@ func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32
 	_nodes[start_node]["paths"].append(path_id)
 	_nodes[end_node]["paths"].append(path_id)
 	return true
+
+func _resolve_or_split_endpoint(position: Vector3) -> int:
+	for node_id in _nodes.keys():
+		var existing: Vector3 = _nodes[node_id]["position"]
+		if existing.distance_to(position) <= ENDPOINT_SNAP_DISTANCE:
+			return int(node_id)
+	var best_path_id := ""
+	var best_segment_index := -1
+	var best_weight := 0.0
+	var best_projection := Vector3.ZERO
+	var best_distance := SEGMENT_SNAP_DISTANCE
+	for path_id in _paths.keys():
+		var path: Dictionary = _paths[path_id]
+		var path_points: PackedVector3Array = path["points"]
+		for index in range(path_points.size() - 1):
+			var start := path_points[index]
+			var finish := path_points[index + 1]
+			var segment := Vector2(finish.x - start.x, finish.z - start.z)
+			var segment_length_squared := segment.length_squared()
+			if segment_length_squared <= 0.00000001:
+				continue
+			var offset := Vector2(position.x - start.x, position.z - start.z)
+			var weight := clampf(offset.dot(segment) / segment_length_squared, 0.0, 1.0)
+			if weight <= SEGMENT_ENDPOINT_EXCLUSION or weight >= 1.0 - SEGMENT_ENDPOINT_EXCLUSION:
+				continue
+			var projection := start.lerp(finish, weight)
+			var horizontal_distance := Vector2(position.x - projection.x, position.z - projection.z).length()
+			var vertical_distance := absf(position.y - projection.y)
+			if vertical_distance > SEGMENT_SNAP_DISTANCE or horizontal_distance >= best_distance:
+				continue
+			best_distance = horizontal_distance
+			best_path_id = str(path_id)
+			best_segment_index = index
+			best_weight = weight
+			best_projection = projection
+		if not best_path_id.is_empty():
+			continue
+	if not best_path_id.is_empty():
+		return _split_path_at(best_path_id, best_segment_index, best_weight, best_projection)
+	return _find_or_create_endpoint(position)
+
+func _split_path_at(path_id: String, segment_index: int, weight: float, split_position: Vector3) -> int:
+	if not _paths.has(path_id):
+		return -1
+	var original: Dictionary = _paths[path_id]
+	var old_points: PackedVector3Array = original["points"]
+	var old_widths: PackedFloat32Array = original["widths"]
+	if segment_index < 0 or segment_index >= old_points.size() - 1:
+		return -1
+	var split_node_id := _next_node_id
+	_next_node_id += 1
+	var split_width := lerpf(old_widths[segment_index], old_widths[segment_index + 1], weight)
+	var first_points := PackedVector3Array()
+	var first_widths := PackedFloat32Array()
+	for index in range(segment_index + 1):
+		first_points.append(old_points[index])
+		first_widths.append(old_widths[index])
+	first_points.append(split_position)
+	first_widths.append(split_width)
+	var second_points := PackedVector3Array([split_position])
+	var second_widths := PackedFloat32Array([split_width])
+	for index in range(segment_index + 1, old_points.size()):
+		second_points.append(old_points[index])
+		second_widths.append(old_widths[index])
+	var second_path_id := "%s#split-%d" % [path_id, split_node_id]
+	while _paths.has(second_path_id):
+		second_path_id += "-x"
+	var first_length := 0.0
+	for index in range(1, first_points.size()):
+		first_length += first_points[index - 1].distance_to(first_points[index])
+	var second_length := 0.0
+	for index in range(1, second_points.size()):
+		second_length += second_points[index - 1].distance_to(second_points[index])
+	if first_length < MIN_PATH_LENGTH or second_length < MIN_PATH_LENGTH:
+		_next_node_id -= 1
+		return -1
+	var old_start_node := int(original["start_node"])
+	var old_end_node := int(original["end_node"])
+	_nodes[old_end_node]["paths"].erase(path_id)
+	_nodes[old_end_node]["paths"].append(second_path_id)
+	_paths[path_id] = {
+		"start_node": old_start_node,
+		"end_node": split_node_id,
+		"points": first_points,
+		"widths": first_widths,
+		"length": first_length
+	}
+	_paths[second_path_id] = {
+		"start_node": split_node_id,
+		"end_node": old_end_node,
+		"points": second_points,
+		"widths": second_widths,
+		"length": second_length
+	}
+	_nodes[split_node_id] = {
+		"position": split_position,
+		"paths": [path_id, second_path_id]
+	}
+	return split_node_id
 
 func remove_path(path_id: String) -> bool:
 	if not _paths.has(path_id):
