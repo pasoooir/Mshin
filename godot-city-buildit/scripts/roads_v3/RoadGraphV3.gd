@@ -96,6 +96,9 @@ func get_connected_paths(path_id: String) -> PackedStringArray:
 func get_path_count() -> int:
 	return _paths.size()
 
+func get_node_count() -> int:
+	return _nodes.size()
+
 func get_junction_count() -> int:
 	var count := 0
 	for node in _nodes.values():
