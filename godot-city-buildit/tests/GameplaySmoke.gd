@@ -163,7 +163,8 @@ func _test_road_geometry_v2_foundation() -> void:
 	invalid_network.paths.append(network_path)
 	var dangling_junction = RoadJunctionDataScript.new()
 	dangling_junction.stable_id = "dangling_junction"
-	dangling_junction.connected_path_ids = ["network_path", "missing_path"]
+	var dangling_path_ids: Array[String] = ["network_path", "missing_path"]
+	dangling_junction.connected_path_ids = dangling_path_ids
 	invalid_network.junctions.append(dangling_junction)
 	_check(not RoadValidationScript.validate_network(invalid_network).is_empty(), "Road network validation must reject junctions that reference missing path IDs.")
 
