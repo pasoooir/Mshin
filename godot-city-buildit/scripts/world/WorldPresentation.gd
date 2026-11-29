@@ -20,7 +20,7 @@ const CITY_HALF_EXTENT := 40
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := -55.0
-const HIGHWAY_LENGTH := 700.0
+const HIGHWAY_LENGTH := 900.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
 const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
@@ -839,11 +839,17 @@ func _build_highway_ramp_supports() -> void:
 		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
 		if points.size() < 3:
 			continue
-		var deck_point := points[0]
+		var deck_point := Vector3.ZERO
+		var deck_height := -INF
 		for point in points:
-			if point.y > deck_point.y:
+			# Support the flyover from the city-facing outside shoulder;
+			# never place a column inside either live carriageway or median.
+			if point.x <= HIGHWAY_CENTER_X + 12.0:
+				continue
+			if point.y > deck_height:
 				deck_point = point
-		if deck_point.y < 3.5:
+				deck_height = point.y
+		if deck_height < 5.0:
 			continue
 		# Keep the pier outside the eastbound carriageway. A short concrete
 		# cap beam reaches the deck; no column is placed in a live traffic lane
