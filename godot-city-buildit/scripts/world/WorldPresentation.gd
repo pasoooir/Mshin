@@ -848,11 +848,11 @@ func _build_highway_ramp_supports() -> void:
 				city_support_height = point.y
 		# The broad outer loop is supported outside the motorway footprint.
 		if outer_support_point.y >= 3.5:
-			_add_highway_ramp_pier(ramp_id + "_outer", outer_support_point, outer_support_point.x)
+			_add_highway_ramp_pier(ramp_id + "_outer", outer_support_point, outer_support_point.x, 0.2)
 		# Support the crossing from the city-facing shoulder, never in traffic.
 		if city_support_height >= 5.0:
 			var pier_x := city_support_point.x + 3.0
-			_add_highway_ramp_pier(ramp_id + "_city", city_support_point, pier_x)
+			_add_highway_ramp_pier(ramp_id + "_city", city_support_point, pier_x, 0.55)
 			var cap_beam := MeshInstance3D.new()
 			cap_beam.name = "HighwayRampCapBeam_%s" % ramp_id
 			var cap_mesh := BoxMesh.new()
@@ -864,8 +864,8 @@ func _build_highway_ramp_supports() -> void:
 			add_child(cap_beam)
 
 
-func _add_highway_ramp_pier(ramp_id: String, deck_point: Vector3, pier_x: float) -> void:
-	var pier_height := maxf(1.0, deck_point.y - 0.75)
+func _add_highway_ramp_pier(ramp_id: String, deck_point: Vector3, pier_x: float, top_gap: float) -> void:
+	var pier_height := maxf(1.0, deck_point.y - 0.2 - top_gap)
 	var pier := MeshInstance3D.new()
 	pier.name = "HighwayRampPier_%s" % ramp_id
 	var pier_mesh := BoxMesh.new()
