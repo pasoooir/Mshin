@@ -167,8 +167,8 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Each motorway slip ramp must retain a smooth seven-point tapered path")
 			get_tree().quit(1)
 			return
-		if not is_equal_approx(ramp_points[0].x, carriageway_outer_edge):
-			push_error("[VisualPresentationSmoke] Slip ramp must begin exactly at the outer edge of the east carriageway")
+		if ramp_points[0].x > carriageway_outer_edge - 0.15 or ramp_points[0].x < carriageway_outer_edge - 0.25:
+			push_error("[VisualPresentationSmoke] Slip ramp must overlap the east carriageway edge by 15-25 cm to prevent a visible pavement seam")
 			get_tree().quit(1)
 			return
 		var guardrail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
@@ -273,6 +273,23 @@ func _ready() -> void:
 	var ramp_probe_mesh: ArrayMesh = presentation._create_tapered_road_mesh(ramp_probe_points, ramp_probe_widths)
 	if ramp_probe_mesh == null or ramp_probe_mesh.get_surface_count() != 1 or ramp_probe_mesh.get_aabb().size.x < 8.0 or ramp_probe_mesh.get_aabb().size.z < 3.0:
 		push_error("[VisualPresentationSmoke] Curved ramp mesh must produce a continuous full-width surface")
+		get_tree().quit(1)
+		return
+	var ramp_probe_left: Array[Vector3] = presentation._offset_road_path(ramp_probe_points, ramp_probe_widths, -1.0)
+	var ramp_probe_right: Array[Vector3] = presentation._offset_road_path(ramp_probe_points, ramp_probe_widths, 1.0)
+	if ramp_probe_left.size() != ramp_probe_points.size() or ramp_probe_right.size() != ramp_probe_points.size():
+		push_error("[VisualPresentationSmoke] Highway miter boundaries must preserve every path knot")
+		get_tree().quit(1)
+		return
+	for knot_index in range(ramp_probe_points.size()):
+		var measured_width := Vector2(ramp_probe_right[knot_index].x - ramp_probe_left[knot_index].x, ramp_probe_right[knot_index].z - ramp_probe_left[knot_index].z).length()
+		if measured_width < ramp_probe_widths[knot_index] * 0.98 or measured_width > ramp_probe_widths[knot_index] * 2.05:
+			push_error("[VisualPresentationSmoke] Highway ramp miter must preserve the authored pavement width without corner spikes")
+			get_tree().quit(1)
+			return
+	var ramp_end_widths: Array[float] = ramp_specs[0]["widths"]
+	if ramp_end_widths[0] < 5.5 or ramp_end_widths[-1] < 5.5 or ramp_specs[0]["points"][0].y < 0.158 or ramp_specs[0]["points"][-1].y < 0.178:
+		push_error("[VisualPresentationSmoke] Highway ramps must flare into both road decks and meet their deck heights")
 		get_tree().quit(1)
 		return
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
