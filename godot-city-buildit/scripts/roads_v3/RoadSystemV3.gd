@@ -383,18 +383,23 @@ func validate_active_stroke() -> Dictionary:
 		return {"valid": false, "error": "City services are not ready for road construction.", "cells": [], "cost": 0}
 	var cells: Dictionary = {}
 	var cost := 0
-	for point in points:
-		var cell: Vector2i = build_manager.call("world_to_grid", point)
-		if cells.has(cell):
-			continue
-		cells[cell] = true
-		if has_road(cell):
-			continue
-		if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
-			return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
-		if not bool(land_manager.call("is_cell_road_buildable", cell)) or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
-			return {"valid": false, "error": "The route crosses a reserved or occupied plot.", "cells": cells.keys(), "cost": cost}
-		cost += ROAD_COST_PER_CELL
+	for segment_index in range(points.size() - 1):
+		var segment_start: Vector3 = points[segment_index]
+		var segment_end: Vector3 = points[segment_index + 1]
+		var sample_count := maxi(1, ceili(segment_start.distance_to(segment_end)))
+		for sample_index in range(sample_count + 1):
+			var sample_position := segment_start.lerp(segment_end, float(sample_index) / float(sample_count))
+			var cell: Vector2i = build_manager.call("world_to_grid", sample_position)
+			if cells.has(cell):
+				continue
+			cells[cell] = true
+			if has_road(cell):
+				continue
+			if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
+				return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
+			if not bool(land_manager.call("is_cell_road_buildable", cell)) or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
+				return {"valid": false, "error": "The route crosses a reserved or occupied plot.", "cells": cells.keys(), "cost": cost}
+			cost += ROAD_COST_PER_CELL
 	if not bool(economy_manager.call("can_afford", cost)):
 		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": cells.keys(), "cost": cost}
 	return {"valid": true, "error": "", "cells": cells.keys(), "cost": cost}
