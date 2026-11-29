@@ -22,10 +22,10 @@ func initialize_gateway() -> bool:
 	return add_path(GATEWAY_PATH_ID, GATEWAY_PATH_POINTS, GATEWAY_PATH_WIDTHS)
 
 func should_render_path(path_id: String) -> bool:
-	return path_id != GATEWAY_PATH_ID
+	return not _is_gateway_path_id(path_id)
 
 func validate_build_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> Dictionary:
-	if path_id.strip_edges().is_empty() or path_id == GATEWAY_PATH_ID:
+	if path_id.strip_edges().is_empty() or _is_gateway_path_id(path_id):
 		return {"valid": false, "error": "Invalid or reserved road path identifier."}
 	if graph.get_path(path_id).size() > 0:
 		return {"valid": false, "error": "A road path with this identifier already exists."}
@@ -45,7 +45,7 @@ func place_build_path(path_id: String, points: PackedVector3Array, widths: Packe
 	return add_path(path_id, points, widths)
 
 func remove_build_path(path_id: String) -> bool:
-	if path_id == GATEWAY_PATH_ID:
+	if _is_gateway_path_id(path_id):
 		return false
 	return remove_path(path_id)
 
@@ -54,9 +54,12 @@ func clear_city_paths() -> bool:
 	if candidate == null or candidate.get_path(GATEWAY_PATH_ID).is_empty():
 		return false
 	for path_id in candidate.get_path_ids():
-		if path_id != GATEWAY_PATH_ID and not candidate.remove_path(path_id):
+		if not _is_gateway_path_id(path_id) and not candidate.remove_path(path_id):
 			return false
 	return _commit_candidate(candidate)
+
+func _is_gateway_path_id(path_id: String) -> bool:
+	return path_id == GATEWAY_PATH_ID or path_id.begins_with(GATEWAY_PATH_ID + "#split-")
 
 func is_path_gateway_connected(path_id: String) -> bool:
 	return graph.are_paths_connected(path_id, GATEWAY_PATH_ID)
