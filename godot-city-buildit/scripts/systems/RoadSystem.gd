@@ -951,9 +951,11 @@ func _add_road_edge_lines(surface_tool: SurfaceTool, grid_pos: Vector2i, directi
 	var lateral := Vector2i(-direction.y, direction.x)
 	var edge_offset := ROAD_HALF_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1] - 0.055
 	for side in [-1.0, 1.0]:
-		var center := _direction_to_world(direction) * 0.52 + _direction_to_world(lateral) * (edge_offset * float(side))
+		# Each road tile contributes one full half-cell segment. Adjacent
+		# segments meet at tile boundaries, producing continuous edge lines.
+		var center := _direction_to_world(direction) * 0.5 + _direction_to_world(lateral) * (edge_offset * float(side))
 		center.y = 0.091
-		var size := Vector3(0.46, 0.006, ROAD_EDGE_LINE_WIDTH) if direction.x != 0 else Vector3(ROAD_EDGE_LINE_WIDTH, 0.006, 0.46)
+		var size := Vector3(1.02, 0.006, ROAD_EDGE_LINE_WIDTH) if direction.x != 0 else Vector3(ROAD_EDGE_LINE_WIDTH, 0.006, 1.02)
 		_append_top_quad(surface_tool, grid_pos, center, size)
 
 
