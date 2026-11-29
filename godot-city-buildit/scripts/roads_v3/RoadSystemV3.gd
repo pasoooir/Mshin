@@ -469,10 +469,10 @@ func validate_active_stroke() -> Dictionary:
 			if cells.has(cell):
 				continue
 			cells[cell] = true
-			if has_road(cell):
-				continue
 			if bool(land_manager.call("is_cell_in_highway_asphalt_reserve", cell)):
 				return {"valid": false, "error": "The route crosses the permanent highway asphalt corridor.", "cells": cells.keys(), "cost": cost}
+			if has_road(cell):
+				continue
 			if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
 				return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
 			if not bool(land_manager.call("is_cell_road_buildable", cell)) or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
