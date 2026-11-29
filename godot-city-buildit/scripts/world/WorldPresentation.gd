@@ -1026,8 +1026,8 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 		Vector3(-16.32, 0.179, 2.0)
 	]
 	return [
-		{"name": "HighwayRamp_Exit", "points": exit_points, "widths": widths},
-		{"name": "HighwayRamp_Entry", "points": entry_points, "widths": widths}
+		{"name": "highway_ramp_exit", "points": exit_points, "widths": widths},
+		{"name": "highway_ramp_entry", "points": entry_points, "widths": widths}
 	]
 
 
