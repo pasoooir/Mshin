@@ -123,13 +123,13 @@ func _ready() -> void:
 	var road_runtime_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
 	var road_mesh_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 	var road_detail_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
-	var road_junction_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
+	var road_junction_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 	if presentation._is_build_overlay_active():
 		push_error("[VisualPresentationSmoke] The placement grid must be hidden during normal city viewing")
 		get_tree().quit(1)
 		return
-	if not road_runtime_source.contains("func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:") or not road_runtime_source.contains("func _commit_candidate(") or not road_mesh_source.contains("func build_surface(") or not road_detail_source.contains("func build_shoulder_surfaces(") or not road_detail_source.contains("func build_edge_markings(") or not road_junction_source.contains("func build_junction_surface("):
-		push_error("[VisualPresentationSmoke] Road V3 must generate staged asphalt, shoulders, edge markings and junction meshes from graph paths")
+	if not road_runtime_source.contains("func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:") or not road_runtime_source.contains("func _commit_candidate(") or not road_mesh_source.contains("func build_surface(") or not road_detail_source.contains("func build_shoulder_surfaces(") or not road_detail_source.contains("func build_edge_markings(") or not road_junction_source.contains("static func build_junction_surface("):
+		push_error("[VisualPresentationSmoke] Road V3 runtime must generate staged asphalt, shoulders, edge markings and Road V4 junction meshes from graph paths")
 		get_tree().quit(1)
 		return
 	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not road_runtime_source.contains("signal road_mode_changed(active: bool)"):
@@ -180,17 +180,36 @@ func _ready() -> void:
 	for ramp_spec in ramp_specs:
 		var ramp_points: PackedVector3Array = ramp_spec["points"]
 		var ramp_widths: PackedFloat32Array = ramp_spec["widths"]
-		if ramp_points.size() != 7 or ramp_widths.size() != ramp_points.size():
-			push_error("[VisualPresentationSmoke] Each motorway slip ramp must retain a smooth seven-point tapered path")
+		if ramp_points.size() < 25 or ramp_widths.size() != ramp_points.size():
+			push_error("[VisualPresentationSmoke] Each motorway slip ramp must retain at least 25 smooth tapered samples")
 			get_tree().quit(1)
 			return
+		for sample_index in range(1, ramp_points.size()):
+			if ramp_points[sample_index].distance_to(ramp_points[sample_index - 1]) <= 0.001:
+				push_error("[VisualPresentationSmoke] Slip ramp samples must form a continuous non-degenerate centreline")
+				get_tree().quit(1)
+				return
+			if ramp_widths[sample_index] > ramp_widths[sample_index - 1] + 0.001:
+				push_error("[VisualPresentationSmoke] Slip ramp width must taper monotonically toward the city")
+				get_tree().quit(1)
+				return
 		if ramp_points[0].x > carriageway_outer_edge - 0.15 or ramp_points[0].x < carriageway_outer_edge - 0.25:
 			push_error("[VisualPresentationSmoke] Slip ramp must overlap the east carriageway edge by 15-25 cm to prevent a visible pavement seam")
 			get_tree().quit(1)
 			return
 		var guardrail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
-		var portal_t := (guardrail_x - ramp_points[0].x) / (ramp_points[1].x - ramp_points[0].x)
-		var portal_z := lerpf(ramp_points[0].z, ramp_points[1].z, portal_t)
+		var portal_z := NAN
+		for sample_index in range(ramp_points.size() - 1):
+			var sample_a := ramp_points[sample_index]
+			var sample_b := ramp_points[sample_index + 1]
+			if (guardrail_x - sample_a.x) * (guardrail_x - sample_b.x) <= 0.0 and not is_equal_approx(sample_a.x, sample_b.x):
+				var portal_t := clampf((guardrail_x - sample_a.x) / (sample_b.x - sample_a.x), 0.0, 1.0)
+				portal_z = lerpf(sample_a.z, sample_b.z, portal_t)
+				break
+		if not is_finite(portal_z):
+			push_error("[VisualPresentationSmoke] Slip ramp centreline must cross its matching guardrail portal")
+			get_tree().quit(1)
+			return
 		if not presentation._is_highway_clearance_gap(1.0, portal_z):
 			push_error("[VisualPresentationSmoke] Slip ramp centreline must pass through its matching guardrail portal")
 			get_tree().quit(1)
