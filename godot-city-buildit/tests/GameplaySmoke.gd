@@ -3030,10 +3030,16 @@ func _test_emergency_service_tier_happiness() -> void:
 		Vector3(3.0, 0.175, -5.0)
 	])
 	var emergency_access_widths := PackedFloat32Array([1.16, 1.16])
+	var emergency_home_access_path_id := "emergency_home_access"
+	var emergency_home_access_points := PackedVector3Array([
+		Vector3(3.0, 0.175, 1.0),
+		Vector3(3.0, 0.175, 8.0)
+	])
 	_check(
 		road_system is RoadSystemV3Script
-		and road_system.place_build_path(emergency_access_path_id, emergency_access_points, emergency_access_widths),
-		"Emergency service fixtures must connect their providers to the permanent Gateway road."
+		and road_system.place_build_path(emergency_access_path_id, emergency_access_points, emergency_access_widths)
+		and road_system.place_build_path(emergency_home_access_path_id, emergency_home_access_points, emergency_access_widths),
+		"Emergency service fixtures must connect both the home and its utility providers to the permanent Gateway road."
 	)
 
 	var home := _create_service_test_home("emergency_service_test_home", 1, Vector2i(1, 1))
@@ -3176,6 +3182,7 @@ func _test_emergency_service_tier_happiness() -> void:
 		home_node.free()
 	if road_system is RoadSystemV3Script:
 		road_system.remove_path(emergency_access_path_id)
+		road_system.remove_path(emergency_home_access_path_id)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	EconomyManager.simoleons = saved_simoleons
