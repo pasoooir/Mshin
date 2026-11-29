@@ -223,7 +223,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
-	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_EASTBOUND_X + WorldPresentationScript.HIGHWAY_EASTBOUND_WIDTH * 0.5
 	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
 		push_error("[VisualPresentationSmoke] Gateway throat must remain aligned to the city-facing edge of the eastbound carriageway")
 		get_tree().quit(1)
