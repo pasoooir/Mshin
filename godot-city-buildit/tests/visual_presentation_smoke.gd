@@ -236,7 +236,7 @@ func _ready() -> void:
 	var required_shoulder_contracts := [
 		'shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)',
 		'Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)',
-		'shoulder_material = _create_asphalt_material()',
+		'var shoulder_material := _create_asphalt_material()',
 		'shoulder_strip_instance.name = "HighwayShoulderStrips"'
 	]
 	for shoulder_contract in required_shoulder_contracts:
