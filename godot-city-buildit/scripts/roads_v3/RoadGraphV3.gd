@@ -172,9 +172,6 @@ func _split_path_at(path_id: String, segment_index: int, weight: float, split_po
 	for index in range(segment_index + 1, old_points.size()):
 		second_points.append(old_points[index])
 		second_widths.append(old_widths[index])
-	var second_path_id := "%s#split-%d" % [path_id, split_node_id]
-	while _paths.has(second_path_id):
-		second_path_id += "-x"
 	var first_length := 0.0
 	for index in range(1, first_points.size()):
 		first_length += first_points[index - 1].distance_to(first_points[index])
