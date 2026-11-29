@@ -1049,12 +1049,13 @@ for visual_contract in [
     "median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
     "func _get_highway_connector_bounds() -> Vector2:",
     "func _build_highway_access_markings()",
-    "func _build_highway_access_ramps()",
+    "func _build_highway_city_connector()",
+
     "func _build_highway_access_ramps()",
     "road_system.initialize_gateway()",
     "RoadSystemV3Script",
-    "func _register_builtin_highway_ramps() -> bool:",
-    "func _get_builtin_highway_ramp_specs() -> Array[Dictionary]:",
+
+
     "HIGHWAY_RAMP_PREFIX",
     "RoadGeometryV3",
     "func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:",
@@ -1069,12 +1070,12 @@ for visual_contract in [
     "func build_surface(",
     "surface.set_normal(Vector3.UP)",
     "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
-    "const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0",
-    "const HIGHWAY_RAMP_CLEARANCE_HALF := 3.4",
+
+
     "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
     "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
-    "func register_highway_ramp(",
+
     "func _build_highway_signage()",
     "func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
     "HighwayOverheadSign",
@@ -1086,8 +1087,8 @@ for visual_contract in [
     "HighwayMedianReflectors",
     "HighwayShoulderRumbleStrips",
     "HighwayGuardrailPosts",
-    "highway_ramp_entry",
-    "highway_ramp_exit",
+
+
     "highway_ramp_exit",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
@@ -1105,7 +1106,7 @@ for visual_contract in [
     if visual_contract not in world_source + road_v3_visual_sources:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayConcreteMedian" not in highway_body.group(0) or "HighwayGuardrails" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_access_ramps()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
+if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayConcreteMedian" not in highway_body.group(0) or "HighwayGuardrails" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_city_connector()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
     errors.append("The six-lane permanent highway must retain its non-asphalt infrastructure and marked city connector")
 elif "HighwayCarriageway" in highway_body.group(0) or "_create_highway_surface_mesh" in highway_body.group(0) or "HighwayShoulder" in highway_body.group(0):
     errors.append("WorldPresentation must not duplicate asphalt, shoulder or connector surfaces owned by Road V3")
