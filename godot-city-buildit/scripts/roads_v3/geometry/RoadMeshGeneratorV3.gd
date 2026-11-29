@@ -60,7 +60,18 @@ static func _distance_to_knot(points: PackedVector3Array, knot_index: int) -> fl
 		distance += points[index - 1].distance_to(points[index])
 	return distance
 
-static func _triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, uv_a: Vector2, uv_b: Vector2, uv_c: Vector2) -> void:
+static func _triangle(surface: SurfaceTool, a: Vector3, input_b: Vector3, input_c: Vector3, uv_a: Vector2, input_uv_b: Vector2, input_uv_c: Vector2) -> void:
+	var b := input_b
+	var c := input_c
+	var uv_b := input_uv_b
+	var uv_c := input_uv_c
+	if (b - a).cross(c - a).dot(Vector3.UP) < 0.0:
+		var swap_vertex := b
+		b = c
+		c = swap_vertex
+		var swap_uv := uv_b
+		uv_b = uv_c
+		uv_c = swap_uv
 	surface.set_normal(Vector3.UP)
 	surface.set_uv(uv_a)
 	surface.add_vertex(a)
