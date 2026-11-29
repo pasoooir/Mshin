@@ -27,10 +27,11 @@ const HIGHWAY_SHOULDER_WIDTH := 26.8
 const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
-const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0
 const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
 const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0
 const HIGHWAY_RAMP_CLEARANCE_HALF := 3.4
+const HIGHWAY_CONNECTOR_END_X := -16.5
+const HIGHWAY_CONNECTOR_OVERLAP := 0.18
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
 const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
@@ -747,8 +748,8 @@ func _build_coastal_highway() -> void:
 	shoulder.material_override = shoulder_material
 	add_child(shoulder)
 
-	# Two independent carriageways replace the old single slab. The central
-	# reservation stays physically open only at the city access crossing.
+	# Two independent carriageways flank a continuous raised median. City access
+	# stays entirely on the city-facing side of the eastbound carriageway.
 	var highway_asphalt := _create_asphalt_material()
 	# Match the city-road material's world-space texel density (one repeat per
 	# eight metres). The previous 9x72 scale compressed the aggregate across
@@ -808,20 +809,17 @@ func _build_coastal_highway() -> void:
 		var shoulder_line_x: float = HIGHWAY_CENTER_X + float(side) * HIGHWAY_SHOULDER_LINE_OFFSET
 		_add_highway_longitudinal_marking_with_gaps(shoulder_line_x, 0.108, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"), side)
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_highway_longitudinal_marking_with_access_gap(median_line_x, 0.164, 0.085, HIGHWAY_LENGTH - 2.0, Color("#F2C84B"))
+		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
 
-	# Two full-height concrete median sections leave an 8 m opening exactly
-	# where the city connector crosses the motorway.
+	# Keep the raised concrete median continuous. The city connector begins
+	# outside the eastbound carriageway and must never cut through the median.
 	var median_mesh := BoxMesh.new()
-	const MEDIAN_SEGMENT_LENGTH := (HIGHWAY_LENGTH - HIGHWAY_ACCESS_OPENING_LENGTH) * 0.5
-	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, MEDIAN_SEGMENT_LENGTH)
+	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
 	var median_multimesh := MultiMesh.new()
 	median_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	median_multimesh.mesh = median_mesh
-	median_multimesh.instance_count = 2
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		median_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, side * (HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + MEDIAN_SEGMENT_LENGTH * 0.5))))
+	median_multimesh.instance_count = 1
+	median_multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)))
 	var median := MultiMeshInstance3D.new()
 	median.name = "HighwayConcreteMedian"
 	median.multimesh = median_multimesh
@@ -891,18 +889,18 @@ func _build_coastal_highway() -> void:
 	_add_sidewalk_segment(6.45, 4.1)
 	_add_sidewalk_segment(54.25, 81.5)
 
+	var connector_bounds := _get_highway_connector_bounds()
+	var connector_length := connector_bounds.y - connector_bounds.x
+	var connector_center_x := (connector_bounds.x + connector_bounds.y) * 0.5
 	var access_road := MeshInstance3D.new()
 	access_road.name = "HighwayCityConnector"
-	var access_mesh := BoxMesh.new()
-	access_mesh.size = Vector3(52.5, 0.16, 8.0)
-	access_mesh.subdivide_width = 4
-	access_mesh.subdivide_depth = 2
-	access_road.mesh = access_mesh
-	access_road.position = Vector3(-42.75, 0.095, 0.0)
+	# A top-only city-side connector avoids the old 52.5 m crossbar that
+	# overlapped both carriageways and visually turned the motorway into a
+	# four-way at-grade crossing.
+	access_road.mesh = _create_highway_surface_mesh(connector_center_x, connector_length, 8.0, 0.175, 4, 2)
+	access_road.position = Vector3.ZERO
 	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
-	# The connector uses the same eight-metre world-space asphalt repeat
-	# as the carriageways and the buildable city-road mesh.
-	connector_asphalt.uv1_scale = Vector3(52.5 / 8.0, 8.0 / 8.0, 1.0)
+	connector_asphalt.uv1_scale = Vector3(connector_length / 8.0, 8.0 / 8.0, 1.0)
 	access_road.material_override = connector_asphalt
 	access_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -912,22 +910,14 @@ func _build_coastal_highway() -> void:
 	_build_highway_signage()
 	_build_highway_reflectors()
 
-func _add_highway_longitudinal_marking_with_access_gap(x: float, y: float, width: float, total_length: float, color: Color) -> void:
-	# Stop motorway lane/edge/median paint at the city crossing instead of
-	# allowing highway lines to show through the perpendicular connector.
-	var gap_length := HIGHWAY_ACCESS_OPENING_LENGTH + 0.8
-	var segment_length := (total_length - gap_length) * 0.5
-	for side in [-1.0, 1.0]:
-		var center_z := float(side) * (gap_length * 0.5 + segment_length * 0.5)
-		_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
-
-
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
+	# The connector and both slip ramps are on the city-facing (east) side.
+	# The west-side guardrail stays continuous; only the east-side guardrail
+	# opens for the connector throat and its two ramp portals.
 	if side > 0.0:
 		gaps.append(Vector2(-HIGHWAY_RAMP_CLEARANCE_CENTER - HIGHWAY_RAMP_CLEARANCE_HALF, -HIGHWAY_RAMP_CLEARANCE_CENTER + HIGHWAY_RAMP_CLEARANCE_HALF))
-	gaps.append(Vector2(-HIGHWAY_GATEWAY_CLEARANCE_HALF, HIGHWAY_GATEWAY_CLEARANCE_HALF))
-	if side > 0.0:
+		gaps.append(Vector2(-HIGHWAY_GATEWAY_CLEARANCE_HALF, HIGHWAY_GATEWAY_CLEARANCE_HALF))
 		gaps.append(Vector2(HIGHWAY_RAMP_CLEARANCE_CENTER - HIGHWAY_RAMP_CLEARANCE_HALF, HIGHWAY_RAMP_CLEARANCE_CENTER + HIGHWAY_RAMP_CLEARANCE_HALF))
 	return gaps
 
@@ -970,21 +960,22 @@ func _add_highway_longitudinal_marking_with_gaps(x: float, y: float, width: floa
 		_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
 
 
+func _get_highway_connector_bounds() -> Vector2:
+	var east_carriageway_outer_edge := HIGHWAY_CENTER_X + HIGHWAY_CARRIAGEWAY_OFFSET + HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	return Vector2(east_carriageway_outer_edge - HIGHWAY_CONNECTOR_OVERLAP, HIGHWAY_CONNECTOR_END_X)
+
+
 func _build_highway_access_markings() -> void:
-	# The gateway connector is a two-way urban access road. Give it its own
-	# centreline, edge lines and stop bars; the motorway markings terminate at
-	# the crossing opening above.
-	const CONNECTOR_CENTER_X := -42.75
-	const CONNECTOR_LENGTH := 52.5
+	# Mark the two-way city connector only on the city-facing side of the
+	# eastbound carriageway. It is not a cross-road over the motorway.
+	var connector_bounds := _get_highway_connector_bounds()
+	var connector_length := connector_bounds.y - connector_bounds.x
+	var connector_center_x := (connector_bounds.x + connector_bounds.y) * 0.5
 	const CONNECTOR_MARKING_Y := 0.185
 	for offset in [-0.09, 0.09]:
-		_add_road_marking(Vector3(CONNECTOR_CENTER_X, CONNECTOR_MARKING_Y, offset), Vector3(CONNECTOR_LENGTH, 0.012, 0.075), Color("#F2C84B"))
+		_add_road_marking(Vector3(connector_center_x, CONNECTOR_MARKING_Y, offset), Vector3(connector_length, 0.012, 0.075), Color("#F2C84B"))
 	for edge_z in [-3.72, 3.72]:
-		_add_road_marking(Vector3(CONNECTOR_CENTER_X, CONNECTOR_MARKING_Y, edge_z), Vector3(CONNECTOR_LENGTH, 0.012, 0.10), Color("#E8ECE8"))
-	var west_carriageway_outer_edge := HIGHWAY_CENTER_X - HIGHWAY_CARRIAGEWAY_OFFSET - HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
-	var east_carriageway_outer_edge := HIGHWAY_CENTER_X + HIGHWAY_CARRIAGEWAY_OFFSET + HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
-	for stop_x in [west_carriageway_outer_edge - 0.6, east_carriageway_outer_edge + 0.6]:
-		_add_road_marking(Vector3(stop_x, CONNECTOR_MARKING_Y, 0.0), Vector3(0.10, 0.012, 7.2), Color("#F4F4EF"))
+		_add_road_marking(Vector3(connector_center_x, CONNECTOR_MARKING_Y, edge_z), Vector3(connector_length, 0.012, 0.10), Color("#E8ECE8"))
 
 
 
@@ -1012,15 +1003,18 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 	# The first and last sections deliberately overlap the carriageway and
 	# gateway slab by 18 cm. This removes hairline cracks caused by raster
 	# precision while the ramp top eases between the two road deck heights.
-	var widths: Array[float] = [6.4, 6.0, 5.8, 5.6, 5.8, 6.0, 6.4]
+	# Each ramp retains a full-width motorway throat, then narrows to one
+	# 4 m city-bound lane. The two terminal lanes meet edge-to-edge inside the
+	# 8 m connector instead of overlapping as two 6.4 m slabs.
+	var widths: Array[float] = [6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0]
 	var exit_points: Array[Vector3] = [
 		Vector3(-43.58, 0.159, -11.5),
 		Vector3(-40.0, 0.162, -10.8),
 		Vector3(-36.0, 0.166, -9.0),
 		Vector3(-31.5, 0.170, -7.0),
 		Vector3(-27.5, 0.174, -5.3),
-		Vector3(-22.0, 0.177, -4.0),
-		Vector3(-16.32, 0.179, -3.15)
+		Vector3(-22.0, 0.177, -3.6),
+		Vector3(-16.32, 0.179, -2.0)
 	]
 	var entry_points: Array[Vector3] = [
 		Vector3(-43.58, 0.159, 11.5),
@@ -1028,8 +1022,8 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 		Vector3(-36.0, 0.166, 9.0),
 		Vector3(-31.5, 0.170, 7.0),
 		Vector3(-27.5, 0.174, 5.3),
-		Vector3(-22.0, 0.177, 4.0),
-		Vector3(-16.32, 0.179, 3.15)
+		Vector3(-22.0, 0.177, 3.6),
+		Vector3(-16.32, 0.179, 2.0)
 	]
 	return [
 		{"name": "HighwayRamp_Exit", "points": exit_points, "widths": widths},
@@ -1204,8 +1198,7 @@ func _build_highway_reflectors() -> void:
 			var z := -HIGHWAY_LENGTH * 0.5 + 5.0 + float(index) * 10.0
 			if not _is_highway_clearance_gap(side, z):
 				shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.12, z))
-			if absf(z) > HIGHWAY_GATEWAY_CLEARANCE_HALF:
-				median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
+			median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
 	var reflector_mesh := BoxMesh.new()
 	reflector_mesh.size = Vector3(0.12, 0.035, 0.22)
 	var reflector_material := StandardMaterial3D.new()
@@ -1317,8 +1310,6 @@ func _add_highway_lane_dashes() -> void:
 			var lane_x: float = HIGHWAY_CENTER_X + float(side) * lane_offset
 			for segment in range(-55, 56):
 				var lane_z := float(segment) * 6.0
-				if absf(lane_z) <= HIGHWAY_ACCESS_OPENING_LENGTH * 0.5 + 1.0:
-					continue
 				lane_positions.append(Vector3(lane_x, 0.164, lane_z))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
