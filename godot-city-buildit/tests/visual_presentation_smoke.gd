@@ -150,6 +150,38 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
+	# Verify that both ramp surfaces meet the actual carriageway edge,
+	# pass through the guardrail portal and terminate inside the connector.
+	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
+	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
+	if east_clearance_gaps.size() != 3 or west_clearance_gaps.size() != 1:
+		push_error("[VisualPresentationSmoke] Motorway guardrail portals must include two slip-ramp gaps and the central city gateway")
+		get_tree().quit(1)
+		return
+	var ramp_specs: Array[Dictionary] = presentation._get_highway_ramp_specs()
+	var carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	for ramp_spec in ramp_specs:
+		var ramp_points: Array[Vector3] = ramp_spec["points"]
+		var ramp_widths: Array[float] = ramp_spec["widths"]
+		if ramp_points.size() != 7 or ramp_widths.size() != ramp_points.size():
+			push_error("[VisualPresentationSmoke] Each motorway slip ramp must retain a smooth seven-point tapered path")
+			get_tree().quit(1)
+			return
+		if not is_equal_approx(ramp_points[0].x, carriageway_outer_edge):
+			push_error("[VisualPresentationSmoke] Slip ramp must begin exactly at the outer edge of the east carriageway")
+			get_tree().quit(1)
+			return
+		var guardrail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
+		var portal_t := (guardrail_x - ramp_points[0].x) / (ramp_points[1].x - ramp_points[0].x)
+		var portal_z := lerpf(ramp_points[0].z, ramp_points[1].z, portal_t)
+		if not presentation._is_highway_clearance_gap(1.0, portal_z):
+			push_error("[VisualPresentationSmoke] Slip ramp centreline must pass through its matching guardrail portal")
+			get_tree().quit(1)
+			return
+		if not is_equal_approx(ramp_points[-1].x, -16.5) or absf(ramp_points[-1].z) > 4.0:
+			push_error("[VisualPresentationSmoke] Slip ramp must terminate within the city connector end and width")
+			get_tree().quit(1)
+			return
 	for highway_contract in [
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
@@ -163,6 +195,7 @@ func _ready() -> void:
 		"func _add_highway_longitudinal_marking_with_access_gap(",
 		"func _build_highway_access_markings()",
 		"func _build_highway_access_ramps()",
+		"func _get_highway_ramp_specs() -> Array[Dictionary]:",
 		"ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
 		"ramp_material.disable_receive_shadows = true",
 		"ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
