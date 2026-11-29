@@ -18,8 +18,8 @@ static func build_center_dashes(points: PackedVector3Array, widths: PackedFloat3
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cursor := 0.35
 	while cursor + dash_length < total - 0.35:
-		var first := _sample(points, cursor)
-		var last := _sample(points, cursor + dash_length)
+		var first := _sample(points, widths, cursor)
+		var last := _sample(points, widths, cursor + dash_length)
 		if first.is_empty() or last.is_empty():
 			return null
 		var tangent: Vector3 = (last.position - first.position).normalized()
@@ -47,7 +47,7 @@ static func build_direction_arrows(points: PackedVector3Array, widths: PackedFlo
 	var cursor := minf(4.0, total * 0.25)
 	var emitted := 0
 	while cursor < total - 1.6:
-		var sample := _sample(points, cursor)
+		var sample := _sample(points, widths, cursor)
 		if sample.is_empty():
 			return null
 		var tangent: Vector3 = sample.tangent
@@ -95,7 +95,7 @@ static func _polyline_length(points: PackedVector3Array) -> float:
 		result += points[index - 1].distance_to(points[index])
 	return result
 
-static func _sample(points: PackedVector3Array, distance: float) -> Dictionary:
+static func _sample(points: PackedVector3Array, widths: PackedFloat32Array, distance: float) -> Dictionary:
 	var remaining := distance
 	for index in range(1, points.size()):
 		var segment := points[index] - points[index - 1]
@@ -107,7 +107,7 @@ static func _sample(points: PackedVector3Array, distance: float) -> Dictionary:
 			return {
 				"position": points[index - 1].lerp(points[index], ratio),
 				"tangent": segment.normalized(),
-				"width": 1.0
+				"width": lerpf(widths[index - 1], widths[index], ratio)
 			}
 		remaining -= segment_length
 	return {}
