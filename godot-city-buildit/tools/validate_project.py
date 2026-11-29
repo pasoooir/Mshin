@@ -1823,16 +1823,21 @@ for forbidden_path in [
 if 'TrafficManager="' in project or 'TrafficManager=' in project:
     errors.append("The legacy TrafficManager must not be registered as a project autoload")
 highway_traffic_source = (ROOT / "scripts/world/HighwayTrafficVisual.gd").read_text(encoding="utf-8")
+highway_route_source = (ROOT / "scripts/roads_v3/RoadSystemV3.gd").read_text(encoding="utf-8")
 for contract in [
     "func _get_route_lane_offsets(route: Dictionary) -> Array[float]:",
-    '"lane_count": 4, "lane_offsets": HIGHWAY_EASTBOUND_LANE_OFFSETS',
-    '"lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS',
     "const HIGHWAY_LANE_SPEED := 26.0",
     "func get_vehicle_count() -> int:",
     "func _process(delta: float) -> void:",
 ]:
     if contract not in highway_traffic_source:
         errors.append(f"Motorway vehicle movement contract is missing: {contract}")
+for contract in [
+    '"lane_count": 4, "lane_offsets": HIGHWAY_EASTBOUND_LANE_OFFSETS',
+    '"lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS',
+]:
+    if contract not in highway_route_source:
+        errors.append(f"Motorway directional lane topology contract is missing: {contract}")
 for contract in [
     "func _build_highway_traffic() -> void:",
     "HighwayTrafficVisualScript",
