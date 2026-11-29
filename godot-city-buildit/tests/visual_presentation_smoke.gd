@@ -225,6 +225,35 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Pacific motorway must retain charcoal asphalt contrast")
 		get_tree().quit(1)
 		return
+	# The motorway underlay must sit clearly below the carriageway. The old
+	# 5 mm separation allowed the two broad surfaces to depth-fight in WebGL.
+	var shoulder_top_y := 0.055 + 0.08 * 0.5
+	var carriageway_top_y := 0.075 + 0.16 * 0.5
+	if carriageway_top_y - shoulder_top_y < 0.04:
+		push_error("[VisualPresentationSmoke] Motorway carriageway must be raised at least 4 cm above its continuous shoulder underlay")
+		get_tree().quit(1)
+		return
+	var required_shoulder_contracts := [
+		'shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)',
+		'Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)',
+		'var shoulder_material := _create_asphalt_material()',
+		'shoulder_strip_instance.name = "HighwayShoulderStrips"'
+	]
+	for shoulder_contract in required_shoulder_contracts:
+		if not world_source.contains(shoulder_contract):
+			push_error("[VisualPresentationSmoke] Missing highway shoulder source contract: " + shoulder_contract)
+			get_tree().quit(1)
+			return
+	for required_city_surface_route in [
+		'for _surface_index in range(6):',
+		'"MshinRoadAsphalt": return 0',
+		'"MshinRoadSidewalkJoint": return 5',
+		'_get_sidewalk_joint_material()'
+	]:
+		if not road_source.contains(required_city_surface_route):
+			push_error("[VisualPresentationSmoke] City road chunk surface routing is incomplete: " + required_city_surface_route)
+			get_tree().quit(1)
+			return
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
 	if bootstrap_source.contains('status.text = "WORLD:'):
 		push_error("[VisualPresentationSmoke] World-render diagnostics must stay out of the player-facing HUD status label")
