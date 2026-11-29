@@ -21,10 +21,10 @@ func _run() -> void:
 	assert(not gateway.is_empty())
 	var gateway_points: PackedVector3Array = gateway["points"]
 	var gateway_widths: PackedFloat32Array = gateway["widths"]
-	assert(gateway_points.size() == 3 and gateway_widths.size() == 3)
-	assert(gateway_points[0].distance_to(RoadSystem.GATEWAY_ANCHOR) < 0.001)
-	assert(is_equal_approx(gateway_points[1].x, RoadSystem.GATEWAY_CONNECTOR_START_X))
-	assert(is_equal_approx(gateway_points[2].x, RoadSystem.GATEWAY_CONNECTOR_END_X))
+	assert(gateway_points.size() == 2 and gateway_widths.size() == 2)
+	assert(is_equal_approx(gateway_points[0].x, RoadSystem.GATEWAY_CONNECTOR_START_X))
+	assert(is_equal_approx(gateway_points[1].x, RoadSystem.GATEWAY_CONNECTOR_END_X))
+	assert(is_equal_approx(gateway_points[0].z, 0.0) and is_equal_approx(gateway_points[1].z, 0.0))
 	for connector_width in gateway_widths:
 		assert(is_equal_approx(connector_width, 8.0))
 	var starter_access: Dictionary = roads.graph.get_path(RoadSystem.STARTER_ACCESS_PATH_ID)
@@ -58,16 +58,16 @@ func _run() -> void:
 	assert(roads.place_build_path("city-main", connected_points, widths))
 	assert(roads.is_path_gateway_connected("city-main"))
 	var city_frontage_node := roads.graph.get_path_endpoint_nodes("city-main").x
-	assert(roads.graph.get_node_paths(city_frontage_node).size() >= 4)
+	assert(roads.graph.get_node_paths(city_frontage_node).size() >= 3)
 	var tee_points := PackedVector3Array([Vector3(-30.0, 0.175, -8.0), Vector3(-30.0, 0.175, 0.0)])
 	assert(roads.validate_build_path("north-tee", tee_points, widths).get("valid", false))
 	assert(roads.place_build_path("north-tee", tee_points, widths))
-	# The new north route crosses the exit ramp mid-segment and terminates
-	# on the connector, so both true intersections must become graph junctions.
+	# The new north route crosses the two-way city connector and terminates
+	# on the city access path, so its true intersection becomes a graph junction.
 	var actual_junctions_after_tee := roads.get_junction_count()
 	print("[RoadSystemV3Smoke] junction baseline=", highway_junctions, " actual=", actual_junctions_after_tee, " tee_connected=", roads.graph.get_connected_paths("north-tee"))
 	if actual_junctions_after_tee != highway_junctions + 1:
-		push_error("Road V3 intersection count mismatch: expected %d, received %d" % [highway_junctions + 2, actual_junctions_after_tee])
+		push_error("Road V3 intersection count mismatch: expected %d, received %d" % [highway_junctions + 1, actual_junctions_after_tee])
 		quit(1)
 		return
 	var tee_reaches_gateway := false
@@ -98,7 +98,7 @@ func _run() -> void:
 	assert(roads.clear_city_paths())
 	assert(roads.get_junction_count() == highway_junctions)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
-	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
+	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 	assert(roads.graph.get_path("city-main").is_empty())
 	assert(roads.graph.get_path("north-tee").is_empty())
 	for path_id in roads.graph.get_path_ids():
