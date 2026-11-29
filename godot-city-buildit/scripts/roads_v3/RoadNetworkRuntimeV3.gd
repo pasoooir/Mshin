@@ -217,7 +217,8 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	_junction_render_nodes = staged_junctions
 	for old_node in previous_nodes:
 		if is_instance_valid(old_node):
-			old_node.free()
+			old_node.hide()
+			old_node.queue_free()
 	network_changed.emit(graph.get_path_count(), graph.get_junction_count())
 	return true
 
