@@ -524,13 +524,33 @@ func get_disconnected_road_count_if_removed(cell: Vector2i) -> int:
 	return disconnected
 
 func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty() or _is_protected_path_id(path_id):
+		return 0
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null or not candidate.remove_path(path_id):
+		return 0
+	var candidate_system := RoadSystemV3.new()
+	candidate_system.set_render_scene_nodes_enabled(false)
+	candidate_system.graph = candidate
 	var count := 0
 	for building in BuildManager.buildings.values():
 		if not is_instance_valid(building):
 			continue
-		var size: Vector2i = BuildManager.get_building_size(building.building_type)
-		if not BuildManager.has_road_access(building.grid_pos, size):
+		var definition: Dictionary = BuildManager.building_types.get(building.building_type, {})
+		var size: Vector2i = definition.get("size", Vector2i.ONE)
+		var has_access := false
+		for x in range(size.x):
+			for frontage in [building.grid_pos + Vector2i(x, -1), building.grid_pos + Vector2i(x, size.y)]:
+				if candidate_system.has_gateway_road_access(_cell_world_position(frontage), ROAD_ACCESS_CLEARANCE):
+					has_access = true
+		for y in range(size.y):
+			for frontage in [building.grid_pos + Vector2i(-1, y), building.grid_pos + Vector2i(size.x, y)]:
+				if candidate_system.has_gateway_road_access(_cell_world_position(frontage), ROAD_ACCESS_CLEARANCE):
+					has_access = true
+		if not has_access:
 			count += 1
+	candidate_system.free()
 	return count
 
 func remove_build_path(path_id: String) -> bool:
