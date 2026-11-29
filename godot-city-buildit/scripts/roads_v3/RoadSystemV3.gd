@@ -944,17 +944,20 @@ func clear_city_paths() -> bool:
 	return _commit_candidate(candidate) if candidate != null else false
 
 func _is_protected_path_id(path_id: String) -> bool:
+	# RoadGraphV3 can split a protected path into both #split-* and #cross-*
+	# fragments when a ramp joins an interior point. Treat every descendant
+	# as protected; otherwise a motorway fragment becomes building frontage.
 	return (
 		path_id == GATEWAY_PATH_ID
-		or path_id.begins_with(GATEWAY_PATH_ID + "#split-")
+		or path_id.begins_with(GATEWAY_PATH_ID + "#")
 		or path_id == HIGHWAY_EASTBOUND_PATH_ID
-		or path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID + "#split-")
+		or path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID + "#")
 		or path_id == HIGHWAY_WESTBOUND_PATH_ID
-		or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID + "#split-")
+		or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID + "#")
 		or path_id == STARTER_ACCESS_PATH_ID
-		or path_id.begins_with(STARTER_ACCESS_PATH_ID + "#split-")
+		or path_id.begins_with(STARTER_ACCESS_PATH_ID + "#")
 		or path_id == HIGHWAY_CONNECTOR_STUB_PATH_ID
-		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID + "#split-")
+		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID + "#")
 		or path_id.begins_with(RAMP_START_STUB_PREFIX)
 		or path_id.begins_with(RAMP_END_STUB_PREFIX)
 		or path_id.begins_with(HIGHWAY_RAMP_PREFIX)
