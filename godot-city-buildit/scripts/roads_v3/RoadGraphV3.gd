@@ -212,6 +212,19 @@ func _commit_path_split(path_id: String, split_node_id: int, split_position: Vec
 	}
 	return split_node_id
 
+func set_path_widths(path_id: String, widths: PackedFloat32Array) -> bool:
+	if not _paths.has(path_id):
+		return false
+	var current: Dictionary = _paths[path_id]
+	var points: PackedVector3Array = current["points"]
+	if widths.size() != points.size():
+		return false
+	for width in widths:
+		if not is_finite(width) or width < MIN_ROAD_WIDTH or width > MAX_ROAD_WIDTH:
+			return false
+	_paths[path_id]["widths"] = widths.duplicate()
+	return true
+
 func remove_path(path_id: String) -> bool:
 	if not _paths.has(path_id):
 		return false
