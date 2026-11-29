@@ -11,8 +11,8 @@ const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControl
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 
 const SHOULDER_WIDTH := 0.34
-const EDGE_LINE_WIDTH := 0.025
-const EDGE_LINE_INSET := 0.08
+const EDGE_LINE_WIDTH := 0.12
+const EDGE_LINE_INSET := 0.16
 const MARKING_LIFT := 0.008
 const JUNCTION_LIFT := 0.012
 
@@ -47,6 +47,9 @@ func get_generated_path_mesh_count() -> int:
 
 func get_path_shoulder_width(_path_id: String) -> float:
 	return SHOULDER_WIDTH
+
+func get_path_edge_marking_sides(_path_id: String) -> Array:
+	return [1.0, -1.0]
 
 func get_generated_junction_mesh_count() -> int:
 	return _generated_junction_mesh_count
@@ -309,10 +312,14 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		if shoulders.size() != 2 or shoulders[0] == null or shoulders[1] == null:
 			push_warning("[RoadNetworkRuntimeV3] Shoulder mesh staging failed for path: " + str(path_id))
 			return null
-		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
-		if markings.size() != 2 or markings[0] == null or markings[1] == null:
+		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material, get_path_edge_marking_sides(path_id))
+		if markings.is_empty():
 			push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging failed for path: " + str(path_id))
 			return null
+		for marking_mesh in markings:
+			if marking_mesh == null:
+				push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging returned a null side for path: " + str(path_id))
+				return null
 		result[path_id] = {
 			"asphalt": asphalt_mesh,
 			"shoulders": shoulders,
@@ -326,7 +333,7 @@ func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
 func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for node_id in source_graph.get_node_ids():
-		if source_graph.get_node_paths(node_id).size() < 3 or not should_render_junction(source_graph, node_id):
+		if not JunctionGenerator.requires_patch(source_graph, node_id) or not should_render_junction(source_graph, node_id):
 			continue
 		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
 		if junction_mesh == null:

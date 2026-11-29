@@ -97,6 +97,13 @@ func _run() -> void:
 	print("[RoadRuntimeV3Smoke] after preview cleanup")
 	stroke_runtime.set_road_mode(false)
 	assert(not stroke_runtime.begin_stroke(Vector3.ZERO, 6.0))
+
+	var corner_runtime := RuntimeScript.new()
+	corner_runtime.set_render_scene_nodes_enabled(false)
+	assert(corner_runtime.add_path("corner-west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), widths))
+	assert(corner_runtime.add_path("corner-north", PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -10.0)]), widths))
+	assert(corner_runtime.get_generated_junction_mesh_count() == 1)
+	corner_runtime.free()
 	runtime.free()
 	restored.free()
 	stroke_runtime.free()

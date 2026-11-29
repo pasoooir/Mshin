@@ -1,7 +1,7 @@
 extends SceneTree
 
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
-const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
+const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
 
 func _initialize() -> void:
@@ -48,6 +48,9 @@ func _run() -> void:
 		assert(absf(mesh.get_aabb().size.z - 2.0) < 0.01)
 	var straight_markings := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.18)
 	assert(straight_markings.size() == 2)
+	var single_outer_edge := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.16, null, [-1.0])
+	assert(single_outer_edge.size() == 1)
+	assert(absf(single_outer_edge[0].get_aabb().size.z - 0.12) < 0.01)
 	for mesh in straight_markings:
 		assert(absf(mesh.get_aabb().size.z - 0.12) < 0.01)
 
@@ -70,6 +73,19 @@ func _run() -> void:
 		assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
 		assert(junction_normals[index].dot(Vector3.UP) > 0.99)
 	assert(JunctionGenerator.build_junction_surface(graph, graph.get_path_endpoint_nodes("west-arm").x) == null)
+
+	var corner_graph = Graph.new()
+	assert(corner_graph.add_path("corner-west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), junction_widths))
+	assert(corner_graph.add_path("corner-north", PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -10.0)]), junction_widths))
+	var corner_node := corner_graph.get_path_endpoint_nodes("corner-west").y
+	assert(JunctionGenerator.requires_patch(corner_graph, corner_node))
+	var corner_patch := JunctionGenerator.build_junction_surface(corner_graph, corner_node)
+	assert(corner_patch != null and corner_patch.get_surface_count() == 1)
+	var straight_graph = Graph.new()
+	assert(straight_graph.add_path("straight-west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), junction_widths))
+	assert(straight_graph.add_path("straight-east", PackedVector3Array([Vector3.ZERO, Vector3(10.0, 0.0, 0.0)]), junction_widths))
+	var straight_node := straight_graph.get_path_endpoint_nodes("straight-west").y
+	assert(not JunctionGenerator.requires_patch(straight_graph, straight_node))
 
 	assert(DetailGenerator.build_shoulder_surfaces(points, widths, 0.0).is_empty())
 	assert(DetailGenerator.build_edge_markings(points, widths, 0.0).is_empty())

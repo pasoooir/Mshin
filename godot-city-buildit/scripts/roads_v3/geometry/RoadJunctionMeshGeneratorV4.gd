@@ -8,11 +8,35 @@ const EPSILON := 0.0001
 const MIN_PATCH_LENGTH := 1.5
 const PATCH_LENGTH_WIDTH_FACTOR := 1.35
 
+static func requires_patch(graph: RoadGraphV3, node_id: int) -> bool:
+	if graph == null:
+		return false
+	var incident: Array = graph.get_node_paths(node_id)
+	if incident.size() >= 3:
+		return true
+	if incident.size() != 2:
+		return false
+	var directions: Array[Vector3] = []
+	for path_id in incident:
+		var path: Dictionary = graph.get_path(path_id)
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		var endpoints: Vector2i = graph.get_path_endpoint_nodes(path_id)
+		if points.size() < 2:
+			return false
+		var outward := points[1] - points[0] if endpoints.x == node_id else points[points.size() - 2] - points[points.size() - 1]
+		outward.y = 0.0
+		if outward.length_squared() <= EPSILON:
+			return false
+		directions.append(outward.normalized())
+	# A degree-two node only needs a patch when the two ribbons turn into
+	# one another. Collinear path splits already meet edge-to-edge.
+	return directions[0].dot(directions[1]) > -0.995
+
 static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: Material = null) -> ArrayMesh:
 	if graph == null:
 		return null
 	var incident: Array = graph.get_node_paths(node_id)
-	if incident.size() < 3:
+	if incident.size() < 2:
 		return null
 	var center: Vector3 = graph.get_node_position(node_id)
 	if not _is_finite_vector(center):

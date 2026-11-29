@@ -22,14 +22,16 @@ static func build_shoulder_surfaces(points: PackedVector3Array, widths: PackedFl
 	result.append(right_mesh)
 	return result
 
-static func build_edge_markings(points: PackedVector3Array, widths: PackedFloat32Array, line_width: float = 0.12, inset: float = 0.18, material: Material = null) -> Array[ArrayMesh]:
+static func build_edge_markings(points: PackedVector3Array, widths: PackedFloat32Array, line_width: float = 0.12, inset: float = 0.18, material: Material = null, sides: Array = [1.0, -1.0]) -> Array[ArrayMesh]:
 	var result: Array[ArrayMesh] = []
 	if not Geometry.is_valid_centerline(points, widths) or not is_finite(line_width) or line_width <= Geometry.EPSILON or line_width > 0.5 or not is_finite(inset) or inset < 0.0:
 		return result
 	var frames := Geometry.build_join_frames(points, widths)
 	if frames.size() != points.size():
 		return result
-	for side in [1.0, -1.0]:
+	for side in sides:
+		if absf(float(side)) != 1.0:
+			return []
 		var line_points := PackedVector3Array()
 		var line_widths := PackedFloat32Array()
 		for index in range(points.size()):

@@ -781,7 +781,8 @@ road_v3_visual_sources = "".join((ROOT / relative_path).read_text(encoding="utf-
     "scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd",
     "scripts/roads_v3/RoadNetworkRuntimeV3.gd",
     "scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd",
-    "scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd",
+    "scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd",
+    "scripts/world/HighwayTrafficVisual.gd",
 ])
 for visual_contract in [
     'if building_type == "building_supplies" or subtype == "building_supplies":',
@@ -1808,33 +1809,40 @@ for contract in [
     if contract not in gameplay_smoke_source:
         errors.append(f"Household utility progression regression test is missing: {contract}")
 
-# The city intentionally has no moving-vehicle or traffic-simulation runtime.
+# Full city route AI remains out of scope; the motorway has a lightweight visual fleet.
 for forbidden_path in [
     ROOT / "scripts/autoload/TrafficManager.gd",
     ROOT / "scripts/systems/TrafficVehicle.gd",
 ]:
     if forbidden_path.exists():
-        errors.append(f"Removed vehicle simulation file still exists: {forbidden_path.relative_to(ROOT)}")
+        errors.append(f"Legacy city traffic runtime must not be reintroduced: {forbidden_path.relative_to(ROOT)}")
 if 'TrafficManager="' in project or 'TrafficManager=' in project:
-    errors.append("TrafficManager must not be registered as a project autoload")
-for label, source in [
-    ("HUD", hud),
-    ("HappinessManager", happiness_manager_source),
-    ("SaveManager", save_manager_source),
-    ("BuildManager", build_manager),
-    ("CityInput", city_input_source),
-    ("WorldPresentation", world_source),
-]:
-    if "TrafficManager" in source or "TrafficVehicle" in source:
-        errors.append(f"{label} still references the removed vehicle/traffic runtime")
+    errors.append("The legacy TrafficManager must not be registered as a project autoload")
+highway_traffic_source = (ROOT / "scripts/world/HighwayTrafficVisual.gd").read_text(encoding="utf-8")
 for contract in [
-    "Traffic simulation must not be registered as an autoload.",
-    "The vehicle and traffic simulation script must be absent from the game.",
-    "The moving vehicle class must be absent from the game.",
-    "No moving vehicle nodes may exist.",
+    "const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
+    "const HIGHWAY_LANE_SPEED := 26.0",
+    "func get_vehicle_count() -> int:",
+    "func _process(delta: float) -> void:",
 ]:
-    if contract not in gameplay_smoke_source:
-        errors.append(f"Vehicle-removal regression assertion is missing: {contract}")
+    if contract not in highway_traffic_source:
+        errors.append(f"Motorway vehicle movement contract is missing: {contract}")
+for contract in [
+    "func _build_highway_traffic() -> void:",
+    "HighwayTrafficVisualScript",
+    "Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0)",
+]:
+    if contract not in world_source:
+        errors.append(f"World highway traffic integration is missing: {contract}")
+for contract in [
+    "func get_path_edge_marking_sides(path_id: String) -> Array:",
+    "return [-1.0]",
+    "return [1.0]",
+]:
+    if contract not in road_v3_visual_sources:
+        errors.append(f"Divided-highway edge-marking contract is missing: {contract}")
+if "func _test_highway_traffic_visual() -> void:" not in gameplay_smoke_source or "Motorway vehicles must move along their assigned lanes." not in gameplay_smoke_source:
+    errors.append("Gameplay smoke must verify moving vehicles on the six-lane motorway.")
 
 # Solid-waste facilities remain distinct from sewage and expose generic numeric capacity.
 for waste_id, expected_capacity, expected_level, expected_size, expected_pollution, expected_radius in [

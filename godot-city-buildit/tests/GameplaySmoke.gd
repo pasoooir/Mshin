@@ -8,6 +8,7 @@ const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMate
 const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 const RoadDetailMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const HighwayTrafficVisualScript = preload("res://scripts/world/HighwayTrafficVisual.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
 const GhostPreviewScript = preload("res://scripts/systems/GhostPreview.gd")
@@ -55,7 +56,7 @@ func _on_test_storage_changed() -> void:
 	storage_changed_signal_count += 1
 
 func _ready() -> void:
-	_test_vehicle_simulation_removed()
+	_test_highway_traffic_visual()
 	_test_camera_gesture_math()
 	_test_shared_asphalt_material_contract()
 	_test_city_road_surface_detail_contract()
@@ -328,12 +329,18 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		await get_tree().process_frame
 
 
-func _test_vehicle_simulation_removed() -> void:
-	_check(not ProjectSettings.has_setting("autoload/TrafficManager"), "Traffic simulation must not be registered as an autoload.")
-	_check(not FileAccess.file_exists("res://scripts/autoload/TrafficManager.gd"), "The vehicle and traffic simulation script must be absent from the game.")
-	_check(not FileAccess.file_exists("res://scripts/systems/TrafficVehicle.gd"), "The moving vehicle class must be absent from the game.")
-	_check(get_tree().root.find_children("TrafficManager", "", true, false).is_empty(), "No live traffic manager node may exist.")
-	_check(get_tree().root.find_children("*", "TrafficVehicle", true, false).is_empty(), "No moving vehicle nodes may exist.")
+func _test_highway_traffic_visual() -> void:
+	var traffic := HighwayTrafficVisualScript.new()
+	traffic.name = "HighwayTrafficSmokeProbe"
+	add_child(traffic)
+	_check(traffic.get_vehicle_count() == 12, "The six-lane motorway must display two vehicles in each lane.")
+	var start := traffic.get_vehicle_position(0)
+	var lane := traffic.get_vehicle_lane(0)
+	_check(int(lane.get("direction", 0)) != 0, "Every motorway vehicle must have an explicit travel direction.")
+	_check(is_equal_approx(float(lane.get("speed", 0.0)), 26.0), "Motorway vehicles must use the configured 26 m/s cruise speed.")
+	traffic._process(1.0)
+	_check(traffic.get_vehicle_position(0).distance_to(start) > 25.9, "Motorway vehicles must move along their assigned lanes.")
+	traffic.free()
 
 func _test_city_road_surface_detail_contract() -> void:
 	var points := PackedVector3Array([Vector3(-8.0, 0.0, 0.0), Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, -8.0)])
