@@ -704,7 +704,8 @@ func _build_coastal_highway() -> void:
 	var shoulder_mesh := BoxMesh.new()
 	shoulder_mesh.size = Vector3(HIGHWAY_SHOULDER_WIDTH, 0.08, HIGHWAY_LENGTH)
 	shoulder.mesh = shoulder_mesh
-	shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.11, 0.0)
+	# Lower the continuous underlay so it cannot z-fight with the raised carriageways.
+	shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)
 	# The full-width paved shoulder must read as continuous road pavement,
 	# not as a flat grey placeholder beneath the carriageways. Reuse the same
 	# local asphalt aggregate/normal maps with a slightly lighter shoulder tint.
@@ -755,7 +756,7 @@ func _build_coastal_highway() -> void:
 		var segment_length := segment.z - segment.y
 		var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, segment_length / (HIGHWAY_LENGTH - 2.0)))
 		var center_z := (segment.y + segment.z) * 0.5
-		shoulder_strips.set_instance_transform(index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.163, center_z)))
+		shoulder_strips.set_instance_transform(index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)))
 	var shoulder_strip_instance := MultiMeshInstance3D.new()
 	shoulder_strip_instance.name = "HighwayShoulderStrips"
 	shoulder_strip_instance.multimesh = shoulder_strips
@@ -772,7 +773,7 @@ func _build_coastal_highway() -> void:
 		var edge_x: float = HIGHWAY_CENTER_X + float(side) * 11.6
 		_add_highway_longitudinal_marking_with_gaps(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"), side)
 		var shoulder_line_x: float = HIGHWAY_CENTER_X + float(side) * HIGHWAY_SHOULDER_LINE_OFFSET
-		_add_highway_longitudinal_marking_with_gaps(shoulder_line_x, 0.164, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"), side)
+		_add_highway_longitudinal_marking_with_gaps(shoulder_line_x, 0.108, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"), side)
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		_add_highway_longitudinal_marking_with_access_gap(median_line_x, 0.164, 0.085, HIGHWAY_LENGTH - 2.0, Color("#F2C84B"))
 
@@ -1172,7 +1173,7 @@ func _build_highway_reflectors() -> void:
 		for index in range(0, 70):
 			var z := -HIGHWAY_LENGTH * 0.5 + 5.0 + float(index) * 10.0
 			if not _is_highway_clearance_gap(side, z):
-				shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.19, z))
+				shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.12, z))
 			if absf(z) > HIGHWAY_GATEWAY_CLEARANCE_HALF:
 				median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
 	var reflector_mesh := BoxMesh.new()
@@ -1196,7 +1197,7 @@ func _build_highway_reflectors() -> void:
 			var z := -HIGHWAY_LENGTH * 0.5 + 2.5 + float(index) * 2.5
 			if _is_highway_clearance_gap(side, z):
 				continue
-			rumble_positions.append(Vector3(HIGHWAY_CENTER_X + side * 11.92, 0.174, z))
+			rumble_positions.append(Vector3(HIGHWAY_CENTER_X + side * 11.92, 0.108, z))
 	var rumble_mesh := BoxMesh.new()
 	rumble_mesh.size = Vector3(0.11, 0.008, 0.62)
 	var rumble_material := StandardMaterial3D.new()
