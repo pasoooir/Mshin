@@ -254,6 +254,23 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] City road chunk surface routing is incomplete: " + required_city_surface_route)
 			get_tree().quit(1)
 			return
+	# Curved highway slip ramps must use one shared offset boundary per path knot;
+	# independent segment normals create visible triangular gaps at every bend.
+	if not world_source.contains("var left_edge := _offset_road_path(points, widths, -1.0)") or not world_source.contains("var right_edge := _offset_road_path(points, widths, 1.0)") or world_source.contains("var lateral := Vector3(-tangent.y, 0.0, tangent.x)"):
+		push_error("[VisualPresentationSmoke] Tapered highway ramps must use continuous shared miter boundaries")
+		get_tree().quit(1)
+		return
+	if not world_source.contains('ramp_material.albedo_color = Color("#555C59")') or not world_source.contains("ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED"):
+		push_error("[VisualPresentationSmoke] Highway slip ramps must use opaque charcoal textured motorway asphalt")
+		get_tree().quit(1)
+		return
+	var ramp_probe_points: Array[Vector3] = [Vector3(0.0, 0.2, 0.0), Vector3(4.0, 0.2, 2.0), Vector3(8.0, 0.2, 0.0)]
+	var ramp_probe_widths: Array[float] = [3.0, 3.5, 4.0]
+	var ramp_probe_mesh: ArrayMesh = presentation._create_tapered_road_mesh(ramp_probe_points, ramp_probe_widths)
+	if ramp_probe_mesh == null or ramp_probe_mesh.get_surface_count() != 1 or ramp_probe_mesh.get_aabb().size.x < 8.0 or ramp_probe_mesh.get_aabb().size.z < 3.0:
+		push_error("[VisualPresentationSmoke] Curved ramp mesh must produce a continuous full-width surface")
+		get_tree().quit(1)
+		return
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
 	if bootstrap_source.contains('status.text = "WORLD:'):
 		push_error("[VisualPresentationSmoke] World-render diagnostics must stay out of the player-facing HUD status label")
