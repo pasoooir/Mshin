@@ -185,6 +185,8 @@ func _ready() -> void:
 	for highway_contract in [
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
+		"func _create_highway_surface_mesh(",
+		"surface.set_normal(Vector3.UP)",
 		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
 		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
 		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
@@ -228,14 +230,16 @@ func _ready() -> void:
 		return
 	# The motorway underlay must sit clearly below the carriageway. The old
 	# 5 mm separation allowed the two broad surfaces to depth-fight in WebGL.
-	var shoulder_top_y := 0.055 + 0.08 * 0.5
-	var carriageway_top_y := 0.075 + 0.16 * 0.5
+	var shoulder_top_y := 0.105
+	var carriageway_top_y := 0.159
 	if carriageway_top_y - shoulder_top_y < 0.04:
 		push_error("[VisualPresentationSmoke] Motorway carriageway must be raised at least 4 cm above its continuous shoulder underlay")
 		get_tree().quit(1)
 		return
 	var required_shoulder_contracts := [
-		'shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)',
+		'shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)',
+		'carriageway.mesh = _create_highway_surface_mesh(',
+		'func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:',
 		'Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)',
 		'var shoulder_material := _create_asphalt_material()',
 		'shoulder_strip_instance.name = "HighwayShoulderStrips"'
