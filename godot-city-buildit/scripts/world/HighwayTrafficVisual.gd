@@ -426,7 +426,7 @@ func _find_lead_vehicle(vehicle_index: int, own_sample: Dictionary) -> Dictionar
 			continue
 		best_gap = forward_gap
 		best_speed = float(other["speed"])
-		best_node = other.get("node")
+		best_node = other.get("node") as Node3D
 	if best_gap >= HIGHWAY_FOLLOW_LOOKAHEAD:
 		return {}
 	return {"gap": best_gap, "speed": best_speed, "node": best_node}
