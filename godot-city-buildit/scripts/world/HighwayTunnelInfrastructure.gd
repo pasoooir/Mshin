@@ -76,7 +76,8 @@ func _build_mountain_flanks() -> void:
 		flank.scale = Vector3(28.0, 20.0, _highway_length * 0.56)
 		flank.material_override = mountain_material
 		flank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(flank)
+		if DisplayServer.get_name() != "headless":
+			add_child(flank)
 
 func _build_mountain_ridges() -> void:
 	for spec in get_tunnel_specs():
@@ -86,7 +87,8 @@ func _build_mountain_ridges() -> void:
 		mountain.position = spec["center"]
 		mountain.material_override = _mountain_material()
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(mountain)
+		if DisplayServer.get_name() != "headless":
+			add_child(mountain)
 
 func _create_mountain_arch_shell(inner_half_width: float, inner_clear_height: float, half_depth: float) -> ArrayMesh:
 	var outer_half_width := inner_half_width + MOUNTAIN_HALF_WIDTH_MARGIN
@@ -139,7 +141,8 @@ func _build_tunnel_bores() -> void:
 		var tunnel := Node3D.new()
 		tunnel.name = "HighwayTunnel_%s" % str(spec["id"]).capitalize()
 		tunnel.position = spec["center"]
-		add_child(tunnel)
+		if DisplayServer.get_name() != "headless":
+			add_child(tunnel)
 		var half_width: float = float(spec["half_width"])
 		var half_length: float = float(spec["length"]) * 0.5
 		var clear_height: float = float(spec["clear_height"])
