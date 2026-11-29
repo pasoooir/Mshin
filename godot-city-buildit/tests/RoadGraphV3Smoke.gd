@@ -103,6 +103,28 @@ func _run() -> void:
 	assert(absf(float(crossing_graph.get_path(east_west_split_id)["widths"][0]) - 6.0) < 0.001)
 	assert(crossing_graph.validate().is_empty())
 
+	# Crossings at authored interior knots must also promote the knot to a
+	# shared graph node, preserving the original width profile on both halves.
+	var knot_crossing_graph = RoadGraphScript.new()
+	assert(knot_crossing_graph.add_path("knotted-road", PackedVector3Array([
+		Vector3(-10.0, 0.0, 0.0), Vector3.ZERO, Vector3(10.0, 0.0, 0.0)
+	]), PackedFloat32Array([4.0, 6.0, 8.0])))
+	assert(knot_crossing_graph.add_path("knot-crossing", PackedVector3Array([
+		Vector3(0.0, 0.0, -10.0), Vector3(0.0, 0.0, 10.0)
+	]), widths))
+	assert(knot_crossing_graph.get_path_count() == 4)
+	assert(knot_crossing_graph.get_junction_count() == 1)
+	var knot_node := knot_crossing_graph.get_path_endpoint_nodes("knotted-road").y
+	assert(knot_crossing_graph.get_node_paths(knot_node).size() == 4)
+	var knot_continuation_id := ""
+	for knot_path_id in knot_crossing_graph.get_path_ids():
+		if knot_path_id.begins_with("knotted-road#split-"):
+			knot_continuation_id = knot_path_id
+	assert(not knot_continuation_id.is_empty())
+	assert(absf(float(knot_crossing_graph.get_path("knotted-road")["widths"][1]) - 6.0) < 0.001)
+	assert(absf(float(knot_crossing_graph.get_path(knot_continuation_id)["widths"][0]) - 6.0) < 0.001)
+	assert(knot_crossing_graph.validate().is_empty())
+
 	# A vertically separated crossing is not a junction (e.g. bridge overpass).
 	var overpass_graph = RoadGraphScript.new()
 	assert(overpass_graph.add_path("ground-road", PackedVector3Array([
