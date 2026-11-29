@@ -348,6 +348,7 @@ func _test_highway_traffic_visual() -> void:
 	for _frame in range(1800):
 		traffic._process(0.1)
 	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute motorway simulation must complete repeated safe overtaking lane changes.")
+	_check(traffic.get_completed_lane_change_count_for_direction(1) > 0 and traffic.get_completed_lane_change_count_for_direction(-1) > 0, "Both eastbound and westbound carriageways must complete safe overtakes outside the interchange weaving zone.")
 	_check(traffic.get_completed_city_entry_count() > 0, "City-origin vehicles must merge onto both directional carriageways and reach their motorway sinks.")
 	_check(traffic.get_completed_city_exit_count() > 0, "Motorway vehicles must take directional exit ramps and reach the city sink.")
 	_check(traffic.get_completed_city_entry_count_for_direction(1) > 0 and traffic.get_completed_city_entry_count_for_direction(-1) > 0, "Both eastbound and westbound city-entry ramps must carry completed trips.")
