@@ -9,9 +9,9 @@ const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshG
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
 const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControllerV3.gd")
 
-const SHOULDER_WIDTH := 0.55
-const EDGE_LINE_WIDTH := 0.12
-const EDGE_LINE_INSET := 0.18
+const SHOULDER_WIDTH := 0.34
+const EDGE_LINE_WIDTH := 0.025
+const EDGE_LINE_INSET := 0.08
 const MARKING_LIFT := 0.008
 const JUNCTION_LIFT := 0.012
 
@@ -58,7 +58,7 @@ func set_road_mode(active: bool) -> void:
 		cancel_stroke()
 	road_mode_changed.emit(is_road_mode)
 
-func begin_stroke(start: Vector3, width: float = 6.0) -> bool:
+func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
 	if not is_road_mode or _stroke_controller != null:
 		return false
 	_stroke_graph = Graph.from_dict(graph.to_dict())
@@ -70,7 +70,7 @@ func begin_stroke(start: Vector3, width: float = 6.0) -> bool:
 		return false
 	return true
 
-func append_stroke_point(point: Vector3, width: float = 6.0) -> bool:
+func append_stroke_point(point: Vector3, width: float = 1.16) -> bool:
 	if _stroke_controller == null or not _stroke_controller.append_point(point, width):
 		return false
 	return update_stroke_preview()
