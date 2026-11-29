@@ -703,8 +703,12 @@ func finish_move() -> bool:
 	building.global_position = grid_to_world(target) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
 	building_placed.emit({
 		"id": building.building_id,
+		"type": building.building_type,
 		"grid_pos": target,
-		"definition": building.definition
+		"definition": building.definition,
+		"rotation_y": building.rotation.y,
+		"status": building.status,
+		"upgrade_stage": building.upgrade_stage
 	})
 	if building.has_method("set_move_preview"):
 		building.set_move_preview(false, true)
