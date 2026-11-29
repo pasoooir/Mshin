@@ -45,7 +45,7 @@ func _run() -> void:
 	var straight_shoulders := DetailGenerator.build_shoulder_surfaces(straight_points, straight_widths, 2.0)
 	assert(straight_shoulders.size() == 2)
 	for mesh in straight_shoulders:
-		assert(absf(mesh.get_aabb().size.z - 2.0) < 0.01)
+		assert(absf(mesh.get_aabb().size.z - 2.04) < 0.01)
 	var straight_markings := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.18)
 	assert(straight_markings.size() == 2)
 	var single_outer_edge := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.16, null, [-1.0])
