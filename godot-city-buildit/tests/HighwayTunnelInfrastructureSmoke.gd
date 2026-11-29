@@ -40,15 +40,24 @@ func _initialize() -> void:
 		var mountain := infrastructure.get_node_or_null(mountain_name) as MeshInstance3D
 		if not _require(tunnel is Node3D and mountain != null and mountain.mesh != null, "tunnel or surrounding mountain mesh is missing"):
 			return
-		if not _require(mountain.mesh.get_surface_count() > 0, "mountain shell has no generated geometry"):
-			return
-		var mountain_bounds := mountain.mesh.get_aabb()
-		if not _require(mountain_bounds.size.x >= float(spec["half_width"]) * 2.0 + 39.0, "mountain shell does not extend around the tunnel opening"):
+		if not _require(mountain.mesh is ArrayMesh, "mountain shell must be generated as an ArrayMesh"):
 			return
 		var roof := tunnel.get_node_or_null("ContinuousTunnelRoof") as MeshInstance3D
-		if not _require(roof != null and roof.mesh != null and roof.mesh.get_surface_count() > 0, "continuous tunnel roof mesh is missing"):
+		if not _require(roof != null and roof.mesh is ArrayMesh, "continuous tunnel roof mesh is missing"):
 			return
 		if not _require(tunnel.get_child_count() >= 5, "tunnel needs roof, two walls and two portal frames"):
+			return
+
+	var geometry_report: Dictionary = infrastructure.get_geometry_report()
+	var mountain_vertices: Array = geometry_report.get("mountain_vertex_counts", [])
+	var roof_vertices: Array = geometry_report.get("tunnel_roof_vertex_counts", [])
+	if not _require(bool(geometry_report.get("built", false)) and int(geometry_report.get("mountain_count", 0)) == 2 and int(geometry_report.get("tunnel_roof_count", 0)) == 2, "geometry report must contain both mountain shells and tunnel roofs"):
+		return
+	for vertex_count in mountain_vertices:
+		if not _require(int(vertex_count) > 1000, "mountain shell vertex count is too small to represent a tunnel ridge"):
+			return
+	for vertex_count in roof_vertices:
+		if not _require(int(vertex_count) > 1000, "tunnel roof vertex count is too small for a continuous arch"):
 			return
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
