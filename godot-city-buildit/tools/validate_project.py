@@ -1038,13 +1038,15 @@ for visual_contract in [
     "HighwayConcreteMedian",
     "HighwayGuardrails",
     "highway_asphalt.uv1_scale = Vector3(HIGHWAY_CARRIAGEWAY_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)",
-    "connector_asphalt.uv1_scale = Vector3(52.5 / 8.0, 8.0 / 8.0, 1.0)",
+    "connector_asphalt.uv1_scale = Vector3(connector_length / 8.0, 8.0 / 8.0, 1.0)",
     "carriageway.mesh = _create_highway_surface_mesh(",
     "HighwayCarriageway_Westbound",
     "HighwayCarriageway_Eastbound",
-    "const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0",
-    "MEDIAN_SEGMENT_LENGTH * 0.5",
-    "func _add_highway_longitudinal_marking_with_access_gap(",
+    "const HIGHWAY_CONNECTOR_END_X := -16.5",
+    "const HIGHWAY_CONNECTOR_OVERLAP := 0.18",
+    "median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
+    "func _get_highway_connector_bounds() -> Vector2:",
+    "access_road.mesh = _create_highway_surface_mesh(connector_center_x, connector_length, 8.0, 0.175, 4, 2)",
     "func _build_highway_access_markings()",
     "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
@@ -1113,8 +1115,8 @@ if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
-if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0) or "HIGHWAY_ACCESS_OPENING_LENGTH" not in lane_body.group(0):
-    errors.append("Highway lane markings must be batched along the full road and cleared at the access opening")
+if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0) or "lane_positions.append(Vector3(lane_x, 0.164, lane_z))" not in lane_body.group(0) or "HIGHWAY_ACCESS_OPENING_LENGTH" in lane_body.group(0):
+    errors.append("Highway lane markings must remain batched and continuous through the central median station")
 
 starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if starter_world_builder is None:
