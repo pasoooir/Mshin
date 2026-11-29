@@ -178,7 +178,7 @@ func _build_tunnel_bores() -> void:
 			var wall_mesh := BoxMesh.new()
 			wall_mesh.size = Vector3(0.9, clear_height, float(spec["length"]))
 			wall.mesh = wall_mesh
-			wall.position = Vector3(side * (half_width - 0.45), clear_height * 0.5, 0.0)
+			wall.position = Vector3(side * (half_width + 0.45), clear_height * 0.5, 0.0)
 			wall.material_override = wall_material
 			tunnel.add_child(wall)
 		_add_portal_frame(tunnel, half_width, clear_height, -half_length)
@@ -224,7 +224,7 @@ func _add_portal_frame(parent: Node3D, half_width: float, clear_height: float, z
 		var pier_mesh := BoxMesh.new()
 		pier_mesh.size = Vector3(0.9, clear_height + 0.4, 1.0)
 		pier.mesh = pier_mesh
-		pier.position = Vector3(side * (half_width - 0.45), (clear_height + 0.4) * 0.5, z)
+		pier.position = Vector3(side * (half_width + 0.45), (clear_height + 0.4) * 0.5, z)
 		pier.material_override = _tunnel_concrete_material()
 		parent.add_child(pier)
 
