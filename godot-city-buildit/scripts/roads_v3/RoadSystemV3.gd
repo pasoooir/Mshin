@@ -80,15 +80,18 @@ func _has_current_gateway_topology() -> bool:
 	var required_path_ids := [
 		HIGHWAY_EASTBOUND_PATH_ID,
 		HIGHWAY_WESTBOUND_PATH_ID,
-		HIGHWAY_CONNECTOR_STUB_PATH_ID,
 		GATEWAY_PATH_ID,
-		STARTER_ACCESS_PATH_ID
+		STARTER_ACCESS_PATH_ID,
+		EASTBOUND_ENTRY_RAMP_ID,
+		EASTBOUND_EXIT_RAMP_ID,
+		WESTBOUND_ENTRY_RAMP_ID,
+		WESTBOUND_EXIT_RAMP_ID
 	]
 	for required_path_id in required_path_ids:
 		if graph.get_path(required_path_id).is_empty():
 			return false
-	for existing_path_id in graph.get_path_ids():
-		if existing_path_id.begins_with(HIGHWAY_RAMP_PREFIX) or existing_path_id.begins_with(RAMP_START_STUB_PREFIX) or existing_path_id.begins_with(RAMP_END_STUB_PREFIX):
+	for ramp_id in [EASTBOUND_ENTRY_RAMP_ID, EASTBOUND_EXIT_RAMP_ID, WESTBOUND_ENTRY_RAMP_ID, WESTBOUND_EXIT_RAMP_ID]:
+		if graph.get_path(ramp_id).is_empty() or not graph.are_paths_connected(ramp_id, GATEWAY_PATH_ID):
 			return false
 	var gateway: Dictionary = graph.get_path(GATEWAY_PATH_ID)
 	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
@@ -170,6 +173,8 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 		PackedFloat32Array([8.0, 1.16])
 	):
 		return false
+	if not _append_directional_ramps(candidate):
+		return false
 	return _commit_candidate(candidate)
 
 func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
@@ -188,8 +193,8 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
-	# Legacy ramp IDs are deliberately hidden even if an old save contains one.
-	if path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX):
+	# Directional motorway ramps are first-class Road V3 surfaces.
+	if path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX) or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID):
 		return false
 	# All permanent highway, Gateway connector and city-road asphalt is
 	# rendered from this graph. Only topology-only nodes remain hidden.
@@ -205,8 +210,10 @@ func should_render_path(path_id: String) -> bool:
 func get_path_shoulder_width(path_id: String) -> float:
 	if path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID) or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID):
 		return 1.8
-	if path_id.begins_with(GATEWAY_PATH_ID) or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID):
+	if path_id.begins_with(GATEWAY_PATH_ID):
 		return 0.55
+	if path_id.begins_with(HIGHWAY_RAMP_PREFIX):
+		return 0.65
 	return super.get_path_shoulder_width(path_id)
 
 func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
