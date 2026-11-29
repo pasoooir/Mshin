@@ -21,7 +21,20 @@ const GATEWAY_ANCHOR := Vector3(-45.0, 0.175, -1.0)
 const GATEWAY_SURFACE_Y := 0.175
 const HIGHWAY_SURFACE_Y := 0.164
 const LEGACY_GATEWAY_CELL := Vector2i(-23, -1)
+const ROAD_COST_PER_CELL := 50
+const ROAD_UPGRADE_COSTS_PER_LEVEL := [300, 1200, 1500]
+const ROAD_UPGRADE_REQUIRED_LEVELS := [9, 15, 20]
+const CITY_ROAD_WIDTHS := [1.16, 1.32, 1.48, 1.64]
+const ROAD_SURFACE_Y := 0.175
+const ROAD_ACCESS_CLEARANCE := 0.35
 const LEGACY_CARDINAL_DIRECTIONS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
+signal road_placed(grid_pos: Vector2i)
+signal road_removed(grid_pos: Vector2i)
+signal road_upgraded(grid_pos: Vector2i, new_level: int)
+
+var is_road_upgrade_mode: bool = false
+var _next_city_path_serial: int = 1
 
 func _ready() -> void:
 	if not initialize_gateway():
@@ -310,6 +323,215 @@ func _legacy_edge_key(first: Vector2i, second: Vector2i) -> String:
 		a = second
 		b = first
 	return "%d,%d|%d,%d" % [a.x, a.y, b.x, b.y]
+
+func set_road_mode(active: bool) -> void:
+	is_road_upgrade_mode = false
+	super.set_road_mode(active)
+
+func set_road_upgrade_mode(active: bool) -> void:
+	is_road_upgrade_mode = active
+	if active:
+		set_road_mode(false)
+		is_road_upgrade_mode = true
+	else:
+		road_mode_changed.emit(is_road_mode)
+
+func _cell_world_position(cell: Vector2i) -> Vector3:
+	return Vector3(float(cell.x) * 2.0 + 1.0, ROAD_SURFACE_Y, float(cell.y) * 2.0 + 1.0)
+
+func _path_id_at_cell(cell: Vector2i) -> String:
+	var sample := get_nearest_road_sample(_cell_world_position(cell))
+	if sample.is_empty() or float(sample["distance"]) > maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE):
+		return ""
+	var path_id := str(sample["path_id"])
+	if _is_protected_path_id(path_id):
+		return ""
+	return path_id
+
+func has_road(cell: Vector2i) -> bool:
+	var sample := get_nearest_road_sample(_cell_world_position(cell))
+	return not sample.is_empty() and float(sample["distance"]) <= maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE)
+
+func has_road_near_position(world_position: Vector3, clearance: float = ROAD_ACCESS_CLEARANCE) -> bool:
+	if not is_finite(clearance) or clearance < 0.0:
+		return false
+	var sample := get_nearest_road_sample(world_position)
+	return not sample.is_empty() and float(sample["distance"]) <= float(sample["width"]) * 0.5 + clearance
+
+func is_road_connected_to_gateway(cell: Vector2i) -> bool:
+	var sample := get_nearest_road_sample(_cell_world_position(cell))
+	return not sample.is_empty() and float(sample["distance"]) <= maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE) and is_path_gateway_connected(str(sample["path_id"]))
+
+func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:
+	if path_cells.size() < 2:
+		return {"valid": false, "error": "A road route needs at least two connected points.", "cells": [], "cost": 0}
+	var points := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	var unique_cells: Array[Vector2i] = []
+	for cell in path_cells:
+		if not unique_cells.is_empty() and unique_cells[unique_cells.size() - 1] == cell:
+			continue
+		if not BuildManager.is_inside_world(cell) or not LandExpansionManager.is_cell_unlocked(cell):
+			return {"valid": false, "error": "This road route crosses land that is outside the unlocked build area.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+		if not has_road(cell):
+			if not LandExpansionManager.is_cell_road_buildable(cell):
+				return {"valid": false, "error": "This tile is reserved for the permanent highway corridor.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+			if not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+				return {"valid": false, "error": "This tile is occupied by a building.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
+		unique_cells.append(cell)
+		points.append(_cell_world_position(cell))
+		widths.append(CITY_ROAD_WIDTHS[0])
+	if unique_cells.size() < 2:
+		return {"valid": false, "error": "The route does not contain a new road segment.", "cells": unique_cells, "cost": 0}
+	var path_id := "__validation_candidate__"
+	var serial := 0
+	while not graph.get_path(path_id).is_empty():
+		serial += 1
+		path_id = "__validation_candidate_%d__" % serial
+	var validation := validate_build_path(path_id, points, widths)
+	var new_cell_count := 0
+	for cell in unique_cells:
+		if not has_road(cell):
+			new_cell_count += 1
+	var cost := new_cell_count * ROAD_COST_PER_CELL
+	if not bool(validation.get("valid", false)):
+		return {"valid": false, "error": str(validation.get("error", "The route does not connect to the highway network.")), "cells": unique_cells, "cost": cost}
+	if not EconomyManager.can_afford(cost):
+		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": unique_cells, "cost": cost}
+	return {"valid": true, "error": "", "cells": unique_cells, "cost": cost}
+
+func place_road_path(path_cells: Array[Vector2i]) -> bool:
+	var validation := validate_road_path(path_cells)
+	if not bool(validation.get("valid", false)):
+		return false
+	var cells: Array = validation["cells"]
+	var new_cells: Array[Vector2i] = []
+	var points := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	for cell_variant in cells:
+		var cell: Vector2i = cell_variant
+		points.append(_cell_world_position(cell))
+		widths.append(CITY_ROAD_WIDTHS[0])
+		if not has_road(cell):
+			new_cells.append(cell)
+	if new_cells.is_empty():
+		return true
+	var cost := int(validation["cost"])
+	if not EconomyManager.spend_simoleons(cost):
+		return false
+	var path_id := "city_road_%06d" % _next_city_path_serial
+	while not graph.get_path(path_id).is_empty():
+		_next_city_path_serial += 1
+		path_id = "city_road_%06d" % _next_city_path_serial
+	_next_city_path_serial += 1
+	if not place_build_path(path_id, points, widths):
+		EconomyManager.add_simoleons(cost)
+		return false
+	for cell in new_cells:
+		road_placed.emit(cell)
+	return true
+
+func get_road_level(cell: Vector2i) -> int:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty():
+		return 1
+	var path := graph.get_path(path_id)
+	var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+	if widths.is_empty():
+		return 1
+	var width := widths[0]
+	for value in widths:
+		width = maxf(width, value)
+	for index in range(CITY_ROAD_WIDTHS.size()):
+		if width <= float(CITY_ROAD_WIDTHS[index]) + 0.01:
+			return index + 1
+	return 4
+
+func get_road_level_name(level: int) -> String:
+	match clampi(level, 1, 4):
+		1: return "2-lane road"
+		2: return "4-lane road"
+		3: return "6-lane road"
+		_: return "Avenue"
+
+func get_road_upgrade_cost(cell: Vector2i) -> int:
+	var level := get_road_level(cell)
+	return int(ROAD_UPGRADE_COSTS_PER_LEVEL[level - 1]) if level < 4 else 0
+
+func get_road_upgrade_error(cell: Vector2i) -> String:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty():
+		return "Tap an existing city road to upgrade it. Highway and ramp surfaces are permanent."
+	if not is_path_gateway_connected(path_id):
+		return "Road must connect to the highway Gateway before upgrading."
+	var level := get_road_level(cell)
+	if level >= 4:
+		return "This road is already an Avenue."
+	var required_level := int(ROAD_UPGRADE_REQUIRED_LEVELS[level - 1])
+	if GameManager.level < required_level:
+		return "Unlocks at City Level %d." % required_level
+	var cost := get_road_upgrade_cost(cell)
+	if not EconomyManager.can_afford(cost):
+		return "Not enough Simoleons. Upgrade costs %d." % cost
+	return ""
+
+func upgrade_road(cell: Vector2i) -> bool:
+	var error := get_road_upgrade_error(cell)
+	if not error.is_empty():
+		return false
+	var path_id := _path_id_at_cell(cell)
+	var path := graph.get_path(path_id)
+	var old_widths: PackedFloat32Array = path["widths"]
+	var new_level := get_road_level(cell) + 1
+	var new_widths := PackedFloat32Array()
+	for _index in range(old_widths.size()):
+		new_widths.append(float(CITY_ROAD_WIDTHS[new_level - 1]))
+	var cost := get_road_upgrade_cost(cell)
+	if not EconomyManager.spend_simoleons(cost):
+		return false
+	if not update_path_widths(path_id, new_widths):
+		EconomyManager.add_simoleons(cost)
+		return false
+	road_upgraded.emit(cell, new_level)
+	return true
+
+func get_road_placement_error(cell: Vector2i) -> String:
+	var validation := validate_road_path([cell, cell + Vector2i.RIGHT])
+	return "" if bool(validation.get("valid", false)) else str(validation.get("error", "Cannot build road here."))
+
+func remove_road(cell: Vector2i) -> bool:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty() or _is_protected_path_id(path_id):
+		return false
+	if not remove_build_path(path_id):
+		return false
+	road_removed.emit(cell)
+	return true
+
+func get_disconnected_road_count_if_removed(cell: Vector2i) -> int:
+	var path_id := _path_id_at_cell(cell)
+	if path_id.is_empty() or _is_protected_path_id(path_id):
+		return 0
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null or not candidate.remove_path(path_id):
+		return 0
+	var disconnected := 0
+	for other_id in candidate.get_path_ids():
+		if other_id.begins_with("__") or other_id.begins_with("__ramp_"):
+			continue
+		if not candidate.are_paths_connected(other_id, GATEWAY_PATH_ID):
+			disconnected += 1
+	return disconnected
+
+func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:
+	var count := 0
+	for building in BuildManager.buildings.values():
+		if not is_instance_valid(building):
+			continue
+		var size: Vector2i = BuildManager.get_building_size(building.building_type)
+		if not BuildManager.has_road_access(building.grid_pos, size):
+			count += 1
+	return count
 
 func remove_build_path(path_id: String) -> bool:
 	if _is_protected_path_id(path_id):
