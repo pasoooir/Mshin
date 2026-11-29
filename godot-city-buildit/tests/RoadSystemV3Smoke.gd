@@ -16,6 +16,9 @@ func _run() -> void:
 	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 1.0)))
 	assert(roads.get_junction_count() >= 1)
+	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID) == [-1.0])
+	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID) == [1.0])
+	assert(roads.get_path_edge_marking_sides(RoadSystem.GATEWAY_PATH_ID) == [1.0, -1.0])
 
 	var gateway: Dictionary = roads.graph.get_path(RoadSystem.GATEWAY_PATH_ID)
 	assert(not gateway.is_empty())
