@@ -77,6 +77,17 @@ func initialize_gateway() -> bool:
 		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
 	):
 		return false
+	if not _ensure_topology_path(
+		candidate,
+		STARTER_ACCESS_PATH_ID,
+		PackedVector3Array([
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 1.0),
+			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+		]),
+		PackedFloat32Array([1.16, 1.16, 1.16])
+	):
+		return false
 	if not _commit_candidate(candidate):
 		return false
 	return _register_builtin_highway_ramps()
