@@ -19,6 +19,7 @@ func _run() -> void:
 		[-21, 0, 3]
 	]
 	var migration := roads.migrate_legacy_roads(legacy_roads)
+	print("[RoadSystemV3MigrationSmoke] migration=", migration, " path_ids=", roads.graph.get_path_ids(), " junctions=", roads.get_junction_count())
 	assert(bool(migration.get("valid", false)))
 	assert(int(migration.get("paths_created", 0)) == 3)
 	assert(int(migration.get("cells_migrated", 0)) == 5)
