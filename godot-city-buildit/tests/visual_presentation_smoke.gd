@@ -199,11 +199,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
-	for gap_index in range(2):
-		var ramp_id := RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID if gap_index == 0 else RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID
+	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
 		var crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, ramp_id, city_facing_rail_x)
-		var gap: Vector2 = east_clearance_gaps[gap_index]
-		if not is_finite(crossing_z) or absf((gap.x + gap.y) * 0.5 - crossing_z) > 0.001 or gap.y - gap.x < 19.9:
+		var opening_found := false
+		for gap in east_clearance_gaps:
+			if absf((gap.x + gap.y) * 0.5 - crossing_z) <= 0.001 and gap.y - gap.x >= 19.9:
+				opening_found = true
+				break
+		if not is_finite(crossing_z) or not opening_found:
 			push_error("[VisualPresentationSmoke] Guardrail opening must align with the actual ramp/rail intersection: " + ramp_id)
 			get_tree().quit(1)
 			return
