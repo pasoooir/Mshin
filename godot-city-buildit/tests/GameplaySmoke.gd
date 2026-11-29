@@ -347,6 +347,7 @@ func _test_highway_traffic_visual() -> void:
 	_check(traffic.get_vehicle_position(0).distance_to(start) > 1.7, "Motorway vehicles must move along their assigned lanes.")
 	for _frame in range(1800):
 		traffic._process(0.1)
+	print("[GameplaySmoke] traffic lane changes total=%d eastbound=%d westbound=%d" % [traffic.get_completed_lane_change_count(), traffic.get_completed_lane_change_count_for_direction(1), traffic.get_completed_lane_change_count_for_direction(-1)])
 	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute motorway simulation must complete repeated safe overtaking lane changes.")
 	_check(traffic.get_completed_lane_change_count_for_direction(1) > 0 and traffic.get_completed_lane_change_count_for_direction(-1) > 0, "Both eastbound and westbound carriageways must complete safe overtakes outside the interchange weaving zone.")
 	_check(traffic.get_completed_city_entry_count() > 0, "City-origin vehicles must merge onto both directional carriageways and reach their motorway sinks.")
