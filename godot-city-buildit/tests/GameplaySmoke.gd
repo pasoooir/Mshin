@@ -4375,23 +4375,25 @@ func _run_gameplay_test() -> void:
 		hud._unhandled_input(cancel_key)
 		_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
 		_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
-		# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
+		# Exercise both demolition tools against independent Road V3 path objects.
 		var test_road_cell := Vector2i(18, 0)
-		_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
+		var test_road_path := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(37.0, 0.175, 1.0)])
+		var test_road_widths := PackedFloat32Array([1.16, 1.16])
+		_check(road_system.place_build_path("road_bulldoze_test", test_road_path, test_road_widths), "Could not create a connected Road V3 path for road-only demolition.")
 		input_node.set_bulldoze_road_mode(true)
 		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(road_system.has_road(test_road_cell), "First road-only bulldozer tap must request confirmation without removing asphalt.")
+		_check(road_system.has_road(test_road_cell), "First road-only bulldozer tap must request confirmation without removing the V3 path.")
 		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(not road_system.has_road(test_road_cell), "Confirmed road-only bulldozer action did not remove the selected asphalt tile.")
+		_check(not road_system.has_road(test_road_cell), "Confirmed road-only bulldozer action did not remove the selected V3 path.")
 		input_node.set_bulldoze_road_mode(false)
-		# The general bulldozer must also remove road tiles without touching buildings.
 		var general_road_cell := Vector2i(18, 0)
-		_check(road_system.place_road(general_road_cell), "Could not create test road tile for general bulldozer.")
+		var general_road_path := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(37.0, 0.175, 3.0)])
+		_check(road_system.place_build_path("general_bulldoze_test", general_road_path, test_road_widths), "Could not create a connected Road V3 path for general bulldozer.")
 		input_node.set_bulldoze_mode(true)
 		input_node._handle_bulldoze_cell(general_road_cell, road_system)
 		_check(road_system.has_road(general_road_cell), "First general bulldozer tap must request confirmation without removing asphalt.")
 		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(not road_system.has_road(general_road_cell), "Confirmed general bulldozer action did not remove a road tile.")
+		_check(not road_system.has_road(general_road_cell), "Confirmed general bulldozer action did not remove the selected V3 path.")
 		input_node.set_bulldoze_mode(false)
 		# General building demolition requires a second tap and unregisters the whole footprint.
 		var demo_cell := Vector2i(12, 1)
@@ -4488,7 +4490,8 @@ func _run_gameplay_test() -> void:
 	EconomyManager.simoleons = restore_gate_money
 	GameManager.level = restore_gate_level
 	GameManager.population = restore_gate_population
-	_check(not road_system.place_road(Vector2i(20, 20)), "Disconnected road was incorrectly accepted.")
+	var disconnected_route := road_system.validate_road_path([Vector2i(20, 20), Vector2i(21, 20)])
+	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
 	_test_drag_gestures_do_not_place()
 
