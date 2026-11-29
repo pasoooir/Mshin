@@ -10,11 +10,14 @@ func _run() -> void:
 	root.add_child(runtime)
 	var widths := PackedFloat32Array([6.0, 6.0])
 	assert(runtime.add_path("west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), widths))
+	await process_frame
 	assert(runtime.add_path("east", PackedVector3Array([Vector3.ZERO, Vector3(10.0, 0.0, 0.0)]), widths))
+	await process_frame
 	assert(runtime.get_path_count() == 2)
 	assert(runtime.get_rendered_path_count() == 2)
 	assert(runtime.get_rendered_junction_count() == 0)
 	assert(runtime.add_path("north", PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -10.0)]), widths))
+	await process_frame
 	assert(runtime.get_path_count() == 3)
 	assert(runtime.get_junction_count() == 1)
 	assert(runtime.get_rendered_junction_count() == 1)
@@ -23,12 +26,14 @@ func _run() -> void:
 	var restored := Runtime.new()
 	root.add_child(restored)
 	assert(restored.restore_network(snapshot))
+	await process_frame
 	assert(restored.to_dict() == snapshot)
 	assert(restored.get_rendered_path_count() == 3)
 	assert(restored.get_rendered_junction_count() == 1)
 	assert(not runtime.add_path("bad-width", PackedVector3Array([Vector3.ZERO, Vector3(5.0, 0.0, 0.0)]), PackedFloat32Array([0.0, 6.0])))
 	assert(runtime.get_path_count() == 3)
 	assert(runtime.remove_path("north"))
+	await process_frame
 	assert(runtime.get_path_count() == 2)
 	assert(runtime.get_junction_count() == 0)
 	assert(runtime.get_rendered_junction_count() == 0)
