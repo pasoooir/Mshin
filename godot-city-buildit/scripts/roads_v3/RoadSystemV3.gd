@@ -925,18 +925,18 @@ func _get_directional_ramp_definitions() -> Array[Dictionary]:
 		},
 		{
 			"id": WESTBOUND_ENTRY_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 200.0), Vector3(-24.0, city_y, 90.0), Vector3(-100.0, highway_y, 110.0), 5.8),
+			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 200.0), Vector3(-24.0, city_y, 80.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 80.0), 5.8, 0.62),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_EXIT_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -200.0), Vector3(-17.5, city_y, 0.0), Vector3(-100.0, highway_y, -110.0), Vector3(-24.0, city_y, -90.0), 5.8),
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -200.0), Vector3(-17.5, city_y, 0.0), Vector3(-90.0, highway_y, -80.0), Vector3(-24.0, city_y, -90.0), 5.8, 0.45),
 			"widths": _make_ramp_widths(17)
 		}
 	]
 
 
-func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, control_b: Vector3, overpass_height: float = 0.0) -> PackedVector3Array:
+func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, control_b: Vector3, overpass_height: float = 0.0, overpass_peak_t: float = 0.5) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	const SAMPLE_COUNT := 17
 	for sample_index in range(SAMPLE_COUNT):
@@ -945,9 +945,10 @@ func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, cont
 		var x := inverse_t * inverse_t * inverse_t * start.x + 3.0 * inverse_t * inverse_t * t * control_a.x + 3.0 * inverse_t * t * t * control_b.x + t * t * t * finish.x
 		var z := inverse_t * inverse_t * inverse_t * start.z + 3.0 * inverse_t * inverse_t * t * control_a.z + 3.0 * inverse_t * t * t * control_b.z + t * t * t * finish.z
 		var base_y := lerpf(start.y, finish.y, t)
-		# A smooth sinusoidal vertical profile controls grade along the long
-		# flyover loop and creates a rounded crest over the opposing carriageway.
-		var deck_profile := sin(PI * t)
+		# The peak can be shifted to the actual opposing-carriageway crossing.
+		# Both approach ends remain smooth while the vertical crest stays rounded.
+		var peak_t := clampf(overpass_peak_t, 0.05, 0.95)
+		var deck_profile := sin(PI * 0.5 * t / peak_t) if t <= peak_t else cos(PI * 0.5 * (t - peak_t) / (1.0 - peak_t))
 		var y := base_y + deck_profile * maxf(0.0, overpass_height)
 		points.append(Vector3(x, y, z))
 	return points
