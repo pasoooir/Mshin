@@ -28,10 +28,15 @@ func _run() -> void:
 	for mesh in markings:
 		assert(mesh != null)
 		assert(mesh.get_surface_count() == 1)
-		var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		assert(vertices.size() >= 6)
-		for vertex in vertices:
+		assert(normals.size() == vertices.size())
+		for index in range(vertices.size()):
+			var vertex := vertices[index]
 			assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
+			assert(normals[index].dot(Vector3.UP) > 0.99)
 
 	var straight_points := PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)])
 	var straight_widths := PackedFloat32Array([8.0, 8.0])
