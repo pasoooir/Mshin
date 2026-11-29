@@ -175,13 +175,13 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
-	var gateway_points: PackedVector3Array = gateway["points"]
-	var gateway_widths: PackedFloat32Array = gateway["widths"]
-	if gateway_points.size() != 2 or gateway_widths.size() != 2 or not is_equal_approx(gateway_widths[0], 8.0) or not is_equal_approx(gateway_widths[1], 8.0):
+	var gateway_points: PackedVector3Array = road_system._get_gateway_points()
+	var gateway_widths: PackedFloat32Array = road_system._get_gateway_widths()
+	if gateway_points.size() != 3 or gateway_widths.size() != 3 or not is_equal_approx(gateway_widths[0], 8.0) or not is_equal_approx(gateway_widths[1], 8.0) or not is_equal_approx(gateway_widths[2], 8.0):
 		push_error("[VisualPresentationSmoke] Gateway must be one constant-width two-lane road, not a pair of tapered ramps")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(gateway_points[0].z, 0.0) or not is_equal_approx(gateway_points[1].z, 0.0) or gateway_points[1].x <= gateway_points[0].x:
+	if gateway_points[1].distance_to(gateway_points[0]) <= 0.001 or not is_equal_approx(gateway_points[2].z, 0.0) or gateway_points[2].x <= gateway_points[1].x:
 		push_error("[VisualPresentationSmoke] The two-way connector must be straight and continuous from motorway to city")
 		get_tree().quit(1)
 		return
