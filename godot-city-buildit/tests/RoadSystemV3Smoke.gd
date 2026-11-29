@@ -10,10 +10,10 @@ func _run() -> void:
 	roads.set_render_scene_nodes_enabled(false)
 	assert(roads.initialize_gateway())
 	assert(roads.initialize_gateway())
-	assert(roads.get_path_count() >= 5)
+	assert(roads.get_path_count() >= 8)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
-	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
+	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 1.0)))
 	assert(roads.get_junction_count() >= 1)
 	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID) == [-1.0])
@@ -37,10 +37,23 @@ func _run() -> void:
 	assert(starter_points[0].distance_to(gateway_points[-1]) < 0.001)
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
 	assert(is_equal_approx(starter_widths[-1], 1.16))
-	for path_id in roads.graph.get_path_ids():
-		assert(not path_id.begins_with(RoadSystem.HIGHWAY_RAMP_PREFIX))
-		assert(not path_id.begins_with(RoadSystem.RAMP_START_STUB_PREFIX))
-		assert(not path_id.begins_with(RoadSystem.RAMP_END_STUB_PREFIX))
+	var required_ramps := [
+		RoadSystem.EASTBOUND_ENTRY_RAMP_ID,
+		RoadSystem.EASTBOUND_EXIT_RAMP_ID,
+		RoadSystem.WESTBOUND_ENTRY_RAMP_ID,
+		RoadSystem.WESTBOUND_EXIT_RAMP_ID
+	]
+	for ramp_id in required_ramps:
+		var ramp: Dictionary = roads.graph.get_path(ramp_id)
+		assert(not ramp.is_empty())
+		assert(roads.should_render_path(ramp_id))
+		assert(roads.is_path_gateway_connected(ramp_id))
+		assert(roads.get_path_shoulder_width(ramp_id) > 0.5)
+	assert(roads.graph.are_paths_connected(RoadSystem.EASTBOUND_ENTRY_RAMP_ID, RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
+	assert(roads.graph.are_paths_connected(RoadSystem.EASTBOUND_EXIT_RAMP_ID, RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
+	assert(roads.graph.are_paths_connected(RoadSystem.WESTBOUND_ENTRY_RAMP_ID, RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
+	assert(roads.graph.are_paths_connected(RoadSystem.WESTBOUND_EXIT_RAMP_ID, RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
+	assert(roads.graph.get_path(RoadSystem.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty())
 	var expected_rendered_path_count := 0
 	for existing_path_id in roads.graph.get_path_ids():
 		if roads.should_render_path(existing_path_id):
@@ -87,7 +100,7 @@ func _run() -> void:
 	for path_id in roads.graph.get_path_ids():
 		if path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"):
 			split_gateway_ids.append(path_id)
-	assert(split_gateway_ids.size() == 1)
+	assert(split_gateway_ids.size() >= 4)
 	assert(not roads.remove_build_path(RoadSystem.GATEWAY_PATH_ID))
 	assert(not roads.remove_build_path(split_gateway_ids[0]))
 	var disconnected_points := PackedVector3Array([Vector3(100.0, 0.175, 100.0), Vector3(110.0, 0.175, 100.0)])
@@ -101,17 +114,18 @@ func _run() -> void:
 	var legacy_graph := RoadGraphV3.from_dict(snapshot)
 	assert(legacy_graph != null)
 	var legacy_ramp_points := PackedVector3Array([
-		Vector3(RoadSystem.HIGHWAY_EASTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 18.0),
-		Vector3(RoadSystem.GATEWAY_CONNECTOR_END_X, RoadSystem.GATEWAY_SURFACE_Y, 0.0)
+		Vector3(10.0, RoadSystem.GATEWAY_SURFACE_Y, 10.0),
+		Vector3(20.0, RoadSystem.GATEWAY_SURFACE_Y, 10.0)
 	])
 	assert(legacy_graph.add_path(RoadSystem.HIGHWAY_RAMP_PREFIX + "legacy_entry_exit", legacy_ramp_points, PackedFloat32Array([6.4, 4.0])))
 	assert(restored.restore_network(legacy_graph.to_dict()))
 	assert(restored.is_path_gateway_connected("north-tee"))
-	for restored_path_id in restored.graph.get_path_ids():
-		assert(not restored_path_id.begins_with(RoadSystem.HIGHWAY_RAMP_PREFIX))
-		assert(not restored_path_id.begins_with(RoadSystem.RAMP_START_STUB_PREFIX))
-		assert(not restored_path_id.begins_with(RoadSystem.RAMP_END_STUB_PREFIX))
+	for ramp_id in required_ramps:
+		assert(not restored.graph.get_path(ramp_id).is_empty())
+		assert(restored.should_render_path(ramp_id))
+	assert(restored.graph.get_path(RoadSystem.HIGHWAY_RAMP_PREFIX + "legacy_entry_exit").is_empty())
 	assert(restored.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
+	assert(restored.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 
 	assert(roads.clear_city_paths())
 	assert(roads.get_junction_count() == highway_junctions)
@@ -165,5 +179,5 @@ func _run() -> void:
 	restored.free()
 	migration_system.free()
 	invalid_migration_system.free()
-	print("[RoadSystemV3Smoke] PASS: divided highway, single two-way city connector, continuous city tie-in, gateway-connected placement, T-junctions, access, persistence, protected clearing and legacy save migration")
+	print("[RoadSystemV3Smoke] PASS: divided highway, four directional ramps, continuous city tie-in, gateway-connected placement, T-junctions, access, persistence, protected clearing and legacy save migration")
 	quit(0)
