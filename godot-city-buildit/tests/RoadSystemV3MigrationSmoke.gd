@@ -1,0 +1,59 @@
+extends SceneTree
+
+const RoadSystem = preload("res://scripts/roads_v3/RoadSystemV3.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var roads := RoadSystem.new()
+	roads.set_render_scene_nodes_enabled(false)
+	assert(roads.initialize_gateway())
+	var legacy_roads: Array = [
+		[-23, -1, 1],
+		[-22, -1, 1],
+		[-21, -1, 2],
+		[-20, -1, 2],
+		[-21, 0, 3]
+	]
+	var migration := roads.migrate_legacy_roads(legacy_roads)
+	assert(bool(migration.get("valid", false)))
+	assert(int(migration.get("paths_created", 0)) == 3)
+	assert(int(migration.get("cells_migrated", 0)) == 5)
+	assert(roads.get_path_count() == 9)
+	assert(roads.get_junction_count() == 3)
+	for index in range(3):
+		var path_id := "legacy_road_%04d" % index
+		assert(roads.is_path_gateway_connected(path_id))
+	var junction_node := roads.graph.get_path_endpoint_nodes("legacy_road_0000").y
+	assert(roads.graph.get_node_paths(junction_node).size() == 3)
+	assert(absf(float(roads.graph.get_path("legacy_road_0000")["widths"][2]) - 1.32) < 0.001)
+	assert(absf(float(roads.graph.get_path("legacy_road_0002")["widths"][1]) - 1.48) < 0.001)
+	var before_invalid := roads.to_dict()
+	var invalid_migration := roads.migrate_legacy_roads([[-23, -1, 1], [20, 20, 1]])
+	assert(not bool(invalid_migration.get("valid", false)))
+	assert(roads.to_dict() == before_invalid)
+	assert(roads.clear_city_paths())
+	assert(roads.get_path_count() == 6)
+
+	var loop_system := RoadSystem.new()
+	loop_system.set_render_scene_nodes_enabled(false)
+	assert(loop_system.initialize_gateway())
+	var loop_roads: Array = [
+		[-23, -1, 1],
+		[-22, -1, 1],
+		[-22, 0, 2],
+		[-23, 0, 1]
+	]
+	var loop_result := loop_system.migrate_legacy_roads(loop_roads)
+	assert(bool(loop_result.get("valid", false)))
+	assert(int(loop_result.get("paths_created", 0)) == 2)
+	assert(loop_system.get_path_count() == 8)
+	assert(loop_system.get_junction_count() == 2)
+	assert(loop_system.graph.validate().is_empty())
+	assert(loop_system.is_path_gateway_connected("legacy_road_0000"))
+	assert(loop_system.is_path_gateway_connected("legacy_road_0001"))
+	roads.free()
+	loop_system.free()
+	print("[RoadSystemV3MigrationSmoke] PASS: legacy tile chains, level widths, T-junctions, closed loops and atomic rejection")
+	quit(0)
