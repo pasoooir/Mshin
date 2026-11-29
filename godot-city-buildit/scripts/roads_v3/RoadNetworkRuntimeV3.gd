@@ -303,15 +303,15 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		var widths: PackedFloat32Array = path["widths"]
 		var asphalt_mesh := AsphaltGenerator.build_surface(points, widths, _asphalt_material)
 		if asphalt_mesh == null:
-			push_error("[RoadNetworkRuntimeV3] Asphalt mesh staging failed for path: " + str(path_id))
+			push_warning("[RoadNetworkRuntimeV3] Asphalt mesh staging failed for path: " + str(path_id))
 			return null
 		var shoulders := DetailGenerator.build_shoulder_surfaces(points, widths, get_path_shoulder_width(path_id), _shoulder_material)
 		if shoulders.size() != 2 or shoulders[0] == null or shoulders[1] == null:
-			push_error("[RoadNetworkRuntimeV3] Shoulder mesh staging failed for path: " + str(path_id))
+			push_warning("[RoadNetworkRuntimeV3] Shoulder mesh staging failed for path: " + str(path_id))
 			return null
 		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
 		if markings.size() != 2 or markings[0] == null or markings[1] == null:
-			push_error("[RoadNetworkRuntimeV3] Edge-marking mesh staging failed for path: " + str(path_id))
+			push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging failed for path: " + str(path_id))
 			return null
 		result[path_id] = {
 			"asphalt": asphalt_mesh,
@@ -330,7 +330,7 @@ func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 			continue
 		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
 		if junction_mesh == null:
-			push_error("[RoadNetworkRuntimeV3] Junction mesh staging failed at node %d; incident paths: %s" % [int(node_id), str(source_graph.get_node_paths(node_id))])
+			push_warning("[RoadNetworkRuntimeV3] Junction mesh staging failed at node %d; incident paths: %s" % [int(node_id), str(source_graph.get_node_paths(node_id))])
 			return null
 		result[node_id] = junction_mesh
 	return result
