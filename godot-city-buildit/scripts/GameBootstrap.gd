@@ -17,9 +17,12 @@ func _restore_city() -> void:
 			status.text = SaveManager.last_restore_error if not SaveManager.last_restore_error.is_empty() else "City restore failed. Saved city data is preserved."
 	var road_system = get_node_or_null("World/RoadSystem")
 
-	# Keep the free starter road access, but never place a sample house.
-	if road_system and road_system.roads.is_empty():
-		road_system.seed_starter_access()
+	# Road V3 seeds its permanent highway gateway and free starter street.
+	if road_system is RoadSystemV3 and road_system.get_path_count() == 0:
+		if not road_system.initialize_gateway():
+			push_error("[GameBootstrap] Road V3 could not initialize the permanent highway gateway.")
+	elif road_system != null and not (road_system is RoadSystemV3):
+		push_error("[GameBootstrap] Main scene is not using the authoritative Road V3 system.")
 
 	# Remove the old automatically-generated sample house from existing saves.
 	# The previous bootstrap always tried (0, 1) first on a fresh starter road.
@@ -60,8 +63,8 @@ func _show_world_render_diagnostics() -> void:
 			building_count += 1
 	var road_count := 0
 	var road_system := world.get_node_or_null("RoadSystem") if world != null else null
-	if road_system != null and road_system.get("roads") is Dictionary:
-		road_count = road_system.roads.size()
+	if road_system is RoadSystemV3:
+		road_count = road_system.get_path_count()
 	var camera_rig := get_node_or_null("CameraRig") as Node3D
 	var camera := camera_rig.get_node_or_null("Camera3D") as Camera3D if camera_rig != null else null
 	var camera_info := "missing"
