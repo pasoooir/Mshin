@@ -302,6 +302,12 @@ func should_render_path(_path_id: String) -> bool:
 func should_render_lane_guides(_path_id: String) -> bool:
 	return true
 
+func should_render_center_dashes(path_id: String) -> bool:
+	return should_render_lane_guides(path_id)
+
+func should_render_direction_arrows(path_id: String) -> bool:
+	return should_render_lane_guides(path_id)
+
 func should_render_street_lighting(_path_id: String) -> bool:
 	return true
 
@@ -331,8 +337,9 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 				return null
 		var lane_guides: ArrayMesh = null
 		var direction_arrows: ArrayMesh = null
-		if should_render_lane_guides(str(path_id)):
+		if should_render_center_dashes(str(path_id)):
 			lane_guides = WayfindingGenerator.build_center_dashes(points, widths, 0.72, 0.48, 0.035, _wayfinding_material)
+		if should_render_direction_arrows(str(path_id)):
 			direction_arrows = WayfindingGenerator.build_direction_arrows(points, widths, _wayfinding_material)
 		result[path_id] = {
 			"asphalt": asphalt_mesh,
