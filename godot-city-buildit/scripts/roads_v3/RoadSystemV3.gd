@@ -327,15 +327,17 @@ func _legacy_edge_key(first: Vector2i, second: Vector2i) -> String:
 
 func set_road_mode(active: bool) -> void:
 	is_road_upgrade_mode = false
+	if active:
+		BuildManager.cancel_placement()
 	super.set_road_mode(active)
 
 func set_road_upgrade_mode(active: bool) -> void:
+	is_road_mode = false
 	is_road_upgrade_mode = active
 	if active:
-		set_road_mode(false)
-		is_road_upgrade_mode = true
-	else:
-		road_mode_changed.emit(is_road_mode)
+		cancel_stroke()
+		BuildManager.cancel_placement()
+	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 
 func validate_active_stroke() -> Dictionary:
 	var points := get_stroke_preview_points()
