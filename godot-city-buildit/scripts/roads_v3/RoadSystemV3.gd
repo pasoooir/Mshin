@@ -53,8 +53,16 @@ func get_path_edge_marking_sides(path_id: String) -> Array:
 func should_render_lane_guides(path_id: String) -> bool:
 	# The two motorway carriageways already receive their own lane dashes from
 	# WorldPresentation. City roads and the two-way gateway receive center dashes
-	# and paired directional arrows from the Road V3 renderer.
+	# and directional arrows from the Road V3 renderer.
 	return path_id != HIGHWAY_EASTBOUND_PATH_ID and path_id != HIGHWAY_WESTBOUND_PATH_ID
+
+func should_render_center_dashes(path_id: String) -> bool:
+	# A one-lane directional ramp has no center separator; keep its edge lines
+	# and directional arrows without painting a false lane divider.
+	return should_render_lane_guides(path_id) and not path_id.begins_with(HIGHWAY_RAMP_PREFIX)
+
+func should_render_direction_arrows(path_id: String) -> bool:
+	return should_render_lane_guides(path_id)
 
 func should_render_street_lighting(path_id: String) -> bool:
 	# The permanent motorway has its own tall, widely spaced lighting system.
