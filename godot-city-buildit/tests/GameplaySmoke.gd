@@ -5207,6 +5207,17 @@ func _run_gameplay_test() -> void:
 	var disconnected_route: Dictionary = road_system.validate_road_path(disconnected_cells)
 	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
+	# Diagnostic evidence for the starter frontage regression: distinguish land,
+	# footprint collision, graph connectivity and the exact nearest road samples.
+	var starter_probe_cells: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2)]
+	var starter_probe_samples: Array[Dictionary] = []
+	for probe_point in [
+		Vector3(1.0, 0.175, 2.0), Vector3(3.0, 0.175, 2.0),
+		Vector3(1.0, 0.175, 6.0), Vector3(3.0, 0.175, 6.0),
+		Vector3(0.0, 0.175, 3.0), Vector3(4.0, 0.175, 3.0)
+	]:
+		starter_probe_samples.append(road_system.get_nearest_road_sample(probe_point, "__highway_gateway_connector__"))
+	print("[GameplaySmoke] starter frontage diagnostic free=", BuildManager.is_cell_free(Vector2i(0, 1), Vector2i(2, 2)), " access=", BuildManager.has_road_access(Vector2i(0, 1), Vector2i(2, 2)), " can_place=", BuildManager.can_place_at(Vector2i(0, 1), "residential_1"), " cells=", starter_probe_cells, " buildable=", [LandExpansionManager.is_cell_buildable(Vector2i(0, 1)), LandExpansionManager.is_cell_buildable(Vector2i(1, 1)), LandExpansionManager.is_cell_buildable(Vector2i(0, 2)), LandExpansionManager.is_cell_buildable(Vector2i(1, 2))], " samples=", starter_probe_samples)
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
