@@ -1,6 +1,7 @@
 extends SceneTree
 
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
+const WayfindingGenerator = preload("res://scripts/roads_v3/geometry/RoadWayfindingMeshGeneratorV3.gd")
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
 
@@ -42,6 +43,19 @@ func _run() -> void:
 
 	var straight_points := PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)])
 	var straight_widths := PackedFloat32Array([8.0, 8.0])
+	var center_dashes := WayfindingGenerator.build_center_dashes(straight_points, straight_widths)
+	assert(center_dashes != null and center_dashes.get_surface_count() == 1)
+	var dash_vertices: PackedVector3Array = center_dashes.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	assert(dash_vertices.size() >= 6)
+	for vertex in dash_vertices:
+		assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
+	var direction_arrows := WayfindingGenerator.build_direction_arrows(straight_points, straight_widths)
+	assert(direction_arrows != null and direction_arrows.get_surface_count() == 1)
+	var arrow_vertices: PackedVector3Array = direction_arrows.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	assert(arrow_vertices.size() >= 18)
+	for vertex in arrow_vertices:
+		assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
+	assert(WayfindingGenerator.build_direction_arrows(PackedVector3Array([Vector3.ZERO, Vector3(2.0, 0.0, 0.0)]), PackedFloat32Array([1.2, 1.2])) == null)
 	var straight_shoulders := DetailGenerator.build_shoulder_surfaces(straight_points, straight_widths, 2.0)
 	assert(straight_shoulders.size() == 2)
 	for mesh in straight_shoulders:
