@@ -4963,6 +4963,20 @@ func _run_gameplay_test() -> void:
 	_check(road_system.should_render_path(RoadSystemV3Script.GATEWAY_PATH_ID) and road_system.should_render_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Road V3 must render the two-way gateway and continuous starter street.")
 	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
 		_check(road_system.should_render_path(ramp_id) and road_system.is_path_gateway_connected(ramp_id), "Every directional ramp must render and connect to the city gateway: %s" % ramp_id)
+	var directional_routes: Dictionary = road_system.get_directional_traffic_routes()
+	_check(directional_routes.size() == 6, "Road V3 must expose two through routes and four directional city-ramp routes.")
+	for route_id in directional_routes:
+		var route_points: PackedVector3Array = directional_routes[route_id].get("points", PackedVector3Array())
+		for route_point_index in range(1, route_points.size()):
+			_check(route_points[route_point_index - 1].distance_to(route_points[route_point_index]) >= 0.05, "Directional route must not contain duplicate or disconnected ramp junction samples: %s" % str(route_id))
+	var west_entry_graph_path: Dictionary = road_system.graph.get_path(RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID)
+	var west_exit_graph_path: Dictionary = road_system.graph.get_path(RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID)
+	var west_entry_route_points: PackedVector3Array = directional_routes.get("westbound_city_entry", {}).get("points", PackedVector3Array())
+	var west_exit_route_points: PackedVector3Array = directional_routes.get("westbound_city_exit", {}).get("points", PackedVector3Array())
+	var west_entry_ramp_points: PackedVector3Array = west_entry_graph_path.get("points", PackedVector3Array())
+	var west_exit_ramp_points: PackedVector3Array = west_exit_graph_path.get("points", PackedVector3Array())
+	_check(not west_entry_route_points.is_empty() and not west_entry_ramp_points.is_empty() and west_entry_route_points[west_entry_route_points.size() - 1].distance_to(west_entry_ramp_points[west_entry_ramp_points.size() - 1]) < 0.05, "Westbound city-entry route must terminate at the actual westbound ramp merge, not the opposite motorway end.")
+	_check(not west_exit_route_points.is_empty() and not west_exit_ramp_points.is_empty() and west_exit_route_points[0].distance_to(west_exit_ramp_points[0]) < 0.05, "Westbound city-exit route must begin at the actual westbound ramp divergence.")
 	var live_gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
 	var live_gateway_widths: PackedFloat32Array = live_gateway.get("widths", PackedFloat32Array())
 	_check(live_gateway_widths.size() == 2 and is_equal_approx(live_gateway_widths[0], 8.0) and is_equal_approx(live_gateway_widths[1], 8.0), "The city connector must be exactly two lanes, one in each direction.")
