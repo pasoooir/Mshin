@@ -208,7 +208,11 @@ func flush_road_network_v2_sync() -> void:
 		var cell_neighbours: Array = neighbours_by_cell.get(cell, [])
 		if cell_neighbours.size() < 2:
 			continue
-		var is_corner := cell_neighbours.size() == 2 and cell_neighbours[0] + cell_neighbours[1] != Vector2i.ZERO
+		var is_corner: bool = false
+		if cell_neighbours.size() == 2:
+			var first_direction: Vector2i = cell_neighbours[0]
+			var second_direction: Vector2i = cell_neighbours[1]
+			is_corner = first_direction + second_direction != Vector2i.ZERO
 		if cell_neighbours.size() < 3 and not is_corner:
 			continue
 		var junction := RoadJunctionDataScript.new()
