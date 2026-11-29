@@ -339,6 +339,19 @@ func set_road_upgrade_mode(active: bool) -> void:
 		BuildManager.cancel_placement()
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 
+func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
+	var nearest := get_nearest_road_sample(start, GATEWAY_PATH_ID)
+	if nearest.is_empty() or float(nearest["distance"]) > float(nearest["width"]) * 0.5 + ROAD_ACCESS_CLEARANCE:
+		return false
+	return super.begin_stroke(nearest["point"], width)
+
+func append_stroke_point(point: Vector3, width: float = 1.16) -> bool:
+	var nearest := get_nearest_road_sample(point, GATEWAY_PATH_ID)
+	var snapped_point := point
+	if not nearest.is_empty() and float(nearest["distance"]) <= float(nearest["width"]) * 0.5 + ROAD_ACCESS_CLEARANCE:
+		snapped_point = nearest["point"]
+	return super.append_stroke_point(snapped_point, width)
+
 func validate_active_stroke() -> Dictionary:
 	var points := get_stroke_preview_points()
 	var widths := get_stroke_preview_widths()
