@@ -214,6 +214,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Westbound exit guardrail opening must align with the actual flyover divergence")
 		get_tree().quit(1)
 		return
+	var west_entry_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, west_outer_rail_x)
+	if not is_finite(west_entry_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_entry_crossing_z) < 20.0:
+		push_error("[VisualPresentationSmoke] Westbound entry flyover must pass above the outer rail without reusing the exit throat")
+		get_tree().quit(1)
+		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
 	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
 	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
@@ -275,6 +280,13 @@ func _ready() -> void:
 		var elevated_points: PackedVector3Array = elevated_path.get("points", PackedVector3Array())
 		var crossing_clearance := 0.0
 		var maximum_grade_percent := 0.0
+		var minimum_loop_x := INF
+		for point in elevated_points:
+			minimum_loop_x = minf(minimum_loop_x, point.x)
+		if minimum_loop_x > -95.0:
+			push_error("[VisualPresentationSmoke] Westbound flyover must include the broad outer loop that creates a controlled vertical approach: " + elevated_ramp_id)
+			get_tree().quit(1)
+			return
 		for point_index in range(1, elevated_points.size()):
 			var first: Vector3 = elevated_points[point_index - 1]
 			var second: Vector3 = elevated_points[point_index]
