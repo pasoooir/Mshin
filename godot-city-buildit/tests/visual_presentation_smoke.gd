@@ -267,9 +267,13 @@ func _ready() -> void:
 		var elevated_path: Dictionary = road_system.graph.get_path(elevated_ramp_id)
 		var elevated_points: PackedVector3Array = elevated_path.get("points", PackedVector3Array())
 		var crossing_clearance := 0.0
+		var maximum_grade_percent := 0.0
 		for point_index in range(1, elevated_points.size()):
 			var first: Vector3 = elevated_points[point_index - 1]
 			var second: Vector3 = elevated_points[point_index]
+			var horizontal_length := Vector2(second.x - first.x, second.z - first.z).length()
+			if horizontal_length > 0.001:
+				maximum_grade_percent = maxf(maximum_grade_percent, absf(second.y - first.y) / horizontal_length * 100.0)
 			if (first.x - RoadSystemV3Script.HIGHWAY_EASTBOUND_X) * (second.x - RoadSystemV3Script.HIGHWAY_EASTBOUND_X) > 0.0:
 				continue
 			var dx := second.x - first.x
@@ -279,6 +283,10 @@ func _ready() -> void:
 			crossing_clearance = lerpf(first.y, second.y, weight)
 		if crossing_clearance < 5.5:
 			push_error("[VisualPresentationSmoke] Westbound flyover must maintain at least 5.5 m road-surface clearance above eastbound traffic: " + elevated_ramp_id)
+			get_tree().quit(1)
+			return
+		if maximum_grade_percent > 7.5:
+			push_error("[VisualPresentationSmoke] Flyover ramp grade must stay below 7.5 percent: " + elevated_ramp_id)
 			get_tree().quit(1)
 			return
 	var eastbound_ramps_are_at_grade := true
