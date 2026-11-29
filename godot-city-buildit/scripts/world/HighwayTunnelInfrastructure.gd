@@ -100,11 +100,11 @@ func _create_mountain_arch_shell(inner_half_width: float, inner_clear_height: fl
 			_add_quad(surface, inner10, inner11, inner00, inner01)
 			# Ground-level mountain skirts close both sides without covering
 			# the road opening between the tunnel walls.
-			if segment == 0:
+			if is_zero_approx(a0):
 				_add_quad(surface,
 					Vector3(-outer_half_width, 0.0, z0), Vector3(-outer_half_width, 0.0, z1),
 					Vector3(-inner_half_width, 0.0, z0), Vector3(-inner_half_width, 0.0, z1))
-			if segment == PORTAL_SEGMENTS - 1:
+			if is_equal_approx(a1, PI):
 				_add_quad(surface,
 					Vector3(inner_half_width, 0.0, z0), Vector3(inner_half_width, 0.0, z1),
 					Vector3(outer_half_width, 0.0, z0), Vector3(outer_half_width, 0.0, z1))
