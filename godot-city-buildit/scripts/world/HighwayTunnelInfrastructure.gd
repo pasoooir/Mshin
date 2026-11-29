@@ -78,6 +78,8 @@ func _build_mountain_flanks() -> void:
 		flank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if DisplayServer.get_name() != "headless":
 			add_child(flank)
+		else:
+			flank.free()
 
 func _build_mountain_ridges() -> void:
 	for spec in get_tunnel_specs():
@@ -89,6 +91,8 @@ func _build_mountain_ridges() -> void:
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if DisplayServer.get_name() != "headless":
 			add_child(mountain)
+		else:
+			mountain.free()
 
 func _create_mountain_arch_shell(inner_half_width: float, inner_clear_height: float, half_depth: float) -> ArrayMesh:
 	var outer_half_width := inner_half_width + MOUNTAIN_HALF_WIDTH_MARGIN
@@ -159,6 +163,8 @@ func _build_tunnel_bores() -> void:
 			tunnel.add_child(wall)
 		_add_portal_frame(tunnel, half_width, clear_height, -half_length)
 		_add_portal_frame(tunnel, half_width, clear_height, half_length)
+		if DisplayServer.get_name() == "headless":
+			tunnel.free()
 
 func _add_tunnel_arch(parent: Node3D, half_width: float, clear_height: float, half_length: float) -> void:
 	var surface := SurfaceTool.new()
