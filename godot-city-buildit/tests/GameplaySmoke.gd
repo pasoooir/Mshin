@@ -382,6 +382,26 @@ func _test_shared_asphalt_material_contract() -> void:
 	_check(highway_material.albedo_texture != null and highway_material.albedo_texture == city_material.albedo_texture, "Motorway and city asphalt must reuse one cached local albedo aggregate texture.")
 	_check(highway_material.normal_enabled and city_material.normal_enabled and highway_material.normal_texture != null and highway_material.normal_texture == city_material.normal_texture, "Motorway and city asphalt must reuse one cached normal map for consistent aggregate relief.")
 	_check(is_equal_approx(highway_material.roughness, 0.97) and is_equal_approx(city_material.roughness, 0.97), "Both road classes must retain the same dry asphalt roughness.")
+	_check(highway_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and city_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "Motorway and city asphalt must remain opaque in GL Compatibility/WebGL.")
+	_check(is_equal_approx(highway_material.albedo_color.a, 1.0) and is_equal_approx(city_material.albedo_color.a, 1.0), "Asphalt albedo must never carry transparent alpha.")
+
+	# Exercise the exact material-routing path used by the live 8x8 road-chunk
+	# compositor. Every tile surface must map to a retained batch, including
+	# asphalt (slot 0) and the newer sidewalk-joint surface (slot 5).
+	var road_probe := RoadSystemScript.new()
+	var asphalt_probe := road_probe.call("_get_asphalt_material") as StandardMaterial3D
+	var yellow_probe := road_probe.call("_get_yellow_marking_material") as StandardMaterial3D
+	var white_probe := road_probe.call("_get_white_marking_material") as StandardMaterial3D
+	var curb_probe := road_probe.call("_get_curb_material") as StandardMaterial3D
+	var sidewalk_probe := road_probe.call("_get_sidewalk_material") as StandardMaterial3D
+	var joint_probe := road_probe.call("_get_sidewalk_joint_material") as StandardMaterial3D
+	_check(int(road_probe.call("_road_material_surface_index", asphalt_probe)) == 0, "City asphalt must be routed into the opaque asphalt render batch.")
+	_check(int(road_probe.call("_road_material_surface_index", yellow_probe)) == 1, "Yellow road markings must retain their render batch.")
+	_check(int(road_probe.call("_road_material_surface_index", white_probe)) == 2, "White road markings must retain their render batch.")
+	_check(int(road_probe.call("_road_material_surface_index", curb_probe)) == 3, "Road curbs must retain their render batch.")
+	_check(int(road_probe.call("_road_material_surface_index", sidewalk_probe)) == 4, "Sidewalk slabs must retain their render batch.")
+	_check(int(road_probe.call("_road_material_surface_index", joint_probe)) == 5, "Sidewalk joints must not be dropped by road-chunk composition.")
+	road_probe.free()
 
 
 
