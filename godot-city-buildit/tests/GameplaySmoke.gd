@@ -2682,6 +2682,49 @@ func _create_service_test_home(building_id: String, service_demand: int, grid_po
 	BuildManager.buildings[home.building_id] = home
 	return home
 
+
+func _create_service_test_access_network(road_system: Node, prefix: String, branch_zs: Array) -> Array[String]:
+	var created_paths: Array[String] = []
+	if not road_system is RoadSystemV3Script:
+		return created_paths
+	var width_pair := PackedFloat32Array([1.16, 1.16])
+	var home_frontage_id := prefix + "_home_frontage"
+	var home_frontage := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(7.0, 0.175, 1.0)])
+	if not road_system.place_build_path(home_frontage_id, home_frontage, width_pair):
+		return created_paths
+	created_paths.append(home_frontage_id)
+	var spine_id := prefix + "_spine"
+	var spine_end_z := 1.0
+	for branch_z in branch_zs:
+		spine_end_z = minf(spine_end_z, float(branch_z))
+	var spine_points := PackedVector3Array([
+		Vector3(3.0, 0.175, 1.0),
+		Vector3(1.0, 0.175, 1.0),
+		Vector3(1.0, 0.175, spine_end_z)
+	])
+	var spine_widths := PackedFloat32Array([1.16, 1.16, 1.16])
+	if not road_system.place_build_path(spine_id, spine_points, spine_widths):
+		return created_paths
+	created_paths.append(spine_id)
+	for index in range(branch_zs.size()):
+		var branch_z := float(branch_zs[index])
+		var branch_id := prefix + "_branch_" + str(index)
+		var branch_points := PackedVector3Array([
+			Vector3(1.0, 0.175, branch_z),
+			Vector3(3.0, 0.175, branch_z)
+		])
+		if not road_system.place_build_path(branch_id, branch_points, width_pair):
+			return created_paths
+		created_paths.append(branch_id)
+	return created_paths
+
+
+func _remove_service_test_access_network(road_system: Node, path_ids: Array[String]) -> void:
+	if not road_system is RoadSystemV3Script:
+		return
+	for index in range(path_ids.size() - 1, -1, -1):
+		road_system.remove_path(path_ids[index])
+
 func _test_sewage_service_happiness() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
@@ -2692,6 +2735,8 @@ func _test_sewage_service_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.initialize_gateway()
+	var service_road_paths := _create_service_test_access_network(road_system, "sewage_fixture", [-5.0, -7.0, -9.0])
+	_check(service_road_paths.size() == 5, "Sewage fixtures must use Gateway-connected frontage and facility access roads.")
 
 	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("sewage_medium_home", 2, Vector2i(1, 1))
@@ -2748,6 +2793,7 @@ func _test_sewage_service_happiness() -> void:
 		BuildManager.buildings.erase(home.building_id)
 		remove_child(home)
 		home.free()
+	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
@@ -2779,6 +2825,8 @@ func _test_waste_service_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.initialize_gateway()
+	var service_road_paths := _create_service_test_access_network(road_system, "waste_fixture", [-7.0, -9.0])
+	_check(service_road_paths.size() == 4, "Waste fixtures must use Gateway-connected frontage and facility access roads.")
 
 	var low_home := _create_service_test_home("waste_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("waste_medium_home", 2, Vector2i(1, 1))
@@ -2841,6 +2889,7 @@ func _test_waste_service_happiness() -> void:
 		BuildManager.buildings.erase(home.building_id)
 		remove_child(home)
 		home.free()
+	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
@@ -2857,6 +2906,8 @@ func _test_power_water_gateway_access() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.initialize_gateway()
+	var service_road_paths := _create_service_test_access_network(road_system, "utility_fixture", [-5.0])
+	_check(service_road_paths.size() == 3, "Utility fixtures must use Gateway-connected frontage and provider access roads.")
 
 	var connected_home := _create_service_test_home("utility_connected_home", 1, Vector2i(1, 1))
 	var disconnected_home := _create_service_test_home("utility_disconnected_home", 1, Vector2i(35, 35))
@@ -3004,6 +3055,7 @@ func _test_power_water_gateway_access() -> void:
 		BuildManager.buildings.erase(test_building.building_id)
 		remove_child(test_building)
 		test_building.free()
+	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
@@ -3215,6 +3267,8 @@ func _test_fire_hazard_state_machine() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.initialize_gateway()
+	var service_road_paths := _create_service_test_access_network(road_system, "fire_hazard_fixture", [-5.0])
+	_check(service_road_paths.size() == 3, "Fire hazard fixtures must use Gateway-connected home and station frontage roads.")
 
 	var home = FireHazardTestBuilding.new()
 	add_child(home)
@@ -3312,6 +3366,7 @@ func _test_fire_hazard_state_machine() -> void:
 		BuildManager.buildings.erase(provider.building_id)
 		remove_child(provider)
 		provider.free()
+	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	ServiceManager.coverage_radius = saved_coverage_radius
 	FireHazardManager.unprotected_time = saved_timers
