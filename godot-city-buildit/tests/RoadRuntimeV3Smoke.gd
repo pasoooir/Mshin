@@ -23,7 +23,7 @@ func _run() -> void:
 	await process_frame
 	assert(runtime.get_path_count() == 3)
 	assert(runtime.get_junction_count() == 1)
-	assert(runtime.get_rendered_junction_count() == 1)
+	assert(runtime.get_generated_junction_mesh_count() == 1)
 	assert(runtime.get_child_count() == 0)
 	var nearest := runtime.get_nearest_road_sample(Vector3(4.0, 0.0, 2.0))
 	assert(nearest.get("path_id", "") == "east")
@@ -53,8 +53,8 @@ func _run() -> void:
 	await process_frame
 	assert(runtime.get_path_count() == 2)
 	assert(runtime.get_junction_count() == 0)
-	assert(runtime.get_rendered_junction_count() == 0)
-	assert(runtime.get_rendered_path_count() == 2)
+	assert(runtime.get_generated_junction_mesh_count() == 0)
+	assert(runtime.get_generated_path_mesh_count() == 2)
 	assert(not runtime.remove_path("missing"))
 	var stroke_runtime := RuntimeScript.new()
 	stroke_runtime.set_render_scene_nodes_enabled(false)
