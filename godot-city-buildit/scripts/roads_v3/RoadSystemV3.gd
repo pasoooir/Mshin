@@ -146,7 +146,28 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([1.16, 8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
-	return path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(STARTER_ACCESS_PATH_ID) or not _is_protected_path_id(path_id)
+	# All permanent highway, Gateway, ramp, connector and city-road asphalt is
+	# rendered from this graph. Only topology-only nodes remain hidden.
+	return (
+		path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID)
+		or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID)
+		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID)
+		or path_id.begins_with(GATEWAY_PATH_ID)
+		or path_id.begins_with(STARTER_ACCESS_PATH_ID)
+		or path_id.begins_with(HIGHWAY_RAMP_PREFIX)
+		or path_id.begins_with(RAMP_START_STUB_PREFIX)
+		or path_id.begins_with(RAMP_END_STUB_PREFIX)
+		or not _is_protected_path_id(path_id)
+	)
+
+func get_path_shoulder_width(path_id: String) -> float:
+	if path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID) or path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID):
+		return 1.8
+	if path_id.begins_with(GATEWAY_PATH_ID) or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID):
+		return 0.55
+	if path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX):
+		return 0.8
+	return super.get_path_shoulder_width(path_id)
 
 func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
 	for path_id in source_graph.get_node_paths(node_id):
