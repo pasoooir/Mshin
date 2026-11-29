@@ -9,6 +9,7 @@ const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshG
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControllerV3.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+const WayfindingGenerator = preload("res://scripts/roads_v3/geometry/RoadWayfindingMeshGeneratorV3.gd")
 
 const SHOULDER_WIDTH := 0.34
 const EDGE_LINE_WIDTH := 0.12
@@ -32,6 +33,7 @@ var _junction_render_nodes: Dictionary = {}
 var _asphalt_material: StandardMaterial3D
 var _shoulder_material: StandardMaterial3D
 var _marking_material: StandardMaterial3D
+var _wayfinding_material: StandardMaterial3D
 var _preview_material: StandardMaterial3D
 var _stroke_preview_node: MeshInstance3D
 
@@ -296,6 +298,9 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 func should_render_path(_path_id: String) -> bool:
 	return true
 
+func should_render_lane_guides(_path_id: String) -> bool:
+	return true
+
 func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for path_id in source_graph.get_path_ids():
@@ -320,10 +325,17 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 			if marking_mesh == null:
 				push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging returned a null side for path: " + str(path_id))
 				return null
+		var lane_guides: ArrayMesh = null
+		var direction_arrows: ArrayMesh = null
+		if should_render_lane_guides(str(path_id)):
+			lane_guides = WayfindingGenerator.build_center_dashes(points, widths, 0.72, 0.48, 0.035, _wayfinding_material)
+			direction_arrows = WayfindingGenerator.build_direction_arrows(points, widths, _wayfinding_material)
 		result[path_id] = {
 			"asphalt": asphalt_mesh,
 			"shoulders": shoulders,
-			"markings": markings
+			"markings": markings,
+			"lane_guides": lane_guides,
+			"direction_arrows": direction_arrows
 		}
 	return result
 
@@ -360,6 +372,12 @@ func _instantiate_path_render_nodes(meshes_by_path: Dictionary) -> Dictionary:
 			var marking_node := _mesh_node("RoadV3_EdgeLine_%d_%s" % [index, str(path_id)], markings[index])
 			marking_node.position.y += MARKING_LIFT
 			nodes.append(marking_node)
+		for detail_key in ["lane_guides", "direction_arrows"]:
+			var detail_mesh: ArrayMesh = meshes[detail_key]
+			if detail_mesh != null:
+				var detail_node := _mesh_node("RoadV3_%s_%s" % [str(detail_key), str(path_id)], detail_mesh)
+				detail_node.position.y += MARKING_LIFT
+				nodes.append(detail_node)
 		result[path_id] = nodes
 	return result
 
@@ -396,6 +414,10 @@ func _create_materials() -> void:
 	_marking_material = StandardMaterial3D.new()
 	_marking_material.albedo_color = Color("#E6E7DF")
 	_marking_material.roughness = 0.82
+	_wayfinding_material = StandardMaterial3D.new()
+	_wayfinding_material.albedo_color = Color("#F7F5E9")
+	_wayfinding_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_wayfinding_material.roughness = 0.82
 	_preview_material = StandardMaterial3D.new()
 	_preview_material.albedo_color = Color(0.18, 0.88, 0.35, 0.48)
 	_preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
