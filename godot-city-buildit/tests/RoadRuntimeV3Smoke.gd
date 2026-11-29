@@ -65,6 +65,7 @@ func _run() -> void:
 	assert(stroke_runtime.commit_stroke("touch-stroke"))
 	assert(stroke_runtime.get_path_count() == 1)
 	assert(stroke_runtime.get_rendered_path_count() == 1)
+	await process_frame
 	assert(stroke_runtime.get_node_or_null("RoadV3_StrokePreview") == null)
 	stroke_runtime.set_road_mode(false)
 	assert(not stroke_runtime.begin_stroke(Vector3.ZERO, 6.0))
