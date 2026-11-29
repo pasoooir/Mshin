@@ -3709,8 +3709,8 @@ func _test_region_city_snapshots() -> void:
 	StorageManager.items = {"metal":7}
 	var marker_path_id := "region_snapshot_marker_path"
 	var marker_points := PackedVector3Array([
-		Vector3(-16.5, 0.175, 1.0),
-		Vector3(-16.5, 0.175, 7.0)
+		Vector3(3.0, 0.175, 1.0),
+		Vector3(9.0, 0.175, 1.0)
 	])
 	var marker_widths := PackedFloat32Array([1.16, 1.16])
 	_check(road_system.place_build_path(marker_path_id, marker_points, marker_widths), "Region snapshot test must add a connected Road V3 marker path.")
@@ -3734,7 +3734,7 @@ func _test_region_city_snapshots() -> void:
 	HappinessManager.low_happiness_time["old_region_home"] = 45.0
 	HappinessManager.home_scores["old_region_home"] = 12.0
 	_check(RegionManager.switch_region("sunny_isles", false), "Unlocked Sunny Isles must open as an independent region.")
-	_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_path_count() == 7, "A new region must load its own gateway-only road map.")
+		_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_road_cell_equivalent_count() == 0, "A new region must load permanent Gateway topology without inheriting capital city roads.")
 	_check(StorageManager.get_count("coconut") == 3 and StorageManager.get_count("metal") == 0, "Switching regions must load the target region warehouse without leaking the capital inventory.")
 	_check(StorageManager.add_item("coconut", 2), "Regional warehouse must accept local production while the region is active.")
 	_check(is_zero_approx(HappinessManager._high_happiness_elapsed), "Switching regions must reset the previous city's high-Happiness XP streak.")
