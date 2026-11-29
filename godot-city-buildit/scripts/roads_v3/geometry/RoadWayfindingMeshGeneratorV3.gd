@@ -69,6 +69,53 @@ static func build_direction_arrows(points: PackedVector3Array, widths: PackedFlo
 		mesh.surface_set_material(0, material)
 	return mesh
 
+static func build_junction_crosswalks(graph: RoadGraphV3, node_id: int, material: Material = null) -> ArrayMesh:
+	if graph == null or not graph.get_node_ids().has(node_id):
+		return null
+	var incident_paths: PackedStringArray = graph.get_node_paths(node_id)
+	if incident_paths.size() < 3:
+		return null
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var generated := 0
+	for path_id in incident_paths:
+		var path: Dictionary = graph.get_path(path_id)
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+		if points.size() < 2 or widths.size() != points.size():
+			continue
+		var endpoints: Vector2i = graph.get_path_endpoint_nodes(path_id)
+		var at_start := endpoints.x == node_id
+		var endpoint_index := 0 if at_start else points.size() - 1
+		var adjacent_index := 1 if at_start else points.size() - 2
+		var junction_position: Vector3 = points[endpoint_index]
+		var tangent := (points[adjacent_index] - junction_position).normalized()
+		var road_width := widths[endpoint_index]
+		if tangent.length_squared() < 0.9 or road_width < 1.0:
+			continue
+		var side := Vector3(-tangent.z, 0.0, tangent.x)
+		var crosswalk_center := junction_position + tangent * 1.0 + Vector3.UP * (SURFACE_LIFT + 0.002)
+		var half_span := side * (road_width * 0.43)
+		var half_bar := tangent * 0.065
+		for stripe_index in range(5):
+			var center := crosswalk_center + tangent * (float(stripe_index) * 0.22)
+			_add_quad(surface, center - half_span - half_bar, center + half_span - half_bar, center + half_span + half_bar, center - half_span + half_bar)
+			generated += 1
+		var stop_center := junction_position + tangent * 2.35 + Vector3.UP * (SURFACE_LIFT + 0.002)
+		var stop_half_span := side * (road_width * 0.46)
+		var stop_half_bar := tangent * 0.045
+		_add_quad(surface, stop_center - stop_half_span - stop_half_bar, stop_center + stop_half_span - stop_half_bar, stop_center + stop_half_span + stop_half_bar, stop_center - stop_half_span + stop_half_bar)
+		generated += 1
+	if generated == 0:
+		return null
+	var mesh := ArrayMesh.new()
+	surface.commit(mesh)
+	if mesh.get_surface_count() == 0:
+		return null
+	if material != null:
+		mesh.surface_set_material(0, material)
+	return mesh
+
 static func _add_arrow(surface: SurfaceTool, center: Vector3, direction: Vector3, road_width: float) -> void:
 	var forward := Vector3(direction.x, 0.0, direction.z).normalized()
 	var side := Vector3(-forward.z, 0.0, forward.x)
