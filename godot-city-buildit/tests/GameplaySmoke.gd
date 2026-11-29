@@ -6188,6 +6188,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_placement_error(Vector2i(35, 0)).contains("locked"), "Road placement must reject unopened land with a clear expansion message.")
 	_check(road_system.get_road_placement_error(Vector2i(-24, 0)).contains("highway asphalt"), "New roads must not be placed over the permanent highway asphalt.")
 	_check(road_system.get_road_placement_error(Vector2i(-24, 5)).contains("highway asphalt"), "The full highway asphalt width must remain reserved even outside the seeded Gateway road rows.")
+	# Legacy saved roads on the reserved asphalt edge must still restore without using the new placement action.
 	# Exercise the supported legacy-save migration path rather than calling
 	# the removed V1/V2 tile mutation API on the Road V3 runtime.
 	var road_graph_before_legacy_restore: Dictionary = road_system.to_dict()
