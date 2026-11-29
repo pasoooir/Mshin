@@ -41,7 +41,7 @@ static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: M
 		var right_edge := center - normal * half_width
 		_append_unique(edge_points, left_edge)
 		_append_unique(edge_points, right_edge)
-	if edge_points.size() < 3:
+	if edge_points.is_empty():
 		return null
 	var hull := _convex_hull(edge_points)
 	# Three or more graph arms can still be geometrically collinear (for
