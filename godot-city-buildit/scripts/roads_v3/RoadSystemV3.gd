@@ -76,7 +76,7 @@ func _get_gateway_points() -> PackedVector3Array:
 	])
 
 func _get_gateway_widths() -> PackedFloat32Array:
-	return PackedFloat32Array([6.0, 8.0, 8.0])
+	return PackedFloat32Array([1.16, 8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
 	return path_id.begins_with(HIGHWAY_RAMP_PREFIX) or not _is_protected_path_id(path_id)
