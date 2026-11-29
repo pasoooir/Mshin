@@ -4,6 +4,9 @@ var _road_system_cache: Node
 var _expansion_preview_active := false
 
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+const RoadPathDataScript = preload("res://scripts/roads/data/RoadPathData.gd")
+const RoadGeometryUtilsScript = preload("res://scripts/roads/geometry/RoadGeometryUtils.gd")
+const RoadMeshGeneratorScript = preload("res://scripts/roads/geometry/RoadMeshGenerator.gd")
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
@@ -1060,57 +1063,28 @@ func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float
 	var result: Array[Vector3] = []
 	if points.size() < 2 or points.size() != widths.size():
 		return result
-	for index in range(points.size()):
-		var previous_direction := Vector2(
-			points[index].x - points[maxi(0, index - 1)].x,
-			points[index].z - points[maxi(0, index - 1)].z
-		).normalized()
-		var next_direction := Vector2(
-			points[mini(points.size() - 1, index + 1)].x - points[index].x,
-			points[mini(points.size() - 1, index + 1)].z - points[index].z
-		).normalized()
-		if index == 0:
-			previous_direction = next_direction
-		elif index == points.size() - 1:
-			next_direction = previous_direction
-		var previous_normal := Vector2(-previous_direction.y, previous_direction.x)
-		var next_normal := Vector2(-next_direction.y, next_direction.x)
-		var miter := (previous_normal + next_normal).normalized()
-		if miter.length_squared() < 0.0001:
-			miter = next_normal
-		var denominator := maxf(absf(miter.dot(next_normal)), 0.35)
-		var half_width := widths[index] * 0.5
-		# Limit acute-corner miters to avoid spikes while preserving the full
-		# pavement width through ordinary highway-ramp bends.
-		var miter_length := minf(half_width / denominator, half_width * 2.0)
-		var offset := Vector3(miter.x, 0.0, miter.y) * miter_length * side
-		result.append(points[index] + offset)
+	var centerline := PackedVector3Array(points)
+	var packed_widths := PackedFloat32Array(widths)
+	var frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(centerline, packed_widths)
+	if frames.size() != points.size():
+		return result
+	for frame in frames:
+		# side -1 is the negative lateral edge; side +1 is the positive edge.
+		# Use the outgoing bevel boundary consistently with the ramp ribbon.
+		var boundary: Vector3 = frame["right_out"] if side < 0.0 else frame["left_out"]
+		result.append(boundary)
 	return result
 
 
 func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if points.size() < 2 or points.size() != widths.size():
-		return surface.commit()
-	# Build both boundaries from the same per-knot tangent/miter calculation.
-	# The old per-segment lateral vectors changed direction independently at
-	# each segment end, leaving wedge-shaped holes at every bend in WebGL.
-	var left_edge := _offset_road_path(points, widths, -1.0)
-	var right_edge := _offset_road_path(points, widths, 1.0)
-	for index in range(points.size() - 1):
-		var a: Vector3 = left_edge[index]
-		var b: Vector3 = right_edge[index]
-		var c: Vector3 = left_edge[index + 1]
-		var d: Vector3 = right_edge[index + 1]
-		for vertex in [a, b, c, b, d, c]:
-			surface.set_normal(Vector3.UP)
-			surface.set_uv(Vector2(vertex.x / 8.0, vertex.z / 8.0))
-			surface.add_vertex(vertex)
-	# Adjacent quads now share exactly the same boundary vertices at each bend.
-	return surface.commit()
-
-
+		return null
+	var path := RoadPathDataScript.new()
+	path.stable_id = "highway_ramp_runtime"
+	path.profile_id = "highway_ramp"
+	path.centerline = PackedVector3Array(points)
+	path.widths = PackedFloat32Array(widths)
+	return RoadMeshGeneratorScript.build_surface(path)
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
 	# both the overview and close gateway camera distances.
