@@ -4789,6 +4789,9 @@ func _run_gameplay_test() -> void:
 		_finish(1)
 		return
 	_check(road_system.get_path_count() >= 7, "Road V3 must seed the divided highway, gateway connector and free starter street.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit"), "The exit ramp must be part of the live Road V3 gateway graph.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry"), "The entry ramp must be part of the live Road V3 gateway graph.")
+	_check(road_system.get_generated_path_mesh_count() >= 3, "Road V3 must render the starter street and both highway ramps in the live scene.")
 	var starter_road_count: int = road_system.get_path_count()
 	var city_road_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
 	var city_road_funds_before := EconomyManager.simoleons
