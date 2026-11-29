@@ -15,7 +15,7 @@ static func create_asphalt_material() -> StandardMaterial3D:
 	material.normal_enabled = true
 	material.normal_texture = _shared_normal_texture
 	material.normal_scale = 0.055
-	material.roughness = 0.88
+	material.roughness = 0.97
 	material.metallic = 0.0
 	# All road classes are solid opaque geometry. Explicitly disable alpha
 	# blending so the surface cannot disappear behind terrain in GL/WebGL.
