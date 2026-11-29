@@ -5,12 +5,10 @@ extends "res://scripts/roads_v3/RoadNetworkRuntimeV3.gd"
 ## highway/connector pavement mesh, while V3 owns all connectivity from it.
 
 const GATEWAY_PATH_ID := "__highway_gateway_connector__"
-const GATEWAY_PATH_POINTS := PackedVector3Array([
-	Vector3(-45.0, 0.175, -1.0),
-	Vector3(-43.38, 0.175, 0.0),
-	Vector3(-16.5, 0.175, 0.0)
-])
-const GATEWAY_PATH_WIDTHS := PackedFloat32Array([6.0, 8.0, 8.0])
+const GATEWAY_CONNECTOR_START_X := -43.38
+const GATEWAY_CONNECTOR_END_X := -16.5
+const GATEWAY_ANCHOR := Vector3(-45.0, 0.175, -1.0)
+const GATEWAY_SURFACE_Y := 0.175
 
 func _ready() -> void:
 	if not initialize_gateway():
@@ -19,7 +17,17 @@ func _ready() -> void:
 func initialize_gateway() -> bool:
 	if graph.get_path(GATEWAY_PATH_ID).size() > 0:
 		return true
-	return add_path(GATEWAY_PATH_ID, GATEWAY_PATH_POINTS, GATEWAY_PATH_WIDTHS)
+	return add_path(GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths())
+
+func _get_gateway_points() -> PackedVector3Array:
+	return PackedVector3Array([
+		GATEWAY_ANCHOR,
+		Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0),
+		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
+	])
+
+func _get_gateway_widths() -> PackedFloat32Array:
+	return PackedFloat32Array([6.0, 8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
 	return not _is_gateway_path_id(path_id)
