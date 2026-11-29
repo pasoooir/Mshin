@@ -111,7 +111,7 @@ func register_highway_ramp(ramp_name: String, points: PackedVector3Array, widths
 		return false
 	var suffix := ramp_name.to_lower().replace(" ", "_")
 	var ramp_path_id := HIGHWAY_RAMP_PREFIX + suffix
-	if not graph.get_path(GATEWAY_PATH_ID).size() > 0 or not graph.get_path(ramp_path_id).is_empty():
+	if graph.get_path(GATEWAY_PATH_ID).is_empty() or not graph.get_path(ramp_path_id).is_empty():
 		return false
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
 	if candidate == null:
