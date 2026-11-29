@@ -730,12 +730,42 @@ func _build_coastal_highway() -> void:
 
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
-	# The eastbound on/off ramps pass through the city-facing outer guardrail.
-	# Westbound ramps cross above the carriageway and median on an elevated deck.
-	if side > 0.0:
-		gaps.append(Vector2(-22.0, -2.0))
-		gaps.append(Vector2(10.0, 30.0))
+	# Only the two at-grade eastbound ramps pass through the city-facing rail.
+	# Westbound ramps are grade-separated and must leave the rail uninterrupted.
+	if side < 0.0:
+		return gaps
+	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
+		return gaps
+	var rail_x := HIGHWAY_CENTER_X + 13.35
+	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
+		var crossing_z := _get_ramp_guardrail_crossing_z(road_system, ramp_id, rail_x)
+		if not is_finite(crossing_z):
+			push_error("[WorldPresentation] Eastbound ramp does not intersect the city-facing guardrail: " + ramp_id)
+			continue
+		# Leave enough longitudinal clearance for the full 4.4 m ramp and
+		# shoulders where the slip road passes through the barrier.
+		gaps.append(Vector2(crossing_z - 10.0, crossing_z + 10.0))
+	gaps.sort_custom(func(first: Vector2, second: Vector2) -> bool:
+		return first.x < second.x
+	)
 	return gaps
+
+
+func _get_ramp_guardrail_crossing_z(road_system: Node, ramp_id: String, rail_x: float) -> float:
+	var ramp: Dictionary = road_system.graph.get_path(ramp_id)
+	var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
+	for point_index in range(1, points.size()):
+		var start: Vector3 = points[point_index - 1]
+		var finish: Vector3 = points[point_index]
+		var dx := finish.x - start.x
+		if absf(dx) < 0.0001:
+			continue
+		if (start.x - rail_x) * (finish.x - rail_x) > 0.0:
+			continue
+		var weight := clampf((rail_x - start.x) / dx, 0.0, 1.0)
+		return lerpf(start.z, finish.z, weight)
+	return NAN
 
 
 func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:
