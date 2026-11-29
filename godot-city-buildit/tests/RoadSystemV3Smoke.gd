@@ -67,8 +67,8 @@ func _run() -> void:
 	assert(roads.get_junction_count() == highway_junctions)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	assert(roads.is_path_gateway_connected(ramp_id))
-	assert(not roads.graph.get_path("city-main").size() > 0)
-	assert(not roads.graph.get_path("north-tee").size() > 0)
+	assert(roads.graph.get_path("city-main").is_empty())
+	assert(roads.graph.get_path("north-tee").is_empty())
 	for path_id in roads.graph.get_path_ids():
 		assert(path_id.begins_with("__highway_") or path_id.begins_with("__ramp_stub_"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
