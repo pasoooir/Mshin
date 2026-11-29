@@ -10,8 +10,29 @@ func _run() -> void:
 	roads.set_render_scene_nodes_enabled(false)
 	assert(roads.initialize_gateway())
 	assert(roads.initialize_gateway())
-	assert(roads.get_path_count() == 1)
+	assert(roads.get_path_count() == 6)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
+	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
+	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
+	assert(roads.get_junction_count() == 2)
+
+	var ramp_points := PackedVector3Array([
+		Vector3(-43.58, 0.159, -11.5),
+		Vector3(-40.0, 0.162, -10.8),
+		Vector3(-36.0, 0.166, -9.0),
+		Vector3(-31.5, 0.170, -7.0),
+		Vector3(-27.5, 0.174, -5.3),
+		Vector3(-22.0, 0.177, -3.6),
+		Vector3(-16.32, 0.179, -2.0)
+	])
+	var ramp_widths := PackedFloat32Array([6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0])
+	var ramp_id := RoadSystem.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit"
+	assert(roads.register_highway_ramp("highway_ramp_exit", ramp_points, ramp_widths))
+	assert(roads.is_path_gateway_connected(ramp_id))
+	assert(roads.get_generated_path_mesh_count() == 1)
+	assert(not roads.remove_build_path(ramp_id))
+	var highway_junctions := roads.get_junction_count()
+
 	var widths := PackedFloat32Array([6.0, 6.0])
 	var connected_points := PackedVector3Array([Vector3(-16.5, 0.175, 0.0), Vector3(-10.0, 0.175, 0.0)])
 	var validation := roads.validate_build_path("city-main", connected_points, widths)
@@ -21,31 +42,37 @@ func _run() -> void:
 	var tee_points := PackedVector3Array([Vector3(-30.0, 0.175, -8.0), Vector3(-30.0, 0.175, 0.0)])
 	assert(roads.validate_build_path("north-tee", tee_points, widths).get("valid", false))
 	assert(roads.place_build_path("north-tee", tee_points, widths))
-	assert(roads.get_junction_count() == 1)
+	assert(roads.get_junction_count() == highway_junctions + 2)
 	assert(roads.is_path_gateway_connected("north-tee"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
 	var split_gateway_ids := PackedStringArray()
 	for path_id in roads.graph.get_path_ids():
 		if path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"):
 			split_gateway_ids.append(path_id)
-	assert(split_gateway_ids.size() == 1)
+	assert(split_gateway_ids.size() == 2)
 	assert(not roads.remove_build_path(RoadSystem.GATEWAY_PATH_ID))
 	assert(not roads.remove_build_path(split_gateway_ids[0]))
 	var disconnected_points := PackedVector3Array([Vector3(100.0, 0.175, 100.0), Vector3(110.0, 0.175, 100.0)])
 	assert(not roads.validate_build_path("isolated", disconnected_points, widths).get("valid", false))
+
 	var snapshot := roads.to_dict()
 	var restored := RoadSystem.new()
 	restored.set_render_scene_nodes_enabled(false)
 	assert(restored.restore_network(snapshot))
 	assert(restored.is_path_gateway_connected("north-tee"))
+	assert(restored.is_path_gateway_connected(ramp_id))
 	assert(restored.to_dict() == snapshot)
+
 	assert(roads.clear_city_paths())
-	assert(roads.get_junction_count() == 0)
+	assert(roads.get_junction_count() == highway_junctions)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
+	assert(roads.is_path_gateway_connected(ramp_id))
+	assert(not roads.graph.get_path("city-main").size() > 0)
+	assert(not roads.graph.get_path("north-tee").size() > 0)
 	for path_id in roads.graph.get_path_ids():
-		assert(path_id == RoadSystem.GATEWAY_PATH_ID or path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"))
+		assert(path_id.begins_with("__highway_") or path_id.begins_with("__ramp_stub_"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
 	roads.free()
 	restored.free()
-	print("[RoadSystemV3Smoke] PASS: permanent gateway, connected placement, T-junction split, access, save restore and protected clearing")
+	print("[RoadSystemV3Smoke] PASS: highway topology, ramp graph/render, gateway-connected placement, T-junctions, access, persistence and protected clearing")
 	quit(0)
