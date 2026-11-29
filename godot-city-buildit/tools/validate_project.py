@@ -638,8 +638,10 @@ for contract in [
 ]:
     if contract not in cargo_ship_visual_source:
         errors.append(f"Passenger ferry visual contract is missing: {contract}")
-if "const SAVE_VERSION: int = 5" not in save_manager_source:
-    errors.append("Save format must be version 5 for independent per-region warehouse inventories")
+if "const SAVE_VERSION: int = 6" not in save_manager_source:
+    errors.append("Save format must be version 6 for Road V3 snapshots and per-region warehouse inventories")
+if '"road_network_v3"' not in save_manager_source or "migrate_legacy_roads" not in save_manager_source:
+    errors.append("SaveManager must persist Road V3 networks and migrate legacy road tiles")
 for contract in [
     "func _test_trade_depot_and_global_market()",
     "must accept a valid item listing",
