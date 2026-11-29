@@ -4,6 +4,7 @@ extends Node3D
 ## Mutations are staged on a candidate graph and fully rendered before commit.
 
 const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
+const Geometry = preload("res://scripts/roads_v3/geometry/RoadGeometryV3.gd")
 const AsphaltGenerator = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
