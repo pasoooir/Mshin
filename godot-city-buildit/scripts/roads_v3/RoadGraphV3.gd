@@ -96,6 +96,84 @@ func get_connected_paths(path_id: String) -> PackedStringArray:
 func get_path_count() -> int:
 	return _paths.size()
 
+func get_path_ids() -> PackedStringArray:
+	var result := PackedStringArray()
+	for path_id in _paths.keys():
+		result.append(str(path_id))
+	result.sort()
+	return result
+
+func get_node_position(node_id: int) -> Vector3:
+	if not _nodes.has(node_id):
+		return Vector3.INF
+	return _nodes[node_id]["position"]
+
+func get_path_endpoint_nodes(path_id: String) -> Vector2i:
+	if not _paths.has(path_id):
+		return Vector2i(-1, -1)
+	var path: Dictionary = _paths[path_id]
+	return Vector2i(int(path["start_node"]), int(path["end_node"]))
+
+func get_connected_component(path_id: String) -> PackedStringArray:
+	if not _paths.has(path_id):
+		return PackedStringArray()
+	var visited := {}
+	var pending: Array[String] = [path_id]
+	while not pending.is_empty():
+		var current: String = pending.pop_front()
+		if visited.has(current):
+			continue
+		visited[current] = true
+		for adjacent in get_connected_paths(current):
+			if not visited.has(adjacent):
+				pending.append(adjacent)
+	var result := PackedStringArray()
+	for connected_id in visited.keys():
+		result.append(str(connected_id))
+	result.sort()
+	return result
+
+func are_paths_connected(first_path_id: String, second_path_id: String) -> bool:
+	if not _paths.has(first_path_id) or not _paths.has(second_path_id):
+		return false
+	return get_connected_component(first_path_id).has(second_path_id)
+
+func validate() -> Array[String]:
+	var errors: Array[String] = []
+	for path_id in _paths.keys():
+		var path: Dictionary = _paths[path_id]
+		var start_id := int(path.get("start_node", -1))
+		var end_id := int(path.get("end_node", -1))
+		if start_id == end_id or not _nodes.has(start_id) or not _nodes.has(end_id):
+			errors.append("Path %s has missing or identical endpoint nodes." % str(path_id))
+			continue
+		if not _nodes[start_id]["paths"].has(path_id):
+			errors.append("Start node does not reference path %s." % str(path_id))
+		if not _nodes[end_id]["paths"].has(path_id):
+			errors.append("End node does not reference path %s." % str(path_id))
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+		if points.size() < 2 or widths.size() != points.size():
+			errors.append("Path %s has invalid point/width arrays." % str(path_id))
+			continue
+		if _nodes[start_id]["position"].distance_to(points[0]) > ENDPOINT_SNAP_DISTANCE:
+			errors.append("Path %s start point does not match its graph node." % str(path_id))
+		if _nodes[end_id]["position"].distance_to(points[points.size() - 1]) > ENDPOINT_SNAP_DISTANCE:
+			errors.append("Path %s end point does not match its graph node." % str(path_id))
+	for node_id in _nodes.keys():
+		var node: Dictionary = _nodes[node_id]
+		var attached: Array = node.get("paths", [])
+		if attached.is_empty():
+			errors.append("Graph node %s is orphaned." % str(node_id))
+		for path_id in attached:
+			if not _paths.has(path_id):
+				errors.append("Graph node %s references missing path %s." % [str(node_id), str(path_id)])
+				continue
+			var endpoints := get_path_endpoint_nodes(str(path_id))
+			if endpoints.x != int(node_id) and endpoints.y != int(node_id):
+				errors.append("Graph node %s references non-incident path %s." % [str(node_id), str(path_id)])
+	return errors
+
 func get_node_count() -> int:
 	return _nodes.size()
 
