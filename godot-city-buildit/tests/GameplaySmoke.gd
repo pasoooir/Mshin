@@ -398,6 +398,7 @@ func _test_city_road_surface_detail_contract() -> void:
 		"func _add_sidewalk_expansion_joint("
 	]:
 		_check(road_source.contains(frontage_contract), "Building frontage and pedestrian surface contract is missing: " + frontage_contract)
+	_check(road_source.contains("_direction_to_world(direction) * 0.5") and road_source.contains("Vector3(1.02, 0.006, ROAD_EDGE_LINE_WIDTH)"), "City road edge markings must cover each full tile half-cell and meet continuously at tile boundaries.")
 	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	var finish_move_start := build_manager_source.find("func finish_move() -> bool:")
 	var finish_move_end := build_manager_source.find("func cancel_move()", finish_move_start)
