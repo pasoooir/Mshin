@@ -20,6 +20,10 @@ signal road_mode_changed(active: bool)
 
 var graph: RoadGraphV3
 var is_road_mode: bool = false
+var render_scene_nodes: bool = true
+var _generated_path_mesh_count: int = 0
+var _generated_junction_mesh_count: int = 0
+var _stroke_preview_mesh: ArrayMesh
 var _stroke_graph: RoadGraphV3
 var _stroke_controller: RoadPlacementControllerV3
 var _path_render_nodes: Dictionary = {}
@@ -33,6 +37,18 @@ var _stroke_preview_node: MeshInstance3D
 func _init() -> void:
 	graph = Graph.new()
 	_create_materials()
+
+func set_render_scene_nodes_enabled(enabled: bool) -> void:
+	render_scene_nodes = enabled
+
+func get_generated_path_mesh_count() -> int:
+	return _generated_path_mesh_count
+
+func get_generated_junction_mesh_count() -> int:
+	return _generated_junction_mesh_count
+
+func get_stroke_preview_mesh() -> ArrayMesh:
+	return _stroke_preview_mesh
 
 func set_road_mode(active: bool) -> void:
 	if is_road_mode == active:
@@ -69,6 +85,9 @@ func update_stroke_preview() -> bool:
 	var preview_mesh := AsphaltGenerator.build_surface(points, widths, _preview_material)
 	if preview_mesh == null:
 		return false
+	_stroke_preview_mesh = preview_mesh
+	if not render_scene_nodes:
+		return true
 	if _stroke_preview_node == null:
 		_stroke_preview_node = MeshInstance3D.new()
 		_stroke_preview_node.name = "RoadV3_StrokePreview"
@@ -205,6 +224,14 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	var staged_junction_meshes: Variant = _build_junction_render_meshes(candidate)
 	if staged_junction_meshes == null:
 		return false
+	_generated_path_mesh_count = staged_path_meshes.size()
+	_generated_junction_mesh_count = staged_junction_meshes.size()
+	if not render_scene_nodes:
+		graph = candidate
+		_path_render_nodes = {}
+		_junction_render_nodes = {}
+		network_changed.emit(graph.get_path_count(), graph.get_junction_count())
+		return true
 	var staged_paths := _instantiate_path_render_nodes(staged_path_meshes)
 	var staged_junctions := _instantiate_junction_render_nodes(staged_junction_meshes)
 	var previous_nodes: Array[Node] = []
