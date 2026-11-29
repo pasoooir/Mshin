@@ -3027,7 +3027,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	var emergency_access_path_id := "emergency_service_access"
 	var emergency_access_points := PackedVector3Array([
 		Vector3(3.0, 0.175, 1.0),
-		Vector3(3.0, 0.175, -4.0)
+		Vector3(3.0, 0.175, -5.0)
 	])
 	var emergency_access_widths := PackedFloat32Array([1.16, 1.16])
 	_check(
