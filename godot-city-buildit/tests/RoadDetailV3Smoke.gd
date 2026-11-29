@@ -90,6 +90,12 @@ func _run() -> void:
 	var junction_mesh := JunctionGenerator.build_junction_surface(graph, junction_node)
 	assert(junction_mesh != null)
 	assert(junction_mesh.get_surface_count() == 1)
+	var junction_crosswalks := WayfindingGenerator.build_junction_crosswalks(graph, junction_node)
+	assert(junction_crosswalks != null and junction_crosswalks.get_surface_count() == 1)
+	var crosswalk_vertices: PackedVector3Array = junction_crosswalks.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	assert(crosswalk_vertices.size() >= 108)
+	for vertex in crosswalk_vertices:
+		assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
 	var junction_arrays := junction_mesh.surface_get_arrays(0)
 	var junction_vertices: PackedVector3Array = junction_arrays[Mesh.ARRAY_VERTEX]
 	var junction_normals: PackedVector3Array = junction_arrays[Mesh.ARRAY_NORMAL]
