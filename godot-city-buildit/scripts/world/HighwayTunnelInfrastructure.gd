@@ -29,6 +29,12 @@ func get_tunnel_specs() -> Array[Dictionary]:
 		{"id": "south", "center": Vector3(_highway_center_x, ROAD_SURFACE_Y, half_length - TUNNEL_LENGTH * 0.5), "length": TUNNEL_LENGTH, "half_width": half_width, "clear_height": TUNNEL_CLEAR_HEIGHT}
 	]
 
+func get_mountain_flank_centers() -> Array[Vector3]:
+	var centers: Array[Vector3] = []
+	for side in [-1.0, 1.0]:
+		centers.append(Vector3(_highway_center_x + side * (_road_envelope_width * 0.5 + MOUNTAIN_RADIUS_X + 2.0), MOUNTAIN_HEIGHT * 0.42, 0.0))
+	return centers
+
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
