@@ -187,10 +187,10 @@ func get_rendered_junction_count() -> int:
 func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	if candidate == null or not candidate.validate().is_empty():
 		return false
-	var staged_paths: Dictionary = _build_path_render_nodes(candidate)
+	var staged_paths: Variant = _build_path_render_nodes(candidate)
 	if staged_paths == null:
 		return false
-	var staged_junctions: Dictionary = _build_junction_render_nodes(candidate)
+	var staged_junctions: Variant = _build_junction_render_nodes(candidate)
 	if staged_junctions == null:
 		_free_staged_nodes(staged_paths)
 		return false
