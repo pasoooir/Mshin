@@ -62,7 +62,7 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 	# Rebuild the protected connector paths so older saves cannot retain the
 	# former split ramps or the previous narrow/offset gateway geometry.
 	for old_path_id in candidate.get_path_ids():
-		if old_path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID) or old_path_id.begins_with(GATEWAY_PATH_ID) or old_path_id.begins_with(STARTER_ACCESS_PATH_ID) or old_path_id.begins_with(HIGHWAY_RAMP_PREFIX) or old_path_id.begins_with(RAMP_START_STUB_PREFIX) or old_path_id.begins_with(RAMP_END_STUB_PREFIX):
+		if old_path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID) or old_path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID) or old_path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID) or old_path_id.begins_with(GATEWAY_PATH_ID) or old_path_id.begins_with(STARTER_ACCESS_PATH_ID) or old_path_id.begins_with(HIGHWAY_RAMP_PREFIX) or old_path_id.begins_with(RAMP_START_STUB_PREFIX) or old_path_id.begins_with(RAMP_END_STUB_PREFIX):
 			if not candidate.remove_path(old_path_id):
 				return false
 	if not _ensure_topology_path(
