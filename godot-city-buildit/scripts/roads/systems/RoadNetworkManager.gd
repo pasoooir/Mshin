@@ -130,13 +130,16 @@ func _unindex_path_chunks(path_id: String) -> void:
 
 func _get_path_chunks(path: RoadPathData) -> Array[Vector2i]:
 	var chunks: Dictionary = {}
-	for index in range(path.centerline.size()):
-		var point: Vector3 = path.centerline[index]
-		var half_width: float = path.widths[index] * 0.5
-		var min_x := floori((point.x - half_width) / CHUNK_SIZE)
-		var max_x := floori((point.x + half_width) / CHUNK_SIZE)
-		var min_z := floori((point.z - half_width) / CHUNK_SIZE)
-		var max_z := floori((point.z + half_width) / CHUNK_SIZE)
+	for index in range(path.centerline.size() - 1):
+		var start_point: Vector3 = path.centerline[index]
+		var end_point: Vector3 = path.centerline[index + 1]
+		var half_width: float = maxf(path.widths[index], path.widths[index + 1]) * 0.5
+		var min_x := floori((minf(start_point.x, end_point.x) - half_width) / CHUNK_SIZE)
+		var max_x := floori((maxf(start_point.x, end_point.x) + half_width) / CHUNK_SIZE)
+		var min_z := floori((minf(start_point.z, end_point.z) - half_width) / CHUNK_SIZE)
+		var max_z := floori((maxf(start_point.z, end_point.z) + half_width) / CHUNK_SIZE)
+		# Index the complete segment bounds, not only its control points; long
+		# diagonals must dirty every crossed render chunk after an edit.
 		for chunk_x in range(min_x, max_x + 1):
 			for chunk_z in range(min_z, max_z + 1):
 				chunks[Vector2i(chunk_x, chunk_z)] = true
