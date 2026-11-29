@@ -33,6 +33,17 @@ func _run() -> void:
 		for vertex in vertices:
 			assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
 
+	var straight_points := PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)])
+	var straight_widths := PackedFloat32Array([8.0, 8.0])
+	var straight_shoulders := DetailGenerator.build_shoulder_surfaces(straight_points, straight_widths, 2.0)
+	assert(straight_shoulders.size() == 2)
+	for mesh in straight_shoulders:
+		assert(absf(mesh.get_aabb().size.z - 2.0) < 0.01)
+	var straight_markings := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.18)
+	assert(straight_markings.size() == 2)
+	for mesh in straight_markings:
+		assert(absf(mesh.get_aabb().size.z - 0.12) < 0.01)
+
 	assert(DetailGenerator.build_shoulder_surfaces(points, widths, 0.0).is_empty())
 	assert(DetailGenerator.build_edge_markings(points, widths, 0.0).is_empty())
 	var invalid_points := PackedVector3Array([Vector3.ZERO, Vector3(1.0, 0.0, 0.0)])
