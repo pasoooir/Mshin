@@ -20,8 +20,8 @@ func _ready() -> void:
 		return
 	var traffic_start := highway_traffic.get_vehicle_position(0)
 	var traffic_lane := highway_traffic.get_vehicle_lane(0)
-	if not is_equal_approx(float(traffic_lane.get("speed", 0.0)), 26.0) or int(traffic_lane.get("direction", 0)) == 0:
-		push_error("[VisualPresentationSmoke] Highway vehicles must have a defined motorway direction and speed")
+	if float(traffic_lane.get("speed", 0.0)) < 18.0 or float(traffic_lane.get("speed", 0.0)) > 32.0 or int(traffic_lane.get("direction", 0)) == 0:
+		push_error("[VisualPresentationSmoke] Highway vehicles must have a defined direction and safe adaptive speed")
 		get_tree().quit(1)
 		return
 	highway_traffic._process(1.0)
