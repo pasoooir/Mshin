@@ -233,10 +233,17 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Motorway carriageway must be raised at least 4 cm above its continuous shoulder underlay")
 		get_tree().quit(1)
 		return
-	if not world_source.contains('shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)') or not world_source.contains('Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)') or not world_source.contains('shoulder_material = _create_asphalt_material()') or not world_source.contains('shoulder_strip_instance.name = "HighwayShoulderStrips"'):
-		push_error("[VisualPresentationSmoke] Textured highway shoulder and its lower-level rumble/edge detail must be integrated")
-		get_tree().quit(1)
-		return
+	var required_shoulder_contracts := [
+		'shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)',
+		'Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)',
+		'shoulder_material = _create_asphalt_material()',
+		'shoulder_strip_instance.name = "HighwayShoulderStrips"'
+	]
+	for shoulder_contract in required_shoulder_contracts:
+		if not world_source.contains(shoulder_contract):
+			push_error("[VisualPresentationSmoke] Missing highway shoulder source contract: " + shoulder_contract)
+			get_tree().quit(1)
+			return
 	for required_city_surface_route in [
 		'for _surface_index in range(6):',
 		'"MshinRoadAsphalt": return 0',
