@@ -18,7 +18,7 @@ const TERRAIN_LEFT := -420.0
 const TERRAIN_DIVISIONS := 192
 const CITY_HALF_EXTENT := 40
 
-# Permanent six-lane divided motorway at the city entrance. Keep the access
+# Permanent seven-lane divided motorway at the city entrance (four eastbound, three westbound). Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := -55.7
 const HIGHWAY_LENGTH := 700.0
