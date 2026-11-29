@@ -212,7 +212,19 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 				previous_cell = current_cell
 				current_cell = next_cell
 				chain.append(current_cell)
-			if chain.size() >= 2:
+			if chain.size() >= 3 and chain[chain.size() - 1] == start_cell:
+				chain.pop_back()
+				var gateway_loop_mid := maxi(1, int(chain.size() / 2))
+				var gateway_loop_first: Array[Vector2i] = []
+				var gateway_loop_second: Array[Vector2i] = [chain[0]]
+				for index in range(gateway_loop_mid + 1):
+					gateway_loop_first.append(chain[index])
+				for index in range(chain.size() - 1, gateway_loop_mid - 1, -1):
+					gateway_loop_second.append(chain[index])
+				if gateway_loop_first.size() >= 2 and gateway_loop_second.size() >= 2:
+					chains.append(gateway_loop_first)
+					chains.append(gateway_loop_second)
+			elif chain.size() >= 2:
 				chains.append(chain)
 
 	# Any remaining unvisited edges belong to closed degree-two loops. Split
