@@ -163,8 +163,20 @@ func remove_path(path_id: String) -> bool:
 	if _stroke_controller != null:
 		return false
 	var candidate := Graph.from_dict(graph.to_dict())
-	if candidate == null or not candidate.remove_path(path_id):
+	if candidate == null:
 		return false
+	# Graph splitting creates child IDs (root#split-..., root#cross-...).
+	# Removing a logical route must remove all of its generated fragments,
+	# otherwise a supposedly demolished Gateway path can remain half alive.
+	var fragments: Array[String] = []
+	for candidate_path_id in candidate.get_path_ids():
+		if candidate_path_id == path_id or candidate_path_id.begins_with(path_id + "#"):
+			fragments.append(candidate_path_id)
+	if fragments.is_empty():
+		return false
+	for fragment_id in fragments:
+		if not candidate.remove_path(fragment_id):
+			return false
 	return _commit_candidate(candidate)
 
 func restore_network(snapshot: Dictionary) -> bool:
