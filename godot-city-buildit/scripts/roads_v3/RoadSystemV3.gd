@@ -10,6 +10,11 @@ const HIGHWAY_WESTBOUND_PATH_ID := "__highway_westbound__"
 const HIGHWAY_CONNECTOR_STUB_PATH_ID := "__highway_connector_stub__"
 const STARTER_ACCESS_PATH_ID := "__starter_city_access__"
 const HIGHWAY_RAMP_PREFIX := "__highway_ramp__"
+const EASTBOUND_ENTRY_RAMP_ID := HIGHWAY_RAMP_PREFIX + "eastbound_entry"
+const EASTBOUND_EXIT_RAMP_ID := HIGHWAY_RAMP_PREFIX + "eastbound_exit"
+const WESTBOUND_ENTRY_RAMP_ID := HIGHWAY_RAMP_PREFIX + "westbound_entry"
+const WESTBOUND_EXIT_RAMP_ID := HIGHWAY_RAMP_PREFIX + "westbound_exit"
+const HIGHWAY_RAMP_WIDTH := 4.4
 const RAMP_START_STUB_PREFIX := "__ramp_stub_start__"
 const RAMP_END_STUB_PREFIX := "__ramp_stub_end__"
 const HIGHWAY_EASTBOUND_X := -49.0
@@ -898,6 +903,41 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 	if not candidate.validate().is_empty():
 		return null
 	return candidate
+
+func _get_directional_ramp_definitions() -> Array[Dictionary]:
+	var y := GATEWAY_SURFACE_Y
+	var highway_y := HIGHWAY_SURFACE_Y
+	return [
+		{
+			"id": EASTBOUND_ENTRY_RAMP_ID,
+			"points": PackedVector3Array([Vector3(-41.0, y, 0.0), Vector3(-42.0, y, -13.0), Vector3(-44.5, y, -38.0), Vector3(-47.5, y, -69.0), Vector3(HIGHWAY_EASTBOUND_X, highway_y, -100.0)]),
+			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+		},
+		{
+			"id": EASTBOUND_EXIT_RAMP_ID,
+			"points": PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, highway_y, 100.0), Vector3(-47.5, y, 69.0), Vector3(-44.5, y, 38.0), Vector3(-39.5, y, 12.0), Vector3(-35.0, y, 0.0)]),
+			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+		},
+		{
+			"id": WESTBOUND_ENTRY_RAMP_ID,
+			"points": PackedVector3Array([Vector3(-28.0, y, 0.0), Vector3(-34.0, 0.65, 16.0), Vector3(-42.0, 2.7, 42.0), Vector3(-50.0, 4.8, 70.0), Vector3(-56.5, 2.8, 91.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 100.0)]),
+			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+		},
+		{
+			"id": WESTBOUND_EXIT_RAMP_ID,
+			"points": PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, highway_y, -100.0), Vector3(-56.5, 2.8, -91.0), Vector3(-50.0, 4.8, -70.0), Vector3(-42.0, 2.7, -42.0), Vector3(-32.0, 0.65, -16.0), Vector3(-22.0, y, 0.0)]),
+			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+		}
+	]
+
+func _append_directional_ramps(candidate: RoadGraphV3) -> bool:
+	if candidate == null:
+		return false
+	for definition in _get_directional_ramp_definitions():
+		if not candidate.add_path(str(definition["id"]), definition["points"], definition["widths"]):
+			push_error("[RoadSystemV3] Failed to stage directional ramp: " + str(definition["id"]))
+			return false
+	return true
 
 func clear_city_paths() -> bool:
 	# Rebuild the protected motorway and single city-gateway topology from
