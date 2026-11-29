@@ -609,11 +609,99 @@ func get_road_placement_error(cell: Vector2i) -> String:
 	var validation := validate_road_path([cell, cell + Vector2i.RIGHT])
 	return "" if bool(validation.get("valid", false)) else str(validation.get("error", "Cannot build road here."))
 
+func _polyline_length(points: PackedVector3Array) -> float:
+	var total := 0.0
+	for index in range(points.size() - 1):
+		total += points[index].distance_to(points[index + 1])
+	return total
+
+func _point_at_polyline_distance(points: PackedVector3Array, widths: PackedFloat32Array, distance: float) -> Dictionary:
+	var remaining := clampf(distance, 0.0, _polyline_length(points))
+	for index in range(points.size() - 1):
+		var segment_length := points[index].distance_to(points[index + 1])
+		if remaining <= segment_length or index == points.size() - 2:
+			var weight := clampf(remaining / maxf(segment_length, 0.0001), 0.0, 1.0)
+			return {
+				"point": points[index].lerp(points[index + 1], weight),
+				"width": lerpf(widths[index], widths[index + 1], weight)
+			}
+		remaining -= segment_length
+	return {"point": points[points.size() - 1], "width": widths[widths.size() - 1]}
+
+func _slice_polyline(points: PackedVector3Array, widths: PackedFloat32Array, start_distance: float, end_distance: float) -> Dictionary:
+	var total := _polyline_length(points)
+	var start := clampf(start_distance, 0.0, total)
+	var finish := clampf(end_distance, start, total)
+	if finish - start < 0.05:
+		return {"points": PackedVector3Array(), "widths": PackedFloat32Array()}
+	var result_points := PackedVector3Array()
+	var result_widths := PackedFloat32Array()
+	var start_sample := _point_at_polyline_distance(points, widths, start)
+	result_points.append(start_sample["point"])
+	result_widths.append(float(start_sample["width"]))
+	var traversed := 0.0
+	for index in range(1, points.size() - 1):
+		traversed += points[index - 1].distance_to(points[index])
+		if traversed > start + 0.001 and traversed < finish - 0.001:
+			result_points.append(points[index])
+			result_widths.append(widths[index])
+	var end_sample := _point_at_polyline_distance(points, widths, finish)
+	if result_points[result_points.size() - 1].distance_to(end_sample["point"]) > 0.001:
+		result_points.append(end_sample["point"])
+		result_widths.append(float(end_sample["width"]))
+	else:
+		result_widths[result_widths.size() - 1] = float(end_sample["width"])
+	return {"points": result_points, "widths": result_widths}
+
+func _apply_road_cut(candidate: RoadGraphV3, path_id: String, world_position: Vector3) -> bool:
+	if candidate == null or _is_protected_path_id(path_id):
+		return false
+	var path := candidate.get_path(path_id)
+	if path.is_empty():
+		return false
+	var points: PackedVector3Array = path["points"]
+	var widths: PackedFloat32Array = path["widths"]
+	var nearest := get_nearest_road_sample(world_position)
+	if nearest.is_empty() or str(nearest["path_id"]) != path_id:
+		return false
+	var segment_index := int(nearest["segment_index"])
+	var segment_weight := float(nearest["segment_weight"])
+	var distance_along := 0.0
+	for index in range(segment_index):
+		distance_along += points[index].distance_to(points[index + 1])
+	distance_along += points[segment_index].distance_to(points[segment_index + 1]) * segment_weight
+	var total := _polyline_length(points)
+	var cut_start := maxf(0.0, distance_along - 1.0)
+	var cut_end := minf(total, distance_along + 1.0)
+	if not candidate.remove_path(path_id):
+		return false
+	var slices := [
+		{"side": "left", "start": 0.0, "end": cut_start},
+		{"side": "right", "start": cut_end, "end": total}
+	]
+	for slice_data in slices:
+		var slice := _slice_polyline(points, widths, float(slice_data["start"]), float(slice_data["end"]))
+		var slice_points: PackedVector3Array = slice["points"]
+		var slice_widths: PackedFloat32Array = slice["widths"]
+		if slice_points.size() < 2:
+			continue
+		var new_id := "%s_cut_%s_%06d" % [path_id, str(slice_data["side"]), _next_city_path_serial]
+		while not candidate.get_path(new_id).is_empty():
+			_next_city_path_serial += 1
+			new_id = "%s_cut_%s_%06d" % [path_id, str(slice_data["side"]), _next_city_path_serial]
+		_next_city_path_serial += 1
+		if not candidate.add_path(new_id, slice_points, slice_widths):
+			return false
+	return candidate.validate().is_empty()
+
 func remove_road(cell: Vector2i) -> bool:
 	var path_id := _path_id_at_cell(cell)
 	if path_id.is_empty() or _is_protected_path_id(path_id):
 		return false
-	if not remove_build_path(path_id):
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if not _apply_road_cut(candidate, path_id, _cell_world_position(cell)):
+		return false
+	if not _commit_candidate(candidate):
 		return false
 	road_removed.emit(cell)
 	return true
@@ -623,22 +711,24 @@ func get_disconnected_road_count_if_removed(cell: Vector2i) -> int:
 	if path_id.is_empty() or _is_protected_path_id(path_id):
 		return 0
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
-	if candidate == null or not candidate.remove_path(path_id):
+	if not _apply_road_cut(candidate, path_id, _cell_world_position(cell)):
 		return 0
-	var disconnected := 0
+	var disconnected_length := 0.0
 	for other_id in candidate.get_path_ids():
-		if other_id.begins_with("__") or other_id.begins_with("__ramp_"):
+		if _is_protected_path_id(other_id):
 			continue
 		if not candidate.are_paths_connected(other_id, GATEWAY_PATH_ID):
-			disconnected += 1
-	return disconnected
+			var disconnected_path := candidate.get_path(other_id)
+			var disconnected_points: PackedVector3Array = disconnected_path.get("points", PackedVector3Array())
+			disconnected_length += _polyline_length(disconnected_points)
+	return roundi(disconnected_length / 2.0)
 
 func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:
 	var path_id := _path_id_at_cell(cell)
 	if path_id.is_empty() or _is_protected_path_id(path_id):
 		return 0
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
-	if candidate == null or not candidate.remove_path(path_id):
+	if not _apply_road_cut(candidate, path_id, _cell_world_position(cell)):
 		return 0
 	var candidate_system := RoadSystemV3.new()
 	candidate_system.set_render_scene_nodes_enabled(false)
