@@ -1046,6 +1046,7 @@ for visual_contract in [
     "func _build_highway_access_markings()",
     "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
+    "func _get_highway_ramp_specs() -> Array[Dictionary]:",
     "ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
     "ramp_material.disable_receive_shadows = true",
     "ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
