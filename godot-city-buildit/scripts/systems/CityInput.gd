@@ -496,6 +496,8 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	_set_status("%s demolished. City cells, population, factory slots and services were updated." % removed_name)
 
 func _road_system():
+	if not is_inside_tree():
+		return null
 	var scene_tree := get_tree()
 	if scene_tree == null:
 		return null
