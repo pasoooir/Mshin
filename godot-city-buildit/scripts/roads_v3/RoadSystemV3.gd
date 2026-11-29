@@ -841,14 +841,85 @@ func remove_build_path(path_id: String) -> bool:
 		return false
 	return remove_path(path_id)
 
+func _build_canonical_protected_graph() -> RoadGraphV3:
+	var candidate := RoadGraphV3.new()
+	if not candidate.add_path(
+		HIGHWAY_EASTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return null
+	if not candidate.add_path(
+		HIGHWAY_WESTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return null
+	if not candidate.add_path(GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
+		return null
+	if not candidate.add_path(
+		HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_START_X, HIGHWAY_SURFACE_Y, 0.0)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
+	):
+		return null
+	if not candidate.add_path(
+		STARTER_ACCESS_PATH_ID,
+		PackedVector3Array([
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 1.0),
+			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+		]),
+		PackedFloat32Array([1.16, 1.16, 1.16])
+	):
+		return null
+	for ramp_spec in _get_builtin_highway_ramp_specs():
+		var suffix := str(ramp_spec["name"])
+		var points: PackedVector3Array = ramp_spec["points"]
+		var widths: PackedFloat32Array = ramp_spec["widths"]
+		var start_stub := PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, points[0].y, points[0].z),
+			points[0]
+		])
+		var end_stub := PackedVector3Array([
+			points[points.size() - 1],
+			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
+		])
+		if not candidate.add_path(
+			RAMP_START_STUB_PREFIX + suffix,
+			start_stub,
+			PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, widths[0]])
+		):
+			return null
+		if not candidate.add_path(HIGHWAY_RAMP_PREFIX + suffix, points, widths):
+			return null
+		if not candidate.add_path(
+			RAMP_END_STUB_PREFIX + suffix,
+			end_stub,
+			PackedFloat32Array([widths[widths.size() - 1], 8.0])
+		):
+			return null
+		if not candidate.are_paths_connected(HIGHWAY_RAMP_PREFIX + suffix, GATEWAY_PATH_ID):
+			return null
+	if not candidate.validate().is_empty():
+		return null
+	return candidate
+
 func clear_city_paths() -> bool:
-	var candidate := RoadGraphV3.from_dict(graph.to_dict())
-	if candidate == null or candidate.get_path(GATEWAY_PATH_ID).is_empty():
-		return false
-	for path_id in candidate.get_path_ids():
-		if not _is_protected_path_id(path_id) and not candidate.remove_path(path_id):
-			return false
-	return _commit_candidate(candidate)
+	# Rebuild the protected motorway/gateway/ramp topology from canonical source
+	# geometry. Merely deleting city paths leaves stale #cross/#split fragments
+	# behind when a city road had intersected a permanent ramp stub.
+	var candidate := _build_canonical_protected_graph()
+	return _commit_candidate(candidate) if candidate != null else false
 
 func _is_protected_path_id(path_id: String) -> bool:
 	return (
