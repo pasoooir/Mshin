@@ -1830,13 +1830,17 @@ for contract in [
 for contract in [
     "func _build_highway_traffic() -> void:",
     "HighwayTrafficVisualScript",
-    "func get_path_edge_marking_sides(path_id: String) -> Array:",
-    "return [-1.0]",
-    "return [1.0]",
     "Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0)",
 ]:
     if contract not in world_source:
         errors.append(f"World highway traffic integration is missing: {contract}")
+for contract in [
+    "func get_path_edge_marking_sides(path_id: String) -> Array:",
+    "return [-1.0]",
+    "return [1.0]",
+]:
+    if contract not in road_v3_visual_sources:
+        errors.append(f"Divided-highway edge-marking contract is missing: {contract}")
 if "func _test_highway_traffic_visual() -> void:" not in gameplay_smoke_source or "Motorway vehicles must move along their assigned lanes." not in gameplay_smoke_source:
     errors.append("Gameplay smoke must verify moving vehicles on the six-lane motorway.")
 
