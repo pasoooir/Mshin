@@ -531,7 +531,7 @@ func is_road_connected_to_gateway(cell: Vector2i) -> bool:
 	var sample := get_nearest_road_sample(_cell_world_position(cell), GATEWAY_PATH_ID)
 	return not sample.is_empty() and float(sample["distance"]) <= maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE) and is_path_gateway_connected(str(sample["path_id"]))
 
-func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:
+func validate_road_path(path_cells: Array) -> Dictionary:
 	if path_cells.size() < 2:
 		return {"valid": false, "error": "A road route needs at least two connected points.", "cells": [], "cost": 0}
 	var build_manager := _get_autoload_node("BuildManager")
