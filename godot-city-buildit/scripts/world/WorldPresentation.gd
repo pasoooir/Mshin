@@ -20,7 +20,7 @@ const CITY_HALF_EXTENT := 40
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := -55.0
-const HIGHWAY_LENGTH := 900.0
+const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
 const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
@@ -738,29 +738,30 @@ func _build_coastal_highway() -> void:
 
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
-	# Only the two at-grade eastbound ramps pass through the city-facing rail.
-	# Westbound ramps are grade-separated and must leave the rail uninterrupted.
-	if side < 0.0:
-		return gaps
 	var road_system := _road_system_cache
 	if not is_instance_valid(road_system) and get_parent():
 		road_system = get_parent().get_node_or_null("RoadSystem")
 	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
 		return gaps
-	var rail_x := HIGHWAY_CENTER_X + 13.35
-	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
+	var rail_x := HIGHWAY_CENTER_X + 13.35 if side > 0.0 else HIGHWAY_CENTER_X - 13.35
+	var ramp_ids: Array[String] = []
+	if side > 0.0:
+		# The two at-grade eastbound slip ramps cross the city-facing rail.
+		ramp_ids = [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]
+	else:
+		# The westbound exit leaves the outer shoulder through one dedicated
+		# opening; the westbound entry passes above the rail on its flyover.
+		ramp_ids = [RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]
+	for ramp_id in ramp_ids:
 		var crossing_z := _get_ramp_guardrail_crossing_z(road_system, ramp_id, rail_x)
 		if not is_finite(crossing_z):
-			push_error("[WorldPresentation] Eastbound ramp does not intersect the city-facing guardrail: " + ramp_id)
+			push_error("[WorldPresentation] Directional ramp does not intersect its intended guardrail: " + ramp_id)
 			continue
-		# Leave enough longitudinal clearance for the full 4.4 m ramp and
-		# shoulders where the slip road passes through the barrier.
 		gaps.append(Vector2(crossing_z - 10.0, crossing_z + 10.0))
 	gaps.sort_custom(func(first: Vector2, second: Vector2) -> bool:
 		return first.x < second.x
 	)
 	return gaps
-
 
 func _get_ramp_guardrail_crossing_z(road_system: Node, ramp_id: String, rail_x: float) -> float:
 	var ramp: Dictionary = road_system.graph.get_path(ramp_id)
@@ -831,49 +832,56 @@ func _build_highway_ramp_supports() -> void:
 	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
 	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
 		return
-	var support_material := StandardMaterial3D.new()
-	support_material.albedo_color = Color("#AEB4B1")
-	support_material.roughness = 0.88
 	for ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
 		var ramp: Dictionary = road_system.graph.get_path(ramp_id)
 		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
 		if points.size() < 3:
 			continue
-		var deck_point := Vector3.ZERO
-		var deck_height := -INF
+		var outer_support_point := points[0]
+		var city_support_point := Vector3.ZERO
+		var city_support_height := -INF
 		for point in points:
-			# Support the flyover from the city-facing outside shoulder;
-			# never place a column inside either live carriageway or median.
-			if point.x <= HIGHWAY_CENTER_X + 12.0:
-				continue
-			if point.y > deck_height:
-				deck_point = point
-				deck_height = point.y
-		if deck_height < 5.0:
-			continue
-		# Keep the pier outside the eastbound carriageway. A short concrete
-		# cap beam reaches the deck; no column is placed in a live traffic lane
-		# or the narrow motorway median.
-		var pier_x := deck_point.x + 3.0
-		var pier_height := maxf(1.0, deck_point.y - 0.75)
-		var pier := MeshInstance3D.new()
-		pier.name = "HighwayRampPier_%s" % ramp_id
-		var pier_mesh := BoxMesh.new()
-		pier_mesh.size = Vector3(0.9, pier_height, 0.9)
-		pier.mesh = pier_mesh
-		pier.position = Vector3(pier_x, 0.2 + pier_height * 0.5, deck_point.z)
-		pier.material_override = support_material
-		pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(pier)
-		var cap_beam := MeshInstance3D.new()
-		cap_beam.name = "HighwayRampCapBeam_%s" % ramp_id
-		var cap_mesh := BoxMesh.new()
-		cap_mesh.size = Vector3(absf(pier_x - deck_point.x) + 0.9, 0.55, 0.85)
-		cap_beam.mesh = cap_mesh
-		cap_beam.position = Vector3((pier_x + deck_point.x) * 0.5, deck_point.y - 0.48, deck_point.z)
-		cap_beam.material_override = support_material
-		cap_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(cap_beam)
+			if point.x < outer_support_point.x:
+				outer_support_point = point
+			if point.x > HIGHWAY_CENTER_X + 12.0 and point.y > city_support_height:
+				city_support_point = point
+				city_support_height = point.y
+		# The broad outer loop is supported outside the motorway footprint.
+		if outer_support_point.y >= 3.5:
+			_add_highway_ramp_pier(ramp_id + "_outer", outer_support_point, outer_support_point.x)
+		# Support the crossing from the city-facing shoulder, never in traffic.
+		if city_support_height >= 5.0:
+			var pier_x := city_support_point.x + 3.0
+			_add_highway_ramp_pier(ramp_id + "_city", city_support_point, pier_x)
+			var cap_beam := MeshInstance3D.new()
+			cap_beam.name = "HighwayRampCapBeam_%s" % ramp_id
+			var cap_mesh := BoxMesh.new()
+			cap_mesh.size = Vector3(absf(pier_x - city_support_point.x) + 0.9, 0.55, 0.85)
+			cap_beam.mesh = cap_mesh
+			cap_beam.position = Vector3((pier_x + city_support_point.x) * 0.5, city_support_point.y - 0.48, city_support_point.z)
+			cap_beam.material_override = _get_highway_ramp_support_material()
+			cap_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(cap_beam)
+
+
+func _add_highway_ramp_pier(ramp_id: String, deck_point: Vector3, pier_x: float) -> void:
+	var pier_height := maxf(1.0, deck_point.y - 0.75)
+	var pier := MeshInstance3D.new()
+	pier.name = "HighwayRampPier_%s" % ramp_id
+	var pier_mesh := BoxMesh.new()
+	pier_mesh.size = Vector3(0.9, pier_height, 0.9)
+	pier.mesh = pier_mesh
+	pier.position = Vector3(pier_x, 0.2 + pier_height * 0.5, deck_point.z)
+	pier.material_override = _get_highway_ramp_support_material()
+	pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(pier)
+
+
+func _get_highway_ramp_support_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#AEB4B1")
+	material.roughness = 0.88
+	return material
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
