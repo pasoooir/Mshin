@@ -8,6 +8,7 @@ const ENDPOINT_SNAP_DISTANCE := 0.02
 const MIN_PATH_LENGTH := 0.05
 const MIN_ROAD_WIDTH := 1.0
 const MAX_ROAD_WIDTH := 64.0
+const NetworkData = preload("res://scripts/roads_v3/data/RoadNetworkDataV3.gd")
 
 var _nodes: Dictionary = {}
 var _paths: Dictionary = {}
@@ -185,25 +186,39 @@ func get_junction_count() -> int:
 	return count
 
 func to_dict() -> Dictionary:
-	var path_ids := _paths.keys()
-	path_ids.sort()
-	var serialized_paths: Array[Dictionary] = []
-	for path_id in path_ids:
-		var path: Dictionary = _paths[path_id]
-		var point_data: Array[Dictionary] = []
-		for index in range(path["points"].size()):
-			var point: Vector3 = path["points"][index]
-			point_data.append({
-				"x": point.x, "y": point.y, "z": point.z,
-				"width": float(path["widths"][index])
-			})
-		serialized_paths.append({
-			"id": str(path_id),
-			"start_node": int(path["start_node"]),
-			"end_node": int(path["end_node"]),
-			"points": point_data
-		})
-	return {"schema": 3, "paths": serialized_paths}
+	var snapshot := NetworkData.from_graph(self)
+	return snapshot.to_dict() if snapshot != null else {}
+
+static func from_dict(data: Dictionary) -> RoadGraphV3:
+	var snapshot := NetworkData.from_dict(data)
+	if snapshot == null:
+		return null
+	var graph := RoadGraphV3.new()
+	var maximum_node_id := 0
+	for junction in snapshot.junctions:
+		var attached: Array[String] = []
+		for path_id in junction.connected_path_ids:
+			attached.append(path_id)
+		graph._nodes[junction.id] = {
+			"position": junction.position,
+			"paths": attached
+		}
+		maximum_node_id = maxi(maximum_node_id, junction.id)
+	for path in snapshot.paths:
+		var total_length := 0.0
+		for index in range(1, path.points.size()):
+			total_length += path.points[index - 1].distance_to(path.points[index])
+		graph._paths[path.id] = {
+			"start_node": path.start_node,
+			"end_node": path.end_node,
+			"points": path.points.duplicate(),
+			"widths": path.widths.duplicate(),
+			"length": total_length
+		}
+	graph._next_node_id = maximum_node_id + 1
+	if not graph.validate().is_empty():
+		return null
+	return graph
 
 func _find_or_create_endpoint(position: Vector3) -> int:
 	for node_id in _nodes.keys():
