@@ -24,9 +24,12 @@ func _run() -> void:
 	assert(bool(migration.get("valid", false)))
 	assert(int(migration.get("paths_created", 0)) == 3)
 	assert(int(migration.get("cells_migrated", 0)) == 5)
+	var migration_root_ids := PackedStringArray()
+	for index in range(int(migration.get("paths_created", 0))):
+		migration_root_ids.append("legacy_road_%04d" % index)
 	var migration_split_segments := 0
 	for path_id in roads.graph.get_path_ids():
-		if not protected_path_ids.has(path_id) and not path_id.begins_with("legacy_road_"):
+		if not protected_path_ids.has(path_id) and not migration_root_ids.has(path_id):
 			migration_split_segments += 1
 	assert(roads.get_path_count() == protected_path_count + int(migration.get("paths_created", 0)) + migration_split_segments)
 	assert(roads.get_junction_count() >= protected_junction_count + 1)
@@ -60,9 +63,12 @@ func _run() -> void:
 	assert(bool(loop_result.get("valid", false)))
 	assert(int(loop_result.get("paths_created", 0)) == 2)
 	print("[RoadSystemV3MigrationSmoke] loop_result=", loop_result, " protected_paths=", loop_protected_path_count, " actual_paths=", loop_system.get_path_count(), " protected_nodes=", loop_protected_junction_count, " actual_nodes=", loop_system.get_junction_count(), " ids=", loop_system.graph.get_path_ids())
+	var loop_root_ids := PackedStringArray()
+	for index in range(int(loop_result.get("paths_created", 0))):
+		loop_root_ids.append("legacy_road_%04d" % index)
 	var loop_split_segments := 0
 	for path_id in loop_system.graph.get_path_ids():
-		if not loop_protected_path_ids.has(path_id) and not path_id.begins_with("legacy_road_"):
+		if not loop_protected_path_ids.has(path_id) and not loop_root_ids.has(path_id):
 			loop_split_segments += 1
 	assert(loop_system.get_path_count() == loop_protected_path_count + int(loop_result.get("paths_created", 0)) + loop_split_segments)
 	assert(loop_system.get_junction_count() == loop_protected_junction_count)
