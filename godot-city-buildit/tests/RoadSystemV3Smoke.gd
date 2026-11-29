@@ -14,6 +14,7 @@ func _run() -> void:
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
+	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 1.0)))
 	assert(roads.get_junction_count() == 2)
 
 	var ramp_points := PackedVector3Array([
