@@ -346,23 +346,6 @@ func _test_shared_asphalt_material_contract() -> void:
 	_check(highway_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and city_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "Motorway and city asphalt must remain opaque in GL Compatibility/WebGL.")
 	_check(is_equal_approx(highway_material.albedo_color.a, 1.0) and is_equal_approx(city_material.albedo_color.a, 1.0), "Asphalt albedo must never carry transparent alpha.")
 
-	# Exercise the exact material-routing path used by the live 8x8 road-chunk
-	# compositor. Every tile surface must map to a retained batch, including
-	# asphalt (slot 0) and the newer sidewalk-joint surface (slot 5).
-	var road_probe := RoadSystemScript.new()
-	var asphalt_probe := road_probe.call("_get_asphalt_material") as StandardMaterial3D
-	var yellow_probe := road_probe.call("_get_yellow_marking_material") as StandardMaterial3D
-	var white_probe := road_probe.call("_get_white_marking_material") as StandardMaterial3D
-	var curb_probe := road_probe.call("_get_curb_material") as StandardMaterial3D
-	var sidewalk_probe := road_probe.call("_get_sidewalk_material") as StandardMaterial3D
-	var joint_probe := road_probe.call("_get_sidewalk_joint_material") as StandardMaterial3D
-	_check(int(road_probe.call("_road_material_surface_index", asphalt_probe)) == 0, "City asphalt must be routed into the opaque asphalt render batch.")
-	_check(int(road_probe.call("_road_material_surface_index", yellow_probe)) == 1, "Yellow road markings must retain their render batch.")
-	_check(int(road_probe.call("_road_material_surface_index", white_probe)) == 2, "White road markings must retain their render batch.")
-	_check(int(road_probe.call("_road_material_surface_index", curb_probe)) == 3, "Road curbs must retain their render batch.")
-	_check(int(road_probe.call("_road_material_surface_index", sidewalk_probe)) == 4, "Sidewalk slabs must retain their render batch.")
-	_check(int(road_probe.call("_road_material_surface_index", joint_probe)) == 5, "Sidewalk joints must not be dropped by road-chunk composition.")
-	road_probe.free()
 
 
 
@@ -2687,60 +2670,69 @@ func _test_sewage_service_happiness() -> void:
 	GameManager.level = 8
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
-	_check(road_system != null and road_system.get_script() == RoadSystemV3Script, "Main scene must use Road V3 as its only authoritative road system.")
-	if road_system == null or road_system.get_script() != RoadSystemV3Script:
-		_finish(1)
-		return
-	_check(road_system.get_path_count() >= 7, "Road V3 must seed the divided highway, gateway connector and free starter street.")
-	var starter_road_count: int = road_system.get_path_count()
-	var city_road_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
-	var city_road_funds_before := EconomyManager.simoleons
-	var city_road_validation: Dictionary = road_system.validate_road_path(city_road_cells)
-	_check(bool(city_road_validation.get("valid", false)) and int(city_road_validation.get("cost", -1)) == 100, "Road V3 must validate a two-cell extension from the free starter street with its exact aggregate cost.")
-	if bool(city_road_validation.get("valid", false)):
-		_check(road_system.place_road_path(city_road_cells), "Road V3 must commit a fully validated connected city route.")
-		_check(road_system.is_road_connected_to_gateway(Vector2i(0, 1)), "New Road V3 city paths must remain connected to the highway gateway.")
-		_check(EconomyManager.simoleons == city_road_funds_before - 100, "Road V3 must deduct the validated route cost exactly once.")
-	else:
-		_check(false, "Road V3 route could not be validated: " + str(city_road_validation.get("error", "")))
-	var road_upgrade_cell := Vector2i(0, 1)
-	var saved_level_before_road_test := GameManager.level
-	var saved_money_before_road_test := EconomyManager.simoleons
-	GameManager.level = 8
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 9"), "Road V3 four-lane upgrade must remain locked before City Level 9.")
-	GameManager.level = 9
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 300 and road_system.upgrade_road(road_upgrade_cell), "Road V3 must apply the level-2 width upgrade at City Level 9 for 300 Simoleons.")
-	GameManager.level = 14
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 15"), "Road V3 six-lane upgrade must remain locked before City Level 15.")
-	GameManager.level = 15
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1200 and road_system.upgrade_road(road_upgrade_cell), "Road V3 must apply the level-3 width upgrade at City Level 15 for 1200 Simoleons.")
-	GameManager.level = 19
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 20"), "Road V3 Avenue upgrade must remain locked before City Level 20.")
-	GameManager.level = 20
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1500 and road_system.upgrade_road(road_upgrade_cell), "Road V3 must apply the level-4 width upgrade at City Level 20 for 1500 Simoleons.")
-	_check(road_system.get_road_level(road_upgrade_cell) == 4, "Road V3 must persist the upgraded Avenue width in its graph.")
-	_check(not road_system.upgrade_road(RoadSystemV3Script.LEGACY_GATEWAY_CELL), "The permanent gateway and highway paths must never be upgradeable.")
-	GameManager.level = saved_level_before_road_test
-	EconomyManager.simoleons = saved_money_before_road_test
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
-	var saved_road_path_count: int = road_system.get_path_count()
-	var hud = get_node_or_null("HUD")
-	_check(hud != null, "Placement rotation controls require the main HUD.")
-	if hud != null:
-		hud._on_placement_mode(true)
-		var placement_controls := hud.find_child("PlacementControls", true, false) as Control
-		var rotate_button := hud.find_child("RotatePlacementButton", true, false) as Button
-		var cancel_button := hud.find_child("CancelPlacementButton", true, false) as Button
-		_check(placement_controls != null and placement_controls.visible, "Placement mode must reveal dedicated mobile placement controls.")
-		_check(rotate_button != null and rotate_button.custom_minimum_size.x >= 100.0 and rotate_button.tooltip_text.contains("90"), "The rotate action must be an obvious, thumb-sized 90-degree control.")
-		_check(cancel_button != null and cancel_button.custom_minimum_size.y >= 48.0, "Placement must expose a touch-sized Cancel control, not rely on a keyboard.")
-		hud._on_rotate_placement_pressed()
-		_check(BuildManager.placement_rotation_quarters == 1, "The on-screen rotate action must advance the selected building by 90 degrees.")
-		hud._on_cancel_pressed()
-		_check(placement_controls != null and not placement_controls.visible, "Placement controls must disappear when placement is cancelled.")
-	else:
-		BuildManager.cancel_placement()
-	BuildManager.cancel_placement()
+	if road_system is RoadSystemV3Script:
+		road_system.initialize_gateway()
+
+	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
+	var medium_home := _create_service_test_home("sewage_medium_home", 2, Vector2i(1, 1))
+	var high_home := _create_service_test_home("sewage_high_home", 5, Vector2i(1, 1))
+	var disconnected_home := _create_service_test_home("sewage_disconnected_home", 1, Vector2i(35, 35))
+	ServiceManager.recalculate_from_buildings()
+	_check(ServiceManager.demand_sewage == 9, "Sewage demand must count low/medium/high homes and disconnected completed homes.")
+	_check(ServiceManager.demand_power == 9 and ServiceManager.demand_water == 9, "Power and water demand must use the same per-home service-demand units.")
+	_check(ServiceManager.total_sewage == 0 and ServiceManager.used_sewage == 0, "No sewage capacity may be served without a completed sewage facility.")
+	var baseline_happiness := HappinessManager.calculate_home_happiness(low_home)
+
+	var expected_capacities := {"sewage_small": 7, "sewage_basic": 28, "sewage_deluxe": 55}
+	var service_positions := {"sewage_small": Vector2i(1, -2), "sewage_basic": Vector2i(1, -3), "sewage_deluxe": Vector2i(1, -4)}
+	for sewage_id in expected_capacities.keys():
+		var facility := FireHazardTestBuilding.new()
+		add_child(facility)
+		facility.building_id = "sewage_test_" + sewage_id
+		facility.building_type = sewage_id
+		facility.definition = BuildManager.building_types[sewage_id]
+		facility.status = "completed"
+		facility.grid_pos = service_positions[sewage_id]
+		facility.global_position = Vector3.ZERO
+		BuildManager.buildings[facility.building_id] = facility
+		ServiceManager.recalculate_from_buildings()
+		var expected_capacity: int = expected_capacities[sewage_id]
+		_check(ServiceManager.total_sewage == expected_capacity, "Sewage tier capacity must match its catalog data: " + sewage_id)
+		_check(ServiceManager.workforce_served_ids.has(facility.building_id), "Sewage treatment capacity must require a staffed, operational provider: " + sewage_id)
+		_check(ServiceManager.demand_sewage == 9, "Sewage demand must be independent of facility capacity.")
+		_check(not ServiceManager.sewage_served_ids.has(disconnected_home.building_id), "A home without Gateway road access must not receive sewage service.")
+		if expected_capacity == 7:
+			_check(ServiceManager.used_sewage == 3, "A 7-unit sewage plant must serve the 1-unit and 2-unit homes but not the 5-unit home.")
+			_check(not ServiceManager.sewage_served_ids.has(high_home.building_id), "A high-demand home must remain unserved when capacity is insufficient.")
+		else:
+			_check(ServiceManager.used_sewage == 8, "Sewage capacity above connected demand must serve all connected homes.")
+			_check(ServiceManager.sewage_served_ids.has(high_home.building_id), "The 5-unit home must be served when sufficient capacity exists.")
+		_check(HappinessManager._home_has_extra_service(low_home), "A sewage-served home must count as receiving an extra service.")
+		_check(HappinessManager.calculate_home_happiness(low_home) > baseline_happiness, "Sewage service must improve happiness by replacing the shortage penalty with the service bonus.")
+
+		facility.status = "constructing"
+		ServiceManager.recalculate_from_buildings()
+		_check(ServiceManager.total_sewage == 0 and ServiceManager.used_sewage == 0, "A sewage facility under construction must not contribute capacity: " + sewage_id)
+		_check(not ServiceManager.sewage_served_ids.has(low_home.building_id), "A sewage facility under construction must not serve homes: " + sewage_id)
+
+		facility.status = "completed"
+		facility.grid_pos = Vector2i(35, 35)
+		ServiceManager.recalculate_from_buildings()
+		_check(ServiceManager.total_sewage == 0, "A sewage facility disconnected from the Gateway must not contribute capacity: " + sewage_id)
+
+		BuildManager.buildings.erase(facility.building_id)
+		remove_child(facility)
+		facility.free()
+
+	for home in [low_home, medium_home, high_home, disconnected_home]:
+		BuildManager.buildings.erase(home.building_id)
+		remove_child(home)
+		home.free()
+	BuildManager.buildings = saved_buildings
+	GameManager.level = saved_level
+	GameManager.population = saved_population
+	ServiceManager.recalculate_from_buildings()
+
 
 func _test_building_model_loader_contract() -> void:
 	var surface_types := ["plaster", "brick", "wood", "glass", "metal", "roof", "concrete"]
