@@ -89,7 +89,11 @@ static func build_junction_crosswalks(graph: RoadGraphV3, node_id: int, material
 		var endpoint_index := 0 if at_start else points.size() - 1
 		var adjacent_index := 1 if at_start else points.size() - 2
 		var junction_position: Vector3 = points[endpoint_index]
-		var tangent := (points[adjacent_index] - junction_position).normalized()
+		var approach_segment := points[adjacent_index] - junction_position
+		var approach_length := approach_segment.length()
+		if approach_length < 3.2:
+			continue
+		var tangent := approach_segment.normalized()
 		var road_width := widths[endpoint_index]
 		if tangent.length_squared() < 0.9 or road_width < 1.0:
 			continue
