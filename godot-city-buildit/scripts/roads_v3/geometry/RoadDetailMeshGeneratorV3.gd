@@ -74,7 +74,6 @@ static func _build_shoulder_side(points: PackedVector3Array, widths: PackedFloat
 		_add_triangle(surface, inner_in, outer_in, outer_out, Vector2(0.0, uv_v), Vector2(1.0, uv_v), Vector2(1.0, uv_v))
 		_add_triangle(surface, inner_in, outer_out, inner_out, Vector2(0.0, uv_v), Vector2(1.0, uv_v), Vector2(0.0, uv_v))
 	var mesh := ArrayMesh.new()
-	surface.generate_normals()
 	surface.commit(mesh)
 	if mesh.get_surface_count() == 0:
 		return null
@@ -100,9 +99,12 @@ static func _add_triangle(surface: SurfaceTool, input_a: Vector3, input_b: Vecto
 		var swap_uv := second_uv
 		second_uv = third_uv
 		third_uv = swap_uv
+	surface.set_normal(Vector3.UP)
 	surface.set_uv(uv_a)
 	surface.add_vertex(input_a)
+	surface.set_normal(Vector3.UP)
 	surface.set_uv(second_uv)
 	surface.add_vertex(b)
+	surface.set_normal(Vector3.UP)
 	surface.set_uv(third_uv)
 	surface.add_vertex(c)
