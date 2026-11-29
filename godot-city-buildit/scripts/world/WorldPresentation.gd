@@ -458,111 +458,37 @@ func _build_meadow_biome_overlays() -> void:
 
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
-	# Stable world-space texture scale plus restrained relief outside the build grid.
-	surface.set_uv(Vector2(point.x * 0.16, point.z * 0.16))
+	# Golf-course-style continuous turf: broad, smooth colour drift only.
+	# No exposed-soil masks, dry patches, rock fields or mottled biome islands.
+	surface.set_uv(Vector2(point.x * 0.11, point.z * 0.11))
 	var coast := _coastline(point.z)
-	var broad_noise := sin(point.x * 0.071 + point.z * 0.047) * cos(point.z * 0.083 - point.x * 0.052)
-	var fine_noise := sin(point.x * 0.73 + point.z * 0.91) * cos(point.z * 0.67 - point.x * 0.58)
-	var blend := clampf((broad_noise * 0.78 + fine_noise * 0.22 + 1.0) * 0.5, 0.0, 1.0)
-	var color: Color
+	var broad := sin(point.x * 0.012 + point.z * 0.009) * 0.5 + cos(point.z * 0.014 - point.x * 0.011) * 0.5
+	var fine := sin(point.x * 0.19 + point.z * 0.17) * cos(point.z * 0.16 - point.x * 0.13)
+	var turf := Color("#54864A").lerp(Color("#6F9D58"), clampf(0.50 + broad * 0.20 + fine * 0.025, 0.0, 1.0))
+	var color := turf
 	if point.x > coast - 3.0:
-		color = Color("#B79A68").lerp(Color("#E7D2A2"), blend)
+		var shore_mix := clampf((broad + 1.0) * 0.5, 0.0, 1.0)
+		color = Color("#B79A68").lerp(Color("#E7D2A2"), shore_mix)
 	elif point.x > coast - BEACH_WIDTH:
-		color = Color("#C2AA78").lerp(Color("#E2CB98"), blend * 0.62)
-	elif point.x > coast - 26.0:
-		# The inner brown coastal field is playable city land, not beach.
-		# Only the final 8 m dry-sand ribbon remains reserved for the shore.
-		color = Color("#A18A61").lerp(Color("#B0A174"), blend * 0.38)
-	else:
-		# Bake large, continuous biome fields into vertex colors so the authored
-		# palette survives Godot Compatibility and WebGL lighting unchanged.
-		# The macro field controls 150-250 m landscape regions; a restrained
-		# secondary field softens boundaries without producing camouflage specks.
-		var macro_field := sin(point.x * 0.019 + point.z * 0.015) * cos(point.z * 0.022 - point.x * 0.017)
-		var secondary_field := sin(point.x * 0.043 - point.z * 0.037) * cos(point.z * 0.051 + point.x * 0.029)
-		var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)
-		var shaded_sage := Color("#829067")
-		var meadow_sage := Color("#89966D")
-		var dry_olive := Color("#A9956B")
-		var sunlit_straw := Color("#B5A071")
-		var meadow_color := shaded_sage.lerp(meadow_sage, smoothstep(0.12, 0.40, field_mix))
-		meadow_color = meadow_color.lerp(dry_olive, smoothstep(0.40, 0.70, field_mix))
-		meadow_color = meadow_color.lerp(sunlit_straw, smoothstep(0.68, 0.94, field_mix))
-		color = meadow_color
-		# Exposed soil is a secondary material, never a broad dark-green substitute.
-		var soil_field := sin(point.x * 0.057 + point.z * 0.041) * cos(point.z * 0.073 - point.x * 0.049)
-		var biome_soil_mask := smoothstep(0.58, 0.88, soil_field) * (0.68 + smoothstep(-0.1, 0.85, macro_field) * 0.32)
-		color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.18)
-	# Warm dry-grass accents stay subordinate to the broad sage/olive/straw fields.
-	var rock_field := sin(point.x * 0.067 + point.z * 0.051) * cos(point.z * 0.083 - point.x * 0.063)
-	var dry_patch_mask := smoothstep(0.50, 0.84, rock_field) * smoothstep(24.0, 66.0, absf(point.z))
-	color = color.lerp(Color("#B5A071"), dry_patch_mask * 0.16)
-	var climate := str(RegionManager.get_active_region().get("climate", "temperate"))
-	match climate:
-		"arctic":
-			color = color.lerp(Color("#DCE7EC"), 0.72)
-		"desert":
-			color = color.lerp(Color("#B58B55"), 0.68)
-		"tropical":
-			color = color.lerp(Color("#A5AD7B"), 0.16)
-		"lush":
-			color = color.lerp(Color("#A0AD78"), 0.18)
-		"mediterranean":
-			color = color.lerp(Color("#8C875B"), 0.38)
-	var park_edge := smoothstep(48.0, 82.0, absf(point.z))
-	if point.x < 58.0 and point.x > -112.0:
-		color = color.lerp(Color("#587244"), 0.12 + park_edge * 0.08)
-	if not LandExpansionManager.is_world_position_unlocked(point):
-		color = color.lerp(Color("#78835E"), 0.05)
-	var terrain_point := point
-	terrain_point.y = _terrain_height(point.x, point.z)
-	# Compatibility-safe baked-style cavity shading: preserve a perfectly level build zone.
-	color *= _terrain_vertex_ao(point.x, point.z)
+		color = Color("#C2AA78").lerp(Color("#E2CB98"), clampf((broad + 1.0) * 0.31, 0.0, 1.0))
+	# Keep the playable land a single continuous turf surface on every region.
+	var terrain_point := Vector3(point.x, 0.0, point.z)
 	surface.set_color(color)
+	surface.set_normal(Vector3.UP)
 	surface.add_vertex(terrain_point)
 
 
-func _terrain_vertex_ao(x: float, z: float) -> float:
-	# Four height samples approximate local cavity darkening without SSAO/SSIL.
-	# This is evaluated once while building the terrain mesh, not per frame.
-	const SAMPLE_DISTANCE := 1.5
-	var center := _terrain_height(x, z)
-	var north := _terrain_height(x, z - SAMPLE_DISTANCE)
-	var south := _terrain_height(x, z + SAMPLE_DISTANCE)
-	var west := _terrain_height(x - SAMPLE_DISTANCE, z)
-	var east := _terrain_height(x + SAMPLE_DISTANCE, z)
-	var average_neighbour_height := (north + south + west + east) * 0.25
-	var cavity := maxf(0.0, average_neighbour_height - center)
-	var slope_x := (east - west) / (SAMPLE_DISTANCE * 2.0)
-	var slope_z := (south - north) / (SAMPLE_DISTANCE * 2.0)
-	var slope := Vector2(slope_x, slope_z).length()
-	return clampf(1.0 - cavity * 0.10 - slope * 0.012, 0.86, 1.0)
+func _terrain_vertex_ao(_x: float, _z: float) -> float:
+	# A level golf-course ground has no cavity or slope darkening.
+	return 1.0
 
 
-func _terrain_height(x: float, z: float) -> float:
-	# Every purchased plot becomes a level construction surface. This keeps
-	# roads and buildings stable as the city expands toward the coastal fields.
-	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
-		return 0.0
-	# The starter city is 48 x 48 m. Keep it level, then blend into rolling land.
-	if absf(x - HIGHWAY_CENTER_X) < 14.0:
-		return 0.0
-	var distance_from_city := maxf(absf(x) - 24.0, absf(z) - 24.0)
-	var relief_mask := smoothstep(-1.0, 9.0, distance_from_city)
-	# Stronger, still gentle relief makes the surrounding meadow read as land,
-	# while the owned starter plots, highway corridor and beach remain level.
-	var broad := sin(x * 0.071 + z * 0.049) * 1.62
-	var cross := cos(z * 0.113 - x * 0.087) * 0.82
-	var rolling := sin(x * 0.19 - z * 0.16) * cos(z * 0.21 + x * 0.13) * 0.34
-	var fine := sin(x * 0.61 + z * 0.47) * 0.13
-	var natural_relief := (broad + cross + rolling + fine) * relief_mask
-	# The last 14 m of beach gently settle to the sea datum. The water mesh
-	# begins just offshore, so neither land nor ocean floats above the other.
-	var beach_fade := smoothstep(0.0, 30.0, _coastline(z) - x)
-	return natural_relief * beach_fade
+func _terrain_height(_x: float, _z: float) -> float:
+	# Keep all terrestrial ground on one datum. The coastline and beach are
+	# separate visual bands; terrain relief must never create pits or bumps.
+	return 0.0
 
-func _coastline(z: float) -> float:
-	return COASTLINE_BASE_X + sin(z * 0.032) * 7.0 + sin(z * 0.071) * 3.2 + sin(z * 0.013) * 4.0
+
 
 
 func _build_land_expansion_markers() -> void:
