@@ -1830,6 +1830,10 @@ for contract in [
 for contract in [
     "func _build_highway_traffic() -> void:",
     "HighwayTrafficVisualScript",
+    "func get_path_edge_marking_sides(path_id: String) -> Array:",
+    "return [-1.0]",
+    "return [1.0]",
+    "Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0)",
 ]:
     if contract not in world_source:
         errors.append(f"World highway traffic integration is missing: {contract}")
