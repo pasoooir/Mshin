@@ -41,6 +41,30 @@ func _initialize() -> void:
 	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
 	if not _require(gateway_points.size() >= 2 and is_equal_approx(gateway_points[0].x, -41.48), "single city connector must meet the expanded eastbound road edge"):
 		return
+	var required_ramp_ids := [
+		RoadSystem.EASTBOUND_ENTRY_RAMP_ID,
+		RoadSystem.EASTBOUND_EXIT_RAMP_ID,
+		RoadSystem.WESTBOUND_ENTRY_RAMP_ID,
+		RoadSystem.WESTBOUND_EXIT_RAMP_ID
+	]
+	for ramp_id in required_ramp_ids:
+		if not _require(not roads.graph.get_path(ramp_id).is_empty(), "a directional ramp is missing: " + ramp_id):
+			return
+	var expected_highway_roots: Array[String] = [
+		RoadSystem.HIGHWAY_EASTBOUND_PATH_ID,
+		RoadSystem.HIGHWAY_WESTBOUND_PATH_ID,
+		RoadSystem.GATEWAY_PATH_ID,
+		RoadSystem.STARTER_ACCESS_PATH_ID
+	]
+	expected_highway_roots.append_array(required_ramp_ids)
+	for path_id in roads.graph.get_path_ids():
+		var id := str(path_id)
+		if id.begins_with("__highway_") and not id.contains("#") and not expected_highway_roots.has(id):
+			if not _require(false, "unexpected duplicate/experimental highway route remains: " + id):
+				return
+	if not _require(roads.graph.get_path(RoadSystem.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty(), "obsolete highway connector stub must not remain"):
+		return
+
 	var gateway_roots := 0
 	for path_id in roads.graph.get_path_ids():
 		if str(path_id).begins_with(RoadSystem.GATEWAY_PATH_ID) and not str(path_id).contains("#"):
