@@ -1,0 +1,160 @@
+class_name RoadNetworkRuntimeV3
+extends Node3D
+## Runtime owner for Road V3 graph data and its generated road surfaces.
+## Mutations are staged on a candidate graph and fully rendered before commit.
+
+const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
+const AsphaltGenerator = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
+const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
+const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
+
+const SHOULDER_WIDTH := 0.55
+const EDGE_LINE_WIDTH := 0.12
+const EDGE_LINE_INSET := 0.18
+const MARKING_LIFT := 0.008
+const JUNCTION_LIFT := 0.012
+
+signal network_changed(path_count: int, junction_count: int)
+
+var graph: RoadGraphV3
+var _path_render_nodes: Dictionary = {}
+var _junction_render_nodes: Dictionary = {}
+var _asphalt_material: StandardMaterial3D
+var _shoulder_material: StandardMaterial3D
+var _marking_material: StandardMaterial3D
+
+func _init() -> void:
+	graph = Graph.new()
+	_create_materials()
+
+func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
+	var candidate := Graph.from_dict(graph.to_dict())
+	if candidate == null:
+		return false
+	if not candidate.add_path(path_id, points, widths):
+		return false
+	return _commit_candidate(candidate)
+
+func remove_path(path_id: String) -> bool:
+	var candidate := Graph.from_dict(graph.to_dict())
+	if candidate == null or not candidate.remove_path(path_id):
+		return false
+	return _commit_candidate(candidate)
+
+func restore_network(snapshot: Dictionary) -> bool:
+	var candidate := Graph.from_dict(snapshot)
+	if candidate == null:
+		return false
+	return _commit_candidate(candidate)
+
+func to_dict() -> Dictionary:
+	return graph.to_dict()
+
+func get_path_count() -> int:
+	return graph.get_path_count()
+
+func get_junction_count() -> int:
+	return graph.get_junction_count()
+
+func get_rendered_path_count() -> int:
+	return _path_render_nodes.size()
+
+func get_rendered_junction_count() -> int:
+	return _junction_render_nodes.size()
+
+func _commit_candidate(candidate: RoadGraphV3) -> bool:
+	if candidate == null or not candidate.validate().is_empty():
+		return false
+	var staged_paths := _build_path_render_nodes(candidate)
+	if staged_paths == null:
+		return false
+	var staged_junctions := _build_junction_render_nodes(candidate)
+	if staged_junctions == null:
+		_free_staged_nodes(staged_paths)
+		return false
+	var previous_nodes: Array[Node] = []
+	for nodes in _path_render_nodes.values():
+		previous_nodes.append_array(nodes)
+	for nodes in _junction_render_nodes.values():
+		previous_nodes.append_array(nodes)
+	for nodes in staged_paths.values():
+		for node in nodes:
+			add_child(node)
+	for nodes in staged_junctions.values():
+		for node in nodes:
+			add_child(node)
+	graph = candidate
+	_path_render_nodes = staged_paths
+	_junction_render_nodes = staged_junctions
+	for old_node in previous_nodes:
+		if is_instance_valid(old_node):
+			old_node.queue_free()
+	network_changed.emit(graph.get_path_count(), graph.get_junction_count())
+	return true
+
+func _build_path_render_nodes(source_graph: RoadGraphV3) -> Variant:
+	var result := {}
+	for path_id in source_graph.get_path_ids():
+		var path := source_graph.get_path(path_id)
+		var points: PackedVector3Array = path["points"]
+		var widths: PackedFloat32Array = path["widths"]
+		var asphalt_mesh := AsphaltGenerator.build_surface(points, widths, _asphalt_material)
+		if asphalt_mesh == null:
+			return null
+		var nodes: Array[Node3D] = []
+		nodes.append(_mesh_node("RoadV3_Asphalt_" + path_id, asphalt_mesh))
+		var shoulders := DetailGenerator.build_shoulder_surfaces(points, widths, SHOULDER_WIDTH, _shoulder_material)
+		if shoulders.size() != 2:
+			_free_staged_nodes({path_id: nodes})
+			return null
+		for index in range(shoulders.size()):
+			nodes.append(_mesh_node("RoadV3_Shoulder_%d_%s" % [index, path_id], shoulders[index]))
+		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
+		if markings.size() != 2:
+			_free_staged_nodes({path_id: nodes})
+			return null
+		for index in range(markings.size()):
+			var marking_node := _mesh_node("RoadV3_EdgeLine_%d_%s" % [index, path_id], markings[index])
+			marking_node.position.y += MARKING_LIFT
+			nodes.append(marking_node)
+		result[path_id] = nodes
+	return result
+
+func _build_junction_render_nodes(source_graph: RoadGraphV3) -> Variant:
+	var result := {}
+	for node_id in source_graph.get_node_ids():
+		if source_graph.get_node_paths(node_id).size() < 3:
+			continue
+		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
+		if junction_mesh == null:
+			return null
+		var junction_node := _mesh_node("RoadV3_Junction_%d" % node_id, junction_mesh)
+		junction_node.position.y += JUNCTION_LIFT
+		result[node_id] = [junction_node]
+	return result
+
+func _mesh_node(node_name: String, mesh: ArrayMesh) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
+
+func _free_staged_nodes(staged: Dictionary) -> void:
+	for nodes in staged.values():
+		for node in nodes:
+			if is_instance_valid(node):
+				node.free()
+
+func _create_materials() -> void:
+	_asphalt_material = StandardMaterial3D.new()
+	_asphalt_material.albedo_color = Color("#454B4A")
+	_asphalt_material.roughness = 0.96
+	_asphalt_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shoulder_material = StandardMaterial3D.new()
+	_shoulder_material.albedo_color = Color("#555C59")
+	_shoulder_material.roughness = 0.98
+	_shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_marking_material = StandardMaterial3D.new()
+	_marking_material.albedo_color = Color("#E6E7DF")
+	_marking_material.roughness = 0.82
