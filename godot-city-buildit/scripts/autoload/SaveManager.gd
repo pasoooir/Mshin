@@ -497,61 +497,71 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if is_instance_valid(building):
 			building.queue_free()
 	BuildManager.buildings.clear()
-	road_system.clear_roads()
-	var pending_roads: Array = road_data.duplicate(true)
-	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
-	var gateway_index := -1
-	for index in range(pending_roads.size()):
-		var road: Variant = pending_roads[index]
-		if road is Array and road.size() >= 2 and Vector2i(int(road[0]), int(road[1])) == gateway_position:
-			gateway_index = index
-			break
-	if gateway_index < 0:
-		if not pending_roads.is_empty():
-			_set_restore_error("[CityRestore] Road restore stopped: saved road list has %d entries but no permanent highway gateway at %s." % [pending_roads.size(), str(gateway_position)])
-			return false
-		if not road_system.restore_road(gateway_position):
-			_set_restore_error("[CityRestore] Road restore stopped: could not create the default gateway tile at %s." % str(gateway_position))
-			return false
-	else:
-		if not road_system.restore_road(gateway_position):
-			_set_restore_error("[CityRestore] Road restore stopped: permanent highway gateway tile %s could not be restored." % str(gateway_position))
-			return false
-		pending_roads.remove_at(gateway_index)
-	while not pending_roads.is_empty():
-		var placed_road_this_pass := false
-		for index in range(pending_roads.size() - 1, -1, -1):
-			var road: Variant = pending_roads[index]
-			if not (road is Array) or road.size() < 2:
-				_set_restore_error("[CityRestore] Invalid road record at pending index %d: %s" % [index, str(road)])
+	if road_system is RoadSystemV3Script:
+		if not road_network_v3.is_empty():
+			if not road_system.restore_network(road_network_v3):
+				_set_restore_error("[CityRestore] Road V3 snapshot could not be restored or failed topology validation.")
 				return false
-			var road_position := Vector2i(int(road[0]), int(road[1]))
-			if road_system.has_road(road_position):
-				pending_roads.remove_at(index)
-				placed_road_this_pass = true
-				continue
-			var connected := false
-			for direction in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				# During legacy v5 tile replay, use the cell adapter to avoid
-				# rebuilding the V2 graph after every restored tile.
-				if road_system.is_legacy_road_connected_to_gateway(road_position + direction):
-					connected = true
-					break
-			if connected and road_system.restore_road(road_position):
-				var saved_road_level := int(road[2]) if road.size() >= 3 else 1
-				road_system.restore_road_level(road_position, saved_road_level)
-				pending_roads.remove_at(index)
-				placed_road_this_pass = true
-		if not placed_road_this_pass:
-			var unresolved: Array[String] = []
-			for pending in pending_roads:
-				if pending is Array and pending.size() >= 2:
-					unresolved.append(str(Vector2i(int(pending[0]), int(pending[1]))))
-				else:
-					unresolved.append("invalid_record=" + str(pending))
-			_set_restore_error("[CityRestore] Road restore stopped: no remaining tile connects to the gateway. Unresolved road cells: %s" % ", ".join(unresolved))
-			return false
-	road_system.flush_road_network_v2_sync()
+		else:
+			var migration_result: Dictionary = road_system.migrate_legacy_roads(road_data)
+			if not bool(migration_result.get("valid", false)):
+				_set_restore_error("[CityRestore] Legacy road migration failed: %s" % str(migration_result.get("error", "unknown migration error")))
+				return false
+	else:
+		road_system.clear_roads()
+		var pending_roads: Array = road_data.duplicate(true)
+		var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
+		var gateway_index := -1
+		for index in range(pending_roads.size()):
+			var road: Variant = pending_roads[index]
+			if road is Array and road.size() >= 2 and Vector2i(int(road[0]), int(road[1])) == gateway_position:
+				gateway_index = index
+				break
+		if gateway_index < 0:
+			if not pending_roads.is_empty():
+				_set_restore_error("[CityRestore] Road restore stopped: saved road list has %d entries but no permanent highway gateway at %s." % [pending_roads.size(), str(gateway_position)])
+				return false
+			if not road_system.restore_road(gateway_position):
+				_set_restore_error("[CityRestore] Road restore stopped: could not create the default gateway tile at %s." % str(gateway_position))
+				return false
+		else:
+			if not road_system.restore_road(gateway_position):
+				_set_restore_error("[CityRestore] Road restore stopped: permanent highway gateway tile %s could not be restored." % str(gateway_position))
+				return false
+			pending_roads.remove_at(gateway_index)
+		while not pending_roads.is_empty():
+			var placed_road_this_pass := false
+			for index in range(pending_roads.size() - 1, -1, -1):
+				var road: Variant = pending_roads[index]
+				if not (road is Array) or road.size() < 2:
+					_set_restore_error("[CityRestore] Invalid road record at pending index %d: %s" % [index, str(road)])
+					return false
+				var road_position := Vector2i(int(road[0]), int(road[1]))
+				if road_system.has_road(road_position):
+					pending_roads.remove_at(index)
+					placed_road_this_pass = true
+					continue
+				var connected := false
+				for direction in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+					if road_system.is_legacy_road_connected_to_gateway(road_position + direction):
+						connected = true
+						break
+				if connected and road_system.restore_road(road_position):
+					var saved_road_level := int(road[2]) if road.size() >= 3 else 1
+					road_system.restore_road_level(road_position, saved_road_level)
+					pending_roads.remove_at(index)
+					placed_road_this_pass = true
+			if not placed_road_this_pass:
+				var unresolved: Array[String] = []
+				for pending in pending_roads:
+					if pending is Array and pending.size() >= 2:
+						unresolved.append(str(Vector2i(int(pending[0]), int(pending[1]))))
+					else:
+						unresolved.append("invalid_record=" + str(pending))
+				_set_restore_error("[CityRestore] Road restore stopped: no remaining tile connects to the gateway. Unresolved road cells: %s" % ", ".join(unresolved))
+				return false
+		road_system.flush_road_network_v2_sync()
+
 	var restored_building_count := 0
 	for saved_index in range(building_data.size()):
 		var saved_building: Variant = building_data[saved_index]
@@ -599,7 +609,8 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 			if restored_building.status == "completed":
 				restored_building.set_meta("immigration_population_initialized", true)
 	EpicProjectManager.from_save_dict(epic_data)
-	print("[CityRestore] Completed: restored_buildings=%d/%d roads=%d" % [restored_building_count, building_data.size(), road_system.roads.size()])
+	var restored_road_count := int(road_system.get_path_count()) if road_system.has_method("get_path_count") else int(road_system.roads.size())
+	print("[CityRestore] Completed: restored_buildings=%d/%d roads=%d" % [restored_building_count, building_data.size(), restored_road_count])
 	return true
 
 func load_region_snapshot(snapshot: Dictionary) -> bool:
