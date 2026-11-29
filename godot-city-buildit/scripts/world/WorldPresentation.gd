@@ -1032,13 +1032,6 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 
 
 func _build_highway_signage() -> void:
-	var sign_positions := [-245.0, -82.0, 112.0, 278.0]
-	for index in range(sign_positions.size()):
-		var z_position: float = sign_positions[index]
-		var heading := "CITY CENTRE" if index == sign_positions.size() - 1 else "COASTAL HIGHWAY"
-		_add_highway_sign_gantry(z_position, heading, "Mshin  |  EXIT %d" % (index + 1))
-
-func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
 	# both the overview and close gateway camera distances.
 	_add_highway_sign(Vector3(HIGHWAY_CENTER_X - 15.8, 3.0, -24.0), "MShin City", "GATEWAY")
