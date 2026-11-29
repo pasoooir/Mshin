@@ -575,8 +575,11 @@ func _rebuild_road_render_chunk(chunk_key: Vector2i) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 
+	# Keep one explicit batch per material class. The sidewalk expansion-joint
+	# surface was added to tile meshes but was not included in this chunk
+	# compositor; route every class explicitly and preserve it in the final mesh.
 	var tools: Array[SurfaceTool] = []
-	for _surface_index in range(5):
+	for _surface_index in range(6):
 		var surface_tool := SurfaceTool.new()
 		surface_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		tools.append(surface_tool)
@@ -607,7 +610,8 @@ func _rebuild_road_render_chunk(chunk_key: Vector2i) -> void:
 		_get_yellow_marking_material(),
 		_get_white_marking_material(),
 		_get_curb_material(),
-		_get_sidewalk_material()
+		_get_sidewalk_material(),
+		_get_sidewalk_joint_material()
 	]
 	for index in range(tools.size()):
 		if tools[index].get_vertex_count() == 0:
@@ -640,16 +644,18 @@ func _commit_road_surface(array_mesh: ArrayMesh, surface_tool: SurfaceTool) -> A
 	return array_mesh
 
 func _road_material_surface_index(material: Material) -> int:
-	if material == _get_asphalt_material():
-		return 0
-	if material == _get_yellow_marking_material():
-		return 1
-	if material == _get_white_marking_material():
-		return 2
-	if material == _get_curb_material():
-		return 3
-	if material == _get_sidewalk_material():
-		return 4
+	# Mesh surface materials can be returned as resource wrappers by the
+	# RenderingServer. Route by a stable resource_name rather than relying on
+	# object identity/equality, which can fail after mesh/resource duplication.
+	if material == null:
+		return -1
+	match material.resource_name:
+		"MshinRoadAsphalt": return 0
+		"MshinRoadYellowMarking": return 1
+		"MshinRoadWhiteMarking": return 2
+		"MshinRoadCurb": return 3
+		"MshinRoadSidewalk": return 4
+		"MshinRoadSidewalkJoint": return 5
 	return -1
 
 func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
@@ -1090,6 +1096,10 @@ func _get_asphalt_material() -> StandardMaterial3D:
 	if _shared_asphalt_material != null:
 		return _shared_asphalt_material
 	_shared_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
+	_shared_asphalt_material.resource_name = "MshinRoadAsphalt"
+	_shared_asphalt_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	_shared_asphalt_material.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_shared_asphalt_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _shared_asphalt_material
 
 
@@ -1097,7 +1107,9 @@ func _get_sidewalk_joint_material() -> StandardMaterial3D:
 	if _shared_sidewalk_joint_material != null:
 		return _shared_sidewalk_joint_material
 	_shared_sidewalk_joint_material = StandardMaterial3D.new()
-	_shared_sidewalk_joint_material.albedo_color = Color(0.47, 0.49, 0.46)
+	_shared_sidewalk_joint_material.resource_name = "MshinRoadSidewalkJoint"
+	_shared_sidewalk_joint_material.albedo_color = Color(0.47, 0.49, 0.46, 1.0)
+	_shared_sidewalk_joint_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_shared_sidewalk_joint_material.roughness = 1.0
 	return _shared_sidewalk_joint_material
 
@@ -1106,7 +1118,9 @@ func _get_sidewalk_material() -> StandardMaterial3D:
 	if _shared_sidewalk_material != null:
 		return _shared_sidewalk_material
 	_shared_sidewalk_material = StandardMaterial3D.new()
-	_shared_sidewalk_material.albedo_color = Color(0.62, 0.63, 0.59)
+	_shared_sidewalk_material.resource_name = "MshinRoadSidewalk"
+	_shared_sidewalk_material.albedo_color = Color(0.62, 0.63, 0.59, 1.0)
+	_shared_sidewalk_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_shared_sidewalk_material.roughness = 0.96
 	return _shared_sidewalk_material
 
@@ -1114,7 +1128,9 @@ func _get_curb_material() -> StandardMaterial3D:
 	if _shared_curb_material != null:
 		return _shared_curb_material
 	_shared_curb_material = StandardMaterial3D.new()
-	_shared_curb_material.albedo_color = Color(0.72, 0.73, 0.69)
+	_shared_curb_material.resource_name = "MshinRoadCurb"
+	_shared_curb_material.albedo_color = Color(0.72, 0.73, 0.69, 1.0)
+	_shared_curb_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_shared_curb_material.roughness = 0.94
 	return _shared_curb_material
 
@@ -1122,7 +1138,9 @@ func _get_yellow_marking_material() -> StandardMaterial3D:
 	if _shared_yellow_material != null:
 		return _shared_yellow_material
 	_shared_yellow_material = StandardMaterial3D.new()
+	_shared_yellow_material.resource_name = "MshinRoadYellowMarking"
 	_shared_yellow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shared_yellow_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_shared_yellow_material.albedo_color = Color(0.96, 0.77, 0.24, 1.0)
 	return _shared_yellow_material
 
@@ -1130,7 +1148,9 @@ func _get_white_marking_material() -> StandardMaterial3D:
 	if _shared_white_material != null:
 		return _shared_white_material
 	_shared_white_material = StandardMaterial3D.new()
+	_shared_white_material.resource_name = "MshinRoadWhiteMarking"
 	_shared_white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shared_white_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_shared_white_material.albedo_color = Color(0.92, 0.92, 0.86, 1.0)
 	return _shared_white_material
 
