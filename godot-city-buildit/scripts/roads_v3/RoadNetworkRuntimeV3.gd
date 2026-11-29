@@ -11,8 +11,8 @@ const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControl
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 
 const SHOULDER_WIDTH := 0.34
-const EDGE_LINE_WIDTH := 0.025
-const EDGE_LINE_INSET := 0.08
+const EDGE_LINE_WIDTH := 0.12
+const EDGE_LINE_INSET := 0.16
 const MARKING_LIFT := 0.008
 const JUNCTION_LIFT := 0.012
 
@@ -326,7 +326,7 @@ func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
 func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for node_id in source_graph.get_node_ids():
-		if source_graph.get_node_paths(node_id).size() < 3 or not should_render_junction(source_graph, node_id):
+		if not JunctionGenerator.requires_patch(source_graph, node_id) or not should_render_junction(source_graph, node_id):
 			continue
 		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
 		if junction_mesh == null:
