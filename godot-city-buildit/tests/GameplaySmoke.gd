@@ -337,9 +337,14 @@ func _test_highway_traffic_visual() -> void:
 	var start := traffic.get_vehicle_position(0)
 	var lane := traffic.get_vehicle_lane(0)
 	_check(int(lane.get("direction", 0)) != 0, "Every motorway vehicle must have an explicit travel direction.")
-	_check(is_equal_approx(float(lane.get("speed", 0.0)), 26.0), "Motorway vehicles must use the configured 26 m/s cruise speed.")
+	_check(float(lane.get("speed", 0.0)) >= 18.0 and float(lane.get("speed", 0.0)) <= 32.0, "Motorway vehicles must start within the safe adaptive speed range.")
+	var distinct_cruise_speeds := {}
+	for vehicle_index in range(traffic.get_vehicle_count()):
+		var vehicle_state: Dictionary = traffic.get_vehicle_lane(vehicle_index)
+		distinct_cruise_speeds[snappedf(float(vehicle_state.get("speed", 0.0)), 0.1)] = true
+	_check(distinct_cruise_speeds.size() > 1, "Motorway drivers must not share one fixed cruise speed.")
 	traffic._process(1.0)
-	_check(traffic.get_vehicle_position(0).distance_to(start) > 25.9, "Motorway vehicles must move along their assigned lanes.")
+	_check(traffic.get_vehicle_position(0).distance_to(start) > 17.9, "Motorway vehicles must move along their assigned lanes at their own speed.")
 	traffic.free()
 
 func _test_city_road_surface_detail_contract() -> void:
