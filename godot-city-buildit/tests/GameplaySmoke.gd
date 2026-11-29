@@ -3734,7 +3734,7 @@ func _test_region_city_snapshots() -> void:
 	HappinessManager.low_happiness_time["old_region_home"] = 45.0
 	HappinessManager.home_scores["old_region_home"] = 12.0
 	_check(RegionManager.switch_region("sunny_isles", false), "Unlocked Sunny Isles must open as an independent region.")
-		_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_road_cell_equivalent_count() == 0, "A new region must load permanent Gateway topology without inheriting capital city roads.")
+	_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_road_cell_equivalent_count() == 0, "A new region must load permanent Gateway topology without inheriting capital city roads.")
 	_check(StorageManager.get_count("coconut") == 3 and StorageManager.get_count("metal") == 0, "Switching regions must load the target region warehouse without leaking the capital inventory.")
 	_check(StorageManager.add_item("coconut", 2), "Regional warehouse must accept local production while the region is active.")
 	_check(is_zero_approx(HappinessManager._high_happiness_elapsed), "Switching regions must reset the previous city's high-Happiness XP streak.")
