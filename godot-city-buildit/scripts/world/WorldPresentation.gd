@@ -3,7 +3,6 @@ extends Node3D
 var _road_system_cache: Node
 var _expansion_preview_active := false
 
-const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
@@ -1538,9 +1537,6 @@ func _create_sand_texture() -> Texture2D:
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
-
-func _create_asphalt_material() -> StandardMaterial3D:
-	return RoadSurfaceMaterialScript.create_asphalt_material()
 
 func _create_water_material() -> ShaderMaterial:
 	var shader := Shader.new()
