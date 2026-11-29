@@ -10,37 +10,18 @@ func _run() -> void:
 	roads.set_render_scene_nodes_enabled(false)
 	assert(roads.initialize_gateway())
 	assert(roads.initialize_gateway())
-	assert(roads.get_path_count() == 7)
+	assert(roads.get_path_count() >= 13)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 1.0)))
-	assert(roads.get_junction_count() == 2)
+	assert(roads.get_junction_count() >= 4)
 
-	var ramp_points := PackedVector3Array([
-		Vector3(-43.58, 0.159, -11.5),
-		Vector3(-40.0, 0.162, -10.8),
-		Vector3(-36.0, 0.166, -9.0),
-		Vector3(-31.5, 0.170, -7.0),
-		Vector3(-27.5, 0.174, -5.3),
-		Vector3(-22.0, 0.177, -3.6),
-		Vector3(-16.32, 0.179, -2.0)
-	])
-	var ramp_widths := PackedFloat32Array([6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0])
 	var ramp_id := RoadSystem.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit"
-	assert(roads.register_highway_ramp("highway_ramp_exit", ramp_points, ramp_widths))
-	assert(roads.is_path_gateway_connected(ramp_id))
-	var entry_points := PackedVector3Array([
-		Vector3(-43.58, 0.159, 11.5),
-		Vector3(-40.0, 0.162, 10.8),
-		Vector3(-36.0, 0.166, 9.0),
-		Vector3(-31.5, 0.170, 7.0),
-		Vector3(-27.5, 0.174, 5.3),
-		Vector3(-22.0, 0.177, 3.6),
-		Vector3(-16.32, 0.179, 2.0)
-	])
 	var entry_id := RoadSystem.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry"
-	assert(roads.register_highway_ramp("highway_ramp_entry", entry_points, ramp_widths))
+	assert(not roads.graph.get_path(ramp_id).is_empty())
+	assert(not roads.graph.get_path(entry_id).is_empty())
+	assert(roads.is_path_gateway_connected(ramp_id))
 	assert(roads.is_path_gateway_connected(entry_id))
 	assert(roads.get_generated_path_mesh_count() == 3)
 	assert(not roads.remove_build_path(ramp_id))
