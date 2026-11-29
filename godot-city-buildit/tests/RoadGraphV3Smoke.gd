@@ -43,6 +43,16 @@ func _run() -> void:
 	var restored = NetworkData.from_dict(network_snapshot)
 	assert(restored != null and restored.is_valid())
 	assert(restored.to_dict() == network_snapshot)
+	var restored_graph = RoadGraphScript.from_dict(network_snapshot)
+	assert(restored_graph != null)
+	assert(restored_graph.get_path_ids() == graph.get_path_ids())
+	assert(restored_graph.get_node_count() == graph.get_node_count())
+	assert(restored_graph.get_connected_component("west") == graph.get_connected_component("west"))
+	assert(restored_graph.to_dict() == network_snapshot)
+	var corrupt_endpoint := network_snapshot.duplicate(true)
+	corrupt_endpoint["junctions"][0]["position"]["x"] = 999.0
+	assert(NetworkData.from_dict(corrupt_endpoint) == null)
+	assert(RoadGraphScript.from_dict({"schema": 2, "paths": []}) == null)
 	var unsupported_snapshot := network_snapshot.duplicate(true)
 	unsupported_snapshot["schema"] = 2
 	assert(NetworkData.from_dict(unsupported_snapshot) == null)
