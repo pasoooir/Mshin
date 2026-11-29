@@ -322,6 +322,10 @@ for contract in [
 service_manager_source = (ROOT / "scripts/autoload/ServiceManager.gd").read_text(encoding="utf-8")
 happiness_manager_source = (ROOT / "scripts/autoload/HappinessManager.gd").read_text(encoding="utf-8")
 gameplay_smoke_source = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
+road_v3_system_smoke_source = (ROOT / "tests/RoadSystemV3Smoke.gd").read_text(encoding="utf-8")
+road_v3_graph_smoke_source = (ROOT / "tests/RoadGraphV3Smoke.gd").read_text(encoding="utf-8")
+road_v3_mesh_smoke_source = (ROOT / "tests/RoadMeshV3Smoke.gd").read_text(encoding="utf-8")
+road_v3_build_access_smoke_source = (ROOT / "tests/RoadV3BuildAccessSmoke.gd").read_text(encoding="utf-8")
 notification_preferences_smoke_source = (ROOT / "tests/notification_preferences_smoke.gd").read_text(encoding="utf-8")
 haptics_manager_source = (ROOT / "scripts/autoload/HapticsManager.gd").read_text(encoding="utf-8")
 production_component_source = (ROOT / "scripts/production/ProductionComponent.gd").read_text(encoding="utf-8")
@@ -1182,10 +1186,6 @@ for legacy_road_file in [
         errors.append(f"Legacy Road V1/V2 runtime file still exists: {legacy_road_file.relative_to(ROOT)}")
 if "RoadSystem.gd" in main_scene_source or "scripts/systems/RoadSystem.gd" in main_scene_source:
     errors.append("Main scene must instantiate Road V3, not the legacy RoadSystem")
-if "func _refresh_road_neighborhood" in road_source:
-    refresh_body = re.search(r"func _refresh_road_neighborhood\(.*?(?=\nfunc |\Z)", road_source, re.S)
-    if refresh_body is None or "CARDINAL_DIRECTIONS" not in refresh_body.group(0):
-        errors.append("Placing/removing a road must refresh all four neighboring road meshes")
 road_surface_material_path = ROOT / "scripts/systems/RoadSurfaceMaterial.gd"
 if not road_surface_material_path.is_file():
     errors.append("Shared road/highway asphalt material factory is missing")
@@ -1206,13 +1206,13 @@ else:
             errors.append(f"Shared asphalt material contract is missing: {asphalt_contract}")
 gameplay_smoke = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
 for demolition_contract in [
-    "get_disconnected_road_count_if_removed(Vector2i(0, 0)) > 0",
-    "get_disconnected_building_count_if_removed(Vector2i(0, 0)) > 0",
-    "removes highway access from %d buildings",
+    "func get_disconnected_road_count_if_removed(cell: Vector2i) -> int:",
+    "func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:",
 ]:
-    source = road_source if "get_disconnected" in demolition_contract else (ROOT / "scripts/systems/CityInput.gd").read_text(encoding="utf-8")
-    if demolition_contract not in source and demolition_contract not in gameplay_smoke:
-        errors.append(f"Road demolition impact warning contract is missing: {demolition_contract}")
+    if demolition_contract not in road_v3_source:
+        errors.append(f"Road V3 demolition-impact analysis contract is missing: {demolition_contract}")
+if "removes highway access from %d buildings" not in city_input_source:
+    errors.append("Road V3 demolition confirmation must warn when buildings lose gateway access")
 performance_monitor_source = (ROOT / "scripts/autoload/PerformanceMonitor.gd").read_text(encoding="utf-8")
 for contract in [
     "func _capture_render_metrics()", "func _build_render_metrics_report()",
@@ -1239,15 +1239,17 @@ for contract in [
 ]:
     if contract not in gameplay_smoke:
         errors.append(f"Performance benchmark regression test is missing: {contract}")
-for road_test in [
-    "three-neighbor starter-road tile", "must be an End/stub",
-    "must produce a Straight tile", "must produce a T-junction",
-    "must produce a Cross intersection", "refresh the center to Corner",
-    "mesh was not refreshed after deleting the connecting road",
-    "Road placement must retain the existing 50-Simoleon cost"
+for road_test, source in [
+    ("[RoadGraphV3Smoke] PASS", road_v3_graph_smoke_source),
+    ("[RoadMeshV3Smoke] PASS", road_v3_mesh_smoke_source),
+    ("[RoadSystemV3Smoke] PASS", road_v3_system_smoke_source),
+    ("[RoadV3BuildAccessSmoke] PASS", road_v3_build_access_smoke_source),
+    ("miter and bevel joins", road_v3_mesh_smoke_source),
+    ("T-junctions", road_v3_system_smoke_source),
+    ("legacy save migration", road_v3_system_smoke_source),
 ]:
-    if road_test not in gameplay_smoke:
-        errors.append(f"Road auto-tiling regression test is missing: {road_test}")
+    if road_test not in source:
+        errors.append(f"Road V3 automated regression test is missing: {road_test}")
 # Long-press building relocation must cover every requested buildable type and keep its core contracts.
 build_manager_source = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 city_input_source = (ROOT / "scripts/systems/CityInput.gd").read_text(encoding="utf-8")
@@ -1614,7 +1616,7 @@ for contract in [
 for contract in [
     "func _test_emergency_service_tier_happiness() -> void:",
     "Emergency service must not serve a home without Gateway road access",
-    "Cutting the home's Gateway road must revoke every emergency service.",
+    "Removing the home's V3 access path must revoke every emergency service.",
     "A fire station disconnected from Gateway must not suppress residential fire hazards.",
     "_test_emergency_service_tier_happiness()",
 ]:
@@ -1744,7 +1746,7 @@ for contract in [
     "An emergency facility outside its tier coverage radius must not serve a home",
     "An emergency facility disconnected from Gateway must not serve a nearby home",
     "Cutting the home's Gateway road must revoke every emergency service.",
-    "Restoring Gateway road access must restore Fire coverage.",
+    "Restoring the Road V3 Gateway access path must restore Fire coverage.",
 ]:
     if contract not in gameplay_smoke_source:
         errors.append(f"Emergency service-tier regression test is missing: {contract}")
