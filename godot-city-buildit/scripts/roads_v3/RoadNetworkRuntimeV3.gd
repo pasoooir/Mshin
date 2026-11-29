@@ -106,6 +106,7 @@ func clear_stroke_preview() -> void:
 		else:
 			_stroke_preview_node.free()
 	_stroke_preview_node = null
+	_stroke_preview_mesh = null
 
 func get_stroke_preview_points() -> PackedVector3Array:
 	return _stroke_controller.get_preview_points() if _stroke_controller != null else PackedVector3Array()
