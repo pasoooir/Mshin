@@ -68,6 +68,14 @@ func _resolve_or_split_endpoint(position: Vector3) -> int:
 		var existing: Vector3 = _nodes[node_id]["position"]
 		if existing.distance_to(position) <= ENDPOINT_SNAP_DISTANCE:
 			return int(node_id)
+	for path_id in _paths.keys():
+		var path: Dictionary = _paths[path_id]
+		var path_points: PackedVector3Array = path["points"]
+		for knot_index in range(1, path_points.size() - 1):
+			var knot := path_points[knot_index]
+			var horizontal_distance := Vector2(position.x - knot.x, position.z - knot.z).length()
+			if horizontal_distance <= ENDPOINT_SNAP_DISTANCE and absf(position.y - knot.y) <= SEGMENT_SNAP_DISTANCE:
+				return _split_path_at_knot(str(path_id), knot_index, knot)
 	var best_path_id := ""
 	var best_segment_index := -1
 	var best_weight := 0.0
@@ -100,6 +108,37 @@ func _resolve_or_split_endpoint(position: Vector3) -> int:
 	if not best_path_id.is_empty():
 		return _split_path_at(best_path_id, best_segment_index, best_weight, best_projection)
 	return _find_or_create_endpoint(position)
+
+func _split_path_at_knot(path_id: String, knot_index: int, split_position: Vector3) -> int:
+	if not _paths.has(path_id):
+		return -1
+	var original: Dictionary = _paths[path_id]
+	var old_points: PackedVector3Array = original["points"]
+	var old_widths: PackedFloat32Array = original["widths"]
+	if knot_index <= 0 or knot_index >= old_points.size() - 1:
+		return -1
+	var split_node_id := _next_node_id
+	_next_node_id += 1
+	var first_points := PackedVector3Array()
+	var first_widths := PackedFloat32Array()
+	var second_points := PackedVector3Array()
+	var second_widths := PackedFloat32Array()
+	for index in range(knot_index + 1):
+		first_points.append(old_points[index])
+		first_widths.append(old_widths[index])
+	for index in range(knot_index, old_points.size()):
+		second_points.append(old_points[index])
+		second_widths.append(old_widths[index])
+	var first_length := 0.0
+	for index in range(1, first_points.size()):
+		first_length += first_points[index - 1].distance_to(first_points[index])
+	var second_length := 0.0
+	for index in range(1, second_points.size()):
+		second_length += second_points[index - 1].distance_to(second_points[index])
+	if first_length < MIN_PATH_LENGTH or second_length < MIN_PATH_LENGTH:
+		_next_node_id -= 1
+		return -1
+	return _commit_path_split(path_id, split_node_id, split_position, first_points, first_widths, second_points, second_widths, first_length, second_length)
 
 func _split_path_at(path_id: String, segment_index: int, weight: float, split_position: Vector3) -> int:
 	if not _paths.has(path_id):
