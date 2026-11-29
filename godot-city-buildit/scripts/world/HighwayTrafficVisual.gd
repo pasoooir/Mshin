@@ -31,6 +31,8 @@ var _rng := RandomNumberGenerator.new()
 var _spawn_timer := 1.2
 var _spawn_serial := 0
 var _completed_lane_changes := 0
+var _completed_eastbound_lane_changes := 0
+var _completed_westbound_lane_changes := 0
 var _completed_city_entries := 0
 var _completed_city_exits := 0
 var _completed_eastbound_city_entries := 0
@@ -67,6 +69,9 @@ func get_vehicle_count() -> int:
 
 func get_completed_lane_change_count() -> int:
 	return _completed_lane_changes
+
+func get_completed_lane_change_count_for_direction(direction: int) -> int:
+	return _completed_eastbound_lane_changes if direction > 0 else _completed_westbound_lane_changes
 
 func get_completed_city_entry_count() -> int:
 	return _completed_city_entries
@@ -216,6 +221,10 @@ func _process(delta: float) -> void:
 				vehicle["lane_index"] = int(vehicle["lane_change_to_lane"])
 				vehicle["lane_offset"] = HIGHWAY_LANE_OFFSETS[int(vehicle["lane_index"])]
 				_completed_lane_changes += 1
+				if int(vehicle["direction"]) > 0:
+					_completed_eastbound_lane_changes += 1
+				else:
+					_completed_westbound_lane_changes += 1
 		vehicle["progress"] = float(vehicle["progress"]) + current_speed * safe_delta
 		var route_length := float(route["length"])
 		if float(vehicle["progress"]) >= route_length:
