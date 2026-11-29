@@ -53,7 +53,9 @@ func _ready() -> void:
 	if _routes.size() != 6:
 		push_error("[HighwayTrafficVisual] Road V3 must provide two through routes and four directional ramp routes.")
 		return
-	_prepare_route_cache()
+	if not _prepare_route_cache():
+		push_error("[HighwayTrafficVisual] Directional route geometry failed validation.")
+		return
 	_build_initial_fleet()
 
 func get_vehicle_count() -> int:
@@ -103,14 +105,14 @@ func get_vehicle_lane(index: int) -> Dictionary:
 		"route_kind": str(vehicle["route_kind"])
 	}
 
-func _prepare_route_cache() -> void:
+func _prepare_route_cache() -> bool:
 	for route_id in _routes.keys():
 		var route: Dictionary = _routes[route_id]
 		var points: PackedVector3Array = route.get("points", PackedVector3Array())
 		if points.size() < 2:
 			push_error("[HighwayTrafficVisual] Invalid directional route: " + str(route_id))
 			_routes.clear()
-			return
+			return false
 		var cumulative := PackedFloat32Array([0.0])
 		var length := 0.0
 		for point_index in range(1, points.size()):
@@ -124,6 +126,7 @@ func _prepare_route_cache() -> void:
 		route["cumulative"] = cumulative
 		route["length"] = length
 		_routes[route_id] = route
+	return _routes.size() == 6
 
 func _build_initial_fleet() -> void:
 	_vehicles.clear()
