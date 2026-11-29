@@ -178,6 +178,14 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Slip ramp centreline must pass through its matching guardrail portal")
 			get_tree().quit(1)
 			return
+		var portal_gap_width := 0.0
+		for portal_gap in presentation._get_highway_clearance_gaps(1.0):
+			if portal_z >= portal_gap.x and portal_z <= portal_gap.y:
+				portal_gap_width = portal_gap.y - portal_gap.x
+		if portal_gap_width < 6.8 or ramp_widths.min() < 5.5:
+			push_error("[VisualPresentationSmoke] Slip ramp must retain a 5.5 m minimum pavement width and a matching 6.8 m guardrail portal")
+			get_tree().quit(1)
+			return
 		if absf(ramp_points[-1].x - (-16.32)) > 0.02 or absf(ramp_points[-1].z) > 3.2:
 			push_error("[VisualPresentationSmoke] Slip ramp must terminate within the city connector end and width")
 			get_tree().quit(1)
