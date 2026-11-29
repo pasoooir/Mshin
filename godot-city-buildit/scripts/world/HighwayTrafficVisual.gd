@@ -144,9 +144,14 @@ func _build_initial_fleet() -> void:
 		var route_id := "eastbound_through" if int(direction) > 0 else "westbound_through"
 		var route: Dictionary = _routes[route_id]
 		var route_length := float(route["length"])
+		var lane_stagger := 55.0
+		var usable_span := route_length - 68.0 - float(HIGHWAY_LANE_OFFSETS.size() - 1) * lane_stagger
+		var slot_spacing := usable_span / float(INITIAL_VEHICLES_PER_LANE - 1)
 		for lane_index in range(HIGHWAY_LANE_OFFSETS.size()):
 			for slot in range(INITIAL_VEHICLES_PER_LANE):
-				var progress := 34.0 + float(slot) * ((route_length - 68.0) / float(INITIAL_VEHICLES_PER_LANE - 1))
+				# Stagger adjacent lanes longitudinally so safe front/rear gaps
+				# exist for overtaking from the first minutes of a new session.
+				var progress := 34.0 + float(slot) * slot_spacing + float(lane_index) * lane_stagger + _rng.randf_range(-4.0, 4.0)
 				_spawn_vehicle(route_id, lane_index, progress)
 
 func _process(delta: float) -> void:
