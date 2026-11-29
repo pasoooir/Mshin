@@ -696,16 +696,43 @@ func _is_build_overlay_active() -> bool:
 	return bool(_road_system_cache.get("is_road_mode")) or bool(_road_system_cache.get("is_road_upgrade_mode"))
 
 
+func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:
+	# A single, upward-facing top surface avoids the exposed box sidewalls and
+	# bottom faces that alias against the terrain at mobile overview distances.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var left_x := center_x - width * 0.5
+	var right_x := center_x + width * 0.5
+	for z_index in range(length_segments):
+		var z0 := -length * 0.5 + length * float(z_index) / float(length_segments)
+		var z1 := -length * 0.5 + length * float(z_index + 1) / float(length_segments)
+		for x_index in range(width_segments):
+			var x0 := lerpf(left_x, right_x, float(x_index) / float(width_segments))
+			var x1 := lerpf(left_x, right_x, float(x_index + 1) / float(width_segments))
+			var a := Vector3(x0, surface_y, z0)
+			var b := Vector3(x0, surface_y, z1)
+			var c := Vector3(x1, surface_y, z0)
+			var d := Vector3(x1, surface_y, z1)
+			for vertex in [a, b, c, c, b, d]:
+				surface.set_normal(Vector3.UP)
+				surface.set_uv(Vector2(
+					(vertex.x - left_x) / width,
+					(vertex.z + length * 0.5) / length
+				))
+				surface.add_vertex(vertex)
+	return surface.commit()
+
+
 func _build_coastal_highway() -> void:
 	# The highway is a permanent landmark, not a buildable city road. Its
 	# carriageways, shoulders, median and connector are deliberately separate.
 	var shoulder := MeshInstance3D.new()
 	shoulder.name = "HighwayShoulder"
-	var shoulder_mesh := BoxMesh.new()
-	shoulder_mesh.size = Vector3(HIGHWAY_SHOULDER_WIDTH, 0.08, HIGHWAY_LENGTH)
-	shoulder.mesh = shoulder_mesh
-	# Lower the continuous underlay so it cannot z-fight with the raised carriageways.
-	shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)
+	# Render the paved shoulder as a single top-only surface. A solid BoxMesh
+	# exposed side/bottom faces along the full 700 m edge and produced bright
+	# raster-fringes against the terrain in mobile Compatibility/WebGL.
+	shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)
+	shoulder.position = Vector3.ZERO
 	# The full-width paved shoulder must read as continuous road pavement,
 	# not as a flat grey placeholder beneath the carriageways. Reuse the same
 	# local asphalt aggregate/normal maps with a slightly lighter shoulder tint.
@@ -731,12 +758,15 @@ func _build_coastal_highway() -> void:
 		var side := -1.0 if direction_index == 0 else 1.0
 		var carriageway := MeshInstance3D.new()
 		carriageway.name = "HighwayCarriageway_Westbound" if direction_index == 0 else "HighwayCarriageway_Eastbound"
-		var carriageway_mesh := BoxMesh.new()
-		carriageway_mesh.size = Vector3(CARRIAGEWAY_WIDTH, 0.16, HIGHWAY_LENGTH)
-		carriageway_mesh.subdivide_width = 2
-		carriageway_mesh.subdivide_depth = 32
-		carriageway.mesh = carriageway_mesh
-		carriageway.position = Vector3(HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET, 0.075, 0.0)
+		carriageway.mesh = _create_highway_surface_mesh(
+			HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET,
+			CARRIAGEWAY_WIDTH,
+			HIGHWAY_LENGTH,
+			0.159,
+			2,
+			32
+		)
+		carriageway.position = Vector3.ZERO
 		carriageway.material_override = highway_asphalt
 		carriageway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(carriageway)
