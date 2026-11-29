@@ -4212,7 +4212,7 @@ func _run_gameplay_test() -> void:
 	if road_system == null:
 		_finish()
 		return
-	road_system.seed_starter_access()
+	road_system.initialize_gateway()
 	_test_road_gateway_connectivity(road_system)
 	_test_road_path_transaction(road_system)
 	var starter_road_count: int = road_system.get_road_count()
