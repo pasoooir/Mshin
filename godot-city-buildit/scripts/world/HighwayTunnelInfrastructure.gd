@@ -53,7 +53,7 @@ func build_geometry_for_acceptance() -> bool:
 	_build_mountain_ridges()
 	_build_tunnel_bores()
 	_geometry_built = true
-	return get_child_count() == 6
+	return _mountain_vertex_counts.size() == 2 and _tunnel_roof_vertex_counts.size() == 2
 
 func _ready() -> void:
 	# Geometry construction is resource-only and works in headless mode too;
