@@ -386,7 +386,7 @@ func validate_active_stroke() -> Dictionary:
 	for segment_index in range(points.size() - 1):
 		var segment_start: Vector3 = points[segment_index]
 		var segment_end: Vector3 = points[segment_index + 1]
-		var sample_count := maxi(1, ceili(segment_start.distance_to(segment_end)))
+		var sample_count := maxi(1, ceili(segment_start.distance_to(segment_end) / 0.5))
 		for sample_index in range(sample_count + 1):
 			var sample_position := segment_start.lerp(segment_end, float(sample_index) / float(sample_count))
 			var cell: Vector2i = build_manager.call("world_to_grid", sample_position)
