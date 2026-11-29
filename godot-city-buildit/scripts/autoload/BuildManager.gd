@@ -8,6 +8,8 @@ signal placement_mode_changed(active: bool)
 
 const GRID_SIZE: float = 2.0
 const WORLD_HALF_CELLS: int = 40
+const ROAD_V3_SHOULDER_CLEARANCE := 0.34
+const ROAD_V3_ACCESS_CLEARANCE := 0.44
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
 const BUILDING_MODEL_REGISTRY := {
 	# Each entry is keyed by an exact gameplay type ID. A category-wide model
@@ -326,7 +328,7 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null:
 		return false
-	if road_system is RoadSystemV3Script:
+	if road_system is RoadSystemV3:
 		for x in range(size.x):
 			var north_point := Vector3(float(anchor.x + x) * 2.0 + 1.0, 0.175, float(anchor.y) * 2.0)
 			var south_point := Vector3(float(anchor.x + x) * 2.0 + 1.0, 0.175, float(anchor.y + size.y) * 2.0)
@@ -651,7 +653,7 @@ func get_restore_placement_block_reason(grid_pos: Vector2i, type_id: String, rot
 	for cell in get_footprint_cells(grid_pos, size):
 		if not LandExpansionManager.is_cell_unlocked(cell):
 			return "footprint cell %s is locked land" % str(cell)
-		if road_system is RoadSystemV3Script:
+		if road_system is RoadSystemV3:
 			if road_system.has_road_near_position(grid_to_world(cell), ROAD_V3_SHOULDER_CLEARANCE):
 				return "footprint cell %s overlaps a Road V3 surface or shoulder" % str(cell)
 		elif road_system != null and road_system.has_road(cell):
