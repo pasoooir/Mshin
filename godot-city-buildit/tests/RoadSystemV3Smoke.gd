@@ -10,7 +10,7 @@ func _run() -> void:
 	roads.set_render_scene_nodes_enabled(false)
 	assert(roads.initialize_gateway())
 	assert(roads.initialize_gateway())
-	assert(roads.get_path_count() == 6)
+	assert(roads.get_path_count() == 7)
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
@@ -85,7 +85,7 @@ func _run() -> void:
 	assert(roads.graph.get_path("city-main").is_empty())
 	assert(roads.graph.get_path("north-tee").is_empty())
 	for path_id in roads.graph.get_path_ids():
-		assert(path_id.begins_with("__highway_") or path_id.begins_with("__ramp_stub_"))
+		assert(path_id.begins_with("__highway_") or path_id.begins_with("__ramp_stub_") or path_id.begins_with("__starter_"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
 	var migration_system := RoadSystem.new()
 	migration_system.set_render_scene_nodes_enabled(false)
