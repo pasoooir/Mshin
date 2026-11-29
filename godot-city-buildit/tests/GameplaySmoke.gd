@@ -3098,7 +3098,20 @@ func _test_emergency_service_tier_happiness() -> void:
 			water_provider.global_position = Vector3(provider_x, 0.0, 0.0)
 			BuildManager.buildings[facility.building_id] = facility
 			ServiceManager.recalculate_from_buildings()
-			print("[GameplaySmoke] emergency tier ", service_id, " operational=", BuildManager.is_building_operational(facility), " power=", ServiceManager.power_served_ids.has(facility.building_id), " water=", ServiceManager.water_served_ids.has(facility.building_id), " workers=", ServiceManager.workforce_served_ids.has(facility.building_id), " population=", GameManager.population, " available_workers=", ServiceManager.available_workers, " road=", BuildManager.has_road_access(facility.grid_pos, facility.definition.get("size", Vector2i.ONE)))
+			print("[GameplaySmoke] emergency tier ", service_id,
+				" operational=", BuildManager.is_building_operational(facility),
+				" power=", ServiceManager.power_served_ids.has(facility.building_id),
+				" water=", ServiceManager.water_served_ids.has(facility.building_id),
+				" workers=", ServiceManager.workforce_served_ids.has(facility.building_id),
+				" population=", GameManager.population,
+				" available_workers=", ServiceManager.available_workers,
+				" total_power=", ServiceManager.total_power,
+				" total_water=", ServiceManager.total_water,
+				" provider_distance=", power_provider.global_position.distance_to(facility.global_position),
+				" coverage_radius=", ServiceManager.coverage_radius,
+				" nearby_power=", ServiceManager._has_nearby_utility(facility, "power"),
+				" nearby_water=", ServiceManager._has_nearby_utility(facility, "water"),
+				" road=", BuildManager.has_road_access(facility.grid_pos, facility.definition.get("size", Vector2i.ONE)))
 			_check(str(facility.definition.get("service_group", "")) == service_group, "Emergency service catalog tier must belong to its declared service group: " + service_id)
 			_check(served_ids.has(home.building_id), "Every connected emergency service tier must serve a connected home inside its catalog radius: " + service_id)
 			var coverage_warnings: Dictionary = HappinessManager.get_city_service_warnings().get("counts", {})
@@ -3182,6 +3195,7 @@ func _test_emergency_service_tier_happiness() -> void:
 		home_node.free()
 	if road_system is RoadSystemV3Script:
 		road_system.remove_path(emergency_access_path_id)
+		road_system.remove_path(emergency_home_access_path_id)
 		road_system.remove_path(emergency_home_access_path_id)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
