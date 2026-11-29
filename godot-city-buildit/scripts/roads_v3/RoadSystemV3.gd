@@ -447,7 +447,7 @@ func has_road_near_position(world_position: Vector3, clearance: float = ROAD_ACC
 	return not sample.is_empty() and float(sample["distance"]) <= float(sample["width"]) * 0.5 + clearance
 
 func is_road_connected_to_gateway(cell: Vector2i) -> bool:
-	var sample := get_nearest_road_sample(_cell_world_position(cell))
+	var sample := get_nearest_road_sample(_cell_world_position(cell), GATEWAY_PATH_ID)
 	return not sample.is_empty() and float(sample["distance"]) <= maxf(float(sample["width"]) * 0.5, ROAD_ACCESS_CLEARANCE) and is_path_gateway_connected(str(sample["path_id"]))
 
 func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:
@@ -711,4 +711,4 @@ func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0
 		return false
 	if float(sample["distance"]) > float(sample["width"]) * 0.5 + extra_clearance:
 		return false
-	return is_path_gateway_connected(str(sample["path_id"]))
+	return true
