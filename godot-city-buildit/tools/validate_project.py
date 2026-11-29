@@ -320,7 +320,6 @@ for contract in [
     if contract not in camera_controller_source:
         errors.append(f"Camera ground-anchor/ownership contract is missing: {contract}")
 service_manager_source = (ROOT / "scripts/autoload/ServiceManager.gd").read_text(encoding="utf-8")
-road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
 happiness_manager_source = (ROOT / "scripts/autoload/HappinessManager.gd").read_text(encoding="utf-8")
 gameplay_smoke_source = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
 notification_preferences_smoke_source = (ROOT / "tests/notification_preferences_smoke.gd").read_text(encoding="utf-8")
@@ -1051,11 +1050,6 @@ for visual_contract in [
     "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
     "func _get_highway_ramp_specs() -> Array[Dictionary]:",
-    "const RoadPathDataScript = preload(\"res://scripts/roads/data/RoadPathData.gd\")",
-    "const RoadGeometryUtilsScript = preload(\"res://scripts/roads/geometry/RoadGeometryUtils.gd\")",
-    "const RoadMeshGeneratorScript = preload(\"res://scripts/roads/geometry/RoadMeshGenerator.gd\")",
-    "RoadMeshGeneratorScript.build_surface(path)",
-    "RoadGeometryUtilsScript.build_join_frames(centerline, packed_widths)",
     "ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
     "ramp_material.disable_receive_shadows = true",
     'ramp_material.albedo_color = Color("#555C59")',
@@ -1146,33 +1140,48 @@ for icon_name, (category, icon_id) in build_icon_paths.items():
     if bit_depth != 8 or color_type != 6:
         errors.append(f"Required Build icon must be PNG-32 RGBA: {category}/{icon_id}.png")
 
-# Road rendering must be neighbor-driven, connected, seamless and independent from gameplay rules.
-road_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
+# Road V3 is the only authoritative city-road graph, placement, persistence and rendering runtime.
+road_v3_source = (ROOT / "scripts/roads_v3/RoadSystemV3.gd").read_text(encoding="utf-8")
+road_v3_runtime_source = (ROOT / "scripts/roads_v3/RoadNetworkRuntimeV3.gd").read_text(encoding="utf-8")
+road_v3_graph_source = (ROOT / "scripts/roads_v3/RoadGraphV3.gd").read_text(encoding="utf-8")
 for road_contract in [
-    "func get_road_connections(", "func get_road_tile_kind(",
-    "TILE_END", "TILE_STRAIGHT", "TILE_CORNER", "TILE_T", "TILE_CROSS",
-    "func _refresh_road_neighborhood(", "func _refresh_road_mesh(",
-    "func _create_road_mesh(", "SurfaceTool.new()", "ArrayMesh.new()",
-    "RoadSurfaceMaterialScript = preload(\"res://scripts/systems/RoadSurfaceMaterial.gd\")",
-    "func _get_asphalt_material(",
-    "ROAD_TEXTURE_WORLD_SCALE", "func _add_road_markings(",
-    "const ROAD_RENDER_CHUNK_SIZE: int = 8", "func _rebuild_road_render_chunk(",
-    "func _refresh_road_render_chunks_for_cells(", "append_from(tile_node.mesh, surface_index, local_transform)",
-    "for x in range(chunk_key.x * ROAD_RENDER_CHUNK_SIZE", "for z in range(chunk_key.y * ROAD_RENDER_CHUNK_SIZE",
-    "func _add_crosswalk(", "func get_crosswalk_span(", "func get_stop_line_span(",
-    "const CROSSWALK_STRIPE_COUNT: int = 5", "func _get_sidewalk_material(",
-    "func _get_curb_material(", "road_placed.emit(grid_pos)",
-    "road_removed.emit(grid_pos)", "func validate_road_path(",
-    "func place_road_path(", "EconomyManager.spend_simoleons(total_cost)",
-    "func get_road_placement_error(",
-    "func get_disconnected_road_count_if_removed(",
-    "func get_disconnected_building_count_if_removed(",
-    "func _building_has_access_to_network("
+    "func initialize_gateway() -> bool:",
+    "func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:",
+    "func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:",
+    "func place_road_path(path_cells: Array[Vector2i]) -> bool:",
+    "func validate_active_stroke() -> Dictionary:",
+    "func commit_active_stroke() -> bool:",
+    "func get_road_cell_equivalent_count() -> int:",
+    "func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:",
+    "func update_path_widths(path_id: String, widths: PackedFloat32Array) -> bool:",
 ]:
-    if road_contract not in road_source:
-        errors.append(f"Road visual/gameplay contract is missing: {road_contract}")
-if "BoxMesh.new()" in road_source or "line_mesh" in road_source:
-    errors.append("Road tiles must use the combined neighbor-driven mesh, not isolated BoxMesh strips")
+    if road_contract not in road_v3_source + road_v3_runtime_source:
+        errors.append(f"Road V3 city-system contract is missing: {road_contract}")
+for graph_contract in [
+    "func add_path(",
+    "func set_path_widths(",
+    "func are_paths_connected(",
+    "func get_connected_component(",
+    "func validate()",
+    "func to_dict()",
+]:
+    if graph_contract not in road_v3_graph_source:
+        errors.append(f"Road V3 graph invariant contract is missing: {graph_contract}")
+for legacy_road_file in [
+    ROOT / "scripts/systems/RoadSystem.gd",
+    ROOT / "scripts/roads/systems/RoadNetworkManager.gd",
+    ROOT / "scripts/roads/data/RoadNetworkData.gd",
+    ROOT / "scripts/roads/data/RoadPathData.gd",
+    ROOT / "scripts/roads/data/RoadJunctionData.gd",
+    ROOT / "scripts/roads/geometry/RoadGeometryUtils.gd",
+    ROOT / "scripts/roads/geometry/RoadMeshGenerator.gd",
+    ROOT / "scripts/roads/geometry/RoadJunctionGenerator.gd",
+    ROOT / "scripts/roads/systems/RoadValidation.gd",
+]:
+    if legacy_road_file.exists():
+        errors.append(f"Legacy Road V1/V2 runtime file still exists: {legacy_road_file.relative_to(ROOT)}")
+if "RoadSystem.gd" in main_scene_source or "scripts/systems/RoadSystem.gd" in main_scene_source:
+    errors.append("Main scene must instantiate Road V3, not the legacy RoadSystem")
 if "func _refresh_road_neighborhood" in road_source:
     refresh_body = re.search(r"func _refresh_road_neighborhood\(.*?(?=\nfunc |\Z)", road_source, re.S)
     if refresh_body is None or "CARDINAL_DIRECTIONS" not in refresh_body.group(0):
@@ -1708,27 +1717,24 @@ for contract in [
     if contract not in happiness_manager_source:
         errors.append(f"Emergency service-group happiness contract is missing: {contract}")
 for contract in [
-    "GATEWAY_ROAD_CELL",
-    "func get_gateway_connected_roads()",
-    "func is_road_connected_to_gateway(",
-    "func invalidate_road_connectivity_cache()",
-    "func clear_roads()",
-    "func restore_road(grid_pos: Vector2i) -> bool:",
-    "Road must connect to the active highway network.",
-    "if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):",
+    "func is_path_gateway_connected(path_id: String) -> bool:",
+    "func has_gateway_road_access(world_position: Vector3",
+    "func validate_build_path(",
+    "func validate_active_stroke() -> Dictionary:",
+    "func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:",
 ]:
-    if contract not in road_system_source:
-        errors.append(f"Road gateway connectivity contract is missing: {contract}")
-if "road_system.is_road_connected_to_gateway(" not in build_manager:
-    errors.append("Building road access must require a path-connected road tile.")
+    if contract not in road_v3_source:
+        errors.append(f"Road V3 gateway connectivity/migration contract is missing: {contract}")
+if "road_system.has_gateway_road_access(" not in build_manager:
+    errors.append("Building road access must require a Road V3 path connected to the permanent gateway.")
 for contract in [
-    "func _test_road_gateway_connectivity(",
-    "must disconnect the far road segment from the highway gateway",
-    "must not extend a disconnected road segment",
-    "Restoring the bridge must reconnect the far road segment",
+    "Road V3 must seed the divided highway, gateway connector and free starter street.",
+    "New Road V3 city paths must remain connected to the highway gateway.",
+    "A disconnected Road V3 route was incorrectly accepted.",
+    "Road V3 snapshot could not be restored",
 ]:
-    if contract not in gameplay_smoke_source:
-        errors.append(f"Road gateway connectivity regression test is missing: {contract}")
+    if contract not in gameplay_smoke_source + save_manager_source:
+        errors.append(f"Road V3 gateway/persistence regression assertion is missing: {contract}")
 
 for contract in [
     "func _test_emergency_service_tier_happiness() -> void:",
