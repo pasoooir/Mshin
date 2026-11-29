@@ -925,12 +925,16 @@ func _get_directional_ramp_definitions() -> Array[Dictionary]:
 		},
 		{
 			"id": WESTBOUND_ENTRY_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 200.0), Vector3(-24.0, city_y, 80.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 80.0), 5.8, 0.62),
+			# The westbound entry sweeps outside the motorway before crossing
+			# the eastbound carriageway on a long, shallow flyover.
+			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 350.0), Vector3(-24.0, city_y, 160.0), Vector3(-180.0, highway_y, 300.0), 5.8, 0.30),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_EXIT_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -200.0), Vector3(-17.5, city_y, 0.0), Vector3(-90.0, highway_y, -80.0), Vector3(-24.0, city_y, -90.0), 5.8, 0.45),
+			# The westbound exit diverges through its own outer-shoulder
+			# opening, loops outside the motorway and rises over eastbound traffic.
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -350.0), Vector3(-17.5, city_y, 0.0), Vector3(-180.0, highway_y, -280.0), Vector3(-40.0, highway_y, -120.0), 5.8, 0.72),
 			"widths": _make_ramp_widths(17)
 		}
 	]
@@ -945,10 +949,12 @@ func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, cont
 		var x := inverse_t * inverse_t * inverse_t * start.x + 3.0 * inverse_t * inverse_t * t * control_a.x + 3.0 * inverse_t * t * t * control_b.x + t * t * t * finish.x
 		var z := inverse_t * inverse_t * inverse_t * start.z + 3.0 * inverse_t * inverse_t * t * control_a.z + 3.0 * inverse_t * t * t * control_b.z + t * t * t * finish.z
 		var base_y := lerpf(start.y, finish.y, t)
-		# The peak can be shifted to the actual opposing-carriageway crossing.
-		# Both approach ends remain smooth while the vertical crest stays rounded.
+		# Cubic smoothstep gives zero vertical grade at the ramp endpoints
+		# and at the crest, avoiding the sharp pitch of a sine half-wave.
 		var peak_t := clampf(overpass_peak_t, 0.05, 0.95)
-		var deck_profile := sin(PI * 0.5 * t / peak_t) if t <= peak_t else cos(PI * 0.5 * (t - peak_t) / (1.0 - peak_t))
+		var profile_t := t / peak_t if t <= peak_t else (1.0 - t) / (1.0 - peak_t)
+		profile_t = clampf(profile_t, 0.0, 1.0)
+		var deck_profile := profile_t * profile_t * (3.0 - 2.0 * profile_t)
 		var y := base_y + deck_profile * maxf(0.0, overpass_height)
 		points.append(Vector3(x, y, z))
 	return points
