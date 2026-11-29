@@ -205,7 +205,7 @@ func _process(delta: float) -> void:
 		_vehicles[index] = vehicle
 
 func _spawn_random_route_vehicle() -> void:
-	var direction := 1 if _spawn_serial % 2 == 0 else -1
+	var direction := 1 if int(_spawn_serial / 2) % 2 == 0 else -1
 	var route_id := ""
 	var lane_index := 1
 	var route_slot := _spawn_serial % 8
