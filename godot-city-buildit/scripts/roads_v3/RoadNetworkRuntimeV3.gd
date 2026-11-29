@@ -7,6 +7,7 @@ const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
 const AsphaltGenerator = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
+const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControllerV3.gd")
 
 const SHOULDER_WIDTH := 0.55
 const EDGE_LINE_WIDTH := 0.12
@@ -15,8 +16,12 @@ const MARKING_LIFT := 0.008
 const JUNCTION_LIFT := 0.012
 
 signal network_changed(path_count: int, junction_count: int)
+signal road_mode_changed(active: bool)
 
 var graph: RoadGraphV3
+var is_road_mode: bool = false
+var _stroke_graph: RoadGraphV3
+var _stroke_controller: RoadPlacementControllerV3
 var _path_render_nodes: Dictionary = {}
 var _junction_render_nodes: Dictionary = {}
 var _asphalt_material: StandardMaterial3D
@@ -26,6 +31,46 @@ var _marking_material: StandardMaterial3D
 func _init() -> void:
 	graph = Graph.new()
 	_create_materials()
+
+func set_road_mode(active: bool) -> void:
+	if is_road_mode == active:
+		return
+	is_road_mode = active
+	if not active:
+		cancel_stroke()
+	road_mode_changed.emit(is_road_mode)
+
+func begin_stroke(start: Vector3, width: float = 6.0) -> bool:
+	if not is_road_mode or _stroke_controller != null:
+		return false
+	_stroke_graph = Graph.from_dict(graph.to_dict())
+	if _stroke_graph == null:
+		return false
+	_stroke_controller = PlacementController.new(_stroke_graph)
+	if not _stroke_controller.begin_stroke(start, width):
+		cancel_stroke()
+		return false
+	return true
+
+func append_stroke_point(point: Vector3, width: float = 6.0) -> bool:
+	return _stroke_controller != null and _stroke_controller.append_point(point, width)
+
+func get_stroke_preview_points() -> PackedVector3Array:
+	return _stroke_controller.get_preview_points() if _stroke_controller != null else PackedVector3Array()
+
+func commit_stroke(path_id: String) -> bool:
+	if _stroke_controller == null or not _stroke_controller.commit_stroke(path_id):
+		return false
+	var candidate := _stroke_graph
+	_stroke_controller = null
+	_stroke_graph = null
+	return _commit_candidate(candidate)
+
+func cancel_stroke() -> void:
+	if _stroke_controller != null:
+		_stroke_controller.cancel_stroke()
+	_stroke_controller = null
+	_stroke_graph = null
 
 func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	var candidate := Graph.from_dict(graph.to_dict())
