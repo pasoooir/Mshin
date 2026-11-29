@@ -149,7 +149,6 @@ func take_over_camera_drag(pointer_id: int, screen_position: Vector2) -> bool:
 	pointer_last_position.erase(pointer_id)
 	placement_rotate_pointer.erase(pointer_id)
 	road_stroke_active.erase(pointer_id)
-	road_stroke_last_cell.erase(pointer_id)
 	return true
 
 # Kept for callers that only need to query a pending building hold.
@@ -446,7 +445,10 @@ func _clear_bulldoze_highlight() -> void:
 
 func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	var roads = road_system if road_system != null else _road_system()
-	if roads != null and roads.has_road(grid):
+	if not roads is RoadSystemV3:
+		_set_status("Road V3 is unavailable; demolition was not performed.")
+		return
+	if roads.has_road(grid):
 		_clear_bulldoze_highlight()
 		var disconnected_count: int = int(roads.get_disconnected_road_count_if_removed(grid))
 		var disconnected_building_count: int = int(roads.get_disconnected_building_count_if_removed(grid))
@@ -581,16 +583,8 @@ func _handle_tap(screen_position: Vector2) -> void:
 		else:
 			_set_status(road_system.get_road_upgrade_error(cell))
 		return
-	if road_system and road_system.is_road_mode:
-		if road_system is RoadSystemV3:
-			_set_status("Drag from an existing highway-connected road to extend the network. Release to build.")
-			return
-		var path: Array[Vector2i] = [cell]
-		var validation: Dictionary = road_system.validate_road_path(path)
-		if bool(validation.get("valid", false)) and road_system.place_road_path(path):
-			_set_status("Road placed. Cost: %d Simoleons." % int(validation.get("cost", 0)))
-		else:
-			_set_status(str(validation.get("error", road_system.get_road_placement_error(cell))))
+	if road_system != null and road_system.is_road_mode:
+		_set_status("Drag from an existing highway-connected road to extend the network. Release to build.")
 		return
 	if BuildManager.is_placing:
 		var grid := BuildManager.world_to_grid(world_position)
