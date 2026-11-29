@@ -276,7 +276,7 @@ for script in re.findall(r'="[*]res://([^"]+)"', project):
 build_manager = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
-if "const HIGHWAY_LENGTH := 700.0" not in world_presentation_source or "for segment in range(-55, 56):" not in world_presentation_source:
+if "const HIGHWAY_LENGTH := 700.0" not in world_presentation_source or "for segment in range(-58, 59):" not in world_presentation_source:
     errors.append("Regional highway must remain visually continuous along the city gateway edge")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
@@ -1124,7 +1124,7 @@ if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
-if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0) or "lane_positions.append(Vector3(lane_x, 0.164, lane_z))" not in lane_body.group(0) or "HIGHWAY_ACCESS_OPENING_LENGTH" in lane_body.group(0):
+if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-58, 59)" not in lane_body.group(0) or "lane_positions.append(Vector3(lane_x, 0.164, lane_z))" not in lane_body.group(0) or "HIGHWAY_ACCESS_OPENING_LENGTH" in lane_body.group(0):
     errors.append("Highway lane markings must remain batched and continuous through the central median station")
 
 starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_source, re.S)
