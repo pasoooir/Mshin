@@ -259,6 +259,10 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Ramp shoulders must use the dedicated ramp road class")
 			get_tree().quit(1)
 			return
+		if road_system.should_render_center_dashes(ramp_id) or not road_system.should_render_direction_arrows(ramp_id):
+			push_error("[VisualPresentationSmoke] Single-lane ramps must keep directional arrows and omit a false center divider")
+			get_tree().quit(1)
+			return
 	for elevated_ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
 		var elevated_path: Dictionary = road_system.graph.get_path(elevated_ramp_id)
 		var elevated_points: PackedVector3Array = elevated_path.get("points", PackedVector3Array())
