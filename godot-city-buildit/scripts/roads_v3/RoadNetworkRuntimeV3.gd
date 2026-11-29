@@ -361,7 +361,11 @@ func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		if junction_mesh == null:
 			push_warning("[RoadNetworkRuntimeV3] Junction mesh staging failed at node %d; incident paths: %s" % [int(node_id), str(source_graph.get_node_paths(node_id))])
 			return null
-		result[node_id] = junction_mesh
+		var crosswalk_mesh := WayfindingGenerator.build_junction_crosswalks(source_graph, node_id, _wayfinding_material)
+		result[node_id] = {
+			"surface": junction_mesh,
+			"crosswalks": crosswalk_mesh
+		}
 	return result
 
 func _instantiate_path_render_nodes(meshes_by_path: Dictionary) -> Dictionary:
@@ -394,9 +398,16 @@ func _instantiate_path_render_nodes(meshes_by_path: Dictionary) -> Dictionary:
 func _instantiate_junction_render_nodes(meshes_by_node: Dictionary) -> Dictionary:
 	var result := {}
 	for node_id in meshes_by_node.keys():
-		var junction_node := _mesh_node("RoadV3_Junction_%d" % int(node_id), meshes_by_node[node_id])
+		var details: Dictionary = meshes_by_node[node_id]
+		var junction_node := _mesh_node("RoadV3_Junction_%d" % int(node_id), details["surface"])
 		junction_node.position.y += JUNCTION_LIFT
-		result[node_id] = [junction_node]
+		var nodes: Array[Node3D] = [junction_node]
+		var crosswalk_mesh: ArrayMesh = details["crosswalks"]
+		if crosswalk_mesh != null:
+			var crosswalk_node := _mesh_node("RoadV3_Crosswalk_%d" % int(node_id), crosswalk_mesh)
+			crosswalk_node.position.y += MARKING_LIFT
+			nodes.append(crosswalk_node)
+		result[node_id] = nodes
 	return result
 
 func _build_street_lighting_node(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> Node3D:
