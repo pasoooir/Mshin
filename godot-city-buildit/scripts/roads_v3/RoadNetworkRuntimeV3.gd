@@ -100,18 +100,21 @@ func _build_path_render_nodes(source_graph: RoadGraphV3) -> Variant:
 		var widths: PackedFloat32Array = path["widths"]
 		var asphalt_mesh := AsphaltGenerator.build_surface(points, widths, _asphalt_material)
 		if asphalt_mesh == null:
+			_free_staged_nodes(result)
 			return null
 		var nodes: Array[Node3D] = []
 		nodes.append(_mesh_node("RoadV3_Asphalt_" + path_id, asphalt_mesh))
 		var shoulders := DetailGenerator.build_shoulder_surfaces(points, widths, SHOULDER_WIDTH, _shoulder_material)
 		if shoulders.size() != 2:
 			_free_staged_nodes({path_id: nodes})
+			_free_staged_nodes(result)
 			return null
 		for index in range(shoulders.size()):
 			nodes.append(_mesh_node("RoadV3_Shoulder_%d_%s" % [index, path_id], shoulders[index]))
 		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
 		if markings.size() != 2:
 			_free_staged_nodes({path_id: nodes})
+			_free_staged_nodes(result)
 			return null
 		for index in range(markings.size()):
 			var marking_node := _mesh_node("RoadV3_EdgeLine_%d_%s" % [index, path_id], markings[index])
@@ -127,6 +130,7 @@ func _build_junction_render_nodes(source_graph: RoadGraphV3) -> Variant:
 			continue
 		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
 		if junction_mesh == null:
+			_free_staged_nodes(result)
 			return null
 		var junction_node := _mesh_node("RoadV3_Junction_%d" % node_id, junction_mesh)
 		junction_node.position.y += JUNCTION_LIFT
