@@ -109,6 +109,8 @@ func cancel_stroke() -> void:
 	clear_stroke_preview()
 
 func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
+	if _stroke_controller != null:
+		return false
 	var candidate := Graph.from_dict(graph.to_dict())
 	if candidate == null:
 		return false
@@ -117,12 +119,16 @@ func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32
 	return _commit_candidate(candidate)
 
 func remove_path(path_id: String) -> bool:
+	if _stroke_controller != null:
+		return false
 	var candidate := Graph.from_dict(graph.to_dict())
 	if candidate == null or not candidate.remove_path(path_id):
 		return false
 	return _commit_candidate(candidate)
 
 func restore_network(snapshot: Dictionary) -> bool:
+	if _stroke_controller != null:
+		return false
 	var candidate := Graph.from_dict(snapshot)
 	if candidate == null:
 		return false
