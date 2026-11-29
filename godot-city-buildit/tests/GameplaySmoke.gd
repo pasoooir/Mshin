@@ -345,9 +345,9 @@ func _test_highway_traffic_visual() -> void:
 	_check(distinct_cruise_speeds.size() > 1, "Motorway drivers must not share one fixed cruise speed.")
 	traffic._process(1.0)
 	_check(traffic.get_vehicle_position(0).distance_to(start) > 1.7, "Motorway vehicles must move along their assigned lanes.")
-	for _frame in range(600):
+	for _frame in range(1800):
 		traffic._process(0.1)
-	_check(traffic.get_completed_lane_change_count() > 0, "A sustained motorway simulation must complete at least one safe overtaking lane change.")
+	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute motorway simulation must complete repeated safe overtaking lane changes.")
 	traffic.free()
 
 func _test_city_road_surface_detail_contract() -> void:
