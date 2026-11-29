@@ -20,17 +20,20 @@ const CITY_HALF_EXTENT := 40
 
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
-const HIGHWAY_CENTER_X := -55.0
+const HIGHWAY_CENTER_X := -55.7
 const HIGHWAY_LENGTH := 700.0
-const HIGHWAY_LANE_COUNT := 6
+const HIGHWAY_LANE_COUNT := 7
 const HIGHWAY_MEDIAN_WIDTH := 0.8
 const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
 const HIGHWAY_CONNECTOR_END_X := -16.5
 const HIGHWAY_CONNECTOR_OVERLAP := 0.18
-const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
-const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
-const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
-const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]
+const HIGHWAY_EASTBOUND_WIDTH := 14.0
+const HIGHWAY_WESTBOUND_WIDTH := 11.2
+const HIGHWAY_EASTBOUND_X := -48.3
+const HIGHWAY_WESTBOUND_X := -61.7
+const HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET := 14.4
+const HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET := 11.6
+const HIGHWAY_LANE_DIVIDER_X: Array[float] = [-44.8, -48.3, -51.8, -63.45, -59.95]
 const HIGHWAY_LAMP_COUNT := 12
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
@@ -99,7 +102,7 @@ func _ready() -> void:
 func _build_highway_tunnel_infrastructure() -> void:
 	var infrastructure := HighwayTunnelInfrastructureScript.new()
 	infrastructure.name = "HighwayTunnelInfrastructure"
-	infrastructure.configure(HIGHWAY_CENTER_X, HIGHWAY_LENGTH, HIGHWAY_CARRIAGEWAY_WIDTH * 2.0 + HIGHWAY_MEDIAN_WIDTH)
+	infrastructure.configure(HIGHWAY_CENTER_X, HIGHWAY_LENGTH, HIGHWAY_EASTBOUND_WIDTH + HIGHWAY_WESTBOUND_WIDTH + HIGHWAY_MEDIAN_WIDTH)
 	add_child(infrastructure)
 
 func _build_highway_traffic() -> void:
@@ -701,7 +704,7 @@ func _build_coastal_highway() -> void:
 			var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, segment_length / HIGHWAY_LENGTH))
 			var center_z := (segment.y + segment.z) * 0.5
 			var rail_index := level_index * rail_segments.size() + segment_index
-			rails.set_instance_transform(rail_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * 13.35, rail_y, center_z)))
+			rails.set_instance_transform(rail_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * (segment.x > 0.0 ? HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET : HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET), rail_y, center_z)))
 	var guardrails := MultiMeshInstance3D.new()
 	guardrails.name = "HighwayGuardrails"
 	guardrails.multimesh = rails
@@ -719,7 +722,7 @@ func _build_coastal_highway() -> void:
 			var post_z := -HIGHWAY_LENGTH * 0.5 + 4.0 + float(index) * 6.0
 			if _is_highway_clearance_gap(side, post_z):
 				continue
-			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.39, post_z))
+			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * (side > 0.0 ? HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET : HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET), 0.39, post_z))
 	var post_mesh := CylinderMesh.new()
 	post_mesh.top_radius = 0.045
 	post_mesh.bottom_radius = 0.055
@@ -751,7 +754,7 @@ func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 		road_system = get_parent().get_node_or_null("RoadSystem")
 	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
 		return gaps
-	var rail_x := HIGHWAY_CENTER_X + 13.35 if side > 0.0 else HIGHWAY_CENTER_X - 13.35
+	var rail_x := HIGHWAY_CENTER_X + HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET if side > 0.0 else HIGHWAY_CENTER_X - HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET
 	var ramp_ids: Array[String] = []
 	if side > 0.0:
 		# The two at-grade eastbound slip ramps cross the city-facing rail.
@@ -809,7 +812,7 @@ func _is_highway_clearance_gap(side: float, z_position: float) -> bool:
 
 
 func _get_highway_connector_bounds() -> Vector2:
-	var east_carriageway_outer_edge := HIGHWAY_CENTER_X + HIGHWAY_CARRIAGEWAY_OFFSET + HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
+	var east_carriageway_outer_edge := HIGHWAY_EASTBOUND_X + HIGHWAY_EASTBOUND_WIDTH * 0.5
 	return Vector2(east_carriageway_outer_edge - HIGHWAY_CONNECTOR_OVERLAP, HIGHWAY_CONNECTOR_END_X)
 
 
@@ -1011,7 +1014,7 @@ func _build_highway_reflectors() -> void:
 		for index in range(0, 70):
 			var z := -HIGHWAY_LENGTH * 0.5 + 5.0 + float(index) * 10.0
 			if not _is_highway_clearance_gap(side, z):
-				shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * 13.12, 0.12, z))
+				shoulder_positions.append(Vector3(HIGHWAY_CENTER_X + side * (HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET - 0.23 if side > 0.0 else HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET - 0.23), 0.12, z))
 			median_positions.append(Vector3(HIGHWAY_CENTER_X + side * 0.34, 0.735, z))
 	var reflector_mesh := BoxMesh.new()
 	reflector_mesh.size = Vector3(0.12, 0.035, 0.22)
@@ -1034,7 +1037,7 @@ func _build_highway_reflectors() -> void:
 			var z := -HIGHWAY_LENGTH * 0.5 + 2.5 + float(index) * 2.5
 			if _is_highway_clearance_gap(side, z):
 				continue
-			rumble_positions.append(Vector3(HIGHWAY_CENTER_X + side * 11.92, 0.108, z))
+			rumble_positions.append(Vector3(HIGHWAY_CENTER_X + side * (HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET - 1.2 if side > 0.0 else HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET - 1.2), 0.108, z))
 	var rumble_mesh := BoxMesh.new()
 	rumble_mesh.size = Vector3(0.11, 0.008, 0.62)
 	var rumble_material := StandardMaterial3D.new()
@@ -1053,7 +1056,7 @@ func _build_highway_lighting() -> void:
 	var head_positions: Array[Vector3] = []
 	var emitter_positions: Array[Vector3] = []
 	for side in [-1.0, 1.0]:
-		var pole_x: float = HIGHWAY_CENTER_X + float(side) * 14.8
+		var pole_x: float = HIGHWAY_CENTER_X + (15.8 if side > 0 else -13.0)
 		var inward: float = -float(side)
 		for z in [-70.0, -42.0, -14.0, 14.0, 42.0, 70.0]:
 			pole_positions.append(Vector3(pole_x, 4.2, z))
@@ -1119,12 +1122,10 @@ func _add_highway_lane_dashes() -> void:
 	var dash_mesh := BoxMesh.new()
 	dash_mesh.size = Vector3(0.09, 0.012, 3.0)
 	var lane_positions: Array[Vector3] = []
-	for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS:
-		for side in [-1.0, 1.0]:
-			var lane_x: float = HIGHWAY_CENTER_X + float(side) * lane_offset
-			for segment in range(-55, 56):
-				var lane_z := float(segment) * 6.0
-				lane_positions.append(Vector3(lane_x, 0.164, lane_z))
+	for lane_x in HIGHWAY_LANE_DIVIDER_X:
+		for segment in range(-55, 56):
+			var lane_z := float(segment) * 6.0
+			lane_positions.append(Vector3(lane_x, 0.164, lane_z))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = dash_mesh
