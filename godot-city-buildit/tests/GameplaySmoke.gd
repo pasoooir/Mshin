@@ -3024,6 +3024,17 @@ func _test_emergency_service_tier_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.initialize_gateway()
+	var emergency_access_path_id := "emergency_service_access"
+	var emergency_access_points := PackedVector3Array([
+		Vector3(3.0, 0.175, 1.0),
+		Vector3(3.0, 0.175, -4.0)
+	])
+	var emergency_access_widths := PackedFloat32Array([1.16, 1.16])
+	_check(
+		road_system is RoadSystemV3Script
+		and road_system.place_build_path(emergency_access_path_id, emergency_access_points, emergency_access_widths),
+		"Emergency service fixtures must connect their providers to the permanent Gateway road."
+	)
 
 	var home := _create_service_test_home("emergency_service_test_home", 1, Vector2i(1, 1))
 	home.current_population = 100
@@ -3050,6 +3061,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
 	BuildManager.buildings[water_provider.building_id] = water_provider
 	ServiceManager.recalculate_from_buildings()
+	print("[GameplaySmoke] emergency fixture access home=", BuildManager.has_road_access(home.grid_pos, home.definition.get("size", Vector2i.ONE)), " power=", BuildManager.has_road_access(power_provider.grid_pos, power_provider.definition.get("size", Vector2i.ONE)), " water=", BuildManager.has_road_access(water_provider.grid_pos, water_provider.definition.get("size", Vector2i.ONE)))
 	var baseline_happiness := HappinessManager.calculate_home_happiness(home)
 	_check(baseline_happiness <= 92.0, "Emergency happiness test baseline must leave room for the existing +8 service bonus.")
 	var service_cases := {
@@ -3162,6 +3174,8 @@ func _test_emergency_service_tier_happiness() -> void:
 		BuildManager.buildings.erase(home_node.building_id)
 		remove_child(home_node)
 		home_node.free()
+	if road_system is RoadSystemV3Script:
+		road_system.remove_path(emergency_access_path_id)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	EconomyManager.simoleons = saved_simoleons
@@ -5063,8 +5077,8 @@ func _run_gameplay_test() -> void:
 	var restore_gate_population := GameManager.population
 	GameManager.level = 60
 	GameManager.population = 0
-	_check(not BuildManager.can_place_at(Vector2i(0, 1), "trade_depot"), "New Trade Depot placement must remain population-locked below 8,000 residents.")
-	_check(BuildManager.can_place_at(Vector2i(0, 1), "trade_depot", 0, true), "Saved Trade Depot must restore before city population is recalculated, without reapplying the original population unlock gate.")
+	_check(not BuildManager.can_place_at(Vector2i(8, 1), "trade_depot"), "New Trade Depot placement must remain population-locked below 8,000 residents.")
+	_check(BuildManager.can_place_at(Vector2i(8, 1), "trade_depot", 0, true), "Saved Trade Depot must restore before city population is recalculated, without reapplying the original population unlock gate.")
 	_check(BuildManager.get_restore_placement_block_reason(Vector2i(0, 1), "__missing_building__", 0).contains("unknown building type"), "City restore diagnostics must identify unknown saved building IDs.")
 	var restore_gate_money := EconomyManager.simoleons
 	EconomyManager.simoleons = 0
@@ -5078,7 +5092,8 @@ func _run_gameplay_test() -> void:
 	EconomyManager.simoleons = restore_gate_money
 	GameManager.level = restore_gate_level
 	GameManager.population = restore_gate_population
-	var disconnected_route: Dictionary = road_system.validate_road_path([Vector2i(20, 20), Vector2i(21, 20)])
+	var disconnected_cells: Array[Vector2i] = [Vector2i(20, 20), Vector2i(21, 20)]
+	var disconnected_route: Dictionary = road_system.validate_road_path(disconnected_cells)
 	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
 	_test_drag_gestures_do_not_place()
