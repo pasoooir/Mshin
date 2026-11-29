@@ -169,18 +169,20 @@ func _build_initial_fleet() -> void:
 		var route: Dictionary = _routes[route_id]
 		var route_length := float(route["length"])
 		var lane_stagger := 55.0
-		var usable_span := route_length - 68.0 - float(HIGHWAY_LANE_OFFSETS.size() - 1) * lane_stagger
+		const START_PROGRESS := 150.0
+		const END_MARGIN := 35.0
+		var usable_span := route_length - START_PROGRESS - END_MARGIN - float(HIGHWAY_LANE_OFFSETS.size() - 1) * lane_stagger
 		var slot_spacing := usable_span / float(INITIAL_VEHICLES_PER_LANE - 1)
 		for lane_index in range(HIGHWAY_LANE_OFFSETS.size()):
 			for slot in range(INITIAL_VEHICLES_PER_LANE):
-				# Stagger adjacent lanes longitudinally so safe front/rear gaps
-				# exist for overtaking from the first minutes of a new session.
-				var progress := 34.0 + float(slot) * slot_spacing + float(lane_index) * lane_stagger + _rng.randf_range(-4.0, 4.0)
+				# Spread the fleet through the highway section beyond the merge
+				# zone, while staggering adjacent lanes for safe lane changes.
+				var progress := START_PROGRESS + float(slot) * slot_spacing + float(lane_index) * lane_stagger + _rng.randf_range(-2.0, 2.0)
 				_spawn_vehicle(route_id, lane_index, progress)
 				# Seed a realistic spread of driver speeds. The faster first
 				# vehicle catches the slower second vehicle beyond the interchange
 				# weaving zone, where a staggered adjacent lane has a safe gap.
-				var initial_speeds: Array[float] = [31.0, 23.5, 26.0, 22.0]
+				var initial_speeds: Array[float] = [31.0, 27.0, 31.0, 22.0]
 				var vehicle_index := _vehicles.size() - 1
 				var initial_vehicle: Dictionary = _vehicles[vehicle_index]
 				initial_vehicle["speed"] = initial_speeds[slot]
@@ -416,7 +418,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		return
 	var own_position: Vector3 = own_sample["position"]
 	# Do not initiate a lane change inside the interchange weaving zone.
-	if absf(own_position.z) < 270.0:
+	if absf(own_position.z) < 180.0:
 		_overtake_rejected_zone += 1
 		return
 	var current_lane := int(vehicle["lane_index"])
