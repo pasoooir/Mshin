@@ -56,6 +56,19 @@ func _run() -> void:
 	assert(runtime.get_generated_junction_mesh_count() == 0)
 	assert(runtime.get_generated_path_mesh_count() == 2)
 	assert(not runtime.remove_path("missing"))
+
+	# A route crossing an existing degree-two node must upgrade it to a
+	# four-way junction and render one junction surface.
+	assert(runtime.add_path("north-south", PackedVector3Array([
+		Vector3(0.0, 0.0, -10.0), Vector3(0.0, 0.0, 10.0)
+	]), widths))
+	assert(runtime.get_path_count() == 4)
+	assert(runtime.get_junction_count() == 1)
+	assert(runtime.get_generated_path_mesh_count() == 4)
+	assert(runtime.get_generated_junction_mesh_count() == 1)
+	assert(runtime.get_connected_paths("west").has("north-south"))
+	assert(runtime.graph.validate().is_empty())
+
 	var stroke_runtime := RuntimeScript.new()
 	stroke_runtime.set_render_scene_nodes_enabled(false)
 	assert(not stroke_runtime.begin_stroke(Vector3.ZERO, 6.0))
