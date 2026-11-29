@@ -7,6 +7,9 @@ const Icons = preload("res://scripts/ui/Icons.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 const RoadGeometryUtilsScript = preload("res://scripts/roads/geometry/RoadGeometryUtils.gd")
+const RoadMeshGeneratorScript = preload("res://scripts/roads/geometry/RoadMeshGenerator.gd")
+const RoadPathDataScript = preload("res://scripts/roads/data/RoadPathData.gd")
+const RoadProfileScript = preload("res://scripts/roads/data/RoadProfile.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -112,6 +115,24 @@ func _test_road_geometry_v2_foundation() -> void:
 		Vector3(0.0, 0.0, 5.0)
 	])
 	_check(RoadGeometryUtilsScript.build_join_frames(duplicate_points, PackedFloat32Array([6.0, 6.0, 6.0])).is_empty(), "Degenerate centerline segments must be rejected before mesh generation.")
+
+	var path_data = RoadPathDataScript.new()
+	path_data.stable_id = "road_v2_curve_probe"
+	path_data.profile_id = "street_standard"
+	path_data.centerline = curve_points
+	path_data.widths = PackedFloat32Array([6.0, 6.0, 6.0])
+	_check(path_data.is_valid(), "Road path resources must validate their centerline and per-knot widths.")
+	var ribbon: ArrayMesh = RoadMeshGeneratorScript.build_surface(path_data)
+	_check(ribbon != null and ribbon.get_surface_count() == 1, "A valid curved road path must produce one continuous ArrayMesh surface.")
+	if ribbon != null:
+		var bounds: AABB = ribbon.get_aabb()
+		_check(bounds.size.x > 10.0 and bounds.size.z > 10.0, "A curved road ribbon must span its full path and pavement width.")
+
+	var standard_profile = RoadProfileScript.new()
+	_check(standard_profile.is_valid(), "The standard road profile resource must pass its own dimensional validation.")
+	standard_profile.has_median = false
+	standard_profile.median_width = 1.0
+	_check(not standard_profile.is_valid(), "A road profile must reject a nonzero median width when median support is disabled.")
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
