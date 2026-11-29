@@ -171,6 +171,10 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 		total_edges += neighbors.size()
 	total_edges = int(total_edges / 2.0)
 
+	for cell in cells:
+		var cell_neighbors: Array = adjacency[cell]
+		if cell_neighbors.is_empty() and cell != LEGACY_GATEWAY_CELL:
+			return {"valid": false, "error": "The legacy road data contains an isolated road tile at %s." % str(cell)}
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
 	if candidate == null:
 		return {"valid": false, "error": "The current Road V3 graph could not be cloned."}
@@ -194,10 +198,13 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 			var current_cell: Vector2i = neighbor
 			visited_edges[first_edge] = true
 			chain.append(current_cell)
-			while current_cell != LEGACY_GATEWAY_CELL and (adjacency[current_cell] as Array).size() == 2:
-				var next_cell: Vector2i = (adjacency[current_cell] as Array)[0]
+			while current_cell != LEGACY_GATEWAY_CELL:
+				var current_neighbors: Array = adjacency[current_cell]
+				if current_neighbors.size() != 2:
+					break
+				var next_cell: Vector2i = current_neighbors[0]
 				if next_cell == previous_cell:
-					next_cell = (adjacency[current_cell] as Array)[1]
+					next_cell = current_neighbors[1]
 				var next_edge := _legacy_edge_key(current_cell, next_cell)
 				if visited_edges.has(next_edge):
 					break
@@ -222,10 +229,12 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 			while current_cell != start_cell:
 				ring.append(current_cell)
 				var next_cell := Vector2i(2147483647, 2147483647)
-				for possible_next in adjacency[current_cell]:
-					if possible_next != previous_cell:
-						next_cell = possible_next
-						break
+				var current_neighbors: Array = adjacency[current_cell]
+					for possible_next_variant in current_neighbors:
+						var possible_next: Vector2i = possible_next_variant
+						if possible_next != previous_cell:
+							next_cell = possible_next
+							break
 				if next_cell.x == 2147483647:
 					break
 				var next_edge := _legacy_edge_key(current_cell, next_cell)
@@ -250,12 +259,13 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 		return {"valid": false, "error": "The legacy road cells contain an unresolved or malformed loop."}
 	var path_index := 0
 	for chain_variant in chains:
-		var chain: Array[Vector2i] = chain_variant
+		var chain: Array = chain_variant
 		if chain.size() < 2:
 			continue
 		var points := PackedVector3Array()
 		var widths := PackedFloat32Array()
-		for cell in chain:
+		for cell_variant in chain:
+			var cell: Vector2i = cell_variant
 			points.append(_legacy_cell_to_world(cell))
 			widths.append(_legacy_width_for_level(int(cell_levels.get(cell, 1))))
 		var path_id := "legacy_road_%04d" % path_index
