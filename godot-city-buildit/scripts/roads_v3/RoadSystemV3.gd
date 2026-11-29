@@ -36,6 +36,15 @@ signal road_upgraded(grid_pos: Vector2i, new_level: int)
 var is_road_upgrade_mode: bool = false
 var _next_city_path_serial: int = 1
 
+func get_path_edge_marking_sides(path_id: String) -> Array:
+	# Divided-highway inner edges are solid yellow beside the median; only the
+	# outer shoulder edge is rendered white by Road V3.
+	if path_id == HIGHWAY_EASTBOUND_PATH_ID:
+		return [-1.0]
+	if path_id == HIGHWAY_WESTBOUND_PATH_ID:
+		return [1.0]
+	return [1.0, -1.0]
+
 func _ready() -> void:
 	# Headless gameplay tests need the authoritative graph and generated-mesh
 	# counts, but the dummy renderer cannot host MeshInstance3D surfaces.
