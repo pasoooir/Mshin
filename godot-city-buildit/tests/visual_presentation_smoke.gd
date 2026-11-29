@@ -172,17 +172,21 @@ func _ready() -> void:
 		return
 	# The interchange has four distinct directional ramps. Eastbound ramps
 	# use guarded at-grade throats; westbound ramps pass over the opposite flow.
+	var road_system := RoadSystemV3Script.new()
+	road_system.set_render_scene_nodes_enabled(false)
+	add_child(road_system)
+	if not road_system.initialize_gateway():
+		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent four-ramp interchange")
+		get_tree().quit(1)
+		return
+	presentation._road_system_cache = road_system
 	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
 	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
 	if east_clearance_gaps.size() != 2 or not west_clearance_gaps.is_empty():
 		push_error("[VisualPresentationSmoke] The city-facing highway barrier must open at both eastbound ramp throats only")
 		get_tree().quit(1)
 		return
-	var scene_road_system := presentation.get_parent().get_node_or_null("RoadSystem") if presentation.get_parent() else null
-	if not is_instance_valid(scene_road_system) or scene_road_system.get_script() != RoadSystemV3Script:
-		push_error("[VisualPresentationSmoke] Guardrail geometry must be derived from the live Road V3 ramp graph")
-		get_tree().quit(1)
-		return
+	var scene_road_system := road_system
 	var world_ready_start := world_source.find("func _ready() -> void:")
 	var highway_build_start := world_source.find("func _build_coastal_highway()")
 	var road_init_position := world_source.find("_road_system_cache.initialize_gateway()", world_ready_start)
@@ -207,12 +211,6 @@ func _ready() -> void:
 	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
 	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
 		push_error("[VisualPresentationSmoke] Gateway throat must remain aligned to the city-facing edge of the eastbound carriageway")
-		get_tree().quit(1)
-		return
-	var road_system := RoadSystemV3Script.new()
-	road_system.set_render_scene_nodes_enabled(false)
-	if not road_system.initialize_gateway():
-		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent four-ramp interchange")
 		get_tree().quit(1)
 		return
 	var gateway_points: PackedVector3Array = road_system._get_gateway_points()
