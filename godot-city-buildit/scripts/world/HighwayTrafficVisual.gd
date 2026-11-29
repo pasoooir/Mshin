@@ -33,6 +33,10 @@ var _spawn_serial := 0
 var _completed_lane_changes := 0
 var _completed_city_entries := 0
 var _completed_city_exits := 0
+var _completed_eastbound_city_entries := 0
+var _completed_westbound_city_entries := 0
+var _completed_eastbound_city_exits := 0
+var _completed_westbound_city_exits := 0
 var _completed_through_trips := 0
 var _despawned_vehicles := 0
 var _spawned_vehicles := 0
@@ -69,6 +73,12 @@ func get_completed_city_entry_count() -> int:
 
 func get_completed_city_exit_count() -> int:
 	return _completed_city_exits
+
+func get_completed_city_entry_count_for_direction(direction: int) -> int:
+	return _completed_eastbound_city_entries if direction > 0 else _completed_westbound_city_entries
+
+func get_completed_city_exit_count_for_direction(direction: int) -> int:
+	return _completed_eastbound_city_exits if direction > 0 else _completed_westbound_city_exits
 
 func get_completed_through_trip_count() -> int:
 	return _completed_through_trips
@@ -205,17 +215,26 @@ func _process(delta: float) -> void:
 		_vehicles[index] = vehicle
 
 func _spawn_random_route_vehicle() -> void:
-	var direction := 1 if int(_spawn_serial / 2) % 2 == 0 else -1
+	# A deterministic eight-slot cycle guarantees both directions receive
+	# city-entry, city-exit and through traffic instead of starving westbound ramps.
+	var route_slot := _spawn_serial % 8
 	var route_id := ""
 	var lane_index := 1
-	var route_slot := _spawn_serial % 8
-	if route_slot == 0 or route_slot == 4:
-		route_id = "eastbound_city_entry" if direction > 0 else "westbound_city_entry"
-	elif route_slot == 1 or route_slot == 5:
-		route_id = "eastbound_city_exit" if direction > 0 else "westbound_city_exit"
-	else:
-		route_id = "eastbound_through" if direction > 0 else "westbound_through"
-		lane_index = _rng.randi_range(0, HIGHWAY_LANE_OFFSETS.size() - 1)
+	match route_slot:
+		0:
+			route_id = "eastbound_city_entry"
+		1:
+			route_id = "eastbound_city_exit"
+		2:
+			route_id = "westbound_city_entry"
+		3:
+			route_id = "westbound_city_exit"
+		4, 6:
+			route_id = "eastbound_through"
+			lane_index = _rng.randi_range(0, HIGHWAY_LANE_OFFSETS.size() - 1)
+		5, 7:
+			route_id = "westbound_through"
+			lane_index = _rng.randi_range(0, HIGHWAY_LANE_OFFSETS.size() - 1)
 	_spawn_vehicle(route_id, lane_index, 0.0)
 	_spawn_serial += 1
 
@@ -266,11 +285,20 @@ func _spawn_vehicle(route_id: String, lane_index: int, progress: float) -> void:
 	_spawned_vehicles += 1
 
 func _complete_vehicle_trip(vehicle: Dictionary) -> void:
+	var direction := int(vehicle["direction"])
 	match str(vehicle["route_kind"]):
 		"entry":
 			_completed_city_entries += 1
+			if direction > 0:
+				_completed_eastbound_city_entries += 1
+			else:
+				_completed_westbound_city_entries += 1
 		"exit":
 			_completed_city_exits += 1
+			if direction > 0:
+				_completed_eastbound_city_exits += 1
+			else:
+				_completed_westbound_city_exits += 1
 		_:
 			_completed_through_trips += 1
 
