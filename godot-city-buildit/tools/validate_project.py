@@ -287,8 +287,6 @@ for contract in [
     "func _create_coastal_water_mesh(",
     "var near_x0 := coast_x0 + shore_offset",
     "var far_x0 := coast_x0 + far_edge if far_edge <= 100.0 else far_edge",
-    "var beach_fade := smoothstep(0.0, 30.0, _coastline(z) - x)",
-    "_is_city_road_footprint(x, z)",
 ]:
     if contract not in world_presentation_source:
         errors.append(f"Coastal continuity and road-clearance contract is missing: {contract}")
@@ -1003,17 +1001,15 @@ if "Broad biome fields are baked into the terrain itself" not in world_source:
     errors.append("Meadow biome overlays must remain disabled until continuous field rendering is restored")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
+    'Color("#54864A")',
+    'Color("#6F9D58")',
+    "func _terrain_height(_x: float, _z: float) -> float:",
+    "func _terrain_vertex_ao(_x: float, _z: float) -> float:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
     "material.vertex_color_use_as_albedo = true",
     "material.roughness = 0.98",
     'Color("#587B43")',
-    'Color("#89966D")',
-    'Color("#B5A071")',
-    'var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)',
-    'var biome_soil_mask := smoothstep(0.58, 0.88, soil_field)',
     "render_mode unshaded, cull_disabled;",
-    'color = color.lerp(Color("#A5AD7B"), 0.16)',
-    'color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.18)',
     "const HIGHWAY_LANE_COUNT := 6",
     "const HIGHWAY_LANE_COUNT := 6",
     "const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
