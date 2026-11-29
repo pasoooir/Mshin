@@ -222,7 +222,11 @@ func _ready() -> void:
 		RoadSystemV3Script.RAMP_END_STUB_PREFIX + "highway_ramp_exit"
 	]
 	for path_id in required_highway_paths:
-		if not road_system.graph.get_path(path_id).is_empty() and not road_system.should_render_path(path_id):
+		if road_system.graph.get_path(path_id).is_empty():
+			push_error("[VisualPresentationSmoke] Permanent highway path is missing from Road V3: " + path_id)
+			get_tree().quit(1)
+			return
+		if not road_system.should_render_path(path_id):
 			push_error("[VisualPresentationSmoke] Permanent highway path is not rendered by Road V3: " + path_id)
 			get_tree().quit(1)
 			return
