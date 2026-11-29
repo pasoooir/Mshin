@@ -15,6 +15,7 @@ var _highway_center_x := -55.7
 var _highway_length := 700.0
 var _road_envelope_width := 26.0
 var _geometry_built := false
+var _mountain_flank_count := 0
 var _mountain_vertex_counts: Array[int] = []
 var _tunnel_roof_vertex_counts: Array[int] = []
 
@@ -34,6 +35,7 @@ func get_tunnel_specs() -> Array[Dictionary]:
 func get_geometry_report() -> Dictionary:
 	return {
 		"built": _geometry_built,
+		"flank_count": _mountain_flank_count,
 		"mountain_count": _mountain_vertex_counts.size(),
 		"mountain_vertex_counts": _mountain_vertex_counts.duplicate(),
 		"tunnel_roof_count": _tunnel_roof_vertex_counts.size(),
@@ -76,10 +78,11 @@ func _build_mountain_flanks() -> void:
 		flank.scale = Vector3(28.0, 20.0, _highway_length * 0.56)
 		flank.material_override = mountain_material
 		flank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		if DisplayServer.get_name() != "headless":
+		if not _is_headless_runtime():
 			add_child(flank)
 		else:
 			flank.free()
+		_mountain_flank_count += 1
 
 func _build_mountain_ridges() -> void:
 	for spec in get_tunnel_specs():
@@ -89,7 +92,7 @@ func _build_mountain_ridges() -> void:
 		mountain.position = spec["center"]
 		mountain.material_override = _mountain_material()
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		if DisplayServer.get_name() != "headless":
+		if not _is_headless_runtime():
 			add_child(mountain)
 		else:
 			mountain.free()
@@ -145,7 +148,7 @@ func _build_tunnel_bores() -> void:
 		var tunnel := Node3D.new()
 		tunnel.name = "HighwayTunnel_%s" % str(spec["id"]).capitalize()
 		tunnel.position = spec["center"]
-		if DisplayServer.get_name() != "headless":
+		if not _is_headless_runtime():
 			add_child(tunnel)
 		var half_width: float = float(spec["half_width"])
 		var half_length: float = float(spec["length"]) * 0.5
@@ -163,7 +166,7 @@ func _build_tunnel_bores() -> void:
 			tunnel.add_child(wall)
 		_add_portal_frame(tunnel, half_width, clear_height, -half_length)
 		_add_portal_frame(tunnel, half_width, clear_height, half_length)
-		if DisplayServer.get_name() == "headless":
+		if _is_headless_runtime():
 			tunnel.free()
 
 func _add_tunnel_arch(parent: Node3D, half_width: float, clear_height: float, half_length: float) -> void:
@@ -216,6 +219,11 @@ func _add_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> 
 	surface.add_vertex(a)
 	surface.add_vertex(b)
 	surface.add_vertex(c)
+
+func _is_headless_runtime() -> bool:
+	var renderer_name := DisplayServer.get_name().to_lower()
+	return renderer_name == "headless" or renderer_name == "dummy" or OS.has_feature("headless")
+
 
 func _mountain_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
