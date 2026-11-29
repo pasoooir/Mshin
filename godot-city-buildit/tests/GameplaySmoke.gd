@@ -4386,7 +4386,7 @@ func _run_gameplay_test() -> void:
 		input_node._handle_bulldoze_cell(test_road_cell, road_system)
 		_check(not road_system.has_road(test_road_cell), "Confirmed road-only bulldozer action did not remove the selected V3 path.")
 		input_node.set_bulldoze_road_mode(false)
-		var general_road_cell := Vector2i(18, 0)
+		var general_road_cell := Vector2i(18, 1)
 		var general_road_path := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(37.0, 0.175, 3.0)])
 		_check(road_system.place_build_path("general_bulldoze_test", general_road_path, test_road_widths), "Could not create a connected Road V3 path for general bulldozer.")
 		input_node.set_bulldoze_mode(true)
