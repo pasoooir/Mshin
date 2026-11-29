@@ -18,7 +18,9 @@ static func build_junction_mesh(
 	for arm in arms:
 		var direction_value: Variant = arm.get("direction", Vector3.ZERO)
 		var width_value: Variant = arm.get("width", 0.0)
-		if not direction_value is Vector3 or not width_value is float and not width_value is int:
+		if typeof(direction_value) != TYPE_VECTOR3:
+			return null
+		if typeof(width_value) != TYPE_FLOAT and typeof(width_value) != TYPE_INT:
 			return null
 		var direction: Vector3 = Vector3(direction_value.x, 0.0, direction_value.z)
 		var width: float = float(width_value)
