@@ -400,7 +400,7 @@ func _test_city_road_surface_detail_contract() -> void:
 		_check(road_source.contains(frontage_contract), "Building frontage and pedestrian surface contract is missing: " + frontage_contract)
 	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	var finish_move_start := build_manager_source.find("func finish_move() -> bool:")
-	var finish_move_end := build_manager_source.find("\\nfunc cancel_move()", finish_move_start)
+	var finish_move_end := build_manager_source.find("func cancel_move()", finish_move_start)
 	var finish_move_source := build_manager_source.substr(finish_move_start, finish_move_end - finish_move_start) if finish_move_start >= 0 and finish_move_end > finish_move_start else ""
 	var removed_signal_index := finish_move_source.find("building_removed.emit(building.building_id)")
 	var placed_signal_index := finish_move_source.find("building_placed.emit({")
