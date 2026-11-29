@@ -31,8 +31,8 @@ const HIGHWAY_EASTBOUND_WIDTH := 14.0
 const HIGHWAY_WESTBOUND_WIDTH := 11.2
 const HIGHWAY_EASTBOUND_X := -48.3
 const HIGHWAY_WESTBOUND_X := -61.7
-const HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET := 14.4
-const HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET := 11.6
+const HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET := 15.8
+const HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET := 13.4
 const HIGHWAY_LANE_CENTER_X_EASTBOUND: Array[float] = [-43.05, -46.55, -50.05, -53.55]
 const HIGHWAY_LANE_CENTER_X_WESTBOUND: Array[float] = [-65.2, -61.7, -58.2]
 const HIGHWAY_LANE_DIVIDER_X: Array[float] = [-44.8, -48.3, -51.8, -63.45, -59.95]
@@ -917,8 +917,8 @@ func _add_highway_sign_gantry(z_position: float, heading: String, subheading: St
 	post_material.metallic = 0.55
 	post_material.roughness = 0.48
 	var post_positions: Array[Vector3] = [
-		Vector3(HIGHWAY_CENTER_X - 14.2, 1.65, z_position),
-		Vector3(HIGHWAY_CENTER_X + 14.2, 1.65, z_position)
+		Vector3(HIGHWAY_CENTER_X - 14.1, 1.65, z_position),
+		Vector3(HIGHWAY_CENTER_X + 16.5, 1.65, z_position)
 	]
 	var posts := _make_world_multimesh("HighwaySignGantryPosts", post_mesh, post_positions, post_material)
 	add_child(posts)
