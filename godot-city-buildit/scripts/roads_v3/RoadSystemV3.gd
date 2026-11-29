@@ -173,7 +173,10 @@ func place_build_path(path_id: String, points: PackedVector3Array, widths: Packe
 	return add_path(path_id, points, widths)
 
 func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
-	if not initialize_gateway():
+	# Save restoration already normalizes the gateway. Initialize only when the
+	# runtime has no gateway at all; re-normalizing here would mutate a graph
+	# before an invalid legacy migration can be rejected atomically.
+	if graph.get_path(GATEWAY_PATH_ID).is_empty() and not initialize_gateway():
 		return {"valid": false, "error": "The permanent highway topology could not be initialized."}
 	var cell_levels: Dictionary = {}
 	for record in legacy_roads:
