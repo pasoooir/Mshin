@@ -524,7 +524,9 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				continue
 			var connected := false
 			for direction in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if road_system.is_road_connected_to_gateway(road_position + direction):
+				# During legacy v5 tile replay, use the cell adapter to avoid
+				# rebuilding the V2 graph after every restored tile.
+				if road_system.is_legacy_road_connected_to_gateway(road_position + direction):
 					connected = true
 					break
 			if connected and road_system.restore_road(road_position):
@@ -541,6 +543,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 					unresolved.append("invalid_record=" + str(pending))
 			_set_restore_error("[CityRestore] Road restore stopped: no remaining tile connects to the gateway. Unresolved road cells: %s" % ", ".join(unresolved))
 			return false
+	road_system.flush_road_network_v2_sync()
 	var restored_building_count := 0
 	for saved_index in range(building_data.size()):
 		var saved_building: Variant = building_data[saved_index]

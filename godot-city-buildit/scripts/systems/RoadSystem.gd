@@ -1,6 +1,10 @@
 extends Node3D
 
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+const RoadNetworkManagerScript = preload("res://scripts/roads/systems/RoadNetworkManager.gd")
+const RoadNetworkDataScript = preload("res://scripts/roads/data/RoadNetworkData.gd")
+const RoadPathDataScript = preload("res://scripts/roads/data/RoadPathData.gd")
+const RoadJunctionDataScript = preload("res://scripts/roads/data/RoadJunctionData.gd")
 
 signal road_placed(grid_pos: Vector2i)
 signal road_removed(grid_pos: Vector2i)
@@ -41,6 +45,7 @@ const TILE_T: String = "t_junction"
 const TILE_CROSS: String = "cross"
 
 var roads: Dictionary = {}
+var _road_network_v2: Node
 var road_levels: Dictionary = {}
 var road_refresh_counts: Dictionary = {}
 # Logical per-tile meshes are retained for cheap topology rebuilds, while only
@@ -61,6 +66,11 @@ static var _shared_white_material: StandardMaterial3D
 static var _shared_sidewalk_joint_material: StandardMaterial3D
 
 func _ready() -> void:
+	# Road System V2 owns the live connectivity graph. The legacy cell dictionary
+	# remains a compatibility/spatial index for tile occupancy, rendering and v5 saves.
+	_road_network_v2 = RoadNetworkManagerScript.new()
+	_road_network_v2.name = "RoadNetworkV2"
+	add_child(_road_network_v2)
 	# Building frontage is renderer-only; keep headless gameplay tests free
 	# from procedural mesh refreshes and their rendering-server dependencies.
 	if DisplayServer.get_name() != "headless":
@@ -127,6 +137,7 @@ func upgrade_road(grid_pos: Vector2i) -> bool:
 		return false
 	var new_level := get_road_level(grid_pos) + 1
 	road_levels[grid_pos] = new_level
+	invalidate_road_connectivity_cache()
 	_refresh_road_neighborhood(grid_pos)
 	road_upgraded.emit(grid_pos, new_level)
 	_queue_service_recalculation()
@@ -140,6 +151,7 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 		road_levels.erase(grid_pos)
 	else:
 		road_levels[grid_pos] = restored_level
+	invalidate_road_connectivity_cache()
 	_refresh_road_neighborhood(grid_pos)
 
 func seed_starter_access() -> void:
@@ -158,26 +170,104 @@ func seed_starter_access() -> void:
 func invalidate_road_connectivity_cache() -> void:
 	_road_connectivity_dirty = true
 
-func get_gateway_connected_roads() -> Dictionary:
-	if not _road_connectivity_dirty:
-		return _gateway_connected_roads
-	_gateway_connected_roads.clear()
+
+func flush_road_network_v2_sync() -> void:
+	if not _road_connectivity_dirty or not is_instance_valid(_road_network_v2):
+		return
+	var network := RoadNetworkDataScript.new()
+	var edge_ids_by_cell: Dictionary = {}
+	var neighbours_by_cell: Dictionary = {}
+	for cell_variant in roads.keys():
+		var cell: Vector2i = cell_variant
+		for direction in [DIR_RIGHT, DIR_DOWN]:
+			var neighbour: Vector2i = cell + direction
+			if not roads.has(neighbour):
+				continue
+			var path := RoadPathDataScript.new()
+			path.stable_id = "city_edge_%d_%d_%d_%d" % [cell.x, cell.y, neighbour.x, neighbour.y]
+			path.profile_id = "city_road"
+			var start_center: Vector3 = BuildManager.grid_to_world(cell) + Vector3(0.0, ROAD_SURFACE_Y + ROAD_SURFACE_HEIGHT, 0.0)
+			var end_center: Vector3 = BuildManager.grid_to_world(neighbour) + Vector3(0.0, ROAD_SURFACE_Y + ROAD_SURFACE_HEIGHT, 0.0)
+			path.centerline = PackedVector3Array([start_center, end_center])
+			path.widths = PackedFloat32Array([_get_v2_road_width(cell), _get_v2_road_width(neighbour)])
+			var source_cells: Array[Vector2i] = [cell, neighbour]
+			path.source_legacy_cells = source_cells
+			network.paths.append(path)
+			if not edge_ids_by_cell.has(cell):
+				edge_ids_by_cell[cell] = []
+				neighbours_by_cell[cell] = []
+			if not edge_ids_by_cell.has(neighbour):
+				edge_ids_by_cell[neighbour] = []
+				neighbours_by_cell[neighbour] = []
+			edge_ids_by_cell[cell].append(path.stable_id)
+			edge_ids_by_cell[neighbour].append(path.stable_id)
+			neighbours_by_cell[cell].append(direction)
+			neighbours_by_cell[neighbour].append(-direction)
+	for cell_variant in roads.keys():
+		var cell: Vector2i = cell_variant
+		var cell_neighbours: Array = neighbours_by_cell.get(cell, [])
+		if cell_neighbours.size() < 2:
+			continue
+		var is_corner: bool = false
+		if cell_neighbours.size() == 2:
+			var first_direction: Vector2i = cell_neighbours[0]
+			var second_direction: Vector2i = cell_neighbours[1]
+			is_corner = first_direction + second_direction != Vector2i.ZERO
+		if cell_neighbours.size() < 3 and not is_corner:
+			continue
+		var junction := RoadJunctionDataScript.new()
+		junction.stable_id = "city_junction_%d_%d" % [cell.x, cell.y]
+		junction.center = BuildManager.grid_to_world(cell) + Vector3(0.0, ROAD_SURFACE_Y + ROAD_SURFACE_HEIGHT, 0.0)
+		junction.junction_kind = "t_junction" if cell_neighbours.size() == 3 else ("four_way" if cell_neighbours.size() >= 4 else "corner")
+		var connected_path_ids: Array[String] = []
+		for path_id in edge_ids_by_cell.get(cell, []):
+			connected_path_ids.append(str(path_id))
+		junction.connected_path_ids = connected_path_ids
+		network.junctions.append(junction)
+	if not _road_network_v2.replace_network(network):
+		push_error("[RoadSystem] Road System V2 rejected the rebuilt city graph.")
+		return
 	_road_connectivity_dirty = false
+	_gateway_connected_roads.clear()
+
+
+func _get_v2_road_width(cell: Vector2i) -> float:
+	var level := get_road_level(cell)
+	return ROAD_HALF_WIDTH_BY_LEVEL[level - 1] * 2.0
+
+
+func get_gateway_connected_roads() -> Dictionary:
+	if _road_connectivity_dirty:
+		flush_road_network_v2_sync()
+	if not is_instance_valid(_road_network_v2) or _road_connectivity_dirty:
+		return {}
+	if _gateway_connected_roads.is_empty() and roads.has(GATEWAY_ROAD_CELL):
+		_gateway_connected_roads = _road_network_v2.get_connected_legacy_cells(GATEWAY_ROAD_CELL)
+	return _gateway_connected_roads
+
+
+func get_legacy_gateway_connected_roads() -> Dictionary:
+	var connected: Dictionary = {}
 	if not roads.has(GATEWAY_ROAD_CELL):
-		return _gateway_connected_roads
+		return connected
 	var pending: Array[Vector2i] = [GATEWAY_ROAD_CELL]
 	var cursor := 0
 	while cursor < pending.size():
 		var current := pending[cursor]
 		cursor += 1
-		if _gateway_connected_roads.has(current) or not roads.has(current):
+		if connected.has(current) or not roads.has(current):
 			continue
-		_gateway_connected_roads[current] = true
+		connected[current] = true
 		for direction in CARDINAL_DIRECTIONS:
 			var neighbour: Vector2i = current + direction
-			if roads.has(neighbour) and not _gateway_connected_roads.has(neighbour):
+			if roads.has(neighbour) and not connected.has(neighbour):
 				pending.append(neighbour)
-	return _gateway_connected_roads
+	return connected
+
+
+func is_legacy_road_connected_to_gateway(grid_pos: Vector2i) -> bool:
+	return get_legacy_gateway_connected_roads().has(grid_pos)
+
 
 func is_road_connected_to_gateway(grid_pos: Vector2i) -> bool:
 	return get_gateway_connected_roads().has(grid_pos)
@@ -201,6 +291,8 @@ func has_road(grid_pos: Vector2i) -> bool:
 	return roads.has(grid_pos)
 
 func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
+	if not _road_connectivity_dirty and is_instance_valid(_road_network_v2):
+		return _road_network_v2.get_legacy_cell_connections(grid_pos)
 	var connections: Array[Vector2i] = []
 	for direction in CARDINAL_DIRECTIONS:
 		if roads.has(grid_pos + direction):

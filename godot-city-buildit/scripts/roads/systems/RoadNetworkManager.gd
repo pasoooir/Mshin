@@ -17,6 +17,7 @@ var _junctions_by_id: Dictionary = {}
 var _chunk_path_ids: Dictionary = {}
 var _path_chunks: Dictionary = {}
 var _dirty_chunks: Dictionary = {}
+var _legacy_cell_neighbors: Dictionary = {}
 
 
 func find_path(path_id: String) -> RoadPathData:
@@ -38,6 +39,7 @@ func add_path(path: RoadPathData) -> bool:
 		return false
 	_paths_by_id[path.stable_id] = path.duplicate_path()
 	_index_path_chunks(path.stable_id, _paths_by_id[path.stable_id])
+	_rebuild_legacy_cell_index()
 	path_added.emit(path.stable_id)
 	return true
 
@@ -48,6 +50,7 @@ func update_path(path: RoadPathData) -> bool:
 	_unindex_path_chunks(path.stable_id)
 	_paths_by_id[path.stable_id] = path.duplicate_path()
 	_index_path_chunks(path.stable_id, _paths_by_id[path.stable_id])
+	_rebuild_legacy_cell_index()
 	path_changed.emit(path.stable_id)
 	return true
 
@@ -57,6 +60,7 @@ func remove_path(path_id: String) -> bool:
 		return false
 	_unindex_path_chunks(path_id)
 	_paths_by_id.erase(path_id)
+	_rebuild_legacy_cell_index()
 	path_removed.emit(path_id)
 	return true
 
@@ -77,8 +81,67 @@ func replace_network(network: RoadNetworkData) -> bool:
 	_dirty_chunks.clear()
 	for path_id in _paths_by_id.keys():
 		_index_path_chunks(str(path_id), _paths_by_id[path_id])
+	_rebuild_legacy_cell_index()
 	network_replaced.emit()
 	return true
+
+
+
+func get_legacy_cell_neighbours(cell: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var neighbours: Dictionary = _legacy_cell_neighbors.get(cell, {})
+	for neighbour in neighbours.keys():
+		var neighbour_cell: Vector2i = neighbour
+		result.append(neighbour_cell)
+	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.x == b.x:
+			return a.y < b.y
+		return a.x < b.x
+	)
+	return result
+
+
+func get_legacy_cell_connections(cell: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for neighbour in get_legacy_cell_neighbours(cell):
+		result.append(neighbour - cell)
+	return result
+
+
+func get_connected_legacy_cells(start_cell: Vector2i) -> Dictionary:
+	var connected: Dictionary = {}
+	if not _legacy_cell_neighbors.has(start_cell):
+		return connected
+	var pending: Array[Vector2i] = [start_cell]
+	var cursor := 0
+	while cursor < pending.size():
+		var current := pending[cursor]
+		cursor += 1
+		if connected.has(current):
+			continue
+		connected[current] = true
+		for neighbour in get_legacy_cell_neighbours(current):
+			if not connected.has(neighbour):
+				pending.append(neighbour)
+	return connected
+
+
+func _rebuild_legacy_cell_index() -> void:
+	_legacy_cell_neighbors.clear()
+	for path_variant in _paths_by_id.values():
+		var path := path_variant as RoadPathData
+		if path == null or path.source_legacy_cells.size() < 2:
+			continue
+		for first_index in range(path.source_legacy_cells.size()):
+			var first_cell: Vector2i = path.source_legacy_cells[first_index]
+			if not _legacy_cell_neighbors.has(first_cell):
+				_legacy_cell_neighbors[first_cell] = {}
+			for second_index in range(first_index + 1, path.source_legacy_cells.size()):
+				var second_cell: Vector2i = path.source_legacy_cells[second_index]
+				if not _legacy_cell_neighbors.has(second_cell):
+					_legacy_cell_neighbors[second_cell] = {}
+				_legacy_cell_neighbors[first_cell][second_cell] = true
+				_legacy_cell_neighbors[second_cell][first_cell] = true
 
 
 func get_paths_in_chunk(chunk: Vector2i) -> Array[String]:
