@@ -146,6 +146,8 @@ func _test_road_geometry_v2_foundation() -> void:
 	var network_manager = RoadNetworkManagerScript.new()
 	_check(network_manager.add_path(graph_path), "Road network manager must accept a valid path with a stable ID.")
 	_check(network_manager.get_path_ids() == ["long_diagonal"], "Road network manager must expose deterministic path IDs.")
+	_check(network_manager.find_path("long_diagonal") != null, "Road network manager must expose stored path lookup without shadowing Node.get_path().")
+	_check(network_manager.find_path("missing_path") == null, "Road network manager must return null for an unknown path ID.")
 	_check(network_manager.get_chunk_count() >= 4, "A long diagonal road must be indexed into every render chunk crossed by its segment bounds.")
 	var dirty_chunks: Array[Vector2i] = network_manager.consume_dirty_chunks()
 	_check(dirty_chunks.size() >= 4 and network_manager.consume_dirty_chunks().is_empty(), "Dirty render chunks must be returned once and cleared after consumption.")
