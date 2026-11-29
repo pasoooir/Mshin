@@ -549,7 +549,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 			if restored_building.status == "completed":
 				restored_building.set_meta("immigration_population_initialized", true)
 	EpicProjectManager.from_save_dict(epic_data)
-	var restored_road_count := road_system.get_path_count()
+	var restored_road_count: int = int(road_system.get_path_count())
 	print("[CityRestore] Completed: restored_buildings=%d/%d roads=%d" % [restored_building_count, building_data.size(), restored_road_count])
 	return true
 
