@@ -1996,8 +1996,10 @@ if 'FireHazardManager="*res://scripts/autoload/FireHazardManager.gd"' not in pro
 if '"fire":1' not in build_manager:
     errors.append("Fire Station definition must expose the numeric fire coverage key")
 save_manager_source = (ROOT / "scripts/autoload/SaveManager.gd").read_text(encoding="utf-8")
-if "road_system.clear_roads()" not in save_manager_source or "RoadSystemScript.GATEWAY_ROAD_CELL" not in save_manager_source:
-    errors.append("City load must clear the old road network and restore its gateway before other road tiles")
+if "RoadSystemV3Script = preload" not in save_manager_source or "road_system.restore_network(road_network_v3)" not in save_manager_source or "migrate_legacy_roads(road_data)" not in save_manager_source:
+    errors.append("City load must restore Road V3 snapshots and perform a one-time migration of legacy road data")
+if "road_system.clear_roads()" in save_manager_source or "RoadSystemScript.GATEWAY_ROAD_CELL" in save_manager_source:
+    errors.append("SaveManager must not retain Road V1/V2 runtime restoration paths")
 if "FireHazardManager.reset_for_city_load()" not in save_manager_source:
     errors.append("City load must restart fire warning timers from zero")
 if "func set_fire_smoke(active: bool)" not in building_source or "CPUParticles3D.new()" not in building_source:
