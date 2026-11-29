@@ -705,9 +705,14 @@ func _build_coastal_highway() -> void:
 	shoulder_mesh.size = Vector3(HIGHWAY_SHOULDER_WIDTH, 0.08, HIGHWAY_LENGTH)
 	shoulder.mesh = shoulder_mesh
 	shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.11, 0.0)
-	var shoulder_material := StandardMaterial3D.new()
-	shoulder_material.albedo_color = Color("#777D79")
-	shoulder_material.roughness = 1.0
+	# The full-width paved shoulder must read as continuous road pavement,
+	# not as a flat grey placeholder beneath the carriageways. Reuse the same
+	# local asphalt aggregate/normal maps with a slightly lighter shoulder tint.
+	var shoulder_material := _create_asphalt_material()
+	shoulder_material.albedo_color = Color("#737A76")
+	shoulder_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shoulder_material.uv1_scale = Vector3(HIGHWAY_SHOULDER_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)
 	shoulder.material_override = shoulder_material
 	add_child(shoulder)
 
