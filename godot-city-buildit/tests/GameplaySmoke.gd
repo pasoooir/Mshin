@@ -2749,7 +2749,7 @@ func _test_sewage_service_happiness() -> void:
 	var baseline_happiness := HappinessManager.calculate_home_happiness(low_home)
 
 	var expected_capacities := {"sewage_small": 7, "sewage_basic": 28, "sewage_deluxe": 55}
-	var service_positions := {"sewage_small": Vector2i(1, 1), "sewage_basic": Vector2i(1, 1), "sewage_deluxe": Vector2i(1, 1)}
+	var service_positions := {"sewage_small": Vector2i(1, -2), "sewage_basic": Vector2i(1, -3), "sewage_deluxe": Vector2i(1, -4)}
 	for sewage_id in expected_capacities.keys():
 		var facility := FireHazardTestBuilding.new()
 		add_child(facility)
@@ -2841,7 +2841,7 @@ func _test_waste_service_happiness() -> void:
 	var baseline_happiness := HappinessManager.calculate_home_happiness(low_home)
 
 	var expected_capacities := {"waste_dump_small": 15, "waste_dump": 31, "waste_incinerator": 40, "waste_recycling": 70}
-	var service_positions := {"waste_dump_small": Vector2i(1, 1), "waste_dump": Vector2i(1, 1), "waste_incinerator": Vector2i(1, 1), "waste_recycling": Vector2i(1, 1)}
+	var service_positions := {"waste_dump_small": Vector2i(1, -3), "waste_dump": Vector2i(1, -4), "waste_incinerator": Vector2i(1, -3), "waste_recycling": Vector2i(1, -3)}
 	for waste_id in expected_capacities.keys():
 		var facility := FireHazardTestBuilding.new()
 		add_child(facility)
@@ -2973,10 +2973,10 @@ func _test_power_water_gateway_access() -> void:
 	# Water. Restore Level 15 before validating the later-unlocked sewage and
 	# waste operating contracts; otherwise those demands are correctly gated off.
 	GameManager.level = 15
-	power_plant.grid_pos = Vector2i(1, 1)
-	water_plant.grid_pos = Vector2i(1, 1)
-	sewage_plant.grid_pos = Vector2i(1, 1)
-	waste_plant.grid_pos = Vector2i(1, 1)
+	power_plant.grid_pos = Vector2i(1, -2)
+	water_plant.grid_pos = Vector2i(1, -2)
+	sewage_plant.grid_pos = Vector2i(1, -2)
+	waste_plant.grid_pos = Vector2i(1, -2)
 	ServiceManager.recalculate_from_buildings()
 	_check(ServiceManager.total_power == int(BuildManager.building_types["power_wind"].get("power", 0)), "A Gateway-connected power plant must contribute its catalog capacity.")
 	_check(ServiceManager.total_water == int(BuildManager.building_types["water_tower"].get("water", 0)), "A Gateway-connected water facility must contribute its catalog capacity.")
@@ -3106,7 +3106,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	power_provider.building_type = "power_wind"
 	power_provider.definition = BuildManager.building_types["power_wind"]
 	power_provider.status = "completed"
-	power_provider.grid_pos = Vector2i(1, 1)
+	power_provider.grid_pos = Vector2i(1, -2)
 	power_provider.global_position = Vector3(15.0, 0.0, 0.0)
 	BuildManager.buildings[power_provider.building_id] = power_provider
 	var water_provider := FireHazardTestBuilding.new()
@@ -3115,7 +3115,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	water_provider.building_type = "water_tower"
 	water_provider.definition = BuildManager.building_types["water_tower"]
 	water_provider.status = "completed"
-	water_provider.grid_pos = Vector2i(1, 1)
+	water_provider.grid_pos = Vector2i(1, -2)
 	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
 	BuildManager.buildings[water_provider.building_id] = water_provider
 	ServiceManager.recalculate_from_buildings()
@@ -3288,7 +3288,7 @@ func _test_fire_hazard_state_machine() -> void:
 	station.building_type = "fire_station"
 	station.definition = BuildManager.building_types["fire_station"]
 	station.status = "completed"
-	station.grid_pos = Vector2i(1, 1)
+	station.grid_pos = Vector2i(1, -2)
 	station.global_position = Vector3(30.1, 0.0, 0.0)
 	BuildManager.buildings[station.building_id] = station
 	var power_provider := FireHazardTestBuilding.new()
@@ -3296,7 +3296,7 @@ func _test_fire_hazard_state_machine() -> void:
 	power_provider.building_id = "fire_test_power"
 	power_provider.definition = BuildManager.building_types["power_wind"]
 	power_provider.status = "completed"
-	power_provider.grid_pos = Vector2i(1, 1)
+	power_provider.grid_pos = Vector2i(1, -2)
 	power_provider.global_position = Vector3(15.0, 0.0, 0.0)
 	BuildManager.buildings[power_provider.building_id] = power_provider
 	var water_provider := FireHazardTestBuilding.new()
@@ -3304,7 +3304,7 @@ func _test_fire_hazard_state_machine() -> void:
 	water_provider.building_id = "fire_test_water"
 	water_provider.definition = BuildManager.building_types["water_tower"]
 	water_provider.status = "completed"
-	water_provider.grid_pos = Vector2i(1, 1)
+	water_provider.grid_pos = Vector2i(1, -2)
 	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
 	BuildManager.buildings[water_provider.building_id] = water_provider
 	ServiceManager.recalculate_from_buildings()
