@@ -51,6 +51,10 @@ func should_render_lane_guides(path_id: String) -> bool:
 	# and paired directional arrows from the Road V3 renderer.
 	return path_id != HIGHWAY_EASTBOUND_PATH_ID and path_id != HIGHWAY_WESTBOUND_PATH_ID
 
+func should_render_street_lighting(path_id: String) -> bool:
+	# The permanent motorway has its own tall, widely spaced lighting system.
+	return path_id != HIGHWAY_EASTBOUND_PATH_ID and path_id != HIGHWAY_WESTBOUND_PATH_ID
+
 func _ready() -> void:
 	# Headless gameplay tests need the authoritative graph and generated-mesh
 	# counts, but the dummy renderer cannot host MeshInstance3D surfaces.
