@@ -66,7 +66,15 @@ func _ready() -> void:
 	LandExpansionManager.land_changed.connect(_on_land_expansion_changed)
 	BuildManager.placement_mode_changed.connect(_refresh_build_grid_visibility)
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
-	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
+	if not is_instance_valid(_road_system_cache) or _road_system_cache.get_script() != RoadSystemV3Script:
+		push_error("[WorldPresentation] The authoritative Road V3 system must exist before highway infrastructure is built.")
+		return
+	# Sibling _ready order is not a topology dependency: initialize the graph
+	# here before guardrail openings, ramp piers, and traffic read its geometry.
+	if not _road_system_cache.initialize_gateway():
+		push_error("[WorldPresentation] Road V3 interchange initialization failed before infrastructure rendering.")
+		return
+	if _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
 	_build_environment()
 	_build_terrain()
@@ -89,6 +97,11 @@ func _ready() -> void:
 func _build_highway_traffic() -> void:
 	var traffic := HighwayTrafficVisualScript.new()
 	traffic.name = "HighwayTraffic"
+	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	if is_instance_valid(road_system) and road_system.get_script() == RoadSystemV3Script:
+		traffic.configure(road_system)
+	else:
+		push_error("[WorldPresentation] Directional highway traffic requires the authoritative Road V3 route graph.")
 	add_child(traffic)
 
 func _build_environment() -> void:
@@ -660,8 +673,9 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-	# Guardrails remain separate from the V3 asphalt ribbons. Only the single
-	# two-way city connector receives an opening in the city-facing guardrail.
+	# Guardrails remain separate from the V3 asphalt ribbons. The two
+	# eastbound directional ramps receive individual openings; elevated
+	# westbound ramps pass above the intact outer guardrail and median.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	rail_mesh.subdivide_depth = 32
@@ -717,17 +731,52 @@ func _build_coastal_highway() -> void:
 	_add_sidewalk_segment(54.25, 81.5)
 	_build_highway_access_markings()
 	_build_highway_city_connector()
+	_build_highway_ramp_supports()
 	_build_highway_signage()
 	_build_highway_reflectors()
 
 
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
-	# The two-way connector meets only the city-facing carriageway. The
-	# opposite guardrail and central median remain uninterrupted.
+	var road_system := _road_system_cache
+	if not is_instance_valid(road_system) and get_parent():
+		road_system = get_parent().get_node_or_null("RoadSystem")
+	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
+		return gaps
+	var rail_x := HIGHWAY_CENTER_X + 13.35 if side > 0.0 else HIGHWAY_CENTER_X - 13.35
+	var ramp_ids: Array[String] = []
 	if side > 0.0:
-		gaps.append(Vector2(-HIGHWAY_GATEWAY_CLEARANCE_HALF, HIGHWAY_GATEWAY_CLEARANCE_HALF))
+		# The two at-grade eastbound slip ramps cross the city-facing rail.
+		ramp_ids = [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]
+	else:
+		# The westbound exit leaves the outer shoulder through one dedicated
+		# opening; the westbound entry passes above the rail on its flyover.
+		ramp_ids = [RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]
+	for ramp_id in ramp_ids:
+		var crossing_z := _get_ramp_guardrail_crossing_z(road_system, ramp_id, rail_x)
+		if not is_finite(crossing_z):
+			push_error("[WorldPresentation] Directional ramp does not intersect its intended guardrail: " + ramp_id)
+			continue
+		gaps.append(Vector2(crossing_z - 10.0, crossing_z + 10.0))
+	gaps.sort_custom(func(first: Vector2, second: Vector2) -> bool:
+		return first.x < second.x
+	)
 	return gaps
+
+func _get_ramp_guardrail_crossing_z(road_system: Node, ramp_id: String, rail_x: float) -> float:
+	var ramp: Dictionary = road_system.graph.get_path(ramp_id)
+	var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
+	for point_index in range(1, points.size()):
+		var start: Vector3 = points[point_index - 1]
+		var finish: Vector3 = points[point_index]
+		var dx := finish.x - start.x
+		if absf(dx) < 0.0001:
+			continue
+		if (start.x - rail_x) * (finish.x - rail_x) > 0.0:
+			continue
+		var weight := clampf((rail_x - start.x) / dx, 0.0, 1.0)
+		return lerpf(start.z, finish.z, weight)
+	return NAN
 
 
 func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:
@@ -778,6 +827,63 @@ func _build_highway_city_connector() -> void:
 		return
 	if not road_system.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 could not initialize the continuous two-lane city connector.")
+
+func _build_highway_ramp_supports() -> void:
+	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
+		return
+	for ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
+		var ramp: Dictionary = road_system.graph.get_path(ramp_id)
+		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
+		if points.size() < 3:
+			continue
+		var outer_support_point := points[0]
+		var city_support_point := Vector3.ZERO
+		var city_support_height := -INF
+		for point in points:
+			if point.x < outer_support_point.x:
+				outer_support_point = point
+			# Select the elevated deck as it crosses the opposing carriageway;
+			# the pier itself is offset beyond the city-facing guardrail.
+			if point.x > HIGHWAY_CENTER_X - 6.0 and point.y > city_support_height:
+				city_support_point = point
+				city_support_height = point.y
+		# The broad outer loop is supported outside the motorway footprint.
+		if outer_support_point.y >= 3.5:
+			_add_highway_ramp_pier(ramp_id + "_outer", outer_support_point, outer_support_point.x, 0.2)
+		# Support the crossing from the city-facing shoulder, never in traffic.
+		if city_support_height >= 5.0:
+			var pier_x := city_support_point.x + 11.5
+			_add_highway_ramp_pier(ramp_id + "_city", city_support_point, pier_x, 0.55)
+			var cap_beam := MeshInstance3D.new()
+			cap_beam.name = "HighwayRampCapBeam_%s" % ramp_id
+			var cap_mesh := BoxMesh.new()
+			cap_mesh.size = Vector3(absf(pier_x - city_support_point.x) + 0.9, 0.55, 0.85)
+			cap_beam.mesh = cap_mesh
+			cap_beam.position = Vector3((pier_x + city_support_point.x) * 0.5, city_support_point.y - 0.48, city_support_point.z)
+			cap_beam.material_override = _get_highway_ramp_support_material()
+			cap_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(cap_beam)
+
+
+func _add_highway_ramp_pier(ramp_id: String, deck_point: Vector3, pier_x: float, top_gap: float) -> void:
+	var pier_height := maxf(1.0, deck_point.y - 0.2 - top_gap)
+	var pier := MeshInstance3D.new()
+	pier.name = "HighwayRampPier_%s" % ramp_id
+	var pier_mesh := BoxMesh.new()
+	pier_mesh.size = Vector3(0.9, pier_height, 0.9)
+	pier.mesh = pier_mesh
+	pier.position = Vector3(pier_x, 0.2 + pier_height * 0.5, deck_point.z)
+	pier.material_override = _get_highway_ramp_support_material()
+	pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(pier)
+
+
+func _get_highway_ramp_support_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#AEB4B1")
+	material.roughness = 0.88
+	return material
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from

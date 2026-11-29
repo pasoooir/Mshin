@@ -1741,9 +1741,9 @@ for contract in [
 if "road_system.has_gateway_road_access(" not in build_manager:
     errors.append("Building road access must require a Road V3 path connected to the permanent gateway.")
 for contract in [
-    "Road V3 must seed the divided highway, one two-way gateway connector and the free starter street.",
+    "Road V3 must seed both carriageways, four directional ramps, the gateway and the starter street.",
     "The city connector must be exactly two lanes, one in each direction.",
-    "Legacy entry/exit ramps must not remain in the live gateway graph.",
+    "The retired direct highway connector stub must not be generated.",
     "New Road V3 city paths must remain connected to the highway gateway.",
     "A disconnected Road V3 route was incorrectly accepted.",
     "Road V3 snapshot could not be restored",
@@ -1822,7 +1822,7 @@ if 'TrafficManager="' in project or 'TrafficManager=' in project:
     errors.append("The legacy TrafficManager must not be registered as a project autoload")
 highway_traffic_source = (ROOT / "scripts/world/HighwayTrafficVisual.gd").read_text(encoding="utf-8")
 for contract in [
-    "const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
+    "const HIGHWAY_LANE_OFFSETS: Array[float] = [-3.5, 0.0, 3.5]",
     "const HIGHWAY_LANE_SPEED := 26.0",
     "func get_vehicle_count() -> int:",
     "func _process(delta: float) -> void:",

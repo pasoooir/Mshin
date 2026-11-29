@@ -170,44 +170,73 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
-	# The city gateway is one two-way road, not two independent slip ramps.
-	# Only the city-facing guardrail opens, exactly once, at the connector.
-	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
-	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
-	if east_clearance_gaps.size() != 1 or not west_clearance_gaps.is_empty():
-		push_error("[VisualPresentationSmoke] The single city connector must have exactly one east-side guardrail opening")
+	# The interchange has four distinct directional ramps. Eastbound ramps
+	# use guarded at-grade throats; westbound ramps pass over the opposite flow.
+	var road_system := RoadSystemV3Script.new()
+	road_system.set_render_scene_nodes_enabled(false)
+	add_child(road_system)
+	if not road_system.initialize_gateway():
+		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent four-ramp interchange")
 		get_tree().quit(1)
 		return
-	if presentation._is_highway_clearance_gap(-1.0, 0.0) or not presentation._is_highway_clearance_gap(1.0, 0.0):
-		push_error("[VisualPresentationSmoke] The central gateway throat must not cut through the westbound guardrail")
+	presentation._road_system_cache = road_system
+	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
+	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
+	if east_clearance_gaps.size() != 2 or west_clearance_gaps.size() != 1:
+		push_error("[VisualPresentationSmoke] The interchange must open two eastbound throats and one westbound exit throat only")
+		get_tree().quit(1)
+		return
+	var scene_road_system := road_system
+	var world_ready_start := world_source.find("func _ready() -> void:")
+	var highway_build_start := world_source.find("func _build_coastal_highway()")
+	var road_init_position := world_source.find("_road_system_cache.initialize_gateway()", world_ready_start)
+	if world_ready_start < 0 or highway_build_start < 0 or road_init_position < world_ready_start or road_init_position > highway_build_start:
+		push_error("[VisualPresentationSmoke] Road V3 must initialize before highway guardrails and ramps are instantiated")
+		get_tree().quit(1)
+		return
+	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 5:
+		push_error("[VisualPresentationSmoke] Rendered guardrail segments must contain the two eastbound openings and one westbound exit opening")
+		get_tree().quit(1)
+		return
+	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
+	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
+		var crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, ramp_id, city_facing_rail_x)
+		var opening_found := false
+		for gap in east_clearance_gaps:
+			if absf((gap.x + gap.y) * 0.5 - crossing_z) <= 0.001 and gap.y - gap.x >= 19.9:
+				opening_found = true
+				break
+		if not is_finite(crossing_z) or not opening_found:
+			push_error("[VisualPresentationSmoke] Guardrail opening must align with the actual ramp/rail intersection: " + ramp_id)
+			get_tree().quit(1)
+			return
+	var west_outer_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X - 13.35
+	var west_exit_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID, west_outer_rail_x)
+	var west_exit_gap: Vector2 = west_clearance_gaps[0]
+	if not is_finite(west_exit_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_exit_crossing_z) > 0.001 or west_exit_gap.y - west_exit_gap.x < 19.9:
+		push_error("[VisualPresentationSmoke] Westbound exit guardrail opening must align with the actual flyover divergence")
+		get_tree().quit(1)
+		return
+	var west_entry_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, west_outer_rail_x)
+	if not is_finite(west_entry_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_entry_crossing_z) < 20.0:
+		push_error("[VisualPresentationSmoke] Westbound entry flyover must pass above the outer rail without reusing the exit throat")
 		get_tree().quit(1)
 		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
 	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
-	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x or connector_bounds.y - connector_bounds.x > 30.0:
-		push_error("[VisualPresentationSmoke] City connector must begin at the east carriageway edge and must not cross the motorway")
+	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
+		push_error("[VisualPresentationSmoke] Gateway throat must remain aligned to the city-facing edge of the eastbound carriageway")
 		get_tree().quit(1)
 		return
-	var road_system := RoadSystemV3Script.new()
-	road_system.set_render_scene_nodes_enabled(false)
-	if not road_system.initialize_gateway():
-		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent highway and single city connector")
-		get_tree().quit(1)
-		return
-	var gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
 	var gateway_points: PackedVector3Array = road_system._get_gateway_points()
 	var gateway_widths: PackedFloat32Array = road_system._get_gateway_widths()
 	if gateway_points.size() != 2 or gateway_widths.size() != 2 or not is_equal_approx(gateway_widths[0], 8.0) or not is_equal_approx(gateway_widths[1], 8.0):
-		push_error("[VisualPresentationSmoke] Gateway must be one constant-width two-lane road, not a pair of tapered ramps")
-		get_tree().quit(1)
-		return
-	if not is_equal_approx(gateway_points[0].z, 0.0) or not is_equal_approx(gateway_points[1].z, 0.0) or not is_equal_approx(gateway_points[0].x, RoadSystemV3Script.GATEWAY_CONNECTOR_START_X) or not is_equal_approx(gateway_points[1].x, RoadSystemV3Script.GATEWAY_CONNECTOR_END_X):
-		push_error("[VisualPresentationSmoke] The two-way connector must be straight and continuous from motorway to city")
+		push_error("[VisualPresentationSmoke] Gateway must remain a constant-width two-lane city collector")
 		get_tree().quit(1)
 		return
 	var starter_access: Dictionary = road_system.graph.get_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID)
-	var starter_points: PackedVector3Array = starter_access["points"]
-	var starter_widths: PackedFloat32Array = starter_access["widths"]
+	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
+	var starter_widths: PackedFloat32Array = starter_access.get("widths", PackedFloat32Array())
 	if starter_points.size() != 2 or starter_points[0].distance_to(gateway_points[-1]) > 0.001 or not is_equal_approx(starter_widths[0], gateway_widths[-1]) or not is_equal_approx(starter_widths[-1], 1.16):
 		push_error("[VisualPresentationSmoke] City street must join the two-lane gateway continuously and taper to the starter street")
 		get_tree().quit(1)
@@ -215,28 +244,111 @@ func _ready() -> void:
 	var required_highway_paths := [
 		RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID,
 		RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID,
-		RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID,
 		RoadSystemV3Script.GATEWAY_PATH_ID,
 		RoadSystemV3Script.STARTER_ACCESS_PATH_ID
 	]
 	for path_id in required_highway_paths:
-		if road_system.graph.get_path(path_id).is_empty():
-			push_error("[VisualPresentationSmoke] Permanent highway path is missing from Road V3: " + path_id)
+		if road_system.graph.get_path(path_id).is_empty() or not road_system.should_render_path(path_id):
+			push_error("[VisualPresentationSmoke] Permanent Road V3 path is missing or hidden: " + path_id)
 			get_tree().quit(1)
 			return
-		if not road_system.should_render_path(path_id):
-			push_error("[VisualPresentationSmoke] Permanent highway path is not rendered by Road V3: " + path_id)
+	var required_ramps := [
+		RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID,
+		RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID,
+		RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID,
+		RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID
+	]
+	for ramp_id in required_ramps:
+		var ramp: Dictionary = road_system.graph.get_path(ramp_id)
+		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
+		if points.size() != 17 or ramp.get("widths", PackedFloat32Array()).size() != 17 or not road_system.should_render_path(ramp_id) or not road_system.is_path_gateway_connected(ramp_id):
+			push_error("[VisualPresentationSmoke] Directional ramp must be a smooth sampled, rendered, gateway-connected route: " + ramp_id)
 			get_tree().quit(1)
 			return
-	for path_id in road_system.graph.get_path_ids():
-		if path_id.begins_with(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RoadSystemV3Script.RAMP_START_STUB_PREFIX) or path_id.begins_with(RoadSystemV3Script.RAMP_END_STUB_PREFIX):
-			push_error("[VisualPresentationSmoke] Legacy slip-ramp geometry must not be generated or rendered")
+		for point_index in range(1, points.size()):
+			if points[point_index - 1].distance_to(points[point_index]) < 0.05:
+				push_error("[VisualPresentationSmoke] Ramp curve contains a degenerate segment: " + ramp_id)
+				get_tree().quit(1)
+				return
+		if not is_equal_approx(road_system.get_path_shoulder_width(ramp_id), 0.65):
+			push_error("[VisualPresentationSmoke] Ramp shoulders must use the dedicated ramp road class")
 			get_tree().quit(1)
 			return
-	if not road_system.should_render_path(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID) or not road_system.should_render_path(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID):
-		push_error("[VisualPresentationSmoke] Both divided-highway carriageways must be rendered by Road V3")
+		if road_system.should_render_center_dashes(ramp_id) or not road_system.should_render_direction_arrows(ramp_id):
+			push_error("[VisualPresentationSmoke] Single-lane ramps must keep directional arrows and omit a false center divider")
+			get_tree().quit(1)
+			return
+	for elevated_ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
+		var elevated_path: Dictionary = road_system.graph.get_path(elevated_ramp_id)
+		var elevated_points: PackedVector3Array = elevated_path.get("points", PackedVector3Array())
+		var crossing_clearance := 0.0
+		var maximum_grade_percent := 0.0
+		var minimum_loop_x := INF
+		for point in elevated_points:
+			minimum_loop_x = minf(minimum_loop_x, point.x)
+		if minimum_loop_x > -95.0:
+			push_error("[VisualPresentationSmoke] Westbound flyover must include the broad outer loop that creates a controlled vertical approach: " + elevated_ramp_id)
+			get_tree().quit(1)
+			return
+		for point_index in range(1, elevated_points.size()):
+			var first: Vector3 = elevated_points[point_index - 1]
+			var second: Vector3 = elevated_points[point_index]
+			var horizontal_length := Vector2(second.x - first.x, second.z - first.z).length()
+			if horizontal_length > 0.001:
+				maximum_grade_percent = maxf(maximum_grade_percent, absf(second.y - first.y) / horizontal_length * 100.0)
+			if (first.x - RoadSystemV3Script.HIGHWAY_EASTBOUND_X) * (second.x - RoadSystemV3Script.HIGHWAY_EASTBOUND_X) > 0.0:
+				continue
+			var dx := second.x - first.x
+			if absf(dx) < 0.0001:
+				continue
+			var weight := clampf((RoadSystemV3Script.HIGHWAY_EASTBOUND_X - first.x) / dx, 0.0, 1.0)
+			crossing_clearance = lerpf(first.y, second.y, weight)
+		if crossing_clearance < 5.5:
+			push_error("[VisualPresentationSmoke] Westbound flyover must maintain at least 5.5 m road-surface clearance above eastbound traffic: " + elevated_ramp_id)
+			get_tree().quit(1)
+			return
+		if maximum_grade_percent > 7.5:
+			push_error("[VisualPresentationSmoke] Flyover ramp grade must stay below 7.5 percent: " + elevated_ramp_id)
+			get_tree().quit(1)
+			return
+	var eastbound_ramps_are_at_grade := true
+	for at_grade_ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
+		var at_grade_path: Dictionary = road_system.graph.get_path(at_grade_ramp_id)
+		for point in at_grade_path.get("points", PackedVector3Array()):
+			if point.y > 0.25:
+				eastbound_ramps_are_at_grade = false
+	if not eastbound_ramps_are_at_grade:
+		push_error("[VisualPresentationSmoke] Eastbound ramps must remain at motorway surface level")
 		get_tree().quit(1)
 		return
+	if not road_system.graph.get_path(RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty():
+		push_error("[VisualPresentationSmoke] The obsolete direct connector stub must not be generated")
+		get_tree().quit(1)
+		return
+	var directional_routes: Dictionary = road_system.get_directional_traffic_routes()
+	if directional_routes.size() != 6:
+		push_error("[VisualPresentationSmoke] Road V3 must expose two through routes and four city entry/exit routes")
+		get_tree().quit(1)
+		return
+	var expected_route_contracts := {
+		"eastbound_through": [1, "through", "motorway"],
+		"westbound_through": [-1, "through", "motorway"],
+		"eastbound_city_entry": [1, "entry", "city"],
+		"eastbound_city_exit": [1, "exit", "motorway"],
+		"westbound_city_entry": [-1, "entry", "city"],
+		"westbound_city_exit": [-1, "exit", "motorway"]
+	}
+	for route_id in expected_route_contracts:
+		if not directional_routes.has(route_id):
+			push_error("[VisualPresentationSmoke] Directional route is missing: " + route_id)
+			get_tree().quit(1)
+			return
+		var route: Dictionary = directional_routes[route_id]
+		var expected: Array = expected_route_contracts[route_id]
+		if route.get("points", PackedVector3Array()).size() < 2 or int(route.get("direction", 0)) != int(expected[0]) or str(route.get("kind", "")) != str(expected[1]) or str(route.get("source", "")) != str(expected[2]):
+			push_error("[VisualPresentationSmoke] Directional route has invalid geometry or source/sink metadata: " + route_id)
+			get_tree().quit(1)
+			return
 	var expected_road_mesh_count := 0
 	for path_id in road_system.graph.get_path_ids():
 		if road_system.should_render_path(path_id):
@@ -264,6 +376,7 @@ func _ready() -> void:
 		"HighwayGuardrailPosts",
 		"_build_highway_access_markings()",
 		"_build_highway_city_connector()",
+		"_build_highway_ramp_supports()",
 		"_build_highway_signage()",
 		"_build_highway_reflectors()"
 	]:
