@@ -53,6 +53,7 @@ func _run() -> void:
 	var loop_result := loop_system.migrate_legacy_roads(loop_roads)
 	assert(bool(loop_result.get("valid", false)))
 	assert(int(loop_result.get("paths_created", 0)) == 2)
+	print("[RoadSystemV3MigrationSmoke] loop_result=", loop_result, " protected_paths=", loop_protected_path_count, " actual_paths=", loop_system.get_path_count(), " protected_nodes=", loop_protected_junction_count, " actual_nodes=", loop_system.get_junction_count(), " ids=", loop_system.graph.get_path_ids())
 	assert(loop_system.get_path_count() == loop_protected_path_count + 2)
 	assert(loop_system.get_junction_count() == loop_protected_junction_count)
 	assert(loop_system.graph.validate().is_empty())
