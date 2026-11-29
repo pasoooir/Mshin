@@ -336,6 +336,63 @@ func set_road_upgrade_mode(active: bool) -> void:
 	else:
 		road_mode_changed.emit(is_road_mode)
 
+func validate_active_stroke() -> Dictionary:
+	var points := get_stroke_preview_points()
+	var widths := get_stroke_preview_widths()
+	if points.size() < 2:
+		return {"valid": false, "error": "Drag from an existing road to another connected point.", "cells": [], "cost": 0}
+	var candidate := RoadGraphV3.from_dict(graph.to_dict())
+	if candidate == null:
+		return {"valid": false, "error": "The Road V3 graph could not be staged.", "cells": [], "cost": 0}
+	var path_id := "__active_stroke_validation__"
+	var serial := 0
+	while not candidate.get_path(path_id).is_empty():
+		serial += 1
+		path_id = "__active_stroke_validation_%d__" % serial
+	if not candidate.add_path(path_id, points, widths):
+		return {"valid": false, "error": "The stroke geometry cannot join the road network.", "cells": [], "cost": 0}
+	if not candidate.are_paths_connected(path_id, GATEWAY_PATH_ID):
+		return {"valid": false, "error": "The route must connect to the permanent highway network at both ends.", "cells": [], "cost": 0}
+	var cells: Dictionary = {}
+	var cost := 0
+	for point in points:
+		var cell := BuildManager.world_to_grid(point)
+		if cells.has(cell):
+			continue
+		cells[cell] = true
+		if has_road(cell):
+			continue
+		if not BuildManager.is_inside_world(cell) or not LandExpansionManager.is_cell_unlocked(cell):
+			return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
+		if not LandExpansionManager.is_cell_road_buildable(cell) or not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+			return {"valid": false, "error": "The route crosses a reserved or occupied plot.", "cells": cells.keys(), "cost": cost}
+		cost += ROAD_COST_PER_CELL
+	if not EconomyManager.can_afford(cost):
+		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": cells.keys(), "cost": cost}
+	return {"valid": true, "error": "", "cells": cells.keys(), "cost": cost}
+
+func commit_active_stroke() -> bool:
+	var validation := validate_active_stroke()
+	if not bool(validation.get("valid", false)):
+		return false
+	var cost := int(validation.get("cost", 0))
+	var cells: Array = validation.get("cells", [])
+	if cost > 0 and not EconomyManager.spend_simoleons(cost):
+		return false
+	var path_id := "city_road_%06d" % _next_city_path_serial
+	while not graph.get_path(path_id).is_empty():
+		_next_city_path_serial += 1
+		path_id = "city_road_%06d" % _next_city_path_serial
+	_next_city_path_serial += 1
+	if not super.commit_stroke(path_id):
+		if cost > 0:
+			EconomyManager.add_simoleons(cost)
+		return false
+	for cell_variant in cells:
+		var cell: Vector2i = cell_variant
+		road_placed.emit(cell)
+	return true
+
 func _cell_world_position(cell: Vector2i) -> Vector3:
 	return Vector3(float(cell.x) * 2.0 + 1.0, ROAD_SURFACE_Y, float(cell.y) * 2.0 + 1.0)
 
