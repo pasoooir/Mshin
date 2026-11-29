@@ -1039,7 +1039,7 @@ for visual_contract in [
     "HighwayGuardrails",
     "highway_asphalt.uv1_scale = Vector3(HIGHWAY_CARRIAGEWAY_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)",
     "connector_asphalt.uv1_scale = Vector3(52.5 / 8.0, 8.0 / 8.0, 1.0)",
-    "carriageway_mesh.subdivide_depth = 32",
+    "carriageway.mesh = _create_highway_surface_mesh(",
     "HighwayCarriageway_Westbound",
     "HighwayCarriageway_Eastbound",
     "const HIGHWAY_ACCESS_OPENING_LENGTH := 8.0",
