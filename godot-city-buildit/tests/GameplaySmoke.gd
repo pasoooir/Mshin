@@ -4926,6 +4926,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit"), "The exit ramp must be part of the live Road V3 gateway graph.")
 	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry"), "The entry ramp must be part of the live Road V3 gateway graph.")
 	_check(road_system.get_generated_path_mesh_count() >= 3, "Road V3 must render the starter street and both highway ramps in the live scene.")
+	var starter_road_snapshot: Dictionary = road_system.to_dict()
 	var starter_road_count: int = road_system.get_path_count()
 	var city_road_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
 	var city_road_funds_before := EconomyManager.simoleons
@@ -4939,7 +4940,7 @@ func _run_gameplay_test() -> void:
 		_check(false, "Road V3 route could not be validated: " + str(city_road_validation.get("error", "")))
 	var road_upgrade_cell := Vector2i(0, 1)
 	var saved_level_before_road_test := GameManager.level
-	var saved_money_before_road_test := EconomyManager.simoleons
+	var saved_money_before_road_test := city_road_funds_before
 	GameManager.level = 8
 	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 9"), "Road V3 four-lane upgrade must remain locked before City Level 9.")
 	GameManager.level = 9
@@ -4957,6 +4958,11 @@ func _run_gameplay_test() -> void:
 	GameManager.level = saved_level_before_road_test
 	EconomyManager.simoleons = saved_money_before_road_test
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
+	# The road-placement/upgrade fixture occupies the exact starter-home plot
+	# (0, 1). Restore the pre-fixture graph before subsequent building tests so
+	# a test road cannot masquerade as permanent city geometry.
+	_check(road_system.restore_network(starter_road_snapshot), "Road V3 gameplay fixture must restore the original starter network after upgrade assertions.")
+	_check(road_system.get_path_count() == starter_road_count, "Road V3 gameplay fixture leaked its temporary city road into later building-placement tests.")
 	var saved_road_path_count: int = road_system.get_path_count()
 	var hud = get_node_or_null("HUD")
 	var saved_level := GameManager.level
@@ -5207,17 +5213,6 @@ func _run_gameplay_test() -> void:
 	var disconnected_route: Dictionary = road_system.validate_road_path(disconnected_cells)
 	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
-	# Diagnostic evidence for the starter frontage regression: distinguish land,
-	# footprint collision, graph connectivity and the exact nearest road samples.
-	var starter_probe_cells: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2)]
-	var starter_probe_samples: Array[Dictionary] = []
-	for probe_point in [
-		Vector3(1.0, 0.175, 2.0), Vector3(3.0, 0.175, 2.0),
-		Vector3(1.0, 0.175, 6.0), Vector3(3.0, 0.175, 6.0),
-		Vector3(0.0, 0.175, 3.0), Vector3(4.0, 0.175, 3.0)
-	]:
-		starter_probe_samples.append(road_system.get_nearest_road_sample(probe_point, "__highway_gateway_connector__"))
-	print("[GameplaySmoke] starter frontage diagnostic free=", BuildManager.is_cell_free(Vector2i(0, 1), Vector2i(2, 2)), " access=", BuildManager.has_road_access(Vector2i(0, 1), Vector2i(2, 2)), " can_place=", BuildManager.can_place_at(Vector2i(0, 1), "residential_1"), " cells=", starter_probe_cells, " buildable=", [LandExpansionManager.is_cell_buildable(Vector2i(0, 1)), LandExpansionManager.is_cell_buildable(Vector2i(1, 1)), LandExpansionManager.is_cell_buildable(Vector2i(0, 2)), LandExpansionManager.is_cell_buildable(Vector2i(1, 2))], " samples=", starter_probe_samples)
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
