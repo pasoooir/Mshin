@@ -1009,6 +1009,8 @@ for visual_contract in [
     "const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
     "const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
     "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
+    "func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:",
+    "shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)",
     "const HIGHWAY_SHOULDER_WIDTH := 26.8",
     "const TERRAIN_HALF_DEPTH := 320.0",
     "const TERRAIN_LEFT := -420.0",
