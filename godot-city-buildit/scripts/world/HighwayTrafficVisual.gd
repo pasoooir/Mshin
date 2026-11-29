@@ -5,6 +5,7 @@ extends Node3D
 
 const HIGHWAY_CENTER_X := -55.0
 const HIGHWAY_HALF_LENGTH := 350.0
+const HIGHWAY_SURFACE_Y := 0.164
 const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
 const HIGHWAY_LANE_SPEED := 26.0
 const VEHICLES_PER_LANE := 2
@@ -64,7 +65,7 @@ func _build_fleet() -> void:
 				node.name = "HighwayCar_%02d" % vehicle_index
 				var lane_x := HIGHWAY_CENTER_X - lane_offset if direction == 1 else HIGHWAY_CENTER_X + lane_offset
 				var lane_z := -250.0 + float(slot) * 320.0 if direction == 1 else 250.0 - float(slot) * 320.0
-				node.position = Vector3(lane_x, 0.0, lane_z)
+				node.position = Vector3(lane_x, HIGHWAY_SURFACE_Y, lane_z)
 				add_child(node)
 				_vehicles.append({
 					"node": node,
