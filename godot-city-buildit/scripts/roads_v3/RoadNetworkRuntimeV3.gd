@@ -169,12 +169,14 @@ func get_path_count() -> int:
 func get_junction_count() -> int:
 	return graph.get_junction_count()
 
-func get_nearest_road_sample(world_position: Vector3) -> Dictionary:
+func get_nearest_road_sample(world_position: Vector3, required_component_path_id: String = "") -> Dictionary:
 	if not is_finite(world_position.x) or not is_finite(world_position.y) or not is_finite(world_position.z):
 		return {}
 	var best: Dictionary = {}
 	var best_distance := INF
 	for path_id in graph.get_path_ids():
+		if not required_component_path_id.is_empty() and not graph.are_paths_connected(str(path_id), required_component_path_id):
+			continue
 		var path := graph.get_path(path_id)
 		var points: PackedVector3Array = path["points"]
 		var widths: PackedFloat32Array = path["widths"]
