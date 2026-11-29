@@ -902,30 +902,51 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 	return candidate
 
 func _get_directional_ramp_definitions() -> Array[Dictionary]:
-	var y := GATEWAY_SURFACE_Y
+	var city_y := GATEWAY_SURFACE_Y
 	var highway_y := HIGHWAY_SURFACE_Y
 	return [
 		{
 			"id": EASTBOUND_ENTRY_RAMP_ID,
-			"points": PackedVector3Array([Vector3(-41.0, y, 0.0), Vector3(-42.0, y, -13.0), Vector3(-44.5, y, -38.0), Vector3(-47.5, y, -69.0), Vector3(HIGHWAY_EASTBOUND_X, highway_y, -100.0)]),
-			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+			"points": _build_ramp_curve(Vector3(-41.0, city_y, 0.0), Vector3(HIGHWAY_EASTBOUND_X, highway_y, -100.0), Vector3(-43.0, city_y, -10.0), Vector3(-47.0, highway_y, -66.0)),
+			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": EASTBOUND_EXIT_RAMP_ID,
-			"points": PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, highway_y, 100.0), Vector3(-47.5, y, 69.0), Vector3(-44.5, y, 38.0), Vector3(-39.5, y, 12.0), Vector3(-35.0, y, 0.0)]),
-			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+			"points": _build_ramp_curve(Vector3(HIGHWAY_EASTBOUND_X, highway_y, 100.0), Vector3(-35.0, city_y, 0.0), Vector3(-47.0, highway_y, 66.0), Vector3(-39.0, city_y, 10.0)),
+			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_ENTRY_RAMP_ID,
-			"points": PackedVector3Array([Vector3(-28.0, y, 0.0), Vector3(-34.0, 0.65, 16.0), Vector3(-42.0, 2.7, 42.0), Vector3(-50.0, 4.8, 70.0), Vector3(-56.5, 2.8, 91.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 100.0)]),
-			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+			"points": _build_ramp_curve(Vector3(-28.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 100.0), Vector3(-38.0, city_y, 18.0), Vector3(-46.0, highway_y, 60.0), 4.8),
+			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_EXIT_RAMP_ID,
-			"points": PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, highway_y, -100.0), Vector3(-56.5, 2.8, -91.0), Vector3(-50.0, 4.8, -70.0), Vector3(-42.0, 2.7, -42.0), Vector3(-32.0, 0.65, -16.0), Vector3(-22.0, y, 0.0)]),
-			"widths": PackedFloat32Array([HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH, HIGHWAY_RAMP_WIDTH])
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -100.0), Vector3(-22.0, city_y, 0.0), Vector3(-46.0, highway_y, -60.0), Vector3(-36.0, city_y, -18.0), 4.8),
+			"widths": _make_ramp_widths(17)
 		}
 	]
+
+
+func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, control_b: Vector3, overpass_height: float = 0.0) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	const SAMPLE_COUNT := 17
+	for sample_index in range(SAMPLE_COUNT):
+		var t := float(sample_index) / float(SAMPLE_COUNT - 1)
+		var inverse_t := 1.0 - t
+		var x := inverse_t * inverse_t * inverse_t * start.x + 3.0 * inverse_t * inverse_t * t * control_a.x + 3.0 * inverse_t * t * t * control_b.x + t * t * t * finish.x
+		var z := inverse_t * inverse_t * inverse_t * start.z + 3.0 * inverse_t * inverse_t * t * control_a.z + 3.0 * inverse_t * t * t * control_b.z + t * t * t * finish.z
+		var base_y := lerpf(start.y, finish.y, t)
+		var y := base_y + sin(PI * t) * maxf(0.0, overpass_height)
+		points.append(Vector3(x, y, z))
+	return points
+
+
+func _make_ramp_widths(sample_count: int) -> PackedFloat32Array:
+	var widths := PackedFloat32Array()
+	widths.resize(sample_count)
+	widths.fill(HIGHWAY_RAMP_WIDTH)
+	return widths
 
 func _append_directional_ramps(candidate: RoadGraphV3) -> bool:
 	if candidate == null:
