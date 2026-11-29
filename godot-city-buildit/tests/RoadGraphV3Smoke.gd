@@ -58,7 +58,7 @@ func _run() -> void:
 	assert(NetworkData.from_dict(unsupported_snapshot) == null)
 	var split_graph = RoadGraphScript.new()
 	assert(split_graph.add_path("mainline", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)]), PackedFloat32Array([4.0, 8.0])))
-	assert(split_graph.add_path("tee", PackedVector3Array([Vector3(0.0, 0.0, -8.0), Vector3(0.2, 0.0, 0.0)]), widths))
+	assert(split_graph.add_path("tee", PackedVector3Array([Vector3(0.0, 0.0, -8.0), Vector3(0.0, 0.0, 0.2)]), widths))
 	assert(split_graph.get_path_count() == 3)
 	assert(split_graph.get_node_count() == 4)
 	assert(split_graph.get_junction_count() == 1)
