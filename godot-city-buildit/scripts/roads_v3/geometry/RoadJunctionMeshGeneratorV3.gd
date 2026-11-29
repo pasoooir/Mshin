@@ -19,16 +19,18 @@ static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: M
 		var path := graph.get_path(path_id)
 		if path.is_empty():
 			return null
-		var points: PackedVector3Array = path["points"]
-		var widths: PackedFloat32Array = path["widths"]
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+		if points.size() < 2 or widths.size() != points.size():
+			return null
 		var endpoints: Vector2i = graph.get_path_endpoint_nodes(path_id)
-		var tangent: Vector3
-		var half_width: float
+		var tangent := Vector3.ZERO
+		var half_width := 0.0
 		if endpoints.x == node_id:
-			tangent = _horizontal_direction(points[1] - points[0])
+			tangent = _endpoint_tangent(points, true)
 			half_width = widths[0] * 0.5
 		elif endpoints.y == node_id:
-			tangent = _horizontal_direction(points[points.size() - 2] - points[points.size() - 1])
+			tangent = _endpoint_tangent(points, false)
 			half_width = widths[widths.size() - 1] * 0.5
 		else:
 			return null
@@ -42,8 +44,21 @@ static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: M
 	if edge_points.size() < 3:
 		return null
 	var hull := _convex_hull(edge_points)
+	# Three or more graph arms can still be geometrically collinear (for
+	# example, a road split into multiple connected segments). Such a node has
+	# no non-zero convex hull, but it still needs a finite asphalt join patch.
+	# A compact octagonal cap prevents a valid graph mutation from being
+	# rejected solely because its incident road edges are collinear.
 	if hull.size() < 3:
-		return null
+		var fallback_radius := 0.0
+		for path_id in incident:
+			var path: Dictionary = graph.get_path(path_id)
+			var widths: PackedFloat32Array = path.get("widths", PackedFloat32Array())
+			if not widths.is_empty():
+				fallback_radius = maxf(fallback_radius, widths[0] * 0.5)
+		if fallback_radius <= 0.0 or not is_finite(fallback_radius):
+			return null
+		hull = _make_fallback_octagon(center, fallback_radius)
 	var centroid := Vector3.ZERO
 	for point in hull:
 		centroid += point
@@ -92,6 +107,29 @@ static func _append_unique(points: Array[Vector3], candidate: Vector3) -> void:
 		if existing.distance_squared_to(candidate) <= EPSILON * EPSILON:
 			return
 	points.append(candidate)
+
+static func _endpoint_tangent(points: PackedVector3Array, at_start: bool) -> Vector3:
+	if points.size() < 2:
+		return Vector3.ZERO
+	var endpoint := points[0] if at_start else points[points.size() - 1]
+	if at_start:
+		for index in range(1, points.size()):
+			var direction := _horizontal_direction(points[index] - endpoint)
+			if direction.length_squared() > EPSILON:
+				return direction
+	else:
+		for index in range(points.size() - 2, -1, -1):
+			var direction := _horizontal_direction(points[index] - endpoint)
+			if direction.length_squared() > EPSILON:
+				return direction
+	return Vector3.ZERO
+
+static func _make_fallback_octagon(center: Vector3, radius: float) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for index in range(8):
+		var angle := TAU * float(index) / 8.0
+		result.append(center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
+	return result
 
 static func _horizontal_direction(value: Vector3) -> Vector3:
 	var horizontal := Vector3(value.x, 0.0, value.z)
