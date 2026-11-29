@@ -1049,7 +1049,6 @@ for visual_contract in [
     "median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
     "func _get_highway_connector_bounds() -> Vector2:",
     "func _build_highway_access_markings()",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
     "func _build_highway_access_ramps()",
     "func _build_highway_access_ramps()",
     "road_system.initialize_gateway()",
