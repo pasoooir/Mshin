@@ -175,6 +175,13 @@ func _split_path_at(path_id: String, segment_index: int, weight: float, split_po
 	if first_length < MIN_PATH_LENGTH or second_length < MIN_PATH_LENGTH:
 		_next_node_id -= 1
 		return -1
+	return _commit_path_split(path_id, split_node_id, split_position, first_points, first_widths, second_points, second_widths, first_length, second_length)
+
+func _commit_path_split(path_id: String, split_node_id: int, split_position: Vector3, first_points: PackedVector3Array, first_widths: PackedFloat32Array, second_points: PackedVector3Array, second_widths: PackedFloat32Array, first_length: float, second_length: float) -> int:
+	var original: Dictionary = _paths[path_id]
+	var second_path_id := "%s#split-%d" % [path_id, split_node_id]
+	while _paths.has(second_path_id):
+		second_path_id += "-x"
 	var old_start_node := int(original["start_node"])
 	var old_end_node := int(original["end_node"])
 	_nodes[old_end_node]["paths"].erase(path_id)
