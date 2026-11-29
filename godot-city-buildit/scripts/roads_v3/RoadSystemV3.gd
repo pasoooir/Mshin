@@ -917,12 +917,12 @@ func _get_directional_ramp_definitions() -> Array[Dictionary]:
 		},
 		{
 			"id": WESTBOUND_ENTRY_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 100.0), Vector3(-35.0, city_y, 18.0), Vector3(-46.0, highway_y, 60.0), 4.8),
+			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 100.0), Vector3(-35.0, city_y, 18.0), Vector3(-46.0, highway_y, 60.0), 5.6),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_EXIT_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -100.0), Vector3(-17.5, city_y, 0.0), Vector3(-46.0, highway_y, -60.0), Vector3(-28.0, city_y, -18.0), 4.8),
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -100.0), Vector3(-17.5, city_y, 0.0), Vector3(-46.0, highway_y, -60.0), Vector3(-28.0, city_y, -18.0), 5.6),
 			"widths": _make_ramp_widths(17)
 		}
 	]
@@ -937,7 +937,12 @@ func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, cont
 		var x := inverse_t * inverse_t * inverse_t * start.x + 3.0 * inverse_t * inverse_t * t * control_a.x + 3.0 * inverse_t * t * t * control_b.x + t * t * t * finish.x
 		var z := inverse_t * inverse_t * inverse_t * start.z + 3.0 * inverse_t * inverse_t * t * control_a.z + 3.0 * inverse_t * t * t * control_b.z + t * t * t * finish.z
 		var base_y := lerpf(start.y, finish.y, t)
-		var y := base_y + sin(PI * t) * maxf(0.0, overpass_height)
+		var rise := clampf(t / 0.22, 0.0, 1.0)
+		var fall := clampf((1.0 - t) / 0.22, 0.0, 1.0)
+		rise = rise * rise * (3.0 - 2.0 * rise)
+		fall = fall * fall * (3.0 - 2.0 * fall)
+		var deck_profile := minf(rise, fall)
+		var y := base_y + deck_profile * maxf(0.0, overpass_height)
 		points.append(Vector3(x, y, z))
 	return points
 
