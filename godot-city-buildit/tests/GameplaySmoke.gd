@@ -182,6 +182,20 @@ func _test_road_geometry_v2_foundation() -> void:
 	_check(city_graph_manager.get_legacy_cell_neighbours(Vector2i.RIGHT) == [Vector2i.ZERO, Vector2i(2, 0)], "Road V2 must index both neighbouring cells deterministically.")
 	_check(city_graph_manager.get_legacy_cell_connections(Vector2i.RIGHT) == [Vector2i.LEFT, Vector2i.RIGHT], "Road V2 must expose relative cardinal connection directions to legacy gameplay consumers.")
 	_check(city_graph_manager.get_connected_legacy_cells(Vector2i.ZERO).size() == 3, "Road V2 gateway traversal must reach every cell in a connected city-road chain.")
+	# A multi-knot path is a chain, not a fully connected clique. Intermediate
+	# cells must not be bypassed by synthetic direct edges.
+	var polyline_graph = RoadNetworkDataScript.new()
+	var polyline_path = RoadPathDataScript.new()
+	polyline_path.stable_id = "city_polyline_chain"
+	polyline_path.centerline = PackedVector3Array([Vector3.ZERO, Vector3(2.0, 0.0, 0.0), Vector3(4.0, 0.0, 0.0)])
+	polyline_path.widths = PackedFloat32Array([1.2, 1.2, 1.2])
+	var ordered_cells: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(2, 0)]
+	polyline_path.source_legacy_cells = ordered_cells
+	polyline_graph.paths.append(polyline_path)
+	_check(city_graph_manager.replace_network(polyline_graph), "Road V2 must accept a valid multi-knot city path.")
+	_check(city_graph_manager.get_legacy_cell_neighbours(Vector2i.ZERO) == [Vector2i.RIGHT], "A multi-knot road path must connect its first cell only to the next ordered cell.")
+	_check(city_graph_manager.get_legacy_cell_neighbours(Vector2i.RIGHT) == [Vector2i.ZERO, Vector2i(2, 0)], "A multi-knot road path must preserve sequential cell adjacency without shortcuts.")
+	_check(city_graph_manager.get_connected_legacy_cells(Vector2i.ZERO).size() == 3, "Sequential multi-knot path edges must remain traversable end-to-end.")
 	city_graph_manager.free()
 
 	var invalid_network = RoadNetworkDataScript.new()
