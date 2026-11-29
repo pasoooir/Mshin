@@ -180,7 +180,7 @@ func _build_initial_fleet() -> void:
 				# Seed a realistic spread of driver speeds. The faster first
 				# vehicle catches the slower second vehicle beyond the interchange
 				# weaving zone, where a staggered adjacent lane has a safe gap.
-				var initial_speeds: Array[float] = [31.0, 25.0, 26.0, 22.0]
+				var initial_speeds: Array[float] = [31.0, 23.5, 26.0, 22.0]
 				var vehicle_index := _vehicles.size() - 1
 				var initial_vehicle: Dictionary = _vehicles[vehicle_index]
 				initial_vehicle["speed"] = initial_speeds[slot]
@@ -416,7 +416,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		return
 	var own_position: Vector3 = own_sample["position"]
 	# Do not initiate a lane change inside the interchange weaving zone.
-	if absf(own_position.z) < 135.0:
+	if absf(own_position.z) < 270.0:
 		_overtake_rejected_zone += 1
 		return
 	var current_lane := int(vehicle["lane_index"])
