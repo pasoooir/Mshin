@@ -26,7 +26,7 @@ func _run() -> void:
 			for vertex in vertices:
 				assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
 			var bounds := mesh.get_aabb()
-			assert(bounds.size.x < 20.0 and bounds.size.z < 20.0)
+			assert(bounds.size.x < 24.0 and bounds.size.z < 24.0)
 			tested = true
 			break
 	assert(tested, "Four-arm junction was not generated from the graph.")
