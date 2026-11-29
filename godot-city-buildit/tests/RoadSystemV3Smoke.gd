@@ -33,7 +33,7 @@ func _run() -> void:
 	assert(not roads.remove_build_path(ramp_id))
 	var highway_junctions := roads.get_junction_count()
 
-	var widths := PackedFloat32Array([6.0, 6.0])
+	var widths := PackedFloat32Array([1.16, 1.16])
 	var connected_points := PackedVector3Array([Vector3(-16.5, 0.175, 0.0), Vector3(-10.0, 0.175, 0.0)])
 	var validation := roads.validate_build_path("city-main", connected_points, widths)
 	assert(bool(validation.get("valid", false)))
