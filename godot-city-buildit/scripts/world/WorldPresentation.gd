@@ -1125,7 +1125,7 @@ func _add_highway_lane_dashes() -> void:
 	dash_mesh.size = Vector3(0.09, 0.012, 3.0)
 	var lane_positions: Array[Vector3] = []
 	for lane_x in HIGHWAY_LANE_DIVIDER_X:
-		for segment in range(-55, 56):
+		for segment in range(-58, 59):
 			var lane_z := float(segment) * 6.0
 			lane_positions.append(Vector3(lane_x, 0.164, lane_z))
 	var multimesh := MultiMesh.new()
