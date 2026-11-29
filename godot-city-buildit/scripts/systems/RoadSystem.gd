@@ -235,7 +235,7 @@ func _get_v2_road_width(cell: Vector2i) -> float:
 func get_gateway_connected_roads() -> Dictionary:
 	if _road_connectivity_dirty:
 		flush_road_network_v2_sync()
-	if not is_instance_valid(_road_network_v2):
+	if not is_instance_valid(_road_network_v2) or _road_connectivity_dirty:
 		return {}
 	if _gateway_connected_roads.is_empty() and roads.has(GATEWAY_ROAD_CELL):
 		_gateway_connected_roads = _road_network_v2.get_connected_legacy_cells(GATEWAY_ROAD_CELL)
