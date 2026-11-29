@@ -519,7 +519,7 @@ func place_road_path(path_cells: Array[Vector2i]) -> bool:
 		path_id = "city_road_%06d" % _next_city_path_serial
 	_next_city_path_serial += 1
 	if not place_build_path(path_id, points, widths):
-		EconomyManager.add_simoleons(cost)
+		economy_manager.call("add_simoleons", cost)
 		return false
 	for cell in new_cells:
 		road_placed.emit(cell)
@@ -569,7 +569,7 @@ func get_road_upgrade_error(cell: Vector2i) -> String:
 	if int(game_manager.get("level")) < required_level:
 		return "Unlocks at City Level %d." % required_level
 	var cost := get_road_upgrade_cost(cell)
-	if not EconomyManager.can_afford(cost):
+	if not bool(economy_manager.call("can_afford", cost)):
 		return "Not enough Simoleons. Upgrade costs %d." % cost
 	return ""
 
@@ -589,7 +589,7 @@ func upgrade_road(cell: Vector2i) -> bool:
 	if economy_manager == null or not bool(economy_manager.call("spend_simoleons", cost)):
 		return false
 	if not update_path_widths(path_id, new_widths):
-		EconomyManager.add_simoleons(cost)
+		economy_manager.call("add_simoleons", cost)
 		return false
 	road_upgraded.emit(cell, new_level)
 	return true
