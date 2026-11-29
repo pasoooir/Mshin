@@ -466,6 +466,10 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	var fine := sin(point.x * 0.19 + point.z * 0.17) * cos(point.z * 0.16 - point.x * 0.13)
 	var turf := Color("#54864A").lerp(Color("#6F9D58"), clampf(0.50 + broad * 0.20 + fine * 0.025, 0.0, 1.0))
 	var color := turf
+	# Preserve the land-ownership visual distinction on the new uniform turf.
+	# Unlocked/buildable land stays brighter; locked expansion land is subtly muted.
+	if not LandExpansionManager.is_world_position_unlocked(point):
+		color = color.lerp(Color("#78835E"), 0.05)
 	if point.x > coast - 3.0:
 		var shore_mix := clampf((broad + 1.0) * 0.5, 0.0, 1.0)
 		color = Color("#B79A68").lerp(Color("#E7D2A2"), shore_mix)
