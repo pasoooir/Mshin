@@ -388,6 +388,23 @@ func _test_shared_asphalt_material_contract() -> void:
 func _test_city_road_surface_detail_contract() -> void:
 	_check(RoadSystemScript.ROAD_EDGE_LINE_WIDTH > 0.0 and RoadSystemScript.ROAD_EDGE_LINE_WIDTH < 0.05, "City roads must use narrow, consistent painted edge guides.")
 	_check(RoadSystemScript.SIDEWALK_JOINT_WIDTH > 0.0 and RoadSystemScript.SIDEWALK_JOINT_WIDTH < RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0], "Sidewalk expansion joints must remain visible but fit inside the narrowest sidewalk.")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	for frontage_contract in [
+		"func _is_building_frontage_center(road_cell: Vector2i, side_direction: Vector2i) -> bool:",
+		"func _on_building_placed(building_data: Dictionary) -> void:",
+		"func _on_building_removed(building_id: String) -> void:",
+		"func _refresh_building_frontage_roads(frontage_roads: Array[Vector2i]) -> void:",
+		"func _add_road_edge_lines(",
+		"func _add_sidewalk_expansion_joint("
+	]:
+		_check(road_source.contains(frontage_contract), "Building frontage and pedestrian surface contract is missing: " + frontage_contract)
+	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var finish_move_start := build_manager_source.find("func finish_move() -> bool:")
+	var finish_move_end := build_manager_source.find("\\nfunc cancel_move()", finish_move_start)
+	var finish_move_source := build_manager_source.substr(finish_move_start, finish_move_end - finish_move_start) if finish_move_start >= 0 and finish_move_end > finish_move_start else ""
+	var removed_signal_index := finish_move_source.find("building_removed.emit(building.building_id)")
+	var placed_signal_index := finish_move_source.find("building_placed.emit({")
+	_check(removed_signal_index >= 0 and placed_signal_index > removed_signal_index, "Moving a building must refresh its old and new road frontage in order.")
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
