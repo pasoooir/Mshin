@@ -110,29 +110,36 @@ func _register_builtin_highway_ramps() -> bool:
 	return true
 
 func _get_builtin_highway_ramp_specs() -> Array[Dictionary]:
-	var widths := PackedFloat32Array([6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0])
-	var exit_points := PackedVector3Array([
-		Vector3(-43.58, 0.159, -11.5),
-		Vector3(-40.0, 0.162, -10.8),
-		Vector3(-36.0, 0.166, -9.0),
-		Vector3(-31.5, 0.170, -7.0),
-		Vector3(-27.5, 0.174, -5.3),
-		Vector3(-22.0, 0.177, -3.6),
-		Vector3(-16.32, 0.179, -2.0)
-	])
-	var entry_points := PackedVector3Array([
-		Vector3(-43.58, 0.159, 11.5),
-		Vector3(-40.0, 0.162, 10.8),
-		Vector3(-36.0, 0.166, 9.0),
-		Vector3(-31.5, 0.170, 7.0),
-		Vector3(-27.5, 0.174, 5.3),
-		Vector3(-22.0, 0.177, 3.6),
-		Vector3(-16.32, 0.179, 2.0)
-	])
+	# The two ramps leave the highway with a tangent parallel to the city
+	# connector, then ease laterally into separate merge points. Sampling the
+	# cubic curve avoids the long straight-edged wedges made by sparse knots.
+	var exit_curve := _build_gateway_ramp_curve(-1.0)
+	var entry_curve := _build_gateway_ramp_curve(1.0)
 	return [
-		{"name": "highway_ramp_exit", "points": exit_points, "widths": widths},
-		{"name": "highway_ramp_entry", "points": entry_points, "widths": widths}
+		{"name": "highway_ramp_exit", "points": exit_curve["points"], "widths": exit_curve["widths"]},
+		{"name": "highway_ramp_entry", "points": entry_curve["points"], "widths": entry_curve["widths"]}
 	]
+
+func _build_gateway_ramp_curve(side: float) -> Dictionary:
+	const SEGMENTS := 24
+	var start := Vector3(-43.58, 0.159, 11.5 * side)
+	var control_a := Vector3(-34.5, 0.164, 11.5 * side)
+	var control_b := Vector3(-24.0, 0.175, 2.0 * side)
+	var finish := Vector3(-16.32, 0.179, 2.0 * side)
+	var points := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	for index in range(SEGMENTS + 1):
+		var t := float(index) / float(SEGMENTS)
+		var u := 1.0 - t
+		var point := (
+			start * (u * u * u)
+			+ control_a * (3.0 * u * u * t)
+			+ control_b * (3.0 * u * t * t)
+			+ finish * (t * t * t)
+		)
+		points.append(point)
+		widths.append(lerpf(6.4, 4.0, t))
+	return {"points": points, "widths": widths}
 
 func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	if not candidate.get_path(path_id).is_empty():
