@@ -23,8 +23,6 @@ const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
 const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4
-const HIGHWAY_RAMP_CLEARANCE_CENTER := 11.0
-const HIGHWAY_RAMP_CLEARANCE_HALF := 3.4
 const HIGHWAY_CONNECTOR_END_X := -16.5
 const HIGHWAY_CONNECTOR_OVERLAP := 0.18
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
@@ -720,8 +718,8 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-	# Guardrails remain separate from the V3 asphalt ribbons. The segment list
-	# preserves the Gateway opening and both slip-ramp portals.
+	# Guardrails remain separate from the V3 asphalt ribbons. Only the single
+	# two-way city connector receives an opening in the city-facing guardrail.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	rail_mesh.subdivide_depth = 32
@@ -776,20 +774,17 @@ func _build_coastal_highway() -> void:
 	_add_sidewalk_segment(6.45, 4.1)
 	_add_sidewalk_segment(54.25, 81.5)
 	_build_highway_access_markings()
-	_build_highway_access_ramps()
+	_build_highway_city_connector()
 	_build_highway_signage()
 	_build_highway_reflectors()
 
 
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
-	# The connector and both slip ramps are on the city-facing (east) side.
-	# The west-side guardrail stays continuous; only the east-side guardrail
-	# opens for the connector throat and its two ramp portals.
+	# The two-way connector meets only the city-facing carriageway. The
+	# opposite guardrail and central median remain uninterrupted.
 	if side > 0.0:
-		gaps.append(Vector2(-HIGHWAY_RAMP_CLEARANCE_CENTER - HIGHWAY_RAMP_CLEARANCE_HALF, -HIGHWAY_RAMP_CLEARANCE_CENTER + HIGHWAY_RAMP_CLEARANCE_HALF))
 		gaps.append(Vector2(-HIGHWAY_GATEWAY_CLEARANCE_HALF, HIGHWAY_GATEWAY_CLEARANCE_HALF))
-		gaps.append(Vector2(HIGHWAY_RAMP_CLEARANCE_CENTER - HIGHWAY_RAMP_CLEARANCE_HALF, HIGHWAY_RAMP_CLEARANCE_CENTER + HIGHWAY_RAMP_CLEARANCE_HALF))
 	return gaps
 
 
@@ -834,13 +829,13 @@ func _build_highway_access_markings() -> void:
 
 
 
-func _build_highway_access_ramps() -> void:
+func _build_highway_city_connector() -> void:
 	var road_system = get_parent().get_node_or_null("RoadSystem") if get_parent() else null
 	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
 		push_error("[WorldPresentation] Highway ramps require the authoritative Road V3 runtime.")
 		return
 	if not road_system.initialize_gateway():
-		push_error("[WorldPresentation] Road V3 could not initialize its highway, gateway and ramp graph.")
+		push_error("[WorldPresentation] Road V3 could not initialize the continuous two-lane city connector.")
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
