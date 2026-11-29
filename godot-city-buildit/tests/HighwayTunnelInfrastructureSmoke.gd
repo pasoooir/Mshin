@@ -27,6 +27,8 @@ func _initialize() -> void:
 	var roof_vertices: Array = geometry_report.get("tunnel_roof_vertex_counts", [])
 	if not _require(bool(geometry_report.get("built", false)) and int(geometry_report.get("flank_count", 0)) == 2 and int(geometry_report.get("mountain_count", 0)) == 2 and int(geometry_report.get("tunnel_roof_count", 0)) == 2, "geometry report must contain both mountain shells and tunnel roofs"):
 		return
+	if not _require(int(geometry_report.get("runtime_mesh_nodes", 0)) == 4, "runtime tunnel/mountain infrastructure must stay within four mesh draw nodes"):
+		return
 	for vertex_count in mountain_vertices:
 		if not _require(int(vertex_count) > 1000, "mountain shell vertex count is too small to represent a tunnel ridge"):
 			return
