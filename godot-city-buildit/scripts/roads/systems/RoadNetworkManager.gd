@@ -91,7 +91,8 @@ func get_legacy_cell_connections(cell: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var neighbours: Dictionary = _legacy_cell_neighbors.get(cell, {})
 	for neighbour in neighbours.keys():
-		result.append(neighbour as Vector2i)
+		var neighbour_cell: Vector2i = neighbour
+		result.append(neighbour_cell)
 	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if a.x == b.x:
 			return a.y < b.y
