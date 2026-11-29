@@ -32,7 +32,7 @@ func _run() -> void:
 	var bend_widths := PackedFloat32Array([8.0, 8.0, 8.0])
 	var bend_frames := Geometry.build_join_frames(bend_points, bend_widths)
 	assert(bend_frames.size() == 3)
-	assert(bool(bend_frames[1]["bevel"]))
+	assert(not bool(bend_frames[1]["bevel"]))
 	var bend_mesh := MeshGenerator.build_surface(bend_points, bend_widths)
 	assert(bend_mesh != null)
 	assert(bend_mesh.get_surface_count() == 1)
@@ -45,10 +45,21 @@ func _run() -> void:
 	for vertex in bend_vertices:
 		assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
 
+	var sharp_points := PackedVector3Array([Vector3(-10, 0, 0), Vector3(0, 0, 0), Vector3(-8.66, 0, -5.0)])
+	var sharp_widths := PackedFloat32Array([8.0, 8.0, 8.0])
+	var sharp_frames := Geometry.build_join_frames(sharp_points, sharp_widths)
+	assert(sharp_frames.size() == 3)
+	assert(bool(sharp_frames[1]["bevel"]))
+	var sharp_mesh := MeshGenerator.build_surface(sharp_points, sharp_widths)
+	assert(sharp_mesh != null)
+	assert(sharp_mesh.get_surface_count() == 1)
+	var sharp_vertices: PackedVector3Array = sharp_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	assert(sharp_vertices.size() >= 18)
+
 	var graph = Graph.new()
 	assert(graph.add_path("arterial", bend_points, bend_widths))
 	var graph_mesh := MeshGenerator.build_path_surface(graph, "arterial")
 	assert(graph_mesh != null)
 	assert(MeshGenerator.build_path_surface(graph, "missing") == null)
-	print("[RoadMeshV3Smoke] PASS: continuous ribbon, bevel joins, upward normals, finite vertices and graph-backed generation")
+	print("[RoadMeshV3Smoke] PASS: continuous ribbon, miter and bevel joins, upward normals, finite vertices and graph-backed generation")
 	quit(0)
