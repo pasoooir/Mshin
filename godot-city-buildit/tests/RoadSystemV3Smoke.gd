@@ -152,6 +152,8 @@ func _run() -> void:
 		[-20, -1, 1]
 	]
 	var migration := migration_system.migrate_legacy_roads(legacy_cells)
+	if not bool(migration.get("valid", false)):
+		push_error("[RoadSystemV3Smoke] Legacy road migration failed: " + str(migration.get("error", "unknown error")))
 	assert(bool(migration.get("valid", false)))
 	assert(int(migration.get("cells_migrated", 0)) == 6)
 	# The fixture is a real T-junction: one gateway approach and two branch arms.
