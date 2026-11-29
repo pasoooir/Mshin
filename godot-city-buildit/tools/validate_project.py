@@ -320,8 +320,6 @@ for contract in [
     if contract not in camera_controller_source:
         errors.append(f"Camera ground-anchor/ownership contract is missing: {contract}")
 service_manager_source = (ROOT / "scripts/autoload/ServiceManager.gd").read_text(encoding="utf-8")
-traffic_manager_source = (ROOT / "scripts/autoload/TrafficManager.gd").read_text(encoding="utf-8")
-traffic_vehicle_source = (ROOT / "scripts/systems/TrafficVehicle.gd").read_text(encoding="utf-8")
 road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
 happiness_manager_source = (ROOT / "scripts/autoload/HappinessManager.gd").read_text(encoding="utf-8")
 gameplay_smoke_source = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
@@ -1792,175 +1790,33 @@ for contract in [
     if contract not in gameplay_smoke_source:
         errors.append(f"Household utility progression regression test is missing: {contract}")
 
-# A real 3D vehicle must traverse the connected Gateway graph and return.
-if traffic_manager_source.count("func _select_junction_approach(") != 1:
-    errors.append("TrafficManager must declare exactly one junction approach selector")
-
-for contract in [
-    "func build_gateway_round_trip_route() -> Array[Vector2i]",
-    "func _build_round_trip_route_from(start: Vector2i) -> Array[Vector2i]",
-    "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
-    "func get_road_cell_travel_cost(grid_cell: Vector2i) -> float:",
-    "func build_route_between(start: Vector2i, goal: Vector2i) -> Array[Vector2i]:",
-    "func _build_low_cost_route(start: Vector2i, goal: Vector2i, connected_roads: Dictionary) -> Array[Vector2i]:",
-    "func spawn_vehicle_now() -> TrafficVehicle:",
-    "func spawn_emergency_vehicle(station: Node3D) -> TrafficVehicle:",
-    "func build_station_patrol_route(station: Node3D) -> Array[Vector2i]",
-    "func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> float:",
-    "func is_junction_cell(grid_cell: Vector2i) -> bool:",
-    "func _junction_queue_counts(junction_cell: Vector2i) -> Dictionary:",
-    "func _select_junction_approach(counts: Dictionary, waiting: Dictionary) -> Vector2i:",
-    "func _update_junction_controllers(delta: float) -> void:",
-    "func _junction_movements_conflict(from_a: Vector2i, to_a: Vector2i, from_b: Vector2i, to_b: Vector2i, junction_cell: Vector2i) -> bool:",
-    "const JUNCTION_EXIT_CLEARANCE_CELLS: int = 2",
-    "const JUNCTION_MOVEMENT_CURVE_SAMPLES: int = 8",
-    "for index_a in range(path_a.size() - 1):",
-    "for offset in range(JUNCTION_EXIT_CLEARANCE_CELLS):",
-    "not _blocked_road_cells.has(neighbour)",
-    "func _is_junction_exit_clear(vehicle: TrafficVehicle, junction_cell: Vector2i, exit_cell: Vector2i) -> bool:",
-    "func _approach_has_right_of_way(approach: Vector2i, counts: Dictionary) -> bool:",
-
-    "func set_road_cell_blocked(grid_cell: Vector2i, blocked: bool) -> bool:",
-    "func set_road_cell_blocked_by_source(grid_cell: Vector2i, source_id: String, blocked: bool) -> bool:",
-    "var _road_block_sources: Dictionary = {}",
-    "func _nearest_connected_road(target: Vector2i, connected_roads: Dictionary) -> Vector2i:",
-    "func _validate_active_vehicle_routes(connected_roads: Dictionary) -> void:",
-    "func request_junction_entry(vehicle: TrafficVehicle, junction_cell: Vector2i, from_cell: Vector2i = Vector2i.ZERO) -> bool:",
-    "JUNCTION_YELLOW_SECONDS: float = 1.0",
-    "JUNCTION_ALL_RED_SECONDS: float = 0.5",
-    "JUNCTION_RIGHT_OF_WAY_MAX_WAIT_SECONDS: float = 8.0",
-    "func release_junction_entry(vehicle: TrafficVehicle, junction_cell: Vector2i) -> void:",
-    "CITY_SPEED_MULTIPLIER: float = 4.0",
-    "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
-    "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
-    "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
-    "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
-    "LANE_CENTER_OFFSET: float = 0.32",
-    "HIGHWAY_GRID_X: int = -28",
-    "HIGHWAY_WORLD_X: float = -55.0",
-    "func build_highway_route(northbound: bool) -> Array[Vector2i]",
-    "func spawn_highway_vehicle_now() -> TrafficVehicle:",
-    "func _update_emergency_dispatch(delta: float) -> void:",
-    "func _validate_active_vehicle_routes(connected_roads: Dictionary) -> void:",
+# The city intentionally has no moving-vehicle or traffic-simulation runtime.
+for forbidden_path in [
+    ROOT / "scripts/autoload/TrafficManager.gd",
+    ROOT / "scripts/systems/TrafficVehicle.gd",
 ]:
-    if contract not in traffic_manager_source:
-        errors.append(f"Road traffic and emergency fleet contract is missing: {contract}")
-for contract in [
-    "class_name TrafficVehicle",
-    "extends Node3D",
-    "func replace_route(new_route: Array[Vector2i]) -> void:",
-    "signal route_completed",
-    "func _process(delta: float) -> void:",
-    "route_distance += step",
-    "TrafficManager.get_safe_vehicle_speed(self, desired_speed)",
-    "TrafficManager.request_junction_entry(self, to_cell, from_cell)",
-    "var junction_entry_denied := false",
-    "if junction_entry_denied:",
-    "TrafficManager.release_junction_entry(self, from_cell)",
-    "TrafficManager.get_speed_for_segment(from_cell, to_cell, vehicle_kind)",
-    "var lane_offset: float = 0.32",
-    "var ground_height: float = 0.05",
-    '"EmergencyLightbar"',
+    if forbidden_path.exists():
+        errors.append(f"Removed vehicle simulation file still exists: {forbidden_path.relative_to(ROOT)}")
+if 'TrafficManager="' in project or 'TrafficManager=' in project:
+    errors.append("TrafficManager must not be registered as a project autoload")
+for label, source in [
+    ("HUD", hud),
+    ("HappinessManager", happiness_manager_source),
+    ("SaveManager", save_manager_source),
+    ("BuildManager", build_manager),
+    ("CityInput", city_input_source),
+    ("WorldPresentation", world_source),
 ]:
-    if contract not in traffic_vehicle_source:
-        errors.append(f"3D traffic vehicle movement contract is missing: {contract}")
+    if "TrafficManager" in source or "TrafficVehicle" in source:
+        errors.append(f"{label} still references the removed vehicle/traffic runtime")
 for contract in [
-    "func _test_gateway_vehicle_route(",
-    "The simulated vehicle route must start and finish at the permanent Gateway",
-    "The simulated vehicle must advance along its road route",
-    "The city route planner must find a valid path between connected road destinations",
-    "The city traffic network must count vehicles currently occupying a road segment",
-    "Motorway vehicles must contribute to city road occupancy after entering the city",
-    "Highway vehicles with different motorway lane indices must still follow the same city lane safely",
-    "Merged highway traffic must obey the city-road minimum following gap",
-    "Route planning must divert around a heavily occupied road when a connected alternative has lower travel cost",
-    "func _test_traffic_lane_rules_and_emergency_fleet(",
-    "City vehicles must use the required 4x speed multiplier",
-    "External highway vehicles must use the required 16x speed multiplier",
-    "Northbound motorway traffic must run only toward the north exit",
-    "Southbound motorway traffic must run only toward the south exit",
-    "visible external six-lane motorway must spawn its own traffic fleet",
-    "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector",
-    "A highway trip must finish back at its motorway exit after completing the city loop",
-    "Highway entry and city exit must use opposite directions on adjacent carriageways",
-    "Highway entry and exit must occupy physically separate adjacent carriageways",
-    "Each motorway lane index must map to its own physical lane position",
-    "All three motorway lanes per carriageway must remain physically separated",
-    "An empty city must cap the complete public traffic loop at four vehicles",
-    "Public traffic capacity must grow gradually with real city population",
-    "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles",
-    "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit",
-    "A fifth highway vehicle must be rejected while the empty-city traffic loop is full",
-    "A city-side trip must also be rejected when the shared highway/city traffic cap is full",
-    "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city",
-    "Completed highway trips must be removed from the active traffic fleet",
-    "Motorway vehicle routes must enter the city through the permanent Gateway",
-    "Only the frontmost stopped vehicle may resume controlled crawl after four seconds",
-    "A queued junction approach must receive an initial green phase",
-    "A missing junction controller phase must never be treated as implicit green permission",
-    "A vehicle already admitted to a junction must retain permission to clear after yellow begins",
-    "A fully yielding four-way queue must resume after one approach reaches the eight-second fairness override",
-    "A conflicting approach must not enter during another approach",
-    "No new vehicle may enter during yellow clearance",
-    "Yellow must be followed by an all-red clearance interval",
-    "The longest-waiting competing approach must receive the next green phase to prevent starvation",
-    "A downstream exit cell already being occupied by another vehicle must be rejected",
-    "A connected road cell must accept a temporary traffic blockage",
-    "The permanent highway Gateway must never be marked as blocked",
-    "A blocked two-lane road tile must be removed from effective traffic capacity",
-    "Clearing a temporary blockage must restore the road tile's traffic capacity",
-    "Vehicles must recalculate their route when an incident marks a road cell blocked",
-    "An active vehicle must reroute through the surviving parallel road after its planned road cell is closed",
-    "Opposing straight-through movements on separated right-hand lanes must be compatible",
-    "Crossing straight-through movements must be classified as conflicting",
-    "A left turn must conflict with an opposing straight-through movement",
-    "Turning paths must be sampled as curved swept centre-lines rather than a single straight chord",
-    "A junction entry must be denied when the second downstream storage cell is occupied",
-    "New city trips must remain buildable while avoiding a temporarily blocked road cell",
-    "Clearing one incident must not reopen a road that remains blocked by another incident",
-    "The road must reopen only after every incident source clears its closure",
-    "A vehicle must yield to queued traffic approaching from its right",
-    "Right-hand priority must select the approach that has right of way",
-    "The eight-second fairness override must prevent permanent starvation under right-hand yielding",
-    "A fully yielding four-way queue must remain all-red until the eight-second fairness override",
-    "An exit without Gateway-connected road space must be rejected",
-    "The maximum frontmost stopped-vehicle wait must be exactly four seconds",
-    "A follower must never bypass its stopped leader",
-    "same-lane vehicle ahead is inside the minimum safe gap",
-    "An operational police station must automatically dispatch a police vehicle",
-    "An operational fire station must automatically dispatch a fire engine",
+    "Traffic simulation must not be registered as an autoload.",
+    "The vehicle and traffic simulation script must be absent from the game.",
+    "The moving vehicle class must be absent from the game.",
+    "No moving vehicle nodes may exist.",
 ]:
     if contract not in gameplay_smoke_source:
-        errors.append(f"Road traffic/emergency fleet regression test is missing: {contract}")
-
-# Road tier changes must alter the network's traffic capacity and city happiness.
-for contract in [
-    "RESIDENTS_PER_TRAFFIC_UNIT: int = 50",
-    "var traffic_demand: int = 0",
-    "var road_capacity: int = 0",
-    "func recalculate_from_roads()",
-    "var lane_count: int = road_system.get_road_level(road_cell) * 2",
-    "func get_happiness_penalty() -> float:",
-    "if congestion_ratio >= 1.0:",
-]:
-    if contract not in traffic_manager_source:
-        errors.append(f"Road traffic-capacity contract is missing: {contract}")
-for contract in [
-    "TrafficManager.traffic_changed.connect(_on_traffic_changed)",
-    "TrafficManager.traffic_demand, TrafficManager.road_capacity",
-    "TrafficManager.get_congestion_percent()",
-]:
-    if contract not in hud:
-        errors.append(f"Traffic demand/capacity UI contract is missing: {contract}")
-for contract in [
-    "func _test_road_traffic_capacity(",
-    "Fifty connected two-lane road tiles must provide 100 traffic units of capacity",
-    "Five Avenue tiles must add 30 traffic-capacity units to the Gateway network",
-    "Road capacity upgrades must remove the traffic happiness penalty",
-]:
-    if contract not in gameplay_smoke_source:
-        errors.append(f"Road traffic-capacity regression test is missing: {contract}")
+        errors.append(f"Vehicle-removal regression assertion is missing: {contract}")
 
 # Solid-waste facilities remain distinct from sewage and expose generic numeric capacity.
 for waste_id, expected_capacity, expected_level, expected_size, expected_pollution, expected_radius in [
