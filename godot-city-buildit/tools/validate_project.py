@@ -1114,7 +1114,7 @@ for visual_contract in [
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayConcreteMedian" not in highway_body.group(0) or "HighwayGuardrails" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_city_connector()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
-    errors.append("The six-lane permanent highway must retain its non-asphalt infrastructure and marked city connector")
+    errors.append("The seven-lane permanent highway must retain its non-asphalt infrastructure and marked city connector")
 elif "HighwayCarriageway" in highway_body.group(0) or "_create_highway_surface_mesh" in highway_body.group(0) or "HighwayShoulder" in highway_body.group(0):
     errors.append("WorldPresentation must not duplicate asphalt, shoulder or connector surfaces owned by Road V3")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
@@ -1853,7 +1853,7 @@ for contract in [
     if contract not in road_v3_visual_sources:
         errors.append(f"Divided-highway edge-marking contract is missing: {contract}")
 if "func _test_highway_traffic_visual() -> void:" not in gameplay_smoke_source or "Motorway vehicles must move along their assigned lanes." not in gameplay_smoke_source:
-    errors.append("Gameplay smoke must verify moving vehicles on the six-lane motorway.")
+    errors.append("Gameplay smoke must verify moving vehicles across the seven-lane 4+3 motorway.")
 
 # Solid-waste facilities remain distinct from sewage and expose generic numeric capacity.
 for waste_id, expected_capacity, expected_level, expected_size, expected_pollution, expected_radius in [
