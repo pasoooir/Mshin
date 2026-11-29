@@ -167,8 +167,8 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Each motorway slip ramp must retain a smooth seven-point tapered path")
 			get_tree().quit(1)
 			return
-		if not is_equal_approx(ramp_points[0].x, carriageway_outer_edge):
-			push_error("[VisualPresentationSmoke] Slip ramp must begin exactly at the outer edge of the east carriageway")
+		if ramp_points[0].x > carriageway_outer_edge - 0.15 or ramp_points[0].x < carriageway_outer_edge - 0.25:
+			push_error("[VisualPresentationSmoke] Slip ramp must overlap the east carriageway edge by 15-25 cm to prevent a visible pavement seam")
 			get_tree().quit(1)
 			return
 		var guardrail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
@@ -178,13 +178,15 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Slip ramp centreline must pass through its matching guardrail portal")
 			get_tree().quit(1)
 			return
-		if not is_equal_approx(ramp_points[-1].x, -16.5) or absf(ramp_points[-1].z) > 4.0:
+		if absf(ramp_points[-1].x - (-16.32)) > 0.02 or absf(ramp_points[-1].z) > 3.2:
 			push_error("[VisualPresentationSmoke] Slip ramp must terminate within the city connector end and width")
 			get_tree().quit(1)
 			return
 	for highway_contract in [
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
+		"func _create_highway_surface_mesh(",
+		"surface.set_normal(Vector3.UP)",
 		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
 		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
 		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
@@ -228,14 +230,16 @@ func _ready() -> void:
 		return
 	# The motorway underlay must sit clearly below the carriageway. The old
 	# 5 mm separation allowed the two broad surfaces to depth-fight in WebGL.
-	var shoulder_top_y := 0.055 + 0.08 * 0.5
-	var carriageway_top_y := 0.075 + 0.16 * 0.5
+	var shoulder_top_y := 0.105
+	var carriageway_top_y := 0.159
 	if carriageway_top_y - shoulder_top_y < 0.04:
 		push_error("[VisualPresentationSmoke] Motorway carriageway must be raised at least 4 cm above its continuous shoulder underlay")
 		get_tree().quit(1)
 		return
 	var required_shoulder_contracts := [
-		'shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.055, 0.0)',
+		'shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)',
+		'carriageway.mesh = _create_highway_surface_mesh(',
+		'func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:',
 		'Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)',
 		'var shoulder_material := _create_asphalt_material()',
 		'shoulder_strip_instance.name = "HighwayShoulderStrips"'
@@ -273,6 +277,23 @@ func _ready() -> void:
 	var ramp_probe_mesh: ArrayMesh = presentation._create_tapered_road_mesh(ramp_probe_points, ramp_probe_widths)
 	if ramp_probe_mesh == null or ramp_probe_mesh.get_surface_count() != 1 or ramp_probe_mesh.get_aabb().size.x < 8.0 or ramp_probe_mesh.get_aabb().size.z < 3.0:
 		push_error("[VisualPresentationSmoke] Curved ramp mesh must produce a continuous full-width surface")
+		get_tree().quit(1)
+		return
+	var ramp_probe_left: Array[Vector3] = presentation._offset_road_path(ramp_probe_points, ramp_probe_widths, -1.0)
+	var ramp_probe_right: Array[Vector3] = presentation._offset_road_path(ramp_probe_points, ramp_probe_widths, 1.0)
+	if ramp_probe_left.size() != ramp_probe_points.size() or ramp_probe_right.size() != ramp_probe_points.size():
+		push_error("[VisualPresentationSmoke] Highway miter boundaries must preserve every path knot")
+		get_tree().quit(1)
+		return
+	for knot_index in range(ramp_probe_points.size()):
+		var measured_width := Vector2(ramp_probe_right[knot_index].x - ramp_probe_left[knot_index].x, ramp_probe_right[knot_index].z - ramp_probe_left[knot_index].z).length()
+		if measured_width < ramp_probe_widths[knot_index] * 0.98 or measured_width > ramp_probe_widths[knot_index] * 2.05:
+			push_error("[VisualPresentationSmoke] Highway ramp miter must preserve the authored pavement width without corner spikes")
+			get_tree().quit(1)
+			return
+	var ramp_end_widths: Array[float] = ramp_specs[0]["widths"]
+	if ramp_end_widths[0] < 5.5 or ramp_end_widths[-1] < 5.5 or ramp_specs[0]["points"][0].y < 0.158 or ramp_specs[0]["points"][-1].y < 0.178:
+		push_error("[VisualPresentationSmoke] Highway ramps must flare into both road decks and meet their deck heights")
 		get_tree().quit(1)
 		return
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
