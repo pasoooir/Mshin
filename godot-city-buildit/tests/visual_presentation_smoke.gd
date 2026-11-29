@@ -182,7 +182,7 @@ func _ready() -> void:
 		for portal_gap in presentation._get_highway_clearance_gaps(1.0):
 			if portal_z >= portal_gap.x and portal_z <= portal_gap.y:
 				portal_gap_width = portal_gap.y - portal_gap.x
-		if portal_gap_width < 6.8 or ramp_widths.min() < 5.5:
+		if (portal_gap_width < 6.8 and not is_equal_approx(portal_gap_width, 6.8)) or ramp_widths.min() < 5.5:
 			push_error("[VisualPresentationSmoke] Slip ramp must retain a 5.5 m minimum pavement width and a matching 6.8 m guardrail portal")
 			get_tree().quit(1)
 			return
