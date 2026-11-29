@@ -193,13 +193,14 @@ func get_rendered_junction_count() -> int:
 func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	if candidate == null or not candidate.validate().is_empty():
 		return false
-	var staged_paths: Variant = _build_path_render_nodes(candidate)
-	if staged_paths == null:
+	var staged_path_meshes: Variant = _build_path_render_meshes(candidate)
+	if staged_path_meshes == null:
 		return false
-	var staged_junctions: Variant = _build_junction_render_nodes(candidate)
-	if staged_junctions == null:
-		_free_staged_nodes(staged_paths)
+	var staged_junction_meshes: Variant = _build_junction_render_meshes(candidate)
+	if staged_junction_meshes == null:
 		return false
+	var staged_paths := _instantiate_path_render_nodes(staged_path_meshes)
+	var staged_junctions := _instantiate_junction_render_nodes(staged_junction_meshes)
 	var previous_nodes: Array[Node] = []
 	for nodes in _path_render_nodes.values():
 		previous_nodes.append_array(nodes)
@@ -220,7 +221,7 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	network_changed.emit(graph.get_path_count(), graph.get_junction_count())
 	return true
 
-func _build_path_render_nodes(source_graph: RoadGraphV3) -> Variant:
+func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for path_id in source_graph.get_path_ids():
 		var path := source_graph.get_path(path_id)
@@ -228,39 +229,52 @@ func _build_path_render_nodes(source_graph: RoadGraphV3) -> Variant:
 		var widths: PackedFloat32Array = path["widths"]
 		var asphalt_mesh := AsphaltGenerator.build_surface(points, widths, _asphalt_material)
 		if asphalt_mesh == null:
-			_free_staged_nodes(result)
 			return null
-		var nodes: Array[Node3D] = []
-		nodes.append(_mesh_node("RoadV3_Asphalt_" + path_id, asphalt_mesh))
 		var shoulders := DetailGenerator.build_shoulder_surfaces(points, widths, SHOULDER_WIDTH, _shoulder_material)
-		if shoulders.size() != 2:
-			_free_staged_nodes({path_id: nodes})
-			_free_staged_nodes(result)
+		if shoulders.size() != 2 or shoulders[0] == null or shoulders[1] == null:
 			return null
-		for index in range(shoulders.size()):
-			nodes.append(_mesh_node("RoadV3_Shoulder_%d_%s" % [index, path_id], shoulders[index]))
 		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
-		if markings.size() != 2:
-			_free_staged_nodes({path_id: nodes})
-			_free_staged_nodes(result)
+		if markings.size() != 2 or markings[0] == null or markings[1] == null:
 			return null
-		for index in range(markings.size()):
-			var marking_node := _mesh_node("RoadV3_EdgeLine_%d_%s" % [index, path_id], markings[index])
-			marking_node.position.y += MARKING_LIFT
-			nodes.append(marking_node)
-		result[path_id] = nodes
+		result[path_id] = {
+			"asphalt": asphalt_mesh,
+			"shoulders": shoulders,
+			"markings": markings
+		}
 	return result
 
-func _build_junction_render_nodes(source_graph: RoadGraphV3) -> Variant:
+func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for node_id in source_graph.get_node_ids():
 		if source_graph.get_node_paths(node_id).size() < 3:
 			continue
 		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
 		if junction_mesh == null:
-			_free_staged_nodes(result)
 			return null
-		var junction_node := _mesh_node("RoadV3_Junction_%d" % node_id, junction_mesh)
+		result[node_id] = junction_mesh
+	return result
+
+func _instantiate_path_render_nodes(meshes_by_path: Dictionary) -> Dictionary:
+	var result := {}
+	for path_id in meshes_by_path.keys():
+		var meshes: Dictionary = meshes_by_path[path_id]
+		var nodes: Array[Node3D] = []
+		nodes.append(_mesh_node("RoadV3_Asphalt_" + str(path_id), meshes["asphalt"]))
+		var shoulders: Array = meshes["shoulders"]
+		for index in range(shoulders.size()):
+			nodes.append(_mesh_node("RoadV3_Shoulder_%d_%s" % [index, str(path_id)], shoulders[index]))
+		var markings: Array = meshes["markings"]
+		for index in range(markings.size()):
+			var marking_node := _mesh_node("RoadV3_EdgeLine_%d_%s" % [index, str(path_id)], markings[index])
+			marking_node.position.y += MARKING_LIFT
+			nodes.append(marking_node)
+		result[path_id] = nodes
+	return result
+
+func _instantiate_junction_render_nodes(meshes_by_node: Dictionary) -> Dictionary:
+	var result := {}
+	for node_id in meshes_by_node.keys():
+		var junction_node := _mesh_node("RoadV3_Junction_%d" % int(node_id), meshes_by_node[node_id])
 		junction_node.position.y += JUNCTION_LIFT
 		result[node_id] = [junction_node]
 	return result
