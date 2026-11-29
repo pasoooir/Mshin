@@ -111,6 +111,9 @@ func clear_stroke_preview() -> void:
 func get_stroke_preview_points() -> PackedVector3Array:
 	return _stroke_controller.get_preview_points() if _stroke_controller != null else PackedVector3Array()
 
+func get_stroke_preview_widths() -> PackedFloat32Array:
+	return _stroke_controller.get_preview_widths() if _stroke_controller != null else PackedFloat32Array()
+
 func commit_stroke(path_id: String) -> bool:
 	if _stroke_controller == null or not _stroke_controller.can_commit():
 		return false
