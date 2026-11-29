@@ -42,7 +42,7 @@ func _run() -> void:
 	var entry_id := RoadSystem.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry"
 	assert(roads.register_highway_ramp("highway_ramp_entry", entry_points, ramp_widths))
 	assert(roads.is_path_gateway_connected(entry_id))
-	assert(roads.get_generated_path_mesh_count() == 2)
+	assert(roads.get_generated_path_mesh_count() == 3)
 	assert(not roads.remove_build_path(ramp_id))
 	assert(not roads.remove_build_path(entry_id))
 	var highway_junctions := roads.get_junction_count()
