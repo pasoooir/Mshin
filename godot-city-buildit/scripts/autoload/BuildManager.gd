@@ -309,7 +309,7 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 				return false
 		elif not LandExpansionManager.is_cell_buildable(cell):
 			return false
-		if road_system is RoadSystemV3Script:
+		if road_system is RoadSystemV3:
 			if road_system.has_road_near_position(grid_to_world(cell), ROAD_V3_SHOULDER_CLEARANCE):
 				return false
 		elif road_system and road_system.has_road(cell):
