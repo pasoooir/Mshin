@@ -60,6 +60,7 @@ func _process(delta: float) -> void:
 		var lane_index := int(vehicle["lane_index"])
 		var lead := _find_lead_vehicle(index, lane_index, direction)
 		var desired_speed := float(vehicle["target_speed"])
+		var urgent_braking := false
 		if not lead.is_empty():
 			var gap := float(lead["gap"])
 			var lead_speed := float(lead["speed"])
@@ -67,8 +68,9 @@ func _process(delta: float) -> void:
 			if gap < safe_gap + 30.0:
 				var gap_factor := clampf((gap - safe_gap) / 30.0, 0.0, 1.0)
 				desired_speed = minf(desired_speed, lerpf(maxf(HIGHWAY_MIN_SPEED, lead_speed - 2.5), float(vehicle["target_speed"]), gap_factor))
+				urgent_braking = gap < safe_gap
 		var current_speed := float(vehicle["speed"])
-		var rate := HIGHWAY_ACCELERATION if desired_speed > current_speed else HIGHWAY_BRAKING
+		var rate := HIGHWAY_ACCELERATION if desired_speed > current_speed else (7.0 if urgent_braking else HIGHWAY_BRAKING)
 		current_speed = move_toward(current_speed, desired_speed, rate * safe_delta)
 		vehicle["speed"] = current_speed
 		vehicle["decision_timer"] = float(vehicle["decision_timer"]) - safe_delta
