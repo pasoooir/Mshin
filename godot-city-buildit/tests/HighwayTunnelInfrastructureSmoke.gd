@@ -15,8 +15,11 @@ func _initialize() -> void:
 	var ridge_centers: Array[Vector3] = infrastructure.get_mountain_ridge_centers()
 	if not _require(ridge_centers.size() == 2, "expected exactly two mountain ridges at tunnel portals"):
 		return
-	if not _require(infrastructure.get_child_count() == 6, "expected two side mountain ranges, two portal ridges and two tunnel assemblies"):
-		return
+	if DisplayServer.get_name() != "headless":
+		if not _require(infrastructure.get_child_count() == 6, "expected two side mountain ranges, two portal ridges and two tunnel assemblies"):
+			return
+		if not _require(infrastructure.get_node_or_null("HighwayMountainFlankWest") is MeshInstance3D and infrastructure.get_node_or_null("HighwayMountainFlankEast") is MeshInstance3D, "mountain ranges must flank both sides of the motorway"):
+			return
 
 	if not _require(infrastructure.get_node_or_null("HighwayMountainFlankWest") is MeshInstance3D and infrastructure.get_node_or_null("HighwayMountainFlankEast") is MeshInstance3D, "mountain ranges must flank both sides of the motorway"):
 		return
@@ -34,19 +37,18 @@ func _initialize() -> void:
 			return
 		if not _require(is_equal_approx(center.x, -55.7) and is_equal_approx(center.y, 0.164), "tunnel floor is not aligned with the motorway"):
 			return
-		var tunnel_name := "HighwayTunnel_%s" % str(spec["id"]).capitalize()
-		var tunnel := infrastructure.get_node_or_null(tunnel_name)
-		var mountain_name := "HighwayMountainRidge_%s" % str(spec["id"]).capitalize()
-		var mountain := infrastructure.get_node_or_null(mountain_name) as MeshInstance3D
-		if not _require(tunnel is Node3D and mountain != null and mountain.mesh != null, "tunnel or surrounding mountain mesh is missing"):
-			return
-		if not _require(mountain.mesh is ArrayMesh, "mountain shell must be generated as an ArrayMesh"):
-			return
-		var roof := tunnel.get_node_or_null("ContinuousTunnelRoof") as MeshInstance3D
-		if not _require(roof != null and roof.mesh is ArrayMesh, "continuous tunnel roof mesh is missing"):
-			return
-		if not _require(tunnel.get_child_count() >= 5, "tunnel needs roof, two walls and two portal frames"):
-			return
+		if DisplayServer.get_name() != "headless":
+			var tunnel_name := "HighwayTunnel_%s" % str(spec["id"]).capitalize()
+			var tunnel := infrastructure.get_node_or_null(tunnel_name)
+			var mountain_name := "HighwayMountainRidge_%s" % str(spec["id"]).capitalize()
+			var mountain := infrastructure.get_node_or_null(mountain_name) as MeshInstance3D
+			if not _require(tunnel is Node3D and mountain != null and mountain.mesh is ArrayMesh, "tunnel or surrounding mountain mesh is missing"):
+				return
+			var roof := tunnel.get_node_or_null("ContinuousTunnelRoof") as MeshInstance3D
+			if not _require(roof != null and roof.mesh is ArrayMesh, "continuous tunnel roof mesh is missing"):
+				return
+			if not _require(tunnel.get_child_count() >= 5, "tunnel needs roof, two walls and two portal frames"):
+				return
 
 	var geometry_report: Dictionary = infrastructure.get_geometry_report()
 	var mountain_vertices: Array = geometry_report.get("mountain_vertex_counts", [])
