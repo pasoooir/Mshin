@@ -102,6 +102,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-migration.log; then exit 1; fi
           grep -F "[RoadSystemV3MigrationSmoke] PASS" /tmp/godot-road-v3-migration.log
 
+      - name: Highway tunnel infrastructure acceptance test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/HighwayTunnelInfrastructureSmoke.gd 2>&1 | tee /tmp/godot-highway-tunnels.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-highway-tunnels.log; then exit 1; fi
+          grep -F "[HighwayTunnelInfrastructureSmoke] PASS" /tmp/godot-highway-tunnels.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail
