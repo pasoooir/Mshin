@@ -178,6 +178,20 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] The city-facing highway barrier must open at both eastbound ramp throats only")
 		get_tree().quit(1)
 		return
+	var scene_road_system := presentation.get_parent().get_node_or_null("RoadSystem") if presentation.get_parent() else null
+	if not is_instance_valid(scene_road_system) or scene_road_system.get_script() != RoadSystemV3Script:
+		push_error("[VisualPresentationSmoke] Guardrail geometry must be derived from the live Road V3 ramp graph")
+		get_tree().quit(1)
+		return
+	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
+	for gap_index in range(2):
+		var ramp_id := RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID if gap_index == 0 else RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID
+		var crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, ramp_id, city_facing_rail_x)
+		var gap: Vector2 = east_clearance_gaps[gap_index]
+		if not is_finite(crossing_z) or absf((gap.x + gap.y) * 0.5 - crossing_z) > 0.001 or gap.y - gap.x < 19.9:
+			push_error("[VisualPresentationSmoke] Guardrail opening must align with the actual ramp/rail intersection: " + ramp_id)
+			get_tree().quit(1)
+			return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
 	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
 	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
@@ -251,10 +265,23 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Road V3 must expose two through routes and four city entry/exit routes")
 		get_tree().quit(1)
 		return
-	for route_id in directional_routes.keys():
+	var expected_route_contracts := {
+		"eastbound_through": [1, "through", "motorway"],
+		"westbound_through": [-1, "through", "motorway"],
+		"eastbound_city_entry": [1, "entry", "city"],
+		"eastbound_city_exit": [1, "exit", "motorway"],
+		"westbound_city_entry": [-1, "entry", "city"],
+		"westbound_city_exit": [-1, "exit", "motorway"]
+	}
+	for route_id in expected_route_contracts:
+		if not directional_routes.has(route_id):
+			push_error("[VisualPresentationSmoke] Directional route is missing: " + route_id)
+			get_tree().quit(1)
+			return
 		var route: Dictionary = directional_routes[route_id]
-		if route.get("points", PackedVector3Array()).size() < 2:
-			push_error("[VisualPresentationSmoke] Directional traffic route is empty: " + str(route_id))
+		var expected: Array = expected_route_contracts[route_id]
+		if route.get("points", PackedVector3Array()).size() < 2 or int(route.get("direction", 0)) != int(expected[0]) or str(route.get("kind", "")) != str(expected[1]) or str(route.get("source", "")) != str(expected[2]):
+			push_error("[VisualPresentationSmoke] Directional route has invalid geometry or source/sink metadata: " + route_id)
 			get_tree().quit(1)
 			return
 	var expected_road_mesh_count := 0
