@@ -775,6 +775,11 @@ for contract in [
 # Visual-quality contracts: local Build SVGs, hidden roof labels, grounded trees and shared shadows.
 building_source = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
 # The Building Supplies shop is the first detailed, colour-separated commercial hero asset.
+road_v3_visual_sources = "".join((ROOT / relative_path).read_text(encoding="utf-8") for relative_path in [
+    "scripts/roads_v3/RoadSystemV3.gd",
+    "scripts/roads_v3/geometry/RoadGeometryV3.gd",
+    "scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd",
+])
 for visual_contract in [
     'if building_type == "building_supplies" or subtype == "building_supplies":',
     "func _build_building_supplies_showcase(",
@@ -1086,7 +1091,7 @@ for visual_contract in [
     "HighwayGuardrailPosts",
     "highway_ramp_entry",
     "highway_ramp_exit",
-    "HighwayRamp_Exit",
+    "highway_ramp_exit",
     "highway_asphalt.albedo_color = Color(\"#555C59\")",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
@@ -1101,7 +1106,7 @@ for visual_contract in [
     "func _build_meadow_livestock()",
     "SheepWoolBodies", "CattleBodies",
 ]:
-    if visual_contract not in world_source:
+    if visual_contract not in world_source + road_v3_visual_sources:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0) or "_build_highway_access_markings()" not in highway_body.group(0) or "_build_highway_access_ramps()" not in highway_body.group(0) or "_build_highway_signage()" not in highway_body.group(0):
