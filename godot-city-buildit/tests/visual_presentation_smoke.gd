@@ -193,12 +193,12 @@ func _ready() -> void:
 		for portal_gap in presentation._get_highway_clearance_gaps(1.0):
 			if portal_z >= portal_gap.x and portal_z <= portal_gap.y:
 				portal_gap_width = portal_gap.y - portal_gap.x
-		if (portal_gap_width < 6.8 and not is_equal_approx(portal_gap_width, 6.8)) or ramp_widths.min() < 5.5:
-			push_error("[VisualPresentationSmoke] Slip ramp must retain a 5.5 m minimum pavement width and a matching 6.8 m guardrail portal")
+		if (portal_gap_width < 6.8 and not is_equal_approx(portal_gap_width, 6.8)) or ramp_widths[0] < 5.5 or ramp_widths[1] < 5.5 or ramp_widths[-1] < 3.8 or ramp_widths[-1] > 4.2:
+			push_error("[VisualPresentationSmoke] Slip ramp must retain a 5.5 m motorway throat, taper to a 4 m city lane and fit its 6.8 m guardrail portal")
 			get_tree().quit(1)
 			return
-		if absf(ramp_points[-1].x - (-16.32)) > 0.02 or absf(ramp_points[-1].z) > 3.2:
-			push_error("[VisualPresentationSmoke] Slip ramp must terminate within the city connector end and width")
+		if absf(ramp_points[-1].x - (-16.32)) > 0.02 or absf(absf(ramp_points[-1].z) - 2.0) > 0.05:
+			push_error("[VisualPresentationSmoke] Slip ramp terminal centreline must align with its half-width city connector lane")
 			get_tree().quit(1)
 			return
 	for highway_contract in [
@@ -315,8 +315,16 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	var ramp_end_widths: Array[float] = ramp_specs[0]["widths"]
-	if ramp_end_widths[0] < 5.5 or ramp_end_widths[-1] < 5.5 or ramp_specs[0]["points"][0].y < 0.158 or ramp_specs[0]["points"][-1].y < 0.178:
-		push_error("[VisualPresentationSmoke] Highway ramps must flare into both road decks and meet their deck heights")
+	if ramp_end_widths[0] < 5.5 or ramp_end_widths[-1] < 3.8 or ramp_end_widths[-1] > 4.2 or ramp_specs[0]["points"][0].y < 0.158 or ramp_specs[0]["points"][-1].y < 0.178:
+		push_error("[VisualPresentationSmoke] Highway ramps must retain a motorway-width throat and meet the 4 m connector lane at deck height")
+		get_tree().quit(1)
+		return
+	var exit_terminal: Vector3 = ramp_specs[0]["points"][-1]
+	var entry_terminal: Vector3 = ramp_specs[1]["points"][-1]
+	var exit_terminal_half_width: float = ramp_specs[0]["widths"][-1] * 0.5
+	var entry_terminal_half_width: float = ramp_specs[1]["widths"][-1] * 0.5
+	if absf((exit_terminal.z + exit_terminal_half_width) - (entry_terminal.z - entry_terminal_half_width)) > 0.05 or absf(exit_terminal.z - entry_terminal.z + exit_terminal_half_width + entry_terminal_half_width) > 0.05:
+		push_error("[VisualPresentationSmoke] Entry and exit ramp terminal edges must meet without overlap or a pavement gap")
 		get_tree().quit(1)
 		return
 	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
