@@ -50,8 +50,8 @@ func _run() -> void:
 	# on the connector, so both true intersections must become graph junctions.
 	var actual_junctions_after_tee := roads.get_junction_count()
 	print("[RoadSystemV3Smoke] junction baseline=", highway_junctions, " actual=", actual_junctions_after_tee, " tee_connected=", roads.graph.get_connected_paths("north-tee"), " ramp=", ramp_id)
-	if actual_junctions_after_tee != highway_junctions + 3:
-		push_error("Road V3 intersection count mismatch: expected %d, received %d" % [highway_junctions + 3, actual_junctions_after_tee])
+	if actual_junctions_after_tee != highway_junctions + 2:
+		push_error("Road V3 intersection count mismatch: expected %d, received %d" % [highway_junctions + 2, actual_junctions_after_tee])
 		quit(1)
 		return
 	assert(roads.graph.get_connected_paths("north-tee").has(ramp_id))
