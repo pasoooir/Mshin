@@ -4922,10 +4922,17 @@ func _run_gameplay_test() -> void:
 	if road_system == null or road_system.get_script() != RoadSystemV3Script:
 		_finish(1)
 		return
-	_check(road_system.get_path_count() >= 7, "Road V3 must seed the divided highway, gateway connector and free starter street.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit"), "The exit ramp must be part of the live Road V3 gateway graph.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry"), "The entry ramp must be part of the live Road V3 gateway graph.")
-	_check(road_system.get_generated_path_mesh_count() >= 3, "Road V3 must render the starter street and both highway ramps in the live scene.")
+	_check(road_system.get_path_count() >= 6, "Road V3 must seed the divided highway, one two-way gateway connector and the free starter street.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "The single two-way city connector must belong to the live Road V3 gateway graph.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), "The city connector must meet the city-facing motorway carriageway.")
+	_check(not road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID), "The city connector must not cross the motorway median or create a second ramp.")
+	_check(road_system.should_render_path(RoadSystemV3Script.GATEWAY_PATH_ID) and road_system.should_render_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Road V3 must render the two-way gateway and continuous starter street.")
+	var live_gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
+	var live_gateway_widths: PackedFloat32Array = live_gateway.get("widths", PackedFloat32Array())
+	_check(live_gateway_widths.size() == 2 and is_equal_approx(live_gateway_widths[0], 8.0) and is_equal_approx(live_gateway_widths[1], 8.0), "The city connector must be exactly two lanes, one in each direction.")
+	for live_path_id in road_system.graph.get_path_ids():
+		_check(not live_path_id.begins_with(RoadSystemV3Script.HIGHWAY_RAMP_PREFIX) and not live_path_id.begins_with(RoadSystemV3Script.RAMP_START_STUB_PREFIX) and not live_path_id.begins_with(RoadSystemV3Script.RAMP_END_STUB_PREFIX), "Legacy entry/exit ramps must not remain in the live gateway graph.")
+	_check(road_system.get_generated_path_mesh_count() >= 6, "Road V3 must render both motorway carriageways, the single city connector and starter access.")
 	var starter_road_snapshot: Dictionary = road_system.to_dict()
 	var starter_road_count: int = road_system.get_path_count()
 	var city_road_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]

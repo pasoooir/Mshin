@@ -1,7 +1,7 @@
 class_name RoadSystemV3
 extends "res://scripts/roads_v3/RoadNetworkRuntimeV3.gd"
 ## Authoritative V3 domain and renderer for city roads, highway carriageways,
-## Gateway connector, slip ramps, shoulders, edge markings and junctions.
+## Gateway connector, shoulders, edge markings and junctions.
 ## WorldPresentation contributes only non-asphalt motorway infrastructure.
 
 const GATEWAY_PATH_ID := "__highway_gateway_connector__"
@@ -18,7 +18,6 @@ const HIGHWAY_HALF_LENGTH := 350.0
 const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const GATEWAY_CONNECTOR_START_X := -43.38
 const GATEWAY_CONNECTOR_END_X := -16.5
-const GATEWAY_ANCHOR := Vector3(-45.0, 0.175, -1.0)
 const GATEWAY_SURFACE_Y := 0.175
 const HIGHWAY_SURFACE_Y := 0.164
 const LEGACY_GATEWAY_CELL := Vector2i(-23, -1)
@@ -46,9 +45,65 @@ func _ready() -> void:
 		push_error("[RoadSystemV3] Failed to initialize the permanent highway topology.")
 
 func initialize_gateway() -> bool:
+	if _has_current_gateway_topology():
+		return true
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
 	if candidate == null:
 		return false
+	return _normalize_gateway_candidate(candidate)
+
+func _has_current_gateway_topology() -> bool:
+	var required_path_ids := [
+		HIGHWAY_EASTBOUND_PATH_ID,
+		HIGHWAY_WESTBOUND_PATH_ID,
+		HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		GATEWAY_PATH_ID,
+		STARTER_ACCESS_PATH_ID
+	]
+	for required_path_id in required_path_ids:
+		if graph.get_path(required_path_id).is_empty():
+			return false
+	for existing_path_id in graph.get_path_ids():
+		if existing_path_id.begins_with(HIGHWAY_RAMP_PREFIX) or existing_path_id.begins_with(RAMP_START_STUB_PREFIX) or existing_path_id.begins_with(RAMP_END_STUB_PREFIX):
+			return false
+	var gateway: Dictionary = graph.get_path(GATEWAY_PATH_ID)
+	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
+	var gateway_widths: PackedFloat32Array = gateway.get("widths", PackedFloat32Array())
+	if gateway_points.size() < 2 or gateway_widths.size() != gateway_points.size():
+		return false
+	if not is_equal_approx(gateway_points[0].x, GATEWAY_CONNECTOR_START_X) or not is_equal_approx(gateway_points[0].z, 0.0):
+		return false
+	for point in gateway_points:
+		if not is_equal_approx(point.z, 0.0):
+			return false
+	for width in gateway_widths:
+		if not is_equal_approx(width, 8.0):
+			return false
+	var connector_stub: Dictionary = graph.get_path(HIGHWAY_CONNECTOR_STUB_PATH_ID)
+	var stub_points: PackedVector3Array = connector_stub.get("points", PackedVector3Array())
+	if stub_points.size() != 2 or not is_equal_approx(stub_points[1].x, GATEWAY_CONNECTOR_START_X) or not is_equal_approx(stub_points[1].z, 0.0):
+		return false
+	var starter_access: Dictionary = graph.get_path(STARTER_ACCESS_PATH_ID)
+	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
+	if starter_points.size() < 2 or starter_points[0].distance_to(Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)) > 0.001:
+		return false
+	return true
+
+func restore_network(snapshot: Dictionary) -> bool:
+	# Saved networks from earlier builds can contain separate entry/exit ramps.
+	# Normalize them before committing so legacy ramps never flash into view.
+	var candidate := RoadGraphV3.from_dict(snapshot)
+	if candidate == null:
+		return false
+	return _normalize_gateway_candidate(candidate)
+
+func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
+	# Rebuild the protected connector paths so older saves cannot retain the
+	# former split ramps or the previous narrow/offset gateway geometry.
+	for old_path_id in candidate.get_path_ids():
+		if old_path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID) or old_path_id.begins_with(HIGHWAY_WESTBOUND_PATH_ID) or old_path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID) or old_path_id.begins_with(GATEWAY_PATH_ID) or old_path_id.begins_with(STARTER_ACCESS_PATH_ID) or old_path_id.begins_with(HIGHWAY_RAMP_PREFIX) or old_path_id.begins_with(RAMP_START_STUB_PREFIX) or old_path_id.begins_with(RAMP_END_STUB_PREFIX):
+			if not candidate.remove_path(old_path_id):
+				return false
 	if not _ensure_topology_path(
 		candidate,
 		HIGHWAY_EASTBOUND_PATH_ID,
@@ -86,60 +141,12 @@ func initialize_gateway() -> bool:
 		STARTER_ACCESS_PATH_ID,
 		PackedVector3Array([
 			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 1.0),
 			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 		]),
-		PackedFloat32Array([1.16, 1.16, 1.16])
+		PackedFloat32Array([8.0, 1.16])
 	):
 		return false
-	if not _commit_candidate(candidate):
-		return false
-	return _register_builtin_highway_ramps()
-
-func _register_builtin_highway_ramps() -> bool:
-	for ramp_spec in _get_builtin_highway_ramp_specs():
-		var ramp_id := HIGHWAY_RAMP_PREFIX + str(ramp_spec["name"])
-		if not graph.get_path(ramp_id).is_empty():
-			continue
-		if not register_highway_ramp(
-			str(ramp_spec["name"]),
-			ramp_spec["points"],
-			ramp_spec["widths"]
-		):
-			return false
-	return true
-
-func _get_builtin_highway_ramp_specs() -> Array[Dictionary]:
-	# The two ramps leave the highway with a tangent parallel to the city
-	# connector, then ease laterally into separate merge points. Sampling the
-	# cubic curve avoids the long straight-edged wedges made by sparse knots.
-	var exit_curve := _build_gateway_ramp_curve(-1.0)
-	var entry_curve := _build_gateway_ramp_curve(1.0)
-	return [
-		{"name": "highway_ramp_exit", "points": exit_curve["points"], "widths": exit_curve["widths"]},
-		{"name": "highway_ramp_entry", "points": entry_curve["points"], "widths": entry_curve["widths"]}
-	]
-
-func _build_gateway_ramp_curve(side: float) -> Dictionary:
-	const SEGMENTS := 24
-	var start := Vector3(-43.58, 0.159, 11.5 * side)
-	var control_a := Vector3(-34.5, 0.164, 11.5 * side)
-	var control_b := Vector3(-24.0, 0.175, 2.0 * side)
-	var finish := Vector3(-16.32, 0.179, 2.0 * side)
-	var points := PackedVector3Array()
-	var widths := PackedFloat32Array()
-	for index in range(SEGMENTS + 1):
-		var t := float(index) / float(SEGMENTS)
-		var u := 1.0 - t
-		var point := (
-			start * (u * u * u)
-			+ control_a * (3.0 * u * u * t)
-			+ control_b * (3.0 * u * t * t)
-			+ finish * (t * t * t)
-		)
-		points.append(point)
-		widths.append(lerpf(6.4, 4.0, t))
-	return {"points": points, "widths": widths}
+	return _commit_candidate(candidate)
 
 func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	if not candidate.get_path(path_id).is_empty():
@@ -147,17 +154,20 @@ func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: Pack
 	return candidate.add_path(path_id, points, widths)
 
 func _get_gateway_points() -> PackedVector3Array:
+	# One straight two-way road: exactly one lane in each direction.
 	return PackedVector3Array([
-		GATEWAY_ANCHOR,
 		Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
 	])
 
 func _get_gateway_widths() -> PackedFloat32Array:
-	return PackedFloat32Array([1.16, 8.0, 8.0])
+	return PackedFloat32Array([8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
-	# All permanent highway, Gateway, ramp, connector and city-road asphalt is
+	# Legacy ramp IDs are deliberately hidden even if an old save contains one.
+	if path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX):
+		return false
+	# All permanent highway, Gateway connector and city-road asphalt is
 	# rendered from this graph. Only topology-only nodes remain hidden.
 	return (
 		path_id.begins_with(HIGHWAY_EASTBOUND_PATH_ID)
@@ -165,9 +175,6 @@ func should_render_path(path_id: String) -> bool:
 		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID)
 		or path_id.begins_with(GATEWAY_PATH_ID)
 		or path_id.begins_with(STARTER_ACCESS_PATH_ID)
-		or path_id.begins_with(HIGHWAY_RAMP_PREFIX)
-		or path_id.begins_with(RAMP_START_STUB_PREFIX)
-		or path_id.begins_with(RAMP_END_STUB_PREFIX)
 		or not _is_protected_path_id(path_id)
 	)
 
@@ -176,8 +183,6 @@ func get_path_shoulder_width(path_id: String) -> float:
 		return 1.8
 	if path_id.begins_with(GATEWAY_PATH_ID) or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID):
 		return 0.55
-	if path_id.begins_with(HIGHWAY_RAMP_PREFIX) or path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX):
-		return 0.8
 	return super.get_path_shoulder_width(path_id)
 
 func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
@@ -206,40 +211,11 @@ func place_build_path(path_id: String, points: PackedVector3Array, widths: Packe
 		return false
 	return add_path(path_id, points, widths)
 
-func register_highway_ramp(ramp_name: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
-	if ramp_name.strip_edges().is_empty() or points.size() < 2 or points.size() != widths.size():
-		return false
-	var suffix := ramp_name.to_lower().replace(" ", "_")
-	var ramp_path_id := HIGHWAY_RAMP_PREFIX + suffix
-	if graph.get_path(GATEWAY_PATH_ID).is_empty() or not graph.get_path(ramp_path_id).is_empty():
-		return false
-	var candidate := RoadGraphV3.from_dict(graph.to_dict())
-	if candidate == null:
-		return false
-	var start_stub_id := RAMP_START_STUB_PREFIX + suffix
-	var end_stub_id := RAMP_END_STUB_PREFIX + suffix
-	var start_stub := PackedVector3Array([
-		Vector3(HIGHWAY_EASTBOUND_X, points[0].y, points[0].z),
-		points[0]
-	])
-	var start_stub_widths := PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, widths[0]])
-	var end_stub := PackedVector3Array([
-		points[points.size() - 1],
-		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
-	])
-	var end_stub_widths := PackedFloat32Array([widths[widths.size() - 1], 8.0])
-	if not candidate.add_path(start_stub_id, start_stub, start_stub_widths):
-		return false
-	if not candidate.add_path(ramp_path_id, points, widths):
-		return false
-	if not candidate.add_path(end_stub_id, end_stub, end_stub_widths):
-		return false
-	if not candidate.are_paths_connected(ramp_path_id, GATEWAY_PATH_ID):
-		return false
-	return _commit_candidate(candidate)
-
 func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
-	if not initialize_gateway():
+	# Save restoration already normalizes the gateway. Initialize only when the
+	# runtime has no gateway at all; re-normalizing here would mutate a graph
+	# before an invalid legacy migration can be rejected atomically.
+	if graph.get_path(GATEWAY_PATH_ID).is_empty() and not initialize_gateway():
 		return {"valid": false, "error": "The permanent highway topology could not be initialized."}
 	var cell_levels: Dictionary = {}
 	for record in legacy_roads:
@@ -391,6 +367,10 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 	return {"valid": true, "paths_created": path_index, "cells_migrated": cell_levels.size()}
 
 func _legacy_cell_to_world(cell: Vector2i) -> Vector3:
+	# The old Gateway tile was centred at (-45, -1). Snap that legacy anchor
+	# onto the new straight connector start so migrated city roads stay joined.
+	if cell == LEGACY_GATEWAY_CELL:
+		return Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
 	return Vector3(float(cell.x) * 2.0 + 1.0, GATEWAY_SURFACE_Y, float(cell.y) * 2.0 + 1.0)
 
 func _legacy_width_for_level(level: int) -> float:
@@ -882,7 +862,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		HIGHWAY_CONNECTOR_STUB_PATH_ID,
 		PackedVector3Array([
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
-			Vector3(GATEWAY_CONNECTOR_START_X, HIGHWAY_SURFACE_Y, 0.0)
+			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
 		]),
 		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
 	):
@@ -891,48 +871,19 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		STARTER_ACCESS_PATH_ID,
 		PackedVector3Array([
 			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 1.0),
 			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 		]),
-		PackedFloat32Array([1.16, 1.16, 1.16])
+		PackedFloat32Array([8.0, 1.16])
 	):
 		return null
-	for ramp_spec in _get_builtin_highway_ramp_specs():
-		var suffix := str(ramp_spec["name"])
-		var points: PackedVector3Array = ramp_spec["points"]
-		var widths: PackedFloat32Array = ramp_spec["widths"]
-		var start_stub := PackedVector3Array([
-			Vector3(HIGHWAY_EASTBOUND_X, points[0].y, points[0].z),
-			points[0]
-		])
-		var end_stub := PackedVector3Array([
-			points[points.size() - 1],
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
-		])
-		if not candidate.add_path(
-			RAMP_START_STUB_PREFIX + suffix,
-			start_stub,
-			PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, widths[0]])
-		):
-			return null
-		if not candidate.add_path(HIGHWAY_RAMP_PREFIX + suffix, points, widths):
-			return null
-		if not candidate.add_path(
-			RAMP_END_STUB_PREFIX + suffix,
-			end_stub,
-			PackedFloat32Array([widths[widths.size() - 1], 8.0])
-		):
-			return null
-		if not candidate.are_paths_connected(HIGHWAY_RAMP_PREFIX + suffix, GATEWAY_PATH_ID):
-			return null
 	if not candidate.validate().is_empty():
 		return null
 	return candidate
 
 func clear_city_paths() -> bool:
-	# Rebuild the protected motorway/gateway/ramp topology from canonical source
-	# geometry. Merely deleting city paths leaves stale #cross/#split fragments
-	# behind when a city road had intersected a permanent ramp stub.
+	# Rebuild the protected motorway and single city-gateway topology from
+	# canonical source geometry. Merely deleting city paths leaves stale #cross/#split fragments
+	# behind when a city road had intersected the permanent city connector.
 	var candidate := _build_canonical_protected_graph()
 	return _commit_candidate(candidate) if candidate != null else false
 

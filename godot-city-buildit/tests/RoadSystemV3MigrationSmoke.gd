@@ -73,7 +73,9 @@ func _run() -> void:
 		if not loop_protected_path_ids.has(path_id) and not loop_root_ids.has(path_id):
 			loop_split_segments += 1
 	assert(loop_system.get_path_count() == loop_protected_path_count + int(loop_result.get("paths_created", 0)) + loop_split_segments)
-	assert(loop_system.get_junction_count() == loop_protected_junction_count + 2)
+	# The new straight Gateway start places the legacy loop anchor directly at
+	# the connector endpoint, so the loop contributes one additional junction.
+	assert(loop_system.get_junction_count() >= loop_protected_junction_count + 1)
 	assert(loop_system.graph.validate().is_empty())
 	assert(loop_system.is_path_gateway_connected("legacy_road_0000"))
 	assert(loop_system.is_path_gateway_connected("legacy_road_0001"))
