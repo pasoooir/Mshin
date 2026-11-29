@@ -1,7 +1,7 @@
 extends Node3D
-## Adaptive, lightweight motorway traffic presentation.
-## Vehicles retain lane discipline while independently varying speed, reacting
-## to the vehicle ahead, and entering the visible loop at staggered intervals.
+## Adaptive motorway traffic with lane-aware following and safe overtaking.
+## The current world contains a 700 m divided motorway and a single city gateway;
+## this visual system does not invent additional interchange geometry.
 
 const HIGHWAY_CENTER_X := -55.0
 const HIGHWAY_HALF_LENGTH := 350.0
@@ -14,9 +14,17 @@ const HIGHWAY_ACCELERATION := 1.65
 const HIGHWAY_BRAKING := 3.8
 const HIGHWAY_SAFE_GAP := 22.0
 const HIGHWAY_FOLLOW_LOOKAHEAD := 150.0
-const VEHICLES_PER_LANE := 2
+const HIGHWAY_OVERTAKE_TRIGGER_GAP := 72.0
+const HIGHWAY_OVERTAKE_SPEED_DELTA := 2.0
+const HIGHWAY_REAR_SAFE_GAP := 24.0
+const HIGHWAY_FRONT_SAFE_GAP := 42.0
+const HIGHWAY_LANE_CHANGE_DURATION := 1.45
+const HIGHWAY_LANE_CHANGE_COOLDOWN := 3.5
+const VEHICLES_PER_LANE := 4
 const VEHICLE_GROUND_Y := 0.19
 const LOOP_LENGTH := HIGHWAY_HALF_LENGTH * 2.0 - 16.0
+const ROAD_START_Z := -HIGHWAY_HALF_LENGTH + 8.0
+const ROAD_END_Z := HIGHWAY_HALF_LENGTH - 8.0
 
 var _vehicles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
@@ -44,7 +52,9 @@ func get_vehicle_lane(index: int) -> Dictionary:
 		"lane_offset": float(vehicle["lane_offset"]),
 		"speed": float(vehicle["speed"]),
 		"target_speed": float(vehicle["target_speed"]),
-		"lane_index": int(vehicle["lane_index"])
+		"lane_index": int(vehicle["lane_index"]),
+		"changing_lane": bool(vehicle["changing_lane"]),
+		"lane_change_cooldown": float(vehicle["lane_change_cooldown"])
 	}
 
 func _process(delta: float) -> void:
@@ -73,27 +83,82 @@ func _process(delta: float) -> void:
 		var rate := HIGHWAY_ACCELERATION if desired_speed > current_speed else (7.0 if urgent_braking else HIGHWAY_BRAKING)
 		current_speed = move_toward(current_speed, desired_speed, rate * safe_delta)
 		vehicle["speed"] = current_speed
+
 		vehicle["decision_timer"] = float(vehicle["decision_timer"]) - safe_delta
+		vehicle["lane_change_cooldown"] = maxf(0.0, float(vehicle["lane_change_cooldown"]) - safe_delta)
 		if float(vehicle["decision_timer"]) <= 0.0:
-			# Drivers have different preferred speeds and update them at irregular intervals.
 			var personality := float(vehicle["personality"])
 			vehicle["target_speed"] = clampf(HIGHWAY_LANE_SPEED + _rng.randf_range(-5.0, 5.0) + personality, HIGHWAY_MIN_SPEED, HIGHWAY_MAX_SPEED)
 			vehicle["decision_timer"] = _rng.randf_range(2.8, 7.5)
+
+		if not bool(vehicle["changing_lane"]):
+			_try_overtake(index, lead)
+		else:
+			vehicle["lane_change_elapsed"] = float(vehicle["lane_change_elapsed"]) + safe_delta
+			var weight := clampf(float(vehicle["lane_change_elapsed"]) / HIGHWAY_LANE_CHANGE_DURATION, 0.0, 1.0)
+			var smooth_weight := weight * weight * (3.0 - 2.0 * weight)
+			node.position.x = lerpf(float(vehicle["lane_change_from_x"]), float(vehicle["lane_change_to_x"]), smooth_weight)
+			if weight >= 1.0:
+				vehicle["changing_lane"] = false
+				vehicle["lane_offset"] = HIGHWAY_LANE_OFFSETS[int(vehicle["lane_index"])]
+				node.position.x = float(vehicle["lane_change_to_x"])
+
 		var next_z := node.position.z + float(direction) * current_speed * safe_delta
-		if direction > 0 and next_z > HIGHWAY_HALF_LENGTH - 8.0:
-			next_z = -HIGHWAY_HALF_LENGTH + 8.0 + (next_z - (HIGHWAY_HALF_LENGTH - 8.0))
-		elif direction < 0 and next_z < -HIGHWAY_HALF_LENGTH + 8.0:
-			next_z = HIGHWAY_HALF_LENGTH - 8.0 - ((-HIGHWAY_HALF_LENGTH + 8.0) - next_z)
+		if direction > 0 and next_z > ROAD_END_Z:
+			next_z = ROAD_START_Z + (next_z - ROAD_END_Z)
+		elif direction < 0 and next_z < ROAD_START_Z:
+			next_z = ROAD_END_Z - (ROAD_START_Z - next_z)
 		node.position.z = next_z
 		_vehicles[index] = vehicle
 
-func _find_lead_vehicle(vehicle_index: int, lane_index: int, direction: int) -> Dictionary:
+func _try_overtake(vehicle_index: int, lead: Dictionary) -> void:
+	if lead.is_empty() or float(lead["gap"]) > HIGHWAY_OVERTAKE_TRIGGER_GAP:
+		return
+	var vehicle: Dictionary = _vehicles[vehicle_index]
+	if float(vehicle["lane_change_cooldown"]) > 0.0:
+		return
+	if float(vehicle["target_speed"]) < float(lead["speed"]) + HIGHWAY_OVERTAKE_SPEED_DELTA:
+		return
+	var current_lane := int(vehicle["lane_index"])
+	var direction := int(vehicle["direction"])
+	var candidate_lanes: Array[int] = []
+	if current_lane > 0:
+		candidate_lanes.append(current_lane - 1)
+	if current_lane < HIGHWAY_LANE_OFFSETS.size() - 1:
+		candidate_lanes.append(current_lane + 1)
+	candidate_lanes.sort_custom(func(a: int, b: int) -> bool:
+		return absf(float(a - current_lane)) < absf(float(b - current_lane))
+	)
+	for candidate_lane in candidate_lanes:
+		var gaps := _get_lane_gaps(vehicle_index, candidate_lane, direction)
+		if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
+			continue
+		var candidate_lead_speed := float(gaps["front_speed"])
+		if float(gaps["front"]) < HIGHWAY_FOLLOW_LOOKAHEAD and candidate_lead_speed < float(vehicle["target_speed"]) - 1.0:
+			continue
+		var node := vehicle.get("node") as Node3D
+		if not is_instance_valid(node):
+			return
+		var target_offset := HIGHWAY_LANE_OFFSETS[candidate_lane]
+		var target_x := HIGHWAY_CENTER_X - target_offset if direction > 0 else HIGHWAY_CENTER_X + target_offset
+		vehicle["lane_change_from_x"] = node.position.x
+		vehicle["lane_change_to_x"] = target_x
+		vehicle["lane_change_elapsed"] = 0.0
+		vehicle["changing_lane"] = true
+		vehicle["lane_index"] = candidate_lane
+		vehicle["lane_offset"] = target_offset
+		vehicle["lane_change_cooldown"] = HIGHWAY_LANE_CHANGE_COOLDOWN
+		_vehicles[vehicle_index] = vehicle
+		return
+
+func _get_lane_gaps(vehicle_index: int, lane_index: int, direction: int) -> Dictionary:
 	var source_node := _vehicles[vehicle_index].get("node") as Node3D
 	if not is_instance_valid(source_node):
-		return {}
+		return {"front": 0.0, "rear": 0.0, "front_speed": 0.0}
 	var source_progress := source_node.position.z * float(direction)
-	var nearest_gap := HIGHWAY_FOLLOW_LOOKAHEAD
-	var nearest_speed := 0.0
+	var front_gap := LOOP_LENGTH
+	var rear_gap := LOOP_LENGTH
+	var front_speed := HIGHWAY_MAX_SPEED
 	for other_index in range(_vehicles.size()):
 		if other_index == vehicle_index:
 			continue
@@ -104,13 +169,20 @@ func _find_lead_vehicle(vehicle_index: int, lane_index: int, direction: int) -> 
 		if not is_instance_valid(other_node):
 			continue
 		var other_progress := other_node.position.z * float(direction)
-		var gap := fposmod(other_progress - source_progress, LOOP_LENGTH)
-		if gap > 0.5 and gap < nearest_gap:
-			nearest_gap = gap
-			nearest_speed = float(other["speed"])
-	if nearest_gap >= HIGHWAY_FOLLOW_LOOKAHEAD:
+		var forward := fposmod(other_progress - source_progress, LOOP_LENGTH)
+		var backward := fposmod(source_progress - other_progress, LOOP_LENGTH)
+		if forward > 0.5 and forward < front_gap:
+			front_gap = forward
+			front_speed = float(other["speed"])
+		if backward > 0.5 and backward < rear_gap:
+			rear_gap = backward
+	return {"front": front_gap, "rear": rear_gap, "front_speed": front_speed}
+
+func _find_lead_vehicle(vehicle_index: int, lane_index: int, direction: int) -> Dictionary:
+	var gaps := _get_lane_gaps(vehicle_index, lane_index, direction)
+	if float(gaps["front"]) >= HIGHWAY_FOLLOW_LOOKAHEAD:
 		return {}
-	return {"gap": nearest_gap, "speed": nearest_speed}
+	return {"gap": float(gaps["front"]), "speed": float(gaps["front_speed"])}
 
 func _build_fleet() -> void:
 	_vehicles.clear()
@@ -126,8 +198,8 @@ func _build_fleet() -> void:
 				var node := _create_vehicle(palette[vehicle_index % palette.size()], int(direction))
 				node.name = "HighwayCar_%02d" % vehicle_index
 				var lane_x := HIGHWAY_CENTER_X - lane_offset if direction == 1 else HIGHWAY_CENTER_X + lane_offset
-				var base_z := -250.0 if direction == 1 else 250.0
-				var lane_z := base_z + float(slot) * 320.0 + _rng.randf_range(-42.0, 42.0)
+				var spacing := LOOP_LENGTH / float(VEHICLES_PER_LANE)
+				var lane_z := ROAD_START_Z + float(slot) * spacing + _rng.randf_range(-18.0, 18.0)
 				node.position = Vector3(lane_x, HIGHWAY_SURFACE_Y, lane_z)
 				add_child(node)
 				var personality := _rng.randf_range(-2.8, 2.8)
@@ -140,7 +212,12 @@ func _build_fleet() -> void:
 					"speed": cruise_speed,
 					"target_speed": cruise_speed,
 					"personality": personality,
-					"decision_timer": _rng.randf_range(0.5, 5.0)
+					"decision_timer": _rng.randf_range(0.5, 5.0),
+					"changing_lane": false,
+					"lane_change_from_x": lane_x,
+					"lane_change_to_x": lane_x,
+					"lane_change_elapsed": 0.0,
+					"lane_change_cooldown": _rng.randf_range(0.0, 2.0)
 				})
 				vehicle_index += 1
 
