@@ -48,6 +48,9 @@ func get_generated_path_mesh_count() -> int:
 func get_path_shoulder_width(_path_id: String) -> float:
 	return SHOULDER_WIDTH
 
+func get_path_edge_marking_sides(_path_id: String) -> Array:
+	return [1.0, -1.0]
+
 func get_generated_junction_mesh_count() -> int:
 	return _generated_junction_mesh_count
 
@@ -309,7 +312,7 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		if shoulders.size() != 2 or shoulders[0] == null or shoulders[1] == null:
 			push_warning("[RoadNetworkRuntimeV3] Shoulder mesh staging failed for path: " + str(path_id))
 			return null
-		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material)
+		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material, get_path_edge_marking_sides(path_id))
 		if markings.size() != 2 or markings[0] == null or markings[1] == null:
 			push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging failed for path: " + str(path_id))
 			return null
