@@ -288,10 +288,13 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 		}
 	return result
 
+func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
+	return true
+
 func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	var result := {}
 	for node_id in source_graph.get_node_ids():
-		if source_graph.get_node_paths(node_id).size() < 3:
+		if source_graph.get_node_paths(node_id).size() < 3 or not should_render_junction(source_graph, node_id):
 			continue
 		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
 		if junction_mesh == null:
