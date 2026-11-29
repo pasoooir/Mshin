@@ -362,10 +362,10 @@ func _create_materials() -> void:
 	# every road class; no CDN or runtime network dependency is involved.
 	_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
 	_asphalt_material.albedo_color = Color("#555C59")
-	_asphalt_material.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 8.0, 1.0)
+	_asphalt_material.uv1_scale = Vector3.ONE
 	_shoulder_material = RoadSurfaceMaterialScript.create_asphalt_material()
 	_shoulder_material.albedo_color = Color("#737A76")
-	_shoulder_material.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 8.0, 1.0)
+	_shoulder_material.uv1_scale = Vector3.ONE
 	_marking_material = StandardMaterial3D.new()
 	_marking_material.albedo_color = Color("#E6E7DF")
 	_marking_material.roughness = 0.82
