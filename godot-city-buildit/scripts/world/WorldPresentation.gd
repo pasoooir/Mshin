@@ -31,7 +31,6 @@ const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
 const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
 const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
 const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]
-const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0
 const HIGHWAY_LAMP_COUNT := 12
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
@@ -813,23 +812,6 @@ func _is_highway_clearance_gap(side: float, z_position: float) -> bool:
 		if z_position >= gap.x and z_position <= gap.y:
 			return true
 	return false
-
-
-func _add_highway_longitudinal_marking_with_gaps(x: float, y: float, width: float, total_length: float, color: Color, side: float) -> void:
-	var half_length := total_length * 0.5
-	var cursor := -half_length
-	for gap in _get_highway_clearance_gaps(side):
-		var gap_start := clampf(gap.x, -half_length, half_length)
-		var gap_end := clampf(gap.y, -half_length, half_length)
-		if gap_start > cursor:
-			var segment_length := gap_start - cursor
-			var center_z := (cursor + gap_start) * 0.5
-			_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
-		cursor = maxf(cursor, gap_end)
-	if cursor < half_length:
-		var segment_length := half_length - cursor
-		var center_z := (cursor + half_length) * 0.5
-		_add_road_marking(Vector3(x, y, center_z), Vector3(width, 0.012, segment_length), color)
 
 
 func _get_highway_connector_bounds() -> Vector2:
