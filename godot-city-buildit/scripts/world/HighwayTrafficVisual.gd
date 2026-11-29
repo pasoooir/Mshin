@@ -51,6 +51,11 @@ var _spawned_vehicles := 0
 func configure(road_system: Node) -> void:
 	_road_system = road_system
 
+func _exit_tree() -> void:
+	if is_instance_valid(_owned_road_system):
+		_owned_road_system.free()
+		_owned_road_system = null
+
 func _ready() -> void:
 	_rng.randomize()
 	if not is_instance_valid(_road_system) or not _road_system.has_method("get_directional_traffic_routes"):
