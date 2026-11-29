@@ -694,7 +694,7 @@ func _is_build_overlay_active() -> bool:
 
 func _build_coastal_highway() -> void:
 	# Road V3 owns all permanent highway/Gateway asphalt, shoulders, edge
-	# markings, ramp tapers and junction surfaces. WorldPresentation is limited
+	# markings, the two-way city connector and junction surfaces. WorldPresentation is limited
 	# to non-road infrastructure layered over that authoritative geometry.
 	_add_highway_lane_dashes()
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
@@ -832,7 +832,7 @@ func _build_highway_access_markings() -> void:
 func _build_highway_city_connector() -> void:
 	var road_system = get_parent().get_node_or_null("RoadSystem") if get_parent() else null
 	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
-		push_error("[WorldPresentation] Highway ramps require the authoritative Road V3 runtime.")
+		push_error("[WorldPresentation] The city gateway requires the authoritative Road V3 runtime.")
 		return
 	if not road_system.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 could not initialize the continuous two-lane city connector.")
