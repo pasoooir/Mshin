@@ -35,6 +35,12 @@ var _overtake_started := 0
 var _overtake_rejected_speed := 0
 var _overtake_rejected_zone := 0
 var _overtake_rejected_gap := 0
+var _overtake_eastbound_checks := 0
+var _overtake_westbound_checks := 0
+var _overtake_eastbound_speed_rejects := 0
+var _overtake_westbound_speed_rejects := 0
+var _overtake_eastbound_started := 0
+var _overtake_westbound_started := 0
 var _completed_lane_changes := 0
 var _completed_eastbound_lane_changes := 0
 var _completed_westbound_lane_changes := 0
@@ -83,7 +89,13 @@ func get_overtake_diagnostics() -> Dictionary:
 		"started": _overtake_started,
 		"rejected_speed": _overtake_rejected_speed,
 		"rejected_zone": _overtake_rejected_zone,
-		"rejected_gap": _overtake_rejected_gap
+		"rejected_gap": _overtake_rejected_gap,
+		"eastbound_checks": _overtake_eastbound_checks,
+		"westbound_checks": _overtake_westbound_checks,
+		"eastbound_speed_rejects": _overtake_eastbound_speed_rejects,
+		"westbound_speed_rejects": _overtake_westbound_speed_rejects,
+		"eastbound_started": _overtake_eastbound_started,
+		"westbound_started": _overtake_westbound_started
 	}
 
 func get_completed_lane_change_count() -> int:
@@ -411,10 +423,19 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		return
 	_overtake_trigger_checks += 1
 	var vehicle: Dictionary = _vehicles[vehicle_index]
+	var own_direction := int(vehicle["direction"])
+	if own_direction > 0:
+		_overtake_eastbound_checks += 1
+	else:
+		_overtake_westbound_checks += 1
 	if float(vehicle["lane_change_cooldown"]) > 0.0:
 		return
 	if float(vehicle["target_speed"]) < float(lead["speed"]) + HIGHWAY_OVERTAKE_SPEED_DELTA:
 		_overtake_rejected_speed += 1
+		if own_direction > 0:
+			_overtake_eastbound_speed_rejects += 1
+		else:
+			_overtake_westbound_speed_rejects += 1
 		return
 	var own_position: Vector3 = own_sample["position"]
 	# Do not initiate a lane change inside the interchange weaving zone.
@@ -442,6 +463,10 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		vehicle["changing_lane"] = true
 		vehicle["lane_change_cooldown"] = HIGHWAY_LANE_CHANGE_COOLDOWN
 		_overtake_started += 1
+		if own_direction > 0:
+			_overtake_eastbound_started += 1
+		else:
+			_overtake_westbound_started += 1
 		_vehicles[vehicle_index] = vehicle
 		return
 
