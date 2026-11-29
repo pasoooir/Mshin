@@ -4,6 +4,7 @@ const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.g
 const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 const RoadMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const RoadGeometryV3Script = preload("res://scripts/roads_v3/geometry/RoadGeometryV3.gd")
+const RoadDetailMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
 
 
 func _ready() -> void:
