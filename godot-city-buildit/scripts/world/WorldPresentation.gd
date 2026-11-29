@@ -853,7 +853,7 @@ func _build_highway_ramp_supports() -> void:
 			_add_highway_ramp_pier(ramp_id + "_outer", outer_support_point, outer_support_point.x, 0.2)
 		# Support the crossing from the city-facing shoulder, never in traffic.
 		if city_support_height >= 5.0:
-			var pier_x := city_support_point.x + 17.5
+			var pier_x := city_support_point.x + 11.5
 			_add_highway_ramp_pier(ramp_id + "_city", city_support_point, pier_x, 0.55)
 			var cap_beam := MeshInstance3D.new()
 			cap_beam.name = "HighwayRampCapBeam_%s" % ramp_id
