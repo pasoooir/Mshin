@@ -5,7 +5,6 @@ var _expansion_preview_active := false
 
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
-const RoadMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
@@ -21,8 +20,6 @@ const CITY_HALF_EXTENT := 40
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := -55.0
-const HIGHWAY_ASPHALT_WIDTH := 24.0
-const HIGHWAY_SHOULDER_WIDTH := 26.8
 const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 6
 const HIGHWAY_MEDIAN_WIDTH := 0.8
@@ -699,15 +696,6 @@ func _is_build_overlay_active() -> bool:
 	return bool(_road_system_cache.get("is_road_mode")) or bool(_road_system_cache.get("is_road_upgrade_mode"))
 
 
-func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, _width_segments: int = 2, _length_segments: int = 32) -> ArrayMesh:
-	# Permanent motorway surfaces use the same Road V3 centreline/width mesh
-	# generator as every city road and ramp. No legacy strip triangulator remains.
-	var points := PackedVector3Array([
-		Vector3(center_x, surface_y, -length * 0.5),
-		Vector3(center_x, surface_y, length * 0.5)
-	])
-	var widths := PackedFloat32Array([width, width])
-	return RoadMeshGeneratorV3Script.build_surface(points, widths)
 func _build_coastal_highway() -> void:
 	# Road V3 owns all permanent highway/Gateway asphalt, shoulders, edge
 	# markings, ramp tapers and junction surfaces. WorldPresentation is limited
