@@ -206,7 +206,7 @@ func _ready() -> void:
 		"func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
 		"HighwayOverheadSign",
 		"HighwaySignGantryPosts",
-		"board_mesh.size = Vector3(5.8, 0.14, 1.6)",
+		"board_mesh.size = Vector3(5.8, 1.6, 0.14)",
 		"label.rotation.x = -PI * 0.5",
 		"func _build_highway_reflectors()",
 		"func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
