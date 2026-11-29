@@ -4,9 +4,7 @@ var _road_system_cache: Node
 var _expansion_preview_active := false
 
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
-const RoadPathDataScript = preload("res://scripts/roads/data/RoadPathData.gd")
-const RoadGeometryUtilsScript = preload("res://scripts/roads/geometry/RoadGeometryUtils.gd")
-const RoadMeshGeneratorScript = preload("res://scripts/roads/geometry/RoadMeshGenerator.gd")
+const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
@@ -981,20 +979,22 @@ func _build_highway_access_markings() -> void:
 
 
 func _build_highway_access_ramps() -> void:
-	# Use a private copy of the same charcoal textured asphalt as the carriageways.
-	# Keep normal lighting enabled so aggregate texture remains legible at distance.
-	var ramp_material := _create_asphalt_material()
-	ramp_material.albedo_color = Color("#555C59")
-	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	ramp_material.disable_receive_shadows = true
-	var edge_material := StandardMaterial3D.new()
-	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	edge_material.albedo_color = Color("#E8ECE8")
+	var road_system = get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
+		push_error("[WorldPresentation] Highway ramps require the authoritative Road V3 runtime.")
+		return
+	if not road_system.initialize_gateway():
+		push_error("[WorldPresentation] Road V3 could not initialize the highway gateway before ramp registration.")
+		return
 	for ramp_spec in _get_highway_ramp_specs():
-		_add_highway_ramp(str(ramp_spec["name"]), ramp_spec["points"], ramp_spec["widths"], ramp_material, edge_material)
-
+		var points := PackedVector3Array()
+		var widths := PackedFloat32Array()
+		for point in ramp_spec.get("points", []):
+			points.append(point)
+		for width in ramp_spec.get("widths", []):
+			widths.append(float(width))
+		if not road_system.register_highway_ramp(str(ramp_spec.get("name", "")), points, widths):
+			push_error("[WorldPresentation] Road V3 rejected highway ramp: " + str(ramp_spec.get("name", "")))
 
 func _get_highway_ramp_specs() -> Array[Dictionary]:
 	# The slip ramps start exactly at the outer edge of the eastbound
@@ -1031,54 +1031,13 @@ func _get_highway_ramp_specs() -> Array[Dictionary]:
 	]
 
 
-func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:
-	var ramp := MeshInstance3D.new()
-	ramp.name = ramp_name
-	ramp.mesh = _create_tapered_road_mesh(points, widths)
-	ramp.material_override = ramp_material
-	ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ramp)
-	var left_edge := _offset_road_path(points, widths, -1.0)
-	var right_edge := _offset_road_path(points, widths, 1.0)
-	for edge_index in range(2):
-		var edge_points: Array[Vector3] = left_edge.duplicate() if edge_index == 0 else right_edge.duplicate()
-		for point_index in range(edge_points.size()):
-			edge_points[point_index] += Vector3(0.0, 0.014, 0.0)
-		var edge_widths: Array[float] = [0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11]
-		var edge := MeshInstance3D.new()
-		edge.name = ramp_name + "_Edge_%d" % edge_index
-		edge.mesh = _create_tapered_road_mesh(edge_points, edge_widths)
-		edge.material_override = edge_material
-		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(edge)
+func _build_highway_signage() -> void:
+	var sign_positions := [-245.0, -82.0, 112.0, 278.0]
+	for index in range(sign_positions.size()):
+		var z_position: float = sign_positions[index]
+		var heading := "CITY CENTRE" if index == sign_positions.size() - 1 else "COASTAL HIGHWAY"
+		_add_highway_sign_gantry(z_position, heading, "Mshin  |  EXIT %d" % (index + 1))
 
-
-func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:
-	var result: Array[Vector3] = []
-	if points.size() < 2 or points.size() != widths.size():
-		return result
-	var centerline := PackedVector3Array(points)
-	var packed_widths := PackedFloat32Array(widths)
-	var frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(centerline, packed_widths)
-	if frames.size() != points.size():
-		return result
-	for frame in frames:
-		# side -1 is the negative lateral edge; side +1 is the positive edge.
-		# Use the outgoing bevel boundary consistently with the ramp ribbon.
-		var boundary: Vector3 = frame["right_out"] if side < 0.0 else frame["left_out"]
-		result.append(boundary)
-	return result
-
-
-func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:
-	if points.size() < 2 or points.size() != widths.size():
-		return null
-	var path := RoadPathDataScript.new()
-	path.stable_id = "highway_ramp_runtime"
-	path.profile_id = "highway_ramp"
-	path.centerline = PackedVector3Array(points)
-	path.widths = PackedFloat32Array(widths)
-	return RoadMeshGeneratorScript.build_surface(path)
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
 	# both the overview and close gateway camera distances.
