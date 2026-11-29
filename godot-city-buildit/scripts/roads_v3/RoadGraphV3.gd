@@ -40,6 +40,8 @@ func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32
 	var start_node := _find_or_create_endpoint(points[0])
 	var end_node := _find_or_create_endpoint(points[points.size() - 1])
 	if start_node == end_node:
+		if _nodes.has(start_node) and _nodes[start_node]["paths"].is_empty():
+			_nodes.erase(start_node)
 		return false
 	_paths[path_id] = {
 		"start_node": start_node,
