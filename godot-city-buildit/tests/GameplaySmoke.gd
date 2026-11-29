@@ -4963,7 +4963,6 @@ func _run_gameplay_test() -> void:
 	# a test road cannot masquerade as permanent city geometry.
 	_check(road_system.restore_network(starter_road_snapshot), "Road V3 gameplay fixture must restore the original starter network after upgrade assertions.")
 	_check(road_system.get_path_count() == starter_road_count, "Road V3 gameplay fixture leaked its temporary city road into later building-placement tests.")
-	var saved_road_path_count: int = road_system.get_path_count()
 	var hud = get_node_or_null("HUD")
 	var saved_level := GameManager.level
 	if hud:
@@ -6106,6 +6105,23 @@ func _run_gameplay_test() -> void:
 	_check(home != null and home.upgrade_in_progress and home.upgrade_stage == 2, "Second residential upgrade must remain in progress before save.")
 	home.upgrade_finish_unix = int(Time.get_unix_time_from_system()) + 3600
 
+	# Keep a real, persistent Avenue away from the starter-home footprint.
+	# The earlier placement/upgrade fixture is intentionally rolled back so it
+	# cannot occupy the first residential plot; this route separately verifies
+	# that Road V3 width tiers survive the actual save/load cycle.
+	var saved_avenue_route: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
+	var saved_avenue_validation: Dictionary = road_system.validate_road_path(saved_avenue_route)
+	_check(bool(saved_avenue_validation.get("valid", false)), "A persistent save-test Avenue route must validate from the starter street: %s" % str(saved_avenue_validation.get("error", "")))
+	if bool(saved_avenue_validation.get("valid", false)):
+		_check(road_system.place_road_path(saved_avenue_route), "A persistent save-test Avenue route must be committed before saving.")
+		var save_avenue_level_before := GameManager.level
+		GameManager.level = 20
+		for _upgrade_step in range(3):
+			if road_system.get_road_level(Vector2i(2, 0)) < 4:
+				_check(road_system.upgrade_road(Vector2i(2, 0)), "The persistent save-test Avenue must reach level 4.")
+		GameManager.level = save_avenue_level_before
+	_check(road_system.get_road_level(Vector2i(2, 0)) == 4, "The persistent save-test road must be an Avenue before saving.")
+	var saved_road_path_count: int = road_system.get_path_count()
 	var saved_population_expected := GameManager.population
 	var saved_level_expected := GameManager.level
 	var saved_experience_expected := GameManager.experience
@@ -6140,7 +6156,7 @@ func _run_gameplay_test() -> void:
 	var restored_home = _find_building("residential_1")
 	_check(road_system.get_path_count() == saved_road_path_count, "Road network was not restored from save.")
 	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "Save/load must restore the permanent highway gateway before other road tiles.")
-	_check(road_system.get_road_level(Vector2i(0, 1)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
+	_check(road_system.get_road_level(Vector2i(2, 0)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
 	_check(BuildManager.buildings.size() == 5, "All five buildings were not restored from save.")
 	_check(restored_home != null and restored_home.upgrade_stage == 2, "House upgrade stage was not restored.")
 	_check(restored_home != null and is_equal_approx(restored_home.rotation.y, PI * 0.5), "Building orientation must survive save/load.")
@@ -6172,8 +6188,16 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_placement_error(Vector2i(35, 0)).contains("locked"), "Road placement must reject unopened land with a clear expansion message.")
 	_check(road_system.get_road_placement_error(Vector2i(-24, 0)).contains("highway asphalt"), "New roads must not be placed over the permanent highway asphalt.")
 	_check(road_system.get_road_placement_error(Vector2i(-24, 5)).contains("highway asphalt"), "The full highway asphalt width must remain reserved even outside the seeded Gateway road rows.")
-	_check(road_system.restore_road(Vector2i(-24, 20)), "Legacy saved roads on the reserved asphalt edge must still restore without using the new placement action.")
-	_check(road_system.remove_road(Vector2i(-24, 20)), "The reserved-edge road restoration smoke fixture must clean up successfully.")
+	# Exercise the supported legacy-save migration path rather than calling
+	# the removed V1/V2 tile mutation API on the Road V3 runtime.
+	var road_graph_before_legacy_restore: Dictionary = road_system.to_dict()
+	var legacy_reserved_edge_roads: Array = []
+	for legacy_y in range(-1, 21):
+		legacy_reserved_edge_roads.append([-23, legacy_y, 1])
+	legacy_reserved_edge_roads.append([-24, 20, 1])
+	var legacy_reserved_restore: Dictionary = road_system.migrate_legacy_roads(legacy_reserved_edge_roads)
+	_check(bool(legacy_reserved_restore.get("valid", false)), "Legacy saved roads on the reserved asphalt edge must migrate through Road V3 without using the new placement action: %s" % str(legacy_reserved_restore.get("error", "")))
+	_check(road_system.restore_network(road_graph_before_legacy_restore), "The reserved-edge legacy migration fixture must restore the original Road V3 graph after its assertions.")
 	_check(LandExpansionManager.get_available_expansion_tiles().has(expansion_test_tile), "A plot directly adjacent to owned land must be available for expansion.")
 	_check(not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(-16, 0)) and not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(-4, 0)) and LandExpansionManager.get_available_expansion_tiles().has(Vector2i(3, 0)) and not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(7, 0)), "Expansion choices must span the inland landmass while excluding the motorway and following the curved sandy coastline.")
 	_check(not LandExpansionManager.expand_tile(expansion_test_tile), "Land expansion must reject a purchase when any required Dozer item is missing.")
