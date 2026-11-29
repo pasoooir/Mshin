@@ -77,6 +77,9 @@ func _run() -> void:
 	assert(tee_reaches_gateway)
 	assert(roads.is_path_gateway_connected("north-tee"))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, -1.0)))
+	var graph_before_idempotent_initialize := roads.to_dict()
+	assert(roads.initialize_gateway())
+	assert(roads.to_dict() == graph_before_idempotent_initialize)
 	var split_gateway_ids := PackedStringArray()
 	for path_id in roads.graph.get_path_ids():
 		if path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"):
