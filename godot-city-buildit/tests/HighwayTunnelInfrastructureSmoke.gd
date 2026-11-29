@@ -5,6 +5,10 @@ const TunnelScript = preload("res://scripts/world/HighwayTunnelInfrastructure.gd
 func _initialize() -> void:
 	var infrastructure = TunnelScript.new()
 	infrastructure.configure(-55.0, 700.0, 23.2)
+	var mountain_centers := infrastructure.get_mountain_flank_centers()
+	assert(mountain_centers.size() == 2)
+	for mountain_center in mountain_centers:
+		assert(absf(mountain_center.x) - 28.0 > 23.2 * 0.5)
 	var specs: Array[Dictionary] = infrastructure.get_tunnel_specs()
 	assert(specs.size() == 2)
 	assert(str(specs[0]["id"]) == "north")
