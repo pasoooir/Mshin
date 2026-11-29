@@ -45,6 +45,12 @@ func get_path_edge_marking_sides(path_id: String) -> Array:
 		return [1.0]
 	return [1.0, -1.0]
 
+func should_render_lane_guides(path_id: String) -> bool:
+	# The two motorway carriageways already receive their own lane dashes from
+	# WorldPresentation. City roads and the two-way gateway receive center dashes
+	# and paired directional arrows from the Road V3 renderer.
+	return path_id != HIGHWAY_EASTBOUND_PATH_ID and path_id != HIGHWAY_WESTBOUND_PATH_ID
+
 func _ready() -> void:
 	# Headless gameplay tests need the authoritative graph and generated-mesh
 	# counts, but the dummy renderer cannot host MeshInstance3D surfaces.
