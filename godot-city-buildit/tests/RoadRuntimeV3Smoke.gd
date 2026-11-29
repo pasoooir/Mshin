@@ -1,12 +1,12 @@
 extends SceneTree
 
-const Runtime = preload("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
+const RuntimeScript = preload("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var runtime := Runtime.new()
+	var runtime := RuntimeScript.new()
 	root.add_child(runtime)
 	var widths := PackedFloat32Array([6.0, 6.0])
 	assert(runtime.add_path("west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), widths))
