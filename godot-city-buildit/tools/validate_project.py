@@ -1741,9 +1741,9 @@ for contract in [
 if "road_system.has_gateway_road_access(" not in build_manager:
     errors.append("Building road access must require a Road V3 path connected to the permanent gateway.")
 for contract in [
-    "Road V3 must seed the divided highway, one two-way gateway connector and the free starter street.",
+    "Road V3 must seed both carriageways, four directional ramps, the gateway and the starter street.",
     "The city connector must be exactly two lanes, one in each direction.",
-    "Legacy entry/exit ramps must not remain in the live gateway graph.",
+    "The retired direct highway connector stub must not be generated.",
     "New Road V3 city paths must remain connected to the highway gateway.",
     "A disconnected Road V3 route was incorrectly accepted.",
     "Road V3 snapshot could not be restored",
