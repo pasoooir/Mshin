@@ -1,6 +1,7 @@
 extends SceneTree
 
 const RoadGraphScript = preload("res://scripts/roads_v3/RoadGraphV3.gd")
+const NetworkData = preload("res://scripts/roads_v3/data/RoadNetworkDataV3.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -31,6 +32,19 @@ func _run() -> void:
 	var saved := graph.to_dict()
 	assert(int(saved.get("schema", 0)) == 3)
 	assert(saved.get("paths", []).size() == 3)
+	var network_data = NetworkData.from_graph(graph)
+	assert(network_data != null)
+	assert(network_data.is_valid())
+	var network_snapshot: Dictionary = network_data.to_dict()
+	assert(int(network_snapshot.get("schema", 0)) == 3)
+	assert(network_snapshot.get("paths", []).size() == 3)
+	assert(network_snapshot.get("junctions", []).size() == 4)
+	var restored = NetworkData.from_dict(network_snapshot)
+	assert(restored != null and restored.is_valid())
+	assert(restored.to_dict() == network_snapshot)
+	var unsupported_snapshot := network_snapshot.duplicate(true)
+	unsupported_snapshot["schema"] = 2
+	assert(NetworkData.from_dict(unsupported_snapshot) == null)
 	assert(graph.remove_path("north"))
 	assert(graph.get_junction_count() == 0)
 	assert(graph.get_connected_paths("west") == PackedStringArray(["east"]))
