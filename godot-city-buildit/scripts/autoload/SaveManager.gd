@@ -200,7 +200,7 @@ func capture_region_snapshot() -> Dictionary:
 	if scene == null or scene.get_node_or_null("World/RoadSystem") == null:
 		return {}
 	var road_system = scene.get_node("World/RoadSystem")
-	if not road_system is RoadSystemV3Script:
+	if not road_system.get_script() == RoadSystemV3Script:
 		push_error("[SaveManager] Refusing to save: the active scene is not using Road V3.")
 		return {}
 	var road_data: Array = []
