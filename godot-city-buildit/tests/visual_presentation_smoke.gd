@@ -213,6 +213,7 @@ func _ready() -> void:
 		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
 		"median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
 		"func _get_highway_connector_bounds() -> Vector2:",
+		"access_road.mesh = _create_highway_surface_mesh(connector_center_x, connector_length, 8.0, 0.175, 4, 2)",
 		"func _build_highway_access_markings()",
 		"func _build_highway_access_ramps()",
 		"func _get_highway_ramp_specs() -> Array[Dictionary]:",
