@@ -14,7 +14,7 @@ const HIGHWAY_FOLLOW_LOOKAHEAD := 150.0
 # Start the lane change before following logic begins reducing speed at the safe-gap threshold.
 const HIGHWAY_OVERTAKE_TRIGGER_GAP := 105.0
 const HIGHWAY_OVERTAKE_SPEED_DELTA := 2.0
-const HIGHWAY_OVERTAKE_RETURN_GAP := 105.0
+const HIGHWAY_OVERTAKE_PASS_CLEARANCE := 18.0
 const HIGHWAY_PASSING_LANE_INDEX := 2
 const HIGHWAY_REAR_SAFE_GAP := 24.0
 const HIGHWAY_FRONT_SAFE_GAP := 42.0
@@ -261,6 +261,7 @@ func _process(delta: float) -> void:
 				vehicle["lane_offset"] = HIGHWAY_LANE_OFFSETS[int(vehicle["lane_index"])]
 				if int(vehicle["lane_index"]) == int(vehicle["return_lane_index"]):
 					vehicle["return_lane_index"] = -1
+					vehicle["overtake_target_node"] = null
 				_completed_lane_changes += 1
 				if int(vehicle["direction"]) > 0:
 					_completed_eastbound_lane_changes += 1
@@ -345,6 +346,7 @@ func _spawn_vehicle(route_id: String, lane_index: int, progress: float) -> void:
 		"lane_change_to_offset": lane_offset,
 		"lane_change_to_lane": actual_lane,
 		"return_lane_index": -1,
+		"overtake_target_node": null,
 		"lane_change_elapsed": 0.0,
 		"lane_change_cooldown": _rng.randf_range(0.0, 2.0)
 	})
@@ -404,6 +406,7 @@ func _find_lead_vehicle(vehicle_index: int, own_sample: Dictionary) -> Dictionar
 	var own_direction := int(_vehicles[vehicle_index]["direction"])
 	var best_gap := HIGHWAY_FOLLOW_LOOKAHEAD
 	var best_speed := HIGHWAY_MAX_SPEED
+	var best_node: Node3D = null
 	for other_index in range(_vehicles.size()):
 		if other_index == vehicle_index:
 			continue
@@ -423,9 +426,10 @@ func _find_lead_vehicle(vehicle_index: int, own_sample: Dictionary) -> Dictionar
 			continue
 		best_gap = forward_gap
 		best_speed = float(other["speed"])
+		best_node = other.get("node")
 	if best_gap >= HIGHWAY_FOLLOW_LOOKAHEAD:
 		return {}
-	return {"gap": best_gap, "speed": best_speed}
+	return {"gap": best_gap, "speed": best_speed, "node": best_node}
 
 func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary) -> void:
 	if lead.is_empty() or float(lead["gap"]) > HIGHWAY_OVERTAKE_TRIGGER_GAP:
@@ -463,6 +467,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 	if not is_instance_valid(node):
 		return
 	vehicle["return_lane_index"] = current_lane
+	vehicle["overtake_target_node"] = lead.get("node")
 	vehicle["lane_change_from_offset"] = float(vehicle["lane_offset"])
 	vehicle["lane_change_to_offset"] = HIGHWAY_LANE_OFFSETS[candidate_lane]
 	vehicle["lane_change_to_lane"] = candidate_lane
@@ -486,7 +491,13 @@ func _try_return_to_cruising_lane(vehicle_index: int, lead: Dictionary, own_samp
 	var own_position: Vector3 = own_sample["position"]
 	if absf(own_position.z) < 180.0:
 		return
-	if not lead.is_empty() and float(lead["gap"]) < HIGHWAY_OVERTAKE_RETURN_GAP:
+	var target_node := vehicle.get("overtake_target_node") as Node3D
+	if is_instance_valid(target_node):
+		var own_tangent: Vector3 = own_sample["tangent"]
+		var target_gap := (target_node.position - own_position).dot(own_tangent)
+		if target_gap > -HIGHWAY_OVERTAKE_PASS_CLEARANCE:
+			return
+	elif not lead.is_empty() and float(lead["gap"]) < HIGHWAY_FRONT_SAFE_GAP:
 		return
 	var gaps := _get_lane_gaps(vehicle_index, return_lane)
 	if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
