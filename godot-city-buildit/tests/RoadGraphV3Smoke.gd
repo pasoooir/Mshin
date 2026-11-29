@@ -56,6 +56,32 @@ func _run() -> void:
 	var unsupported_snapshot := network_snapshot.duplicate(true)
 	unsupported_snapshot["schema"] = 2
 	assert(NetworkData.from_dict(unsupported_snapshot) == null)
+	var split_graph = RoadGraphScript.new()
+	assert(split_graph.add_path("mainline", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)]), PackedFloat32Array([4.0, 8.0])))
+	assert(split_graph.add_path("tee", PackedVector3Array([Vector3(0.0, 0.0, -8.0), Vector3(0.0, 0.0, 0.0)]), widths))
+	assert(split_graph.get_path_count() == 3)
+	assert(split_graph.get_node_count() == 4)
+	assert(split_graph.get_junction_count() == 1)
+	var tee_endpoints: Vector2i = split_graph.get_path_endpoint_nodes("tee")
+	var split_node := tee_endpoints.y
+	assert(split_graph.get_node_paths(split_node).size() == 3)
+	assert(split_graph.are_paths_connected("mainline", "tee"))
+	assert(split_graph.validate().is_empty())
+	var split_ids := split_graph.get_path_ids()
+	var split_continuation := ""
+	for candidate_id in split_ids:
+		if candidate_id != "mainline" and candidate_id != "tee":
+			split_continuation = candidate_id
+	assert(not split_continuation.is_empty())
+	assert(absf(float(split_graph.get_path(split_continuation)["widths"][0]) - 6.0) < 0.001)
+	var split_snapshot := split_graph.to_dict()
+	var split_restored = RoadGraphScript.from_dict(split_snapshot)
+	assert(split_restored != null and split_restored.validate().is_empty())
+	assert(split_restored.to_dict() == split_snapshot)
+	assert(split_graph.remove_path("tee"))
+	assert(split_graph.get_junction_count() == 0)
+	assert(split_graph.are_paths_connected("mainline", split_continuation))
+	assert(split_graph.validate().is_empty())
 	assert(graph.remove_path("north"))
 	assert(graph.get_junction_count() == 0)
 	assert(graph.get_connected_paths("west") == PackedStringArray(["east"]))
@@ -79,5 +105,5 @@ func _run() -> void:
 	assert(placement.begin_stroke(Vector3.ZERO, 6.0))
 	placement.cancel_stroke()
 	assert(not placement.is_active())
-	print("[RoadGraphV3Smoke] PASS: endpoint topology, junction detection, width validation, persistence schema and path removal")
+	print("[RoadGraphV3Smoke] PASS: endpoint topology, mid-segment splitting, junction detection, width validation, persistence and path removal")
 	quit(0)
