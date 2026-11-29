@@ -1051,7 +1051,6 @@ for visual_contract in [
     "func _build_highway_access_markings()",
     "func _build_highway_city_connector()",
 
-    "func _build_highway_access_ramps()",
     "road_system.initialize_gateway()",
     "RoadSystemV3Script",
 
@@ -1089,7 +1088,6 @@ for visual_contract in [
     "HighwayGuardrailPosts",
 
 
-    "highway_ramp_exit",
     "Color(\"#587B43\")",
     "Color(\"#8F9357\")",
     "func _build_creek_channel(",
