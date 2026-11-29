@@ -16,7 +16,7 @@ func _initialize() -> void:
 	if not _require(flank_centers.size() == 2, "expected one mountain range on each side of the motorway"):
 		return
 	for flank_center in flank_centers:
-		var flank_clearance := absf(flank_center.x - (-55.7)) - 28.0 - 13.0
+		var flank_clearance := absf(flank_center.x - (-55.7)) - 28.0 - 13.0 - 1.8
 		if not _require(flank_clearance >= 1.9, "side mountain intersects the highway shoulder envelope"):
 			return
 	var ridge_centers: Array[Vector3] = infrastructure.get_mountain_ridge_centers()
