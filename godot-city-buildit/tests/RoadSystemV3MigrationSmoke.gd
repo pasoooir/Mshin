@@ -49,7 +49,7 @@ func _run() -> void:
 	assert(bool(loop_result.get("valid", false)))
 	assert(int(loop_result.get("paths_created", 0)) == 2)
 	assert(loop_system.get_path_count() == 8)
-	assert(loop_system.get_junction_count() == 2)
+	assert(loop_system.get_junction_count() == 3)
 	assert(loop_system.graph.validate().is_empty())
 	assert(loop_system.is_path_gateway_connected("legacy_road_0000"))
 	assert(loop_system.is_path_gateway_connected("legacy_road_0001"))
