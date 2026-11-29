@@ -28,6 +28,7 @@ const ROAD_END_Z := HIGHWAY_HALF_LENGTH - 8.0
 
 var _vehicles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
+var _completed_lane_changes := 0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -35,6 +36,9 @@ func _ready() -> void:
 
 func get_vehicle_count() -> int:
 	return _vehicles.size()
+
+func get_completed_lane_change_count() -> int:
+	return _completed_lane_changes
 
 func get_vehicle_position(index: int) -> Vector3:
 	if index < 0 or index >= _vehicles.size():
@@ -92,8 +96,12 @@ func _process(delta: float) -> void:
 			vehicle["decision_timer"] = _rng.randf_range(2.8, 7.5)
 
 		if not bool(vehicle["changing_lane"]):
+			# Publish speed/decision updates before lane selection; the lane-change
+			# routine updates the authoritative dictionary for this vehicle.
+			_vehicles[index] = vehicle
 			_try_overtake(index, lead)
-		else:
+			vehicle = _vehicles[index]
+		if bool(vehicle["changing_lane"]):
 			vehicle["lane_change_elapsed"] = float(vehicle["lane_change_elapsed"]) + safe_delta
 			var weight := clampf(float(vehicle["lane_change_elapsed"]) / HIGHWAY_LANE_CHANGE_DURATION, 0.0, 1.0)
 			var smooth_weight := weight * weight * (3.0 - 2.0 * weight)
@@ -102,6 +110,7 @@ func _process(delta: float) -> void:
 				vehicle["changing_lane"] = false
 				vehicle["lane_offset"] = HIGHWAY_LANE_OFFSETS[int(vehicle["lane_index"])]
 				node.position.x = float(vehicle["lane_change_to_x"])
+				_completed_lane_changes += 1
 
 		var next_z := node.position.z + float(direction) * current_speed * safe_delta
 		if direction > 0 and next_z > ROAD_END_Z:
