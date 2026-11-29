@@ -1153,7 +1153,7 @@ road_v3_graph_source = (ROOT / "scripts/roads_v3/RoadGraphV3.gd").read_text(enco
 for road_contract in [
     "func initialize_gateway() -> bool:",
     "func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:",
-    "func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:",
+    "func validate_road_path(path_cells: Array) -> Dictionary:",
     "func place_road_path(path_cells: Array[Vector2i]) -> bool:",
     "func validate_active_stroke() -> Dictionary:",
     "func commit_active_stroke() -> bool:",
