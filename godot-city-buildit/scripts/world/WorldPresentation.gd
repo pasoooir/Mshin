@@ -951,9 +951,6 @@ func _build_highway_access_markings() -> void:
 
 
 func _build_highway_access_ramps() -> void:
-	# Two separate slip ramps connect the city-side edge of the gateway
-	# connector to the outer edge of the east carriageway. Their paths stay
-	# outside the live through lanes and taper to the carriageway edge.
 	var ramp_material := _create_asphalt_material()
 	ramp_material.albedo_color = Color("#A6ACA8")
 	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -963,6 +960,14 @@ func _build_highway_access_ramps() -> void:
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	edge_material.albedo_color = Color("#E8ECE8")
+	for ramp_spec in _get_highway_ramp_specs():
+		_add_highway_ramp(str(ramp_spec["name"]), ramp_spec["points"], ramp_spec["widths"], ramp_material, edge_material)
+
+
+func _get_highway_ramp_specs() -> Array[Dictionary]:
+	# The slip ramps start exactly at the outer edge of the eastbound
+	# carriageway, pass through the two matching guardrail/shoulder gaps, and
+	# finish at the two edges of the city connector's eastern terminus.
 	var widths: Array[float] = [3.2, 3.3, 3.4, 3.5, 3.7, 3.9, 4.0]
 	var exit_points: Array[Vector3] = [
 		Vector3(-43.4, 0.178, -11.5),
@@ -974,16 +979,18 @@ func _build_highway_access_ramps() -> void:
 		Vector3(-16.5, 0.178, -3.15)
 	]
 	var entry_points: Array[Vector3] = [
-		Vector3(-16.5, 0.178, 3.15),
-		Vector3(-22.0, 0.178, 4.0),
-		Vector3(-27.5, 0.178, 5.3),
-		Vector3(-31.5, 0.178, 7.0),
-		Vector3(-36.0, 0.178, 9.0),
+		Vector3(-43.4, 0.178, 11.5),
 		Vector3(-40.0, 0.178, 10.8),
-		Vector3(-43.4, 0.178, 11.5)
+		Vector3(-36.0, 0.178, 9.0),
+		Vector3(-31.5, 0.178, 7.0),
+		Vector3(-27.5, 0.178, 5.3),
+		Vector3(-22.0, 0.178, 4.0),
+		Vector3(-16.5, 0.178, 3.15)
 	]
-	_add_highway_ramp("HighwayRamp_Exit", exit_points, widths, ramp_material, edge_material)
-	_add_highway_ramp("HighwayRamp_Entry", entry_points, widths, ramp_material, edge_material)
+	return [
+		{"name": "HighwayRamp_Exit", "points": exit_points, "widths": widths},
+		{"name": "HighwayRamp_Entry", "points": entry_points, "widths": widths}
+	]
 
 
 func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:
