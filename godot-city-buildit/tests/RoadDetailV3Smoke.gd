@@ -1,6 +1,8 @@
 extends SceneTree
 
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
+const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
+const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -48,6 +50,26 @@ func _run() -> void:
 	assert(straight_markings.size() == 2)
 	for mesh in straight_markings:
 		assert(absf(mesh.get_aabb().size.z - 0.12) < 0.01)
+
+	var graph = Graph.new()
+	var junction_widths := PackedFloat32Array([6.0, 6.0])
+	assert(graph.add_path("west-arm", PackedVector3Array([Vector3(-8.0, 0.0, 0.0), Vector3.ZERO]), junction_widths))
+	assert(graph.add_path("east-arm", PackedVector3Array([Vector3.ZERO, Vector3(8.0, 0.0, 0.0)]), junction_widths))
+	assert(graph.add_path("north-arm", PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.0, -8.0)]), junction_widths))
+	var junction_node := graph.get_path_endpoint_nodes("west-arm").y
+	var junction_mesh := JunctionGenerator.build_junction_surface(graph, junction_node)
+	assert(junction_mesh != null)
+	assert(junction_mesh.get_surface_count() == 1)
+	var junction_arrays := junction_mesh.surface_get_arrays(0)
+	var junction_vertices: PackedVector3Array = junction_arrays[Mesh.ARRAY_VERTEX]
+	var junction_normals: PackedVector3Array = junction_arrays[Mesh.ARRAY_NORMAL]
+	assert(junction_vertices.size() >= 9)
+	assert(junction_normals.size() == junction_vertices.size())
+	for index in range(junction_vertices.size()):
+		var vertex := junction_vertices[index]
+		assert(is_finite(vertex.x) and is_finite(vertex.y) and is_finite(vertex.z))
+		assert(junction_normals[index].dot(Vector3.UP) > 0.99)
+	assert(JunctionGenerator.build_junction_surface(graph, graph.get_path_endpoint_nodes("west-arm").x) == null)
 
 	assert(DetailGenerator.build_shoulder_surfaces(points, widths, 0.0).is_empty())
 	assert(DetailGenerator.build_edge_markings(points, widths, 0.0).is_empty())
