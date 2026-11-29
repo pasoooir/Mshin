@@ -957,11 +957,13 @@ func _build_highway_access_markings() -> void:
 
 
 func _build_highway_access_ramps() -> void:
+	# Use a private copy of the same charcoal textured asphalt as the carriageways.
+	# Keep normal lighting enabled so aggregate texture remains legible at distance.
 	var ramp_material := _create_asphalt_material()
-	ramp_material.albedo_color = Color("#A6ACA8")
+	ramp_material.albedo_color = Color("#555C59")
 	ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	ramp_material.disable_receive_shadows = true
-	ramp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1037,21 +1039,21 @@ func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> 
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if points.size() < 2 or points.size() != widths.size():
 		return surface.commit()
+	# Build both boundaries from the same per-knot tangent/miter calculation.
+	# The old per-segment lateral vectors changed direction independently at
+	# each segment end, leaving wedge-shaped holes at every bend in WebGL.
+	var left_edge := _offset_road_path(points, widths, -1.0)
+	var right_edge := _offset_road_path(points, widths, 1.0)
 	for index in range(points.size() - 1):
-		var start: Vector3 = points[index]
-		var finish: Vector3 = points[index + 1]
-		var tangent := Vector2(finish.x - start.x, finish.z - start.z).normalized()
-		var lateral := Vector3(-tangent.y, 0.0, tangent.x)
-		var a := start - lateral * widths[index] * 0.5
-		var b := start + lateral * widths[index] * 0.5
-		var c := finish - lateral * widths[index + 1] * 0.5
-		var d := finish + lateral * widths[index + 1] * 0.5
+		var a: Vector3 = left_edge[index]
+		var b: Vector3 = right_edge[index]
+		var c: Vector3 = left_edge[index + 1]
+		var d: Vector3 = right_edge[index + 1]
 		for vertex in [a, b, c, b, d, c]:
 			surface.set_normal(Vector3.UP)
 			surface.set_uv(Vector2(vertex.x / 8.0, vertex.z / 8.0))
 			surface.add_vertex(vertex)
-	# Vertices carry explicit upward normals; keep them rather than allowing
-	# generated normals to flip on the tapered, non-indexed strip mesh.
+	# Adjacent quads now share exactly the same boundary vertices at each bend.
 	return surface.commit()
 
 
