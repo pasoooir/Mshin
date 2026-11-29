@@ -493,6 +493,11 @@ func _terrain_height(_x: float, _z: float) -> float:
 	return 0.0
 
 
+func _coastline(z: float) -> float:
+	# Keep one shared curved shoreline for terrain, beach, foam and ocean meshes.
+	return COASTLINE_BASE_X + sin(z * 0.032) * 7.0 + sin(z * 0.071) * 3.2 + sin(z * 0.013) * 4.0
+
+
 
 
 func _build_land_expansion_markers() -> void:
