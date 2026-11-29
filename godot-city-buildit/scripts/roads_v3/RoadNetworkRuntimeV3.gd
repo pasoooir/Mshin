@@ -27,6 +27,8 @@ var _junction_render_nodes: Dictionary = {}
 var _asphalt_material: StandardMaterial3D
 var _shoulder_material: StandardMaterial3D
 var _marking_material: StandardMaterial3D
+var _preview_material: StandardMaterial3D
+var _stroke_preview_node: MeshInstance3D
 
 func _init() -> void:
 	graph = Graph.new()
@@ -53,24 +55,58 @@ func begin_stroke(start: Vector3, width: float = 6.0) -> bool:
 	return true
 
 func append_stroke_point(point: Vector3, width: float = 6.0) -> bool:
-	return _stroke_controller != null and _stroke_controller.append_point(point, width)
+	if _stroke_controller == null or not _stroke_controller.append_point(point, width):
+		return false
+	return update_stroke_preview()
+
+func update_stroke_preview() -> bool:
+	if _stroke_controller == null:
+		return false
+	var points := _stroke_controller.get_preview_points()
+	var widths := _stroke_controller.get_preview_widths()
+	if points.size() < 2:
+		return true
+	var preview_mesh := AsphaltGenerator.build_surface(points, widths, _preview_material)
+	if preview_mesh == null:
+		return false
+	if _stroke_preview_node == null:
+		_stroke_preview_node = MeshInstance3D.new()
+		_stroke_preview_node.name = "RoadV3_StrokePreview"
+		_stroke_preview_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_stroke_preview_node)
+	_stroke_preview_node.mesh = preview_mesh
+	return true
+
+func clear_stroke_preview() -> void:
+	if is_instance_valid(_stroke_preview_node):
+		_stroke_preview_node.free()
+	_stroke_preview_node = null
 
 func get_stroke_preview_points() -> PackedVector3Array:
 	return _stroke_controller.get_preview_points() if _stroke_controller != null else PackedVector3Array()
 
 func commit_stroke(path_id: String) -> bool:
-	if _stroke_controller == null or not _stroke_controller.commit_stroke(path_id):
+	if _stroke_controller == null or not _stroke_controller.can_commit():
 		return false
-	var candidate := _stroke_graph
+	var candidate := Graph.from_dict(_stroke_graph.to_dict())
+	if candidate == null:
+		return false
+	if not candidate.add_path(path_id, _stroke_controller.get_preview_points(), _stroke_controller.get_preview_widths()):
+		return false
+	if not _commit_candidate(candidate):
+		return false
+	_stroke_controller.cancel_stroke()
 	_stroke_controller = null
 	_stroke_graph = null
-	return _commit_candidate(candidate)
+	clear_stroke_preview()
+	return true
 
 func cancel_stroke() -> void:
 	if _stroke_controller != null:
 		_stroke_controller.cancel_stroke()
 	_stroke_controller = null
 	_stroke_graph = null
+	clear_stroke_preview()
 
 func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	var candidate := Graph.from_dict(graph.to_dict())
@@ -207,3 +243,8 @@ func _create_materials() -> void:
 	_marking_material = StandardMaterial3D.new()
 	_marking_material.albedo_color = Color("#E6E7DF")
 	_marking_material.roughness = 0.82
+	_preview_material = StandardMaterial3D.new()
+	_preview_material.albedo_color = Color(0.18, 0.88, 0.35, 0.48)
+	_preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_preview_material.cull_mode = BaseMaterial3D.CULL_DISABLED
