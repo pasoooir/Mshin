@@ -77,7 +77,47 @@ func initialize_gateway() -> bool:
 		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
 	):
 		return false
-	return _commit_candidate(candidate)
+	if not _commit_candidate(candidate):
+		return false
+	return _register_builtin_highway_ramps()
+
+func _register_builtin_highway_ramps() -> bool:
+	for ramp_spec in _get_builtin_highway_ramp_specs():
+		var ramp_id := HIGHWAY_RAMP_PREFIX + str(ramp_spec["name"])
+		if not graph.get_path(ramp_id).is_empty():
+			continue
+		if not register_highway_ramp(
+			str(ramp_spec["name"]),
+			ramp_spec["points"],
+			ramp_spec["widths"]
+		):
+			return false
+	return true
+
+func _get_builtin_highway_ramp_specs() -> Array[Dictionary]:
+	var widths := PackedFloat32Array([6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0])
+	var exit_points := PackedVector3Array([
+		Vector3(-43.58, 0.159, -11.5),
+		Vector3(-40.0, 0.162, -10.8),
+		Vector3(-36.0, 0.166, -9.0),
+		Vector3(-31.5, 0.170, -7.0),
+		Vector3(-27.5, 0.174, -5.3),
+		Vector3(-22.0, 0.177, -3.6),
+		Vector3(-16.32, 0.179, -2.0)
+	])
+	var entry_points := PackedVector3Array([
+		Vector3(-43.58, 0.159, 11.5),
+		Vector3(-40.0, 0.162, 10.8),
+		Vector3(-36.0, 0.166, 9.0),
+		Vector3(-31.5, 0.170, 7.0),
+		Vector3(-27.5, 0.174, 5.3),
+		Vector3(-22.0, 0.177, 3.6),
+		Vector3(-16.32, 0.179, 2.0)
+	])
+	return [
+		{"name": "highway_ramp_exit", "points": exit_points, "widths": widths},
+		{"name": "highway_ramp_entry", "points": entry_points, "widths": widths}
+	]
 
 func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	if not candidate.get_path(path_id).is_empty():
