@@ -10,6 +10,10 @@ const RoadGeometryUtilsScript = preload("res://scripts/roads/geometry/RoadGeomet
 const RoadMeshGeneratorScript = preload("res://scripts/roads/geometry/RoadMeshGenerator.gd")
 const RoadPathDataScript = preload("res://scripts/roads/data/RoadPathData.gd")
 const RoadProfileScript = preload("res://scripts/roads/data/RoadProfile.gd")
+const RoadNetworkManagerScript = preload("res://scripts/roads/systems/RoadNetworkManager.gd")
+const RoadNetworkDataScript = preload("res://scripts/roads/data/RoadNetworkData.gd")
+const RoadJunctionDataScript = preload("res://scripts/roads/data/RoadJunctionData.gd")
+const RoadValidationScript = preload("res://scripts/roads/systems/RoadValidation.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -133,6 +137,32 @@ func _test_road_geometry_v2_foundation() -> void:
 	standard_profile.has_median = false
 	standard_profile.median_width = 1.0
 	_check(not standard_profile.is_valid(), "A road profile must reject a nonzero median width when median support is disabled.")
+
+	var graph_path = RoadPathDataScript.new()
+	graph_path.stable_id = "long_diagonal"
+	graph_path.centerline = PackedVector3Array([Vector3.ZERO, Vector3(100.0, 0.0, 100.0)])
+	graph_path.widths = PackedFloat32Array([6.0, 6.0])
+	var network_manager = RoadNetworkManagerScript.new()
+	_check(network_manager.add_path(graph_path), "Road network manager must accept a valid path with a stable ID.")
+	_check(network_manager.get_path_ids() == ["long_diagonal"], "Road network manager must expose deterministic path IDs.")
+	_check(network_manager.get_chunk_count() >= 4, "A long diagonal road must be indexed into every render chunk crossed by its segment bounds.")
+	var dirty_chunks: Array[Vector2i] = network_manager.consume_dirty_chunks()
+	_check(dirty_chunks.size() >= 4 and network_manager.consume_dirty_chunks().is_empty(), "Dirty render chunks must be returned once and cleared after consumption.")
+	_check(network_manager.remove_path("long_diagonal"), "Road network manager must remove an existing path.")
+	_check(not network_manager.remove_path("long_diagonal"), "Road network manager must reject removal of an unknown path.")
+	network_manager.free()
+
+	var invalid_network = RoadNetworkDataScript.new()
+	var network_path = RoadPathDataScript.new()
+	network_path.stable_id = "network_path"
+	network_path.centerline = PackedVector3Array([Vector3.ZERO, Vector3(10.0, 0.0, 0.0)])
+	network_path.widths = PackedFloat32Array([6.0, 6.0])
+	invalid_network.paths.append(network_path)
+	var dangling_junction = RoadJunctionDataScript.new()
+	dangling_junction.stable_id = "dangling_junction"
+	dangling_junction.connected_path_ids = ["network_path", "missing_path"]
+	invalid_network.junctions.append(dangling_junction)
+	_check(not RoadValidationScript.validate_network(invalid_network).is_empty(), "Road network validation must reject junctions that reference missing path IDs.")
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
