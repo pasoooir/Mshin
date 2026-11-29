@@ -144,6 +144,14 @@ func add_path(path_id: String, points: PackedVector3Array, widths: PackedFloat32
 		return false
 	return _commit_candidate(candidate)
 
+func update_path_widths(path_id: String, widths: PackedFloat32Array) -> bool:
+	if _stroke_controller != null:
+		return false
+	var candidate := Graph.from_dict(graph.to_dict())
+	if candidate == null or not candidate.set_path_widths(path_id, widths):
+		return false
+	return _commit_candidate(candidate)
+
 func remove_path(path_id: String) -> bool:
 	if _stroke_controller != null:
 		return false
