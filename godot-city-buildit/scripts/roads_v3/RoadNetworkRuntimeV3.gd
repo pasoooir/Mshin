@@ -313,9 +313,13 @@ func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:
 			push_warning("[RoadNetworkRuntimeV3] Shoulder mesh staging failed for path: " + str(path_id))
 			return null
 		var markings := DetailGenerator.build_edge_markings(points, widths, EDGE_LINE_WIDTH, EDGE_LINE_INSET, _marking_material, get_path_edge_marking_sides(path_id))
-		if markings.size() != 2 or markings[0] == null or markings[1] == null:
+		if markings.is_empty():
 			push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging failed for path: " + str(path_id))
 			return null
+		for marking_mesh in markings:
+			if marking_mesh == null:
+				push_warning("[RoadNetworkRuntimeV3] Edge-marking mesh staging returned a null side for path: " + str(path_id))
+				return null
 		result[path_id] = {
 			"asphalt": asphalt_mesh,
 			"shoulders": shoulders,
