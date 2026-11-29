@@ -55,7 +55,6 @@ class FireHazardTestBuilding extends Node3D:
 var failures: Array[String] = []
 var storage_capacity_signal_count := 0
 var storage_changed_signal_count := 0
-var traffic_test_fleet_signal_count := 0
 
 func _on_test_storage_capacity_changed(_new_capacity: int) -> void:
 	storage_capacity_signal_count += 1
@@ -63,10 +62,8 @@ func _on_test_storage_capacity_changed(_new_capacity: int) -> void:
 func _on_test_storage_changed() -> void:
 	storage_changed_signal_count += 1
 
-func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -> void:
-	traffic_test_fleet_signal_count += 1
-
 func _ready() -> void:
+	_test_vehicle_simulation_removed()
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
 	_test_road_geometry_v2_foundation()
@@ -485,48 +482,12 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		await get_tree().process_frame
 
 
-func _test_highway_gateway_route_topology() -> void:
-	# Use deterministic synthetic highway trips here: the live city save is
-	# restored asynchronously by GameBootstrap and is not guaranteed to exist
-	# when early GameplaySmoke assertions run.
-	var northbound: Array[Vector2i] = []
-	for z in range(TrafficManager.HIGHWAY_MAX_GRID_Z, -2, -1):
-		northbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
-	for x in range(TrafficManager.HIGHWAY_GRID_X + 1, -22):
-		northbound.append(Vector2i(x, -1))
-	for x in range(-24, TrafficManager.HIGHWAY_GRID_X - 1, -1):
-		northbound.append(Vector2i(x, -1))
-	for z in range(0, TrafficManager.HIGHWAY_MAX_GRID_Z + 1):
-		northbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
-
-	var southbound: Array[Vector2i] = []
-	for z in range(TrafficManager.HIGHWAY_MIN_GRID_Z, 0):
-		southbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
-	for x in range(TrafficManager.HIGHWAY_GRID_X + 1, -22):
-		southbound.append(Vector2i(x, -1))
-	for x in range(-24, TrafficManager.HIGHWAY_GRID_X - 1, -1):
-		southbound.append(Vector2i(x, -1))
-	for z in range(-2, TrafficManager.HIGHWAY_MIN_GRID_Z - 1, -1):
-		southbound.append(Vector2i(TrafficManager.HIGHWAY_GRID_X, z))
-
-	var gateway := Vector2i(-23, -1)
-	_check(TrafficManager.is_highway_route_valid(northbound, true), "Northbound highway route must pass the reserved Gateway and return to its external highway source.")
-	_check(TrafficManager.is_highway_route_valid(southbound, false), "Southbound highway route must pass the reserved Gateway and return to its external highway source.")
-	_check(northbound.has(gateway) and southbound.has(gateway), "Both motorway directions must pass through the single protected city Gateway.")
-	for route in [northbound, southbound]:
-		for index in range(route.size() - 1):
-			_check(TrafficManager.is_highway_route_transition_valid(route[index], route[index + 1]), "Motorway route contains an illegal turn or leaves the reserved gateway corridor: %s -> %s." % [str(route[index]), str(route[index + 1])])
-	_check(not TrafficManager.is_highway_route_transition_valid(Vector2i(-28, -2), Vector2i(-27, -2)), "Motorway traffic must not exit the carriageway away from the reserved gateway crossing.")
-	_check(not TrafficManager.is_highway_route_transition_valid(Vector2i(-27, -1), Vector2i(-27, 0)), "Gateway connector traffic must not turn off the reserved access corridor.")
-	var vehicle := TrafficVehicle.new()
-	vehicle.vehicle_kind = "highway"
-	vehicle.lane_index = 1
-	var north_lane := vehicle._lane_position(Vector2i(-28, -2), Vector2i(0, -1))
-	var south_lane := vehicle._lane_position(Vector2i(-28, -2), Vector2i(0, 1))
-	var centre_x := float(TrafficManager.HIGHWAY_GRID_X) * 2.0 + 1.0
-	_check(north_lane.x > centre_x and south_lane.x < centre_x, "Opposing motorway traffic must occupy physically separated carriageways.")
-	vehicle.free()
-
+func _test_vehicle_simulation_removed() -> void:
+	_check(not ProjectSettings.has_setting("autoload/TrafficManager"), "Traffic simulation must not be registered as an autoload.")
+	_check(not FileAccess.file_exists("res://scripts/autoload/TrafficManager.gd"), "The vehicle and traffic simulation script must be absent from the game.")
+	_check(not FileAccess.file_exists("res://scripts/systems/TrafficVehicle.gd"), "The moving vehicle class must be absent from the game.")
+	_check(get_tree().root.find_children("TrafficManager", "", true, false).is_empty(), "No live traffic manager node may exist.")
+	_check(get_tree().root.find_children("*", "TrafficVehicle", true, false).is_empty(), "No moving vehicle nodes may exist.")
 
 func _test_shared_asphalt_material_contract() -> void:
 	# Highway and city surfaces need the same aggregate maps, but independent
@@ -2046,23 +2007,6 @@ func _test_immigration_coefficients() -> void:
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, false), 1.0), "Dual-utility immigration factor must be 1.0.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, true), 1.15), "Full-service immigration factor must be 1.15.")
 
-func _test_traffic_manager_frame_budget() -> void:
-	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
-	_check(is_equal_approx(TrafficManager.VEHICLE_PRUNE_INTERVAL, 0.5), "Vehicle-list and reservation pruning must be throttled to twice per second.")
-	_check(is_equal_approx(TrafficManager.EMERGENCY_DISPATCH_SCAN_INTERVAL, 0.5), "Emergency-station scans must not traverse every building on every render frame.")
-	_check(is_equal_approx(TrafficManager.FLEET_SIGNAL_INTERVAL, 0.25), "Fleet UI notifications must be checked at a bounded four Hz cadence.")
-	var previous_public := TrafficManager._last_emitted_public_count
-	var previous_emergency := TrafficManager._last_emitted_emergency_count
-	var previous_count := traffic_test_fleet_signal_count
-	TrafficManager.fleet_changed.connect(_on_test_traffic_fleet_changed)
-	TrafficManager._last_emitted_public_count = -1
-	TrafficManager._last_emitted_emergency_count = -1
-	TrafficManager._emit_fleet_changed_if_needed()
-	TrafficManager._emit_fleet_changed_if_needed()
-	_check(traffic_test_fleet_signal_count == previous_count + 1, "Unchanged fleet counts must not emit duplicate UI signals.")
-	TrafficManager.fleet_changed.disconnect(_on_test_traffic_fleet_changed)
-	TrafficManager._last_emitted_public_count = previous_public
-	TrafficManager._last_emitted_emergency_count = previous_emergency
 
 func _test_camera_focus_math() -> void:
 	var current := Vector3(-9.0, 0.0, 2.5)
@@ -2673,461 +2617,6 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	disconnected_building.queue_free()
 	EconomyManager.simoleons = saved_simoleons
 
-func _test_road_traffic_capacity(road_system) -> void:
-	var saved_level := GameManager.level
-	var saved_population := GameManager.population
-	var saved_money := EconomyManager.simoleons
-	road_system.clear_roads()
-	road_system.seed_starter_access()
-	GameManager.level = 20
-	EconomyManager.simoleons = 50000
-	GameManager.set_population(5000)
-	TrafficManager.recalculate_from_roads()
-	_check(road_system.get_road_count() == 50, "Traffic capacity test must start with the 50-tile Gateway connector.")
-	_check(TrafficManager.traffic_demand == 100, "Traffic demand must convert 5,000 residents into 100 Mshin traffic units.")
-	_check(TrafficManager.road_capacity == 100, "Fifty connected two-lane road tiles must provide 100 traffic units of capacity.")
-	_check(is_equal_approx(TrafficManager.congestion_ratio, 1.0), "Traffic congestion ratio must reflect demand divided by road capacity.")
-	_check(is_equal_approx(TrafficManager.get_happiness_penalty(), -8.0), "At-capacity traffic must apply the documented Mshin -8 happiness penalty.")
-
-	var upgrade_cells: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 0), Vector2i(-1, 0), Vector2i(-2, 0), Vector2i(-3, 0)]
-	for cell in upgrade_cells:
-		for tier_step in range(3):
-			_check(road_system.upgrade_road(cell), "Connected road tile must upgrade through all three tiers for traffic-capacity validation.")
-	TrafficManager.recalculate_from_roads()
-	_check(TrafficManager.road_capacity == 130, "Five Avenue tiles must add 30 traffic-capacity units to the Gateway network.")
-	_check(TrafficManager.congestion_ratio < 0.8, "Upgrading roads must reduce congestion below the service-penalty threshold.")
-	_check(is_equal_approx(TrafficManager.get_happiness_penalty(), 0.0), "Road capacity upgrades must remove the traffic happiness penalty when capacity is sufficient.")
-
-	for cell in upgrade_cells:
-		road_system.restore_road_level(cell, 1)
-	GameManager.level = saved_level
-	GameManager.set_population(saved_population)
-	EconomyManager.simoleons = saved_money
-	TrafficManager.recalculate_from_roads()
-
-func _test_gateway_vehicle_route(road_system) -> void:
-	var previous_enabled: bool = TrafficManager.vehicle_simulation_enabled
-	TrafficManager.vehicle_simulation_enabled = false
-	TrafficManager.clear_active_vehicle()
-	await get_tree().process_frame
-	road_system.clear_roads()
-	road_system.seed_starter_access()
-	var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
-	var route: Array[Vector2i] = TrafficManager.build_gateway_round_trip_route()
-	_check(route.size() >= 3, "A connected Gateway road network must produce an outbound-and-return vehicle route.")
-	_check(route.front() == road_system.GATEWAY_ROAD_CELL and route.back() == road_system.GATEWAY_ROAD_CELL, "The simulated vehicle route must start and finish at the permanent Gateway.")
-	for cell in route:
-		_check(connected_roads.has(cell), "Every vehicle route cell must belong to the Gateway-connected road graph.")
-	var adaptive_route: Array[Vector2i] = TrafficManager.build_route_between(road_system.GATEWAY_ROAD_CELL, Vector2i(1, -1))
-	_check(adaptive_route.size() >= 2 and adaptive_route.front() == road_system.GATEWAY_ROAD_CELL and adaptive_route.back() == Vector2i(1, -1), "The city route planner must find a valid path between connected road destinations.")
-	for cell in adaptive_route:
-		_check(connected_roads.has(cell), "Adaptive route planning must never leave the Gateway-connected road graph.")
-	var vehicle: TrafficVehicle = TrafficManager.spawn_vehicle_now()
-	_check(is_instance_valid(vehicle), "TrafficManager must spawn a vehicle on the Gateway route.")
-	if is_instance_valid(vehicle):
-		_check(vehicle.get_node_or_null("Body") != null and vehicle.get_node_or_null("Cabin") != null, "The simulated vehicle must have visible original 3D body and cabin geometry.")
-		var start_position: Vector3 = vehicle.global_position
-		vehicle._process(0.25)
-		_check(vehicle.global_position.distance_to(start_position) > 0.1, "The simulated vehicle must advance along its road route.")
-	TrafficManager.clear_active_vehicle()
-	await get_tree().process_frame
-	TrafficManager.vehicle_simulation_enabled = previous_enabled
-	TrafficManager.recalculate_from_roads()
-
-func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
-	var previous_simulation_enabled: bool = TrafficManager.vehicle_simulation_enabled
-	TrafficManager.vehicle_simulation_enabled = false
-	var traffic_test_world := get_node("World") as Node3D
-	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(0, 0), Vector2i(1, 0)), TrafficManager.VEHICLE_BASE_SPEED * 4.0), "City vehicles must use the required 4x speed multiplier.")
-	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(0, 0), Vector2i(1, 0)) * 3.6, TrafficManager.CITY_SPEED_LIMIT_KMH), "City traffic must stay within the calibrated 30 km/h urban speed ceiling.")
-	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(-1, 0), Vector2i(0, 0)), TrafficManager.VEHICLE_BASE_SPEED * 4.0), "Negative city grid coordinates must not be misclassified as motorway lanes.")
-	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(TrafficManager.HIGHWAY_GRID_X, -1), "highway"), TrafficManager.VEHICLE_BASE_SPEED * 16.0), "External highway vehicles must use the required 16x speed multiplier.")
-	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(TrafficManager.HIGHWAY_GRID_X, -1), "highway") * 3.6, TrafficManager.HIGHWAY_SPEED_LIMIT_KMH), "Motorway traffic must stay within the calibrated 120 km/h speed ceiling.")
-	var northbound_route: Array[Vector2i] = TrafficManager.build_highway_route(true)
-	var southbound_route: Array[Vector2i] = TrafficManager.build_highway_route(false)
-	_check(northbound_route.front().y == TrafficManager.HIGHWAY_MAX_GRID_Z and northbound_route.back().y == TrafficManager.HIGHWAY_MIN_GRID_Z, "Northbound motorway traffic must run only toward the north exit.")
-	_check(southbound_route.front().y == TrafficManager.HIGHWAY_MIN_GRID_Z and southbound_route.back().y == TrafficManager.HIGHWAY_MAX_GRID_Z, "Southbound motorway traffic must run only toward the south exit.")
-	var city_bound_highway_route: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(true)
-	_check(city_bound_highway_route.size() > northbound_route.size(), "A motorway vehicle must continue from the external highway into the city instead of leaving on an isolated highway-only loop.")
-	_check(city_bound_highway_route.has(road_system.GATEWAY_ROAD_CELL), "The motorway-to-city route must include the permanent road Gateway.")
-	_check(city_bound_highway_route.front() == city_bound_highway_route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
-	if city_bound_highway_route.size() >= 2:
-		var inbound_direction: Vector2i = city_bound_highway_route[1] - city_bound_highway_route[0]
-		var outbound_direction: Vector2i = city_bound_highway_route[city_bound_highway_route.size() - 1] - city_bound_highway_route[city_bound_highway_route.size() - 2]
-		_check(inbound_direction == -outbound_direction, "Highway entry and city exit must use opposite directions on adjacent carriageways.")
-		var highway_lane_probe := TrafficVehicle.new()
-		highway_lane_probe.vehicle_kind = "highway"
-		highway_lane_probe.lane_index = 0
-		var inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
-		var outbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.back(), outbound_direction)
-		_check(absf(inbound_lane_position.x - outbound_lane_position.x) > 1.0, "Highway entry and exit must occupy physically separate adjacent carriageways.")
-		highway_lane_probe.lane_index = 1
-		var second_inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
-		_check(inbound_lane_position.distance_to(second_inbound_lane_position) > 1.0, "Each motorway lane index must map to its own physical lane position.")
-		highway_lane_probe.lane_index = 2
-		var third_inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
-		_check(second_inbound_lane_position.distance_to(third_inbound_lane_position) > 1.0, "All three motorway lanes per carriageway must remain physically separated.")
-		highway_lane_probe.free()
-
-	for service_id in ["fire_station_small", "fire_station", "fire_station_deluxe"]:
-		_check(str(BuildManager.building_types[service_id].get("service_group", "")) == "fire", "Every fire station tier must be included in emergency fleet dispatch: " + service_id)
-	for service_id in ["police_station", "police_small", "police_basic", "police_precinct"]:
-		_check(str(BuildManager.building_types[service_id].get("service_group", "")) == "police", "Every police station tier must be included in emergency fleet dispatch: " + service_id)
-
-	var lane_probe := TrafficVehicle.new()
-	var east_center := lane_probe._cell_center(Vector2i.ZERO)
-	var east_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
-	var west_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(-1, 0))
-	_check(east_lane.z > east_center.z and west_lane.z < east_center.z, "Opposing traffic must occupy opposite right-hand lanes, never drive head-on in one lane.")
-	lane_probe.free()
-
-	var follower := TrafficVehicle.new()
-	var leader := TrafficVehicle.new()
-	traffic_test_world.add_child(follower)
-	traffic_test_world.add_child(leader)
-	follower.route_key = "traffic-following-test"
-	leader.route_key = "traffic-following-test"
-	follower.lane_direction = Vector2i(1, 0)
-	leader.lane_direction = Vector2i(1, 0)
-	follower.route_distance = 8.0
-	leader.route_distance = 9.5
-	var previous_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
-	TrafficManager._active_vehicles.clear()
-	TrafficManager._active_vehicles.append(follower)
-	TrafficManager._active_vehicles.append(leader)
-	var load_probe_a := TrafficVehicle.new()
-	var load_probe_b := TrafficVehicle.new()
-	var highway_load_probe := TrafficVehicle.new()
-	load_probe_a.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
-	load_probe_b.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
-	highway_load_probe.vehicle_kind = "highway"
-	highway_load_probe.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
-	TrafficManager._active_vehicles.append(load_probe_a)
-	TrafficManager._active_vehicles.append(load_probe_b)
-	TrafficManager._active_vehicles.append(highway_load_probe)
-	_check(TrafficManager.get_road_cell_vehicle_load(Vector2i(-22, -1)) == 3, "The city traffic network must count vehicles currently occupying a road segment.")
-	_check(TrafficManager.get_road_cell_vehicle_load(Vector2i(-22, -1)) == 3, "Motorway vehicles must contribute to city road occupancy after entering the city.")
-	var congestion_aware_route: Array[Vector2i] = TrafficManager.build_route_between(road_system.GATEWAY_ROAD_CELL, Vector2i(1, -1))
-	_check(not congestion_aware_route.has(Vector2i(-22, -1)), "Route planning must divert around a heavily occupied road when a connected alternative has lower travel cost.")
-	TrafficManager._active_vehicles.erase(load_probe_a)
-	TrafficManager._active_vehicles.erase(load_probe_b)
-	TrafficManager._active_vehicles.erase(highway_load_probe)
-	load_probe_a.free()
-	load_probe_b.free()
-	highway_load_probe.free()
-	_check(not TrafficManager.is_frontmost_vehicle_in_lane(follower), "A vehicle with another vehicle ahead in its lane must not be treated as the frontmost stopped vehicle.")
-	_check(TrafficManager.is_frontmost_vehicle_in_lane(leader), "The leading vehicle with no vehicle ahead in its lane must be eligible for the four-second release.")
-	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
-	follower.congestion_release_active = true
-	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must never bypass its stopped leader, even if its release flag is set.")
-	leader.congestion_release_active = true
-	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(leader, 40.0), TrafficManager.CONGESTION_CRAWL_SPEED), "Only the frontmost stopped vehicle may resume controlled crawl after four seconds.")
-	var highway_city_follower := TrafficVehicle.new()
-	var highway_city_leader := TrafficVehicle.new()
-	traffic_test_world.add_child(highway_city_follower)
-	traffic_test_world.add_child(highway_city_leader)
-	highway_city_follower.vehicle_kind = "highway"
-	highway_city_follower.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
-	highway_city_follower.route_key = "highway-city-shared-lane-test"
-	highway_city_follower.lane_direction = Vector2i(1, 0)
-	highway_city_leader.vehicle_kind = "highway"
-	highway_city_leader.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
-	highway_city_leader.route_key = "highway-city-shared-lane-test"
-	highway_city_leader.lane_direction = Vector2i(1, 0)
-	highway_city_follower.lane_index = 0
-	highway_city_leader.lane_index = 2
-	highway_city_follower.route_distance = 8.0
-	highway_city_leader.route_distance = 9.5
-	TrafficManager._active_vehicles.append(highway_city_follower)
-	TrafficManager._active_vehicles.append(highway_city_leader)
-	_check(not TrafficManager.is_frontmost_vehicle_in_lane(highway_city_follower), "Highway vehicles with different motorway lane indices must still follow the same city lane safely.")
-	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(highway_city_follower, 40.0), 0.0), "Merged highway traffic must obey the city-road minimum following gap.")
-	TrafficManager._active_vehicles.erase(highway_city_follower)
-	TrafficManager._active_vehicles.erase(highway_city_leader)
-	highway_city_follower.queue_free()
-	highway_city_leader.queue_free()
-	await get_tree().process_frame
-	_check(is_equal_approx(TrafficManager.MAX_TRAFFIC_STOP_SECONDS, 4.0), "The maximum frontmost stopped-vehicle wait must be exactly four seconds.")
-
-	# Every T/cross junction is an exclusive conflict zone: only one vehicle may enter.
-	var junction_a := TrafficVehicle.new()
-	var junction_b := TrafficVehicle.new()
-	var junction_cell := Vector2i(0, 0)
-	junction_a.route = [Vector2i(-1, 0), junction_cell, Vector2i(1, 0)]
-	junction_b.route = [Vector2i(-1, 0), junction_cell, Vector2i(1, 0)]
-	_check(TrafficManager.is_junction_cell(junction_cell), "The starter road T-junction must be recognized as a controlled junction.")
-	TrafficManager._junction_signal_states.erase(junction_cell)
-	_check(not TrafficManager.request_junction_entry(junction_a, junction_cell, Vector2i(-1, 0)), "A missing junction controller phase must never be treated as implicit green permission.")
-	TrafficManager._junction_signal_states[junction_cell] = {"approach": Vector2i(1, 0), "stage": "green", "elapsed": 0.0, "green_duration": TrafficManager.JUNCTION_MIN_GREEN_SECONDS, "waiting": {}}
-	_check(TrafficManager.request_junction_entry(junction_a, junction_cell, Vector2i(-1, 0)), "The first vehicle must acquire an unoccupied junction.")
-	TrafficManager._junction_signal_states[junction_cell]["stage"] = "yellow"
-	_check(TrafficManager.request_junction_entry(junction_a, junction_cell, Vector2i(-1, 0)), "A vehicle already admitted to a junction must retain permission to clear after yellow begins.")
-	TrafficManager._junction_signal_states[junction_cell]["stage"] = "green"
-	_check(not TrafficManager.request_junction_entry(junction_b, junction_cell, Vector2i(-1, 0)), "A second vehicle must wait while the same movement occupies the junction conflict zone.")
-	TrafficManager.release_junction_entry(junction_a, junction_cell)
-	_check(TrafficManager.request_junction_entry(junction_b, junction_cell, Vector2i(-1, 0)), "The waiting vehicle must acquire the junction after the first vehicle clears it.")
-	TrafficManager.release_all_junction_entries(junction_b)
-	TrafficManager._junction_signal_states.erase(junction_cell)
-	var west_to_east_from := Vector2i(-1, 0)
-	var west_to_east_to := Vector2i(1, 0)
-	var east_to_west_from := Vector2i(1, 0)
-	var east_to_west_to := Vector2i(-1, 0)
-	_check(not TrafficManager._junction_movements_conflict(west_to_east_from, west_to_east_to, east_to_west_from, east_to_west_to, junction_cell), "Opposing straight-through movements on separated right-hand lanes must be compatible.")
-	_check(TrafficManager._junction_movements_conflict(west_to_east_from, west_to_east_to, Vector2i(0, -1), Vector2i(0, 1), junction_cell), "Crossing straight-through movements must be classified as conflicting.")
-	_check(TrafficManager._junction_movements_conflict(Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), junction_cell), "A left turn must conflict with an opposing straight-through movement.")
-	_check(TrafficManager._movement_segment(Vector2i(-1, 0), junction_cell, Vector2i(0, -1)).size() == TrafficManager.JUNCTION_MOVEMENT_CURVE_SAMPLES + 1, "Turning paths must be sampled as curved swept centre-lines rather than a single straight chord.")
-	_check(TrafficManager._approach_has_right_of_way(Vector2i(1, 0), {Vector2i(0, -1): 1}), "A vehicle must yield to queued traffic approaching from its right.")
-	_check(TrafficManager._select_junction_approach({Vector2i(1, 0): 1, Vector2i(0, -1): 1}, {Vector2i(1, 0): 0.0, Vector2i(0, -1): 0.0}) == Vector2i(0, -1), "Right-hand priority must select the approach that has right of way.")
-	_check(is_equal_approx(TrafficManager._select_junction_approach({Vector2i(1, 0): 1, Vector2i(0, -1): 1}, {Vector2i(1, 0): 9.0, Vector2i(0, -1): 0.0}).x, 1.0), "The eight-second fairness override must prevent permanent starvation under right-hand yielding.")
-	var four_way_queue := {Vector2i(1, 0): 1, Vector2i(0, -1): 1, Vector2i(-1, 0): 1, Vector2i(0, 1): 1}
-	_check(TrafficManager._select_junction_approach(four_way_queue, {}) == Vector2i.ZERO, "A fully yielding four-way queue must remain all-red until the eight-second fairness override.")
-	_check(TrafficManager._select_junction_approach(four_way_queue, {Vector2i(1, 0): 8.1, Vector2i(0, -1): 0.0, Vector2i(-1, 0): 0.0, Vector2i(0, 1): 0.0}) == Vector2i(1, 0), "A fully yielding four-way queue must resume after one approach reaches the eight-second fairness override.")
-	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(99, 99)), "An exit without Gateway-connected road space must be rejected.")
-	var exit_blocker := TrafficVehicle.new()
-	exit_blocker.route = [Vector2i(0, 0), Vector2i(1, 0)]
-	exit_blocker._segment_progress = 0.75
-	TrafficManager._active_vehicles.append(exit_blocker)
-	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(1, 0)), "A downstream exit cell already being occupied by another vehicle must be rejected.")
-	TrafficManager._active_vehicles.erase(exit_blocker)
-	exit_blocker.free()
-	junction_a.route.append(Vector2i(1, -1))
-	var second_exit_blocker := TrafficVehicle.new()
-	second_exit_blocker.route = [Vector2i(1, -1), Vector2i(0, -1)]
-	TrafficManager._active_vehicles.append(second_exit_blocker)
-	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(1, 0)), "A junction entry must be denied when the second downstream storage cell is occupied.")
-	TrafficManager._active_vehicles.erase(second_exit_blocker)
-	second_exit_blocker.free()
-	var dynamic_block_cell := Vector2i(-22, -1)
-	var block_test_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
-	TrafficManager._active_vehicles.clear()
-	var block_test_vehicle := TrafficVehicle.new()
-	block_test_vehicle.route = [road_system.GATEWAY_ROAD_CELL, dynamic_block_cell, Vector2i(-21, -1), Vector2i(-20, -1)]
-	TrafficManager._active_vehicles.append(block_test_vehicle)
-	_check(not TrafficManager.set_road_cell_blocked(road_system.GATEWAY_ROAD_CELL, true), "The permanent highway Gateway must never be marked as blocked.")
-	var capacity_before_block: int = TrafficManager.road_capacity
-	_check(TrafficManager.set_road_cell_blocked(dynamic_block_cell, true), "A connected road cell must accept a temporary traffic blockage.")
-	_check(TrafficManager.road_capacity == capacity_before_block - 2, "A blocked two-lane road tile must be removed from effective traffic capacity.")
-	var new_trip_while_blocked := TrafficManager.build_gateway_round_trip_route()
-	_check(new_trip_while_blocked.size() >= 2 and not new_trip_while_blocked.has(dynamic_block_cell), "New city trips must remain buildable while avoiding a temporarily blocked road cell.")
-	_check(not block_test_vehicle.route.has(dynamic_block_cell) and block_test_vehicle.route.has(Vector2i(-22, 0)), "Vehicles must recalculate their route when an incident marks a road cell blocked.")
-	_check(TrafficManager.set_road_cell_blocked(dynamic_block_cell, false), "A road cell must become routable again after its blockage clears.")
-	_check(TrafficManager.road_capacity == capacity_before_block, "Clearing a temporary blockage must restore the road tile's traffic capacity.")
-	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "collision:vehicle-1", true), "A collision incident must be able to register its own road-closure source.")
-	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "roadwork:site-2", true), "A second independent incident must be able to share the same road closure.")
-	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "collision:vehicle-1", false) and TrafficManager._blocked_road_cells.has(dynamic_block_cell), "Clearing one incident must not reopen a road that remains blocked by another incident.")
-	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "roadwork:site-2", false) and not TrafficManager._blocked_road_cells.has(dynamic_block_cell), "The road must reopen only after every incident source clears its closure.")
-	TrafficManager._active_vehicles.clear()
-	for block_previous_vehicle in block_test_fleet:
-		TrafficManager._active_vehicles.append(block_previous_vehicle)
-	block_test_vehicle.free()
-	var closure_cell := Vector2i(-22, -1)
-	var saved_closure_road = road_system.roads[closure_cell]
-	var reroute_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
-	TrafficManager._active_vehicles.clear()
-	var reroute_vehicle := TrafficVehicle.new()
-	reroute_vehicle.route = [road_system.GATEWAY_ROAD_CELL, closure_cell, Vector2i(-21, -1), Vector2i(-20, -1)]
-	TrafficManager._active_vehicles.append(reroute_vehicle)
-	road_system.roads.erase(closure_cell)
-	road_system.invalidate_road_connectivity_cache()
-	TrafficManager._validate_active_vehicle_routes(road_system.get_gateway_connected_roads())
-	_check(is_instance_valid(reroute_vehicle) and not reroute_vehicle.route.has(closure_cell) and reroute_vehicle.route.has(Vector2i(-22, 0)), "An active vehicle must reroute through the surviving parallel road after its planned road cell is closed.")
-	road_system.roads[closure_cell] = saved_closure_road
-	road_system.invalidate_road_connectivity_cache()
-	TrafficManager._active_vehicles.clear()
-	for reroute_previous_vehicle in reroute_fleet:
-		TrafficManager._active_vehicles.append(reroute_previous_vehicle)
-	reroute_vehicle.free()
-	_check(TrafficManager.request_junction_entry(junction_a, Vector2i(99, 99)), "A non-junction cell must not require an intersection reservation.")
-	TrafficManager.release_all_junction_entries(junction_a)
-	junction_a.free()
-	junction_b.free()
-
-	# Adaptive signal phases admit only the selected approach, then clear the
-	# junction through yellow/all-red before serving a waiting competing queue.
-	var signal_a := TrafficVehicle.new()
-	var signal_b := TrafficVehicle.new()
-	signal_a.route = [Vector2i(-1, 0), junction_cell, Vector2i(0, -1)]
-	signal_b.route = [Vector2i(0, 1), junction_cell, Vector2i(1, 0)]
-	var signal_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
-	TrafficManager._active_vehicles.clear()
-	TrafficManager._active_vehicles.append(signal_a)
-	TrafficManager._active_vehicles.append(signal_b)
-	TrafficManager._junction_signal_states.clear()
-	TrafficManager._junction_reservations.clear()
-	TrafficManager._update_junction_controllers(0.1)
-	var initial_signal_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
-	_check(initial_signal_state.get("stage", "") == "green", "A queued junction approach must receive an initial green phase.")
-	# Seed a deterministic older wait on the north approach so the test proves
-	# the scheduler changes phases rather than relying on dictionary order.
-	initial_signal_state["approach"] = Vector2i(1, 0)
-	initial_signal_state["waiting"] = {Vector2i(1, 0): 0.0, Vector2i(0, -1): 5.0}
-	TrafficManager._junction_signal_states[junction_cell] = initial_signal_state
-	_check(TrafficManager.request_junction_entry(signal_a, junction_cell, Vector2i(-1, 0)), "The selected green approach must be admitted.")
-	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "A conflicting approach must not enter during another approach's green phase.")
-	TrafficManager._update_junction_controllers(10.0)
-	var yellow_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
-	_check(yellow_state.get("stage", "") == "yellow", "Demand-responsive green must transition to yellow when its maximum phase expires.")
-	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "No new vehicle may enter during yellow clearance.")
-	TrafficManager._update_junction_controllers(TrafficManager.JUNCTION_YELLOW_SECONDS + 0.1)
-	var all_red_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
-	_check(all_red_state.get("stage", "") == "all_red", "Yellow must be followed by an all-red clearance interval.")
-	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "No approach may enter during all-red clearance.")
-	TrafficManager.release_all_junction_entries(signal_a)
-	TrafficManager._update_junction_controllers(TrafficManager.JUNCTION_ALL_RED_SECONDS + 0.1)
-	var next_signal_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
-	_check(next_signal_state.get("stage", "") == "green" and next_signal_state.get("approach", Vector2i.ZERO) == Vector2i(0, -1), "The longest-waiting competing approach must receive the next green phase to prevent starvation.")
-	_check(TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "The newly selected green approach must be admitted after clearance.")
-	TrafficManager.release_all_junction_entries(signal_a)
-	TrafficManager.release_all_junction_entries(signal_b)
-	TrafficManager._junction_signal_states.clear()
-	TrafficManager._active_vehicles.clear()
-	for signal_previous_vehicle in signal_fleet:
-		TrafficManager._active_vehicles.append(signal_previous_vehicle)
-	signal_a.free()
-	signal_b.free()
-	TrafficManager._active_vehicles.clear()
-	for previous_vehicle in previous_fleet:
-		TrafficManager._active_vehicles.append(previous_vehicle)
-	follower.queue_free()
-	leader.queue_free()
-	await get_tree().process_frame
-
-	TrafficManager.clear_active_vehicle()
-	await get_tree().process_frame
-	var highway_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
-	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external six-lane motorway must spawn its own traffic fleet.")
-	if is_instance_valid(highway_vehicle):
-		_check(highway_vehicle.route_key.begins_with("coastal-highway-"), "Motorway vehicles must start on the external motorway and follow a connected route through the city Gateway.")
-		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must transition onto the city's legal right-hand lane geometry at the Gateway.")
-		_check(highway_vehicle.route.has(road_system.GATEWAY_ROAD_CELL), "Motorway vehicle routes must enter the city through the permanent Gateway.")
-		_check(highway_vehicle.route.any(func(cell): return cell.x > TrafficManager.HIGHWAY_GRID_X), "Motorway vehicle routes must continue beyond the highway boundary into the city road network.")
-		var expected_highway_start := highway_vehicle._lane_position(highway_vehicle.route[0], highway_vehicle.route[1] - highway_vehicle.route[0])
-		_check(highway_vehicle.global_position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
-		_check(highway_vehicle.route.front() == highway_vehicle.route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
-		highway_vehicle._segment_index = highway_vehicle.route.size() - 1
-		highway_vehicle._process(0.0)
-		_check(highway_vehicle.is_queued_for_deletion(), "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city.")
-		await get_tree().process_frame
-		TrafficManager._prune_vehicle_list()
-	_check(TrafficManager._active_public_vehicle_count() == 0, "Completed highway trips must be removed from the active traffic fleet.")
-
-	var saved_traffic_population := GameManager.population
-	GameManager.population = 0
-	_check(TrafficManager._get_public_vehicle_limit() == 4, "An empty city must cap the complete public traffic loop at four vehicles.")
-	GameManager.population = TrafficManager.RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE
-	_check(TrafficManager._get_public_vehicle_limit() == 5, "Public traffic capacity must grow gradually with real city population.")
-	GameManager.population = 0
-	var capped_highway_fleet: Array[TrafficVehicle] = []
-	for _vehicle_index in range(4):
-		var capped_vehicle: TrafficVehicle = TrafficVehicle.new()
-		capped_vehicle.vehicle_kind = "highway"
-		capped_highway_fleet.append(capped_vehicle)
-		TrafficManager._active_vehicles.append(capped_vehicle)
-	_check(capped_highway_fleet.size() == 4, "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles.")
-	_check(TrafficManager._active_public_vehicle_count() == 4, "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
-	_check(TrafficManager.spawn_highway_vehicle_now() == null, "A fifth highway vehicle must be rejected while the empty-city traffic loop is full.")
-	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
-	for capped_vehicle in capped_highway_fleet:
-		TrafficManager._active_vehicles.erase(capped_vehicle)
-		capped_vehicle.free()
-	GameManager.population = saved_traffic_population
-	var world := traffic_test_world
-	# Emergency response now depends on a staffed, powered station. Give this
-	# isolated traffic test a real occupied household and connected utilities.
-	var emergency_home := FireHazardTestBuilding.new()
-	emergency_home.building_id = "traffic-smoke-emergency-home"
-	emergency_home.definition = {"category": "residential", "size": Vector2i(2, 2), "service_demand": 1}
-	emergency_home.status = "completed"
-	emergency_home.grid_pos = Vector2i(1, 1)
-	emergency_home.global_position = Vector3.ZERO
-	emergency_home.current_population = 100
-	emergency_home.set_meta("immigration_population_initialized", true)
-	world.add_child(emergency_home)
-	BuildManager.buildings[emergency_home.building_id] = emergency_home
-	var emergency_power := FireHazardTestBuilding.new()
-	emergency_power.building_id = "traffic-smoke-emergency-power"
-	emergency_power.definition = BuildManager.building_types["power_wind"]
-	emergency_power.status = "completed"
-	emergency_power.grid_pos = Vector2i(0, 1)
-	emergency_power.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
-	world.add_child(emergency_power)
-	BuildManager.buildings[emergency_power.building_id] = emergency_power
-	var emergency_water := FireHazardTestBuilding.new()
-	emergency_water.building_id = "traffic-smoke-emergency-water"
-	emergency_water.definition = BuildManager.building_types["water_tower"]
-	emergency_water.status = "completed"
-	emergency_water.grid_pos = Vector2i(0, 1)
-	emergency_water.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
-	world.add_child(emergency_water)
-	BuildManager.buildings[emergency_water.building_id] = emergency_water
-	var police_station := FireHazardTestBuilding.new()
-	police_station.building_id = "traffic-smoke-police"
-	police_station.building_type = "police_station"
-	police_station.grid_pos = Vector2i(0, 1)
-	police_station.definition = {"service_group": "police", "size": Vector2i(2, 2)}
-	police_station.status = "completed"
-	police_station.global_position = BuildManager.grid_to_world(police_station.grid_pos) + Vector3(1.0, 0.0, 1.0)
-	world.add_child(police_station)
-	BuildManager.buildings[police_station.building_id] = police_station
-	ServiceManager.recalculate_from_buildings()
-	_check(BuildManager.is_building_operational(police_station), "A completed, powered and staffed police station with Gateway-connected road access must be operational.")
-	var police_route: Array[Vector2i] = TrafficManager.build_station_patrol_route(police_station)
-	_check(police_route.size() >= 3 and road_system.get_gateway_connected_roads().has(police_route.front()), "Police patrol route must start from the station's connected road exit.")
-	TrafficManager._update_emergency_dispatch(TrafficManager.EMERGENCY_SPAWN_INTERVAL)
-	var police_vehicle: TrafficVehicle
-	for active_vehicle in TrafficManager._active_vehicles:
-		if active_vehicle.station_building_id == police_station.building_id:
-			police_vehicle = active_vehicle
-	_check(is_instance_valid(police_vehicle) and police_vehicle.vehicle_kind == "police", "An operational police station must automatically dispatch a police vehicle.")
-	if is_instance_valid(police_vehicle):
-		_check(police_vehicle.station_building_id == police_station.building_id, "Police patrol vehicle must retain its originating station identity.")
-		_check(police_vehicle.global_position.distance_to(police_station.global_position) > 2.0 and police_vehicle.global_position.distance_to(police_station.global_position) < 3.0, "Police vehicle must spawn at the station exit before entering its patrol route.")
-		_check(police_vehicle.get_node_or_null("EmergencyLightbar") != null, "Police vehicle must visibly carry an emergency lightbar.")
-		var police_exit_position := police_vehicle.global_position
-		TrafficManager._update_junction_controllers(0.1)
-		police_vehicle._process(0.2)
-		_check(police_vehicle.global_position.distance_to(police_exit_position) > 0.1, "Police vehicle must leave its station exit and advance onto the patrol route.")
-
-	var fire_station := FireHazardTestBuilding.new()
-	fire_station.building_id = "traffic-smoke-fire"
-	fire_station.building_type = "fire_station_small"
-	fire_station.grid_pos = Vector2i(1, 1)
-	fire_station.definition = {"service_group": "fire", "size": Vector2i.ONE}
-	fire_station.status = "completed"
-	fire_station.global_position = BuildManager.grid_to_world(fire_station.grid_pos)
-	world.add_child(fire_station)
-	BuildManager.buildings[fire_station.building_id] = fire_station
-	ServiceManager.recalculate_from_buildings()
-	TrafficManager._update_emergency_dispatch(TrafficManager.EMERGENCY_SPAWN_INTERVAL)
-	var fire_vehicle: TrafficVehicle
-	for active_vehicle in TrafficManager._active_vehicles:
-		if active_vehicle.station_building_id == fire_station.building_id:
-			fire_vehicle = active_vehicle
-	_check(is_instance_valid(fire_vehicle) and fire_vehicle.vehicle_kind == "fire", "An operational fire station must automatically dispatch a fire engine.")
-	if is_instance_valid(fire_vehicle):
-		_check(fire_vehicle.get_node_or_null("EmergencyLightbar") != null and fire_vehicle.get_node_or_null("FireEquipment") != null, "Fire engine must show its emergency lights and fire-service equipment.")
-		_check(fire_vehicle.global_position.distance_to(fire_station.global_position) > 1.0 and fire_vehicle.global_position.distance_to(fire_station.global_position) < 2.0, "Fire engine must spawn at the fire station exit before entering its route.")
-		var fire_exit_position := fire_vehicle.global_position
-		TrafficManager._update_junction_controllers(0.1)
-		fire_vehicle._process(0.2)
-		_check(fire_vehicle.global_position.distance_to(fire_exit_position) > 0.1, "Fire engine must leave its station exit and advance onto the response route.")
-
-	TrafficManager.clear_active_vehicle()
-	await get_tree().process_frame
-	BuildManager.buildings.erase(police_station.building_id)
-	BuildManager.buildings.erase(fire_station.building_id)
-	BuildManager.buildings.erase(emergency_home.building_id)
-	BuildManager.buildings.erase(emergency_power.building_id)
-	BuildManager.buildings.erase(emergency_water.building_id)
-	police_station.queue_free()
-	fire_station.queue_free()
-	emergency_home.queue_free()
-	emergency_power.queue_free()
-	emergency_water.queue_free()
-	await get_tree().process_frame
-	ServiceManager.recalculate_from_buildings()
-	TrafficManager.recalculate_from_roads()
-	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
 
 func _test_road_painting_drag(road_system) -> void:
 	var input_node = get_node("CityInput")
@@ -5665,7 +5154,6 @@ func _test_persistence_event_signal_coverage() -> void:
 
 func _run_gameplay_test() -> void:
 	await get_tree().process_frame
-	_test_highway_gateway_route_topology()
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
@@ -5717,7 +5205,6 @@ func _run_gameplay_test() -> void:
 	_test_account_profile_restore_isolation()
 	_test_camera_touch_gesture_integration()
 	_test_camera_focus_math()
-	_test_traffic_manager_frame_budget()
 	_test_placement_rotation_contract()
 	_check(is_equal_approx(HappinessManager.BASE_HAPPINESS, 100.0), "A new city home should not start with an unexplained 30% happiness score.")
 	_check(IconAtlas.validate_all_icons(), "One or more local UI icon textures are missing or empty.")
@@ -5773,9 +5260,6 @@ func _run_gameplay_test() -> void:
 	road_system.seed_starter_access()
 	_test_road_gateway_connectivity(road_system)
 	_test_road_path_transaction(road_system)
-	_test_road_traffic_capacity(road_system)
-	await _test_gateway_vehicle_route(road_system)
-	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
 	var starter_road_count: int = road_system.get_road_count()
 	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
 
