@@ -198,7 +198,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Rendered guardrail segments must contain the two eastbound openings and one westbound exit opening")
 		get_tree().quit(1)
 		return
-	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
+	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET
 	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
 		var crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, ramp_id, city_facing_rail_x)
 		var opening_found := false
@@ -210,7 +210,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Guardrail opening must align with the actual ramp/rail intersection: " + ramp_id)
 			get_tree().quit(1)
 			return
-	var west_outer_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X - 13.35
+	var west_outer_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X - WorldPresentationScript.HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET
 	var west_exit_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID, west_outer_rail_x)
 	var west_exit_gap: Vector2 = west_clearance_gaps[0]
 	if not is_finite(west_exit_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_exit_crossing_z) > 0.001 or west_exit_gap.y - west_exit_gap.x < 19.9:
