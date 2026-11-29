@@ -2752,6 +2752,7 @@ func _test_sewage_service_happiness() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
+	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	GameManager.level = 8
 	GameManager.population = 1000
@@ -2820,6 +2821,8 @@ func _test_sewage_service_happiness() -> void:
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
+	EconomyManager.simoleons = saved_simoleons
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.recalculate_from_buildings()
 
 func _test_power_water_coverage_preview() -> void:
@@ -2842,6 +2845,7 @@ func _test_waste_service_happiness() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
+	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	GameManager.level = 14
 	GameManager.population = 1000
@@ -2916,6 +2920,8 @@ func _test_waste_service_happiness() -> void:
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
+	EconomyManager.simoleons = saved_simoleons
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.recalculate_from_buildings()
 
 
@@ -2923,6 +2929,7 @@ func _test_power_water_gateway_access() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
+	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	GameManager.level = 15
 	GameManager.population = 1000
@@ -3082,6 +3089,8 @@ func _test_power_water_gateway_access() -> void:
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
+	EconomyManager.simoleons = saved_simoleons
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.recalculate_from_buildings()
 
 
@@ -3283,6 +3292,7 @@ func _test_fire_hazard_state_machine() -> void:
 	var saved_timers: Dictionary = FireHazardManager.unprotected_time.duplicate()
 	var saved_smoking: Dictionary = FireHazardManager.smoking_ids.duplicate()
 	var saved_coverage_radius := ServiceManager.coverage_radius
+	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	ServiceManager.coverage_radius = 40.0
 	FireHazardManager.unprotected_time.clear()
@@ -3391,6 +3401,8 @@ func _test_fire_hazard_state_machine() -> void:
 		provider.free()
 	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
+	EconomyManager.simoleons = saved_simoleons
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.coverage_radius = saved_coverage_radius
 	FireHazardManager.unprotected_time = saved_timers
 	FireHazardManager.smoking_ids = saved_smoking
