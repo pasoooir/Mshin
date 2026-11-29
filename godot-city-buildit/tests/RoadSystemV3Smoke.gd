@@ -23,6 +23,21 @@ func _run() -> void:
 	assert(not roads.graph.get_path(entry_id).is_empty())
 	assert(roads.is_path_gateway_connected(ramp_id))
 	assert(roads.is_path_gateway_connected(entry_id))
+	var exit_ramp: Dictionary = roads.graph.get_path(ramp_id)
+	var entry_ramp: Dictionary = roads.graph.get_path(entry_id)
+	var exit_points: PackedVector3Array = exit_ramp["points"]
+	var exit_widths: PackedFloat32Array = exit_ramp["widths"]
+	var entry_points: PackedVector3Array = entry_ramp["points"]
+	var entry_widths: PackedFloat32Array = entry_ramp["widths"]
+	assert(exit_points.size() == 25 and entry_points.size() == 25)
+	assert(exit_widths.size() == exit_points.size() and entry_widths.size() == entry_points.size())
+	assert(exit_points[0].z < 0.0 and exit_points[exit_points.size() - 1].z < 0.0)
+	assert(entry_points[0].z > 0.0 and entry_points[entry_points.size() - 1].z > 0.0)
+	assert(exit_widths[0] > exit_widths[exit_widths.size() - 1])
+	assert(entry_widths[0] > entry_widths[entry_widths.size() - 1])
+	for ramp_index in range(1, exit_points.size()):
+		assert(exit_widths[ramp_index] <= exit_widths[ramp_index - 1])
+		assert(entry_widths[ramp_index] <= entry_widths[ramp_index - 1])
 	var expected_rendered_path_count := 0
 	for existing_path_id in roads.graph.get_path_ids():
 		if roads.should_render_path(existing_path_id):

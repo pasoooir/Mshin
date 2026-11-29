@@ -67,6 +67,13 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-road-v3-mesh.log; then exit 1; fi
           grep -F "[RoadMeshV3Smoke] PASS" /tmp/godot-road-v3-mesh.log
 
+      - name: Road V4 bounded junction polygon-union regression test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/RoadJunctionV4Smoke.gd 2>&1 | tee /tmp/godot-road-v4-junction.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-road-v4-junction.log; then exit 1; fi
+          grep -F "[RoadJunctionV4Smoke] PASS" /tmp/godot-road-v4-junction.log
+
       - name: Independent Road V3 shoulders and edge markings smoke test
         run: |
           set -o pipefail

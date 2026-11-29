@@ -6,7 +6,7 @@ extends Node3D
 const Graph = preload("res://scripts/roads_v3/RoadGraphV3.gd")
 const AsphaltGenerator = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const DetailGenerator = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
-const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV3.gd")
+const JunctionGenerator = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 const PlacementController = preload("res://scripts/roads_v3/RoadPlacementControllerV3.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
 
