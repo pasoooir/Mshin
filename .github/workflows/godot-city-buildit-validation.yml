@@ -53,6 +53,13 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Independent Road V3 topology smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/RoadGraphV3Smoke.gd 2>&1 | tee /tmp/godot-road-v3.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-road-v3.log; then exit 1; fi
+          grep -F "[RoadGraphV3Smoke] PASS" /tmp/godot-road-v3.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail
@@ -153,7 +160,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Accept licenses without invoking the deprecated "tools" package.
           { yes || true; } | "$ANDROID_SDKMANAGER" --licenses >/dev/null
           "$ANDROID_SDKMANAGER" --install \
             "platform-tools" \
@@ -219,7 +225,7 @@ jobs:
           APK="godot-city-buildit/build/android/PasooCityBuildIt.apk"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING"
+          printf '%s\\n' "$BADGING"
           grep -Fq "package: name='com.pasoo.citybuildit'" <<< "$BADGING"
           grep -Fq "application-label:'Pasoo City BuildIt'" <<< "$BADGING"
           sha256sum "$APK"
