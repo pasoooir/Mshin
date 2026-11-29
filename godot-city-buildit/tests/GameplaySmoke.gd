@@ -5084,6 +5084,16 @@ func _run_gameplay_test() -> void:
 	var restore_gate_population := GameManager.population
 	GameManager.level = 60
 	GameManager.population = 0
+	var restore_road_system = get_node_or_null("World/RoadSystem")
+	var restore_depot_access_id := "restore_trade_depot_access"
+	var restore_depot_access_points := PackedVector3Array([
+		Vector3(3.0, 0.175, 1.0),
+		Vector3(3.0, 0.175, 2.0),
+		Vector3(23.0, 0.175, 2.0)
+	])
+	var restore_depot_access_widths := PackedFloat32Array([1.16, 1.16, 1.16])
+	var restore_depot_road_ready := restore_road_system is RoadSystemV3Script and restore_road_system.place_build_path(restore_depot_access_id, restore_depot_access_points, restore_depot_access_widths)
+	_check(restore_depot_road_ready, "Saved Trade Depot restoration fixture must provide a Gateway-connected road frontage.")
 	_check(not BuildManager.can_place_at(Vector2i(8, 1), "trade_depot"), "New Trade Depot placement must remain population-locked below 8,000 residents.")
 	_check(BuildManager.can_place_at(Vector2i(8, 1), "trade_depot", 0, true), "Saved Trade Depot must restore before city population is recalculated, without reapplying the original population unlock gate.")
 	_check(BuildManager.get_restore_placement_block_reason(Vector2i(0, 1), "__missing_building__", 0).contains("unknown building type"), "City restore diagnostics must identify unknown saved building IDs.")
@@ -5099,6 +5109,8 @@ func _run_gameplay_test() -> void:
 	EconomyManager.simoleons = restore_gate_money
 	GameManager.level = restore_gate_level
 	GameManager.population = restore_gate_population
+	if restore_depot_road_ready:
+		restore_road_system.remove_path(restore_depot_access_id)
 	var disconnected_cells: Array[Vector2i] = [Vector2i(20, 20), Vector2i(21, 20)]
 	var disconnected_route: Dictionary = road_system.validate_road_path(disconnected_cells)
 	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
