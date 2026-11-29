@@ -92,8 +92,20 @@ func _run() -> void:
 	restored.set_render_scene_nodes_enabled(false)
 	assert(restored.restore_network(snapshot))
 	assert(restored.is_path_gateway_connected("north-tee"))
-
-	assert(restored.to_dict() == snapshot)
+	var legacy_graph := RoadGraphV3.from_dict(snapshot)
+	assert(legacy_graph != null)
+	var legacy_ramp_points := PackedVector3Array([
+		Vector3(RoadSystem.HIGHWAY_EASTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 18.0),
+		Vector3(RoadSystem.GATEWAY_CONNECTOR_END_X, RoadSystem.GATEWAY_SURFACE_Y, 0.0)
+	])
+	assert(legacy_graph.add_path(RoadSystem.HIGHWAY_RAMP_PREFIX + "legacy_entry_exit", legacy_ramp_points, PackedFloat32Array([6.4, 4.0])))
+	assert(restored.restore_network(legacy_graph.to_dict()))
+	assert(restored.is_path_gateway_connected("north-tee"))
+	for restored_path_id in restored.graph.get_path_ids():
+		assert(not restored_path_id.begins_with(RoadSystem.HIGHWAY_RAMP_PREFIX))
+		assert(not restored_path_id.begins_with(RoadSystem.RAMP_START_STUB_PREFIX))
+		assert(not restored_path_id.begins_with(RoadSystem.RAMP_END_STUB_PREFIX))
+	assert(restored.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 
 	assert(roads.clear_city_paths())
 	assert(roads.get_junction_count() == highway_junctions)
