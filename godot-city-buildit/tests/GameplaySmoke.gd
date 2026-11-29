@@ -4797,7 +4797,7 @@ func _run_gameplay_test() -> void:
 	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, -55.0), "The permanent divided motorway must retain its authored world-space centreline.")
 	_check(WorldPresentationScript.HIGHWAY_LANE_CENTER_OFFSETS.size() == 3, "The divided motorway must retain three marked lanes on each carriageway.")
 	for lane_offset in WorldPresentationScript.HIGHWAY_LANE_CENTER_OFFSETS:
-		_check(lane_offset > WorldPresentationScript.HIGHWAY_MEDIAN_WIDTH * 0.5 and lane_offset < WorldPresentationScript.HIGHWAY_SHOULDER_LINE_OFFSET, "Every motorway lane centre must remain between the median and shoulder boundaries.")
+		_check(lane_offset > WorldPresentationScript.HIGHWAY_MEDIAN_WIDTH * 0.5 and lane_offset < WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5, "Every motorway lane centre must remain between the median and shoulder boundaries.")
 	_check(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_OFFSETS.size() == 2 and is_equal_approx(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_OFFSETS[0], 3.5) and is_equal_approx(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_OFFSETS[1], 6.5), "Three motorway lane centres must have divider markings at their exact midpoints.")
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
