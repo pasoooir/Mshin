@@ -33,13 +33,19 @@ static func build_surface(path: RoadPathData, miter_limit: float = RoadGeometryU
 		var left_finish: Vector3 = finish["left_in"]
 		var right_finish: Vector3 = finish["right_in"]
 		var next_distance: float = distance_along + segment_length
+		var start_u: float = path.widths[index] / 8.0
+		var finish_u: float = path.widths[index + 1] / 8.0
+		var start_v: float = distance_along / 8.0
+		var finish_v: float = next_distance / 8.0
 
+		# Asphalt maps repeat at an eight-metre world scale, matching the
+		# legacy city roads and motorway carriageways.
 		_append_triangle(surface, left_start, right_start, right_finish,
-			Vector2(0.0, distance_along), Vector2(1.0, distance_along),
-			Vector2(1.0, next_distance))
+			Vector2(0.0, start_v), Vector2(start_u, start_v),
+			Vector2(finish_u, finish_v))
 		_append_triangle(surface, left_start, right_finish, left_finish,
-			Vector2(0.0, distance_along), Vector2(1.0, next_distance),
-			Vector2(0.0, next_distance))
+			Vector2(0.0, start_v), Vector2(finish_u, finish_v),
+			Vector2(0.0, finish_v))
 		distance_along = next_distance
 
 	# A bevel join is closed with a small top-face wedge on each road edge.
@@ -53,11 +59,13 @@ static func build_surface(path: RoadPathData, miter_limit: float = RoadGeometryU
 		var left_out: Vector3 = frame["left_out"]
 		var right_in: Vector3 = frame["right_in"]
 		var right_out: Vector3 = frame["right_out"]
-		var uv_v: float = _distance_to_knot(path.centerline, index)
+		var uv_v: float = _distance_to_knot(path.centerline, index) / 8.0
+		var center_u: float = path.widths[index] / 16.0
+		var edge_u: float = path.widths[index] / 8.0
 		_append_triangle(surface, center, left_in, left_out,
-			Vector2(0.5, uv_v), Vector2(0.0, uv_v), Vector2(0.0, uv_v))
+			Vector2(center_u, uv_v), Vector2(0.0, uv_v), Vector2(0.0, uv_v))
 		_append_triangle(surface, center, right_out, right_in,
-			Vector2(0.5, uv_v), Vector2(1.0, uv_v), Vector2(1.0, uv_v))
+			Vector2(center_u, uv_v), Vector2(edge_u, uv_v), Vector2(edge_u, uv_v))
 
 	var mesh := ArrayMesh.new()
 	surface.commit(mesh)
