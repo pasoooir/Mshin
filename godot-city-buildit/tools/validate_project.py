@@ -1072,8 +1072,7 @@ for visual_contract in [
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
     "func _add_highway_longitudinal_marking_with_gaps(",
     "func _add_highway_ramp(ramp_name: String, points: Array[Vector3], widths: Array[float], ramp_material: Material, edge_material: Material) -> void:",
-    "func _create_tapered_road_mesh(points: Array[Vector3], widths: Array[float]) -> ArrayMesh:",
-    "func _offset_road_path(points: Array[Vector3], widths: Array[float], side: float) -> Array[Vector3]:",
+    "RoadMeshGeneratorV3Script.build_surface(points, widths)",
     "func _build_highway_signage()",
     "func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
     "HighwayOverheadSign",
@@ -1745,7 +1744,7 @@ for contract in [
     "An emergency facility under construction must not provide coverage",
     "An emergency facility outside its tier coverage radius must not serve a home",
     "An emergency facility disconnected from Gateway must not serve a nearby home",
-    "Cutting the home's Gateway road must revoke every emergency service.",
+    "Removing the home's only Gateway-connected V3 access path must revoke Fire coverage.",
     "Restoring the Road V3 Gateway access path must restore Fire coverage.",
 ]:
     if contract not in gameplay_smoke_source:
