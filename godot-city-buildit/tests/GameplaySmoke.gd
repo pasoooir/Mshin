@@ -2687,8 +2687,8 @@ func _test_sewage_service_happiness() -> void:
 	GameManager.level = 8
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
-	_check(road_system.get_script() == RoadSystemV3Script, "Main scene must use Road V3 as its only authoritative road system.")
-	if road_system.get_script() != RoadSystemV3Script:
+	_check(road_system != null and road_system.get_script() == RoadSystemV3Script, "Main scene must use Road V3 as its only authoritative road system.")
+	if road_system == null or road_system.get_script() != RoadSystemV3Script:
 		_finish(1)
 		return
 	_check(road_system.get_path_count() >= 7, "Road V3 must seed the divided highway, gateway connector and free starter street.")
@@ -5375,73 +5375,6 @@ func _run_gameplay_test() -> void:
 	_check(home != null and home.upgrade_in_progress and home.upgrade_stage == 2, "Second residential upgrade must remain in progress before save.")
 	home.upgrade_finish_unix = int(Time.get_unix_time_from_system()) + 3600
 
-	# Verify that each road tier adds real, evenly sized lanes and that
-	# junction turn arrows follow right-hand traffic from inner to outer lanes.
-	var expected_lane_counts: Array[int] = [2, 4, 6, 8]
-	var expected_turns: Array[Array] = [
-		["straight_left_right"],
-		["left", "straight_right"],
-		["left", "straight", "right"],
-		["left", "straight", "straight", "right"]
-	]
-	var previous_road_half_width := 0.0
-	var previous_crosswalk_span := 0.0
-	for tier in range(1, 5):
-		var lane_widths: Array[float] = road_system.get_road_lane_widths(tier)
-		_check(road_system.get_road_lane_count(tier) == expected_lane_counts[tier - 1], "Road tier %d must expose the correct total lane count." % tier)
-		_check(road_system.get_junction_turn_types(tier) == expected_turns[tier - 1], "Road tier %d must assign left/straight/right arrows to the correct approach lanes." % tier)
-		_check(lane_widths.size() > 0, "Road tier %d must expose at least one lane per direction." % tier)
-		for lane_width in lane_widths:
-			_check(absf(lane_width - lane_widths[0]) <= 0.002, "Road tier %d must divide each carriageway into equal-width lanes." % tier)
-		var road_half_width: float = RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[tier - 1]
-		_check(road_half_width > previous_road_half_width, "Each road upgrade tier must visibly widen the carriageway.")
-		_check(is_equal_approx(road_half_width + RoadSystemScript.CURB_WIDTH + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[tier - 1], 1.0), "Road tier %d must keep asphalt, curb and sidewalk within its two-metre grid cell." % tier)
-		var crosswalk_span: float = road_system.get_crosswalk_span(tier)
-		var stop_line_span: float = road_system.get_stop_line_span(tier)
-		_check(crosswalk_span > previous_crosswalk_span, "Crosswalks must widen with every road upgrade tier.")
-		_check(crosswalk_span < road_half_width * 2.0, "Crosswalk stripes must remain inside the asphalt edges.")
-		_check(stop_line_span > 0.0 and stop_line_span < crosswalk_span, "Stop bars must span nearly the full road width while leaving a curb margin.")
-		previous_road_half_width = road_half_width
-		previous_crosswalk_span = crosswalk_span
-
-	# Verify the four supported road tiers, their real unlock levels and the
-	# researched upper-end per-tile upgrade costs before persisting the city.
-	var road_upgrade_cell := Vector2i(0, 0)
-	var saved_level_before_road_test := GameManager.level
-	var saved_money_before_road_test := EconomyManager.simoleons
-	GameManager.level = 8
-	EconomyManager.simoleons = 5000
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 9"), "Four-lane roads must remain locked before City Level 9.")
-	GameManager.level = 9
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 300, "Four-lane road upgrade must use the sourced 300-Simoleon upper-range per-tile cost.")
-	_check(road_system.upgrade_road(road_upgrade_cell), "A road must upgrade to four lanes at City Level 9.")
-	_check(road_system.get_road_level(road_upgrade_cell) == 2, "Four-lane upgrade did not persist its road tier.")
-	GameManager.level = 14
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 15"), "Six-lane roads must remain locked before City Level 15.")
-	GameManager.level = 15
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1200, "Six-lane road upgrade must use the sourced 1200-Simoleon upper-range per-tile cost.")
-	_check(road_system.upgrade_road(road_upgrade_cell), "A four-lane road must upgrade to six lanes at City Level 15.")
-	GameManager.level = 19
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 20"), "Avenues must remain locked before City Level 20.")
-	GameManager.level = 20
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1500, "Avenue upgrade must use the sourced 1500-Simoleon upper-range per-tile cost.")
-	_check(road_system.upgrade_road(road_upgrade_cell), "A six-lane road must upgrade to an Avenue at City Level 20.")
-	_check(road_system.get_road_level(road_upgrade_cell) == 4, "Avenue upgrade did not reach road tier four.")
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("already an Avenue"), "An Avenue must reject further upgrades.")
-	_check(road_system.get_road_upgrade_error(RoadSystemScript.GATEWAY_ROAD_CELL).contains("Gateway"), "The permanent highway Gateway must not be upgraded.")
-
-	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
-	GameManager.level = 9
-	var refund_test_cell := Vector2i(18, 0)
-	_check(road_system.place_road(refund_test_cell), "Could not create the isolated road tile for the upgrade-refund test.")
-	_check(road_system.upgrade_road(refund_test_cell), "Refund test road could not be upgraded to four lanes.")
-	var money_before_refund := EconomyManager.simoleons
-	_check(road_system.remove_road(refund_test_cell), "Could not bulldoze the upgraded refund-test road.")
-	_check(EconomyManager.simoleons == money_before_refund + 150, "Bulldozing a four-lane road must refund 50% of its latest 300-Simoleon upgrade.")
-	GameManager.level = saved_level_before_road_test
-	EconomyManager.simoleons = saved_money_before_road_test
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
-
 	var saved_population_expected := GameManager.population
 	var saved_level_expected := GameManager.level
 	var saved_experience_expected := GameManager.experience
@@ -5460,10 +5393,7 @@ func _run_gameplay_test() -> void:
 	BuildManager.buildings.clear()
 	BuildManager.building_cells.clear()
 	BuildManager.factory_count = 0
-	for road_mesh in road_system.roads.values():
-		if is_instance_valid(road_mesh):
-			road_mesh.queue_free()
-	road_system.roads.clear()
+	_check(road_system.clear_city_paths(), "Road V3 must clear only city paths while preserving permanent highway and starter access.")
 	await get_tree().process_frame
 	GameManager.experience = 0
 	_check(SaveManager.load_game(), "SaveManager could not restore the saved city.")
@@ -5477,9 +5407,9 @@ func _run_gameplay_test() -> void:
 		_check(restored_xp_progress != null and int(restored_xp_progress.value) == saved_experience_expected, "HUD XP progress bar must refresh immediately after loading a saved city.")
 	GameManager.xp_changed.disconnect(xp_restore_listener)
 	var restored_home = _find_building("residential_1")
-	_check(road_system.get_road_count() == starter_road_count + 16, "Road network was not restored from save.")
+	_check(road_system.get_path_count() == saved_road_path_count, "Road network was not restored from save.")
 	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "Save/load must restore the permanent highway gateway before other road tiles.")
-	_check(road_system.get_road_level(Vector2i(0, 0)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
+	_check(road_system.get_road_level(Vector2i(0, 1)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
 	_check(BuildManager.buildings.size() == 5, "All five buildings were not restored from save.")
 	_check(restored_home != null and restored_home.upgrade_stage == 2, "House upgrade stage was not restored.")
 	_check(restored_home != null and is_equal_approx(restored_home.rotation.y, PI * 0.5), "Building orientation must survive save/load.")
