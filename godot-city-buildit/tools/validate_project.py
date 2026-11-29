@@ -1049,6 +1049,10 @@ for visual_contract in [
     "median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
     "func _get_highway_connector_bounds() -> Vector2:",
     "func _build_highway_access_markings()",
+    "func _get_gateway_points() -> PackedVector3Array:",
+    "func _get_gateway_widths() -> PackedFloat32Array:",
+    "PackedFloat32Array([8.0, 8.0])",
+    "func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:",
     "func _build_highway_city_connector()",
 
     "road_system.initialize_gateway()",
