@@ -325,10 +325,15 @@ func _legacy_edge_key(first: Vector2i, second: Vector2i) -> String:
 		b = first
 	return "%d,%d|%d,%d" % [a.x, a.y, b.x, b.y]
 
+func _get_autoload_node(autoload_name: String) -> Node:
+	return get_node_or_null("/root/" + autoload_name) if is_inside_tree() else null
+
 func set_road_mode(active: bool) -> void:
 	is_road_upgrade_mode = false
 	if active:
-		BuildManager.cancel_placement()
+		var build_manager := _get_autoload_node("BuildManager")
+		if build_manager != null:
+			build_manager.call("cancel_placement")
 	super.set_road_mode(active)
 
 func set_road_upgrade_mode(active: bool) -> void:
@@ -336,7 +341,9 @@ func set_road_upgrade_mode(active: bool) -> void:
 	is_road_upgrade_mode = active
 	if active:
 		cancel_stroke()
-		BuildManager.cancel_placement()
+		var build_manager := _get_autoload_node("BuildManager")
+		if build_manager != null:
+			build_manager.call("cancel_placement")
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 
 func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
@@ -369,21 +376,26 @@ func validate_active_stroke() -> Dictionary:
 		return {"valid": false, "error": "The stroke geometry cannot join the road network.", "cells": [], "cost": 0}
 	if not candidate.are_paths_connected(path_id, GATEWAY_PATH_ID):
 		return {"valid": false, "error": "The route must connect to the permanent highway network at both ends.", "cells": [], "cost": 0}
+	var build_manager := _get_autoload_node("BuildManager")
+	var land_manager := _get_autoload_node("LandExpansionManager")
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if build_manager == null or land_manager == null or economy_manager == null:
+		return {"valid": false, "error": "City services are not ready for road construction.", "cells": [], "cost": 0}
 	var cells: Dictionary = {}
 	var cost := 0
 	for point in points:
-		var cell := BuildManager.world_to_grid(point)
+		var cell: Vector2i = build_manager.call("world_to_grid", point)
 		if cells.has(cell):
 			continue
 		cells[cell] = true
 		if has_road(cell):
 			continue
-		if not BuildManager.is_inside_world(cell) or not LandExpansionManager.is_cell_unlocked(cell):
+		if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
 			return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
-		if not LandExpansionManager.is_cell_road_buildable(cell) or not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+		if not bool(land_manager.call("is_cell_road_buildable", cell)) or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
 			return {"valid": false, "error": "The route crosses a reserved or occupied plot.", "cells": cells.keys(), "cost": cost}
 		cost += ROAD_COST_PER_CELL
-	if not EconomyManager.can_afford(cost):
+	if not bool(economy_manager.call("can_afford", cost)):
 		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": cells.keys(), "cost": cost}
 	return {"valid": true, "error": "", "cells": cells.keys(), "cost": cost}
 
@@ -393,7 +405,10 @@ func commit_active_stroke() -> bool:
 		return false
 	var cost := int(validation.get("cost", 0))
 	var cells: Array = validation.get("cells", [])
-	if cost > 0 and not EconomyManager.spend_simoleons(cost):
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if economy_manager == null:
+		return false
+	if cost > 0 and not bool(economy_manager.call("spend_simoleons", cost)):
 		return false
 	var path_id := "city_road_%06d" % _next_city_path_serial
 	while not graph.get_path(path_id).is_empty():
@@ -402,7 +417,7 @@ func commit_active_stroke() -> bool:
 	_next_city_path_serial += 1
 	if not super.commit_stroke(path_id):
 		if cost > 0:
-			EconomyManager.add_simoleons(cost)
+			economy_manager.call("add_simoleons", cost)
 		return false
 	for cell_variant in cells:
 		var cell: Vector2i = cell_variant
@@ -438,18 +453,23 @@ func is_road_connected_to_gateway(cell: Vector2i) -> bool:
 func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:
 	if path_cells.size() < 2:
 		return {"valid": false, "error": "A road route needs at least two connected points.", "cells": [], "cost": 0}
+	var build_manager := _get_autoload_node("BuildManager")
+	var land_manager := _get_autoload_node("LandExpansionManager")
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if build_manager == null or land_manager == null or economy_manager == null:
+		return {"valid": false, "error": "City services are not ready for road construction.", "cells": [], "cost": 0}
 	var points := PackedVector3Array()
 	var widths := PackedFloat32Array()
 	var unique_cells: Array[Vector2i] = []
 	for cell in path_cells:
 		if not unique_cells.is_empty() and unique_cells[unique_cells.size() - 1] == cell:
 			continue
-		if not BuildManager.is_inside_world(cell) or not LandExpansionManager.is_cell_unlocked(cell):
+		if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
 			return {"valid": false, "error": "This road route crosses land that is outside the unlocked build area.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
 		if not has_road(cell):
-			if not LandExpansionManager.is_cell_road_buildable(cell):
+			if not bool(land_manager.call("is_cell_road_buildable", cell)):
 				return {"valid": false, "error": "This tile is reserved for the permanent highway corridor.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
-			if not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+			if not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
 				return {"valid": false, "error": "This tile is occupied by a building.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
 		unique_cells.append(cell)
 		points.append(_cell_world_position(cell))
@@ -469,7 +489,7 @@ func validate_road_path(path_cells: Array[Vector2i]) -> Dictionary:
 	var cost := new_cell_count * ROAD_COST_PER_CELL
 	if not bool(validation.get("valid", false)):
 		return {"valid": false, "error": str(validation.get("error", "The route does not connect to the highway network.")), "cells": unique_cells, "cost": cost}
-	if not EconomyManager.can_afford(cost):
+	if not bool(economy_manager.call("can_afford", cost)):
 		return {"valid": false, "error": "Not enough Simoleons. This route costs %d." % cost, "cells": unique_cells, "cost": cost}
 	return {"valid": true, "error": "", "cells": unique_cells, "cost": cost}
 
@@ -490,7 +510,8 @@ func place_road_path(path_cells: Array[Vector2i]) -> bool:
 	if new_cells.is_empty():
 		return true
 	var cost := int(validation["cost"])
-	if not EconomyManager.spend_simoleons(cost):
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if economy_manager == null or not bool(economy_manager.call("spend_simoleons", cost)):
 		return false
 	var path_id := "city_road_%06d" % _next_city_path_serial
 	while not graph.get_path(path_id).is_empty():
@@ -541,7 +562,11 @@ func get_road_upgrade_error(cell: Vector2i) -> String:
 	if level >= 4:
 		return "This road is already an Avenue."
 	var required_level := int(ROAD_UPGRADE_REQUIRED_LEVELS[level - 1])
-	if GameManager.level < required_level:
+	var game_manager := _get_autoload_node("GameManager")
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if game_manager == null or economy_manager == null:
+		return "City services are not ready for road upgrades."
+	if int(game_manager.get("level")) < required_level:
 		return "Unlocks at City Level %d." % required_level
 	var cost := get_road_upgrade_cost(cell)
 	if not EconomyManager.can_afford(cost):
@@ -560,7 +585,8 @@ func upgrade_road(cell: Vector2i) -> bool:
 	for _index in range(old_widths.size()):
 		new_widths.append(float(CITY_ROAD_WIDTHS[new_level - 1]))
 	var cost := get_road_upgrade_cost(cell)
-	if not EconomyManager.spend_simoleons(cost):
+	var economy_manager := _get_autoload_node("EconomyManager")
+	if economy_manager == null or not bool(economy_manager.call("spend_simoleons", cost)):
 		return false
 	if not update_path_widths(path_id, new_widths):
 		EconomyManager.add_simoleons(cost)
@@ -606,11 +632,17 @@ func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:
 	var candidate_system := RoadSystemV3.new()
 	candidate_system.set_render_scene_nodes_enabled(false)
 	candidate_system.graph = candidate
+	var build_manager := _get_autoload_node("BuildManager")
+	if build_manager == null:
+		candidate_system.free()
+		return 0
 	var count := 0
-	for building in BuildManager.buildings.values():
+	var buildings: Dictionary = build_manager.get("buildings")
+	var building_types: Dictionary = build_manager.get("building_types")
+	for building in buildings.values():
 		if not is_instance_valid(building):
 			continue
-		var definition: Dictionary = BuildManager.building_types.get(building.building_type, {})
+		var definition: Dictionary = building_types.get(building.building_type, {})
 		var size: Vector2i = definition.get("size", Vector2i.ONE)
 		var has_access := false
 		for x in range(size.x):
