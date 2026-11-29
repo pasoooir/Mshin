@@ -38,15 +38,34 @@ func get_mountain_ridge_centers() -> Array[Vector3]:
 func build_geometry_for_acceptance() -> bool:
 	if _geometry_built:
 		return true
+	_build_mountain_flanks()
 	_build_mountain_ridges()
 	_build_tunnel_bores()
 	_geometry_built = true
-	return get_child_count() == 4
+	return get_child_count() == 6
 
 func _ready() -> void:
 	# Geometry construction is resource-only and works in headless mode too;
 	# this lets CI inspect actual generated ArrayMesh surfaces, not just specs.
 	build_geometry_for_acceptance()
+
+func _build_mountain_flanks() -> void:
+	var mountain_material := _mountain_material()
+	for side in [-1.0, 1.0]:
+		var flank := MeshInstance3D.new()
+		flank.name = "HighwayMountainFlankWest" if side < 0.0 else "HighwayMountainFlankEast"
+		var mesh := SphereMesh.new()
+		mesh.radius = 1.0
+		mesh.height = 2.0
+		mesh.radial_segments = 48
+		mesh.rings = 24
+		flank.mesh = mesh
+		var offset := _road_envelope_width * 0.5 + 30.0
+		flank.position = Vector3(_highway_center_x + side * offset, 8.0, 0.0)
+		flank.scale = Vector3(28.0, 20.0, _highway_length * 0.56)
+		flank.material_override = mountain_material
+		flank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(flank)
 
 func _build_mountain_ridges() -> void:
 	for spec in get_tunnel_specs():
@@ -79,16 +98,16 @@ func _create_mountain_arch_shell(inner_half_width: float, inner_clear_height: fl
 			var inner10 := Vector3(cos(a1) * inner_half_width, sin(a1) * inner_clear_height, z0)
 			var inner11 := Vector3(cos(a1) * inner_half_width, sin(a1) * inner_clear_height, z1)
 			_add_quad(surface, inner10, inner11, inner00, inner01)
-		# Ground-level mountain skirts close the shell on both sides without
-		# covering the road opening between the tunnel walls.
-		if segment == 0:
-			_add_quad(surface,
-				Vector3(-outer_half_width, 0.0, z0), Vector3(-outer_half_width, 0.0, z1),
-				Vector3(-inner_half_width, 0.0, z0), Vector3(-inner_half_width, 0.0, z1))
-		if segment == PORTAL_SEGMENTS - 1:
-			_add_quad(surface,
-				Vector3(inner_half_width, 0.0, z0), Vector3(inner_half_width, 0.0, z1),
-				Vector3(outer_half_width, 0.0, z0), Vector3(outer_half_width, 0.0, z1))
+			# Ground-level mountain skirts close both sides without covering
+			# the road opening between the tunnel walls.
+			if segment == 0:
+				_add_quad(surface,
+					Vector3(-outer_half_width, 0.0, z0), Vector3(-outer_half_width, 0.0, z1),
+					Vector3(-inner_half_width, 0.0, z0), Vector3(-inner_half_width, 0.0, z1))
+			if segment == PORTAL_SEGMENTS - 1:
+				_add_quad(surface,
+					Vector3(inner_half_width, 0.0, z0), Vector3(inner_half_width, 0.0, z1),
+					Vector3(outer_half_width, 0.0, z0), Vector3(outer_half_width, 0.0, z1))
 	# Close both mountain end faces around the open tunnel aperture.
 	for z in [-half_depth, half_depth]:
 		for segment in range(PORTAL_SEGMENTS):
