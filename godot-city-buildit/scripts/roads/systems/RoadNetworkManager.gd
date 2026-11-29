@@ -132,16 +132,18 @@ func _rebuild_legacy_cell_index() -> void:
 		var path := path_variant as RoadPathData
 		if path == null or path.source_legacy_cells.size() < 2:
 			continue
-		for first_index in range(path.source_legacy_cells.size()):
-			var first_cell: Vector2i = path.source_legacy_cells[first_index]
+		# source_legacy_cells follows the path's ordered centerline. Only
+		# consecutive cells share a road segment; connecting every pair would
+		# turn a curved/multi-knot path into a clique and invent shortcuts.
+		for segment_index in range(path.source_legacy_cells.size() - 1):
+			var first_cell: Vector2i = path.source_legacy_cells[segment_index]
+			var second_cell: Vector2i = path.source_legacy_cells[segment_index + 1]
 			if not _legacy_cell_neighbors.has(first_cell):
 				_legacy_cell_neighbors[first_cell] = {}
-			for second_index in range(first_index + 1, path.source_legacy_cells.size()):
-				var second_cell: Vector2i = path.source_legacy_cells[second_index]
-				if not _legacy_cell_neighbors.has(second_cell):
-					_legacy_cell_neighbors[second_cell] = {}
-				_legacy_cell_neighbors[first_cell][second_cell] = true
-				_legacy_cell_neighbors[second_cell][first_cell] = true
+			if not _legacy_cell_neighbors.has(second_cell):
+				_legacy_cell_neighbors[second_cell] = {}
+			_legacy_cell_neighbors[first_cell][second_cell] = true
+			_legacy_cell_neighbors[second_cell][first_cell] = true
 
 
 func get_paths_in_chunk(chunk: Vector2i) -> Array[String]:
