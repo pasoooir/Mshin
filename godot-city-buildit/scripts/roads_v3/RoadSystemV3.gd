@@ -915,26 +915,26 @@ func _get_directional_ramp_definitions() -> Array[Dictionary]:
 	return [
 		{
 			"id": EASTBOUND_ENTRY_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(-37.0, city_y, 0.0), Vector3(HIGHWAY_EASTBOUND_X, highway_y, -100.0), Vector3(-38.0, city_y, -10.0), Vector3(-47.0, highway_y, -66.0)),
+			"points": _build_ramp_curve(Vector3(-37.0, city_y, 0.0), Vector3(HIGHWAY_EASTBOUND_X, highway_y, 100.0), Vector3(-38.0, city_y, 10.0), Vector3(-47.0, highway_y, 66.0)),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": EASTBOUND_EXIT_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(HIGHWAY_EASTBOUND_X, highway_y, 100.0), Vector3(-30.5, city_y, 0.0), Vector3(-47.0, highway_y, 66.0), Vector3(-34.0, city_y, 10.0)),
+			"points": _build_ramp_curve(Vector3(HIGHWAY_EASTBOUND_X, highway_y, -100.0), Vector3(-30.5, city_y, 0.0), Vector3(-47.0, highway_y, -66.0), Vector3(-34.0, city_y, -10.0)),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_ENTRY_RAMP_ID,
 			# The westbound entry sweeps outside the motorway before crossing
 			# the eastbound carriageway on a long, shallow flyover.
-			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, 350.0), Vector3(-24.0, city_y, 160.0), Vector3(-180.0, highway_y, 300.0), 5.8, 0.30),
+			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, -270.0), Vector3(-24.0, city_y, -150.0), Vector3(-200.0, highway_y, -240.0), 5.8, 0.28),
 			"widths": _make_ramp_widths(17)
 		},
 		{
 			"id": WESTBOUND_EXIT_RAMP_ID,
 			# The westbound exit diverges through its own outer-shoulder
 			# opening, loops outside the motorway and rises over eastbound traffic.
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, -300.0), Vector3(-17.5, city_y, 0.0), Vector3(-180.0, highway_y, -280.0), Vector3(-40.0, highway_y, -120.0), 5.8, 0.72),
+			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, 300.0), Vector3(-17.5, city_y, 0.0), Vector3(-180.0, highway_y, 270.0), Vector3(-40.0, highway_y, 120.0), 5.8, 0.72),
 			"widths": _make_ramp_widths(17)
 		}
 	]
@@ -1040,6 +1040,7 @@ func get_directional_traffic_routes() -> Dictionary:
 	var west_entry_route := PackedVector3Array([city_access, gateway_city_end, west_entry[0]])
 	for i in range(1, west_entry.size()):
 		west_entry_route.append(west_entry[i])
+	west_entry_route.append(Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH))
 	routes["westbound_city_entry"] = {"points": west_entry_route, "direction": -1, "kind": "entry", "source": "city", "lane_count": 1}
 	var west_exit_route := PackedVector3Array([west_exit[0]])
 	for i in range(1, west_exit.size()):
