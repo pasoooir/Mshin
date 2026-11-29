@@ -835,24 +835,37 @@ func _build_highway_ramp_supports() -> void:
 	for ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
 		var ramp: Dictionary = road_system.graph.get_path(ramp_id)
 		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
+		if points.size() < 3:
+			continue
+		var deck_point := points[0]
 		for point in points:
-			if point.y < 2.5:
-				continue
-			var support_x := point.x
-			if point.x < -45.0:
-				if absf(point.x - HIGHWAY_CENTER_X) > 2.0:
-					continue
-				support_x = HIGHWAY_CENTER_X
-			var support_height := maxf(0.5, point.y - 0.35)
-			var pier := MeshInstance3D.new()
-			pier.name = "HighwayRampPier_%s_%.0f" % [ramp_id, point.z]
-			var pier_mesh := BoxMesh.new()
-			pier_mesh.size = Vector3(0.72, support_height, 0.72)
-			pier.mesh = pier_mesh
-			pier.position = Vector3(support_x, 0.2 + support_height * 0.5, point.z)
-			pier.material_override = support_material
-			pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(pier)
+			if point.y > deck_point.y:
+				deck_point = point
+		if deck_point.y < 3.5:
+			continue
+		# Keep the pier outside the eastbound carriageway. A short concrete
+		# cap beam reaches the deck; no column is placed in a live traffic lane
+		# or the narrow motorway median.
+		var pier_x := deck_point.x + 3.0
+		var pier_height := maxf(1.0, deck_point.y - 0.75)
+		var pier := MeshInstance3D.new()
+		pier.name = "HighwayRampPier_%s" % ramp_id
+		var pier_mesh := BoxMesh.new()
+		pier_mesh.size = Vector3(0.9, pier_height, 0.9)
+		pier.mesh = pier_mesh
+		pier.position = Vector3(pier_x, 0.2 + pier_height * 0.5, deck_point.z)
+		pier.material_override = support_material
+		pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(pier)
+		var cap_beam := MeshInstance3D.new()
+		cap_beam.name = "HighwayRampCapBeam_%s" % ramp_id
+		var cap_mesh := BoxMesh.new()
+		cap_mesh.size = Vector3(absf(pier_x - deck_point.x) + 0.9, 0.55, 0.85)
+		cap_beam.mesh = cap_mesh
+		cap_beam.position = Vector3((pier_x + deck_point.x) * 0.5, deck_point.y - 0.48, deck_point.z)
+		cap_beam.material_override = support_material
+		cap_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(cap_beam)
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
