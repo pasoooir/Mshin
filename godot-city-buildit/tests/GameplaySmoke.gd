@@ -4979,7 +4979,7 @@ func _run_gameplay_test() -> void:
 		_check(not road_system.has_road(general_road_cell), "Confirmed general bulldozer action did not remove the selected V3 path.")
 		input_node.set_bulldoze_mode(false)
 		# General building demolition requires a second tap and unregisters the whole footprint.
-		var demo_cell := Vector2i(12, 1)
+		var demo_cell := Vector2i(8, 1)
 		_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
 		var demo_building = BuildManager.building_at_cell(demo_cell)
 		var population_before_demo := GameManager.population
@@ -4996,7 +4996,7 @@ func _run_gameplay_test() -> void:
 		input_node.set_bulldoze_mode(false)
 		# Factory removal must release its factory slot as well as its occupied cells.
 		var factories_before_demo := BuildManager.factory_count
-		var factory_demo_cell := Vector2i(14, 1)
+		var factory_demo_cell := Vector2i(8, 1)
 		_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
 		var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
 		_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
