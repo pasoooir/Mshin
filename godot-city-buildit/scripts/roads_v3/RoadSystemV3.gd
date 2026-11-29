@@ -471,6 +471,8 @@ func validate_active_stroke() -> Dictionary:
 			cells[cell] = true
 			if has_road(cell):
 				continue
+			if bool(land_manager.call("is_cell_in_highway_asphalt_reserve", cell)):
+				return {"valid": false, "error": "The route crosses the permanent highway asphalt corridor.", "cells": cells.keys(), "cost": cost}
 			if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
 				return {"valid": false, "error": "The route crosses land outside the unlocked build area.", "cells": cells.keys(), "cost": cost}
 			if not bool(land_manager.call("is_cell_road_buildable", cell)) or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
@@ -545,6 +547,8 @@ func validate_road_path(path_cells: Array) -> Dictionary:
 	for cell in path_cells:
 		if not unique_cells.is_empty() and unique_cells[unique_cells.size() - 1] == cell:
 			continue
+		if bool(land_manager.call("is_cell_in_highway_asphalt_reserve", cell)):
+			return {"valid": false, "error": "This tile is reserved for the permanent highway asphalt corridor.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
 		if not bool(build_manager.call("is_inside_world", cell)) or not bool(land_manager.call("is_cell_unlocked", cell)):
 			return {"valid": false, "error": "This road route crosses land that is outside the unlocked build area.", "cells": unique_cells, "cost": unique_cells.size() * ROAD_COST_PER_CELL}
 		if not has_road(cell):
