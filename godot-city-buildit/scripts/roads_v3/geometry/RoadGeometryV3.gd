@@ -12,7 +12,7 @@ static func is_valid_centerline(points: PackedVector3Array, widths: PackedFloat3
 		var point := points[index]
 		if not is_finite(point.x) or not is_finite(point.y) or not is_finite(point.z):
 			return false
-		if not is_finite(widths[index]) or widths[index] < 1.0 or widths[index] > 64.0:
+		if not is_finite(widths[index]) or widths[index] < 0.01 or widths[index] > 64.0:
 			return false
 		if index > 0 and points[index - 1].distance_squared_to(point) <= EPSILON * EPSILON:
 			return false
