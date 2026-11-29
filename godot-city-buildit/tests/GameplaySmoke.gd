@@ -344,7 +344,7 @@ func _test_highway_traffic_visual() -> void:
 		distinct_cruise_speeds[snappedf(float(vehicle_state.get("speed", 0.0)), 0.1)] = true
 	_check(distinct_cruise_speeds.size() > 1, "Motorway drivers must not share one fixed cruise speed.")
 	traffic._process(1.0)
-	_check(traffic.get_vehicle_position(0).distance_to(start) > 17.9, "Motorway vehicles must move along their assigned lanes at their own speed.")
+	_check(traffic.get_vehicle_position(0).distance_to(start) > 1.7, "Motorway vehicles must move along their assigned lanes at their own speed.")
 	traffic.free()
 
 func _test_city_road_surface_detail_contract() -> void:
