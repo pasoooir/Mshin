@@ -2683,25 +2683,18 @@ func _create_service_test_home(building_id: String, service_demand: int, grid_po
 	return home
 
 
-func _collect_service_test_access_paths(road_system: Node, prefix: String) -> Array[String]:
-	var path_ids: Array[String] = []
-	if not road_system is RoadSystemV3Script:
-		return path_ids
-	for path_id in road_system.graph.get_path_ids():
-		var path_name := str(path_id)
-		if path_name.begins_with(prefix + "_"):
-			path_ids.append(path_name)
-	return path_ids
-
-
 func _create_service_test_access_network(road_system: Node, prefix: String, branch_zs: Array) -> Array[String]:
+	var created_paths: Array[String] = []
 	if not road_system is RoadSystemV3Script:
-		return []
+		return created_paths
 	var width_pair := PackedFloat32Array([1.16, 1.16])
 	var home_frontage_id := prefix + "_home_frontage"
 	var home_frontage := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(7.0, 0.175, 1.0)])
+	var frontage_valid: Dictionary = road_system.validate_build_path(home_frontage_id, home_frontage, width_pair)
 	if not road_system.place_build_path(home_frontage_id, home_frontage, width_pair):
-		return _collect_service_test_access_paths(road_system, prefix)
+		print("[GameplaySmoke] Service fixture path failed: ", home_frontage_id, " validation=", frontage_valid)
+		return created_paths
+	created_paths.append(home_frontage_id)
 	var spine_id := prefix + "_spine"
 	var spine_end_z := 1.0
 	for branch_z in branch_zs:
@@ -2712,8 +2705,11 @@ func _create_service_test_access_network(road_system: Node, prefix: String, bran
 		Vector3(1.0, 0.175, spine_end_z)
 	])
 	var spine_widths := PackedFloat32Array([1.16, 1.16, 1.16])
+	var spine_valid: Dictionary = road_system.validate_build_path(spine_id, spine_points, spine_widths)
 	if not road_system.place_build_path(spine_id, spine_points, spine_widths):
-		return _collect_service_test_access_paths(road_system, prefix)
+		print("[GameplaySmoke] Service fixture path failed: ", spine_id, " validation=", spine_valid)
+		return created_paths
+	created_paths.append(spine_id)
 	for index in range(branch_zs.size()):
 		var branch_z := float(branch_zs[index])
 		var branch_id := prefix + "_branch_" + str(index)
@@ -2721,32 +2717,20 @@ func _create_service_test_access_network(road_system: Node, prefix: String, bran
 			Vector3(1.0, 0.175, branch_z),
 			Vector3(3.0, 0.175, branch_z)
 		])
+		var branch_valid: Dictionary = road_system.validate_build_path(branch_id, branch_points, width_pair)
 		if not road_system.place_build_path(branch_id, branch_points, width_pair):
-			return _collect_service_test_access_paths(road_system, prefix)
-	return _collect_service_test_access_paths(road_system, prefix)
+			print("[GameplaySmoke] Service fixture path failed: ", branch_id, " validation=", branch_valid)
+			return created_paths
+		created_paths.append(branch_id)
+	return created_paths
 
 
 func _remove_service_test_access_network(road_system: Node, path_ids: Array[String]) -> void:
 	if not road_system is RoadSystemV3Script:
 		return
-	# Branch endpoints split the spine into multiple graph paths. Remove every
-	# generated split fragment as well as each authored path, in dependency order.
-	var branch_ids: Array[String] = []
-	var spine_ids: Array[String] = []
-	var frontage_ids: Array[String] = []
-	for path_id in path_ids:
-		if path_id.contains("_branch_"):
-			branch_ids.append(path_id)
-		elif path_id.contains("_spine"):
-			spine_ids.append(path_id)
-		elif path_id.contains("_home_frontage"):
-			frontage_ids.append(path_id)
-	for path_id in branch_ids:
-		road_system.remove_path(path_id)
-	for path_id in spine_ids:
-		road_system.remove_path(path_id)
-	for path_id in frontage_ids:
-		road_system.remove_path(path_id)
+	# Road V3 removes all graph-split fragments when the authored root path is removed.
+	for index in range(path_ids.size() - 1, -1, -1):
+		road_system.remove_path(path_ids[index])
 
 func _test_sewage_service_happiness() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
