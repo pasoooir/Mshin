@@ -89,6 +89,11 @@ func _ready() -> void:
 func _build_highway_traffic() -> void:
 	var traffic := HighwayTrafficVisualScript.new()
 	traffic.name = "HighwayTraffic"
+	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	if is_instance_valid(road_system) and road_system.get_script() == RoadSystemV3Script:
+		traffic.configure(road_system)
+	else:
+		push_error("[WorldPresentation] Directional highway traffic requires the authoritative Road V3 route graph.")
 	add_child(traffic)
 
 func _build_environment() -> void:
@@ -723,10 +728,11 @@ func _build_coastal_highway() -> void:
 
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
-	# The two-way connector meets only the city-facing carriageway. The
-	# opposite guardrail and central median remain uninterrupted.
+	# The eastbound on/off ramps pass through the city-facing outer guardrail.
+	# Westbound ramps cross above the carriageway and median on an elevated deck.
 	if side > 0.0:
-		gaps.append(Vector2(-HIGHWAY_GATEWAY_CLEARANCE_HALF, HIGHWAY_GATEWAY_CLEARANCE_HALF))
+		gaps.append(Vector2(-22.0, -2.0))
+		gaps.append(Vector2(10.0, 30.0))
 	return gaps
 
 
