@@ -182,8 +182,8 @@ func _ready() -> void:
 	presentation._road_system_cache = road_system
 	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
 	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
-	if east_clearance_gaps.size() != 2 or not west_clearance_gaps.is_empty():
-		push_error("[VisualPresentationSmoke] The city-facing highway barrier must open at both eastbound ramp throats only")
+	if east_clearance_gaps.size() != 2 or west_clearance_gaps.size() != 1:
+		push_error("[VisualPresentationSmoke] The interchange must open two eastbound throats and one westbound exit throat only")
 		get_tree().quit(1)
 		return
 	var scene_road_system := road_system
@@ -194,8 +194,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Road V3 must initialize before highway guardrails and ramps are instantiated")
 		get_tree().quit(1)
 		return
-	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 4:
-		push_error("[VisualPresentationSmoke] Rendered guardrail segments must contain exactly two ramp openings on the city-facing side")
+	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 5:
+		push_error("[VisualPresentationSmoke] Rendered guardrail segments must contain the two eastbound openings and one westbound exit opening")
 		get_tree().quit(1)
 		return
 	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + 13.35
@@ -207,6 +207,13 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Guardrail opening must align with the actual ramp/rail intersection: " + ramp_id)
 			get_tree().quit(1)
 			return
+	var west_outer_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X - 13.35
+	var west_exit_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID, west_outer_rail_x)
+	var west_exit_gap: Vector2 = west_clearance_gaps[0]
+	if not is_finite(west_exit_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_exit_crossing_z) > 0.001 or west_exit_gap.y - west_exit_gap.x < 19.9:
+		push_error("[VisualPresentationSmoke] Westbound exit guardrail opening must align with the actual flyover divergence")
+		get_tree().quit(1)
+		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
 	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_OFFSET + WorldPresentationScript.HIGHWAY_CARRIAGEWAY_WIDTH * 0.5
 	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
