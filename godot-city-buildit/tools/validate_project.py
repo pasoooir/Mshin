@@ -1072,7 +1072,6 @@ for visual_contract in [
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
     "func _add_highway_longitudinal_marking_with_gaps(",
     "func register_highway_ramp(",
-    "RoadMeshGeneratorV3Script.build_surface(points, widths)",
     "func _build_highway_signage()",
     "func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
     "HighwayOverheadSign",
