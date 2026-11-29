@@ -36,7 +36,7 @@ func _initialize() -> void:
 		return
 
 	infrastructure.free()
-	print("[HighwayTunnelInfrastructureSmoke] PASS: generated mountain shells, continuous passable tunnel bores and aligned motorway portals")
+	print("[HighwayTunnelInfrastructureSmoke] PASS: mountain/tunnel dimensions, mesh tessellation budgets and aligned motorway portals")
 	quit(0)
 
 
