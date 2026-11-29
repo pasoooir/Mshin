@@ -665,8 +665,9 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-	# Guardrails remain separate from the V3 asphalt ribbons. Only the single
-	# two-way city connector receives an opening in the city-facing guardrail.
+	# Guardrails remain separate from the V3 asphalt ribbons. The two
+	# eastbound directional ramps receive individual openings; elevated
+	# westbound ramps pass above the intact outer guardrail and median.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	rail_mesh.subdivide_depth = 32
@@ -722,6 +723,7 @@ func _build_coastal_highway() -> void:
 	_add_sidewalk_segment(54.25, 81.5)
 	_build_highway_access_markings()
 	_build_highway_city_connector()
+	_build_highway_ramp_supports()
 	_build_highway_signage()
 	_build_highway_reflectors()
 
@@ -784,6 +786,35 @@ func _build_highway_city_connector() -> void:
 		return
 	if not road_system.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 could not initialize the continuous two-lane city connector.")
+
+func _build_highway_ramp_supports() -> void:
+	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
+		return
+	var support_material := StandardMaterial3D.new()
+	support_material.albedo_color = Color("#AEB4B1")
+	support_material.roughness = 0.88
+	for ramp_id in [RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
+		var ramp: Dictionary = road_system.graph.get_path(ramp_id)
+		var points: PackedVector3Array = ramp.get("points", PackedVector3Array())
+		for point in points:
+			if point.y < 2.5:
+				continue
+			var support_x := point.x
+			if point.x < -45.0:
+				if absf(point.x - HIGHWAY_CENTER_X) > 2.0:
+					continue
+				support_x = HIGHWAY_CENTER_X
+			var support_height := maxf(0.5, point.y - 0.35)
+			var pier := MeshInstance3D.new()
+			pier.name = "HighwayRampPier_%s_%.0f" % [ramp_id, point.z]
+			var pier_mesh := BoxMesh.new()
+			pier_mesh.size = Vector3(0.72, support_height, 0.72)
+			pier.mesh = pier_mesh
+			pier.position = Vector3(support_x, 0.2 + support_height * 0.5, point.z)
+			pier.material_override = support_material
+			pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(pier)
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
