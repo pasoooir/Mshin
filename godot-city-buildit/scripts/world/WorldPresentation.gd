@@ -819,7 +819,7 @@ func _build_coastal_highway() -> void:
 	median_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	median_multimesh.mesh = median_mesh
 	median_multimesh.instance_count = 1
-	median_multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, 0.0))))
+	median_multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)))
 	var median := MultiMeshInstance3D.new()
 	median.name = "HighwayConcreteMedian"
 	median.multimesh = median_multimesh
