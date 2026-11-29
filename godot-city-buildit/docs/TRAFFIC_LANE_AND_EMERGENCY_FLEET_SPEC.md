@@ -19,7 +19,7 @@ The world scale is 1 unit = 1 metre. A base speed of 2.083333 m/s is multiplied 
 | City road | 4x | 30 km/h |
 | External divided motorway | 16x | 120 km/h |
 
-The motorway is represented by its own world-space-aligned route over the existing six-lane visual road at X = -55 m. It is not inferred from negative city-grid coordinates; negative city streets continue to use the city multiplier. Northbound and southbound traffic have separate one-way routes and do not make U-turns across the median.
+The motorway is represented by its own world-space-aligned route over the seven-lane divided visual road with four lanes eastbound and three lanes westbound, centred at X = -55.7 m. It is not inferred from negative city-grid coordinates; negative city streets continue to use the city multiplier. Eastbound and westbound traffic have separate one-way routes with direction-specific lane offsets and do not make U-turns across the median.
 
 ## Lane discipline
 

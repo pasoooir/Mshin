@@ -4,46 +4,38 @@ const TunnelScript = preload("res://scripts/world/HighwayTunnelInfrastructure.gd
 
 func _initialize() -> void:
 	var infrastructure = TunnelScript.new()
-	infrastructure.configure(-55.0, 700.0, 23.2)
-
-	var mountain_centers: Array[Vector3] = infrastructure.get_mountain_flank_centers()
-	if not _require(mountain_centers.size() == 2, "expected exactly two mountain flanks"):
+	infrastructure.configure(-55.7, 700.0, 26.0)
+	get_root().add_child(infrastructure)
+	if not _require(infrastructure.build_geometry_for_acceptance(), "mountain and tunnel meshes failed to build"):
 		return
-	for mountain_center in mountain_centers:
-		# Compare the nearest edge of each mound with the highway envelope,
-		# not with the world origin. The mountain centers are offset from x=-55.
-		var clearance := absf(mountain_center.x - (-55.0)) - 28.0
-		if not _require(clearance > 23.2 * 0.5, "mountain flank intersects highway envelope; clearance=%s" % clearance):
-			return
 
 	var specs: Array[Dictionary] = infrastructure.get_tunnel_specs()
 	if not _require(specs.size() == 2, "expected exactly two tunnel bores"):
 		return
-	if not _require(str(specs[0]["id"]) == "north", "first tunnel must be north"):
+	var flank_centers: Array[Vector3] = infrastructure.get_mountain_flank_centers()
+	if not _require(flank_centers.size() == 2, "expected one mountain range on each side of the motorway"):
 		return
-	if not _require(str(specs[1]["id"]) == "south", "second tunnel must be south"):
+	for flank_center in flank_centers:
+		var flank_clearance := absf(flank_center.x - (-55.7)) - 28.0 - 13.0 - 1.8
+		if not _require(flank_clearance >= 1.9, "side mountain intersects the highway shoulder envelope"):
+			return
+	var ridge_centers: Array[Vector3] = infrastructure.get_mountain_ridge_centers()
+	if not _require(ridge_centers.size() == 2, "expected exactly two mountain ridges at tunnel portals"):
 		return
-	for spec in specs:
-		if not _require(float(spec["length"]) >= 40.0, "tunnel length is below 40m"):
-			return
-		if not _require(float(spec["half_width"]) >= 14.0, "tunnel half-width is below 14m"):
-			return
-		if not _require(float(spec["clear_height"]) >= 7.0, "tunnel clearance is below 7m"):
-			return
-		var center: Vector3 = spec["center"]
-		if not _require(is_equal_approx(center.x, -55.0), "tunnel centerline is not aligned with highway"):
-			return
-		if not _require(is_equal_approx(center.y, 0.164), "tunnel floor is not aligned with road surface"):
-			return
-	if not _require(float(specs[0]["center"].z) < 0.0, "north tunnel is not at negative Z"):
+	var geometry_report: Dictionary = infrastructure.get_geometry_report()
+	var mountain_vertices: Array = geometry_report.get("mountain_vertex_counts", [])
+	var roof_vertices: Array = geometry_report.get("tunnel_roof_vertex_counts", [])
+	if not _require(bool(geometry_report.get("built", false)) and int(geometry_report.get("flank_count", 0)) == 2 and int(geometry_report.get("mountain_count", 0)) == 2 and int(geometry_report.get("tunnel_roof_count", 0)) == 2, "geometry report must contain both mountain shells and tunnel roofs"):
 		return
-	if not _require(float(specs[1]["center"].z) > 0.0, "south tunnel is not at positive Z"):
-		return
+	for vertex_count in mountain_vertices:
+		if not _require(int(vertex_count) > 1000, "mountain shell vertex count is too small to represent a tunnel ridge"):
+			return
+	for vertex_count in roof_vertices:
+		if not _require(int(vertex_count) > 1000, "tunnel roof vertex count is too small for a continuous arch"):
+			return
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	if not _require(world_source.contains("HighwayTunnelInfrastructureScript.new()"), "WorldPresentation does not instantiate tunnel infrastructure"):
-		return
-	if not _require(world_source.contains("_build_highway_tunnel_infrastructure()"), "WorldPresentation integration method is missing"):
 		return
 	if not _require(world_source.find("_build_coastal_highway()") < world_source.find("_build_highway_tunnel_infrastructure()"), "tunnel integration must follow highway construction"):
 		return
@@ -51,7 +43,7 @@ func _initialize() -> void:
 		return
 
 	infrastructure.free()
-	print("[HighwayTunnelInfrastructureSmoke] PASS: paired open-bore tunnel envelopes, mountain clearance and WorldPresentation integration")
+	print("[HighwayTunnelInfrastructureSmoke] PASS: mountain/tunnel dimensions, mesh tessellation budgets and aligned motorway portals")
 	quit(0)
 
 

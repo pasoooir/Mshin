@@ -102,6 +102,14 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-v3-migration.log; then exit 1; fi
           grep -F "[RoadSystemV3MigrationSmoke] PASS" /tmp/godot-road-v3-migration.log
 
+      - name: Seven-lane highway topology acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/SevenLaneHighwayAcceptanceSmoke.gd 2>&1 | tee /tmp/godot-seven-lane-highway.log
+          if grep -E "SCRIPT ERROR|ERROR:|FAIL:" /tmp/godot-seven-lane-highway.log; then exit 1; fi
+          grep -F "[SevenLaneHighwayAcceptanceSmoke] PASS" /tmp/godot-seven-lane-highway.log
+
       - name: Highway tunnel infrastructure acceptance test
         run: |
           set -o pipefail

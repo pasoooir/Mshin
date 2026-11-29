@@ -15,12 +15,10 @@ const HIGHWAY_FOLLOW_LOOKAHEAD := 150.0
 const HIGHWAY_OVERTAKE_TRIGGER_GAP := 105.0
 const HIGHWAY_OVERTAKE_SPEED_DELTA := 2.0
 const HIGHWAY_OVERTAKE_PASS_CLEARANCE := 18.0
-const HIGHWAY_PASSING_LANE_INDEX := 2
 const HIGHWAY_REAR_SAFE_GAP := 24.0
 const HIGHWAY_FRONT_SAFE_GAP := 42.0
 const HIGHWAY_LANE_CHANGE_DURATION := 1.45
 const HIGHWAY_LANE_CHANGE_COOLDOWN := 3.5
-const HIGHWAY_LANE_OFFSETS: Array[float] = [-3.5, 0.0, 3.5]
 const INITIAL_VEHICLES_PER_LANE := 4
 const VEHICLE_SPAWN_INTERVAL_MIN := 2.8
 const VEHICLE_SPAWN_INTERVAL_MAX := 4.0
@@ -154,6 +152,14 @@ func get_vehicle_lane(index: int) -> Dictionary:
 		"route_kind": str(vehicle["route_kind"])
 	}
 
+func _get_route_lane_offsets(route: Dictionary) -> Array[float]:
+	var raw_offsets: Array = route.get("lane_offsets", [-3.5, 0.0, 3.5])
+	var offsets: Array[float] = []
+	for value in raw_offsets:
+		offsets.append(float(value))
+	return offsets
+
+
 func _prepare_route_cache() -> bool:
 	for route_id in _routes.keys():
 		var route: Dictionary = _routes[route_id]
@@ -183,12 +189,13 @@ func _build_initial_fleet() -> void:
 		var route_id := "eastbound_through" if int(direction) > 0 else "westbound_through"
 		var route: Dictionary = _routes[route_id]
 		var route_length := float(route["length"])
+		var lane_offsets := _get_route_lane_offsets(route)
 		var lane_stagger := 55.0
 		var start_progress := 150.0
 		var end_margin := 35.0
-		var usable_span := route_length - start_progress - end_margin - float(HIGHWAY_LANE_OFFSETS.size() - 1) * lane_stagger
+		var usable_span := route_length - start_progress - end_margin - float(lane_offsets.size() - 1) * lane_stagger
 		var slot_spacing := usable_span / float(INITIAL_VEHICLES_PER_LANE - 1)
-		for lane_index in range(HIGHWAY_LANE_OFFSETS.size()):
+		for lane_index in range(lane_offsets.size()):
 			for slot in range(INITIAL_VEHICLES_PER_LANE):
 				# Spread the fleet through the highway section beyond the merge
 				# zone, while staggering adjacent lanes for safe lane changes.
@@ -245,7 +252,7 @@ func _process(delta: float) -> void:
 			vehicle["decision_timer"] = _rng.randf_range(2.8, 7.5)
 		if str(vehicle["route_kind"]) == "through" and not bool(vehicle["changing_lane"]):
 			_vehicles[index] = vehicle
-			if int(vehicle["lane_index"]) == HIGHWAY_PASSING_LANE_INDEX:
+			if int(vehicle["lane_index"]) == int(route.get("passing_lane_index", _get_route_lane_offsets(route).size() - 1)):
 				_try_return_to_cruising_lane(index, lead, current_sample)
 			else:
 				_try_overtake(index, lead, current_sample)
@@ -258,7 +265,7 @@ func _process(delta: float) -> void:
 			if weight >= 1.0:
 				vehicle["changing_lane"] = false
 				vehicle["lane_index"] = int(vehicle["lane_change_to_lane"])
-				vehicle["lane_offset"] = HIGHWAY_LANE_OFFSETS[int(vehicle["lane_index"])]
+				vehicle["lane_offset"] = _get_route_lane_offsets(route)[int(vehicle["lane_index"])]
 				if int(vehicle["lane_index"]) == int(vehicle["return_lane_index"]):
 					vehicle["return_lane_index"] = -1
 					vehicle["overtake_target_node"] = null
@@ -297,10 +304,10 @@ func _spawn_random_route_vehicle() -> void:
 			route_id = "westbound_city_exit"
 		4, 6:
 			route_id = "eastbound_through"
-			lane_index = _rng.randi_range(0, HIGHWAY_LANE_OFFSETS.size() - 1)
+			lane_index = _rng.randi_range(0, _get_route_lane_offsets(_routes[route_id]).size() - 1)
 		5, 7:
 			route_id = "westbound_through"
-			lane_index = _rng.randi_range(0, HIGHWAY_LANE_OFFSETS.size() - 1)
+			lane_index = _rng.randi_range(0, _get_route_lane_offsets(_routes[route_id]).size() - 1)
 	_spawn_vehicle(route_id, lane_index, 0.0)
 	_spawn_serial += 1
 
@@ -309,8 +316,9 @@ func _spawn_vehicle(route_id: String, lane_index: int, progress: float) -> void:
 		return
 	var route: Dictionary = _routes[route_id]
 	var kind := str(route["kind"])
-	var actual_lane := clampi(lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)
-	var lane_offset := HIGHWAY_LANE_OFFSETS[actual_lane] if kind == "through" else 0.0
+	var lane_offsets := _get_route_lane_offsets(route)
+	var actual_lane := clampi(lane_index, 0, lane_offsets.size() - 1)
+	var lane_offset := lane_offsets[actual_lane] if kind == "through" else 0.0
 	var palette: Array[Color] = [
 		Color("#D64B3F"), Color("#E5E7E8"), Color("#285E91"),
 		Color("#D8B64A"), Color("#3D454B"), Color("#6D9B72")
@@ -456,9 +464,11 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 		_overtake_rejected_zone += 1
 		return
 	var current_lane := int(vehicle["lane_index"])
-	if current_lane >= HIGHWAY_PASSING_LANE_INDEX:
+	var lane_offsets := _get_route_lane_offsets(_routes[str(vehicle["route_id"])])
+	var passing_lane_index := int(_routes[str(vehicle["route_id"])].get("passing_lane_index", lane_offsets.size() - 1))
+	if current_lane >= passing_lane_index:
 		return
-	var candidate_lane := HIGHWAY_PASSING_LANE_INDEX
+	var candidate_lane := passing_lane_index
 	var gaps := _get_lane_gaps(vehicle_index, candidate_lane)
 	if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
 		_overtake_rejected_gap += 1
@@ -469,7 +479,7 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 	vehicle["return_lane_index"] = current_lane
 	vehicle["overtake_target_node"] = lead.get("node")
 	vehicle["lane_change_from_offset"] = float(vehicle["lane_offset"])
-	vehicle["lane_change_to_offset"] = HIGHWAY_LANE_OFFSETS[candidate_lane]
+	vehicle["lane_change_to_offset"] = lane_offsets[candidate_lane]
 	vehicle["lane_change_to_lane"] = candidate_lane
 	vehicle["lane_change_elapsed"] = 0.0
 	vehicle["changing_lane"] = true
@@ -484,7 +494,9 @@ func _try_overtake(vehicle_index: int, lead: Dictionary, own_sample: Dictionary)
 func _try_return_to_cruising_lane(vehicle_index: int, lead: Dictionary, own_sample: Dictionary) -> void:
 	var vehicle: Dictionary = _vehicles[vehicle_index]
 	var return_lane := int(vehicle.get("return_lane_index", -1))
-	if return_lane < 0 or return_lane >= HIGHWAY_PASSING_LANE_INDEX:
+	var lane_offsets := _get_route_lane_offsets(_routes[str(vehicle["route_id"])])
+	var passing_lane_index := int(_routes[str(vehicle["route_id"])].get("passing_lane_index", lane_offsets.size() - 1))
+	if return_lane < 0 or return_lane >= passing_lane_index:
 		return
 	if float(vehicle["lane_change_cooldown"]) > 0.0:
 		return
@@ -503,7 +515,7 @@ func _try_return_to_cruising_lane(vehicle_index: int, lead: Dictionary, own_samp
 	if float(gaps["front"]) < HIGHWAY_FRONT_SAFE_GAP or float(gaps["rear"]) < HIGHWAY_REAR_SAFE_GAP:
 		return
 	vehicle["lane_change_from_offset"] = float(vehicle["lane_offset"])
-	vehicle["lane_change_to_offset"] = HIGHWAY_LANE_OFFSETS[return_lane]
+	vehicle["lane_change_to_offset"] = lane_offsets[return_lane]
 	vehicle["lane_change_to_lane"] = return_lane
 	vehicle["lane_change_elapsed"] = 0.0
 	vehicle["changing_lane"] = true
@@ -513,7 +525,8 @@ func _try_return_to_cruising_lane(vehicle_index: int, lead: Dictionary, own_samp
 func _get_lane_gaps(vehicle_index: int, lane_index: int) -> Dictionary:
 	var source: Dictionary = _vehicles[vehicle_index]
 	var source_route: Dictionary = _routes[str(source["route_id"])]
-	var source_sample := _sample_route(source_route, float(source["progress"]), HIGHWAY_LANE_OFFSETS[lane_index])
+	var source_offsets := _get_route_lane_offsets(source_route)
+	var source_sample := _sample_route(source_route, float(source["progress"]), source_offsets[clampi(lane_index, 0, source_offsets.size() - 1)])
 	if source_sample.is_empty():
 		return {"front": 0.0, "rear": 0.0}
 	var target_position: Vector3 = source_sample["position"]

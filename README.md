@@ -1776,7 +1776,7 @@ The camera change must be assessed together with the city renderer. The followin
 
 - [x] Replace the starter temperate ground palette with a brighter Australian coastal grassland palette; retain subtle olive variation without turning locked plots into dark brown wasteland.
 - [x] Brighten the distant green land and mountain vegetation, and reduce atmospheric fog so the ridge silhouette remains readable.
-- [x] Bring the mountain ring closer to the city and raise its rolling ridgelines; align the north/south highway tunnel portals with the existing six-lane motorway.
+- [x] Bring the mountain ring closer to the city and raise its rolling ridgelines; align the north/south highway tunnel portals with the seven-lane 4+3 motorway.
 - [x] Extend the main camera far clip to 720 world units so the outer ridge and tunnel portals are not clipped by the previous 280-unit limit.
 - [x] Add visual smoke assertions for the starter grass palette, main-camera far clip and mountain visibility envelope.
 - [ ] Pass exact-head Godot visual/gameplay validation, Android Debug APK export and Web/Chromium desktop/mobile smoke.

@@ -17,11 +17,14 @@ const WESTBOUND_EXIT_RAMP_ID := HIGHWAY_RAMP_PREFIX + "westbound_exit"
 const HIGHWAY_RAMP_WIDTH := 4.4
 const RAMP_START_STUB_PREFIX := "__ramp_stub_start__"
 const RAMP_END_STUB_PREFIX := "__ramp_stub_end__"
-const HIGHWAY_EASTBOUND_X := -49.0
-const HIGHWAY_WESTBOUND_X := -61.0
+const HIGHWAY_EASTBOUND_X := -48.3
+const HIGHWAY_WESTBOUND_X := -61.7
 const HIGHWAY_HALF_LENGTH := 350.0
-const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
-const GATEWAY_CONNECTOR_START_X := -43.38
+const HIGHWAY_EASTBOUND_WIDTH := 14.0
+const HIGHWAY_WESTBOUND_WIDTH := 11.2
+const HIGHWAY_EASTBOUND_LANE_OFFSETS: Array[float] = [-5.25, -1.75, 1.75, 5.25]
+const HIGHWAY_WESTBOUND_LANE_OFFSETS: Array[float] = [-3.5, 0.0, 3.5]
+const GATEWAY_CONNECTOR_START_X := -41.48
 const GATEWAY_CONNECTOR_END_X := -16.5
 const GATEWAY_SURFACE_Y := 0.175
 const HIGHWAY_SURFACE_Y := 0.164
@@ -152,7 +155,7 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
 		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+		PackedFloat32Array([HIGHWAY_EASTBOUND_WIDTH, HIGHWAY_EASTBOUND_WIDTH])
 	):
 		return false
 	if not _ensure_topology_path(
@@ -162,7 +165,7 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
 		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+		PackedFloat32Array([HIGHWAY_WESTBOUND_WIDTH, HIGHWAY_WESTBOUND_WIDTH])
 	):
 		return false
 	if not _ensure_topology_path(candidate, GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
@@ -880,7 +883,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
 		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+		PackedFloat32Array([HIGHWAY_EASTBOUND_WIDTH, HIGHWAY_EASTBOUND_WIDTH])
 	):
 		return null
 	if not candidate.add_path(
@@ -889,7 +892,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
 		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+		PackedFloat32Array([HIGHWAY_WESTBOUND_WIDTH, HIGHWAY_WESTBOUND_WIDTH])
 	):
 		return null
 	if not candidate.add_path(GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
@@ -1020,8 +1023,8 @@ func get_directional_traffic_routes() -> Dictionary:
 	if east_entry.size() < 2 or east_exit.size() < 2 or west_entry.size() < 2 or west_exit.size() < 2:
 		return {}
 	var routes := {
-		"eastbound_through": {"points": east_main, "direction": 1, "kind": "through", "source": "motorway", "lane_count": 3},
-		"westbound_through": {"points": west_main, "direction": -1, "kind": "through", "source": "motorway", "lane_count": 3}
+		"eastbound_through": {"points": east_main, "direction": 1, "kind": "through", "source": "motorway", "lane_count": 4, "lane_offsets": HIGHWAY_EASTBOUND_LANE_OFFSETS, "passing_lane_index": 3},
+		"westbound_through": {"points": west_main, "direction": -1, "kind": "through", "source": "motorway", "lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS, "passing_lane_index": 2}
 	}
 	var east_entry_route := PackedVector3Array([city_access, gateway_city_end, east_entry[0]])
 	for i in range(1, east_entry.size()):
