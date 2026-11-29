@@ -525,6 +525,17 @@ func place_road_path(path_cells: Array[Vector2i]) -> bool:
 		road_placed.emit(cell)
 	return true
 
+func get_road_cell_equivalent_count() -> int:
+	var total_length := 0.0
+	for path_id in graph.get_path_ids():
+		if _is_protected_path_id(path_id):
+			continue
+		var path := graph.get_path(path_id)
+		var points: PackedVector3Array = path.get("points", PackedVector3Array())
+		for index in range(points.size() - 1):
+			total_length += points[index].distance_to(points[index + 1])
+	return roundi(total_length / 2.0)
+
 func get_road_level(cell: Vector2i) -> int:
 	var path_id := _path_id_at_cell(cell)
 	if path_id.is_empty():
