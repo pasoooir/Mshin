@@ -709,91 +709,14 @@ func _create_highway_surface_mesh(center_x: float, width: float, length: float, 
 	var widths := PackedFloat32Array([width, width])
 	return RoadMeshGeneratorV3Script.build_surface(points, widths)
 func _build_coastal_highway() -> void:
-	# The highway is a permanent landmark, not a buildable city road. Its
-	# carriageways, shoulders, median and connector are deliberately separate.
-	var shoulder := MeshInstance3D.new()
-	shoulder.name = "HighwayShoulder"
-	# Render the paved shoulder as a single top-only surface. A solid BoxMesh
-	# exposed side/bottom faces along the full 700 m edge and produced bright
-	# raster-fringes against the terrain in mobile Compatibility/WebGL.
-	shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)
-	shoulder.position = Vector3.ZERO
-	# The full-width paved shoulder must read as continuous road pavement,
-	# not as a flat grey placeholder beneath the carriageways. Reuse the same
-	# local asphalt aggregate/normal maps with a slightly lighter shoulder tint.
-	var shoulder_material := _create_asphalt_material()
-	shoulder_material.albedo_color = Color("#737A76")
-	shoulder_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shoulder_material.uv1_scale = Vector3(HIGHWAY_SHOULDER_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)
-	shoulder.material_override = shoulder_material
-	add_child(shoulder)
-
-	# Two independent carriageways flank a continuous raised median. City access
-	# stays entirely on the city-facing side of the eastbound carriageway.
-	var highway_asphalt := _create_asphalt_material()
-	# Match the city-road material's world-space texel density (one repeat per
-	# eight metres). The previous 9x72 scale compressed the aggregate across
-	# the motorway width while retaining the deliberate charcoal motorway tone used to distinguish high-speed infrastructure from local streets.
-	highway_asphalt.albedo_color = Color("#555C59")
-	highway_asphalt.uv1_scale = Vector3(HIGHWAY_CARRIAGEWAY_WIDTH / 8.0, HIGHWAY_LENGTH / 8.0, 1.0)
-	const CARRIAGEWAY_WIDTH := HIGHWAY_CARRIAGEWAY_WIDTH
-	const CARRIAGEWAY_OFFSET := HIGHWAY_CARRIAGEWAY_OFFSET
-	for direction_index in range(2):
-		var side := -1.0 if direction_index == 0 else 1.0
-		var carriageway := MeshInstance3D.new()
-		carriageway.name = "HighwayCarriageway_Westbound" if direction_index == 0 else "HighwayCarriageway_Eastbound"
-		carriageway.mesh = _create_highway_surface_mesh(
-			HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET,
-			CARRIAGEWAY_WIDTH,
-			HIGHWAY_LENGTH,
-			0.159,
-			2,
-			32
-		)
-		carriageway.position = Vector3.ZERO
-		carriageway.material_override = highway_asphalt
-		carriageway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(carriageway)
-
-
-	# Shoulder bands are split at the gateway and both slip-ramp crossings;
-	# a continuous strip here would visually cover the ramp pavement.
-	var shoulder_strip_mesh := BoxMesh.new()
-	shoulder_strip_mesh.size = Vector3(1.25, 0.012, HIGHWAY_LENGTH - 2.0)
-	var shoulder_segments := _get_highway_segment_specs(HIGHWAY_LENGTH - 2.0)
-	var shoulder_strips := MultiMesh.new()
-	shoulder_strips.transform_format = MultiMesh.TRANSFORM_3D
-	shoulder_strips.mesh = shoulder_strip_mesh
-	shoulder_strips.instance_count = shoulder_segments.size()
-	for index in range(shoulder_segments.size()):
-		var segment: Vector3 = shoulder_segments[index]
-		var segment_length := segment.z - segment.y
-		var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, segment_length / (HIGHWAY_LENGTH - 2.0)))
-		var center_z := (segment.y + segment.z) * 0.5
-		shoulder_strips.set_instance_transform(index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)))
-	var shoulder_strip_instance := MultiMeshInstance3D.new()
-	shoulder_strip_instance.name = "HighwayShoulderStrips"
-	shoulder_strip_instance.multimesh = shoulder_strips
-	var shoulder_strip_material := StandardMaterial3D.new()
-	shoulder_strip_material.albedo_color = Color("#A0A4A0")
-	shoulder_strip_material.roughness = 1.0
-	shoulder_strip_instance.material_override = shoulder_strip_material
-	add_child(shoulder_strip_instance)
-
-	# Three lanes in each direction. Four dashed separators are one MultiMesh,
-	# not 124 individual MeshInstance3D nodes.
+	# Road V3 owns all permanent highway/Gateway asphalt, shoulders, edge
+	# markings, ramp tapers and junction surfaces. WorldPresentation is limited
+	# to non-road infrastructure layered over that authoritative geometry.
 	_add_highway_lane_dashes()
-	for side in [-1.0, 1.0]:
-		var edge_x: float = HIGHWAY_CENTER_X + float(side) * 11.6
-		_add_highway_longitudinal_marking_with_gaps(edge_x, 0.164, 0.12, HIGHWAY_LENGTH - 2.0, Color("#E8ECE8"), side)
-		var shoulder_line_x: float = HIGHWAY_CENTER_X + float(side) * HIGHWAY_SHOULDER_LINE_OFFSET
-		_add_highway_longitudinal_marking_with_gaps(shoulder_line_x, 0.108, 0.10, HIGHWAY_LENGTH - 2.0, Color("#DDE2DE"), side)
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
 
-	# Keep the raised concrete median continuous. The city connector begins
-	# outside the eastbound carriageway and must never cut through the median.
+	# Raised concrete median between the two independent carriageway paths.
 	var median_mesh := BoxMesh.new()
 	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
 	var median_multimesh := MultiMesh.new()
@@ -811,10 +734,8 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-
-
-	# Three steel W-beam rails per side. The segment list preserves the
-	# gateway opening and two separate ramp portals on the city-facing edge.
+	# Guardrails remain separate from the V3 asphalt ribbons. The segment list
+	# preserves the Gateway opening and both slip-ramp portals.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	rail_mesh.subdivide_depth = 32
@@ -863,33 +784,16 @@ func _build_coastal_highway() -> void:
 	guardrail_posts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(guardrail_posts)
 
-	# The existing sidewalks stop at the access opening, preserving the city
-	# pedestrian edge while avoiding a floating strip across the carriageway.
+	# Preserve pedestrian edges and non-asphalt wayfinding details.
 	_add_sidewalk_segment(-54.25, 81.5)
 	_add_sidewalk_segment(-6.45, 4.1)
 	_add_sidewalk_segment(6.45, 4.1)
 	_add_sidewalk_segment(54.25, 81.5)
-
-	var connector_bounds := _get_highway_connector_bounds()
-	var connector_length := connector_bounds.y - connector_bounds.x
-	var connector_center_x := (connector_bounds.x + connector_bounds.y) * 0.5
-	var access_road := MeshInstance3D.new()
-	access_road.name = "HighwayCityConnector"
-	# A top-only city-side connector avoids the old 52.5 m crossbar that
-	# overlapped both carriageways and visually turned the motorway into a
-	# four-way at-grade crossing.
-	access_road.mesh = _create_highway_surface_mesh(connector_center_x, connector_length, 8.0, 0.175, 4, 2)
-	access_road.position = Vector3.ZERO
-	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
-	connector_asphalt.uv1_scale = Vector3(connector_length / 8.0, 8.0 / 8.0, 1.0)
-	access_road.material_override = connector_asphalt
-	access_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-	add_child(access_road)
 	_build_highway_access_markings()
 	_build_highway_access_ramps()
 	_build_highway_signage()
 	_build_highway_reflectors()
+
 
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	var gaps: Array[Vector2] = []
