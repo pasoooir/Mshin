@@ -14,6 +14,7 @@ const RoadNetworkManagerScript = preload("res://scripts/roads/systems/RoadNetwor
 const RoadNetworkDataScript = preload("res://scripts/roads/data/RoadNetworkData.gd")
 const RoadJunctionDataScript = preload("res://scripts/roads/data/RoadJunctionData.gd")
 const RoadValidationScript = preload("res://scripts/roads/systems/RoadValidation.gd")
+const RoadJunctionGeneratorScript = preload("res://scripts/roads/geometry/RoadJunctionGenerator.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -163,6 +164,22 @@ func _test_road_geometry_v2_foundation() -> void:
 	dangling_junction.connected_path_ids = ["network_path", "missing_path"]
 	invalid_network.junctions.append(dangling_junction)
 	_check(not RoadValidationScript.validate_network(invalid_network).is_empty(), "Road network validation must reject junctions that reference missing path IDs.")
+
+	var t_arms: Array[Dictionary] = [
+		{"direction": Vector3(0.0, 0.0, -1.0), "width": 6.0},
+		{"direction": Vector3(1.0, 0.0, 0.0), "width": 6.0},
+		{"direction": Vector3(-1.0, 0.0, 0.0), "width": 6.0}
+	]
+	var t_junction: ArrayMesh = RoadJunctionGeneratorScript.build_junction_mesh(Vector3.ZERO, t_arms)
+	_check(t_junction != null and t_junction.get_surface_count() == 1, "A three-arm T junction must produce one continuous filled deck mesh.")
+	if t_junction != null:
+		var t_vertices: PackedVector3Array = t_junction.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_check(t_vertices.size() >= 9, "A T junction deck must contain triangulated surface geometry.")
+
+	var cross_arms: Array[Dictionary] = t_arms.duplicate()
+	cross_arms.append({"direction": Vector3(0.0, 0.0, 1.0), "width": 6.0})
+	var cross_junction: ArrayMesh = RoadJunctionGeneratorScript.build_junction_mesh(Vector3.ZERO, cross_arms)
+	_check(cross_junction != null and cross_junction.get_surface_count() == 1, "A four-arm junction must produce one continuous filled deck mesh.")
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
