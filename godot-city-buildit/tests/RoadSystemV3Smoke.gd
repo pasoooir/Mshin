@@ -22,8 +22,8 @@ func _run() -> void:
 
 	var gateway: Dictionary = roads.graph.get_path(RoadSystem.GATEWAY_PATH_ID)
 	assert(not gateway.is_empty())
-	var gateway_points: PackedVector3Array = gateway["points"]
-	var gateway_widths: PackedFloat32Array = gateway["widths"]
+	var gateway_points: PackedVector3Array = roads._get_gateway_points()
+	var gateway_widths: PackedFloat32Array = roads._get_gateway_widths()
 	assert(gateway_points.size() == 2 and gateway_widths.size() == 2)
 	assert(is_equal_approx(gateway_points[0].x, RoadSystem.GATEWAY_CONNECTOR_START_X))
 	assert(is_equal_approx(gateway_points[1].x, RoadSystem.GATEWAY_CONNECTOR_END_X))
@@ -125,6 +125,7 @@ func _run() -> void:
 		assert(restored.should_render_path(ramp_id))
 	assert(restored.graph.get_path(RoadSystem.HIGHWAY_RAMP_PREFIX + "legacy_entry_exit").is_empty())
 	assert(restored.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
+	assert(restored.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 	assert(restored.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 
 	assert(roads.clear_city_paths())
