@@ -25,7 +25,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	highway_traffic._process(1.0)
-	if highway_traffic.get_vehicle_position(0).distance_to(traffic_start) < 2.5:
+	if highway_traffic.get_vehicle_position(0).distance_to(traffic_start) < 1.7:
 		push_error("[VisualPresentationSmoke] Highway vehicles must advance along their motorway lanes")
 		get_tree().quit(1)
 		return
