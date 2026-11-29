@@ -742,7 +742,9 @@ func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	# Westbound ramps are grade-separated and must leave the rail uninterrupted.
 	if side < 0.0:
 		return gaps
-	var road_system := get_parent().get_node_or_null("RoadSystem") if get_parent() else null
+	var road_system := _road_system_cache
+	if not is_instance_valid(road_system) and get_parent():
+		road_system = get_parent().get_node_or_null("RoadSystem")
 	if not is_instance_valid(road_system) or road_system.get_script() != RoadSystemV3Script:
 		return gaps
 	var rail_x := HIGHWAY_CENTER_X + 13.35
