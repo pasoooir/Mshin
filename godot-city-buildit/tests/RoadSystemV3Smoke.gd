@@ -1,0 +1,51 @@
+extends SceneTree
+
+const RoadSystem = preload("res://scripts/roads_v3/RoadSystemV3.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var roads := RoadSystem.new()
+	roads.set_render_scene_nodes_enabled(false)
+	assert(roads.initialize_gateway())
+	assert(roads.initialize_gateway())
+	assert(roads.get_path_count() == 1)
+	assert(roads.is_path_gateway_connected(roads.GATEWAY_PATH_ID))
+	var widths := PackedFloat32Array([6.0, 6.0])
+	var connected_points := PackedVector3Array([Vector3(-16.5, 0.175, 0.0), Vector3(-10.0, 0.175, 0.0)])
+	var validation := roads.validate_build_path("city-main", connected_points, widths)
+	assert(bool(validation.get("valid", false)))
+	assert(roads.place_build_path("city-main", connected_points, widths))
+	assert(roads.is_path_gateway_connected("city-main"))
+	var tee_points := PackedVector3Array([Vector3(-30.0, 0.175, -8.0), Vector3(-30.0, 0.175, 0.0)])
+	assert(roads.validate_build_path("north-tee", tee_points, widths).get("valid", false))
+	assert(roads.place_build_path("north-tee", tee_points, widths))
+	assert(roads.get_junction_count() == 1)
+	assert(roads.is_path_gateway_connected("north-tee"))
+	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
+	var split_gateway_ids := PackedStringArray()
+	for path_id in roads.graph.get_path_ids():
+		if path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"):
+			split_gateway_ids.append(path_id)
+	assert(split_gateway_ids.size() == 1)
+	assert(not roads.remove_build_path(RoadSystem.GATEWAY_PATH_ID))
+	assert(not roads.remove_build_path(split_gateway_ids[0]))
+	var disconnected_points := PackedVector3Array([Vector3(100.0, 0.175, 100.0), Vector3(110.0, 0.175, 100.0)])
+	assert(not roads.validate_build_path("isolated", disconnected_points, widths).get("valid", false))
+	var snapshot := roads.to_dict()
+	var restored := RoadSystem.new()
+	restored.set_render_scene_nodes_enabled(false)
+	assert(restored.restore_network(snapshot))
+	assert(restored.is_path_gateway_connected("north-tee"))
+	assert(restored.to_dict() == snapshot)
+	assert(roads.clear_city_paths())
+	assert(roads.get_junction_count() == 0)
+	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
+	for path_id in roads.graph.get_path_ids():
+		assert(path_id == RoadSystem.GATEWAY_PATH_ID or path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"))
+	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
+	roads.free()
+	restored.free()
+	print("[RoadSystemV3Smoke] PASS: permanent gateway, connected placement, T-junction split, access, save restore and protected clearing")
+	quit(0)
