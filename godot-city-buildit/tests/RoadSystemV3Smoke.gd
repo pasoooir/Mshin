@@ -107,12 +107,14 @@ func _run() -> void:
 
 	var invalid_migration_system := RoadSystem.new()
 	invalid_migration_system.set_render_scene_nodes_enabled(false)
+	assert(invalid_migration_system.initialize_gateway())
+	var invalid_migration_baseline := invalid_migration_system.get_path_count()
 	var invalid_migration := invalid_migration_system.migrate_legacy_roads([
 		[-23, -1, 1],
 		[20, 20, 1]
 	])
 	assert(not bool(invalid_migration.get("valid", false)))
-	assert(invalid_migration_system.get_path_count() == 4)
+	assert(invalid_migration_system.get_path_count() == invalid_migration_baseline)
 
 	roads.free()
 	restored.free()
