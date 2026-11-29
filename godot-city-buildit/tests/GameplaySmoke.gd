@@ -6,6 +6,7 @@ const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
+const RoadGeometryUtilsScript = preload("res://scripts/roads/geometry/RoadGeometryUtils.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
@@ -60,6 +61,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_road_grid_line_cardinal_continuity()
+	_test_road_geometry_v2_foundation()
 	_test_shared_asphalt_material_contract()
 	_test_city_road_surface_detail_contract()
 	_test_hud_touch_session_ownership()
@@ -71,6 +73,45 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
+
+
+func _test_road_geometry_v2_foundation() -> void:
+	var straight_points := PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 10.0),
+		Vector3(0.0, 0.0, 20.0)
+	])
+	var straight_widths := PackedFloat32Array([8.0, 8.0, 8.0])
+	var straight_frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(straight_points, straight_widths)
+	_check(straight_frames.size() == 3, "Road V2 must create one bounded join frame for every valid centerline knot.")
+	for frame in straight_frames:
+		_check(not bool(frame.get("bevel", true)), "A straight road must not create unnecessary bevel joins.")
+		var left: Vector3 = frame["left_out"]
+		var right: Vector3 = frame["right_out"]
+		_check(is_equal_approx(left.distance_to(right), 8.0), "Straight road offset boundaries must preserve the authored full pavement width.")
+
+	var curve_points := PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(10.0, 0.0, 0.0),
+		Vector3(10.0, 0.0, 10.0)
+	])
+	var curve_frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(curve_points, PackedFloat32Array([6.0, 6.0, 6.0]))
+	_check(curve_frames.size() == 3 and not bool(curve_frames[1].get("bevel", true)), "A regular 90-degree road bend must use a bounded miter join.")
+
+	var sharp_points := PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(10.0, 0.0, 0.0),
+		Vector3(0.5, 0.0, 1.5)
+	])
+	var sharp_frames: Array[Dictionary] = RoadGeometryUtilsScript.build_join_frames(sharp_points, PackedFloat32Array([6.0, 6.0, 6.0]))
+	_check(sharp_frames.size() == 3 and bool(sharp_frames[1].get("bevel", false)), "An acute road reversal must fall back to a bevel instead of producing an unbounded miter spike.")
+
+	var duplicate_points := PackedVector3Array([
+		Vector3.ZERO,
+		Vector3.ZERO,
+		Vector3(0.0, 0.0, 5.0)
+	])
+	_check(RoadGeometryUtilsScript.build_join_frames(duplicate_points, PackedFloat32Array([6.0, 6.0, 6.0])).is_empty(), "Degenerate centerline segments must be rejected before mesh generation.")
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
