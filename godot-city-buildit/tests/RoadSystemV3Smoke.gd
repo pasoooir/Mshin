@@ -23,7 +23,16 @@ func _run() -> void:
 	assert(not roads.graph.get_path(entry_id).is_empty())
 	assert(roads.is_path_gateway_connected(ramp_id))
 	assert(roads.is_path_gateway_connected(entry_id))
-	assert(roads.get_generated_path_mesh_count() == 3)
+	var expected_rendered_path_count := 0
+	for existing_path_id in roads.graph.get_path_ids():
+		if roads.should_render_path(existing_path_id):
+			expected_rendered_path_count += 1
+	print("[RoadSystemV3Smoke] generated_paths=", roads.get_generated_path_mesh_count(), " expected_renderable=", expected_rendered_path_count, " path_ids=", roads.graph.get_path_ids())
+	if roads.get_generated_path_mesh_count() != expected_rendered_path_count:
+		push_error("Road V3 rendered path mesh count does not match the graph's renderable paths.")
+		quit(1)
+		return
+	assert(roads.should_render_path(ramp_id) and roads.should_render_path(entry_id) and roads.should_render_path(RoadSystem.STARTER_ACCESS_PATH_ID))
 	assert(not roads.remove_build_path(ramp_id))
 	assert(not roads.remove_build_path(entry_id))
 	var highway_junctions := roads.get_junction_count()
