@@ -284,6 +284,7 @@ func _ready() -> void:
 		"HighwayGuardrailPosts",
 		"_build_highway_access_markings()",
 		"_build_highway_city_connector()",
+		"_build_highway_ramp_supports()",
 		"_build_highway_signage()",
 		"_build_highway_reflectors()"
 	]:
