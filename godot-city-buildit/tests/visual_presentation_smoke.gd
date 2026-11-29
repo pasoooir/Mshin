@@ -5,11 +5,31 @@ const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 const RoadMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
 const RoadGeometryV3Script = preload("res://scripts/roads_v3/geometry/RoadGeometryV3.gd")
 const RoadDetailMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
+const HighwayTrafficVisualScript = preload("res://scripts/world/HighwayTrafficVisual.gd")
 
 
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+
+	var highway_traffic := HighwayTrafficVisualScript.new()
+	add_child(highway_traffic)
+	if highway_traffic.get_vehicle_count() != 12:
+		push_error("[VisualPresentationSmoke] Six-lane motorway must spawn two moving vehicles per lane")
+		get_tree().quit(1)
+		return
+	var traffic_start := highway_traffic.get_vehicle_position(0)
+	var traffic_lane := highway_traffic.get_vehicle_lane(0)
+	if not is_equal_approx(float(traffic_lane.get("speed", 0.0)), 26.0) or int(traffic_lane.get("direction", 0)) == 0:
+		push_error("[VisualPresentationSmoke] Highway vehicles must have a defined motorway direction and speed")
+		get_tree().quit(1)
+		return
+	highway_traffic._process(1.0)
+	if highway_traffic.get_vehicle_position(0).distance_to(traffic_start) < 25.9:
+		push_error("[VisualPresentationSmoke] Highway vehicles must advance along their motorway lanes")
+		get_tree().quit(1)
+		return
+	highway_traffic.free()
 	# Every visible inland field must belong to the same expandable city domain.
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(Vector2i(-207, 0)):
 		push_error("[VisualPresentationSmoke] Western rendered land must remain expandable")
