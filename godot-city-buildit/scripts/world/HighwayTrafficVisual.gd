@@ -169,15 +169,15 @@ func _build_initial_fleet() -> void:
 		var route: Dictionary = _routes[route_id]
 		var route_length := float(route["length"])
 		var lane_stagger := 55.0
-		const START_PROGRESS := 150.0
-		const END_MARGIN := 35.0
-		var usable_span := route_length - START_PROGRESS - END_MARGIN - float(HIGHWAY_LANE_OFFSETS.size() - 1) * lane_stagger
+		var start_progress := 150.0
+		var end_margin := 35.0
+		var usable_span := route_length - start_progress - end_margin - float(HIGHWAY_LANE_OFFSETS.size() - 1) * lane_stagger
 		var slot_spacing := usable_span / float(INITIAL_VEHICLES_PER_LANE - 1)
 		for lane_index in range(HIGHWAY_LANE_OFFSETS.size()):
 			for slot in range(INITIAL_VEHICLES_PER_LANE):
 				# Spread the fleet through the highway section beyond the merge
 				# zone, while staggering adjacent lanes for safe lane changes.
-				var progress := START_PROGRESS + float(slot) * slot_spacing + float(lane_index) * lane_stagger + _rng.randf_range(-2.0, 2.0)
+				var progress := start_progress + float(slot) * slot_spacing + float(lane_index) * lane_stagger + _rng.randf_range(-2.0, 2.0)
 				_spawn_vehicle(route_id, lane_index, progress)
 				# Seed a realistic spread of driver speeds. The faster first
 				# vehicle catches the slower second vehicle beyond the interchange
