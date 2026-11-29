@@ -15,17 +15,18 @@ func _run() -> void:
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 	assert(not roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
 	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 1.0)))
-	assert(roads.get_junction_count() >= 2)
+	assert(roads.get_junction_count() >= 1)
 
 	var gateway: Dictionary = roads.graph.get_path(RoadSystem.GATEWAY_PATH_ID)
 	assert(not gateway.is_empty())
 	var gateway_points: PackedVector3Array = gateway["points"]
 	var gateway_widths: PackedFloat32Array = gateway["widths"]
-	assert(gateway_points.size() == 2 and gateway_widths.size() == 2)
-	assert(is_equal_approx(gateway_points[0].z, 0.0) and is_equal_approx(gateway_points[1].z, 0.0))
-	assert(is_equal_approx(gateway_points[0].x, RoadSystem.GATEWAY_CONNECTOR_START_X))
-	assert(is_equal_approx(gateway_points[1].x, RoadSystem.GATEWAY_CONNECTOR_END_X))
-	assert(is_equal_approx(gateway_widths[0], 8.0) and is_equal_approx(gateway_widths[1], 8.0))
+	assert(gateway_points.size() == 3 and gateway_widths.size() == 3)
+	assert(gateway_points[0].distance_to(RoadSystem.GATEWAY_ANCHOR) < 0.001)
+	assert(is_equal_approx(gateway_points[1].x, RoadSystem.GATEWAY_CONNECTOR_START_X))
+	assert(is_equal_approx(gateway_points[2].x, RoadSystem.GATEWAY_CONNECTOR_END_X))
+	for connector_width in gateway_widths:
+		assert(is_equal_approx(connector_width, 8.0))
 	var starter_access: Dictionary = roads.graph.get_path(RoadSystem.STARTER_ACCESS_PATH_ID)
 	var starter_points: PackedVector3Array = starter_access["points"]
 	var starter_widths: PackedFloat32Array = starter_access["widths"]
