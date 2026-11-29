@@ -883,7 +883,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
 		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+		PackedFloat32Array([HIGHWAY_EASTBOUND_WIDTH, HIGHWAY_EASTBOUND_WIDTH])
 	):
 		return null
 	if not candidate.add_path(
@@ -892,7 +892,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
 		]),
-		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+		PackedFloat32Array([HIGHWAY_WESTBOUND_WIDTH, HIGHWAY_WESTBOUND_WIDTH])
 	):
 		return null
 	if not candidate.add_path(GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
