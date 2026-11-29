@@ -81,8 +81,11 @@ func update_stroke_preview() -> bool:
 
 func clear_stroke_preview() -> void:
 	if is_instance_valid(_stroke_preview_node):
-		_stroke_preview_node.hide()
-		_stroke_preview_node.queue_free()
+		if _stroke_preview_node.is_inside_tree():
+			_stroke_preview_node.hide()
+			_stroke_preview_node.queue_free()
+		else:
+			_stroke_preview_node.free()
 	_stroke_preview_node = null
 
 func get_stroke_preview_points() -> PackedVector3Array:
@@ -219,10 +222,14 @@ func _commit_candidate(candidate: RoadGraphV3) -> bool:
 	_path_render_nodes = staged_paths
 	_junction_render_nodes = staged_junctions
 	for old_node in previous_nodes:
-		if is_instance_valid(old_node):
+		if not is_instance_valid(old_node):
+			continue
+		if old_node.is_inside_tree():
 			if old_node is VisualInstance3D:
 				(old_node as VisualInstance3D).hide()
 			old_node.queue_free()
+		else:
+			old_node.free()
 	network_changed.emit(graph.get_path_count(), graph.get_junction_count())
 	return true
 
