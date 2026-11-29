@@ -179,7 +179,8 @@ func _test_road_geometry_v2_foundation() -> void:
 	city_edge_b.source_legacy_cells = city_edge_b_cells
 	city_graph.paths.append(city_edge_b)
 	_check(city_graph_manager.replace_network(city_graph), "Road V2 must accept the city-grid compatibility graph.")
-	_check(city_graph_manager.get_legacy_cell_connections(Vector2i.RIGHT) == [Vector2i.ZERO, Vector2i(2, 0)], "Road V2 must index both neighbours of a legacy city cell deterministically.")
+	_check(city_graph_manager.get_legacy_cell_neighbours(Vector2i.RIGHT) == [Vector2i.ZERO, Vector2i(2, 0)], "Road V2 must index both neighbouring cells deterministically.")
+	_check(city_graph_manager.get_legacy_cell_connections(Vector2i.RIGHT) == [Vector2i.LEFT, Vector2i.RIGHT], "Road V2 must expose relative cardinal connection directions to legacy gameplay consumers.")
 	_check(city_graph_manager.get_connected_legacy_cells(Vector2i.ZERO).size() == 3, "Road V2 gateway traversal must reach every cell in a connected city-road chain.")
 	city_graph_manager.free()
 
