@@ -75,15 +75,25 @@ func _run() -> void:
 		[-22, -1, 2],
 		[-21, -1, 3],
 		[-21, 0, 1],
-		[-21, 1, 2]
+		[-21, 1, 2],
+		[-20, -1, 1]
 	]
 	var migration := migration_system.migrate_legacy_roads(legacy_cells)
 	assert(bool(migration.get("valid", false)))
-	assert(int(migration.get("cells_migrated", 0)) == 5)
-	assert(int(migration.get("paths_created", 0)) == 2)
+	assert(int(migration.get("cells_migrated", 0)) == 6)
+	# The fixture is a real T-junction: one gateway approach and two branch arms.
+	assert(int(migration.get("paths_created", 0)) == 3)
+	assert(migration_system.graph.get_junction_count() >= 1)
+	var migrated_level_three_width_found := false
 	for migrated_path_id in migration_system.graph.get_path_ids():
 		if migrated_path_id.begins_with("legacy_road_"):
 			assert(migration_system.is_path_gateway_connected(migrated_path_id))
+			var migrated_path := migration_system.graph.get_path(migrated_path_id)
+			var migrated_widths: PackedFloat32Array = migrated_path["widths"]
+			for migrated_width in migrated_widths:
+				if is_equal_approx(migrated_width, 1.48):
+					migrated_level_three_width_found = true
+	assert(migrated_level_three_width_found)
 	assert(migration_system.graph.validate().is_empty())
 
 	var invalid_migration_system := RoadSystem.new()
