@@ -1,19 +1,28 @@
 extends Node3D
-## Lightweight, deterministic motorway traffic presentation.
-## Vehicles stay inside the six marked motorway lanes and loop at the visible
-## ends of the highway. This is visual highway traffic, not city route AI.
+## Adaptive, lightweight motorway traffic presentation.
+## Vehicles retain lane discipline while independently varying speed, reacting
+## to the vehicle ahead, and entering the visible loop at staggered intervals.
 
 const HIGHWAY_CENTER_X := -55.0
 const HIGHWAY_HALF_LENGTH := 350.0
 const HIGHWAY_SURFACE_Y := 0.164
 const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
 const HIGHWAY_LANE_SPEED := 26.0
+const HIGHWAY_MIN_SPEED := 18.0
+const HIGHWAY_MAX_SPEED := 32.0
+const HIGHWAY_ACCELERATION := 1.65
+const HIGHWAY_BRAKING := 3.8
+const HIGHWAY_SAFE_GAP := 22.0
+const HIGHWAY_FOLLOW_LOOKAHEAD := 150.0
 const VEHICLES_PER_LANE := 2
 const VEHICLE_GROUND_Y := 0.19
+const LOOP_LENGTH := HIGHWAY_HALF_LENGTH * 2.0 - 16.0
 
 var _vehicles: Array[Dictionary] = []
+var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	_rng.randomize()
 	_build_fleet()
 
 func get_vehicle_count() -> int:
@@ -33,22 +42,75 @@ func get_vehicle_lane(index: int) -> Dictionary:
 	return {
 		"direction": int(vehicle["direction"]),
 		"lane_offset": float(vehicle["lane_offset"]),
-		"speed": float(vehicle["speed"])
+		"speed": float(vehicle["speed"]),
+		"target_speed": float(vehicle["target_speed"]),
+		"lane_index": int(vehicle["lane_index"])
 	}
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	for vehicle in _vehicles:
+	var safe_delta := minf(delta, 0.1)
+	for index in range(_vehicles.size()):
+		var vehicle: Dictionary = _vehicles[index]
 		var node := vehicle.get("node") as Node3D
 		if not is_instance_valid(node):
 			continue
 		var direction := int(vehicle["direction"])
-		node.position.z += float(direction) * float(vehicle["speed"]) * delta
-		if node.position.z > HIGHWAY_HALF_LENGTH - 8.0:
-			node.position.z = -HIGHWAY_HALF_LENGTH + 8.0
-		elif node.position.z < -HIGHWAY_HALF_LENGTH + 8.0:
-			node.position.z = HIGHWAY_HALF_LENGTH - 8.0
+		var lane_index := int(vehicle["lane_index"])
+		var lead := _find_lead_vehicle(index, lane_index, direction)
+		var desired_speed := float(vehicle["target_speed"])
+		var urgent_braking := false
+		if not lead.is_empty():
+			var gap := float(lead["gap"])
+			var lead_speed := float(lead["speed"])
+			var safe_gap := HIGHWAY_SAFE_GAP + float(vehicle["speed"]) * 0.65
+			if gap < safe_gap + 30.0:
+				var gap_factor := clampf((gap - safe_gap) / 30.0, 0.0, 1.0)
+				desired_speed = minf(desired_speed, lerpf(maxf(HIGHWAY_MIN_SPEED, lead_speed - 2.5), float(vehicle["target_speed"]), gap_factor))
+				urgent_braking = gap < safe_gap
+		var current_speed := float(vehicle["speed"])
+		var rate := HIGHWAY_ACCELERATION if desired_speed > current_speed else (7.0 if urgent_braking else HIGHWAY_BRAKING)
+		current_speed = move_toward(current_speed, desired_speed, rate * safe_delta)
+		vehicle["speed"] = current_speed
+		vehicle["decision_timer"] = float(vehicle["decision_timer"]) - safe_delta
+		if float(vehicle["decision_timer"]) <= 0.0:
+			# Drivers have different preferred speeds and update them at irregular intervals.
+			var personality := float(vehicle["personality"])
+			vehicle["target_speed"] = clampf(HIGHWAY_LANE_SPEED + _rng.randf_range(-5.0, 5.0) + personality, HIGHWAY_MIN_SPEED, HIGHWAY_MAX_SPEED)
+			vehicle["decision_timer"] = _rng.randf_range(2.8, 7.5)
+		var next_z := node.position.z + float(direction) * current_speed * safe_delta
+		if direction > 0 and next_z > HIGHWAY_HALF_LENGTH - 8.0:
+			next_z = -HIGHWAY_HALF_LENGTH + 8.0 + (next_z - (HIGHWAY_HALF_LENGTH - 8.0))
+		elif direction < 0 and next_z < -HIGHWAY_HALF_LENGTH + 8.0:
+			next_z = HIGHWAY_HALF_LENGTH - 8.0 - ((-HIGHWAY_HALF_LENGTH + 8.0) - next_z)
+		node.position.z = next_z
+		_vehicles[index] = vehicle
+
+func _find_lead_vehicle(vehicle_index: int, lane_index: int, direction: int) -> Dictionary:
+	var source_node := _vehicles[vehicle_index].get("node") as Node3D
+	if not is_instance_valid(source_node):
+		return {}
+	var source_progress := source_node.position.z * float(direction)
+	var nearest_gap := HIGHWAY_FOLLOW_LOOKAHEAD
+	var nearest_speed := 0.0
+	for other_index in range(_vehicles.size()):
+		if other_index == vehicle_index:
+			continue
+		var other: Dictionary = _vehicles[other_index]
+		if int(other["direction"]) != direction or int(other["lane_index"]) != lane_index:
+			continue
+		var other_node := other.get("node") as Node3D
+		if not is_instance_valid(other_node):
+			continue
+		var other_progress := other_node.position.z * float(direction)
+		var gap := fposmod(other_progress - source_progress, LOOP_LENGTH)
+		if gap > 0.5 and gap < nearest_gap:
+			nearest_gap = gap
+			nearest_speed = float(other["speed"])
+	if nearest_gap >= HIGHWAY_FOLLOW_LOOKAHEAD:
+		return {}
+	return {"gap": nearest_gap, "speed": nearest_speed}
 
 func _build_fleet() -> void:
 	_vehicles.clear()
@@ -64,15 +126,21 @@ func _build_fleet() -> void:
 				var node := _create_vehicle(palette[vehicle_index % palette.size()], int(direction))
 				node.name = "HighwayCar_%02d" % vehicle_index
 				var lane_x := HIGHWAY_CENTER_X - lane_offset if direction == 1 else HIGHWAY_CENTER_X + lane_offset
-				var lane_z := -250.0 + float(slot) * 320.0 if direction == 1 else 250.0 - float(slot) * 320.0
+				var base_z := -250.0 if direction == 1 else 250.0
+				var lane_z := base_z + float(slot) * 320.0 + _rng.randf_range(-42.0, 42.0)
 				node.position = Vector3(lane_x, HIGHWAY_SURFACE_Y, lane_z)
 				add_child(node)
+				var personality := _rng.randf_range(-2.8, 2.8)
+				var cruise_speed := clampf(HIGHWAY_LANE_SPEED + _rng.randf_range(-4.0, 4.0) + personality, HIGHWAY_MIN_SPEED, HIGHWAY_MAX_SPEED)
 				_vehicles.append({
 					"node": node,
 					"direction": int(direction),
 					"lane_index": lane_index,
 					"lane_offset": lane_offset,
-					"speed": HIGHWAY_LANE_SPEED
+					"speed": cruise_speed,
+					"target_speed": cruise_speed,
+					"personality": personality,
+					"decision_timer": _rng.randf_range(0.5, 5.0)
 				})
 				vehicle_index += 1
 

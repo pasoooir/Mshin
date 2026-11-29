@@ -337,9 +337,14 @@ func _test_highway_traffic_visual() -> void:
 	var start := traffic.get_vehicle_position(0)
 	var lane := traffic.get_vehicle_lane(0)
 	_check(int(lane.get("direction", 0)) != 0, "Every motorway vehicle must have an explicit travel direction.")
-	_check(is_equal_approx(float(lane.get("speed", 0.0)), 26.0), "Motorway vehicles must use the configured 26 m/s cruise speed.")
+	_check(float(lane.get("speed", 0.0)) >= 18.0 and float(lane.get("speed", 0.0)) <= 32.0, "Motorway vehicles must start within the safe adaptive speed range.")
+	var distinct_cruise_speeds := {}
+	for vehicle_index in range(traffic.get_vehicle_count()):
+		var vehicle_state: Dictionary = traffic.get_vehicle_lane(vehicle_index)
+		distinct_cruise_speeds[snappedf(float(vehicle_state.get("speed", 0.0)), 0.1)] = true
+	_check(distinct_cruise_speeds.size() > 1, "Motorway drivers must not share one fixed cruise speed.")
 	traffic._process(1.0)
-	_check(traffic.get_vehicle_position(0).distance_to(start) > 25.9, "Motorway vehicles must move along their assigned lanes.")
+	_check(traffic.get_vehicle_position(0).distance_to(start) > 1.7, "Motorway vehicles must move along their assigned lanes.")
 	traffic.free()
 
 func _test_city_road_surface_detail_contract() -> void:
@@ -1046,18 +1051,29 @@ func _test_live_production_queue_eta() -> void:
 	_check(int(queue_probe.slots[1].get("finish_unix", 0)) > now and int(queue_probe.slots[2].get("finish_unix", 0)) == 0, "A newer order in a lower free slot must not jump an older queued order.")
 
 
+	# Use a synthetic supplier/material pair so unrelated factories in the live
+	# GameplaySmoke scene cannot legitimately lower this fixture ETA to zero.
+	var factory_probe_type := "__gameplay_smoke_parallel_factory__"
+	var factory_probe_material := "__gameplay_smoke_parallel_raw__"
+	var had_factory_probe_type := ProductionManager.factory_materials.has(factory_probe_type)
+	var previous_factory_probe_materials: Array = ProductionManager.factory_materials.get(factory_probe_type, []).duplicate()
+	ProductionManager.factory_materials[factory_probe_type] = [factory_probe_material]
 	var factory_probe = ProductionComponentScript.new()
 	factory_probe.is_factory = true
-	factory_probe.factory_type = "snowberry_farm"
+	factory_probe.factory_type = factory_probe_type
 	factory_probe.slot_count = 2
 	var factory_slots: Array[Dictionary] = [
-		{"item_id":"snowberry", "finish_unix":now + 60, "ready":false},
-		{"item_id":"snowberry", "finish_unix":now + 25, "ready":false}
+		{"item_id":factory_probe_material, "finish_unix":now + 60, "ready":false},
+		{"item_id":factory_probe_material, "finish_unix":now + 25, "ready":false}
 	]
 	factory_probe.slots = factory_slots
 	add_child(factory_probe)
-	var factory_delay := ProductionManager.get_live_factory_queue_delay_seconds("snowberry")
+	var factory_delay := ProductionManager.get_live_factory_queue_delay_seconds(factory_probe_material)
 	_check(factory_delay >= 25.0 and factory_delay <= 26.0, "Raw-material ETA must use the earliest available parallel factory slot.")
+	if had_factory_probe_type:
+		ProductionManager.factory_materials[factory_probe_type] = previous_factory_probe_materials
+	else:
+		ProductionManager.factory_materials.erase(factory_probe_type)
 
 	# Flour Bag and Cream both come from Farmer's Market. Their production
 	# must serialize on that shared supplier, while Bread Roll then runs at the
