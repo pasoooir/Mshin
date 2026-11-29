@@ -704,7 +704,7 @@ func _build_coastal_highway() -> void:
 			var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, segment_length / HIGHWAY_LENGTH))
 			var center_z := (segment.y + segment.z) * 0.5
 			var rail_index := level_index * rail_segments.size() + segment_index
-			rails.set_instance_transform(rail_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * (segment.x > 0.0 ? HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET : HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET), rail_y, center_z)))
+			rails.set_instance_transform(rail_index, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + segment.x * (HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET if segment.x > 0.0 else HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET), rail_y, center_z)))
 	var guardrails := MultiMeshInstance3D.new()
 	guardrails.name = "HighwayGuardrails"
 	guardrails.multimesh = rails
@@ -722,7 +722,7 @@ func _build_coastal_highway() -> void:
 			var post_z := -HIGHWAY_LENGTH * 0.5 + 4.0 + float(index) * 6.0
 			if _is_highway_clearance_gap(side, post_z):
 				continue
-			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * (side > 0.0 ? HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET : HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET), 0.39, post_z))
+			post_positions.append(Vector3(HIGHWAY_CENTER_X + side * (HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET if side > 0.0 else HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET), 0.39, post_z))
 	var post_mesh := CylinderMesh.new()
 	post_mesh.top_radius = 0.045
 	post_mesh.bottom_radius = 0.055
