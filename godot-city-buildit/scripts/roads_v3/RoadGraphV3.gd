@@ -71,6 +71,12 @@ func _add_path_mutating(path_id: String, points: PackedVector3Array, widths: Pac
 	for crossing in crossings:
 		var split_position: Vector3 = crossing["existing_position"]
 		var split_node := int(crossing.get("existing_node_id", -1))
+		if split_node < 0 and crossing.has("existing_knot_index"):
+			split_node = _split_path_at_knot(
+				str(crossing["existing_path_id"]),
+				int(crossing["existing_knot_index"]),
+				split_position
+			)
 		if split_node < 0:
 			split_node = _resolve_or_split_endpoint(split_position)
 		if split_node < 0:
@@ -181,7 +187,39 @@ func _collect_path_crossings(new_points: PackedVector3Array) -> Array[Dictionary
 				"existing_position": node_position,
 				"existing_node_id": int(node_id)
 			})
+	# Interior authored knots are not graph nodes until a route actually
+	# joins them. Detect a new stroke passing through one and promote it.
 	for existing_path_id in _paths.keys():
+		var knot_path: Dictionary = _paths[existing_path_id]
+		var knot_points: PackedVector3Array = knot_path["points"]
+		var knot_distance := 0.0
+		for knot_index in range(1, knot_points.size() - 1):
+			knot_distance += knot_points[knot_index - 1].distance_to(knot_points[knot_index])
+			var knot_position: Vector3 = knot_points[knot_index]
+			for new_index in range(new_points.size() - 1):
+				var new_start: Vector3 = new_points[new_index]
+				var new_end: Vector3 = new_points[new_index + 1]
+				var segment := Vector2(new_end.x - new_start.x, new_end.z - new_start.z)
+				var segment_length_squared := segment.length_squared()
+				if segment_length_squared <= 0.00000001:
+					continue
+				var offset := Vector2(knot_position.x - new_start.x, knot_position.z - new_start.z)
+				var weight := clampf(offset.dot(segment) / segment_length_squared, 0.0, 1.0)
+				if weight <= SEGMENT_ENDPOINT_EXCLUSION or weight >= 1.0 - SEGMENT_ENDPOINT_EXCLUSION:
+					continue
+				var projection := new_start.lerp(new_end, weight)
+				var horizontal_distance := Vector2(knot_position.x - projection.x, knot_position.z - projection.z).length()
+				if horizontal_distance > ENDPOINT_SNAP_DISTANCE or absf(knot_position.y - projection.y) > SEGMENT_SNAP_DISTANCE:
+					continue
+				crossings.append({
+					"new_segment_index": new_index,
+					"new_weight": weight,
+					"new_distance": float(new_distance_before[new_index]) + new_start.distance_to(new_end) * weight,
+					"existing_path_id": str(existing_path_id),
+					"existing_distance": knot_distance,
+					"existing_position": knot_position,
+					"existing_knot_index": knot_index
+				})
 		var existing: Dictionary = _paths[existing_path_id]
 		var existing_points: PackedVector3Array = existing["points"]
 		var existing_distance_before := 0.0
