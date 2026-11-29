@@ -68,6 +68,11 @@ func _run() -> void:
 	assert(runtime.get_generated_junction_mesh_count() == 1)
 	assert(runtime.are_paths_connected("west", "north-south"))
 	assert(runtime.graph.validate().is_empty())
+	# Removing a logical path removes every fragment created by junction splits.
+	assert(runtime.remove_path("north-south"))
+	assert(runtime.get_path_count() == 2)
+	assert(runtime.get_junction_count() == 0)
+	assert(runtime.graph.validate().is_empty())
 
 	var stroke_runtime := RuntimeScript.new()
 	stroke_runtime.set_render_scene_nodes_enabled(false)
