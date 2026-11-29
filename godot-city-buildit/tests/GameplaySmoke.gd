@@ -3127,18 +3127,22 @@ func _test_region_city_snapshots() -> void:
 		return
 	var original_snapshot: Dictionary = SaveManager.capture_region_snapshot()
 	StorageManager.items = {"metal":7}
-	var gateway: Vector2i = RoadSystemV3Script.LEGACY_GATEWAY_CELL
-	var marker_road := gateway + Vector2i.UP
-	if not road_system.has_road(marker_road):
-		_check(road_system.place_road(marker_road), "Region snapshot test must add a connected marker road.")
+	var marker_path_id := "region_snapshot_marker_path"
+	var marker_points := PackedVector3Array([
+		Vector3(-16.5, 0.175, 1.0),
+		Vector3(-16.5, 0.175, 7.0)
+	])
+	var marker_widths := PackedFloat32Array([1.16, 1.16])
+	_check(road_system.place_build_path(marker_path_id, marker_points, marker_widths), "Region snapshot test must add a connected Road V3 marker path.")
 	var capital_snapshot: Dictionary = SaveManager.capture_region_snapshot()
 	_check(capital_snapshot.has("storage") and capital_snapshot.storage.get("items", {}) == {"metal":7}, "A region snapshot must include its own warehouse inventory.")
-	_check(capital_snapshot.has("roads") and capital_snapshot.has("buildings") and capital_snapshot.has("epic_projects"), "Each region snapshot must include roads, buildings and Epic Project state.")
+	_check(capital_snapshot.has("road_network_v3") and capital_snapshot.has("buildings") and capital_snapshot.has("epic_projects"), "Each region snapshot must include roads, buildings and Epic Project state.")
 	GameManager.level = 25
 	RegionManager._refresh_unlocks()
 	_check("sunny_isles" in RegionManager.unlocked_regions, "Sunny Isles must unlock at Mayor Level 25.")
 	RegionManager.region_states["sunny_isles"] = {
-		"roads": [[gateway.x, gateway.y, 1]],
+		"roads": [],
+		"road_network_v3": {},
 		"buildings": [],
 		"epic_projects": {},
 		"storage": {"capacity":StorageManager.DEFAULT_CAPACITY, "items":{"coconut":3}},
@@ -3150,14 +3154,14 @@ func _test_region_city_snapshots() -> void:
 	HappinessManager.low_happiness_time["old_region_home"] = 45.0
 	HappinessManager.home_scores["old_region_home"] = 12.0
 	_check(RegionManager.switch_region("sunny_isles", false), "Unlocked Sunny Isles must open as an independent region.")
-	_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_road_count() == 1, "A new region must load its own gateway-only road map.")
+	_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_path_count() == 7, "A new region must load its own gateway-only road map.")
 	_check(StorageManager.get_count("coconut") == 3 and StorageManager.get_count("metal") == 0, "Switching regions must load the target region warehouse without leaking the capital inventory.")
 	_check(StorageManager.add_item("coconut", 2), "Regional warehouse must accept local production while the region is active.")
 	_check(is_zero_approx(HappinessManager._high_happiness_elapsed), "Switching regions must reset the previous city's high-Happiness XP streak.")
 	_check(HappinessManager.low_happiness_time.is_empty() and HappinessManager.home_scores.is_empty(), "Switching regions must clear cached household Happiness and abandonment timers.")
 	_check(is_equal_approx(GameManager.happiness, 100.0), "An empty new region must calculate its own default Happiness instead of retaining the previous city's score.")
 	_check(RegionManager.switch_region("capital", false), "The saved Capital City must be reachable again.")
-	_check(road_system.has_road(marker_road) and road_system.get_road_count() == capital_snapshot.get("roads", []).size(), "Returning to Capital City must restore its independent road layout.")
+	_check(road_system.graph.get_path(marker_path_id).size() > 0 and road_system.get_path_count() == capital_snapshot.get("road_network_v3", {}).get("paths", []).size(), "Returning to Capital City must restore its independent road layout.")
 	_check(StorageManager.get_count("metal") == 7 and StorageManager.get_count("coconut") == 0, "Returning to the capital must restore its independent warehouse inventory.")
 	_check(RegionManager.switch_region("sunny_isles", false), "Sunny Isles must be switchable after saving its regional inventory.")
 	_check(StorageManager.get_count("coconut") == 5 and StorageManager.get_count("metal") == 0, "Returning to a region must restore its saved regional warehouse inventory.")
