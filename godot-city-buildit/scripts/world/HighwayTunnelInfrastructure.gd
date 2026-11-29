@@ -34,7 +34,7 @@ func get_tunnel_specs() -> Array[Dictionary]:
 
 func get_mountain_flank_centers() -> Array[Vector3]:
 	var centers: Array[Vector3] = []
-	var offset := _road_envelope_width * 0.5 + 30.0
+	var offset := _road_envelope_width * 0.5 + 1.8 + 30.0
 	for side in [-1.0, 1.0]:
 		centers.append(Vector3(_highway_center_x + side * offset, 8.0, 0.0))
 	return centers
@@ -90,7 +90,7 @@ func _build_mountain_flanks() -> void:
 		mesh.radial_segments = 48
 		mesh.rings = 24
 		flank.mesh = mesh
-		var offset := _road_envelope_width * 0.5 + 30.0
+		var offset := _road_envelope_width * 0.5 + 1.8 + 30.0
 		flank.position = Vector3(_highway_center_x + side * offset, 8.0, 0.0)
 		flank.scale = Vector3(28.0, 20.0, _highway_length * 0.56)
 		flank.material_override = mountain_material
