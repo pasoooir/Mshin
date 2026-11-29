@@ -1,6 +1,7 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
 
 
 func _ready() -> void:
@@ -201,73 +202,72 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Slip ramp terminal centreline must align with its half-width city connector lane")
 			get_tree().quit(1)
 			return
-	for highway_contract in [
-		"HighwayCarriageway_Westbound",
-		"HighwayCarriageway_Eastbound",
-		"func _create_highway_surface_mesh(",
-		"surface.set_normal(Vector3.UP)",
-		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
-		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
-		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
-		"const HIGHWAY_SHOULDER_LINE_OFFSET := 13.0",
-		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
-		"median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
-		"func _get_highway_connector_bounds() -> Vector2:",
-		"access_road.mesh = _create_highway_surface_mesh(connector_center_x, connector_length, 8.0, 0.175, 4, 2)",
-		"func _build_highway_access_markings()",
-		"func _build_highway_access_ramps()",
-		"func _get_highway_ramp_specs() -> Array[Dictionary]:",
-		"ramp_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-		"ramp_material.disable_receive_shadows = true",
-		'ramp_material.albedo_color = Color("#555C59")',
-		"ramp_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED",
-		"edge_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-		"edge_points[point_index] += Vector3(0.0, 0.014, 0.0)",
-		"surface.set_normal(Vector3.UP)",
-		"func _build_highway_signage()",
-		"func _add_highway_sign_gantry(z_position: float, heading: String, subheading: String) -> void:",
-		"HighwayOverheadSign",
-		"HighwaySignGantryPosts",
-		"board_mesh.size = Vector3(5.8, 1.6, 0.14)",
-		"label.rotation.x = -PI * 0.5",
-		"func _build_highway_reflectors()",
-		"func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
-		"func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
-		"HighwayRamp_Entry",
-		"HighwayRamp_Exit",
-		"HighwayGuardrailPosts",
-		"HighwayShoulderRumbleStrips",
-		"if side > 0.0:"
-	]:
-		if not world_source.contains(highway_contract):
-			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)
-			get_tree().quit(1)
-			return
-	if not world_source.contains('highway_asphalt.albedo_color = Color("#555C59")'):
-		push_error("[VisualPresentationSmoke] Pacific motorway must retain charcoal asphalt contrast")
+	var road_system := RoadSystemV3Script.new()
+	road_system.set_render_scene_nodes_enabled(false)
+	if not road_system.initialize_gateway():
+		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent highway and ramp graph")
 		get_tree().quit(1)
 		return
-	# The motorway underlay must sit clearly below the carriageway. The old
-	# 5 mm separation allowed the two broad surfaces to depth-fight in WebGL.
-	var shoulder_top_y := 0.105
-	var carriageway_top_y := 0.159
-	if carriageway_top_y - shoulder_top_y < 0.04:
-		push_error("[VisualPresentationSmoke] Motorway carriageway must be raised at least 4 cm above its continuous shoulder underlay")
-		get_tree().quit(1)
-		return
-	var required_shoulder_contracts := [
-		'shoulder.mesh = _create_highway_surface_mesh(HIGHWAY_CENTER_X, HIGHWAY_SHOULDER_WIDTH, HIGHWAY_LENGTH, 0.105, 2, 32)',
-		'carriageway.mesh = _create_highway_surface_mesh(',
-		'func _create_highway_surface_mesh(center_x: float, width: float, length: float, surface_y: float, width_segments: int = 2, length_segments: int = 32) -> ArrayMesh:',
-		'Vector3(HIGHWAY_CENTER_X + segment.x * 12.45, 0.108, center_z)',
-		'var shoulder_material := _create_asphalt_material()',
-		'shoulder_strip_instance.name = "HighwayShoulderStrips"'
+	var required_highway_paths := [
+		RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID,
+		RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID,
+		RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		RoadSystemV3Script.GATEWAY_PATH_ID,
+		RoadSystemV3Script.STARTER_ACCESS_PATH_ID,
+		RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry",
+		RoadSystemV3Script.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit",
+		RoadSystemV3Script.RAMP_START_STUB_PREFIX + "highway_ramp_entry",
+		RoadSystemV3Script.RAMP_END_STUB_PREFIX + "highway_ramp_entry",
+		RoadSystemV3Script.RAMP_START_STUB_PREFIX + "highway_ramp_exit",
+		RoadSystemV3Script.RAMP_END_STUB_PREFIX + "highway_ramp_exit"
 	]
-	for shoulder_contract in required_shoulder_contracts:
-		if not world_source.contains(shoulder_contract):
-			push_error("[VisualPresentationSmoke] Missing highway shoulder source contract: " + shoulder_contract)
+	for path_id in required_highway_paths:
+		if not road_system.graph.get_path(path_id).is_empty() and not road_system.should_render_path(path_id):
+			push_error("[VisualPresentationSmoke] Permanent highway path is not rendered by Road V3: " + path_id)
 			get_tree().quit(1)
 			return
+	if not road_system.should_render_path(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID) or not road_system.should_render_path(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID):
+		push_error("[VisualPresentationSmoke] Both divided-highway carriageways must be rendered by Road V3")
+		get_tree().quit(1)
+		return
+	var expected_road_mesh_count := 0
+	for path_id in road_system.graph.get_path_ids():
+		if road_system.should_render_path(path_id):
+			expected_road_mesh_count += 1
+	if road_system.get_generated_path_mesh_count() != expected_road_mesh_count:
+		push_error("[VisualPresentationSmoke] Road V3 must generate one asphalt mesh for every visible highway, ramp and connector path")
+		get_tree().quit(1)
+		return
+	if not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), 1.8) or not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.GATEWAY_PATH_ID), 0.55):
+		push_error("[VisualPresentationSmoke] Highway and Gateway shoulder widths must follow their road class")
+		get_tree().quit(1)
+		return
+	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var highway_body := world_source.substr(world_source.find("func _build_coastal_highway()"), world_source.find("func _get_highway_clearance_gaps") - world_source.find("func _build_coastal_highway()"))
+	for required_infrastructure in [
+		"_add_highway_lane_dashes()",
+		"HighwayConcreteMedian",
+		"HighwayGuardrails",
+		"HighwayGuardrailPosts",
+		"_build_highway_access_markings()",
+		"_build_highway_access_ramps()",
+		"_build_highway_signage()",
+		"_build_highway_reflectors()"
+	]:
+		if not highway_body.contains(required_infrastructure):
+			push_error("[VisualPresentationSmoke] Non-asphalt motorway infrastructure is missing: " + required_infrastructure)
+			get_tree().quit(1)
+			return
+	if highway_body.contains("HighwayCarriageway") or highway_body.contains("_create_highway_surface_mesh") or highway_body.contains("HighwayShoulder"):
+		push_error("[VisualPresentationSmoke] WorldPresentation must not duplicate Road V3 highway asphalt or shoulder geometry")
+		get_tree().quit(1)
+		return
+	var road_runtime_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
+	if not road_runtime_source.contains("RoadSurfaceMaterialScript.create_asphalt_material()") or not road_runtime_source.contains("DetailGenerator.build_shoulder_surfaces"):
+		push_error("[VisualPresentationSmoke] Road V3 must use the shared local asphalt maps and generate shoulder ribbons")
+		get_tree().quit(1)
+		return
+	road_system.free()
 	for required_city_surface_route in [
 		'for _surface_index in range(6):',
 		'"MshinRoadAsphalt": return 0',
