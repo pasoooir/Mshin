@@ -1040,10 +1040,10 @@ func get_directional_traffic_routes() -> Dictionary:
 	var west_entry_route := PackedVector3Array([city_access, gateway_city_end, west_entry[0]])
 	for i in range(1, west_entry.size()):
 		west_entry_route.append(west_entry[i])
-	west_entry_route.append(Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH))
+	west_entry_route.append(Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH))
 	routes["westbound_city_entry"] = {"points": west_entry_route, "direction": -1, "kind": "entry", "source": "city", "lane_count": 1}
 	var west_exit_route := PackedVector3Array([
-		Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH),
+		Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 		west_exit[0]
 	])
 	for i in range(1, west_exit.size()):
@@ -1051,6 +1051,15 @@ func get_directional_traffic_routes() -> Dictionary:
 	west_exit_route.append(gateway_city_end)
 	west_exit_route.append(city_access)
 	routes["westbound_city_exit"] = {"points": west_exit_route, "direction": -1, "kind": "exit", "source": "motorway", "lane_count": 1}
+	# Keep every route transition physically continuous. A route must enter
+	# and leave its ramp at the matching end of the corresponding carriageway.
+	for route_id in routes:
+		var route: Dictionary = routes[route_id]
+		var route_points: PackedVector3Array = route["points"]
+		for point_index in range(1, route_points.size()):
+			if route_points[point_index - 1].distance_to(route_points[point_index]) > 80.0:
+				push_error("[RoadSystemV3] Directional traffic route contains a disconnected transition: " + str(route_id))
+				return {}
 	return routes
 
 func _get_route_path(path_id: String) -> PackedVector3Array:
