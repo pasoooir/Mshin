@@ -682,6 +682,9 @@ func _handle_tap(screen_position: Vector2) -> void:
 			_set_status(road_system.get_road_upgrade_error(cell))
 		return
 	if road_system and road_system.is_road_mode:
+		if road_system is RoadSystemV3:
+			_set_status("Drag from an existing highway-connected road to extend the network. Release to build.")
+			return
 		var path: Array[Vector2i] = [cell]
 		var validation: Dictionary = road_system.validate_road_path(path)
 		if bool(validation.get("valid", false)) and road_system.place_road_path(path):
