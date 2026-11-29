@@ -66,7 +66,7 @@ func _run() -> void:
 	assert(runtime.get_junction_count() == 1)
 	assert(runtime.get_generated_path_mesh_count() == 4)
 	assert(runtime.get_generated_junction_mesh_count() == 1)
-	assert(runtime.get_connected_paths("west").has("north-south"))
+	assert(runtime.are_paths_connected("west", "north-south"))
 	assert(runtime.graph.validate().is_empty())
 
 	var stroke_runtime := RuntimeScript.new()
