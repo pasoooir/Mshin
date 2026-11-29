@@ -11,7 +11,7 @@ func _run() -> void:
 	assert(roads.initialize_gateway())
 	assert(roads.initialize_gateway())
 	assert(roads.get_path_count() == 1)
-	assert(roads.is_path_gateway_connected(roads.GATEWAY_PATH_ID))
+	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	var widths := PackedFloat32Array([6.0, 6.0])
 	var connected_points := PackedVector3Array([Vector3(-16.5, 0.175, 0.0), Vector3(-10.0, 0.175, 0.0)])
 	var validation := roads.validate_build_path("city-main", connected_points, widths)
