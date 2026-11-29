@@ -335,7 +335,11 @@ func _build_junction_render_meshes(source_graph: RoadGraphV3) -> Variant:
 	for node_id in source_graph.get_node_ids():
 		if not JunctionGenerator.requires_patch(source_graph, node_id) or not should_render_junction(source_graph, node_id):
 			continue
-		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material)
+		var shoulder_widths: Dictionary = {}
+		for path_id in source_graph.get_node_paths(node_id):
+			if should_render_path(str(path_id)):
+				shoulder_widths[str(path_id)] = get_path_shoulder_width(str(path_id))
+		var junction_mesh := JunctionGenerator.build_junction_surface(source_graph, node_id, _asphalt_material, shoulder_widths)
 		if junction_mesh == null:
 			push_warning("[RoadNetworkRuntimeV3] Junction mesh staging failed at node %d; incident paths: %s" % [int(node_id), str(source_graph.get_node_paths(node_id))])
 			return null
@@ -386,9 +390,9 @@ func _create_materials() -> void:
 	_asphalt_material = RoadSurfaceMaterialScript.create_asphalt_material()
 	_asphalt_material.albedo_color = Color("#555C59")
 	_asphalt_material.uv1_scale = Vector3.ONE
-	_shoulder_material = RoadSurfaceMaterialScript.create_asphalt_material()
-	_shoulder_material.albedo_color = Color("#737A76")
-	_shoulder_material.uv1_scale = Vector3.ONE
+	# Paved motorway shoulders use the same asphalt material as the carriageway.
+	# A separate grey tint made the shoulder look like a detached concrete strip.
+	_shoulder_material = _asphalt_material
 	_marking_material = StandardMaterial3D.new()
 	_marking_material.albedo_color = Color("#E6E7DF")
 	_marking_material.roughness = 0.82

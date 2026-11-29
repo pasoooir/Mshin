@@ -45,7 +45,7 @@ func _run() -> void:
 	var straight_shoulders := DetailGenerator.build_shoulder_surfaces(straight_points, straight_widths, 2.0)
 	assert(straight_shoulders.size() == 2)
 	for mesh in straight_shoulders:
-		assert(absf(mesh.get_aabb().size.z - 2.0) < 0.01)
+		assert(absf(mesh.get_aabb().size.z - 2.04) < 0.01)
 	var straight_markings := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.18)
 	assert(straight_markings.size() == 2)
 	var single_outer_edge := DetailGenerator.build_edge_markings(straight_points, straight_widths, 0.12, 0.16, null, [-1.0])
@@ -53,6 +53,19 @@ func _run() -> void:
 	assert(absf(single_outer_edge[0].get_aabb().size.z - 0.12) < 0.01)
 	for mesh in straight_markings:
 		assert(absf(mesh.get_aabb().size.z - 0.12) < 0.01)
+
+	# Full motorway acceptance: shoulders and outer edge lines must span the
+	# complete 700 m carriageway with the expected 1.8 m paved bands.
+	var highway_points := PackedVector3Array([Vector3(-49.0, 0.164, -350.0), Vector3(-49.0, 0.164, 350.0)])
+	var highway_widths := PackedFloat32Array([11.2, 11.2])
+	var highway_shoulders := DetailGenerator.build_shoulder_surfaces(highway_points, highway_widths, 1.8)
+	assert(highway_shoulders.size() == 2)
+	for mesh in highway_shoulders:
+		assert(absf(mesh.get_aabb().size.z - 700.0) < 0.01)
+		assert(absf(mesh.get_aabb().size.x - 1.84) < 0.02)
+	var highway_outer_line := DetailGenerator.build_edge_markings(highway_points, highway_widths, 0.12, 0.16, null, [-1.0])
+	assert(highway_outer_line.size() == 1)
+	assert(absf(highway_outer_line[0].get_aabb().size.z - 700.0) < 0.01)
 
 	var graph = Graph.new()
 	var junction_widths := PackedFloat32Array([6.0, 6.0])
@@ -81,6 +94,10 @@ func _run() -> void:
 	assert(JunctionGenerator.requires_patch(corner_graph, corner_node))
 	var corner_patch := JunctionGenerator.build_junction_surface(corner_graph, corner_node)
 	assert(corner_patch != null and corner_patch.get_surface_count() == 1)
+	var shoulder_apron := JunctionGenerator.build_junction_surface(corner_graph, corner_node, null, {"corner-west": 1.8, "corner-north": 1.8})
+	assert(shoulder_apron != null and shoulder_apron.get_surface_count() == 1)
+	assert(shoulder_apron.get_aabb().size.x > corner_patch.get_aabb().size.x + 1.5)
+	assert(shoulder_apron.get_aabb().size.z > corner_patch.get_aabb().size.z + 1.5)
 	var straight_graph = Graph.new()
 	assert(straight_graph.add_path("straight-west", PackedVector3Array([Vector3(-10.0, 0.0, 0.0), Vector3.ZERO]), junction_widths))
 	assert(straight_graph.add_path("straight-east", PackedVector3Array([Vector3.ZERO, Vector3(10.0, 0.0, 0.0)]), junction_widths))

@@ -6,6 +6,8 @@ extends RefCounted
 
 const Geometry = preload("res://scripts/roads_v3/geometry/RoadGeometryV3.gd")
 const Asphalt = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
+const SHOULDER_INNER_OVERLAP := 0.04
+const SHOULDER_SURFACE_DROP := 0.002
 
 static func build_shoulder_surfaces(points: PackedVector3Array, widths: PackedFloat32Array, shoulder_width: float, material: Material = null) -> Array[ArrayMesh]:
 	var result: Array[ArrayMesh] = []
@@ -52,12 +54,17 @@ static func _build_shoulder_side(points: PackedVector3Array, widths: PackedFloat
 	for index in range(points.size() - 1):
 		var start: Dictionary = frames[index]
 		var finish: Dictionary = frames[index + 1]
-		var start_inner: Vector3 = start["left_out"] if side > 0.0 else start["right_out"]
-		var finish_inner: Vector3 = finish["left_in"] if side > 0.0 else finish["right_in"]
-		var start_outward := (start_inner - points[index]).normalized()
-		var finish_outward := (finish_inner - points[index + 1]).normalized()
-		var start_outer := points[index] + start_outward * (widths[index] * 0.5 + shoulder_width)
-		var finish_outer := points[index + 1] + finish_outward * (widths[index + 1] * 0.5 + shoulder_width)
+		var start_edge: Vector3 = start["left_out"] if side > 0.0 else start["right_out"]
+		var finish_edge: Vector3 = finish["left_in"] if side > 0.0 else finish["right_in"]
+		var start_outward := (start_edge - points[index]).normalized()
+		var finish_outward := (finish_edge - points[index + 1]).normalized()
+		# Sink the shoulder slightly below the carriageway and overlap beneath
+		# the asphalt edge. This removes hairline raster gaps without z-fighting:
+		# the higher asphalt surface remains the visible top at the seam.
+		var start_inner := start_edge - start_outward * SHOULDER_INNER_OVERLAP - Vector3.UP * SHOULDER_SURFACE_DROP
+		var finish_inner := finish_edge - finish_outward * SHOULDER_INNER_OVERLAP - Vector3.UP * SHOULDER_SURFACE_DROP
+		var start_outer := points[index] + start_outward * (widths[index] * 0.5 + shoulder_width) - Vector3.UP * SHOULDER_SURFACE_DROP
+		var finish_outer := points[index + 1] + finish_outward * (widths[index + 1] * 0.5 + shoulder_width) - Vector3.UP * SHOULDER_SURFACE_DROP
 		var distance_start := _distance_to_knot(points, index) / 8.0
 		var distance_finish := _distance_to_knot(points, index + 1) / 8.0
 		_add_triangle(surface, start_inner, start_outer, finish_outer, Vector2(0.0, distance_start), Vector2(1.0, distance_start), Vector2(1.0, distance_finish))
@@ -66,12 +73,14 @@ static func _build_shoulder_side(points: PackedVector3Array, widths: PackedFloat
 		var frame: Dictionary = frames[index]
 		if not bool(frame["bevel"]):
 			continue
-		var inner_in: Vector3 = frame["left_in"] if side > 0.0 else frame["right_in"]
-		var inner_out: Vector3 = frame["left_out"] if side > 0.0 else frame["right_out"]
-		var direction_in := (inner_in - points[index]).normalized()
-		var direction_out := (inner_out - points[index]).normalized()
-		var outer_in := points[index] + direction_in * (widths[index] * 0.5 + shoulder_width)
-		var outer_out := points[index] + direction_out * (widths[index] * 0.5 + shoulder_width)
+		var edge_in: Vector3 = frame["left_in"] if side > 0.0 else frame["right_in"]
+		var edge_out: Vector3 = frame["left_out"] if side > 0.0 else frame["right_out"]
+		var direction_in := (edge_in - points[index]).normalized()
+		var direction_out := (edge_out - points[index]).normalized()
+		var inner_in := edge_in - direction_in * SHOULDER_INNER_OVERLAP - Vector3.UP * SHOULDER_SURFACE_DROP
+		var inner_out := edge_out - direction_out * SHOULDER_INNER_OVERLAP - Vector3.UP * SHOULDER_SURFACE_DROP
+		var outer_in := points[index] + direction_in * (widths[index] * 0.5 + shoulder_width) - Vector3.UP * SHOULDER_SURFACE_DROP
+		var outer_out := points[index] + direction_out * (widths[index] * 0.5 + shoulder_width) - Vector3.UP * SHOULDER_SURFACE_DROP
 		var uv_v := _distance_to_knot(points, index) / 8.0
 		_add_triangle(surface, inner_in, outer_in, outer_out, Vector2(0.0, uv_v), Vector2(1.0, uv_v), Vector2(1.0, uv_v))
 		_add_triangle(surface, inner_in, outer_out, inner_out, Vector2(0.0, uv_v), Vector2(1.0, uv_v), Vector2(0.0, uv_v))

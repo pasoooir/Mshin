@@ -32,7 +32,7 @@ static func requires_patch(graph: RoadGraphV3, node_id: int) -> bool:
 	# one another. Collinear path splits already meet edge-to-edge.
 	return directions[0].dot(directions[1]) > -0.995
 
-static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: Material = null) -> ArrayMesh:
+static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: Material = null, shoulder_widths: Dictionary = {}) -> ArrayMesh:
 	if graph == null:
 		return null
 	var incident: Array = graph.get_node_paths(node_id)
@@ -61,8 +61,14 @@ static func build_junction_surface(graph: RoadGraphV3, node_id: int, material: M
 		var adjacent_index := 1 if at_start else points.size() - 2
 		var endpoint_width := widths[endpoint_index]
 		var adjacent_width := widths[adjacent_index]
-		if not is_finite(endpoint_width) or endpoint_width <= EPSILON:
+		var shoulder_width := maxf(0.0, float(shoulder_widths.get(str(path_id), 0.0)))
+		if not is_finite(endpoint_width) or endpoint_width <= EPSILON or not is_finite(shoulder_width):
 			return null
+		# The junction patch includes each incident paved shoulder. This creates
+		# one continuous asphalt-colored apron across the intersection instead
+		# of ending the shoulder ribbons at the junction boundary.
+		endpoint_width += shoulder_width * 2.0
+		adjacent_width += shoulder_width * 2.0
 
 		var outward := _horizontal_direction(points[adjacent_index] - points[endpoint_index])
 		if outward == Vector3.ZERO:
