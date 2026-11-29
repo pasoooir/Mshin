@@ -325,6 +325,10 @@ func migrate_legacy_roads(legacy_roads: Array) -> Dictionary:
 	return {"valid": true, "paths_created": path_index, "cells_migrated": cell_levels.size()}
 
 func _legacy_cell_to_world(cell: Vector2i) -> Vector3:
+	# The old Gateway tile was centred at (-45, -1). Snap that legacy anchor
+	# onto the new straight connector start so migrated city roads stay joined.
+	if cell == LEGACY_GATEWAY_CELL:
+		return Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
 	return Vector3(float(cell.x) * 2.0 + 1.0, GATEWAY_SURFACE_Y, float(cell.y) * 2.0 + 1.0)
 
 func _legacy_width_for_level(level: int) -> float:
