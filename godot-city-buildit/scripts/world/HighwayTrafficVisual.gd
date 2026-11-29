@@ -153,6 +153,16 @@ func _build_initial_fleet() -> void:
 				# exist for overtaking from the first minutes of a new session.
 				var progress := 34.0 + float(slot) * slot_spacing + float(lane_index) * lane_stagger + _rng.randf_range(-4.0, 4.0)
 				_spawn_vehicle(route_id, lane_index, progress)
+				# Seed a realistic spread of driver speeds. The faster first
+				# vehicle in each lane catches the slower second vehicle early,
+				# while the staggered neighboring lane leaves a safe merge gap.
+				var initial_speeds: Array[float] = [31.0, 19.0, 26.0, 22.0]
+				var vehicle_index := _vehicles.size() - 1
+				var initial_vehicle: Dictionary = _vehicles[vehicle_index]
+				initial_vehicle["speed"] = initial_speeds[slot]
+				initial_vehicle["target_speed"] = initial_speeds[slot]
+				initial_vehicle["decision_timer"] = 14.0
+				_vehicles[vehicle_index] = initial_vehicle
 
 func _process(delta: float) -> void:
 	if delta <= 0.0 or _routes.is_empty():
