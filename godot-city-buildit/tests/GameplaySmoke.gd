@@ -5106,7 +5106,9 @@ func _run_gameplay_test() -> void:
 		Vector3(23.0, 0.175, 2.0)
 	])
 	var restore_depot_access_widths := PackedFloat32Array([1.16, 1.16, 1.16])
-	var restore_depot_road_ready := restore_road_system is RoadSystemV3Script and restore_road_system.place_build_path(restore_depot_access_id, restore_depot_access_points, restore_depot_access_widths)
+	var restore_depot_road_ready: bool = false
+	if restore_road_system is RoadSystemV3Script:
+		restore_depot_road_ready = bool(restore_road_system.place_build_path(restore_depot_access_id, restore_depot_access_points, restore_depot_access_widths))
 	_check(restore_depot_road_ready, "Saved Trade Depot restoration fixture must provide a Gateway-connected road frontage.")
 	_check(not BuildManager.can_place_at(Vector2i(8, 1), "trade_depot"), "New Trade Depot placement must remain population-locked below 8,000 residents.")
 	_check(BuildManager.can_place_at(Vector2i(8, 1), "trade_depot", 0, true), "Saved Trade Depot must restore before city population is recalculated, without reapplying the original population unlock gate.")
