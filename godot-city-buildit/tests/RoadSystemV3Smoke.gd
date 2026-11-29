@@ -29,8 +29,21 @@ func _run() -> void:
 	var ramp_id := RoadSystem.HIGHWAY_RAMP_PREFIX + "highway_ramp_exit"
 	assert(roads.register_highway_ramp("highway_ramp_exit", ramp_points, ramp_widths))
 	assert(roads.is_path_gateway_connected(ramp_id))
-	assert(roads.get_generated_path_mesh_count() == 1)
+	var entry_points := PackedVector3Array([
+		Vector3(-43.58, 0.159, 11.5),
+		Vector3(-40.0, 0.162, 10.8),
+		Vector3(-36.0, 0.166, 9.0),
+		Vector3(-31.5, 0.170, 7.0),
+		Vector3(-27.5, 0.174, 5.3),
+		Vector3(-22.0, 0.177, 3.6),
+		Vector3(-16.32, 0.179, 2.0)
+	])
+	var entry_id := RoadSystem.HIGHWAY_RAMP_PREFIX + "highway_ramp_entry"
+	assert(roads.register_highway_ramp("highway_ramp_entry", entry_points, ramp_widths))
+	assert(roads.is_path_gateway_connected(entry_id))
+	assert(roads.get_generated_path_mesh_count() == 2)
 	assert(not roads.remove_build_path(ramp_id))
+	assert(not roads.remove_build_path(entry_id))
 	var highway_junctions := roads.get_junction_count()
 
 	var widths := PackedFloat32Array([1.16, 1.16])
@@ -61,6 +74,7 @@ func _run() -> void:
 	assert(restored.restore_network(snapshot))
 	assert(restored.is_path_gateway_connected("north-tee"))
 	assert(restored.is_path_gateway_connected(ramp_id))
+	assert(restored.is_path_gateway_connected(entry_id))
 	assert(restored.to_dict() == snapshot)
 
 	assert(roads.clear_city_paths())
@@ -74,5 +88,5 @@ func _run() -> void:
 	assert(roads.has_gateway_road_access(Vector3(-30.0, 0.175, 1.0)))
 	roads.free()
 	restored.free()
-	print("[RoadSystemV3Smoke] PASS: highway topology, ramp graph/render, gateway-connected placement, T-junctions, access, persistence and protected clearing")
+	print("[RoadSystemV3Smoke] PASS: highway topology, entry/exit ramp graph/render, gateway-connected placement, T-junctions, access, persistence and protected clearing")
 	quit(0)
