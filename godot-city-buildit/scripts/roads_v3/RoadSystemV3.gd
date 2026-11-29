@@ -29,43 +29,44 @@ func initialize_gateway() -> bool:
 	var candidate := RoadGraphV3.from_dict(graph.to_dict())
 	if candidate == null:
 		return false
-	var specifications: Array[Dictionary] = [
-		{
-			"id": HIGHWAY_EASTBOUND_PATH_ID,
-			"points": PackedVector3Array([
-				Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
-				Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
-			]),
-			"widths": PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
-		},
-		{
-			"id": HIGHWAY_WESTBOUND_PATH_ID,
-			"points": PackedVector3Array([
-				Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
-				Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
-			]),
-			"widths": PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
-		},
-		{
-			"id": GATEWAY_PATH_ID,
-			"points": _get_gateway_points(),
-			"widths": _get_gateway_widths()
-		},
-		{
-			"id": HIGHWAY_CONNECTOR_STUB_PATH_ID,
-			"points": PackedVector3Array([
-				Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
-				Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
-			]),
-			"widths": PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
-		}
-	]
-	for specification in specifications:
-		var path_id := str(specification["id"])
-		if candidate.get_path(path_id).is_empty():
-			if not candidate.add_path(path_id, specification["points"], specification["widths"]):
-				return false
+	if not _ensure_topology_path(
+		candidate,
+		HIGHWAY_EASTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return false
+	if not _ensure_topology_path(
+		candidate,
+		HIGHWAY_WESTBOUND_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
+			Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, HIGHWAY_CARRIAGEWAY_WIDTH])
+	):
+		return false
+	if not _ensure_topology_path(candidate, GATEWAY_PATH_ID, _get_gateway_points(), _get_gateway_widths()):
+		return false
+	if not _ensure_topology_path(
+		candidate,
+		HIGHWAY_CONNECTOR_STUB_PATH_ID,
+		PackedVector3Array([
+			Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0),
+			Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0)
+		]),
+		PackedFloat32Array([HIGHWAY_CARRIAGEWAY_WIDTH, 8.0])
+	):
+		return false
 	return _commit_candidate(candidate)
+
+func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
+	if not candidate.get_path(path_id).is_empty():
+		return true
+	return candidate.add_path(path_id, points, widths)
 
 func _get_gateway_points() -> PackedVector3Array:
 	return PackedVector3Array([
