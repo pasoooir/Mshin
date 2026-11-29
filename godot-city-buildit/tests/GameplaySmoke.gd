@@ -405,6 +405,7 @@ func _test_city_road_surface_detail_contract() -> void:
 	var removed_signal_index := finish_move_source.find("building_removed.emit(building.building_id)")
 	var placed_signal_index := finish_move_source.find("building_placed.emit({")
 	_check(removed_signal_index >= 0 and placed_signal_index > removed_signal_index, "Moving a building must refresh its old and new road frontage in order.")
+	_check(finish_move_source.contains("\"type\": building.building_type") and finish_move_source.contains("\"definition\": building.definition"), "Moving a building must preserve the complete placement-event identity and footprint data.")
 
 
 func _test_road_grid_line_cardinal_continuity() -> void:
