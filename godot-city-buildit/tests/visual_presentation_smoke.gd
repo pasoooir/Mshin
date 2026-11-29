@@ -178,7 +178,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Slip ramp centreline must pass through its matching guardrail portal")
 			get_tree().quit(1)
 			return
-		if not is_equal_approx(ramp_points[-1].x, -16.5) or absf(ramp_points[-1].z) > 4.0:
+		if not is_equal_approx(ramp_points[-1].x, -16.32) or absf(ramp_points[-1].z) > 3.2:
 			push_error("[VisualPresentationSmoke] Slip ramp must terminate within the city connector end and width")
 			get_tree().quit(1)
 			return
