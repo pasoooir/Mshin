@@ -6,7 +6,7 @@ const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd"
 
 const RAMP_START_WIDTH := 3.7
 const GATEWAY_WIDTH := 1.32
-const ROAD_Y := 0.085
+const ROAD_Y := 0.08
 const RAMP_START_Y := 0.16
 
 
