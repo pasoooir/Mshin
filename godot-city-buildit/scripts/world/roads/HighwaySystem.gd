@@ -86,7 +86,7 @@ static func _build_shoulder(parent: Node3D) -> void:
 			Vector2(-half_length, opening_start),
 			Vector2(opening_end, half_length)
 		]:
-			var length := segment.y - segment.x
+			var length: float = segment.y - segment.x
 			if length <= 0.1:
 				continue
 			var mesh := BoxMesh.new()
