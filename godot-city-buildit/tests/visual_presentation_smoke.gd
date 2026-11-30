@@ -162,7 +162,8 @@ func _ready() -> void:
 		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
 		"const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
 		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
-		"const MEDIAN_SEGMENT_LENGTH",
+		"const HIGHWAY_MEDIAN_WIDTH := 0.8",
+		"median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
 		"HighwayConcreteMedian"
 	]:
 		if not world_source.contains(highway_contract):
