@@ -45,7 +45,8 @@ func _run() -> void:
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
 	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0))
 	assert(is_equal_approx(starter_points[1].z, 0.0) and is_equal_approx(starter_points[2].z, 1.0))
-	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16))
+	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16), "Starter access must preserve the existing city-road footprint used by legacy plot restoration.")
+	assert(is_equal_approx(starter_points[2].x, 3.0), "Legacy starter-road endpoint must remain fixed for saved plot access.")
 	var starter_gateway_node: int = roads.graph.get_path_endpoint_nodes(RoadSystem.STARTER_ACCESS_PATH_ID).x
 	assert(roads.graph.get_node_paths(starter_gateway_node).size() == 2)
 	assert(not RoadJunctionMeshGeneratorV4.requires_patch(roads.graph, starter_gateway_node), "Straight gateway continuation must not create a wide degree-two junction apron.")

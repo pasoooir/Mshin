@@ -183,9 +183,9 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func _get_starter_access_points() -> PackedVector3Array:
-	# Continue straight from the highway through the full-width 4 m throat.
-	# The old 14-degree kink at this endpoint forced a degree-two junction
-	# apron across the wide gateway; turn only after the street has narrowed.
+	# Preserve the original three control points and grid-access endpoint so
+	# legacy plots remain adjacent to the same starter street after migration.
+	# Keep the gateway throat straight to avoid a degree-two junction apron.
 	return PackedVector3Array([
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 0.0),
@@ -194,6 +194,8 @@ func _get_starter_access_points() -> PackedVector3Array:
 
 
 func _get_starter_access_widths() -> PackedFloat32Array:
+	# Keep the intermediate footprint at the established city-road width.
+	# A wider taper overlaps legacy build plots and changes save restoration.
 	return PackedFloat32Array([8.0, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
 
 func should_render_path(path_id: String) -> bool:
