@@ -207,6 +207,39 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Gateway must remain a constant-width two-lane city collector")
 		get_tree().quit(1)
 		return
+
+	# The raised median and its lane markings must leave a real opening for
+	# the at-grade two-way gateway, rather than drawing concrete across asphalt.
+	var median_node := presentation.get_node_or_null("HighwayConcreteMedian") as MultiMeshInstance3D
+	if median_node == null or median_node.multimesh == null or median_node.multimesh.instance_count != 2:
+		push_error("[VisualPresentationSmoke] Concrete median must be split into two pieces around the city gateway")
+		get_tree().quit(1)
+		return
+	var median_mesh := median_node.multimesh.mesh as BoxMesh
+	if median_mesh == null:
+		push_error("[VisualPresentationSmoke] Split highway median must use a measurable box mesh")
+		get_tree().quit(1)
+		return
+	var negative_median_center := median_node.multimesh.get_instance_transform(0).origin.z
+	var positive_median_center := median_node.multimesh.get_instance_transform(1).origin.z
+	var negative_median_inner_edge := negative_median_center + median_mesh.size.z * 0.5
+	var positive_median_inner_edge := positive_median_center - median_mesh.size.z * 0.5
+	var gateway_clearance := WorldPresentationScript.HIGHWAY_GATEWAY_CLEARANCE_HALF
+	if not is_equal_approx(negative_median_inner_edge, -gateway_clearance) or not is_equal_approx(positive_median_inner_edge, gateway_clearance) or gateway_clearance < gateway_widths[0] * 0.5 + 0.4:
+		push_error("[VisualPresentationSmoke] Median opening must clear the two-lane gateway by at least 0.4m on both sides")
+		get_tree().quit(1)
+		return
+	var lane_dashes := presentation.get_node_or_null("HighwayLaneDashes") as MultiMeshInstance3D
+	if lane_dashes == null or lane_dashes.multimesh == null:
+		push_error("[VisualPresentationSmoke] Highway lane divider markings must be generated")
+		get_tree().quit(1)
+		return
+	for dash_index in range(lane_dashes.multimesh.instance_count):
+		var dash_z := lane_dashes.multimesh.get_instance_transform(dash_index).origin.z
+		if absf(dash_z) <= gateway_clearance + 1.5:
+			push_error("[VisualPresentationSmoke] Highway lane dashes must stop before the gateway crossing")
+			get_tree().quit(1)
+			return
 	var starter_access: Dictionary = road_system.graph.get_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID)
 	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
 	var starter_widths: PackedFloat32Array = starter_access.get("widths", PackedFloat32Array())
