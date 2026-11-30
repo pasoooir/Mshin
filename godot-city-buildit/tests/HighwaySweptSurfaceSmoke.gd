@@ -63,6 +63,7 @@ func _initialize() -> void:
 	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 1.32), "Gateway connector width must exactly match the player road width.")
 
 	var ramp_root := Node3D.new()
+	get_root().add_child(ramp_root)
 	var ramp_points := HighwayRampScript.build(
 		ramp_root, StandardMaterial3D.new(), -80.0, Vector3(-52.0, 0.085, -10.0)
 	)
@@ -72,6 +73,7 @@ func _initialize() -> void:
 		_expect(ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.085, -10.0)), "The ramp must terminate at the Gateway approach cross-section.")
 	var ramp_container := ramp_root.get_node_or_null("GatewayRampSurface") as RoadContainer
 	_expect(ramp_container != null and ramp_container.get_child_count() == 1, "The Gateway ramp must be owned by one RoadContainer with one mesh child.")
+	ramp_root.free()
 
 	var duplicate_point := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(duplicate_point, 8.0).get("valid", true)), "Degenerate centreline segments must be rejected.")
