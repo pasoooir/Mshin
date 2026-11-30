@@ -7,7 +7,7 @@ class_name HighwayCircularInterchange
 
 const HighwaySweptSurface = preload("res://scripts/world/HighwaySweptSurface.gd")
 
-const RAMP_WIDTH := 8.5
+const RAMP_WIDTH := 12.0
 const ROAD_WIDTH := 8.5
 const CITY_ROAD_WIDTH := 1.32
 const LOOP_RADIUS := 22.0
