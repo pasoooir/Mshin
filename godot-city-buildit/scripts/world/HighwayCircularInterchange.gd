@@ -148,7 +148,7 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
 	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
 		var points := get_ramp_path(ramp_id)
-		var node_name := "Trumpet_" + ramp_id
+		var node_name: String = "Trumpet_" + str(ramp_id)
 		if ramp_id == "EastboundDirectExit":
 			# Keep the motorway ramp at full width along its full length. Only
 			# the final 18 m transitions to the player-road gateway width.
