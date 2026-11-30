@@ -4,6 +4,7 @@ const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 
 var failures: Array[String] = []
 
@@ -34,12 +35,16 @@ func _initialize() -> void:
 
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	_expect(
-		gateway_edge.is_equal_approx(Vector3(-46.0, 0.105, -1.0)),
+		gateway_edge.is_equal_approx(Vector3(-46.0, 0.08, -1.0)),
 		"Gateway connector must stop at the west boundary of cell (-23,-1)."
 	)
 	_expect(
-		is_equal_approx(GatewayConnectorScript.ROAD_SURFACE_Y, 0.105),
-		"Gateway asphalt top must match the rendered city-road chunk surface at 0.105 m."
+		is_equal_approx(GatewayConnectorScript.ROAD_SURFACE_Y, 0.08),
+		"Gateway asphalt top must match the rendered city-road chunk surface at 0.08 m."
+	)
+	_expect(
+		is_equal_approx(GatewayConnectorScript.ROAD_SURFACE_Y, RoadSystemScript.ROAD_SURFACE_Y + RoadSystemScript.ROAD_SURFACE_HEIGHT * 0.5),
+		"Gateway asphalt must align with the top face of the player-built city road mesh."
 	)
 	_expect(
 		is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 1.32),
