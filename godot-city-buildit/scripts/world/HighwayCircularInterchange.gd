@@ -52,9 +52,18 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 
 static func get_major_left_loop_path() -> PackedVector3Array:
 	var points := PackedVector3Array()
-	var start_angle := PI
-	var sweep := TAU * 0.78
-	for index in range(LOOP_SAMPLES + 1):
+	var entry := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-167.0, 0.16, 0.0),
+		Vector3(-148.0, 0.16, 12.0),
+		Vector3(-133.0, 0.16, 29.0),
+		Vector3(-110.0, 0.16, 40.0),
+		APPROACH_SAMPLES
+	)
+	for point in entry:
+		points.append(point)
+	var start_angle := -PI * 0.5
+	var sweep := TAU * 0.75
+	for index in range(1, LOOP_SAMPLES + 1):
 		var t := float(index) / float(LOOP_SAMPLES)
 		var angle := start_angle + sweep * t
 		points.append(Vector3(
@@ -62,8 +71,16 @@ static func get_major_left_loop_path() -> PackedVector3Array:
 			0.16,
 			LOOP_CENTER.z + sin(angle) * LOOP_RADIUS
 		))
+	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-110.0, 0.16, 84.0),
+		Vector3(-92.0, 0.16, 105.0),
+		Vector3(-66.0, 0.16, 175.0),
+		Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH),
+		APPROACH_SAMPLES
+	)
+	for index in range(1, exit_path.size()):
+		points.append(exit_path[index])
 	return points
-
 
 static func _sample_beziers(segments: Array) -> PackedVector3Array:
 	var points := PackedVector3Array()
@@ -82,7 +99,9 @@ static func _sample_beziers(segments: Array) -> PackedVector3Array:
 static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material) -> void:
 	# The road crosses below the uninterrupted motorway with 4.5 m clear height.
 	# Long approach slopes are deliberately separate from the level tunnel floor.
-	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])\n\t_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, ROAD_WIDTH, asphalt)\n\tvar approach_east := HighwaySweptSurface.sample_cubic_bezier(
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])
+	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, ROAD_WIDTH, asphalt)
+	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(57.0, 0.16, 0.0),
 		Vector3(28.0, -0.55, 0.0),
 		Vector3(7.0, -3.4, 0.0),
@@ -90,11 +109,11 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 		APPROACH_SAMPLES
 	)
 	var tunnel := PackedVector3Array([
-		Vector3(center_x + 48.0, UNDERPASS_Y, 0.0),
+		Vector3(-7.0, UNDERPASS_Y, 0.0),
 		Vector3(-103.0, UNDERPASS_Y, 0.0)
 	])
 	var approach_west := HighwaySweptSurface.sample_cubic_bezier(
-		Vector3(center_x - 48.0, UNDERPASS_Y, 0.0),
+		Vector3(-103.0, UNDERPASS_Y, 0.0),
 		Vector3(-117.0, -3.4, 0.0),
 		Vector3(-138.0, -0.55, 0.0),
 		Vector3(-167.0, 0.16, 0.0),
@@ -132,7 +151,7 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 
 
 static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
-	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit", "VillageToEastbound"]:
+	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]
 		var points := get_ramp_path(ramp_id)
 		_add_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, asphalt)
 		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge")
