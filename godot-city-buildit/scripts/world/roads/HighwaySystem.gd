@@ -152,7 +152,7 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	for direction_index in range(2):
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
-		for divider in [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5]:
+		for divider in [-LANE_WIDTH, 0.0, LANE_WIDTH]:
 			var x: float = center_x + float(divider)
 			for segment in range(0, int(HIGHWAY_LENGTH / (DASH_LENGTH + DASH_GAP))):
 				var z := -HIGHWAY_LENGTH * 0.5 + 3.0 + float(segment) * (DASH_LENGTH + DASH_GAP)
