@@ -58,6 +58,14 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Circular multi-level interchange geometry smoke test
+        run: |
+          set -o pipefail
+          godot --headless --path godot-city-buildit --script res://tests/HighwayCircularInterchangeSmoke.gd 2>&1 | tee /tmp/godot-circular-interchange.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-circular-interchange.log; then exit 1; fi
+          if grep -Fq "ERROR: [HighwayCircularInterchangeSmoke]" /tmp/godot-circular-interchange.log; then exit 1; fi
+          grep -F "[HighwayCircularInterchangeSmoke] PASS" /tmp/godot-circular-interchange.log
+
       - name: Gameplay integration test
         run: |
           set -o pipefail

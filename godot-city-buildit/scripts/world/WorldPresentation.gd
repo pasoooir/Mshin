@@ -5,6 +5,7 @@ var _expansion_preview_active := false
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
+const HighwayCircularInterchangeScript = preload("res://scripts/world/HighwayCircularInterchange.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 
@@ -711,7 +712,7 @@ func _build_coastal_highway() -> void:
 	add_child(shoulder)
 
 	# Two independent carriageways replace the old single slab. The central
-	# reservation stays physically open only at the city access crossing.
+	# reservation remains continuous; city access is grade-separated above it.
 	var highway_asphalt := _create_asphalt_material()
 	highway_asphalt.albedo_color = Color("#555C59")
 	highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -767,22 +768,14 @@ func _build_coastal_highway() -> void:
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
 
-	# Two full-height concrete median sections leave an 8 m opening exactly
-	# where the city connector crosses the motorway.
+	# Continuous central barrier: no at-grade opening remains beneath the
+	# grade-separated circular interchange.
 	var median_mesh := BoxMesh.new()
-	const MEDIAN_OPENING_LENGTH := 8.0
-	const MEDIAN_SEGMENT_LENGTH := (HIGHWAY_LENGTH - MEDIAN_OPENING_LENGTH) * 0.5
-	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, MEDIAN_SEGMENT_LENGTH)
-	var median_multimesh := MultiMesh.new()
-	median_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	median_multimesh.mesh = median_mesh
-	median_multimesh.instance_count = 2
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		median_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, side * (MEDIAN_OPENING_LENGTH * 0.5 + MEDIAN_SEGMENT_LENGTH * 0.5))))
-	var median := MultiMeshInstance3D.new()
+	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
+	var median := MeshInstance3D.new()
 	median.name = "HighwayConcreteMedian"
-	median.multimesh = median_multimesh
+	median.mesh = median_mesh
+	median.position = Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)
 	var median_material := StandardMaterial3D.new()
 	median_material.albedo_color = Color("#AEB3AF")
 	median_material.roughness = 0.94
@@ -814,27 +807,14 @@ func _build_coastal_highway() -> void:
 	guardrails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(guardrails)
 
-	# The existing sidewalks stop at the access opening, preserving the city
-	# pedestrian edge while avoiding a floating strip across the carriageway.
+	# City access now passes over the motorway on a multi-level cloverleaf
+	# interchange. The through carriageways and central barrier remain intact.
 	_add_sidewalk_segment(-49.5, 91.0)
 	_add_sidewalk_segment(49.5, 91.0)
-
-	var access_road := MeshInstance3D.new()
-	access_road.name = "HighwayCityConnector"
-	var access_path := PackedVector3Array([
-		Vector3(-69.0, 0.0, 0.0),
-		Vector3(-16.5, 0.0, 0.0)
-	])
-	access_road.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)
-	access_road.position = Vector3.ZERO
 	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
 	connector_asphalt.uv1_scale = Vector3.ONE
 	connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	access_road.material_override = connector_asphalt
-	access_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-	add_child(access_road)
-
+	HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)
 
 
 func _build_highway_lighting() -> void:
