@@ -7,7 +7,9 @@ class_name HighwayCircularInterchange
 
 const HighwaySweptSurface = preload("res://scripts/world/HighwaySweptSurface.gd")
 
-const RAMP_WIDTH := 12.0
+const RAMP_WIDTH := 8.5
+const RAMP_MERGE_WIDTH := 3.7
+const RAMP_TAPER_LENGTH := 28.0
 const ROAD_WIDTH := 8.5
 const CITY_ROAD_WIDTH := 1.32
 const LOOP_RADIUS := 22.0
@@ -25,6 +27,7 @@ static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
 	_build_underpass(parent, center_x, asphalt)
 	_build_direct_ramps(parent, center_x, asphalt)
 	_build_major_left_loop(parent, center_x, asphalt)
+	_build_junction_aprons(parent, asphalt)
 	_build_supports(parent, center_x)
 
 
@@ -32,12 +35,12 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 	match ramp_id:
 		"EastboundDirectExit":
 			return _sample_beziers([
-				[Vector3(-37.4, 0.16, -220.0), Vector3(-37.4, 0.16, -150.0), Vector3(-23.0, 0.16, -82.0), Vector3(-18.0, 0.16, -35.0)],
+				[Vector3(-45.3, 0.16, -220.0), Vector3(-45.3, 0.16, -150.0), Vector3(-23.0, 0.16, -82.0), Vector3(-18.0, 0.16, -35.0)],
 				[Vector3(-18.0, 0.16, -35.0), Vector3(-7.0, 0.16, -8.0), Vector3(-18.0, 0.16, 2.0), GATEWAY]
 			])
 		"WestboundDirectExit":
 			return _sample_beziers([
-				[Vector3(-72.6, 0.16, 220.0), Vector3(-80.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
+				[Vector3(-64.7, 0.16, 220.0), Vector3(-74.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
 				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-135.0, 0.16, 22.0), Vector3(-167.0, 0.16, 0.0)]
 			])
 		"VillageToEastbound":
@@ -69,9 +72,9 @@ static func get_major_left_loop_path() -> PackedVector3Array:
 		))
 	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(-132.0, 0.16, 62.0),
-		Vector3(-118.0, 0.16, 92.0),
-		Vector3(-72.6, 0.16, 175.0),
-		Vector3(-72.6, 0.16, HIGHWAY_HALF_LENGTH),
+		Vector3(-132.0, 0.16, 8.0),
+		Vector3(-45.3, 0.16, 8.0),
+		Vector3(-45.3, 0.16, 220.0),
 		APPROACH_SAMPLES
 	)
 	for index in range(1, exit_path.size()):
@@ -154,21 +157,24 @@ static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Mater
 	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
 		var points := get_ramp_path(ramp_id)
 		var node_name: String = "Trumpet_" + str(ramp_id)
+		# Each motorway connection begins at the outer-lane centre with a
+		# one-lane throat, then widens smoothly to the two-lane ramp.
+		var start_split := _split_initial_taper(points, RAMP_TAPER_LENGTH)
+		var start_taper: PackedVector3Array = start_split.get("taper", PackedVector3Array())
+		var full_path: PackedVector3Array = start_split.get("main", PackedVector3Array())
+		_add_tapered_ribbon(parent, node_name + "_MotorwayMerge", start_taper, RAMP_MERGE_WIDTH, RAMP_WIDTH, asphalt)
+		_add_ramp_edge(parent, start_taper, RAMP_MERGE_WIDTH + 0.24, node_name + "_MotorwayMerge_Edge", RAMP_WIDTH + 0.24)
 		if ramp_id == "EastboundDirectExit":
-			# Keep the motorway ramp at full width along its full length. Only
-			# the final 18 m transitions to the player-road gateway width.
-			var split := _split_terminal_taper(points, 18.0)
-			var main_path: PackedVector3Array = split.get("main", PackedVector3Array())
-			var taper_path: PackedVector3Array = split.get("taper", PackedVector3Array())
+			var end_split := _split_terminal_taper(full_path, 18.0)
+			var main_path: PackedVector3Array = end_split.get("main", PackedVector3Array())
+			var gateway_taper: PackedVector3Array = end_split.get("taper", PackedVector3Array())
 			_add_ribbon(parent, node_name, main_path, RAMP_WIDTH, asphalt)
 			_add_ramp_edge(parent, main_path, RAMP_WIDTH + 0.24, node_name + "_Edge")
-			_add_tapered_ribbon(parent, node_name + "_GatewayTaper", taper_path, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
-			_add_ramp_edge(parent, taper_path, RAMP_WIDTH + 0.24, node_name + "_GatewayTaper_Edge", CITY_ROAD_WIDTH + 0.24)
+			_add_tapered_ribbon(parent, node_name + "_GatewayTaper", gateway_taper, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
+			_add_ramp_edge(parent, gateway_taper, RAMP_WIDTH + 0.24, node_name + "_GatewayTaper_Edge", CITY_ROAD_WIDTH + 0.24)
 		else:
-			# The westbound ramp joins the full-width underpass portal; it must
-			# never taper to the narrow player-road width at that portal.
-			_add_ribbon(parent, node_name, points, RAMP_WIDTH, asphalt)
-			_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, node_name + "_Edge")
+			_add_ribbon(parent, node_name, full_path, RAMP_WIDTH, asphalt)
+			_add_ramp_edge(parent, full_path, RAMP_WIDTH + 0.24, node_name + "_Edge")
 		_add_ramp_lane_markings(parent, points, node_name + "_LaneMarkings")
 
 
@@ -197,10 +203,142 @@ static func _split_terminal_taper(points: PackedVector3Array, taper_length: floa
 
 
 static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Material) -> void:
-	var points := get_major_left_loop_path()
-	_add_ribbon(parent, "TrumpetMajorLeftTurnLoop", points, RAMP_WIDTH, asphalt)
-	_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "TrumpetMajorLeftTurnLoop_Edge")
+	var points := get_major_left_turn_loop_path()
+	var split := _split_terminal_taper(points, RAMP_TAPER_LENGTH)
+	var main_path: PackedVector3Array = split.get("main", PackedVector3Array())
+	var merge_taper: PackedVector3Array = split.get("taper", PackedVector3Array())
+	_add_ribbon(parent, "TrumpetMajorLeftTurnLoop", main_path, RAMP_WIDTH, asphalt)
+	_add_ramp_edge(parent, main_path, RAMP_WIDTH + 0.24, "TrumpetMajorLeftTurnLoop_Edge")
+	_add_tapered_ribbon(parent, "TrumpetMajorLeftTurnLoop_MotorwayMerge", merge_taper, RAMP_WIDTH, RAMP_MERGE_WIDTH, asphalt)
+	_add_ramp_edge(parent, merge_taper, RAMP_WIDTH + 0.24, "TrumpetMajorLeftTurnLoop_MotorwayMerge_Edge", RAMP_MERGE_WIDTH + 0.24)
 	_add_ramp_lane_markings(parent, points, "TrumpetMajorLeftTurnLoop_LaneMarkings")
+
+
+static func get_major_left_turn_loop_path() -> PackedVector3Array:
+	var points := get_major_left_loop_path()
+	if points.size() < 2:
+		return points
+	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-132.0, 0.16, 62.0),
+		Vector3(-132.0, 0.16, 8.0),
+		Vector3(-45.3, 0.16, 8.0),
+		Vector3(-45.3, 0.16, 220.0),
+		APPROACH_SAMPLES * 2
+	)
+	# Rebuild from the portal entry and circular arc, replacing the obsolete
+	# 175 m parallel tail that ran beside the wrong motorway carriageway.
+	var rebuilt := PackedVector3Array()
+	var entry := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-167.0, 0.16, 0.0),
+		Vector3(-148.0, 0.16, 12.0),
+		Vector3(-133.0, 0.16, 29.0),
+		Vector3(-110.0, 0.16, 40.0),
+		APPROACH_SAMPLES
+	)
+	for point in entry:
+		rebuilt.append(point)
+	for index in range(1, LOOP_SAMPLES + 1):
+		var t := float(index) / float(LOOP_SAMPLES)
+		var angle := -PI * 0.5 + TAU * 0.75 * t
+		rebuilt.append(Vector3(LOOP_CENTER.x + cos(angle) * LOOP_RADIUS, 0.16, LOOP_CENTER.z + sin(angle) * LOOP_RADIUS))
+	for index in range(1, exit_path.size()):
+		rebuilt.append(exit_path[index])
+	return rebuilt
+
+
+static func _split_initial_taper(points: PackedVector3Array, taper_length: float) -> Dictionary:
+	if points.size() < 2:
+		return {"taper": points, "main": PackedVector3Array()}
+	var travelled := 0.0
+	for index in range(1, points.size()):
+		var start := points[index - 1]
+		var finish := points[index]
+		var segment_length := start.distance_to(finish)
+		if travelled + segment_length >= taper_length:
+			var fraction := (taper_length - travelled) / segment_length
+			var split_point := start.lerp(finish, fraction)
+			var taper_path := PackedVector3Array()
+			for taper_index in range(index):
+				taper_path.append(points[taper_index])
+			taper_path.append(split_point)
+			var main_path := PackedVector3Array([split_point])
+			for main_index in range(index, points.size()):
+				main_path.append(points[main_index])
+			return {"taper": taper_path, "main": main_path}
+		travelled += segment_length
+	return {"taper": points, "main": PackedVector3Array()}
+
+
+static func _build_junction_aprons(parent: Node3D, asphalt: Material) -> void:
+	var east_exit := get_ramp_path("EastboundDirectExit")
+	var west_exit := get_ramp_path("WestboundDirectExit")
+	var loop := get_major_left_turn_loop_path()
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(3.0, 0.16, -1.0)])
+	var underpass := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(57.0, 0.16, 0.0), Vector3(35.0, -1.39, 0.0),
+		Vector3(14.0, -2.95, 0.0), Vector3(-7.0, UNDERPASS_Y, 0.0), APPROACH_SAMPLES
+	)
+	var tunnel_west := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-103.0, UNDERPASS_Y, 0.0), Vector3(-124.0, -2.95, 0.0),
+		Vector3(-145.0, -1.39, 0.0), Vector3(-167.0, 0.16, 0.0), APPROACH_SAMPLES
+	)
+	var underpass_portal := Vector3(-167.0, 0.16, 0.0)
+	_add_junction_apron(parent, "TrumpetUnderpassPortalJunction", [
+		{"point": underpass_portal, "tangent": west_exit[west_exit.size() - 2] - underpass_portal, "width": RAMP_WIDTH},
+		{"point": underpass_portal, "tangent": loop[1] - loop[0], "width": RAMP_WIDTH},
+		{"point": underpass_portal, "tangent": tunnel_west[tunnel_west.size() - 2] - underpass_portal, "width": ROAD_WIDTH}
+	], asphalt)
+	_add_junction_apron(parent, "TrumpetCityGatewayJunction", [
+		{"point": GATEWAY, "tangent": east_exit[east_exit.size() - 2] - GATEWAY, "width": CITY_ROAD_WIDTH},
+		{"point": GATEWAY, "tangent": gateway_link[1] - gateway_link[0], "width": CITY_ROAD_WIDTH}
+	], asphalt)
+	var merge_point := Vector3(-45.3, 0.16, 220.0)
+	_add_junction_apron(parent, "TrumpetEastboundLoopMerge", [
+		{"point": merge_point, "tangent": loop[loop.size() - 2] - merge_point, "width": RAMP_MERGE_WIDTH},
+		{"point": merge_point, "tangent": Vector3(0.0, 0.0, 1.0), "width": RAMP_MERGE_WIDTH}
+	], asphalt)
+
+
+static func _add_junction_apron(parent: Node3D, node_name: String, arms: Array, asphalt: Material) -> void:
+	var footprint := PackedVector2Array()
+	for arm in arms:
+		var point: Vector3 = arm["point"]
+		var tangent: Vector3 = arm["tangent"]
+		tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			continue
+		tangent = tangent.normalized()
+		var side := Vector3.UP.cross(tangent).normalized()
+		var half_width := float(arm["width"]) * 0.5
+		for along in [0.0, 2.0]:
+			var center := point + tangent * along
+			footprint.append(Vector2(center.x - side.x * half_width, center.z - side.z * half_width))
+			footprint.append(Vector2(center.x + side.x * half_width, center.z + side.z * half_width))
+	if footprint.size() < 6:
+		return
+	var hull := Geometry2D.convex_hull(footprint)
+	var triangles := Geometry2D.triangulate_polygon(hull)
+	if hull.size() < 3 or triangles.is_empty():
+		push_error("[HighwayCircularInterchange] Could not triangulate junction apron: " + node_name)
+		return
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for point in hull:
+		vertices.append(Vector3(point.x, 0.17, point.y))
+		normals.append(Vector3.UP)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = triangles
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var apron := MeshInstance3D.new()
+	apron.name = node_name
+	apron.mesh = mesh
+	apron.material_override = asphalt
+	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(apron)
 
 
 static func _add_ramp_lane_markings(parent: Node3D, points: PackedVector3Array, node_name: String) -> void:
