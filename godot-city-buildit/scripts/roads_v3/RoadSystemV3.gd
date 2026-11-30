@@ -891,8 +891,7 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		PackedFloat32Array([8.0, 1.16])
 	):
 		return null
-	if not _append_directional_ramps(candidate):
-		return null
+	# Canonical rebuilds preserve only the motorway and the single city gateway.
 	if not candidate.validate().is_empty():
 		return null
 	return candidate
