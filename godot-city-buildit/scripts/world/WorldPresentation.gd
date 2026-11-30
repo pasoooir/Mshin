@@ -733,8 +733,11 @@ func _build_coastal_highway() -> void:
 
 	# Contrasting shoulder strips sit just inside the asphalt edge and are
 	# batched into one draw call for mobile rendering.
-	var shoulder_strip_mesh := BoxMesh.new()
-	shoulder_strip_mesh.size = Vector3(1.45, 0.012, HIGHWAY_LENGTH - 2.0)
+	var shoulder_strip_path := PackedVector3Array([
+		Vector3(0.0, 0.0, -(HIGHWAY_LENGTH - 2.0) * 0.5),
+		Vector3(0.0, 0.0, (HIGHWAY_LENGTH - 2.0) * 0.5)
+	])
+	var shoulder_strip_mesh := HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)
 	var shoulder_strips := MultiMesh.new()
 	shoulder_strips.transform_format = MultiMesh.TRANSFORM_3D
 	shoulder_strips.mesh = shoulder_strip_mesh
