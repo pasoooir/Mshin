@@ -23,8 +23,8 @@ const MIN_CELL_X := -208
 const MAX_CELL_X_EXCLUSIVE := 48
 const MIN_CELL_Y := -160
 const MAX_CELL_Y_EXCLUSIVE := 160
-const HIGHWAY_RESERVED_TILE_MIN_X := -5
-const HIGHWAY_RESERVED_TILE_MAX_X := -4
+const HIGHWAY_RESERVED_TILE_MIN_X := -6
+const HIGHWAY_RESERVED_TILE_MAX_X := -5
 const EXPANSION_ITEM_IDS := ["dozer_wheel", "dozer_blade", "dozer_exhaust"]
 
 var owned_tiles: Dictionary = {}
