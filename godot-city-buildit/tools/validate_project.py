@@ -1772,7 +1772,7 @@ for contract in [
     "CITY_SPEED_MULTIPLIER: float = 4.0",
     "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
     "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
+    "HIGHWAY_LANE_OFFSETS: Array[float] = [9.733333, 6.0, 2.266667]",
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
