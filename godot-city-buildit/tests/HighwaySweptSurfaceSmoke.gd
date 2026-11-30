@@ -53,8 +53,10 @@ func _initialize() -> void:
 	_expect(modular_mesh != null and modular_mesh.get_surface_count() == 1, "Modular variable-width road geometry must produce one ArrayMesh surface.")
 	if modular_mesh != null:
 		var modular_arrays := modular_mesh.surface_get_arrays(0)
-		_expect(not (modular_arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).is_empty(), "Modular road meshes must include explicit normals.")
-		_expect(not (modular_arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty(), "Modular road meshes must include UV coordinates.")
+		var modular_normals: PackedVector3Array = modular_arrays[Mesh.ARRAY_NORMAL]
+		var modular_uvs: PackedVector2Array = modular_arrays[Mesh.ARRAY_TEX_UV]
+		_expect(not modular_normals.is_empty(), "Modular road meshes must include explicit normals.")
+		_expect(not modular_uvs.is_empty(), "Modular road meshes must include UV coordinates.")
 
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	_expect(gateway_edge.is_equal_approx(Vector3(-46.0, 0.085, -1.0)), "Gateway connector must stop at the west boundary of cell (-23,-1).")
