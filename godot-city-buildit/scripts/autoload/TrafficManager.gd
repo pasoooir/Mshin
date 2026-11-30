@@ -770,8 +770,14 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
 	var ramp_points := HighwayRampScript.get_centerline(-80.0, approach)
-	if ramp_points.size() < 2:
+	var entry_points := HighwayRampScript.get_entry_centerline(-80.0, approach)
+	if ramp_points.size() < 2 or entry_points.size() < 2:
 		return
+	var gateway_cell: Vector2i = GatewayConnectorScript.GATEWAY_ROAD_CELL
+	var return_gateway_index := -1
+	for index in range(route.size()):
+		if route[index] == gateway_cell:
+			return_gateway_index = index
 	for route_index in range(route.size()):
 		var cell: Vector2i = route[route_index]
 		var travel_direction := Vector2i.ZERO
@@ -779,7 +785,19 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			travel_direction = route[route_index + 1] - cell
 		elif route_index > 0:
 			travel_direction = cell - route[route_index - 1]
-		if cell.x == HIGHWAY_GRID_X and cell.y < -67:
+		if route_index > return_gateway_index and return_gateway_index >= 0 and cell.y == -1 and cell.x >= -40 and cell.x <= -23:
+			var connector_progress := inverse_lerp(-23.0, -40.0, float(cell.x))
+			vehicle.world_route_centers[route_index] = GatewayConnectorScript.get_gateway_center().lerp(approach, connector_progress)
+			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
+		elif route_index > return_gateway_index and return_gateway_index >= 0 and cell.x == HIGHWAY_GRID_X and cell.y >= -56 and cell.y <= -2:
+			var ramp_progress := 1.0 - inverse_lerp(-2.0, -56.0, float(cell.y))
+			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(entry_points, ramp_progress)
+			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
+		elif route_index > return_gateway_index and return_gateway_index >= 0 and cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y < -56:
+			var transition_blend := inverse_lerp(-67.0, -56.0, float(cell.y))
+			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(entry_points[0], transition_blend)
+			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, transition_blend)
+		elif cell.x == HIGHWAY_GRID_X and cell.y < -67:
 			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
 			vehicle.world_route_lane_offsets[route_index] = lane_offset
 		elif cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y <= -56:
