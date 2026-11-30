@@ -18,7 +18,7 @@ const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_HALF_LENGTH := 350.0
 const GATEWAY := Vector3(-45.0, 0.16, -1.32)
-const LOOP_CENTER := Vector3(8.0, 0.16, 62.0)
+const LOOP_CENTER := Vector3(-110.0, 0.16, 62.0)
 const ROAD_MATERIAL_COLOR := Color("#555C59")
 
 static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
@@ -38,13 +38,13 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 		"WestboundDirectExit":
 			return _sample_beziers([
 				[Vector3(HIGHWAY_WESTBOUND_X, 0.16, 220.0), Vector3(-76.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
-				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-85.0, 0.16, 20.0), Vector3(-55.0, 0.16, 20.0)]
+				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-135.0, 0.16, 22.0), Vector3(-167.0, 0.16, 0.0)]
 			])
 		"VillageToEastbound":
 			return _sample_beziers([
-				[Vector3(-55.0, 0.16, 20.0), Vector3(-28.0, 0.16, 18.0), Vector3(-9.0, 0.16, 35.0), Vector3(-4.0, 0.16, 58.0)],
-				[Vector3(-4.0, 0.16, 58.0), Vector3(0.0, 0.16, 90.0), Vector3(-18.0, 0.16, 125.0), Vector3(-34.0, 0.16, 160.0)],
-				[Vector3(-34.0, 0.16, 160.0), Vector3(-44.0, 0.16, 190.0), Vector3(-49.0, 0.16, 220.0), Vector3(HIGHWAY_EASTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH)]
+				[Vector3(-167.0, 0.16, 0.0), Vector3(-148.0, 0.16, 12.0), Vector3(-133.0, 0.16, 29.0), Vector3(-132.0, 0.16, 40.0)],
+				[Vector3(-132.0, 0.16, 40.0), Vector3(-132.0, 0.16, 90.0), Vector3(-125.0, 0.16, 100.0), Vector3(-110.0, 0.16, 84.0)],
+				[Vector3(-110.0, 0.16, 84.0), Vector3(-92.0, 0.16, 105.0), Vector3(-66.0, 0.16, 175.0), Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH)]
 			])
 		_:
 			return PackedVector3Array()
@@ -82,22 +82,22 @@ static func _sample_beziers(segments: Array) -> PackedVector3Array:
 static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material) -> void:
 	# The road crosses below the uninterrupted motorway with 4.5 m clear height.
 	# Long approach slopes are deliberately separate from the level tunnel floor.
-	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
-		Vector3(center_x + 112.0, 0.16, 0.0),
-		Vector3(center_x + 84.0, -0.55, 0.0),
-		Vector3(center_x + 62.0, -3.4, 0.0),
-		Vector3(center_x + 48.0, UNDERPASS_Y, 0.0),
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])\n\t_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, ROAD_WIDTH, asphalt)\n\tvar approach_east := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(57.0, 0.16, 0.0),
+		Vector3(28.0, -0.55, 0.0),
+		Vector3(7.0, -3.4, 0.0),
+		Vector3(-7.0, UNDERPASS_Y, 0.0),
 		APPROACH_SAMPLES
 	)
 	var tunnel := PackedVector3Array([
 		Vector3(center_x + 48.0, UNDERPASS_Y, 0.0),
-		Vector3(center_x - 48.0, UNDERPASS_Y, 0.0)
+		Vector3(-103.0, UNDERPASS_Y, 0.0)
 	])
 	var approach_west := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(center_x - 48.0, UNDERPASS_Y, 0.0),
-		Vector3(center_x - 62.0, -3.4, 0.0),
-		Vector3(center_x - 84.0, -0.55, 0.0),
-		Vector3(center_x - 112.0, 0.16, 0.0),
+		Vector3(-117.0, -3.4, 0.0),
+		Vector3(-138.0, -0.55, 0.0),
+		Vector3(-167.0, 0.16, 0.0),
 		APPROACH_SAMPLES
 	)
 	var road_points := PackedVector3Array()
@@ -114,7 +114,7 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 	var roof_mesh := BoxMesh.new()
 	roof_mesh.size = Vector3(96.0, 0.55, ROAD_WIDTH + 1.8)
 	roof.mesh = roof_mesh
-	roof.position = Vector3(center_x, UNDERPASS_ROOF_Y, 0.0)
+	roof.position = Vector3(-55.0, UNDERPASS_ROOF_Y, 0.0)
 	roof.material_override = _concrete_material()
 	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(roof)
@@ -125,7 +125,7 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 		var wall_mesh := BoxMesh.new()
 		wall_mesh.size = Vector3(96.0, 4.5, 0.48)
 		wall.mesh = wall_mesh
-		wall.position = Vector3(center_x, -2.25, side * (ROAD_WIDTH * 0.5 + 0.24))
+		wall.position = Vector3(-55.0, -2.25, side * (ROAD_WIDTH * 0.5 + 0.24))
 		wall.material_override = _concrete_material()
 		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(wall)
