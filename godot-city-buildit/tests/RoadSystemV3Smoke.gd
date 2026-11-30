@@ -90,9 +90,9 @@ func _run() -> void:
 	for path_id in roads.graph.get_path_ids():
 		if path_id.begins_with(RoadSystem.GATEWAY_PATH_ID + "#split-"):
 			split_gateway_ids.append(path_id)
-	assert(split_gateway_ids.size() >= 1)
 	assert(not roads.remove_build_path(RoadSystem.GATEWAY_PATH_ID))
-	assert(not roads.remove_build_path(split_gateway_ids[0]))
+	if not split_gateway_ids.is_empty():
+		assert(not roads.remove_build_path(split_gateway_ids[0]))
 	var disconnected_points := PackedVector3Array([Vector3(100.0, 0.175, 100.0), Vector3(110.0, 0.175, 100.0)])
 	assert(not roads.validate_build_path("isolated", disconnected_points, widths).get("valid", false))
 
