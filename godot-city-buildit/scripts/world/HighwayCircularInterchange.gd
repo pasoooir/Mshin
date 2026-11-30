@@ -7,7 +7,7 @@ class_name HighwayCircularInterchange
 
 const HighwaySweptSurface = preload("res://scripts/world/HighwaySweptSurface.gd")
 
-const RAMP_WIDTH := 5.2
+const RAMP_WIDTH := 8.5
 const ROAD_WIDTH := 8.5
 const CITY_ROAD_WIDTH := 1.32
 const LOOP_RADIUS := 22.0
@@ -95,8 +95,13 @@ static func _sample_beziers(segments: Array) -> PackedVector3Array:
 static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material) -> void:
 	# The road crosses below the uninterrupted motorway with 4.5 m clear height.
 	# Long approach slopes are deliberately separate from the level tunnel floor.
-	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])
-	_add_tapered_ribbon(parent, "TrumpetGatewayConnector", gateway_link, CITY_ROAD_WIDTH, ROAD_WIDTH, asphalt)
+	# Keep the long city approach at the exact player-road width. Widen only
+	# over the final 18 m into the interchange approach, avoiding a long wedge
+	# of motorway-width asphalt across the starter-city terrain.
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(39.0, 0.16, 0.0)])
+	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, CITY_ROAD_WIDTH, asphalt)
+	var gateway_flare := PackedVector3Array([Vector3(39.0, 0.16, 0.0), Vector3(57.0, 0.16, 0.0)])
+	_add_tapered_ribbon(parent, "TrumpetGatewayFlare", gateway_flare, CITY_ROAD_WIDTH, ROAD_WIDTH, asphalt)
 	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(57.0, 0.16, 0.0),
 		Vector3(35.0, -1.39, 0.0),
