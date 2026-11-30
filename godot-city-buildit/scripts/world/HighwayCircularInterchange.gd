@@ -27,6 +27,7 @@ static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
 	_build_underpass(parent, center_x, asphalt)
 	_build_direct_ramps(parent, center_x, asphalt)
 	_build_major_left_loop(parent, center_x, asphalt)
+	_build_loop_bridge_deck(parent, asphalt)
 	_build_junction_aprons(parent, asphalt)
 	_build_supports(parent, center_x)
 
@@ -215,15 +216,25 @@ static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Ma
 
 
 static func get_major_left_turn_loop_path() -> PackedVector3Array:
-	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
+	# The loop must cross the six-lane motorway on a real elevated bridge.
+	# Its deck reaches +5.5 m at the crossing, then descends at a controlled
+	# grade to the eastbound outer-lane merge. It never crosses the mainline at grade.
+	var bridge_climb := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(-132.0, 0.16, 62.0),
-		Vector3(-132.0, 0.16, 8.0),
-		Vector3(-45.3, 0.16, 8.0),
+		Vector3(-132.0, 0.16, 38.0),
+		Vector3(-82.0, 5.5, 70.0),
+		Vector3(-55.0, 5.5, 110.0),
+		APPROACH_SAMPLES
+	)
+	var bridge_descent := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-55.0, 5.5, 110.0),
+		Vector3(-43.0, 5.5, 130.0),
+		Vector3(-40.0, 0.16, 180.0),
 		Vector3(-45.3, 0.16, 220.0),
-		APPROACH_SAMPLES * 2
+		APPROACH_SAMPLES
 	)
 	# Rebuild from the portal entry and circular arc, replacing the obsolete
-	# 175 m parallel tail that ran beside the wrong motorway carriageway.
+	# 175 m parallel tail and separating the loop from the mainline vertically.
 	var rebuilt := PackedVector3Array()
 	var entry := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(-167.0, 0.16, 0.0),
@@ -238,8 +249,10 @@ static func get_major_left_turn_loop_path() -> PackedVector3Array:
 		var t := float(index) / float(LOOP_SAMPLES)
 		var angle := -PI * 0.5 + TAU * 0.75 * t
 		rebuilt.append(Vector3(LOOP_CENTER.x + cos(angle) * LOOP_RADIUS, 0.16, LOOP_CENTER.z + sin(angle) * LOOP_RADIUS))
-	for index in range(1, exit_path.size()):
-		rebuilt.append(exit_path[index])
+	for index in range(1, bridge_climb.size()):
+		rebuilt.append(bridge_climb[index])
+	for index in range(1, bridge_descent.size()):
+		rebuilt.append(bridge_descent[index])
 	return rebuilt
 
 
@@ -264,6 +277,34 @@ static func _split_initial_taper(points: PackedVector3Array, taper_length: float
 			return {"taper": taper_path, "main": main_path}
 		travelled += segment_length
 	return {"taper": points, "main": PackedVector3Array()}
+
+
+static func _build_loop_bridge_deck(parent: Node3D, asphalt: Material) -> void:
+	var points := get_major_left_turn_loop_path()
+	var deck := MeshInstance3D.new()
+	deck.name = "TrumpetLoopBridgeConcreteDeck"
+	deck.mesh = HighwaySweptSurface.build_ribbon_mesh(points, RAMP_WIDTH + 0.9, -0.42)
+	deck.material_override = _concrete_material()
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(deck)
+	var pier_mesh := CylinderMesh.new()
+	pier_mesh.top_radius = 0.34
+	pier_mesh.bottom_radius = 0.58
+	pier_mesh.height = 5.0
+	for index in range(5):
+		var pier := MeshInstance3D.new()
+		pier.name = "TrumpetLoopBridgePier_%02d" % index
+		pier.mesh = pier_mesh
+		pier.position = [
+			Vector3(-100.0, 2.65, 66.0),
+			Vector3(-86.0, 2.65, 82.0),
+			Vector3(-71.0, 2.65, 98.0),
+			Vector3(-42.0, 2.65, 145.0),
+			Vector3(-42.0, 1.30, 184.0)
+		][index]
+		pier.material_override = _concrete_material()
+		pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(pier)
 
 
 static func _build_junction_aprons(parent: Node3D, asphalt: Material) -> void:
