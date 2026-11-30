@@ -150,12 +150,53 @@ static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Mater
 		var points := get_ramp_path(ramp_id)
 		_add_tapered_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
 		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge", CITY_ROAD_WIDTH + 0.24)
+		_add_ramp_lane_markings(parent, points, "Trumpet_" + ramp_id + "_LaneMarkings")
 
 
 static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Material) -> void:
 	var points := get_major_left_loop_path()
 	_add_ribbon(parent, "TrumpetMajorLeftTurnLoop", points, RAMP_WIDTH, asphalt)
 	_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "TrumpetMajorLeftTurnLoop_Edge")
+	_add_ramp_lane_markings(parent, points, "TrumpetMajorLeftTurnLoop_LaneMarkings")
+
+
+static func _add_ramp_lane_markings(parent: Node3D, points: PackedVector3Array, node_name: String) -> void:
+	# A broken centre line makes the swept asphalt read as a drivable ramp at
+	# mobile zoom levels. One MultiMesh keeps the markings inexpensive.
+	if points.size() < 2:
+		return
+	var dash_mesh := BoxMesh.new()
+	dash_mesh.size = Vector3(0.14, 0.025, 3.0)
+	var transforms: Array[Transform3D] = []
+	var distance_since_dash := 0.0
+	for index in range(1, points.size()):
+		var start := points[index - 1]
+		var finish := points[index]
+		var segment := finish - start
+		var segment_length := Vector2(segment.x, segment.z).length()
+		if segment_length < 0.05:
+			continue
+		distance_since_dash += segment_length
+		if distance_since_dash >= 12.0:
+			var midpoint := (start + finish) * 0.5
+			var yaw := atan2(segment.x, segment.z)
+			transforms.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(midpoint.x, midpoint.y + 0.045, midpoint.z)))
+			distance_since_dash = 0.0
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = dash_mesh
+	multimesh.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		multimesh.set_instance_transform(index, transforms[index])
+	var markings := MultiMeshInstance3D.new()
+	markings.name = node_name
+	markings.multimesh = multimesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#E9ECE8")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	markings.material_override = material
+	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(markings)
 
 
 static func _add_ribbon(parent: Node3D, node_name: String, points: PackedVector3Array, width: float, asphalt: Material) -> void:
