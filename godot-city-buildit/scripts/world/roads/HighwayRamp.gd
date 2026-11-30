@@ -20,7 +20,7 @@ static func build(
 	var start := Vector3(outer_edge_x, RAMP_START_Y, -112.0)
 	var finish := Vector3(gateway_approach.x, ROAD_Y, gateway_approach.z)
 	var control_a := Vector3(outer_edge_x, 0.155, -72.0)
-	var control_b := Vector3(gateway_approach.x - 8.0, 0.105, gateway_approach.z - 22.0)
+	var control_b := Vector3(gateway_approach.x - 12.0, 0.105, gateway_approach.z - 18.0)
 	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 32)
 	var widths := PackedFloat32Array()
 	for index in range(points.size()):
