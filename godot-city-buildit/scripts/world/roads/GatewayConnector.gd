@@ -1,0 +1,46 @@
+extends RefCounted
+class_name GatewayConnector
+
+const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+
+const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
+const GRID_SIZE := 2.0
+const ROAD_WIDTH := 1.32
+const ROAD_SURFACE_Y := 0.085
+
+
+static func get_gateway_center() -> Vector3:
+	return Vector3(
+		float(GATEWAY_ROAD_CELL.x) * GRID_SIZE + GRID_SIZE * 0.5,
+		ROAD_SURFACE_Y,
+		float(GATEWAY_ROAD_CELL.y) * GRID_SIZE + GRID_SIZE * 0.5
+	)
+
+
+static func get_gateway_west_edge() -> Vector3:
+	var center := get_gateway_center()
+	center.x -= GRID_SIZE * 0.5
+	return center
+
+
+static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vector3:
+	if not is_instance_valid(road_system) or not road_system.has_method("has_road"):
+		push_error("[GatewayConnector] RoadSystem reference is missing.")
+		return Vector3.ZERO
+	if not road_system.has_road(GATEWAY_ROAD_CELL):
+		push_error("[GatewayConnector] Seeded Gateway cell does not exist: %s" % str(GATEWAY_ROAD_CELL))
+		return Vector3.ZERO
+
+	var edge := get_gateway_west_edge()
+	# Join the ramp at one shared cross-section; stop exactly at the western
+	# boundary of the seeded Gateway tile. RoadSystem owns the tile itself.
+	var approach := Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z - 9.0)
+	var points := PackedVector3Array([approach, edge])
+	var widths := PackedFloat32Array([3.7, ROAD_WIDTH])
+	var connector := RoadGeometryScript.create_road_instance(
+		"GatewayConnectorSurface", points, widths, asphalt, 6.0
+	)
+	if connector == null:
+		return Vector3.ZERO
+	parent.add_child(connector)
+	return approach
