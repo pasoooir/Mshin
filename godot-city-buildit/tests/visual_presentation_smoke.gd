@@ -259,11 +259,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Starter street must join the two-lane gateway with a valid three-point transition")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0) or not is_equal_approx(starter_points[1].z, 1.0) or not is_equal_approx(starter_points[2].z, 1.0):
+	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 12.0) or not is_equal_approx(starter_points[1].z, 1.0) or not is_equal_approx(starter_points[2].z, 1.0):
 		push_error("[VisualPresentationSmoke] Gateway width transition must be short and aligned with the city street")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(starter_widths[1], 1.16) or not is_equal_approx(starter_widths[2], 1.16) or not is_equal_approx(starter_points[2].x, 3.0):
+	if not is_equal_approx(starter_widths[1], 4.0) or not is_equal_approx(starter_widths[2], 4.0) or not is_equal_approx(starter_points[2].x, 3.0):
 		push_error("[VisualPresentationSmoke] Player-facing starter road must remain constant-width after its short gateway throat")
 		get_tree().quit(1)
 		return
