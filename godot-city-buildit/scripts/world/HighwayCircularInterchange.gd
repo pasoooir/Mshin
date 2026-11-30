@@ -18,7 +18,7 @@ const UNDERPASS_ROOF_Y := 0.35
 const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_HALF_LENGTH := 350.0
-const GATEWAY := Vector3(-45.0, 0.16, -1.32)
+const GATEWAY := Vector3(-45.0, 0.16, -1.0)
 const LOOP_CENTER := Vector3(-110.0, 0.16, 62.0)
 const ROAD_MATERIAL_COLOR := Color("#555C59")
 
