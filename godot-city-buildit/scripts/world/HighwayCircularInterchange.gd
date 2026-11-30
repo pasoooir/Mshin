@@ -16,7 +16,7 @@ const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_TIE_IN_Z := 250.0
 const RAMP_CROSSING_HEIGHT := 13.0
-const GATEWAY := Vector3(-45.0, 0.16, -1.0)
+const GATEWAY := Vector3(-45.0, 0.16, -1.32)
 const RAMP_CLEARANCE_Y := 9.5
 
 static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
@@ -65,9 +65,9 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 		"SouthToCity":
 			return southbound_path
 		"CityToNorth":
-			return _offset_reversed_path(northbound_path, 0.32, 3.5)
+			return _offset_reversed_path(northbound_path, 0.64, 3.5)
 		"CityToSouth":
-			return _offset_reversed_path(southbound_path, 0.32, 3.5)
+			return _offset_reversed_path(southbound_path, 0.64, 3.5)
 		_:
 			return PackedVector3Array()
 
