@@ -285,7 +285,7 @@ func _ready() -> void:
 		"HighwayGuardrailPosts",
 		"_build_highway_access_markings()",
 		"_build_highway_city_connector()",
-		"func _get_highway_clearance_gaps(_side: float) -> Array[Vector2]:",
+		"func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
 		"_build_highway_signage()",
 		"_build_highway_reflectors()"
 	]:
