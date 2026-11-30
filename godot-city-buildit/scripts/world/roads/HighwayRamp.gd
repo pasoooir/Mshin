@@ -17,7 +17,7 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 	var outer_edge_x := highway_center_x + 6.0 + 11.2 * 0.5
 	# Put the ramp's inner edge exactly on the carriageway's outer edge.
 	# This creates a shared boundary instead of coplanar overlapping asphalt.
-	var start_center_x := outer_edge_x + RAMP_START_WIDTH * 0.5 - 0.35
+	var start_center_x := outer_edge_x + RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, -112.0)
 	var finish := Vector3(gateway_approach.x, ROAD_Y, gateway_approach.z)
 	var control_a := Vector3(start_center_x, RAMP_START_Y, -72.0)
@@ -31,7 +31,7 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 # physically separated until their merge point.
 static func get_entry_centerline(highway_center_x: float, gateway_approach: Vector3) -> PackedVector3Array:
 	var outer_edge_x := highway_center_x - 6.0 - 11.2 * 0.5
-	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5 + 0.35
+	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
 	# Keep the first cross-section perpendicular to the motorway edge. Turning
