@@ -194,8 +194,9 @@ func _get_starter_access_points() -> PackedVector3Array:
 
 
 func _get_starter_access_widths() -> PackedFloat32Array:
-	# Taper progressively without adding a graph point or moving legacy access.
-	return PackedFloat32Array([8.0, 4.58, CITY_ROAD_WIDTHS[0]])
+	# Keep the intermediate footprint at the established city-road width.
+	# A wider taper overlaps legacy build plots and changes save restoration.
+	return PackedFloat32Array([8.0, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
 
 func should_render_path(path_id: String) -> bool:
 	# Legacy ramp stubs are never rendered; saved ramp paths are removed during restore.
