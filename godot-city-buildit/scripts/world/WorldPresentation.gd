@@ -1340,7 +1340,7 @@ func _get_permanent_highway_centerline() -> PackedVector3Array:
 
 
 func _is_permanent_highway_footprint(x: float, z: float) -> bool:
-	# Keep the complete four-lane asphalt, gravel shoulders and a terrain-mesh
+	# Keep the complete seven-lane-per-direction asphalt, gravel shoulders and a terrain-mesh
 	# interpolation margin perfectly level. Derive the footprint from the same
 	# dimensions used by HighwaySystem so future width changes cannot expose
 	# raised desert terrain through the outer motorway lanes.
