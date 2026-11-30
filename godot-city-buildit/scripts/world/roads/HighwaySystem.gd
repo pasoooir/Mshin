@@ -1,0 +1,144 @@
+extends RefCounted
+class_name HighwaySystem
+
+const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
+const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+
+const HIGHWAY_CENTER_X := -80.0
+const HIGHWAY_LENGTH := 700.0
+const CARRIAGEWAY_WIDTH := 11.2
+const CARRIAGEWAY_OFFSET := 6.0
+const SHOULDER_WIDTH := 26.8
+const SHOULDER_Y := 0.105
+const ASPHALT_Y := 0.16
+const MEDIAN_WIDTH := 0.8
+const DASH_LENGTH := 3.0
+const DASH_GAP := 3.0
+const LANE_WIDTH := CARRIAGEWAY_WIDTH / 3.0
+
+
+static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CoastalHighway"
+	parent.add_child(root)
+	var asphalt := RoadMaterialsScript.make_asphalt(source_asphalt)
+	_build_shoulder(root)
+	_build_carriageways(root, asphalt)
+	_build_median(root)
+	_build_lane_markings(root)
+	_build_guardrails(root)
+	var approach := GatewayConnectorScript.get_gateway_west_edge()
+	approach.x -= 6.0
+	approach.z -= 9.0
+	HighwayRampScript.build(root, asphalt, HIGHWAY_CENTER_X, approach)
+	GatewayConnectorScript.build(root, road_system, asphalt)
+	return root
+
+
+static func _add_ribbon(
+	parent: Node3D,
+	node_name: String,
+	start: Vector3,
+	finish: Vector3,
+	width: float,
+	material: Material
+) -> void:
+	var points := PackedVector3Array([start, finish])
+	var widths := RoadGeometryScript.constant_widths(points, width)
+	var instance := RoadGeometryScript.create_road_instance(node_name, points, widths, material, 12.0)
+	if instance != null:
+		parent.add_child(instance)
+
+
+static func _build_shoulder(parent: Node3D) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#777D79")
+	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_ribbon(
+		parent, "HighwayShoulder",
+		Vector3(HIGHWAY_CENTER_X, SHOULDER_Y, -HIGHWAY_LENGTH * 0.5),
+		Vector3(HIGHWAY_CENTER_X, SHOULDER_Y, HIGHWAY_LENGTH * 0.5),
+		SHOULDER_WIDTH, material
+	)
+
+
+static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
+	for direction_index in range(2):
+		var side := -1.0 if direction_index == 0 else 1.0
+		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
+		_add_ribbon(
+			parent,
+			"HighwayCarriageway_Westbound" if direction_index == 0 else "HighwayCarriageway_Eastbound",
+			Vector3(center_x, ASPHALT_Y, -HIGHWAY_LENGTH * 0.5),
+			Vector3(center_x, ASPHALT_Y, HIGHWAY_LENGTH * 0.5),
+			CARRIAGEWAY_WIDTH,
+			asphalt
+		)
+
+
+static func _build_median(parent: Node3D) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
+	var instance := MeshInstance3D.new()
+	instance.name = "HighwayConcreteMedian"
+	instance.mesh = mesh
+	instance.position = Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)
+	instance.material_override = RoadMaterialsScript.make_concrete()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+
+
+static func _build_lane_markings(parent: Node3D) -> void:
+	# All dashed markings are merged into one ArrayMesh; no per-dash nodes or MultiMesh.
+	var dash := BoxMesh.new()
+	dash.size = Vector3(0.09, 0.012, DASH_LENGTH)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for direction_index in range(2):
+		var side := -1.0 if direction_index == 0 else 1.0
+		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
+		for divider in [-LANE_WIDTH, LANE_WIDTH]:
+			var x := center_x + divider
+			for segment in range(0, int(HIGHWAY_LENGTH / (DASH_LENGTH + DASH_GAP))):
+				var z := -HIGHWAY_LENGTH * 0.5 + 3.0 + float(segment) * (DASH_LENGTH + DASH_GAP)
+				surface.append_from(dash, 0, Transform3D(Basis.IDENTITY, Vector3(x, ASPHALT_Y + 0.012, z)))
+	var markings := MeshInstance3D.new()
+	markings.name = "HighwayLaneDashes"
+	markings.mesh = surface.commit()
+	markings.material_override = RoadMaterialsScript.make_marking()
+	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(markings)
+
+	# Continuous outer edge lines and inner shoulder lines are one batched mesh.
+	var line := BoxMesh.new()
+	line.size = Vector3(0.10, 0.012, HIGHWAY_LENGTH - 2.0)
+	var line_surface := SurfaceTool.new()
+	line_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for direction_index in range(2):
+		var side := -1.0 if direction_index == 0 else 1.0
+		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
+		for offset in [-5.25, 5.25]:
+			line_surface.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(center_x + offset, ASPHALT_Y + 0.012, 0.0)))
+	var edge_lines := MeshInstance3D.new()
+	edge_lines.name = "HighwayEdgeLines"
+	edge_lines.mesh = line_surface.commit()
+	edge_lines.material_override = RoadMaterialsScript.make_marking()
+	edge_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(edge_lines)
+
+
+static func _build_guardrails(parent: Node3D) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.14, 0.58, HIGHWAY_LENGTH)
+	var material := RoadMaterialsScript.make_concrete()
+	for side in [-1.0, 1.0]:
+		var rail := MeshInstance3D.new()
+		rail.name = "HighwayOuterGuardrail"
+		rail.mesh = mesh
+		rail.position = Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.46, 0.0)
+		rail.material_override = material
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(rail)
