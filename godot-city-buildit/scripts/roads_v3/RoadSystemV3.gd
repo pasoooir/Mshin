@@ -188,7 +188,7 @@ func _get_starter_access_points() -> PackedVector3Array:
 	return PackedVector3Array([
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 0.0),
-		Vector3(3.0, GATEWAY_SURFACE_Y, 0.0)
+		Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 	])
 
 
