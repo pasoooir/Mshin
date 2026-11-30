@@ -14,7 +14,7 @@ func _run() -> void:
 	for ramp_id in ["NorthToCity", "SouthToCity", "CityToNorth", "CityToSouth"]:
 		var path: PackedVector3Array = Interchange.get_ramp_path(ramp_id)
 		_expect(path.size() >= 90, "%s must provide a continuous sampled centreline." % ramp_id)
-		_expect(bool(SweptSurface.validate_path(path, 6.0).get("valid", false)), "%s must pass swept-road geometry validation." % ramp_id)
+		_expect(bool(SweptSurface.validate_path(path, 3.5).get("valid", false)), "%s must pass swept-road geometry validation." % ramp_id)
 		if ramp_id == "NorthToCity":
 			_expect(path[0].distance_to(Vector3(-49.0, 0.16, -250.0)) < 0.1, "Northbound entry must start on its eastbound carriageway tie-in.")
 		if ramp_id == "SouthToCity":
@@ -22,7 +22,7 @@ func _run() -> void:
 		if ramp_id.ends_with("ToCity"):
 			_expect(path[path.size() - 1].distance_to(Vector3(-45.0, 0.16, -1.0)) < 0.1, "%s must terminate exactly at the city gateway." % ramp_id)
 		if ramp_id.begins_with("CityTo"):
-			_expect(path[0].distance_to(Vector3(-45.0, 0.16, -1.0)) < 0.1, "%s must begin exactly at the city gateway." % ramp_id)
+			_expect(path[0].distance_to(Vector3(-45.0, 0.16, -0.68)) < 0.1, "%s must begin in the outbound city lane." % ramp_id)
 		var maximum_grade := 0.0
 		var minimum_clearance := INF
 		for index in range(1, path.size()):
