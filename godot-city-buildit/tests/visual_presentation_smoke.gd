@@ -156,14 +156,14 @@ func _ready() -> void:
 		"HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
 		"HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
 		"HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
-		"HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)",
+		"HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)",
 		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
 		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
 		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
 		"const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
 		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
-		"const MEDIAN_OPENING_LENGTH := 8.0",
-		"MEDIAN_SEGMENT_LENGTH * 0.5"
+		"const MEDIAN_SEGMENT_LENGTH",
+		"HighwayConcreteMedian"
 	]:
 		if not world_source.contains(highway_contract):
 			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)
