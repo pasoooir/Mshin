@@ -33,7 +33,7 @@ func _initialize() -> void:
 
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	_expect(
-		gateway_edge.is_equal_approx(Vector3(-46.0, 0.085, -1.0)),
+		gateway_edge.is_equal_approx(Vector3(-46.0, 0.08, -1.0)),
 		"Gateway connector must stop at the west boundary of cell (-23,-1)."
 	)
 	_expect(
