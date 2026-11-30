@@ -170,56 +170,30 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
-	# The interchange has four distinct directional ramps. Eastbound ramps
-	# use guarded at-grade throats; westbound ramps pass over the opposite flow.
+	# Starter highway geometry must have one at-grade city gateway and no flyovers.
 	var road_system := RoadSystemV3Script.new()
 	road_system.set_render_scene_nodes_enabled(false)
 	add_child(road_system)
 	if not road_system.initialize_gateway():
-		push_error("[VisualPresentationSmoke] Road V3 must initialize the permanent four-ramp interchange")
+		push_error("[VisualPresentationSmoke] Road V3 must initialize the single city gateway")
 		get_tree().quit(1)
 		return
 	presentation._road_system_cache = road_system
-	var east_clearance_gaps := presentation._get_highway_clearance_gaps(1.0)
-	var west_clearance_gaps := presentation._get_highway_clearance_gaps(-1.0)
-	if east_clearance_gaps.size() != 2 or west_clearance_gaps.size() != 1:
-		push_error("[VisualPresentationSmoke] The interchange must open two eastbound throats and one westbound exit throat only")
+	if not presentation._get_highway_clearance_gaps(1.0).is_empty() or not presentation._get_highway_clearance_gaps(-1.0).is_empty():
+		push_error("[VisualPresentationSmoke] Highway guardrails must remain continuous without ramp openings")
 		get_tree().quit(1)
 		return
-	var scene_road_system := road_system
-	var world_ready_start := world_source.find("func _ready() -> void:")
-	var highway_build_start := world_source.find("func _build_coastal_highway()")
-	var road_init_position := world_source.find("_road_system_cache.initialize_gateway()", world_ready_start)
-	if world_ready_start < 0 or highway_build_start < 0 or road_init_position < world_ready_start or road_init_position > highway_build_start:
-		push_error("[VisualPresentationSmoke] Road V3 must initialize before highway guardrails and ramps are instantiated")
+	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 2:
+		push_error("[VisualPresentationSmoke] Only two uninterrupted outer guardrails may be rendered")
 		get_tree().quit(1)
 		return
-	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 5:
-		push_error("[VisualPresentationSmoke] Rendered guardrail segments must contain the two eastbound openings and one westbound exit opening")
-		get_tree().quit(1)
-		return
-	var city_facing_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X + WorldPresentationScript.HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET
-	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID]:
-		var crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, ramp_id, city_facing_rail_x)
-		var opening_found := false
-		for gap in east_clearance_gaps:
-			if absf((gap.x + gap.y) * 0.5 - crossing_z) <= 0.001 and gap.y - gap.x >= 19.9:
-				opening_found = true
-				break
-		if not is_finite(crossing_z) or not opening_found:
-			push_error("[VisualPresentationSmoke] Guardrail opening must align with the actual ramp/rail intersection: " + ramp_id)
+	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
+		if not road_system.graph.get_path(ramp_id).is_empty():
+			push_error("[VisualPresentationSmoke] Legacy diagonal/flyover ramp must not exist: " + ramp_id)
 			get_tree().quit(1)
 			return
-	var west_outer_rail_x := WorldPresentationScript.HIGHWAY_CENTER_X - WorldPresentationScript.HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET
-	var west_exit_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID, west_outer_rail_x)
-	var west_exit_gap: Vector2 = west_clearance_gaps[0]
-	if not is_finite(west_exit_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_exit_crossing_z) > 0.001 or west_exit_gap.y - west_exit_gap.x < 19.9:
-		push_error("[VisualPresentationSmoke] Westbound exit guardrail opening must align with the actual flyover divergence")
-		get_tree().quit(1)
-		return
-	var west_entry_crossing_z := presentation._get_ramp_guardrail_crossing_z(scene_road_system, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, west_outer_rail_x)
-	if not is_finite(west_entry_crossing_z) or absf((west_exit_gap.x + west_exit_gap.y) * 0.5 - west_entry_crossing_z) < 20.0:
-		push_error("[VisualPresentationSmoke] Westbound entry flyover must pass above the outer rail without reusing the exit throat")
+	if world_source.contains("HighwayTunnelInfrastructureScript") or world_source.contains("_build_highway_ramp_supports()"):
+		push_error("[VisualPresentationSmoke] Tunnel masses and elevated ramp support geometry must be absent")
 		get_tree().quit(1)
 		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
