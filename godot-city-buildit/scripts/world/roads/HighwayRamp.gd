@@ -35,8 +35,20 @@ static func get_entry_centerline(highway_center_x: float, gateway_approach: Vect
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
 	var control_a := Vector3(start_center_x - 18.0, RAMP_START_Y, -78.0)
-	var control_b := Vector3(highway_center_x - 31.0, ENTRY_RAMP_DECK_HEIGHT, -34.0)
-	return RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
+	var control_b := Vector3(highway_center_x - 31.0, RAMP_START_Y, -34.0)
+	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
+	# Shape the vertical profile independently from the horizontal Bezier:
+	# climb onto the overpass, hold a level 5.8 m deck over the carriageways,
+	# then descend to the shared Gateway approach.
+	for index in range(points.size()):
+		var progress := float(index) / float(points.size() - 1)
+		if progress < 0.38:
+			points[index].y = lerpf(RAMP_START_Y, ENTRY_RAMP_DECK_HEIGHT, smoothstep(0.0, 0.38, progress))
+		elif progress <= 0.68:
+			points[index].y = ENTRY_RAMP_DECK_HEIGHT
+		else:
+			points[index].y = lerpf(ENTRY_RAMP_DECK_HEIGHT, gateway_approach.y, smoothstep(0.68, 1.0, progress))
+	return points
 
 
 static func get_width_profile(points: PackedVector3Array) -> PackedFloat32Array:
