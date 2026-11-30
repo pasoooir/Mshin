@@ -183,11 +183,12 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func _get_starter_access_points() -> PackedVector3Array:
-	# Transition from the wide two-lane gateway to the normal city street over
-	# a short 4 m throat, then keep the player-facing starter road constant-width.
+	# Continue straight from the highway through the full-width 4 m throat.
+	# The old 14-degree kink at this endpoint forced a degree-two junction
+	# apron across the wide gateway; turn only after the street has narrowed.
 	return PackedVector3Array([
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 1.0),
+		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 	])
 
