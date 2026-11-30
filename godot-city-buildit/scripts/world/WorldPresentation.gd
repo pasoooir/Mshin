@@ -370,7 +370,7 @@ func _build_meadow_biome_overlays() -> void:
 		var center_z := rng.randf_range(-136.0, 136.0)
 		if center_x > _coastline(center_z) - BEACH_WIDTH - 14.0:
 			continue
-		if absf(center_x - HIGHWAY_CENTER_X) < 15.5 or _is_city_road_footprint(center_x, center_z):
+		if _is_permanent_highway_footprint(center_x, center_z) or _is_city_road_footprint(center_x, center_z):
 			continue
 		var in_starter_city := absf(center_x) < 34.0 and absf(center_z) < 34.0
 		var radius_x := rng.randf_range(1.5, 2.8) if in_starter_city else rng.randf_range(5.5, 10.5)
@@ -527,7 +527,7 @@ func _terrain_height(x: float, z: float) -> float:
 	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return 0.0
 	# The starter city is 48 x 48 m. Keep it level, then blend into rolling land.
-	if absf(x - HIGHWAY_CENTER_X) < 14.0:
+	if _is_permanent_highway_footprint(x, z):
 		return 0.0
 	var distance_from_city := maxf(absf(x) - 24.0, absf(z) - 24.0)
 	var relief_mask := smoothstep(-1.0, 9.0, distance_from_city)
@@ -811,7 +811,7 @@ func _build_tree_belts() -> void:
 		var z := -58.0 + fposmod(float(index) * 29.1, 116.0)
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 15.0 or x > _coastline(z) - BEACH_WIDTH - 8.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0 or _is_city_road_footprint(x, z):
 			continue
 		positions.append(Vector3(x, _terrain_height(x, z), z))
 	# A broader landscaped urban greenbelt replaces the old sparse rural fringe.
@@ -821,7 +821,7 @@ func _build_tree_belts() -> void:
 		var z := -86.0 + fposmod(float(index) * 43.71, 172.0)
 		if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 16.0 or x > _coastline(z) - BEACH_WIDTH - 8.0:
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0:
 			continue
 		if _is_city_road_footprint(x, z):
 			continue
@@ -836,7 +836,7 @@ func _build_tree_belts() -> void:
 			var x := center.x + cos(angle) * radius
 			var z := center.y + sin(angle) * radius * 0.82
 			var point := Vector3(x, 0.0, z)
-			if LandExpansionManager.is_world_position_unlocked(point) or absf(x - HIGHWAY_CENTER_X) < 17.0:
+			if LandExpansionManager.is_world_position_unlocked(point) or _is_permanent_highway_footprint(x, z):
 				continue
 			if x > _coastline(z) - BEACH_WIDTH - 10.0 or _is_city_road_footprint(x, z):
 				continue
@@ -851,7 +851,7 @@ func _build_tree_belts() -> void:
 		var z := -132.0 + fposmod(float(index) * 47.91, 264.0)
 		if absf(x) < 29.0 and absf(z) < 29.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 17.0:
+		if _is_permanent_highway_footprint(x, z):
 			continue
 		if x > _coastline(z) - BEACH_WIDTH - 12.0:
 			continue
@@ -1320,6 +1320,14 @@ void fragment() {
 	return material
 
 
+func _is_permanent_highway_footprint(x: float, z: float) -> bool:
+	# Mainline corridor plus the full curved Gateway ramp/connector envelope.
+	# Keep deterministic foliage, rocks and terrain scatter off the permanent road.
+	if absf(x - HIGHWAY_CENTER_X) < 14.0:
+		return true
+	return x >= -70.5 and x <= -44.0 and z >= -116.0 and z <= 2.0
+
+
 func _is_city_road_footprint(x: float, z: float) -> bool:
 	# RoadSystem is a scene node, not an autoload singleton. Resolve it from
 	# the active scene once, then reuse the reference for scatter placement.
@@ -1468,7 +1476,7 @@ func _build_grass_detail() -> void:
 			continue
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 14.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 			continue
 		var creek_x := 36.0 + sin(z * 0.045) * 2.0
 		if absf(x - creek_x) < 5.0 or x > _coastline(z) - 13.0:
@@ -1821,7 +1829,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var z := -86.0 + fposmod(float(index) * 37.19, 172.0)
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 15.0 or x > _coastline(z) - 14.0:
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 14.0:
 			continue
 		var creek_x := 36.0 + sin(z * 0.045) * 2.0
 		if absf(x - creek_x) < 6.0 or _is_city_road_footprint(x, z):
@@ -1833,7 +1841,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var radius := 27.5 + sin(float(index) * 2.7) * 1.3
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if absf(x - HIGHWAY_CENTER_X) < 16.0 or x > _coastline(z) - 15.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 15.0 or _is_city_road_footprint(x, z):
 			continue
 		var creek_x := 36.0 + sin(z * 0.045) * 2.0
 		if absf(x - creek_x) < 6.0:
@@ -1875,7 +1883,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var z := -87.0 + fposmod(float(index) * 41.17, 174.0)
 		if absf(x) < 25.0 and absf(z) < 25.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 14.0 or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
 			continue
 		stone_positions.append(Vector3(x, _terrain_height(x, z) + 0.12, z))
 	for index in range(96):
@@ -1883,7 +1891,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var radius := 25.5 + float(index % 4) * 1.5
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if absf(x - HIGHWAY_CENTER_X) < 14.0 or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
 			continue
 		stone_positions.append(Vector3(x, _terrain_height(x, z) + 0.12, z))
 	stone_batch.instance_count = stone_positions.size()
