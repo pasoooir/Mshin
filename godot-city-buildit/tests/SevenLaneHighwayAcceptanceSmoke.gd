@@ -73,7 +73,7 @@ func _initialize() -> void:
 		return
 	if not _require(world_source.contains("HIGHWAY_LANE_DIVIDER_X"), "all lane divider markings must be explicitly generated"):
 		return
-	if not _require(world_source.contains("range(-58, 59)"), "lane markings must continue through both tunnel portals"):
+	if not _require(world_source.contains("range(-58, 59)"), "lane markings must cover the complete uninterrupted motorway"):
 		return
 	if not _require(traffic_source.contains("_get_route_lane_offsets(route)"), "traffic must consume route-specific lane offsets"):
 		return
