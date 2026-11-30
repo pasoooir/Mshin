@@ -1037,6 +1037,7 @@ for visual_contract in [
     "HighwayCarriageway_Westbound",
     "HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
     "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
+    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
     "HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)",
     "HighwayCarriageway_Eastbound",
     "const MEDIAN_OPENING_LENGTH := 8.0",
