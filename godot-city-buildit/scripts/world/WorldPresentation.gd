@@ -683,7 +683,9 @@ func _refresh_build_grid_visibility(_active: bool = false) -> void:
 	var grid_instance := get_node_or_null("BuildablePlotGrid")
 	if not is_instance_valid(grid_instance):
 		return
-	grid_instance.visible = true
+	# Keep the subtle dashed plot guides out of the normal city view. Show them
+	# only while placing a building or editing/upgrading roads.
+	grid_instance.visible = _is_build_overlay_active()
 
 
 func _is_build_overlay_active() -> bool:
