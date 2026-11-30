@@ -5,6 +5,7 @@ signal route_completed
 
 var route: Array[Vector2i] = []
 var world_route: PackedVector3Array = PackedVector3Array()
+var world_route_speed_limits: PackedFloat32Array = PackedFloat32Array()
 var speed: float = 2.0833333333
 var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
@@ -147,6 +148,8 @@ func _process_world_route(delta: float) -> void:
 		_world_segment_progress = 0.0
 		return
 	var desired_speed := speed
+	if _world_segment_index < world_route_speed_limits.size():
+		desired_speed = minf(desired_speed, world_route_speed_limits[_world_segment_index])
 	var safe_speed: float = TrafficManager.get_safe_vehicle_speed(self, desired_speed)
 	if safe_speed <= 0.001:
 		return
