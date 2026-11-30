@@ -663,7 +663,7 @@ func _get_highway_median_marking_specs() -> Array[Vector3]:
 	var specs: Array[Vector3] = []
 	for line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
 		for side in [-1.0, 1.0]:
-			var center_z := side * (HIGHWAY_GATEWAY_CLEARANCE_HALF + line_length * 0.5)
+			var center_z: float = float(side) * (HIGHWAY_GATEWAY_CLEARANCE_HALF + line_length * 0.5)
 			specs.append(Vector3(line_x, center_z, line_length))
 	return specs
 
