@@ -1049,8 +1049,8 @@ if highway_body is None or "HighwaySystemScript.build" not in highway_body.group
     errors.append("The permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "LANE_COUNT_PER_CARRIAGEWAY := 3" not in highway_system_source:
-    errors.append("The six-lane permanent highway must define three lanes per carriageway")
+if "LANE_COUNT_PER_CARRIAGEWAY := 4" not in highway_system_source:
+    errors.append("The eight-lane permanent highway must define four lanes per carriageway")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
 if "HighwayConcreteMedian" not in highway_system_source or "HighwayOuterGuardrail" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
     errors.append("Modular HighwaySystem must render both carriageways, median and outer guardrails")
@@ -1061,8 +1061,8 @@ for contract in [
     "Mesh.ARRAY_NORMAL",
     "Mesh.ARRAY_TEX_UV",
     "HIGHWAY_CENTER_X := -80.0",
-    "CARRIAGEWAY_WIDTH := 11.2",
-    "CARRIAGEWAY_OFFSET := 6.0",
+    "CARRIAGEWAY_WIDTH := 14.8",
+    "CARRIAGEWAY_OFFSET := 7.8",
 ]:
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
