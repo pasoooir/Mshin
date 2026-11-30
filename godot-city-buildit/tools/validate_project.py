@@ -1049,8 +1049,8 @@ if highway_body is None or "HighwaySystemScript.build" not in highway_body.group
     errors.append("The permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "LANE_COUNT_PER_CARRIAGEWAY := 3" not in highway_system_source:
-    errors.append("The six-lane permanent highway must define three lanes per carriageway")
+if "LANE_COUNT_PER_CARRIAGEWAY := 4" not in highway_system_source:
+    errors.append("The eight-lane permanent highway must define four lanes per carriageway")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
 if "HighwayConcreteMedian" not in highway_system_source or "HighwayOuterGuardrail" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
     errors.append("Modular HighwaySystem must render both carriageways, median and outer guardrails")
@@ -1061,8 +1061,8 @@ for contract in [
     "Mesh.ARRAY_NORMAL",
     "Mesh.ARRAY_TEX_UV",
     "HIGHWAY_CENTER_X := -80.0",
-    "CARRIAGEWAY_WIDTH := 11.2",
-    "CARRIAGEWAY_OFFSET := 6.0",
+    "CARRIAGEWAY_WIDTH := 14.8",
+    "CARRIAGEWAY_OFFSET := 7.8",
 ]:
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
@@ -1772,7 +1772,7 @@ for contract in [
     "CITY_SPEED_MULTIPLIER: float = 4.0",
     "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
     "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [9.733333, 6.0, 2.266667]",
+    "HIGHWAY_LANE_OFFSETS: Array[float] = [13.35, 9.65, 5.95, 2.25]",
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
@@ -1821,13 +1821,13 @@ for contract in [
     "External highway vehicles must use the required 16x speed multiplier",
     "Northbound motorway traffic must run only toward the north exit",
     "Southbound motorway traffic must run only toward the south exit",
-    "visible external six-lane motorway must spawn its own traffic fleet",
+    "visible external eight-lane motorway must spawn its own traffic fleet",
     "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector",
     "A highway trip must finish back at its motorway exit after completing the city loop",
     "Highway entry and city exit must use opposite directions on adjacent carriageways",
     "Highway entry and exit must occupy physically separate adjacent carriageways",
     "Each motorway lane index must map to its own physical lane position",
-    "All three motorway lanes per carriageway must remain physically separated",
+    "All four motorway lanes per carriageway must remain physically separated",
     "An empty city must cap the complete public traffic loop at four vehicles",
     "Public traffic capacity must grow gradually with real city population",
     "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles",
