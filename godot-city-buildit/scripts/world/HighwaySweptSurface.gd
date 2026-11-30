@@ -74,6 +74,9 @@ static func build_ribbon_mesh(
 	var travelled := 0.0
 
 	for index in range(points.size()):
+		if index > 0:
+			travelled += points[index - 1].distance_to(points[index])
+			cumulative.append(travelled)
 		var tangent: Vector3
 		if index == 0:
 			tangent = (points[1] - points[0]).normalized()
@@ -93,9 +96,6 @@ static func build_ribbon_mesh(
 		left_edges.append(centre - side * point_half_width)
 		right_edges.append(centre + side * point_half_width)
 		normals.append(normal)
-		if index > 0:
-			travelled += points[index - 1].distance_to(points[index])
-			cumulative.append(travelled)
 
 	var vertices := PackedVector3Array()
 	var vertex_normals := PackedVector3Array()
