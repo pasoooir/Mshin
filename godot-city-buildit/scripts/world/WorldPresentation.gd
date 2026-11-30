@@ -768,7 +768,7 @@ func _is_highway_clearance_gap(side: float, z_position: float) -> bool:
 
 func _get_highway_connector_bounds() -> Vector2:
 	var east_carriageway_outer_edge := HIGHWAY_EASTBOUND_X + HIGHWAY_EASTBOUND_WIDTH * 0.5
-	return Vector2(east_carriageway_outer_edge - HIGHWAY_CONNECTOR_OVERLAP, HIGHWAY_CONNECTOR_END_X)
+	return Vector2(HIGHWAY_EASTBOUND_X, HIGHWAY_CONNECTOR_END_X)
 
 
 func _build_highway_access_markings() -> void:
