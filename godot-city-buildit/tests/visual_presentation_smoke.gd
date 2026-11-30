@@ -1,35 +1,11 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
-const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
-const RoadMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
-const RoadGeometryV3Script = preload("res://scripts/roads_v3/geometry/RoadGeometryV3.gd")
-const RoadDetailMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
-const HighwayTrafficVisualScript = preload("res://scripts/world/HighwayTrafficVisual.gd")
 
 
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
-
-	var highway_traffic := HighwayTrafficVisualScript.new()
-	add_child(highway_traffic)
-	if highway_traffic.get_vehicle_count() != 28:
-		push_error("[VisualPresentationSmoke] Seven-lane motorway must spawn four moving vehicles per lane")
-		get_tree().quit(1)
-		return
-	var traffic_start := highway_traffic.get_vehicle_position(0)
-	var traffic_lane := highway_traffic.get_vehicle_lane(0)
-	if float(traffic_lane.get("speed", 0.0)) < 18.0 or float(traffic_lane.get("speed", 0.0)) > 32.0 or int(traffic_lane.get("direction", 0)) == 0:
-		push_error("[VisualPresentationSmoke] Highway vehicles must have a defined direction and safe adaptive speed")
-		get_tree().quit(1)
-		return
-	highway_traffic._process(1.0)
-	if highway_traffic.get_vehicle_position(0).distance_to(traffic_start) < 1.7:
-		push_error("[VisualPresentationSmoke] Highway vehicles must advance along their motorway lanes")
-		get_tree().quit(1)
-		return
-	highway_traffic.free()
 	# Every visible inland field must belong to the same expandable city domain.
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(Vector2i(-207, 0)):
 		push_error("[VisualPresentationSmoke] Western rendered land must remain expandable")
@@ -74,8 +50,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Buildable starter plots must remain evenly lit without terrain cavity shading")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(natural_terrain_ao, 1.0):
-		push_error("[VisualPresentationSmoke] Flat golf-course terrain must not apply cavity or slope darkening")
+	if natural_terrain_ao < 0.86 or natural_terrain_ao > 1.0 or natural_terrain_ao >= 1.0:
+		push_error("[VisualPresentationSmoke] Natural terrain must apply restrained Compatibility-safe vertex cavity shading")
 		get_tree().quit(1)
 		return
 	if absf(presentation._terrain_height(coast_sample, 0.0)) > 0.01:
@@ -88,8 +64,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Starter build plots must remain perfectly level")
 		get_tree().quit(1)
 		return
-	if absf(outer_meadow_height) > 0.001:
-		push_error("[VisualPresentationSmoke] Golf-course terrain must remain level outside the starter plots; sampled height=%s" % outer_meadow_height)
+	if absf(outer_meadow_height) < 0.65 or absf(outer_meadow_height) > 3.5:
+		push_error("[VisualPresentationSmoke] Outer meadow must have visible but restrained rolling terrain relief; sampled height=%s" % outer_meadow_height)
 		get_tree().quit(1)
 		return
 	var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)
@@ -139,20 +115,24 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 
-	var road_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadSystemV3.gd")
-	var road_runtime_source := FileAccess.get_file_as_string("res://scripts/roads_v3/RoadNetworkRuntimeV3.gd")
-	var road_mesh_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadMeshGeneratorV3.gd")
-	var road_detail_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
-	var road_junction_source := FileAccess.get_file_as_string("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
 		push_error("[VisualPresentationSmoke] The placement grid must be hidden during normal city viewing")
 		get_tree().quit(1)
 		return
-	if not road_runtime_source.contains("func _build_path_render_meshes(source_graph: RoadGraphV3) -> Variant:") or not road_runtime_source.contains("func _commit_candidate(") or not road_mesh_source.contains("func build_surface(") or not road_detail_source.contains("func build_shoulder_surfaces(") or not road_detail_source.contains("func build_edge_markings(") or not road_junction_source.contains("static func build_junction_surface("):
-		push_error("[VisualPresentationSmoke] Road V3 runtime must generate staged asphalt, shoulders, edge markings and Road V4 junction meshes from graph paths")
+	if not road_source.contains("func _append_top_quad(") or road_source.contains("_append_box(asphalt_tool,") or road_source.contains("_append_box(sidewalk_tool,"):
+		push_error("[VisualPresentationSmoke] Horizontal road surfaces must use top-face-only geometry to avoid hidden bottom/side triangles")
 		get_tree().quit(1)
 		return
-	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not road_runtime_source.contains("signal road_mode_changed(active: bool)"):
+	if not road_source.contains("const ROAD_RENDER_CHUNK_SIZE: int = 8") or not road_source.contains("func _rebuild_road_render_chunk(") or not road_source.contains("append_from(tile_node.mesh, surface_index, local_transform)") or not road_source.contains("for x in range(chunk_key.x * ROAD_RENDER_CHUNK_SIZE") or not road_source.contains("for z in range(chunk_key.y * ROAD_RENDER_CHUNK_SIZE") or not road_source.contains("func get_road_render_chunk_count()") or road_source.contains("add_child(new_mesh)"):
+		push_error("[VisualPresentationSmoke] Road geometry must be batched into editable 8x8 spatial render chunks, not submitted as one scene node per tile")
+		get_tree().quit(1)
+		return
+	if not road_source.contains("instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF"):
+		push_error("[VisualPresentationSmoke] Repeated road tiles must not consume the shadow-caster pass")
+		get_tree().quit(1)
+		return
+	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not road_source.contains("signal road_mode_changed(active: bool)"):
 		push_error("[VisualPresentationSmoke] Build grid visibility must follow building placement and road editing modes")
 		get_tree().quit(1)
 		return
@@ -170,223 +150,23 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
-	# Starter highway geometry must have one at-grade city gateway and no flyovers.
-	var road_system := RoadSystemV3Script.new()
-	road_system.set_render_scene_nodes_enabled(false)
-	add_child(road_system)
-	if not road_system.initialize_gateway():
-		push_error("[VisualPresentationSmoke] Road V3 must initialize the single city gateway")
-		get_tree().quit(1)
-		return
-	presentation._road_system_cache = road_system
-	if not presentation._get_highway_clearance_gaps(1.0).is_empty() or not presentation._get_highway_clearance_gaps(-1.0).is_empty():
-		push_error("[VisualPresentationSmoke] Highway guardrails must remain continuous without ramp openings")
-		get_tree().quit(1)
-		return
-	if presentation._get_highway_segment_specs(WorldPresentationScript.HIGHWAY_LENGTH).size() != 2:
-		push_error("[VisualPresentationSmoke] Only two uninterrupted outer guardrails may be rendered")
-		get_tree().quit(1)
-		return
-	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
-		if not road_system.graph.get_path(ramp_id).is_empty():
-			push_error("[VisualPresentationSmoke] Legacy diagonal/flyover ramp must not exist: " + ramp_id)
-			get_tree().quit(1)
-			return
-	if world_source.contains("HighwayTunnelInfrastructureScript") or world_source.contains("_build_highway_ramp_supports()"):
-		push_error("[VisualPresentationSmoke] Tunnel masses and elevated ramp support geometry must be absent")
-		get_tree().quit(1)
-		return
-	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
-	if not is_equal_approx(connector_bounds.x, WorldPresentationScript.HIGHWAY_WESTBOUND_X) or connector_bounds.y <= connector_bounds.x:
-		push_error("[VisualPresentationSmoke] Single gateway must span both carriageways from the westbound centerline")
-		get_tree().quit(1)
-		return
-	var gateway_points: PackedVector3Array = road_system._get_gateway_points()
-	var gateway_widths: PackedFloat32Array = road_system._get_gateway_widths()
-	if gateway_points.size() != 2 or gateway_widths.size() != 2 or not is_equal_approx(gateway_widths[0], 8.0) or not is_equal_approx(gateway_widths[1], 8.0):
-		push_error("[VisualPresentationSmoke] Gateway must remain a constant-width two-lane city collector")
-		get_tree().quit(1)
-		return
-
-	# The raised median and its lane markings must leave a real opening for
-	# the at-grade two-way gateway, rather than drawing concrete across asphalt.
-	var median_segments: Array[Vector2] = presentation._get_highway_median_segment_specs()
-	if median_segments.size() != 2:
-		push_error("[VisualPresentationSmoke] Concrete median must be split into two pieces around the city gateway")
-		get_tree().quit(1)
-		return
-	var negative_median_inner_edge := median_segments[0].x + median_segments[0].y * 0.5
-	var positive_median_inner_edge := median_segments[1].x - median_segments[1].y * 0.5
-	var gateway_clearance := WorldPresentationScript.HIGHWAY_GATEWAY_CLEARANCE_HALF
-	if not is_equal_approx(negative_median_inner_edge, -gateway_clearance) or not is_equal_approx(positive_median_inner_edge, gateway_clearance) or gateway_clearance < gateway_widths[0] * 0.5 + 0.4:
-		push_error("[VisualPresentationSmoke] Median opening must clear the two-lane gateway by at least 0.4m on both sides")
-		get_tree().quit(1)
-		return
-	var median_markings: Array[Vector3] = presentation._get_highway_median_marking_specs()
-	if median_markings.size() != 4:
-		push_error("[VisualPresentationSmoke] Both median-edge lines must stop and resume on either side of the gateway")
-		get_tree().quit(1)
-		return
-	for marking_spec in median_markings:
-		if not is_equal_approx(absf(marking_spec.y) - marking_spec.z * 0.5, gateway_clearance):
-			push_error("[VisualPresentationSmoke] Median-edge yellow markings must stop at the gateway opening")
-			get_tree().quit(1)
-			return
-	var lane_dash_positions: Array[Vector3] = presentation._get_highway_lane_dash_positions()
-	if lane_dash_positions.is_empty():
-		push_error("[VisualPresentationSmoke] Highway lane divider markings must be generated")
-		get_tree().quit(1)
-		return
-	var has_before_gateway_dash := false
-	var has_after_gateway_dash := false
-	for dash_position in lane_dash_positions:
-		if absf(dash_position.z) <= gateway_clearance + 1.5:
-			push_error("[VisualPresentationSmoke] Highway lane dashes must stop before the gateway crossing")
-			get_tree().quit(1)
-			return
-		if is_equal_approx(dash_position.z, -6.0):
-			has_before_gateway_dash = true
-		if is_equal_approx(dash_position.z, 6.0):
-			has_after_gateway_dash = true
-	if not has_before_gateway_dash or not has_after_gateway_dash:
-		push_error("[VisualPresentationSmoke] Highway lane dashes must resume immediately beyond both gateway edges")
-		get_tree().quit(1)
-		return
-	var starter_access: Dictionary = road_system.graph.get_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID)
-	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
-	var starter_widths: PackedFloat32Array = starter_access.get("widths", PackedFloat32Array())
-	if starter_points.size() != 3 or starter_widths.size() != 3 or starter_points[0].distance_to(gateway_points[-1]) > 0.001 or not is_equal_approx(starter_widths[0], gateway_widths[-1]):
-		push_error("[VisualPresentationSmoke] Starter street must join the two-lane gateway with a valid three-point transition")
-		get_tree().quit(1)
-		return
-	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0) or not is_equal_approx(starter_points[1].z, 0.0) or not is_equal_approx(starter_points[2].z, 1.0):
-		push_error("[VisualPresentationSmoke] Gateway width transition must be short and aligned with the city street")
-		get_tree().quit(1)
-		return
-	if not is_equal_approx(starter_widths[1], 1.16) or not is_equal_approx(starter_widths[2], 1.16) or not is_equal_approx(starter_points[2].x, 3.0):
-		push_error("[VisualPresentationSmoke] Player-facing starter road must remain constant-width after its short gateway throat")
-		get_tree().quit(1)
-		return
-	var required_highway_paths := [
-		RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID,
-		RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID,
-		RoadSystemV3Script.GATEWAY_PATH_ID,
-		RoadSystemV3Script.STARTER_ACCESS_PATH_ID
-	]
-	for path_id in required_highway_paths:
-		if road_system.graph.get_path(path_id).is_empty() or not road_system.should_render_path(path_id):
-			push_error("[VisualPresentationSmoke] Permanent Road V3 path is missing or hidden: " + path_id)
-			get_tree().quit(1)
-			return
-	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
-		if not road_system.graph.get_path(ramp_id).is_empty():
-			push_error("[VisualPresentationSmoke] Legacy ramp must not be present: " + ramp_id)
-			get_tree().quit(1)
-			return
-	if not road_system.graph.get_path(RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty():
-		push_error("[VisualPresentationSmoke] The obsolete direct connector stub must not be generated")
-		get_tree().quit(1)
-		return
-	var directional_routes: Dictionary = road_system.get_directional_traffic_routes()
-	if directional_routes.size() != 6:
-		push_error("[VisualPresentationSmoke] Road V3 must expose two through routes and four gateway-based traffic flows")
-		get_tree().quit(1)
-		return
-	var expected_route_contracts := {
-		"eastbound_through": [1, "through", "motorway"],
-		"westbound_through": [-1, "through", "motorway"],
-		"eastbound_city_entry": [1, "entry", "city"],
-		"eastbound_city_exit": [1, "exit", "motorway"],
-		"westbound_city_entry": [-1, "entry", "city"],
-		"westbound_city_exit": [-1, "exit", "motorway"]
-	}
-	for route_id in expected_route_contracts:
-		if not directional_routes.has(route_id):
-			push_error("[VisualPresentationSmoke] Directional route is missing: " + route_id)
-			get_tree().quit(1)
-			return
-		var route: Dictionary = directional_routes[route_id]
-		var expected: Array = expected_route_contracts[route_id]
-		if route.get("points", PackedVector3Array()).size() < 2 or int(route.get("direction", 0)) != int(expected[0]) or str(route.get("kind", "")) != str(expected[1]) or str(route.get("source", "")) != str(expected[2]):
-			push_error("[VisualPresentationSmoke] Directional route has invalid geometry or source/sink metadata: " + route_id)
-			get_tree().quit(1)
-			return
-	var expected_road_mesh_count := 0
-	for path_id in road_system.graph.get_path_ids():
-		if road_system.should_render_path(path_id):
-			expected_road_mesh_count += 1
-	if road_system.get_generated_path_mesh_count() != expected_road_mesh_count:
-		push_error("[VisualPresentationSmoke] Road V3 must generate one asphalt mesh for every visible highway and connector path")
-		get_tree().quit(1)
-		return
-	var gateway_markings_start := world_source.find("func _build_highway_access_markings()")
-	var gateway_markings_end := world_source.find("func _build_highway_city_connector()", gateway_markings_start)
-	var gateway_markings_source := world_source.substr(gateway_markings_start, gateway_markings_end - gateway_markings_start)
-	if not gateway_markings_source.contains("for offset in [-0.09, 0.09]") or not gateway_markings_source.contains("#F2C84B"):
-		push_error("[VisualPresentationSmoke] The two-way city connector must retain its double-yellow centre separator")
-		get_tree().quit(1)
-		return
-	if not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), 1.8) or not is_equal_approx(road_system.get_path_shoulder_width(RoadSystemV3Script.GATEWAY_PATH_ID), 0.55):
-		push_error("[VisualPresentationSmoke] Highway and Gateway shoulder widths must follow their road class")
-		get_tree().quit(1)
-		return
-	var highway_body := world_source.substr(world_source.find("func _build_coastal_highway()"), world_source.find("func _get_highway_clearance_gaps") - world_source.find("func _build_coastal_highway()"))
-	for required_infrastructure in [
-		"_add_highway_lane_dashes()",
-		"HighwayConcreteMedian",
-		"HighwayGuardrails",
-		"HighwayGuardrailPosts",
-		"_build_highway_access_markings()",
-		"_build_highway_city_connector()",
-		"_build_highway_signage()",
-		"_build_highway_reflectors()"
+	for highway_contract in [
+		"HighwayCarriageway_Westbound",
+		"HighwayCarriageway_Eastbound",
+		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
+		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
+		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
+		"const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
+		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
+		"const MEDIAN_OPENING_LENGTH := 8.0",
+		"MEDIAN_SEGMENT_LENGTH * 0.5"
 	]:
-		if not highway_body.contains(required_infrastructure):
-			push_error("[VisualPresentationSmoke] Non-asphalt motorway infrastructure is missing: " + required_infrastructure)
+		if not world_source.contains(highway_contract):
+			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)
 			get_tree().quit(1)
 			return
-	if highway_body.contains("HighwayCarriageway") or highway_body.contains("_create_highway_surface_mesh") or highway_body.contains("HighwayShoulder"):
-		push_error("[VisualPresentationSmoke] WorldPresentation must not duplicate Road V3 highway asphalt or shoulder geometry")
-		get_tree().quit(1)
-		return
-	if not road_runtime_source.contains("RoadSurfaceMaterialScript.create_asphalt_material()") or not road_runtime_source.contains("DetailGenerator.build_shoulder_surfaces"):
-		push_error("[VisualPresentationSmoke] Road V3 must use the shared local asphalt maps and generate shoulder ribbons")
-		get_tree().quit(1)
-		return
-	road_system.free()
-	for required_city_road_route in [
-		"func place_road_path(path_cells: Array[Vector2i]) -> bool:",
-		"func upgrade_road(cell: Vector2i) -> bool:",
-		"func remove_road(cell: Vector2i) -> bool:",
-		"func get_disconnected_building_count_if_removed(cell: Vector2i) -> int:",
-		"func get_road_cell_equivalent_count() -> int:"
-	]:
-		if not road_source.contains(required_city_road_route):
-			push_error("[VisualPresentationSmoke] City-road placement, upgrade, demolition or access contract is missing: " + required_city_road_route)
-			get_tree().quit(1)
-			return
-	# Curved-road geometry still uses the shared Road V3 centreline and mesh generator.
-	var ramp_probe_points := PackedVector3Array([Vector3(0.0, 0.2, 0.0), Vector3(4.0, 0.2, 2.0), Vector3(8.0, 0.2, 0.0)])
-	var ramp_probe_widths := PackedFloat32Array([3.0, 3.5, 4.0])
-	var ramp_probe_mesh: ArrayMesh = RoadMeshGeneratorV3Script.build_surface(ramp_probe_points, ramp_probe_widths)
-	var ramp_probe_frames: Array[Dictionary] = RoadGeometryV3Script.build_join_frames(ramp_probe_points, ramp_probe_widths)
-	if ramp_probe_mesh == null or ramp_probe_mesh.get_surface_count() != 1 or ramp_probe_mesh.get_aabb().size.x < 8.0 or ramp_probe_mesh.get_aabb().size.z < 3.0 or ramp_probe_frames.size() != ramp_probe_points.size():
-		push_error("[VisualPresentationSmoke] Road V3 curved ramp mesh must preserve its full-width centreline and join frames")
-		get_tree().quit(1)
-		return
-	var ramp_detail_shoulders := RoadDetailMeshGeneratorV3Script.build_shoulder_surfaces(ramp_probe_points, ramp_probe_widths, 0.8)
-	var ramp_detail_markings := RoadDetailMeshGeneratorV3Script.build_edge_markings(ramp_probe_points, ramp_probe_widths)
-	if ramp_detail_shoulders.size() != 2 or ramp_detail_markings.size() != 2:
-		push_error("[VisualPresentationSmoke] Road V3 ramps must generate paired shoulders and edge markings")
-		get_tree().quit(1)
-		return
-	if not road_runtime_source.contains("RoadSurfaceMaterialScript.create_asphalt_material()") or not road_runtime_source.contains("DetailGenerator.build_shoulder_surfaces"):
-		push_error("[VisualPresentationSmoke] Road V3 must use shared local asphalt material and shoulder ribbons")
-		get_tree().quit(1)
-		return
-	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
-	if bootstrap_source.contains('status.text = "WORLD:'):
-		push_error("[VisualPresentationSmoke] World-render diagnostics must stay out of the player-facing HUD status label")
+	if not world_source.contains('highway_asphalt.albedo_color = Color("#555C59")'):
+		push_error("[VisualPresentationSmoke] Pacific motorway must retain charcoal asphalt contrast")
 		get_tree().quit(1)
 		return
 	# Compatibility/WebGL terrain uses authored, unshaded vertex colours so the palette
@@ -394,17 +174,15 @@ func _ready() -> void:
 	var terrain_material_source := world_source
 	for required_terrain_layer in [
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
-		"var broad := sin(point.x * 0.012 + point.z * 0.009)",
-		"var fine := sin(point.x * 0.19 + point.z * 0.17)",
-		"Color(\"#54864A\")",
-		"Color(\"#6F9D58\")",
-		"func _coastline(z: float) -> float:",
+		"var macro_field := sin(point.x * 0.019 + point.z * 0.015)",
+		"var secondary_field := sin(point.x * 0.043 - point.z * 0.037)",
+		"var biome_soil_mask := smoothstep(0.58, 0.88, soil_field)",
+		"Color(\"#987B5D\")",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"var turf := Color(\"#54864A\").lerp(Color(\"#6F9D58\"),",
-		"func _terrain_vertex_ao(_x: float, _z: float) -> float:",
-		"func _terrain_height(_x: float, _z: float) -> float:",
-		"return 0.0",
+		"var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)",
+		"var meadow_sage := Color(\"#89966D\")",
+		"var sunlit_straw := Color(\"#B5A071\")",
 		"material.vertex_color_use_as_albedo = true",
 		"material.albedo_color = Color.WHITE",
 		"render_mode unshaded, cull_disabled;",
@@ -415,7 +193,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Compatibility-safe colour-accurate vertex-colour meadow is incomplete: " + required_terrain_layer)
 			get_tree().quit(1)
 			return
-	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or road_runtime_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest") or road_runtime_source.contains("HTTPRequest"):
+	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest"):
 		push_error("[VisualPresentationSmoke] Terrain and road textures must be fully local; runtime CDN/HTTP requests are forbidden")
 		get_tree().quit(1)
 		return

@@ -10,8 +10,8 @@ extends Node3D
 @export var max_zoom: float = 150.0
 @export var world_min_x: float = -300.0
 @export var world_max_x: float = 60.0
-@export var world_min_z: float = -380.0
-@export var world_max_z: float = 380.0
+@export var world_min_z: float = -240.0
+@export var world_max_z: float = 240.0
 @export_range(20.0, 75.0, 1.0) var camera_pitch_degrees: float = 42.0
 @export var pan_inertia_damping: float = 8.0
 @export var orbit_inertia_damping: float = 10.0
