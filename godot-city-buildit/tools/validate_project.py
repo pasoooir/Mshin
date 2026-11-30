@@ -276,7 +276,8 @@ for script in re.findall(r'="[*]res://([^"]+)"', project):
 build_manager = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
-if "const HIGHWAY_LENGTH := 700.0" not in world_presentation_source or "const HIGHWAY_CENTER_X := -80.0" not in world_presentation_source:
+highway_system_contract = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
+if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -80.0" not in highway_system_contract:
     errors.append("Regional highway must remain continuous at the relocated X=-80 corridor")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
