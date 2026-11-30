@@ -1334,9 +1334,13 @@ func _get_permanent_highway_centerline() -> PackedVector3Array:
 
 
 func _is_permanent_highway_footprint(x: float, z: float) -> bool:
-	# Mainline corridor plus the actual sampled ramp/connector centreline.
-	# A cheap bounding-box rejection keeps terrain and scatter generation fast.
-	if absf(x - HIGHWAY_CENTER_X) < 14.0:
+	# Keep the complete four-lane asphalt, gravel shoulders and a terrain-mesh
+	# interpolation margin perfectly level. Derive the footprint from the same
+	# dimensions used by HighwaySystem so future width changes cannot expose
+	# raised desert terrain through the outer motorway lanes.
+	const TERRAIN_EDGE_MARGIN := 4.0
+	var highway_flat_half_width := HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 + HighwaySystemScript.SHOULDER_WIDTH + TERRAIN_EDGE_MARGIN
+	if absf(x - HIGHWAY_CENTER_X) < highway_flat_half_width:
 		return true
 	if x < -70.5 or x > -44.0 or z < -116.0 or z > 2.0:
 		return false
