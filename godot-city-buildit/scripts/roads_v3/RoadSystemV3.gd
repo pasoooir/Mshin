@@ -160,11 +160,8 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 	if not _ensure_topology_path(
 		candidate,
 		STARTER_ACCESS_PATH_ID,
-		PackedVector3Array([
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
-		]),
-		PackedFloat32Array([8.0, 1.16])
+		_get_starter_access_points(),
+		_get_starter_access_widths()
 	):
 		return false
 	# Keep the permanent highway connected to the city through one at-grade gateway only.
@@ -184,6 +181,19 @@ func _get_gateway_points() -> PackedVector3Array:
 
 func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
+
+func _get_starter_access_points() -> PackedVector3Array:
+	# Transition from the wide two-lane gateway to the normal city street over
+	# a short 4 m throat, then keep the player-facing starter road constant-width.
+	return PackedVector3Array([
+		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
+		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 1.0),
+		Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+	])
+
+
+func _get_starter_access_widths() -> PackedFloat32Array:
+	return PackedFloat32Array([8.0, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
 
 func should_render_path(path_id: String) -> bool:
 	# Legacy ramp stubs are never rendered; saved ramp paths are removed during restore.
@@ -882,11 +892,8 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		return null
 	if not candidate.add_path(
 		STARTER_ACCESS_PATH_ID,
-		PackedVector3Array([
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
-		]),
-		PackedFloat32Array([8.0, 1.16])
+		_get_starter_access_points(),
+		_get_starter_access_widths()
 	):
 		return null
 	# Canonical rebuilds preserve only the motorway and the single city gateway.
@@ -922,8 +929,9 @@ func _is_protected_path_id(path_id: String) -> bool:
 	)
 
 func get_directional_traffic_routes() -> Dictionary:
-	var city_access := Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+	var city_access: Vector3 = _get_starter_access_points()[-1]
 	var gateway_city_end := Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
+	var gateway_transition: Vector3 = _get_starter_access_points()[1]
 	var east_main := PackedVector3Array([
 		Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
 		Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)
@@ -934,10 +942,10 @@ func get_directional_traffic_routes() -> Dictionary:
 	])
 	var east_merge := Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0)
 	var west_merge := Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, 0.0)
-	var gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), east_merge, Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)])
-	var gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH), east_merge, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), gateway_city_end, city_access])
-	var west_gateway_outbound := PackedVector3Array([city_access, gateway_city_end, west_merge, Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)])
-	var west_gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH), west_merge, gateway_city_end, city_access])
+	var gateway_outbound := PackedVector3Array([city_access, gateway_transition, gateway_city_end, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), east_merge, Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)])
+	var gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH), east_merge, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), gateway_city_end, gateway_transition, city_access])
+	var west_gateway_outbound := PackedVector3Array([city_access, gateway_transition, gateway_city_end, west_merge, Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)])
+	var west_gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH), west_merge, gateway_city_end, gateway_transition, city_access])
 	return {
 		"eastbound_through": {"points": east_main, "direction": 1, "kind": "through", "source": "motorway", "lane_count": 4, "lane_offsets": HIGHWAY_EASTBOUND_LANE_OFFSETS, "passing_lane_index": 3},
 		"westbound_through": {"points": west_main, "direction": -1, "kind": "through", "source": "motorway", "lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS, "passing_lane_index": 2},
@@ -966,7 +974,8 @@ func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0
 		# they are not valid local street frontage for building access.
 		if _is_protected_path_id(str(path_id)) and not str(path_id).begins_with(GATEWAY_PATH_ID) and not str(path_id).begins_with(STARTER_ACCESS_PATH_ID):
 			continue
-		if not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):
+		var is_permanent_access_path := str(path_id).begins_with(GATEWAY_PATH_ID) or str(path_id).begins_with(STARTER_ACCESS_PATH_ID)
+		if not is_permanent_access_path and not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):
 			continue
 		var path: Dictionary = graph.get_path(str(path_id))
 		var points: PackedVector3Array = path.get("points", PackedVector3Array())

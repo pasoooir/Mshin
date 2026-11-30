@@ -19,6 +19,8 @@ func _run() -> void:
 	assert(not roads.has_gateway_road_access(Vector3(-45.0, RoadSystem.GATEWAY_SURFACE_Y, -50.0)))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, RoadSystem.GATEWAY_SURFACE_Y, 0.0)))
 	assert(roads.has_gateway_road_access(Vector3(3.0, RoadSystem.GATEWAY_SURFACE_Y, 1.0)))
+	assert(not roads.has_gateway_road_access(Vector3(-15.0, RoadSystem.GATEWAY_SURFACE_Y, 4.0), 0.44))
+	assert(roads.has_gateway_road_access(Vector3(-10.0, RoadSystem.GATEWAY_SURFACE_Y, 0.0), 0.44))
 	assert(roads.get_junction_count() >= 1)
 	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID) == [-1.0])
 	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID) == [1.0])
@@ -37,10 +39,13 @@ func _run() -> void:
 	var starter_access: Dictionary = roads.graph.get_path(RoadSystem.STARTER_ACCESS_PATH_ID)
 	var starter_points: PackedVector3Array = starter_access["points"]
 	var starter_widths: PackedFloat32Array = starter_access["widths"]
-	assert(starter_points.size() == 2 and starter_widths.size() == 2)
+	assert(starter_points.size() == 3 and starter_widths.size() == 3)
 	assert(starter_points[0].distance_to(gateway_points[-1]) < 0.001)
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
-	assert(is_equal_approx(starter_widths[-1], 1.16))
+	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0))
+	assert(is_equal_approx(starter_points[1].z, 1.0) and is_equal_approx(starter_points[2].z, 1.0))
+	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16))
+	assert(is_equal_approx(starter_points[2].x, 3.0))
 	for ramp_id in [RoadSystem.EASTBOUND_ENTRY_RAMP_ID, RoadSystem.EASTBOUND_EXIT_RAMP_ID, RoadSystem.WESTBOUND_ENTRY_RAMP_ID, RoadSystem.WESTBOUND_EXIT_RAMP_ID]:
 		assert(roads.graph.get_path(ramp_id).is_empty())
 	assert(roads.graph.get_path(RoadSystem.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty())
