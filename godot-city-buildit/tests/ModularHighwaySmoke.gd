@@ -41,7 +41,7 @@ func _initialize() -> void:
 		"Gateway connector width must exactly match the player road width."
 	)
 
-	var ramp_points := HighwayRampScript.get_centerline(-80.0, Vector3(-52.0, 0.085, -10.0))
+	var ramp_points := HighwayRampScript.get_centerline(-80.0, Vector3(-52.0, 0.08, -10.0))
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
