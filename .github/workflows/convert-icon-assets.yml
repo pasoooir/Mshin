@@ -37,6 +37,8 @@ jobs:
       - name: Convert SVG icon files and migrate references
         run: python godot-city-buildit/tools/convert_icons_to_png.py
       - name: Commit generated PNG assets
+        env:
+          TARGET_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           if [[ -z "$(git status --porcelain)" ]]; then
             echo "No generated changes."
@@ -46,4 +48,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add godot-city-buildit/assets/icons godot-city-buildit
           git commit -m "assets: convert icon library to high-resolution PNG"
-          git push origin "HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}"
+          git push origin "HEAD:$TARGET_REF"
