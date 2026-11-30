@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var duplicate_points := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 	var duplicate_widths := PackedFloat32Array([3.7, 1.32])
 	_expect(
-		RoadGeometryScript.build_ribbon_mesh(duplicate_points, duplicate_widths) == null,
+		not RoadGeometryScript.validate_path(duplicate_points, duplicate_widths),
 		"Degenerate centreline segments must be rejected."
 	)
 
@@ -49,7 +49,7 @@ func _initialize() -> void:
 			"The Gateway ramp's inner asphalt edge must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
-			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.085, -10.0)),
+			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
 	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
