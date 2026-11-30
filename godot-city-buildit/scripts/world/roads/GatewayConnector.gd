@@ -6,6 +6,7 @@ const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd"
 
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
+const APPROACH_WIDTH := 3.7
 const ROAD_WIDTH := 1.32
 const ROAD_SURFACE_Y := 0.085
 
@@ -24,6 +25,10 @@ static func get_gateway_west_edge() -> Vector3:
 	return center
 
 
+static func get_width_profile() -> PackedFloat32Array:
+	return PackedFloat32Array([APPROACH_WIDTH, ROAD_WIDTH])
+
+
 static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vector3:
 	if not is_instance_valid(road_system) or not road_system.has_method("has_road"):
 		push_error("[GatewayConnector] RoadSystem reference is missing.")
@@ -39,7 +44,7 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	# boundary of the seeded Gateway tile. RoadSystem owns the tile itself.
 	var approach := Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z - 9.0)
 	var points := PackedVector3Array([approach, edge])
-	var widths := PackedFloat32Array([3.7, ROAD_WIDTH])
+	var widths := get_width_profile()
 	var connector := RoadContainerScript.create_segment(
 		"GatewayConnectorSurface", points, widths, asphalt, 6.0
 	)
