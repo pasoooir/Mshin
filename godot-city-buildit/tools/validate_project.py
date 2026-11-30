@@ -1999,7 +1999,7 @@ for contract in [
     "Claimed land must be included in the rendered owned-plot grid source.",
     "A version 3 save must migrate legacy road/building plots to owned land before restoring the city.",
     "New building placement must reject the permanent highway asphalt corridor.",
-    "Legacy saved buildings on the reserved highway edge must remain restorable after their old plots are migrated.",
+    "Legacy saved buildings beside the city gateway must remain restorable after their old plots are migrated.",
     "Livestock must never enter the external highway asphalt corridor.",
     "Livestock must never enter unlocked city plots.",
 ]:
