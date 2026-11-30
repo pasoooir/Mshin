@@ -2,6 +2,7 @@ extends RefCounted
 class_name HighwaySystem
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
 const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
@@ -47,7 +48,7 @@ static func _add_ribbon(
 ) -> void:
 	var points := PackedVector3Array([start, finish])
 	var widths := RoadGeometryScript.constant_widths(points, width)
-	var instance := RoadGeometryScript.create_road_instance(node_name, points, widths, material, 12.0)
+	var instance := RoadContainerScript.create_segment(node_name, points, widths, material, 12.0)
 	if instance != null:
 		parent.add_child(instance)
 
