@@ -66,6 +66,7 @@ func _run() -> void:
 	_expect(is_instance_valid(live_vehicle), "The live highway traffic spawner must create a vehicle on the connected interchange route.")
 	if is_instance_valid(live_vehicle):
 		_expect(live_vehicle.world_route.size() > 200 and live_vehicle.route.is_empty(), "Live highway vehicles must use the connected world-space route, not the legacy grid shortcut.")
+		_expect(live_vehicle.world_route_merge_index > 0 and live_vehicle.route_key == "coastal-interchange-shared-city-gateway", "Live vehicles must synchronize their following gap at the shared buildable city gateway.")
 		var initial_position := live_vehicle.global_position
 		for _frame in range(30):
 			await get_tree().process_frame
