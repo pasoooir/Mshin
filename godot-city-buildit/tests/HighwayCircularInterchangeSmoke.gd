@@ -48,6 +48,8 @@ func _initialize() -> void:
 	var left_loop := root.get_node_or_null("TrumpetMajorLeftTurnLoop") as MeshInstance3D
 	if left_loop != null and left_loop.mesh != null:
 		_expect(is_equal_approx(_mesh_start_width(left_loop.mesh), CircularInterchange.RAMP_WIDTH), "The circular left-turn loop must use the full ramp width.")
+	_expect(root.get_node_or_null("Trumpet_EastboundDirectExit_LaneMarkings") is MultiMeshInstance3D, "The eastbound ramp must have visible centre-lane markings.")
+	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop_LaneMarkings") is MultiMeshInstance3D, "The circular loop must have visible centre-lane markings.")
 	_expect(is_equal_approx(
 		CircularInterchange.CITY_ROAD_WIDTH,
 		0.66 * 2.0
