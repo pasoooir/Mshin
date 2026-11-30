@@ -4,6 +4,7 @@ const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 
 var failures: Array[String] = []
 
@@ -69,6 +70,14 @@ func _initialize() -> void:
 		"Gateway connector must taper from 3.7 m to the exact 1.32 m city-road width."
 	)
 
+	_expect(
+		is_equal_approx(RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0, GatewayConnectorScript.ROAD_WIDTH),
+		"Gateway throat width must match the actual level-1 city road surface width."
+	)
+	_expect(
+		is_equal_approx(RoadSystemScript.ROAD_SURFACE_Y + RoadSystemScript.ROAD_SURFACE_HEIGHT * 0.5, GatewayConnectorScript.ROAD_SURFACE_Y),
+		"Gateway asphalt top must be coplanar with the player-built city road surface."
+	)
 	_expect(
 		is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5),
 		"Highway outer shoulder must be a narrow 1.5 m strip, not a wide slab."
