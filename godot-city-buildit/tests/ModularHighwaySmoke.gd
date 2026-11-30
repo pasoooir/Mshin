@@ -95,28 +95,30 @@ func _initialize() -> void:
 	)
 
 	_expect(
+		HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 7 and HighwaySystemScript.TOTAL_LANE_COUNT == 14,
+		"The motorway must render seven lanes in each direction, fourteen lanes total."
+	)
+	_expect(
+		is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 25.9) and is_equal_approx(HighwaySystemScript.LANE_WIDTH, 3.7),
+		"Seven motorway lanes must retain a standard 3.7 m lane width."
+	)
+	_expect(
 		is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5),
-		"Highway outer shoulder must be a narrow 1.5 m strip, not a wide slab."
+		"Highway outer shoulder must remain a 1.5 m gravel strip."
+	)
+	var east_outer_ranges := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
+	_expect(
+		east_outer_ranges.size() == 1 and is_equal_approx(east_outer_ranges[0].x, -350.0) and is_equal_approx(east_outer_ranges[0].y, 350.0),
+		"Eastbound white edge line must remain uninterrupted for the full highway length."
+	)
+	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -12.95)
+	_expect(
+		west_outer_ranges.size() == 1 and is_equal_approx(west_outer_ranges[0].x, -350.0) and is_equal_approx(west_outer_ranges[0].y, 350.0),
+		"Westbound white edge line must remain uninterrupted for the full highway length."
 	)
 	_expect(
-		is_equal_approx(HighwaySystemScript.RAMP_SHOULDER_OPENING_HALF_LENGTH, 22.0),
-		"Eastbound shoulder and guardrail must leave a 44 m clear ramp exit corridor."
-	)
-
-	var east_outer_ranges := HighwaySystemScript.get_edge_line_ranges(1, 5.25)
-	_expect(
-		east_outer_ranges.size() == 2,
-		"Eastbound outer edge markings must be split into two segments at the ramp mouth."
-	)
-	if east_outer_ranges.size() == 2:
-		_expect(
-			is_equal_approx(east_outer_ranges[0].y, -134.0) and is_equal_approx(east_outer_ranges[1].x, -90.0),
-			"Eastbound outer edge marking must leave the complete 44 m opening from Z=-134 to Z=-90."
-		)
-	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -5.25)
-	_expect(
-		west_outer_ranges.size() == 2 and is_equal_approx(west_outer_ranges[0].y, -134.0) and is_equal_approx(west_outer_ranges[1].x, -90.0),
-		"Westbound outer edge markings must leave a matching 44 m entry-ramp opening."
+		not FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd").contains("_build_guardrails(root)"),
+		"Detached guardrail geometry must not generate isolated dark strips on the terrain."
 	)
 
 	if failures.is_empty():
