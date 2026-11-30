@@ -73,23 +73,24 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 
 
 static func _offset_reversed_path(source: PackedVector3Array, gateway_offset: float, highway_offset: float) -> PackedVector3Array:
-	var points := source.duplicate()
-	points.reverse()
-	for index in range(points.size()):
+	var original := source.duplicate()
+	original.reverse()
+	var points := original.duplicate()
+	for index in range(original.size()):
 		var previous_index := maxi(0, index - 1)
-		var next_index := mini(points.size() - 1, index + 1)
+		var next_index := mini(original.size() - 1, index + 1)
 		var tangent := Vector2(
-			points[next_index].x - points[previous_index].x,
-			points[next_index].z - points[previous_index].z
+			original[next_index].x - original[previous_index].x,
+			original[next_index].z - original[previous_index].z
 		)
 		if tangent.length_squared() <= 0.0001:
 			continue
 		tangent = tangent.normalized()
 		var right := Vector2(-tangent.y, tangent.x)
-		var progress := float(index) / float(maxi(1, points.size() - 1))
+		var progress := float(index) / float(maxi(1, original.size() - 1))
 		var lateral_offset := lerpf(gateway_offset, highway_offset, smoothstep(0.0, 1.0, progress))
-		points[index].x += right.x * lateral_offset
-		points[index].z += right.y * lateral_offset
+		points[index].x = original[index].x + right.x * lateral_offset
+		points[index].z = original[index].z + right.y * lateral_offset
 	return points
 
 
