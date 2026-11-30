@@ -263,7 +263,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Gateway width transition must be short and aligned with the city street")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(starter_widths[1], 4.58) or not is_equal_approx(starter_widths[2], 1.16):
+	if not is_equal_approx(starter_widths[1], 1.16) or not is_equal_approx(starter_widths[2], 1.16):
 		push_error("[VisualPresentationSmoke] Player-facing starter road must remain constant-width after its short gateway throat")
 		get_tree().quit(1)
 		return
