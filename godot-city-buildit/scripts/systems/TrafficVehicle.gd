@@ -4,6 +4,7 @@ extends Node3D
 signal route_completed
 
 var route: Array[Vector2i] = []
+var world_route: PackedVector3Array = PackedVector3Array()
 var speed: float = 2.0833333333
 var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
@@ -19,6 +20,9 @@ var use_initial_position: bool = false
 var _segment_index: int = 0
 var _segment_progress: float = 0.0
 var _started: bool = false
+var _world_route_active: bool = false
+var _world_segment_index: int = 0
+var _world_segment_progress: float = 0.0
 var _initial_leg_complete: bool = false
 var _last_segment_direction: Vector2i = Vector2i.ZERO
 var _route_recovery_pending: bool = false
@@ -27,6 +31,11 @@ var congestion_release_active: bool = false
 
 func _ready() -> void:
 	_build_vehicle_mesh()
+	if world_route.size() >= 2:
+		global_position = world_route[0]
+		_world_route_active = true
+		_started = true
+		return
 	if route.size() < 2:
 		return
 	if use_initial_position:
@@ -38,6 +47,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not _started:
+		return
+	if _world_route_active:
+		_process_world_route(delta)
 		return
 	if _segment_index >= route.size() - 1:
 		_started = false
@@ -115,6 +127,39 @@ func _process(delta: float) -> void:
 			TrafficManager.release_junction_entry(self, from_cell)
 			_segment_index += 1
 		_segment_progress = 0.0
+
+func _process_world_route(delta: float) -> void:
+	if _world_segment_index >= world_route.size() - 1:
+		_started = false
+		_world_route_active = false
+		route_completed.emit()
+		queue_free()
+		return
+	var from_position: Vector3 = world_route[_world_segment_index]
+	var to_position: Vector3 = world_route[_world_segment_index + 1]
+	var horizontal_direction := Vector2(to_position.x - from_position.x, to_position.z - from_position.z)
+	if horizontal_direction.length_squared() > 0.0001:
+		horizontal_direction = horizontal_direction.normalized()
+		lane_direction = Vector2i(roundi(horizontal_direction.x), roundi(horizontal_direction.y))
+	var segment_length := from_position.distance_to(to_position)
+	if segment_length <= 0.001:
+		_world_segment_index += 1
+		_world_segment_progress = 0.0
+		return
+	var desired_speed := speed
+	var safe_speed: float = TrafficManager.get_safe_vehicle_speed(self, desired_speed)
+	if safe_speed <= 0.001:
+		return
+	var step := minf(safe_speed * delta, segment_length * (1.0 - _world_segment_progress))
+	_world_segment_progress = minf(1.0, _world_segment_progress + step / segment_length)
+	route_distance += step
+	global_position = from_position.lerp(to_position, _world_segment_progress)
+	if global_position.distance_squared_to(to_position) > 0.0001:
+		look_at(to_position, Vector3.UP)
+	if _world_segment_progress >= 1.0:
+		_world_segment_index += 1
+		_world_segment_progress = 0.0
+
 
 func replace_route(new_route: Array[Vector2i]) -> void:
 	if new_route.size() < 2:
