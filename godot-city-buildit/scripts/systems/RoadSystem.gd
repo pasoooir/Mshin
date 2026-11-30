@@ -714,6 +714,11 @@ func _get_asphalt_material() -> StandardMaterial3D:
 	return _shared_asphalt_material
 
 
+func get_shared_asphalt_material() -> StandardMaterial3D:
+	# Public material accessor for permanent highway and Gateway surfaces.
+	return _get_asphalt_material()
+
+
 func _create_asphalt_textures() -> Array[Texture2D]:
 	const TEXTURE_SIZE: int = 256
 	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
