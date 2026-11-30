@@ -14,8 +14,8 @@ const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
 const HIGHWAY_SPAWN_INTERVAL: float = 1.5
-const HIGHWAY_WORLD_X: float = -55.0
-const HIGHWAY_GRID_X: int = -28
+const HIGHWAY_WORLD_X: float = -80.0
+const HIGHWAY_GRID_X: int = -40
 # Cell centres cover the complete 700 m rendered motorway: z=-349 m through z=349 m.
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
