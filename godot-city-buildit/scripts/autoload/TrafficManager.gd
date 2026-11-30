@@ -737,8 +737,9 @@ func build_highway_city_world_route(northbound: bool) -> PackedVector3Array:
 	var lane_offset: float = HIGHWAY_LANE_OFFSETS[lane_index]
 	var entry_x := HIGHWAY_WORLD_X + lane_offset if northbound else HIGHWAY_WORLD_X - lane_offset
 	var exit_x := HIGHWAY_WORLD_X - lane_offset if northbound else HIGHWAY_WORLD_X + lane_offset
-	var entry_z := -150.0 if northbound else 150.0
-	var exit_z := 150.0 if northbound else -150.0
+	var tie_in_z: float = HighwayInterchangeScript.HIGHWAY_TIE_IN_Z
+	var entry_z := -tie_in_z if northbound else tie_in_z
+	var exit_z := tie_in_z if northbound else -tie_in_z
 	var approach_start := HIGHWAY_MAX_GRID_Z if northbound else HIGHWAY_MIN_GRID_Z
 	var approach_step := -1.0 if northbound else 1.0
 	var approach_z := float(approach_start) * 2.0 + 1.0
@@ -759,7 +760,6 @@ func build_highway_city_world_route(northbound: bool) -> PackedVector3Array:
 	var exit_ramp: PackedVector3Array = HighwayInterchangeScript.get_ramp_path(exit_ramp_id)
 	for index in range(1, exit_ramp.size()):
 		world_route.append(exit_ramp[index])
-	var exit_center_x := HIGHWAY_WESTBOUND_X if northbound else HIGHWAY_EASTBOUND_X
 	world_route.append(Vector3(exit_x, 0.18, exit_z))
 	var departure_step := 2.0 if northbound else -2.0
 	var departure_z := exit_z + departure_step
