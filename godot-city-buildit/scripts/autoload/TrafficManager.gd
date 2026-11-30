@@ -23,7 +23,7 @@ const HIGHWAY_GRID_X: int = -40
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
 # Three physical lanes per carriageway, measured from the highway centre line.
-const HIGHWAY_LANE_OFFSETS: Array[float] = [9.733333, 6.0, 2.266667]
+const HIGHWAY_LANE_OFFSETS: Array[float] = [13.35, 9.65, 5.95, 2.25]
 const EMERGENCY_SPAWN_INTERVAL: float = 12.0
 # City traffic decisions are less latency-sensitive than rendering and vehicle motion.
 # Keep vehicle motion per-frame, but schedule manager-wide scans at bounded rates.
@@ -169,7 +169,7 @@ func _get_active_lane_index(vehicle: TrafficVehicle) -> int:
 		return 0
 	var from_cell: Vector2i = vehicle.route[segment_index]
 	var to_cell: Vector2i = vehicle.route[segment_index + 1]
-	# The three motorway lane indices cease to exist at the merge. Once a
+	# The four motorway lane indices cease to exist at the merge. Once a
 	# vehicle is on the city connector/roads, every public car uses city lane 0.
 	if from_cell.x == HIGHWAY_GRID_X and to_cell.x == HIGHWAY_GRID_X and from_cell.y != to_cell.y:
 		return clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)
