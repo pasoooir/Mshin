@@ -2,9 +2,12 @@ extends Node3D
 
 var _road_system_cache: Node
 var _expansion_preview_active := false
+var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 
@@ -1320,12 +1323,33 @@ void fragment() {
 	return material
 
 
+func _get_permanent_highway_centerline() -> PackedVector3Array:
+	if _permanent_highway_centerline.is_empty():
+		var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+		var approach := Vector3(gateway_edge.x - 6.0, gateway_edge.y, gateway_edge.z - 9.0)
+		_permanent_highway_centerline = HighwayRampScript.get_centerline(HIGHWAY_CENTER_X, approach)
+		_permanent_highway_centerline.append(gateway_edge)
+	return _permanent_highway_centerline
+
+
 func _is_permanent_highway_footprint(x: float, z: float) -> bool:
-	# Mainline corridor plus the full curved Gateway ramp/connector envelope.
-	# Keep deterministic foliage, rocks and terrain scatter off the permanent road.
+	# Mainline corridor plus the actual sampled ramp/connector centreline.
+	# A cheap bounding-box rejection keeps terrain and scatter generation fast.
 	if absf(x - HIGHWAY_CENTER_X) < 14.0:
 		return true
-	return x >= -70.5 and x <= -44.0 and z >= -116.0 and z <= 2.0
+	if x < -70.5 or x > -44.0 or z < -116.0 or z > 2.0:
+		return false
+	var sample := Vector2(x, z)
+	var points := _get_permanent_highway_centerline()
+	for index in range(points.size() - 1):
+		var start := Vector2(points[index].x, points[index].z)
+		var finish := Vector2(points[index + 1].x, points[index + 1].z)
+		var segment := finish - start
+		var t := clampf((sample - start).dot(segment) / maxf(segment.length_squared(), 0.0001), 0.0, 1.0)
+		var closest := start + segment * t
+		if sample.distance_to(closest) <= 3.0:
+			return true
+	return false
 
 
 func _is_city_road_footprint(x: float, z: float) -> bool:
