@@ -95,7 +95,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Natural golf-course relief must stay within the designed 0.05m..2.5m range; sampled height=%s" % outer_meadow_height)
 		get_tree().quit(1)
 		return
-	var second_meadow_height := presentation._terrain_height(104.0, 38.0)
+	var second_meadow_height := presentation._terrain_height(40.0, 38.0)
 	if absf(second_meadow_height - outer_meadow_height) < 0.02:
 		push_error("[VisualPresentationSmoke] Natural golf-course terrain must have subtle deterministic variation")
 		get_tree().quit(1)
