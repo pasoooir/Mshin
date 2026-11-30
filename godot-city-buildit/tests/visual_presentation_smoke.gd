@@ -259,7 +259,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Starter street must join the two-lane gateway with a valid three-point transition")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0) or not is_equal_approx(starter_points[1].z, 0.0) or not is_equal_approx(starter_points[2].z, 1.0):
+	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0) or not is_equal_approx(starter_points[1].z, 1.0) or not is_equal_approx(starter_points[2].z, 1.0):
 		push_error("[VisualPresentationSmoke] Gateway width transition must be short and aligned with the city street")
 		get_tree().quit(1)
 		return
