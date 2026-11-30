@@ -1,0 +1,70 @@
+name: JavaScript and YAML Integrity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: js-yaml-integrity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check every JavaScript and MJS source file
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check "$file"
+            count=$((count + 1))
+          done < <(find . -type f \\( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \\) -not -path './.git/*' -print0)
+          test "$count" -gt 0
+          echo "Parsed $count JavaScript source/test files."
+
+      - name: Validate every JSON file
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$file"
+            count=$((count + 1))
+          done < <(find . -type f -name '*.json' -not -path './.git/*' -print0)
+          echo "Parsed $count JSON files."
+
+      - name: Validate YAML syntax and formatting
+        run: |
+          python -m pip install --disable-pip-version-check yamllint
+          yamllint -d "{extends: relaxed, rules: {line-length: disable, truthy: disable}}" .github/workflows server/docker-compose.yml
+
+      - name: Validate GitHub Actions workflow semantics
+        uses: rhysd/actionlint@v1.7.7
+        with:
+          args: -color
+
+      - name: Test Cloudflare Worker and shared API
+        working-directory: cloudflare-auth
+        run: npm test
+
+      - name: Test Node JSON API and marketplace
+        working-directory: server
+        run: npm test
