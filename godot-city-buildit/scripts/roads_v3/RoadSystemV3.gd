@@ -160,11 +160,8 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 	if not _ensure_topology_path(
 		candidate,
 		STARTER_ACCESS_PATH_ID,
-		PackedVector3Array([
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
-		]),
-		PackedFloat32Array([8.0, 1.16])
+		_get_starter_access_points(),
+		_get_starter_access_widths()
 	):
 		return false
 	# Keep the permanent highway connected to the city through one at-grade gateway only.
@@ -184,6 +181,19 @@ func _get_gateway_points() -> PackedVector3Array:
 
 func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
+
+func _get_starter_access_points() -> PackedVector3Array:
+	# Transition from the wide two-lane gateway to the normal city street over
+	# a short 4 m throat, then keep the player-facing starter road constant-width.
+	return PackedVector3Array([
+		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
+		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 0.0),
+		Vector3(3.0, GATEWAY_SURFACE_Y, 0.0)
+	])
+
+
+func _get_starter_access_widths() -> PackedFloat32Array:
+	return PackedFloat32Array([8.0, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
 
 func should_render_path(path_id: String) -> bool:
 	# Legacy ramp stubs are never rendered; saved ramp paths are removed during restore.
@@ -882,11 +892,8 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		return null
 	if not candidate.add_path(
 		STARTER_ACCESS_PATH_ID,
-		PackedVector3Array([
-			Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-			Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
-		]),
-		PackedFloat32Array([8.0, 1.16])
+		_get_starter_access_points(),
+		_get_starter_access_widths()
 	):
 		return null
 	# Canonical rebuilds preserve only the motorway and the single city gateway.
@@ -922,7 +929,7 @@ func _is_protected_path_id(path_id: String) -> bool:
 	)
 
 func get_directional_traffic_routes() -> Dictionary:
-	var city_access := Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
+	var city_access: Vector3 = _get_starter_access_points()[-1]
 	var gateway_city_end := Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0)
 	var east_main := PackedVector3Array([
 		Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
