@@ -183,18 +183,19 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func _get_starter_access_points() -> PackedVector3Array:
-	# Continue straight from the highway through the full-width 4 m throat.
-	# The old 14-degree kink at this endpoint forced a degree-two junction
-	# apron across the wide gateway; turn only after the street has narrowed.
+	# Keep the gateway straight while tapering its 8 m pavement over 8 m.
+	# The former 4 m taper collapsed from 8 m to 1.16 m too abruptly, creating
+	# a broad black wedge at the city entrance. The turn begins after the taper.
 	return PackedVector3Array([
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 0.0),
+		Vector3(GATEWAY_CONNECTOR_END_X + 8.0, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 	])
 
 
 func _get_starter_access_widths() -> PackedFloat32Array:
-	return PackedFloat32Array([8.0, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
+	return PackedFloat32Array([8.0, 4.58, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
 
 func should_render_path(path_id: String) -> bool:
 	# Legacy ramp stubs are never rendered; saved ramp paths are removed during restore.
