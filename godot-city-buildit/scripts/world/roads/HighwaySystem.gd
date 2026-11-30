@@ -223,7 +223,7 @@ static func _build_guardrails(parent: Node3D) -> void:
 	var east_x := HIGHWAY_CENTER_X + GUARDRAIL_X_OFFSET
 	var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
 	var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
-	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Westbound_North", west_x, z_min, opening_start, material)
-	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Westbound_South", west_x, opening_end, z_max, material)
-	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
-	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_North", west_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_South", west_x, opening_end, z_max, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
