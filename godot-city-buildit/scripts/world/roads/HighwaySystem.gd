@@ -5,6 +5,7 @@ const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 
 const HIGHWAY_CENTER_X := -80.0
 const HIGHWAY_LENGTH := 700.0
@@ -111,18 +112,16 @@ static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
 
 
 static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, road_system: Node) -> void:
-	# One straight two-point ribbon: no Bezier sampling, no separate detail meshes.
-	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
-	var highway_outer_edge_x := HIGHWAY_CENTER_X + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
-	var ramp_start := Vector3(highway_outer_edge_x + 1.85, ASPHALT_Y + 0.006, RAMP_EXIT_STATION_Z)
-	var ramp_finish := Vector3(gateway_edge.x, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z)
-	var points := PackedVector3Array([ramp_start, ramp_finish])
-	var widths := PackedFloat32Array([3.7, GatewayConnectorScript.ROAD_WIDTH])
-	var surface := RoadContainerScript.create_segment("StraightGatewayAsphalt", points, widths, asphalt, 7.0)
-	if surface == null:
-		push_error("[HighwaySystem] Failed to create the single straight Gateway asphalt ribbon.")
+	# Two independent one-way ramps connect opposite motorway carriageways to
+	# one city gateway throat. The city-to-highway ramp crosses on a raised deck.
+	var gateway_approach := GatewayConnectorScript.build(parent, road_system, asphalt)
+	if gateway_approach == Vector3.ZERO:
+		push_error("[HighwaySystem] Gateway connector could not be created.")
 		return
-	parent.add_child(surface)
+	var highway_to_city := HighwayRampScript.build(parent, asphalt, HIGHWAY_CENTER_X, gateway_approach)
+	var city_to_highway := HighwayRampScript.build_entry(parent, asphalt, HIGHWAY_CENTER_X, gateway_approach)
+	if highway_to_city.size() < 2 or city_to_highway.size() < 2:
+		push_error("[HighwaySystem] One of the independent motorway ramps could not be created.")
 
 
 static func _build_median(parent: Node3D) -> void:
