@@ -31,10 +31,15 @@ func _initialize() -> void:
 
 	_expect(is_equal_approx(CircularInterchange.UNDERPASS_Y, -4.5), "The underpass road level must provide the specified 4.5 m vertical separation from the motorway surface.")
 	var gateway_connector := root.get_node_or_null("TrumpetGatewayConnector") as MeshInstance3D
-	_expect(gateway_connector != null, "The underpass approach must connect to the permanent buildable city gateway.")
+	_expect(gateway_connector != null, "The city approach must connect to the permanent buildable city gateway.")
 	if gateway_connector != null and gateway_connector.mesh != null:
 		_expect(is_equal_approx(_mesh_start_width(gateway_connector.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Gateway width at the buildable city edge must match a level-one player road.")
-		_expect(is_equal_approx(_mesh_end_width(gateway_connector.mesh), CircularInterchange.ROAD_WIDTH), "Gateway taper must preserve the full interchange width at the highway end.")
+		_expect(is_equal_approx(_mesh_end_width(gateway_connector.mesh), CircularInterchange.CITY_ROAD_WIDTH), "The long city approach must remain at player-road width.")
+	var gateway_flare := root.get_node_or_null("TrumpetGatewayFlare") as MeshInstance3D
+	_expect(gateway_flare != null, "A short, explicit width transition must join the city road to the interchange.")
+	if gateway_flare != null and gateway_flare.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(gateway_flare.mesh), CircularInterchange.CITY_ROAD_WIDTH), "The short gateway flare must start at player-road width.")
+		_expect(is_equal_approx(_mesh_end_width(gateway_flare.mesh), CircularInterchange.ROAD_WIDTH), "The short gateway flare must finish at full interchange width.")
 
 	var east_ramp := root.get_node_or_null("Trumpet_EastboundDirectExit") as MeshInstance3D
 	if east_ramp != null and east_ramp.mesh != null:
