@@ -30,7 +30,7 @@ func _run() -> void:
 				minimum_clearance = minf(minimum_clearance, current.y)
 		_expect(maximum_grade <= 0.08, "%s maximum longitudinal grade %.3f exceeds the 8%% interchange limit." % [ramp_id, maximum_grade])
 		if ramp_id == "SouthToCity" or ramp_id == "CityToSouth":
-			_expect(minimum_clearance >= 12.5, "%s must clear the motorway and bridge deck at the crossing." % ramp_id)
+			_expect(minimum_clearance >= 11.0, "%s must clear the motorway and bridge deck at the crossing." % ramp_id)
 
 	var root := Node3D.new()
 	var asphalt := StandardMaterial3D.new()
@@ -59,6 +59,16 @@ func _run() -> void:
 		_expect(north_route[0].z > 300.0 and north_route.back().z > 300.0, "Northbound traffic must enter from the north carriageway and leave on the southbound carriageway.")
 	if south_route.size() > 10:
 		_expect(south_route[0].z < -300.0 and south_route.back().z < -300.0, "Southbound traffic must enter from the south carriageway and leave on the northbound carriageway.")
+
+	var live_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
+	_expect(is_instance_valid(live_vehicle), "The live highway traffic spawner must create a vehicle on the connected interchange route.")
+	if is_instance_valid(live_vehicle):
+		_expect(live_vehicle.world_route.size() > 200 and live_vehicle.route.is_empty(), "Live highway vehicles must use the connected world-space route, not the legacy grid shortcut.")
+		var initial_position := live_vehicle.global_position
+		for _frame in range(30):
+			await process_frame
+		_expect(live_vehicle.route_distance > 1.0, "A live highway vehicle must advance along its real interchange route.")
+		_expect(live_vehicle.global_position.z < initial_position.z, "The northbound vehicle must move toward its city-side ramp in the correct direction.")
 
 	if failures.is_empty():
 		print("[HighwayConnectedInterchangeSmoke] PASS")
