@@ -1051,9 +1051,9 @@ for visual_contract in [
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-highway_geometry_source = (ROOT / "scripts/world/HighwaySweptSurface.gd").read_text(encoding="utf-8")
-if "func sample_cubic_bezier(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
-    errors.append("Highway road surfaces must be generated from validated swept ArrayMesh geometry with normals and UVs")
+highway_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
+if "func sample_cubic(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
+    errors.append("Modular highway road surfaces must use validated ArrayMesh geometry with normals and UVs")
 if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0) or "HIGHWAY_LANE_COUNT" not in world_source:
     errors.append("The six-lane permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
