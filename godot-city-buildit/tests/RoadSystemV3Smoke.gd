@@ -44,7 +44,7 @@ func _run() -> void:
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
 	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 12.0))
 	assert(is_equal_approx(starter_points[1].z, 1.0) and is_equal_approx(starter_points[2].z, 1.0))
-	assert(is_equal_approx(starter_widths[1], 4.0) and is_equal_approx(starter_widths[2], 4.0))
+	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16))
 	assert(is_equal_approx(starter_points[2].x, 3.0))
 	for ramp_id in [RoadSystem.EASTBOUND_ENTRY_RAMP_ID, RoadSystem.EASTBOUND_EXIT_RAMP_ID, RoadSystem.WESTBOUND_ENTRY_RAMP_ID, RoadSystem.WESTBOUND_EXIT_RAMP_ID]:
 		assert(roads.graph.get_path(ramp_id).is_empty())
@@ -62,7 +62,7 @@ func _run() -> void:
 	assert(not roads.remove_build_path(RoadSystem.GATEWAY_PATH_ID))
 	var highway_junctions := roads.get_junction_count()
 
-	var widths := PackedFloat32Array([4.0, 4.0])
+	var widths := PackedFloat32Array([1.16, 1.16])
 	var connected_points := PackedVector3Array([Vector3(-16.5, 0.175, 0.0), Vector3(-10.0, 0.175, 0.0)])
 	var validation := roads.validate_build_path("city-main", connected_points, widths)
 	assert(bool(validation.get("valid", false)))
@@ -156,7 +156,7 @@ func _run() -> void:
 			var migrated_path := migration_system.graph.get_path(migrated_path_id)
 			var migrated_widths: PackedFloat32Array = migrated_path["widths"]
 			for migrated_width in migrated_widths:
-				if is_equal_approx(migrated_width, 5.2):
+				if is_equal_approx(migrated_width, 1.48):
 					migrated_level_three_width_found = true
 	assert(migrated_level_three_width_found)
 	assert(migration_system.graph.validate().is_empty())
