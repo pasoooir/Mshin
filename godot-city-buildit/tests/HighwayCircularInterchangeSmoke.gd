@@ -14,6 +14,11 @@ func _initialize() -> void:
 	_expect(root.get_node_or_null("TrumpetUnderpassRoof") == null, "The open-cut underpass must not render a surface-level slab over the motorway.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop") != null, "Exactly one major-left-turn loop must be rendered.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop_Edge") != null, "The loop edge must be rendered.")
+	_expect(root.get_node_or_null("TrumpetUnderpassPortalJunction") is MeshInstance3D, "The underpass portal must have a paved junction connecting its three road arms.")
+	_expect(root.get_node_or_null("TrumpetCityGatewayJunction") is MeshInstance3D, "The city gateway must have a paved transition joining the ramp to the starter road.")
+	_expect(root.get_node_or_null("TrumpetEastboundLoopMerge") is MeshInstance3D, "The loop must merge into the eastbound carriageway through a paved junction surface.")
+	_expect(root.get_node_or_null("TrumpetEastboundExitDiverge") is MeshInstance3D, "The eastbound exit must share a paved diverge throat with the motorway outer lane.")
+	_expect(root.get_node_or_null("TrumpetWestboundExitDiverge") is MeshInstance3D, "The westbound exit must share a paved diverge throat with the motorway outer lane.")
 	_expect(root.get_node_or_null("Trumpet_LoopRamp_NE") == null, "The former four-loop cloverleaf must not remain.")
 	_expect(root.get_node_or_null("InterchangeCityOverpass") == null, "The former elevated city overpass must be removed.")
 
@@ -21,22 +26,30 @@ func _initialize() -> void:
 	var west_exit := CircularInterchange.get_ramp_path("WestboundDirectExit")
 	var loop_route := CircularInterchange.get_major_left_loop_path()
 	_expect(east_exit.size() > 20, "Eastbound direct exit path must be sampled.")
-	# Ramp terminals must meet the outer edges of their respective carriageways,
-	# not start in the middle of live traffic lanes or overlap the concrete median.
+	# Single-lane ramp throats must meet the outer-lane centres without crossing the median.
 	var east_ramp_start := east_exit[0]
 	var west_ramp_start := west_exit[0]
-	_expect(is_equal_approx(east_ramp_start.x, -37.4), "Eastbound exit must start outside the eastbound carriageway edge.")
-	_expect(is_equal_approx(west_ramp_start.x, -72.6), "Westbound exit must start outside the westbound carriageway edge.")
-	_expect(absf(east_ramp_start.x - CircularInterchange.HIGHWAY_EASTBOUND_X) >= 11.59, "Eastbound ramp must not overlap the live carriageway surface.")
-	_expect(absf(west_ramp_start.x - CircularInterchange.HIGHWAY_WESTBOUND_X) >= 11.59, "Westbound ramp must not overlap the live carriageway surface.")
+	_expect(is_equal_approx(east_ramp_start.x, -45.3), "Eastbound exit must start outside the eastbound carriageway edge.")
+	_expect(is_equal_approx(west_ramp_start.x, -64.7), "Westbound exit must start outside the westbound carriageway edge.")
+	_expect(absf(east_ramp_start.x - CircularInterchange.HIGHWAY_EASTBOUND_X) < 3.8, "Eastbound ramp must not overlap the live carriageway surface.")
+	_expect(absf(west_ramp_start.x - CircularInterchange.HIGHWAY_WESTBOUND_X) < 3.8, "Westbound ramp must not overlap the live carriageway surface.")
 
 	_expect(west_exit.size() > 20, "Westbound direct exit path must be sampled.")
 	_expect(loop_route.size() > 100, "The single major-left-turn loop must be a continuous sampled route.")
+	var loop_min_y := 1000.0
+	var loop_max_y := -1000.0
+	for point in loop_route:
+		loop_min_y = minf(loop_min_y, point.y)
+		loop_max_y = maxf(loop_max_y, point.y)
+	_expect(loop_max_y >= 5.45, "The major loop must cross the motorway on an elevated bridge with 5.5 m deck level.")
+	_expect(loop_min_y <= 0.17, "The elevated loop must descend back to the eastbound carriageway.")
+	_expect(root.get_node_or_null("TrumpetLoopBridgeConcreteDeck") is MeshInstance3D, "The elevated loop must have a concrete bridge deck.")
+	_expect(root.get_node_or_null("TrumpetLoopBridgePier_00") is MeshInstance3D, "The elevated loop must have structural piers.")
 	if east_exit.size() > 0:
 		_expect(east_exit[east_exit.size() - 1].distance_to(CircularInterchange.GATEWAY) < 0.01, "Eastbound exit must terminate at the permanent city gateway.")
 	if west_exit.size() > 0 and loop_route.size() > 0:
 		_expect(west_exit[west_exit.size() - 1].distance_to(loop_route[0]) < 0.01, "Westbound direct exit must join the underpass village-road portal.")
-		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-72.6, 0.16, 350.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
+		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-45.3, 0.16, 120.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
 
 	_expect(is_equal_approx(CircularInterchange.UNDERPASS_Y, -4.5), "The underpass road level must provide the specified 4.5 m vertical separation from the motorway surface.")
 	var gateway_connector := root.get_node_or_null("TrumpetGatewayConnector") as MeshInstance3D
@@ -71,6 +84,10 @@ func _initialize() -> void:
 	var left_loop := root.get_node_or_null("TrumpetMajorLeftTurnLoop") as MeshInstance3D
 	if left_loop != null and left_loop.mesh != null:
 		_expect(is_equal_approx(_mesh_start_width(left_loop.mesh), CircularInterchange.RAMP_WIDTH), "The circular left-turn loop must use the full ramp width.")
+	var loop_merge := root.get_node_or_null("TrumpetMajorLeftTurnLoop_MotorwayMerge") as MeshInstance3D
+	_expect(loop_merge != null, "The loop must narrow into the eastbound outer lane instead of running parallel beside the wrong carriageway.")
+	if loop_merge != null and loop_merge.mesh != null:
+		_expect(is_equal_approx(_mesh_end_width(loop_merge.mesh), CircularInterchange.RAMP_MERGE_WIDTH), "The loop merge throat must match the outer-lane width.")
 	_expect(root.get_node_or_null("Trumpet_EastboundDirectExit_LaneMarkings") is MultiMeshInstance3D, "The eastbound ramp must have visible centre-lane markings.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop_LaneMarkings") is MultiMeshInstance3D, "The circular loop must have visible centre-lane markings.")
 	_expect(is_equal_approx(
