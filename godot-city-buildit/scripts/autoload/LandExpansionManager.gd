@@ -25,6 +25,8 @@ const MIN_CELL_Y := -160
 const MAX_CELL_Y_EXCLUSIVE := 160
 const HIGHWAY_RESERVED_TILE_MIN_X := -6
 const HIGHWAY_RESERVED_TILE_MAX_X := -5
+const HIGHWAY_RESERVED_CELL_MIN_X := -35
+const HIGHWAY_RESERVED_CELL_MAX_X := -24
 const EXPANSION_ITEM_IDS := ["dozer_wheel", "dozer_blade", "dozer_exhaust"]
 
 var owned_tiles: Dictionary = {}
@@ -129,14 +131,14 @@ func is_cell_unlocked(cell: Vector2i) -> bool:
 func is_cell_buildable(cell: Vector2i) -> bool:
 	if not is_cell_unlocked(cell):
 		return false
-	# Reserve the western highway asphalt cells, including the Gateway-adjacent rows.
-	# Existing saved Gateway roads use restore_road(); new buildings/roads cannot overlap asphalt.
-	return not (cell.x >= -34 and cell.x <= -24)
+	# Reserve the full permanent highway-ramp approach corridor. Existing seeded
+	# Gateway roads use restore_road(); new buildings/roads cannot overlap asphalt.
+	return not (cell.x >= HIGHWAY_RESERVED_CELL_MIN_X and cell.x <= HIGHWAY_RESERVED_CELL_MAX_X)
 
 func is_cell_road_buildable(cell: Vector2i) -> bool:
 	if not is_cell_unlocked(cell):
 		return false
-	return not (cell.x >= -34 and cell.x <= -24)
+	return not (cell.x >= HIGHWAY_RESERVED_CELL_MIN_X and cell.x <= HIGHWAY_RESERVED_CELL_MAX_X)
 
 func are_cells_unlocked(cells: Array[Vector2i]) -> bool:
 	if cells.is_empty():
