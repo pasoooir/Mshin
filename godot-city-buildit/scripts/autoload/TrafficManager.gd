@@ -730,10 +730,10 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 	var ramp_start_z := -56
 	var outer_z := HIGHWAY_MAX_GRID_Z
 	var route: Array[Vector2i] = []
-	for z in range(outer_z, transition_start_z - 1, -1):
+	for z in range(outer_z, transition_start_z, -1):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
 	# Follow the 22 m shoulder opening as a sampled transition into the ramp.
-	for z in range(transition_start_z + 1, ramp_start_z + 1):
+	for z in range(transition_start_z, ramp_start_z + 1):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
 	for z in range(ramp_start_z + 1, 0):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
@@ -779,11 +779,9 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			travel_direction = route[route_index + 1] - cell
 		elif route_index > 0:
 			travel_direction = cell - route[route_index - 1]
-		var follows_gateway_outbound := travel_direction.y > 0 or travel_direction.x > 0
-		var highway_return_leg := travel_direction.y > 0
 		if cell.x == HIGHWAY_GRID_X and cell.y < -67:
 			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
-			vehicle.world_route_lane_offsets[route_index] = -lane_offset if highway_return_leg else lane_offset
+			vehicle.world_route_lane_offsets[route_index] = lane_offset
 		elif cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y <= -56:
 			# Blend the outer motorway lane into the ramp over the clear shoulder.
 			var blend := inverse_lerp(-67.0, -56.0, float(cell.y))
