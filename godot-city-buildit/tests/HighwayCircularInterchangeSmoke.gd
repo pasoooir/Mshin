@@ -40,6 +40,11 @@ func _initialize() -> void:
 	if gateway_flare != null and gateway_flare.mesh != null:
 		_expect(is_equal_approx(_mesh_start_width(gateway_flare.mesh), CircularInterchange.CITY_ROAD_WIDTH), "The short gateway flare must start at player-road width.")
 		_expect(is_equal_approx(_mesh_end_width(gateway_flare.mesh), CircularInterchange.ROAD_WIDTH), "The short gateway flare must finish at full interchange width.")
+	var gateway_wide_link := root.get_node_or_null("TrumpetGatewayWideLink") as MeshInstance3D
+	_expect(gateway_wide_link != null, "A full-width underpass approach link must continue beyond the seeded starter-road grid.")
+	if gateway_wide_link != null and gateway_wide_link.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(gateway_wide_link.mesh), CircularInterchange.ROAD_WIDTH), "The post-grid gateway link must start at full interchange width.")
+		_expect(is_equal_approx(_mesh_end_width(gateway_wide_link.mesh), CircularInterchange.ROAD_WIDTH), "The post-grid gateway link must remain full width up to the underpass ramp.")
 
 	var east_ramp := root.get_node_or_null("Trumpet_EastboundDirectExit") as MeshInstance3D
 	if east_ramp != null and east_ramp.mesh != null:
