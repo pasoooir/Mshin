@@ -155,7 +155,7 @@ static func _build_independent_entry_ramp(parent: Node3D, asphalt: Material) -> 
 		push_error("[HighwaySystem] Failed to create the independent westbound entry ramp.")
 		return
 	parent.add_child(surface)
-(parent: Node3D) -> void:
+static func _build_median(parent: Node3D) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
 	var instance := MeshInstance3D.new()
