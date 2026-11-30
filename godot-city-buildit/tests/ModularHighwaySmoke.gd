@@ -59,9 +59,14 @@ func _initialize() -> void:
 	)
 	if ramp_widths.size() == 33:
 		_expect(
-			is_equal_approx(ramp_widths[ramp_widths.size() - 1], 1.32),
-			"The ramp must taper to the exact Gateway width."
+			is_equal_approx(ramp_widths[ramp_widths.size() - 1], GatewayConnectorScript.APPROACH_WIDTH),
+			"The ramp and Gateway connector must share the same 3.7 m seam width."
 		)
+	var connector_widths := GatewayConnectorScript.get_width_profile()
+	_expect(
+		is_equal_approx(connector_widths[0], 3.7) and is_equal_approx(connector_widths[1], 1.32),
+		"Gateway connector must taper from 3.7 m to the exact 1.32 m city-road width."
+	)
 
 	if failures.is_empty():
 		print("[ModularHighwaySmoke] PASS")
