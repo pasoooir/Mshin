@@ -1,6 +1,7 @@
 extends SceneTree
 
 const RoadSystem = preload("res://scripts/roads_v3/RoadSystemV3.gd")
+const RoadJunctionMeshGeneratorV4 = preload("res://scripts/roads_v3/geometry/RoadJunctionMeshGeneratorV4.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -42,9 +43,12 @@ func _run() -> void:
 	assert(starter_points.size() == 3 and starter_widths.size() == 3)
 	assert(starter_points[0].distance_to(gateway_points[-1]) < 0.001)
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
-	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 12.0))
-	assert(is_equal_approx(starter_points[1].z, 1.0) and is_equal_approx(starter_points[2].z, 1.0))
+	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0))
+	assert(is_equal_approx(starter_points[1].z, 0.0) and is_equal_approx(starter_points[2].z, 1.0))
 	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16))
+	var starter_gateway_node: int = roads.graph.get_path_endpoint_nodes(RoadSystem.STARTER_ACCESS_PATH_ID).x
+	assert(roads.graph.get_node_paths(starter_gateway_node).size() == 2)
+	assert(not RoadJunctionMeshGeneratorV4.requires_patch(roads.graph, starter_gateway_node), "Straight gateway continuation must not create a wide degree-two junction apron.")
 	assert(is_equal_approx(starter_points[2].x, 3.0))
 	for ramp_id in [RoadSystem.EASTBOUND_ENTRY_RAMP_ID, RoadSystem.EASTBOUND_EXIT_RAMP_ID, RoadSystem.WESTBOUND_ENTRY_RAMP_ID, RoadSystem.WESTBOUND_EXIT_RAMP_ID]:
 		assert(roads.graph.get_path(ramp_id).is_empty())
