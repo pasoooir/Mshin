@@ -51,36 +51,9 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 
 
 static func get_major_left_loop_path() -> PackedVector3Array:
-	var points := PackedVector3Array()
-	var entry := HighwaySweptSurface.sample_cubic_bezier(
-		Vector3(-167.0, 0.16, 0.0),
-		Vector3(-148.0, 0.16, 12.0),
-		Vector3(-133.0, 0.16, 29.0),
-		Vector3(-110.0, 0.16, 40.0),
-		APPROACH_SAMPLES
-	)
-	for point in entry:
-		points.append(point)
-	var start_angle := -PI * 0.5
-	var sweep := TAU * 0.75
-	for index in range(1, LOOP_SAMPLES + 1):
-		var t := float(index) / float(LOOP_SAMPLES)
-		var angle := start_angle + sweep * t
-		points.append(Vector3(
-			LOOP_CENTER.x + cos(angle) * LOOP_RADIUS,
-			0.16,
-			LOOP_CENTER.z + sin(angle) * LOOP_RADIUS
-		))
-	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
-		Vector3(-132.0, 0.16, 62.0),
-		Vector3(-132.0, 0.16, 8.0),
-		Vector3(-45.3, 0.16, 8.0),
-		Vector3(-45.3, 0.16, 220.0),
-		APPROACH_SAMPLES
-	)
-	for index in range(1, exit_path.size()):
-		points.append(exit_path[index])
-	return points
+	# Backward-compatible public entry point; all callers receive the rebuilt route.
+	return get_major_left_turn_loop_path()
+
 
 static func _sample_beziers(segments: Array) -> PackedVector3Array:
 	var points := PackedVector3Array()
