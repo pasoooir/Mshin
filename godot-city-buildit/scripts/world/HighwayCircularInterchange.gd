@@ -1,129 +1,199 @@
 extends RefCounted
 class_name HighwayCircularInterchange
 
-## Procedural cloverleaf interchange presentation.
-## Freeway axis is Z; the elevated city arterial crosses on X.
-## The four ramp ribbons are generated from sampled circular/spiral alignments.
+## Trumpet-style T interchange for the existing six-lane motorway.
+## The motorway remains the continuous through-road. The city approach passes
+## below it; one major-left-turn loop replaces the former four-cloverleaf layout.
 
-const RAMP_WIDTH := 6.0
-const LOOP_RADIUS := 17.0
-const LOOP_SAMPLES := 72
-const DECK_Y := 7.0
-const DECK_WIDTH := 11.0
-const SUPPORT_HEIGHT := 6.8
+const HighwaySweptSurface = preload("res://scripts/world/HighwaySweptSurface.gd")
+
+const RAMP_WIDTH := 5.2
+const ROAD_WIDTH := 8.5
+const LOOP_RADIUS := 22.0
+const LOOP_SAMPLES := 96
+const APPROACH_SAMPLES := 32
+const UNDERPASS_Y := -4.5
+const UNDERPASS_ROOF_Y := 0.35
+const HIGHWAY_WESTBOUND_X := -61.0
+const HIGHWAY_EASTBOUND_X := -49.0
+const HIGHWAY_HALF_LENGTH := 350.0
+const GATEWAY := Vector3(-45.0, 0.16, -1.32)
+const LOOP_CENTER := Vector3(-110.0, 0.16, 62.0)
+const ROAD_MATERIAL_COLOR := Color("#555C59")
 
 static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
-	_build_cross_deck(parent, center_x, asphalt)
-	_build_ramps(parent, center_x, asphalt)
+	_build_underpass(parent, center_x, asphalt)
+	_build_direct_ramps(parent, center_x, asphalt)
+	_build_major_left_loop(parent, center_x, asphalt)
 	_build_supports(parent, center_x)
-	_build_barriers(parent, center_x)
 
 
-static func _build_cross_deck(parent: Node3D, center_x: float, asphalt: Material) -> void:
-	var deck := MeshInstance3D.new()
-	deck.name = "InterchangeCityOverpass"
-	var path := PackedVector3Array([
-		Vector3(center_x - 76.0, DECK_Y, 0.0),
-		Vector3(center_x + 76.0, DECK_Y, 0.0)
+static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
+	match ramp_id:
+		"EastboundDirectExit":
+			return _sample_beziers([
+				[Vector3(HIGHWAY_EASTBOUND_X, 0.16, -220.0), Vector3(-49.0, 0.16, -150.0), Vector3(-34.0, 0.16, -82.0), Vector3(-18.0, 0.16, -35.0)],
+				[Vector3(-18.0, 0.16, -35.0), Vector3(-7.0, 0.16, -8.0), Vector3(-18.0, 0.16, 2.0), GATEWAY]
+			])
+		"WestboundDirectExit":
+			return _sample_beziers([
+				[Vector3(HIGHWAY_WESTBOUND_X, 0.16, 220.0), Vector3(-76.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
+				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-135.0, 0.16, 22.0), Vector3(-167.0, 0.16, 0.0)]
+			])
+		"VillageToEastbound":
+			return get_major_left_loop_path()
+		_:
+			return PackedVector3Array()
+
+
+static func get_major_left_loop_path() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	var entry := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-167.0, 0.16, 0.0),
+		Vector3(-148.0, 0.16, 12.0),
+		Vector3(-133.0, 0.16, 29.0),
+		Vector3(-110.0, 0.16, 40.0),
+		APPROACH_SAMPLES
+	)
+	for point in entry:
+		points.append(point)
+	var start_angle := -PI * 0.5
+	var sweep := TAU * 0.75
+	for index in range(1, LOOP_SAMPLES + 1):
+		var t := float(index) / float(LOOP_SAMPLES)
+		var angle := start_angle + sweep * t
+		points.append(Vector3(
+			LOOP_CENTER.x + cos(angle) * LOOP_RADIUS,
+			0.16,
+			LOOP_CENTER.z + sin(angle) * LOOP_RADIUS
+		))
+	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-132.0, 0.16, 62.0),
+		Vector3(-118.0, 0.16, 92.0),
+		Vector3(-66.0, 0.16, 175.0),
+		Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH),
+		APPROACH_SAMPLES
+	)
+	for index in range(1, exit_path.size()):
+		points.append(exit_path[index])
+	return points
+
+static func _sample_beziers(segments: Array) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for segment_index in range(segments.size()):
+		var segment: Array = segments[segment_index]
+		var sampled := HighwaySweptSurface.sample_cubic_bezier(
+			segment[0], segment[1], segment[2], segment[3], APPROACH_SAMPLES
+		)
+		for point_index in range(sampled.size()):
+			if segment_index > 0 and point_index == 0:
+				continue
+			points.append(sampled[point_index])
+	return points
+
+
+static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material) -> void:
+	# The road crosses below the uninterrupted motorway with 4.5 m clear height.
+	# Long approach slopes are deliberately separate from the level tunnel floor.
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])
+	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, ROAD_WIDTH, asphalt)
+	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(57.0, 0.16, 0.0),
+		Vector3(35.0, -1.39, 0.0),
+		Vector3(14.0, -2.95, 0.0),
+		Vector3(-7.0, UNDERPASS_Y, 0.0),
+		APPROACH_SAMPLES
+	)
+	var tunnel := PackedVector3Array([
+		Vector3(-7.0, UNDERPASS_Y, 0.0),
+		Vector3(-103.0, UNDERPASS_Y, 0.0)
 	])
-	deck.mesh = HighwaySweptSurface.build_ribbon_mesh(path, DECK_WIDTH, 0.0)
-	deck.material_override = asphalt
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	parent.add_child(deck)
+	var approach_west := HighwaySweptSurface.sample_cubic_bezier(
+		Vector3(-103.0, UNDERPASS_Y, 0.0),
+		Vector3(-124.0, -2.95, 0.0),
+		Vector3(-145.0, -1.39, 0.0),
+		Vector3(-167.0, 0.16, 0.0),
+		APPROACH_SAMPLES
+	)
+	var road_points := PackedVector3Array()
+	for point in approach_east:
+		road_points.append(point)
+	for index in range(1, tunnel.size()):
+		road_points.append(tunnel[index])
+	for index in range(1, approach_west.size()):
+		road_points.append(approach_west[index])
+	_add_ribbon(parent, "TrumpetVillageUnderpassRoad", road_points, ROAD_WIDTH, asphalt)
 
-	var edge_material := StandardMaterial3D.new()
-	edge_material.albedo_color = Color("#D6DAD7")
-	edge_material.roughness = 0.82
+	var roof := MeshInstance3D.new()
+	roof.name = "TrumpetUnderpassRoof"
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(96.0, 0.55, ROAD_WIDTH + 1.8)
+	roof.mesh = roof_mesh
+	roof.position = Vector3(-55.0, UNDERPASS_ROOF_Y, 0.0)
+	roof.material_override = _concrete_material()
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(roof)
+
 	for side in [-1.0, 1.0]:
-		var rail := MeshInstance3D.new()
-		rail.name = "OverpassSafetyBarrier"
-		var rail_mesh := BoxMesh.new()
-		rail_mesh.size = Vector3(152.0, 0.72, 0.18)
-		rail.mesh = rail_mesh
-		rail.position = Vector3(center_x, DECK_Y + 0.42, side * (DECK_WIDTH * 0.5 - 0.12))
-		rail.material_override = edge_material
-		parent.add_child(rail)
+		var wall := MeshInstance3D.new()
+		wall.name = "TrumpetUnderpassRetainingWall"
+		var wall_mesh := BoxMesh.new()
+		wall_mesh.size = Vector3(96.0, 4.5, 0.48)
+		wall.mesh = wall_mesh
+		wall.position = Vector3(-55.0, -2.25, side * (ROAD_WIDTH * 0.5 + 0.24))
+		wall.material_override = _concrete_material()
+		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(wall)
 
 
-static func _build_ramps(parent: Node3D, center_x: float, asphalt: Material) -> void:
-	# Each quadrant receives a raised circular ramp. A helical elevation
-	# transition separates the loop from the mainline and overpass planes.
-	var quadrants := [
-		{"id": "LoopRamp_NE", "x": 1.0, "z": -1.0, "phase": 0.0, "rise": 5.8},
-		{"id": "LoopRamp_SE", "x": 1.0, "z": 1.0, "phase": 1.5707963, "rise": 6.2},
-		{"id": "LoopRamp_SW", "x": -1.0, "z": 1.0, "phase": 3.1415926, "rise": 5.8},
-		{"id": "LoopRamp_NW", "x": -1.0, "z": -1.0, "phase": 4.712389, "rise": 6.2}
-	]
-	for item in quadrants:
-		var quadrant_x := float(item["x"])
-		var quadrant_z := float(item["z"])
-		var loop_center := Vector3(center_x + quadrant_x * 28.0, 0.0, quadrant_z * 30.0)
-		var points := PackedVector3Array()
-		for index in range(LOOP_SAMPLES + 1):
-			var t := float(index) / float(LOOP_SAMPLES)
-			var angle := float(item["phase"]) + TAU * 0.78 * t
-			var y := 0.20 + float(item["rise"]) * smoothstep(0.0, 1.0, t)
-			points.append(Vector3(
-				loop_center.x + cos(angle) * LOOP_RADIUS,
-				y,
-				loop_center.z + sin(angle) * LOOP_RADIUS
-			))
-		var ramp := MeshInstance3D.new()
-		ramp.name = str(item["id"])
-		ramp.mesh = HighwaySweptSurface.build_ribbon_mesh(points, RAMP_WIDTH, 0.0)
-		ramp.material_override = asphalt
-		ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		parent.add_child(ramp)
-		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.25, str(item["id"]) + "_OuterEdge")
+static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
+	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
+		var points := get_ramp_path(ramp_id)
+		_add_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, asphalt)
+		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge")
+
+
+static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Material) -> void:
+	var points := get_major_left_loop_path()
+	_add_ribbon(parent, "TrumpetMajorLeftTurnLoop", points, RAMP_WIDTH, asphalt)
+	_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "TrumpetMajorLeftTurnLoop_Edge")
+
+
+static func _add_ribbon(parent: Node3D, node_name: String, points: PackedVector3Array, width: float, asphalt: Material) -> void:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = HighwaySweptSurface.build_ribbon_mesh(points, width, 0.0)
+	instance.material_override = asphalt
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
 
 
 static func _add_ramp_edge(parent: Node3D, points: PackedVector3Array, width: float, node_name: String) -> void:
 	var edge := MeshInstance3D.new()
 	edge.name = node_name
 	edge.mesh = HighwaySweptSurface.build_ribbon_mesh(points, width, -0.035)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#A9AFAC")
-	material.roughness = 0.9
-	edge.material_override = material
+	edge.material_override = _concrete_material()
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(edge)
 
 
 static func _build_supports(parent: Node3D, center_x: float) -> void:
 	var support_mesh := CylinderMesh.new()
-	support_mesh.top_radius = 0.48
-	support_mesh.bottom_radius = 0.72
-	support_mesh.height = SUPPORT_HEIGHT
+	support_mesh.top_radius = 0.38
+	support_mesh.bottom_radius = 0.58
+	support_mesh.height = 4.8
+	for x_offset in [-44.0, 44.0]:
+		var pier := MeshInstance3D.new()
+		pier.name = "TrumpetUnderpassPortalPier"
+		pier.mesh = support_mesh
+		pier.position = Vector3(center_x + x_offset, -2.1, 0.0)
+		pier.material_override = _concrete_material()
+		pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(pier)
+
+
+static func _concrete_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color("#AEB5B5")
 	material.roughness = 0.92
-	for x_offset in [-48.0, -20.0, 20.0, 48.0]:
-		var pier := MeshInstance3D.new()
-		pier.name = "OverpassPier"
-		pier.mesh = support_mesh
-		pier.position = Vector3(center_x + x_offset, SUPPORT_HEIGHT * 0.5, 0.0)
-		pier.material_override = material
-		parent.add_child(pier)
-	for x_side in [-1.0, 1.0]:
-		for z_side in [-1.0, 1.0]:
-			var pier := MeshInstance3D.new()
-			pier.name = "CircularRampPier"
-			pier.mesh = support_mesh
-			pier.position = Vector3(center_x + x_side * 28.0, 2.4, z_side * 30.0)
-			pier.material_override = material
-			parent.add_child(pier)
-
-
-static func _build_barriers(parent: Node3D, center_x: float) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#C7CECB")
-	material.metallic = 0.45
-	material.roughness = 0.56
-	for side in [-1.0, 1.0]:
-		var barrier := MeshInstance3D.new()
-		barrier.name = "OverpassOuterBarrier"
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(152.0, 0.62, 0.16)
-		barrier.mesh = mesh
-		barrier.position = Vector3(center_x, DECK_Y + 0.38, side * (DECK_WIDTH * 0.5))
-		barrier.material_override = material
-		parent.add_child(barrier)
+	return material

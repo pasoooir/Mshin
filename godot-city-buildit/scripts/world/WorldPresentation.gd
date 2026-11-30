@@ -807,10 +807,8 @@ func _build_coastal_highway() -> void:
 	guardrails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(guardrails)
 
-	# City access now passes over the motorway on a multi-level cloverleaf
-	# interchange. The through carriageways and central barrier remain intact.
-	_add_sidewalk_segment(-49.5, 91.0)
-	_add_sidewalk_segment(49.5, 91.0)
+	# The existing motorway remains the through-road. City access is rebuilt
+	# as a trumpet T with a 4.5 m underpass and one major-left-turn loop.
 	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
 	connector_asphalt.uv1_scale = Vector3.ONE
 	connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
