@@ -213,3 +213,30 @@ test("simultaneous reward claims grant each reward once and keep the stored revi
   assert.equal(bodies[1].revision, files.get("players/100006.json").revision);
   assert.equal(writes.length, 1);
 });
+
+
+test("Cloudflare market writes preserve SimCash and reward metadata", async () => {
+  const { coordinator, files } = setup();
+  const seller = files.get("players/100001.json");
+  seller.market_account = {
+    simoleons: 100,
+    sim_cash: 42,
+    rewards: {
+      welcome_eligible: true,
+      daily_last_claim_utc: "2026-11-29",
+      custom_future_flag: "preserve-me"
+    }
+  };
+  const listed = await call(coordinator, 100001, "/v1/market/list", "POST", {
+    item_id: "metal", quantity: 2, unit_price: 10, request_id: "metadata-preserve-001"
+  });
+  assert.equal(listed.status, 201);
+  const saved = files.get("players/100001.json");
+  assert.equal(saved.market_account.simoleons, 100);
+  assert.equal(saved.market_account.sim_cash, 42);
+  assert.deepEqual(saved.market_account.rewards, {
+    welcome_eligible: true,
+    daily_last_claim_utc: "2026-11-29",
+    custom_future_flag: "preserve-me"
+  });
+});
