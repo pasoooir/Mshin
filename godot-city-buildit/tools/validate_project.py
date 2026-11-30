@@ -1001,10 +1001,17 @@ if "Broad biome fields are baked into the terrain itself" not in world_source:
     errors.append("Meadow biome overlays must remain disabled until continuous field rendering is restored")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
-    'Color("#54864A")',
-    'Color("#6F9D58")',
-    "func _terrain_height(_x: float, _z: float) -> float:",
+    'Color("#71875B")',
+    'Color("#87966A")',
+    'Color("#8EAD68")',
+    'Color("#A6BD79")',
+    'Color("#A9C27A")',
+    'Color("#CBB88A")',
+    "func _terrain_height(x: float, z: float) -> float:",
     "func _terrain_vertex_ao(_x: float, _z: float) -> float:",
+    "LandExpansionManager.is_world_position_unlocked(point)",
+    "func _add_dashed_grid_line(",
+    "grid_instance.visible = _is_build_overlay_active()",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
     "material.vertex_color_use_as_albedo = true",
     "material.roughness = 0.98",
@@ -1993,7 +2000,7 @@ for contract in [
     'LandExpansionManager.from_save_dict(land_expansion_data)',
     'LandExpansionManager.get_owned_tiles()',
     '_build_city_grid()',
-    'color = color.lerp(Color("#78835E"), 0.05)',
+    'color = Color("#83A56A").lerp(Color("#91AD73")',
 ]:
     if contract not in build_manager and contract not in save_manager_source and contract not in world_source:
         errors.append(f"Land ownership persistence/visual contract is missing: {contract}")

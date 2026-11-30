@@ -88,8 +88,20 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Starter build plots must remain perfectly level")
 		get_tree().quit(1)
 		return
-	if absf(outer_meadow_height) > 0.001:
-		push_error("[VisualPresentationSmoke] Golf-course terrain must remain level outside the starter plots; sampled height=%s" % outer_meadow_height)
+	# Natural golf-course terrain is intentionally gently rolling. Keep the
+	# relief bounded and continuous, while buildable plots and motorway reserve
+	# remain level so road/building placement never inherits terrain slope.
+	if outer_meadow_height < 0.05 or outer_meadow_height > 2.5:
+		push_error("[VisualPresentationSmoke] Natural golf-course relief must stay within the designed 0.05m..2.5m range; sampled height=%s" % outer_meadow_height)
+		get_tree().quit(1)
+		return
+	var second_meadow_height := presentation._terrain_height(40.0, 38.0)
+	if absf(second_meadow_height - outer_meadow_height) < 0.02:
+		push_error("[VisualPresentationSmoke] Natural golf-course terrain must have subtle deterministic variation")
+		get_tree().quit(1)
+		return
+	if absf(presentation._terrain_height(WorldPresentationScript.HIGHWAY_CENTER_X, 54.0)) > 0.001:
+		push_error("[VisualPresentationSmoke] Motorway reserve must remain perfectly level")
 		get_tree().quit(1)
 		return
 	var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)

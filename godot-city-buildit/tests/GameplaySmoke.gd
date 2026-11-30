@@ -2215,7 +2215,17 @@ func _test_camera_touch_gesture_integration() -> void:
 
 func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: String, target_grid: Vector2i) -> void:
 	BuildManager.select_building(type_id)
-	var target_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(target_grid))
+	var target_world := BuildManager.grid_to_world(target_grid)
+	var target_screen: Vector2 = active_camera.unproject_position(target_world)
+	var ground_hit: Variant = input_node._raycast_ground(target_screen)
+	var projected_grid := BuildManager.world_to_grid(ground_hit) if ground_hit is Vector3 else Vector2i(2147483647, 2147483647)
+	var size: Vector2i = BuildManager.get_building_size(type_id)
+	var fixture_valid := BuildManager.can_place_at(target_grid, type_id)
+	_check(fixture_valid, "Invalid placement fixture for %s at %s: projected=%s road_access=%s cell_free=%s" % [
+		type_id, target_grid, projected_grid,
+		BuildManager.has_road_access(target_grid, size),
+		BuildManager.is_cell_free(target_grid, size)
+	])
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
@@ -2244,7 +2254,7 @@ func _test_drag_gestures_do_not_place() -> void:
 
 	# Exercise all three main placement categories through the actual touch
 	# event path, not by calling BuildManager.place_building directly.
-	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-2, 1))
+	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(0, 1))
 	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(0, 1))
 	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(2, 1))
 
