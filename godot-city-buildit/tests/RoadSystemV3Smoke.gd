@@ -19,6 +19,7 @@ func _run() -> void:
 	assert(not roads.has_gateway_road_access(Vector3(-45.0, RoadSystem.GATEWAY_SURFACE_Y, -50.0)))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, RoadSystem.GATEWAY_SURFACE_Y, 0.0)))
 	assert(roads.has_gateway_road_access(Vector3(3.0, RoadSystem.GATEWAY_SURFACE_Y, 1.0)))
+	assert(roads.has_gateway_road_access(Vector3(-15.0, RoadSystem.GATEWAY_SURFACE_Y, 4.0), 0.44))
 	assert(roads.get_junction_count() >= 1)
 	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID) == [-1.0])
 	assert(roads.get_path_edge_marking_sides(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID) == [1.0])
