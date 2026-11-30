@@ -1,6 +1,9 @@
 extends SceneTree
 
 const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
+const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 
 func _initialize() -> void:
 	var straight := PackedVector3Array([
@@ -39,6 +42,36 @@ func _initialize() -> void:
 	_expect(bezier_path.size() == 17, "Cubic ramp centreline sampling must return the requested number of intervals plus endpoints.")
 	_expect(bezier_path[0].is_equal_approx(bezier_start) and bezier_path[bezier_path.size() - 1].is_equal_approx(bezier_finish), "Cubic ramp samples must preserve their exact endpoints.")
 	_expect(HighwaySweptSurfaceScript.build_ribbon_mesh(bezier_path, 6.0) != null, "A sampled cubic ramp centreline must generate a valid swept road surface.")
+	# Modular highway geometry regression checks.
+	var modular_points := PackedVector3Array([
+		Vector3(-80.0, 0.16, -12.0),
+		Vector3(-80.0, 0.12, -6.0),
+		Vector3(-80.0, 0.085, 0.0)
+	])
+	var modular_widths := PackedFloat32Array([3.7, 2.4, 1.32])
+	var modular_mesh := RoadGeometryScript.build_ribbon_mesh(modular_points, modular_widths)
+	_expect(modular_mesh != null and modular_mesh.get_surface_count() == 1, "Modular variable-width road geometry must produce one ArrayMesh surface.")
+	if modular_mesh != null:
+		var modular_arrays := modular_mesh.surface_get_arrays(0)
+		_expect(not (modular_arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).is_empty(), "Modular road meshes must include explicit normals.")
+		_expect(not (modular_arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty(), "Modular road meshes must include UV coordinates.")
+
+	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+	_expect(gateway_edge.is_equal_approx(Vector3(-46.0, 0.085, -1.0)), "Gateway connector must stop at the west boundary of cell (-23,-1).")
+	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 1.32), "Gateway connector width must exactly match the player road width.")
+
+	var ramp_root := Node3D.new()
+	var ramp_points := HighwayRampScript.build(
+		ramp_root, StandardMaterial3D.new(), -80.0, Vector3(-52.0, 0.085, -10.0)
+	)
+	_expect(ramp_points.size() == 33, "The outer-edge Gateway ramp must use a stable sampled centreline.")
+	if ramp_points.size() == 33:
+		_expect(is_equal_approx(ramp_points[0].x, -68.4), "The Gateway ramp must originate at the outer edge of the east carriageway.")
+		_expect(ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.085, -10.0)), "The ramp must terminate at the Gateway approach cross-section.")
+	var ramp_surface := ramp_root.get_node_or_null("GatewayRampSurface") as MeshInstance3D
+	_expect(ramp_surface != null and ramp_surface.mesh is ArrayMesh, "The Gateway ramp must create a valid ArrayMesh instance.")
+	ramp_root.free()
+
 	var duplicate_point := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(duplicate_point, 8.0).get("valid", true)), "Degenerate centreline segments must be rejected.")
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(straight, 0.0).get("valid", true)), "Zero-width roads must be rejected.")
