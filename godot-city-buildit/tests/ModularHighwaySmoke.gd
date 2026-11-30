@@ -34,8 +34,12 @@ func _initialize() -> void:
 
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	_expect(
-		gateway_edge.is_equal_approx(Vector3(-46.0, 0.08, -1.0)),
+		gateway_edge.is_equal_approx(Vector3(-46.0, 0.105, -1.0)),
 		"Gateway connector must stop at the west boundary of cell (-23,-1)."
+	)
+	_expect(
+		is_equal_approx(GatewayConnectorScript.ROAD_SURFACE_Y, 0.105),
+		"Gateway asphalt top must match the rendered city-road chunk surface at 0.105 m."
 	)
 	_expect(
 		is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 1.32),
