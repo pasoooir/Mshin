@@ -10,7 +10,13 @@ static func make_asphalt(source: Material = null) -> StandardMaterial3D:
 		material = (source as StandardMaterial3D).duplicate() as StandardMaterial3D
 	else:
 		material = StandardMaterial3D.new()
-	material.albedo_color = ASPHALT_COLOR
+		material.albedo_color = ASPHALT_COLOR
+	return configure_asphalt(material)
+
+
+static func configure_asphalt(material: StandardMaterial3D) -> StandardMaterial3D:
+	# Do not replace albedo_color here: a shared RoadSystem asphalt material
+	# may already carry the authored asphalt texture and its calibrated tint.
 	material.roughness = 0.97
 	material.metallic = 0.0
 	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
