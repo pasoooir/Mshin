@@ -62,6 +62,8 @@ func _run() -> void:
 	if south_route.size() > 10:
 		_expect(south_route[0].z < -300.0 and south_route[south_route.size() - 1].z < -300.0, "Southbound traffic must enter from the south carriageway and leave on the northbound carriageway.")
 
+	TrafficManager.vehicle_simulation_enabled = false
+	var north_completed := [false]
 	var live_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
 	_expect(is_instance_valid(live_vehicle), "The live highway traffic spawner must create a vehicle on the connected interchange route.")
 	if is_instance_valid(live_vehicle):
@@ -72,6 +74,32 @@ func _run() -> void:
 			await get_tree().process_frame
 		_expect(live_vehicle.route_distance > 1.0, "A live highway vehicle must advance along its real interchange route.")
 		_expect(live_vehicle.global_position.z < initial_position.z, "The northbound vehicle must move toward its city-side ramp in the correct direction.")
+		live_vehicle.route_completed.connect(func() -> void: north_completed[0] = true)
+		live_vehicle.speed = 300.0
+		for speed_index in range(live_vehicle.world_route_speed_limits.size()):
+			live_vehicle.world_route_speed_limits[speed_index] = 300.0
+		for _frame in range(900):
+			await get_tree().process_frame
+			if north_completed[0]:
+				break
+		_expect(north_completed[0], "A real northbound vehicle must traverse the ramp, city road network and opposite carriageway to complete its route.")
+
+	await get_tree().process_frame
+	var south_completed := [false]
+	var south_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
+	_expect(is_instance_valid(south_vehicle), "The southbound traffic spawner must create a second vehicle.")
+	if is_instance_valid(south_vehicle):
+		_expect(south_vehicle.world_route.size() > 200, "The southbound vehicle must receive a complete connected route.")
+		_expect(south_vehicle.world_route[0].z < -300.0 and south_vehicle.world_route[south_vehicle.world_route.size() - 1].z < -300.0, "The southbound vehicle must leave the city on the opposite northbound carriageway.")
+		south_vehicle.route_completed.connect(func() -> void: south_completed[0] = true)
+		south_vehicle.speed = 300.0
+		for speed_index in range(south_vehicle.world_route_speed_limits.size()):
+			south_vehicle.world_route_speed_limits[speed_index] = 300.0
+		for _frame in range(900):
+			await get_tree().process_frame
+			if south_completed[0]:
+				break
+		_expect(south_completed[0], "A real southbound vehicle must traverse the opposite ramps, city road network and northbound carriageway to complete its route.")
 
 	if failures.is_empty():
 		print("[HighwayConnectedInterchangeSmoke] PASS")
