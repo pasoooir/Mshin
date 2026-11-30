@@ -63,7 +63,7 @@ jobs:
       - name: Connected interchange geometry and live route smoke test
         run: |
           set -o pipefail
-          timeout 45s godot --headless --path godot-city-buildit --script res://tests/HighwayConnectedInterchangeSmoke.gd 2>&1 | tee /tmp/godot-connected-interchange.log
+          timeout 45s godot --headless --path godot-city-buildit res://tests/highway_connected_interchange_smoke.tscn 2>&1 | tee /tmp/godot-connected-interchange.log
           if grep -E "SCRIPT ERROR|ERROR: \[HighwayConnectedInterchangeSmoke\]" /tmp/godot-connected-interchange.log; then exit 1; fi
           grep -F "[HighwayConnectedInterchangeSmoke] PASS" /tmp/godot-connected-interchange.log
 
