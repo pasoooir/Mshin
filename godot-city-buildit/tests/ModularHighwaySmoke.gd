@@ -50,8 +50,8 @@ func _initialize() -> void:
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
-			is_equal_approx(ramp_points[0].x - 3.7 * 0.5, -68.4),
-			"The Gateway ramp's inner asphalt edge must begin exactly at the outer edge of the east carriageway."
+			is_equal_approx(ramp_points[0].x - 3.7 * 0.5, -53.7),
+			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
 			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
@@ -62,8 +62,8 @@ func _initialize() -> void:
 	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
 	if entry_points.size() == 49:
 		_expect(
-			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -91.6),
-			"The independent entry ramp must meet the westbound carriageway outer edge without a lateral gap."
+			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -106.3),
+			"The city-to-highway entry ramp must meet the westbound carriageway outer edge without a lateral gap."
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
 		_expect(
