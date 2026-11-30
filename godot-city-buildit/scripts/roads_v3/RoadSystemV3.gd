@@ -962,8 +962,8 @@ func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0
 	var best_distance := INF
 	var best_width := 0.0
 	for path_id in graph.get_path_ids():
-		# The motorway and legacy ramp IDs are protected from building frontage;
-		# routing, but they are not local street frontage for building access.
+		# The motorway and legacy ramp IDs remain protected from building frontage;
+		# they are not valid local street frontage for building access.
 		if _is_protected_path_id(str(path_id)) and not str(path_id).begins_with(GATEWAY_PATH_ID) and not str(path_id).begins_with(STARTER_ACCESS_PATH_ID):
 			continue
 		if not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):
