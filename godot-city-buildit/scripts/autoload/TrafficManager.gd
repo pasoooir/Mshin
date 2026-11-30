@@ -783,8 +783,19 @@ func spawn_highway_vehicle_now() -> TrafficVehicle:
 	var world_route := build_highway_city_world_route(northbound)
 	if world_route.size() < 4:
 		return null
+	var world_speed_limits := PackedFloat32Array()
+	var tie_in_z: float = HighwayInterchangeScript.HIGHWAY_TIE_IN_Z
+	for point_index in range(world_route.size() - 1):
+		var point: Vector3 = world_route[point_index]
+		if absf(point.z) > tie_in_z + 5.0 and absf(point.x - HIGHWAY_WORLD_X) < 20.0:
+			world_speed_limits.append(VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER)
+		elif point.y > 0.3:
+			world_speed_limits.append(13.8888889)
+		else:
+			world_speed_limits.append(VEHICLE_BASE_SPEED * CITY_SPEED_MULTIPLIER)
 	var vehicle := TrafficVehicle.new()
 	vehicle.world_route = world_route
+	vehicle.world_route_speed_limits = world_speed_limits
 	vehicle.vehicle_kind = "highway"
 	vehicle.ground_height = 0.15
 	vehicle.speed = VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
