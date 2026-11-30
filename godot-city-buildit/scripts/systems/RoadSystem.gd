@@ -493,6 +493,8 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		var arm_center := arm_center_along + _direction_to_world(right_direction) * side_offset
 		var along_x: bool = direction.x != 0
 		var road_size := Vector3(1.01, ROAD_SURFACE_HEIGHT, width) if along_x else Vector3(width, ROAD_SURFACE_HEIGHT, 1.01)
+		# Keep the horizontal asphalt as a top-only surface. The overlapping
+		# curb closes the visible boundary without adding hidden slab faces.
 		_append_top_quad(asphalt_tool, grid_pos, arm_center + Vector3(0.0, ROAD_SURFACE_Y, 0.0), road_size)
 		asphalt_boxes += 1
 
@@ -500,7 +502,8 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			if arms.has(side_direction):
 				continue
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
-			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5)
+			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
+			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5 - 0.02)
 			curb_center.y = 0.09
 			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
 			_append_box(curb_tool, grid_pos, curb_center, curb_size)
