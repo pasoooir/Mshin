@@ -37,7 +37,7 @@ func _initialize() -> void:
 		bezier_start, Vector3(-12.0, 0.0, 8.0), Vector3(14.0, 0.0, 8.0), bezier_finish, 16
 	)
 	_expect(bezier_path.size() == 17, "Cubic ramp centreline sampling must return the requested number of intervals plus endpoints.")
-	_expect(bezier_path.front().is_equal_approx(bezier_start) and bezier_path.back().is_equal_approx(bezier_finish), "Cubic ramp samples must preserve their exact endpoints.")
+	_expect(bezier_path[0].is_equal_approx(bezier_start) and bezier_path[bezier_path.size() - 1].is_equal_approx(bezier_finish), "Cubic ramp samples must preserve their exact endpoints.")
 	_expect(HighwaySweptSurfaceScript.build_ribbon_mesh(bezier_path, 6.0) != null, "A sampled cubic ramp centreline must generate a valid swept road surface.")
 	var duplicate_point := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(duplicate_point, 8.0).get("valid", true)), "Degenerate centreline segments must be rejected.")
