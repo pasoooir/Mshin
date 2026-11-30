@@ -1067,8 +1067,8 @@ highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", wo
 highway_geometry_source = (ROOT / "scripts/world/HighwaySweptSurface.gd").read_text(encoding="utf-8")
 if "func sample_cubic_bezier(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
     errors.append("Highway road surfaces must be generated from validated swept ArrayMesh geometry with normals and UVs")
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCircularInterchangeScript.build" not in highway_body.group(0) or "HighwayConcreteMedian" not in highway_body.group(0):
-    errors.append("The six-lane permanent highway must retain its grade-separated circular city interchange and continuous median")
+if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0) or "HIGHWAY_LANE_COUNT" not in world_source:
+    errors.append("The six-lane permanent highway must be owned by the modular HighwaySystem")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
@@ -1770,7 +1770,7 @@ for contract in [
     "HIGHWAY_GRID_X: int = -28",
     "HIGHWAY_MIN_GRID_Z: int = -175",
     "HIGHWAY_MAX_GRID_Z: int = 174",
-    "HIGHWAY_WORLD_X: float = -55.0",
+    "HIGHWAY_WORLD_X: float = -80.0",
     "func build_highway_route(northbound: bool) -> Array[Vector2i]",
     "func spawn_highway_vehicle_now() -> TrafficVehicle:",
     "func _update_emergency_dispatch(delta: float) -> void:",
