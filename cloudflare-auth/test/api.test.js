@@ -240,3 +240,15 @@ test("Cloudflare market writes preserve SimCash and reward metadata", async () =
     custom_future_flag: "preserve-me"
   });
 });
+
+
+test("Cloudflare API rejects oversized request bodies while streaming", async () => {
+  const { coordinator } = setup();
+  const response = await coordinator.fetch(new Request("https://api.example/v1/profile", {
+    method: "PUT",
+    headers: { "x-mshin-player-id": "100001", "content-type": "application/json" },
+    body: JSON.stringify({ expected_revision: 0, game_state: { payload: "x".repeat(4 * 1024 * 1024 + 32) } })
+  }));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "payload_too_large");
+});
