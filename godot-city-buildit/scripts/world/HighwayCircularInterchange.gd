@@ -14,7 +14,6 @@ const LOOP_RADIUS := 22.0
 const LOOP_SAMPLES := 96
 const APPROACH_SAMPLES := 32
 const UNDERPASS_Y := -4.5
-const UNDERPASS_ROOF_Y := 0.35
 const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_HALF_LENGTH := 350.0
@@ -125,15 +124,9 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 		road_points.append(approach_west[index])
 	_add_ribbon(parent, "TrumpetVillageUnderpassRoad", road_points, ROAD_WIDTH, asphalt)
 
-	var roof := MeshInstance3D.new()
-	roof.name = "TrumpetUnderpassRoof"
-	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(96.0, 0.55, ROAD_WIDTH + 1.8)
-	roof.mesh = roof_mesh
-	roof.position = Vector3(-55.0, UNDERPASS_ROOF_Y, 0.0)
-	roof.material_override = _concrete_material()
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(roof)
+	# Keep the underpass open-cut. A full-width surface-level concrete lid
+	# covered the live motorway in WebGL and appeared as a detached white slab.
+	# The retaining walls below define the trench without hiding either road.
 
 	for side in [-1.0, 1.0]:
 		var wall := MeshInstance3D.new()
