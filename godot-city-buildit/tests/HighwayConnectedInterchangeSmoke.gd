@@ -56,9 +56,9 @@ func _run() -> void:
 	_expect(north_route.size() > 200, "Northbound live traffic route must connect highway, ramps, city roads and opposite carriageway.")
 	_expect(south_route.size() > 200, "Southbound live traffic route must connect highway, ramps, city roads and opposite carriageway.")
 	if north_route.size() > 10:
-		_expect(north_route[0].z > 300.0 and north_route.back().z > 300.0, "Northbound traffic must enter from the north carriageway and leave on the southbound carriageway.")
+		_expect(north_route[0].z > 300.0 and north_route[north_route.size() - 1].z > 300.0, "Northbound traffic must enter from the north carriageway and leave on the southbound carriageway.")
 	if south_route.size() > 10:
-		_expect(south_route[0].z < -300.0 and south_route.back().z < -300.0, "Southbound traffic must enter from the south carriageway and leave on the northbound carriageway.")
+		_expect(south_route[0].z < -300.0 and south_route[south_route.size() - 1].z < -300.0, "Southbound traffic must enter from the south carriageway and leave on the northbound carriageway.")
 
 	var live_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
 	_expect(is_instance_valid(live_vehicle), "The live highway traffic spawner must create a vehicle on the connected interchange route.")
