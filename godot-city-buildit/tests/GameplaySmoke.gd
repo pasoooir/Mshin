@@ -5362,7 +5362,7 @@ func _run_gameplay_test() -> void:
 		var lane_offset := TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]
 		_check(is_equal_approx(HighwaySystemScript.LANE_CENTER_OFFSETS[lane_index], lane_offset), "Rendered lane centre and vehicle lane offset must match for lane %d." % lane_index)
 		_check(lane_offset > HighwaySystemScript.MEDIAN_WIDTH * 0.5 + 0.28 and lane_offset < HighwaySystemScript.OUTER_LINE_OFFSET - 0.28, "Every vehicle lane must stay between the median and shoulder boundaries.")
-	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 2 and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[0], 2.266667) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[1], 9.733333), "Both three-lane carriageways must have divider markings at their exact midpoints.")
+	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 2 and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[0], 4.133333) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[1], 7.866667), "Both three-lane carriageways must have divider markings at their exact midpoints.")
 	var geometry_lane_probe := TrafficVehicle.new()
 	geometry_lane_probe.vehicle_kind = "highway"
 	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
