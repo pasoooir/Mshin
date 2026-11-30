@@ -229,8 +229,8 @@ func _append_portal_face(surface: SurfaceTool, half_width: float, clear_height: 
 		# Square lower jambs visually anchor the arch into the retaining walls.
 		var jamb_width := 0.82
 		for side in [-1.0, 1.0]:
-			var x0 := side * (inner_width - jamb_width)
-			var x1 := side * (outer_width + 0.12)
+			var x0: float = float(side) * (inner_width - jamb_width)
+			var x1: float = float(side) * (outer_width + 0.12)
 			_add_quad(surface,
 				Vector3(x0, 0.0, face_z), Vector3(x1, 0.0, face_z),
 				Vector3(x0, clear_height, face_z), Vector3(x1, clear_height, face_z))
@@ -239,11 +239,11 @@ func _append_portal_guide_stripes(surface: SurfaceTool, half_width: float, clear
 	# Short diagonal bands on both portal piers provide a high-contrast road
 	# safety cue. They are part of the same mesh to avoid extra draw calls.
 	for end_sign in [-1.0, 1.0]:
-		var z := end_sign * (half_length + 0.19)
+		var z: float = float(end_sign) * (half_length + 0.19)
 		for side in [-1.0, 1.0]:
 			for stripe in range(PORTAL_GUIDE_STRIPES):
 				var y0 := 0.35 + float(stripe) * 0.78
-				var x := side * (half_width + 0.55)
+				var x: float = float(side) * (half_width + 0.55)
 				var width := 0.42
 				var height := 0.34
 				var shift := 0.26
