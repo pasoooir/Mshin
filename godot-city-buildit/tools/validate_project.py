@@ -1080,7 +1080,7 @@ for visual_contract in [
     "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
 
 
-    "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
+    "func _get_highway_clearance_gaps(_side: float) -> Array[Vector2]:",
     "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
 
@@ -1743,7 +1743,7 @@ for contract in [
 if "road_system.has_gateway_road_access(" not in build_manager:
     errors.append("Building road access must require a Road V3 path connected to the permanent gateway.")
 for contract in [
-    "Road V3 must seed both carriageways, four directional ramps, the gateway and the starter street.",
+    "Road V3 must seed both carriageways, one gateway and the starter street.",
     "The city connector must be exactly two lanes, one in each direction.",
     "The retired direct highway connector stub must not be generated.",
     "New Road V3 city paths must remain connected to the highway gateway.",
@@ -1999,7 +1999,7 @@ for contract in [
     "Claimed land must be included in the rendered owned-plot grid source.",
     "A version 3 save must migrate legacy road/building plots to owned land before restoring the city.",
     "New building placement must reject the permanent highway asphalt corridor.",
-    "Legacy saved buildings on the reserved highway edge must remain restorable after their old plots are migrated.",
+    "Legacy saved buildings beside the city gateway must remain restorable after their old plots are migrated.",
     "Livestock must never enter the external highway asphalt corridor.",
     "Livestock must never enter unlocked city plots.",
 ]:

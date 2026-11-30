@@ -4954,38 +4954,25 @@ func _run_gameplay_test() -> void:
 	if road_system == null or road_system.get_script() != RoadSystemV3Script:
 		_finish(1)
 		return
-	_check(road_system.get_path_count() >= 8, "Road V3 must seed both carriageways, four directional ramps, the gateway and the starter street.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "The single two-way city connector must belong to the live Road V3 gateway graph.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), "Eastbound entry and exit ramps must connect to the city gateway.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID), "Westbound entry and exit ramps must connect to the city gateway.")
-	_check(road_system.should_render_path(RoadSystemV3Script.GATEWAY_PATH_ID) and road_system.should_render_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Road V3 must render the two-way gateway and continuous starter street.")
+	_check(road_system.get_path_count() >= 4, "Road V3 must seed both carriageways, one gateway and the starter street.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "The single city connector must belong to the live Road V3 gateway graph.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), "Eastbound carriageway must connect to the single city gateway.")
+	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID), "Westbound carriageway must connect to the single city gateway.")
+	_check(road_system.should_render_path(RoadSystemV3Script.GATEWAY_PATH_ID) and road_system.should_render_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Road V3 must render the single two-way gateway and continuous starter street.")
 	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
-		_check(road_system.should_render_path(ramp_id) and road_system.is_path_gateway_connected(ramp_id), "Every directional ramp must render and connect to the city gateway: %s" % ramp_id)
+		_check(road_system.graph.get_path(ramp_id).is_empty(), "Legacy diagonal and elevated ramp paths must be absent: %s" % ramp_id)
 	var directional_routes: Dictionary = road_system.get_directional_traffic_routes()
-	_check(directional_routes.size() == 6, "Road V3 must expose two through routes and four directional city-ramp routes.")
+	_check(directional_routes.size() == 6, "Road V3 must expose two through routes and four gateway-based traffic flows.")
 	for route_id in directional_routes:
 		var route_points: PackedVector3Array = directional_routes[route_id].get("points", PackedVector3Array())
+		_check(route_points.size() >= 2, "Every motorway traffic flow must have a valid route through the single gateway: %s" % str(route_id))
 		for route_point_index in range(1, route_points.size()):
-			_check(route_points[route_point_index - 1].distance_to(route_points[route_point_index]) >= 0.05, "Directional route must not contain duplicate or disconnected ramp junction samples: %s" % str(route_id))
-	var west_entry_graph_path: Dictionary = road_system.graph.get_path(RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID)
-	var west_exit_graph_path: Dictionary = road_system.graph.get_path(RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID)
-	var west_entry_route_points: PackedVector3Array = directional_routes.get("westbound_city_entry", {}).get("points", PackedVector3Array())
-	var west_exit_route_points: PackedVector3Array = directional_routes.get("westbound_city_exit", {}).get("points", PackedVector3Array())
-	var west_entry_ramp_points: PackedVector3Array = west_entry_graph_path.get("points", PackedVector3Array())
-	var west_exit_ramp_points: PackedVector3Array = west_exit_graph_path.get("points", PackedVector3Array())
-	_check(west_entry_route_points.size() >= 2 and not west_entry_ramp_points.is_empty() and west_entry_route_points[west_entry_route_points.size() - 2].distance_to(west_entry_ramp_points[west_entry_ramp_points.size() - 1]) < 0.05 and west_entry_route_points[west_entry_route_points.size() - 1].distance_to(Vector3(RoadSystemV3Script.HIGHWAY_WESTBOUND_X, RoadSystemV3Script.HIGHWAY_SURFACE_Y, -RoadSystemV3Script.HIGHWAY_HALF_LENGTH)) < 0.05, "Westbound city-entry route must merge at the actual ramp endpoint and continue downstream in the westbound direction.")
-	_check(not west_exit_route_points.is_empty() and not west_exit_ramp_points.is_empty() and west_exit_route_points[0].distance_to(west_exit_ramp_points[0]) < 0.05, "Westbound city-exit route must begin at the actual westbound ramp divergence.")
-	var east_entry_ramp_points: PackedVector3Array = road_system.graph.get_path(RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID).get("points", PackedVector3Array())
-	var east_exit_ramp_points: PackedVector3Array = road_system.graph.get_path(RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID).get("points", PackedVector3Array())
-	_check(east_entry_ramp_points.size() >= 2 and east_entry_ramp_points[east_entry_ramp_points.size() - 1].z > east_entry_ramp_points[east_entry_ramp_points.size() - 2].z, "Eastbound entry ramp must merge while travelling with eastbound traffic (+Z).")
-	_check(east_exit_ramp_points.size() >= 2 and east_exit_ramp_points[1].z > east_exit_ramp_points[0].z, "Eastbound exit ramp must diverge while travelling with eastbound traffic (+Z).")
-	_check(west_entry_ramp_points.size() >= 2 and west_entry_ramp_points[west_entry_ramp_points.size() - 1].z < west_entry_ramp_points[west_entry_ramp_points.size() - 2].z, "Westbound entry ramp must merge while travelling with westbound traffic (-Z).")
-	_check(west_exit_ramp_points.size() >= 2 and west_exit_ramp_points[1].z < west_exit_ramp_points[0].z, "Westbound exit ramp must diverge while travelling with westbound traffic (-Z).")
+			_check(route_points[route_point_index - 1].distance_to(route_points[route_point_index]) >= 0.05, "Directional route must not contain duplicate gateway junction samples: %s" % str(route_id))
 	var live_gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
 	var live_gateway_widths: PackedFloat32Array = live_gateway.get("widths", PackedFloat32Array())
 	_check(live_gateway_widths.size() == 2 and is_equal_approx(live_gateway_widths[0], 8.0) and is_equal_approx(live_gateway_widths[1], 8.0), "The city connector must be exactly two lanes, one in each direction.")
 	_check(road_system.graph.get_path(RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty(), "The retired direct highway connector stub must not be generated.")
-	_check(road_system.get_generated_path_mesh_count() >= 8, "Road V3 must render both carriageways, four directional ramps, the gateway and starter access.")
+	_check(road_system.get_generated_path_mesh_count() >= 4, "Road V3 must render both carriageways, the single gateway and starter access.")
 	var starter_road_snapshot: Dictionary = road_system.to_dict()
 	var starter_road_count: int = road_system.get_path_count()
 	var city_road_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
@@ -6293,14 +6280,14 @@ func _run_gameplay_test() -> void:
 	LandExpansionManager.from_save_dict(previous_land_state)
 	var legacy_land_state: Dictionary = {"owned_tiles": [[-3, -3]]}
 	LandExpansionManager.from_save_dict(legacy_land_state)
-	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-22, 2], "rotation_quarters":0}])
+	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-8, 2], "rotation_quarters":0}])
 	_check(LandExpansionManager.is_cell_unlocked(Vector2i(35, 0)), "A version 3 save must migrate legacy road/building plots to owned land before restoring the city.")
-	_check(LandExpansionManager.is_cell_unlocked(Vector2i(-22, 2)), "A legacy building beside the Gateway must retain ownership of its original non-asphalt plot.")
+	_check(LandExpansionManager.is_cell_unlocked(Vector2i(-8, 2)), "A legacy building beside the city gateway must retain ownership of its original non-asphalt plot.")
 	var previous_test_simoleons := EconomyManager.simoleons
 	EconomyManager.simoleons = 100000000
 	_check(not BuildManager.can_place_at(Vector2i(-25, -2), "residential_1", 0), "New building placement must reject the permanent highway asphalt corridor.")
-	# Legacy saved buildings on the reserved highway edge must remain restorable when their original plot is outside the actual asphalt footprint.
-	_check(BuildManager.can_place_at(Vector2i(-22, 2), "residential_1", 0, true), "Legacy saved buildings on the reserved highway edge must remain restorable after their old plots are migrated.")
+	# Legacy saved buildings beside the city gateway must remain restorable when their original plot is outside the actual asphalt footprint.
+	_check(BuildManager.can_place_at(Vector2i(-8, 2), "residential_1", 0, true), "Legacy saved buildings beside the city gateway must remain restorable after their old plots are migrated.")
 	EconomyManager.simoleons = previous_test_simoleons
 	LandExpansionManager.from_save_dict(previous_land_state)
 	StorageManager.items = previous_storage_items
