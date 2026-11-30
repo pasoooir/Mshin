@@ -4,6 +4,7 @@ const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const TrafficVehicleScript = preload("res://scripts/systems/TrafficVehicle.gd")
 
 var failures: Array[String] = []
 
@@ -53,6 +54,21 @@ func _initialize() -> void:
 			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
+	# The vehicle must follow world-space ramp samples while retaining its
+	# grid route for junction reservations and city-road routing.
+	var route_vehicle := TrafficVehicleScript.new()
+	route_vehicle.route = [Vector2i(-40, -56), Vector2i(-40, -55)]
+	route_vehicle.world_route_centers[0] = ramp_points[0]
+	route_vehicle.world_route_centers[1] = ramp_points[1]
+	route_vehicle.world_route_lane_offsets[0] = 0.32
+	route_vehicle.world_route_lane_offsets[1] = 0.32
+	var routed_position: Vector3 = route_vehicle._route_position(0, Vector2i(0, 1))
+	_expect(
+		routed_position.distance_to(ramp_points[0]) > 0.1 and routed_position.distance_to(ramp_points[0]) < 0.5,
+		"World-space route positioning must apply a small lane offset to the actual ramp tangent."
+	)
+	route_vehicle.free()
+
 	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
 	_expect(
 		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 3.7),
