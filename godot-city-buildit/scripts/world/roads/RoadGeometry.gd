@@ -73,26 +73,45 @@ static func build_ribbon_mesh(
 	var repeat_distance := maxf(uv_repeat_metres, 0.25)
 
 	for index in range(points.size()):
-		var tangent: Vector3
-		if index == 0:
-			tangent = points[1] - points[0]
-		elif index == points.size() - 1:
-			tangent = points[index] - points[index - 1]
-		else:
-			tangent = points[index + 1] - points[index - 1]
-		tangent.y = 0.0
-		if tangent.length_squared() < 0.0001:
+		# Use a horizontal miter at each sample so adjoining cross-sections meet
+		# without pinholes or folded slivers on curved ramps.
+		var previous_tangent := Vector3.ZERO
+		var next_tangent := Vector3.ZERO
+		if index > 0:
+			previous_tangent = points[index] - points[index - 1]
+			previous_tangent.y = 0.0
+		if index < points.size() - 1:
+			next_tangent = points[index + 1] - points[index]
+			next_tangent.y = 0.0
+		if previous_tangent.length_squared() < 0.0001:
+			previous_tangent = next_tangent
+		if next_tangent.length_squared() < 0.0001:
+			next_tangent = previous_tangent
+		if previous_tangent.length_squared() < 0.0001 or next_tangent.length_squared() < 0.0001:
 			push_error("[RoadGeometry] A centreline tangent is degenerate.")
 			return null
-		tangent = tangent.normalized()
-		var side := Vector3.UP.cross(tangent).normalized()
+		previous_tangent = previous_tangent.normalized()
+		next_tangent = next_tangent.normalized()
+		var previous_side := Vector3.UP.cross(previous_tangent).normalized()
+		var next_side := Vector3.UP.cross(next_tangent).normalized()
+		var miter := (previous_side + next_side).normalized()
+		if miter.length_squared() < 0.0001:
+			miter = next_side
+		var denominator := maxf(absf(miter.dot(next_side)), 0.35)
 		var half_width := widths[index] * 0.5
-		var left := points[index] - side * half_width
-		var right := points[index] + side * half_width
+		var miter_length := minf(half_width / denominator, half_width * 2.5)
+		var left := points[index] - miter * miter_length
+		var right := points[index] + miter * miter_length
 		vertices.append(left)
 		vertices.append(right)
-		normals.append(Vector3.UP)
-		normals.append(Vector3.UP)
+		var full_tangent := points[min(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
+		if full_tangent.length_squared() < 0.0001:
+			full_tangent = next_tangent
+		var normal := full_tangent.cross(next_side).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		normals.append(normal)
+		normals.append(normal)
 		var v := cumulative[index] / repeat_distance
 		uvs.append(Vector2(0.0, v))
 		uvs.append(Vector2(widths[index] / repeat_distance, v))
