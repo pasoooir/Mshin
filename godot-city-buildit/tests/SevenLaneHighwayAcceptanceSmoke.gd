@@ -41,7 +41,7 @@ func _initialize() -> void:
 
 	var gateway: Dictionary = roads.graph.get_path(RoadSystem.GATEWAY_PATH_ID)
 	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
-	if not _require(gateway_points.size() >= 2 and is_equal_approx(gateway_points[0].x, -41.48), "single city connector must meet the expanded eastbound road edge"):
+	if not _require(gateway_points.size() >= 2 and is_equal_approx(gateway_points[0].x, -48.3), "single city connector must meet the eastbound carriageway centerline"):
 		return
 	for ramp_id in [RoadSystem.EASTBOUND_ENTRY_RAMP_ID, RoadSystem.EASTBOUND_EXIT_RAMP_ID, RoadSystem.WESTBOUND_ENTRY_RAMP_ID, RoadSystem.WESTBOUND_EXIT_RAMP_ID]:
 		if not _require(roads.graph.get_path(ramp_id).is_empty(), "legacy ramp path must not exist: " + ramp_id):
