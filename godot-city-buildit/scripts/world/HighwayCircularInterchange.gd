@@ -103,8 +103,8 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, ROAD_WIDTH, asphalt)
 	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(57.0, 0.16, 0.0),
-		Vector3(28.0, -0.55, 0.0),
-		Vector3(7.0, -3.4, 0.0),
+		Vector3(35.0, -1.39, 0.0),
+		Vector3(14.0, -2.95, 0.0),
 		Vector3(-7.0, UNDERPASS_Y, 0.0),
 		APPROACH_SAMPLES
 	)
@@ -114,8 +114,8 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 	])
 	var approach_west := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(-103.0, UNDERPASS_Y, 0.0),
-		Vector3(-117.0, -3.4, 0.0),
-		Vector3(-138.0, -0.55, 0.0),
+		Vector3(-124.0, -2.95, 0.0),
+		Vector3(-145.0, -1.39, 0.0),
 		Vector3(-167.0, 0.16, 0.0),
 		APPROACH_SAMPLES
 	)
