@@ -1126,14 +1126,15 @@ if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayC
 elif "HighwayCarriageway" in highway_body.group(0) or "_create_highway_surface_mesh" in highway_body.group(0) or "HighwayShoulder" in highway_body.group(0):
     errors.append("WorldPresentation must not duplicate asphalt, shoulder or connector surfaces owned by Road V3")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
+lane_positions_body = re.search(r"func _get_highway_lane_dash_positions\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
     errors.append("Motorway light poles must be instanced on both sides of the permanent highway")
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
-if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-58, 59)" not in lane_body.group(0) or "lane_positions.append(Vector3(lane_x, 0.164, lane_z))" not in lane_body.group(0) or "HIGHWAY_ACCESS_OPENING_LENGTH" in lane_body.group(0):
-    errors.append("Highway lane markings must remain batched and continuous through the central median station")
+if lane_body is None or "MultiMesh" not in lane_body.group(0) or "lane_positions := _get_highway_lane_dash_positions()" not in lane_body.group(0) or lane_positions_body is None or "range(-58, 59)" not in lane_positions_body.group(0) or "lane_positions.append(Vector3(lane_x, 0.164, lane_z))" not in lane_positions_body.group(0) or "HIGHWAY_GATEWAY_CLEARANCE_HALF + DASH_HALF_LENGTH" not in lane_positions_body.group(0):
+    errors.append("Highway lane markings must remain batched and leave the at-grade gateway opening clear")
 
 starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if starter_world_builder is None:
@@ -1849,10 +1850,13 @@ for contract in [
 for contract in [
     "func _build_highway_traffic() -> void:",
     "HighwayTrafficVisualScript",
-    "Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0)",
+    "func _get_highway_median_marking_specs() -> Array[Vector3]:",
+    "func _get_highway_median_segment_specs() -> Array[Vector2]:",
+    "Vector3(0.12, 0.012, marking_spec.z)",
+    "median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, median_segment_length)",
 ]:
     if contract not in world_source:
-        errors.append(f"World highway traffic integration is missing: {contract}")
+        errors.append(f"World highway median/traffic integration is missing: {contract}")
 for contract in [
     "func get_path_edge_marking_sides(path_id: String) -> Array:",
     "return [-1.0]",
