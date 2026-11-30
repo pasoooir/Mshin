@@ -1743,7 +1743,7 @@ for contract in [
 if "road_system.has_gateway_road_access(" not in build_manager:
     errors.append("Building road access must require a Road V3 path connected to the permanent gateway.")
 for contract in [
-    "Road V3 must seed both carriageways, four directional ramps, the gateway and the starter street.",
+    "Road V3 must seed both carriageways, one at-grade gateway and the starter street.",
     "The city connector must be exactly two lanes, one in each direction.",
     "The retired direct highway connector stub must not be generated.",
     "New Road V3 city paths must remain connected to the highway gateway.",
