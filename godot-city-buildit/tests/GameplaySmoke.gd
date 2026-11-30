@@ -2677,7 +2677,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	var highway_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
-	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external six-lane motorway must spawn its own traffic fleet.")
+	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external eight-lane motorway must spawn its own traffic fleet.")
 	if is_instance_valid(highway_vehicle):
 		_check(highway_vehicle.route_key.begins_with("coastal-highway-"), "Motorway vehicles must start on the external motorway and follow a connected route through the city Gateway.")
 		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must transition onto the city's legal right-hand lane geometry at the Gateway.")
@@ -5353,16 +5353,16 @@ func _run_gameplay_test() -> void:
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") != null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") != null, "Batched coastal palm trees were not generated.")
-	_check(HighwaySystemScript.TOTAL_LANE_COUNT == 6, "Permanent entrance highway must provide three lanes in each direction.")
-	_check(is_equal_approx(HighwaySystemScript.ASPHALT_TOTAL_WIDTH, 23.2), "Permanent highway asphalt must be a genuinely wide divided-motorway surface.")
+	_check(HighwaySystemScript.TOTAL_LANE_COUNT == 8, "Permanent entrance highway must provide four lanes in each direction.")
+	_check(is_equal_approx(HighwaySystemScript.ASPHALT_TOTAL_WIDTH, 30.4), "Permanent highway asphalt must be a genuinely wide divided-motorway surface.")
 	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, TrafficManager.HIGHWAY_WORLD_X), "The rendered motorway centreline must match the traffic simulation world coordinate.")
 	_check(TrafficManager.HIGHWAY_GRID_X == -40 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -80.0), "The highway traffic grid must use the relocated X=-80 world centreline.")
 	_check(HighwaySystemScript.LANE_CENTER_OFFSETS.size() == TrafficManager.HIGHWAY_LANE_OFFSETS.size(), "Rendered and simulated motorway lane counts must match.")
 	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
 		var lane_offset := TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]
 		_check(is_equal_approx(HighwaySystemScript.LANE_CENTER_OFFSETS[lane_index], lane_offset), "Rendered lane centre and vehicle lane offset must match for lane %d." % lane_index)
-		_check(lane_offset > HighwaySystemScript.MEDIAN_WIDTH * 0.5 + 0.28 and lane_offset < HighwaySystemScript.OUTER_LINE_OFFSET - 0.28, "Every vehicle lane must stay between the median and shoulder boundaries.")
-	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 2 and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[0], 4.133333) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[1], 7.866667), "Both three-lane carriageways must have divider markings at their exact midpoints.")
+		_check(lane_offset > HighwaySystemScript.MEDIAN_WIDTH * 0.5 + 0.28 and lane_offset < HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.EDGE_LINE_OFFSET - 0.28, "Every vehicle lane must stay between the median and shoulder boundaries.")
+	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3 and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[0], -3.7) and is_zero_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[1]) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[2], 3.7), "Both four-lane carriageways must have three divider markings at their exact lane boundaries.")
 	var geometry_lane_probe := TrafficVehicle.new()
 	geometry_lane_probe.vehicle_kind = "highway"
 	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
