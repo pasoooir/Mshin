@@ -24,7 +24,12 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 	var root := Node3D.new()
 	root.name = "CoastalHighway"
 	parent.add_child(root)
-	var asphalt := RoadMaterialsScript.make_asphalt(source_asphalt)
+	var asphalt: StandardMaterial3D
+	if is_instance_valid(road_system) and road_system.has_method("get_shared_asphalt_material"):
+		var shared_asphalt := road_system.call("get_shared_asphalt_material") as StandardMaterial3D
+		asphalt = RoadMaterialsScript.configure_asphalt(shared_asphalt)
+	else:
+		asphalt = RoadMaterialsScript.make_asphalt(source_asphalt)
 	_build_shoulder(root)
 	_build_carriageways(root, asphalt)
 	_build_median(root)
