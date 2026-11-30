@@ -4,6 +4,7 @@ var _road_system_cache: Node
 var _expansion_preview_active := false
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
+const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 
@@ -696,10 +697,12 @@ func _build_coastal_highway() -> void:
 	# carriageways, shoulders, median and connector are deliberately separate.
 	var shoulder := MeshInstance3D.new()
 	shoulder.name = "HighwayShoulder"
-	var shoulder_mesh := BoxMesh.new()
-	shoulder_mesh.size = Vector3(HIGHWAY_SHOULDER_WIDTH, 0.08, HIGHWAY_LENGTH)
-	shoulder.mesh = shoulder_mesh
-	shoulder.position = Vector3(HIGHWAY_CENTER_X, 0.11, 0.0)
+	var shoulder_path := PackedVector3Array([
+		Vector3(HIGHWAY_CENTER_X, 0.0, -HIGHWAY_LENGTH * 0.5),
+		Vector3(HIGHWAY_CENTER_X, 0.0, HIGHWAY_LENGTH * 0.5)
+	])
+	shoulder.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)
+	shoulder.position = Vector3.ZERO
 	var shoulder_material := StandardMaterial3D.new()
 	shoulder_material.albedo_color = Color("#777D79")
 	shoulder_material.roughness = 1.0
@@ -717,12 +720,13 @@ func _build_coastal_highway() -> void:
 		var side := -1.0 if direction_index == 0 else 1.0
 		var carriageway := MeshInstance3D.new()
 		carriageway.name = "HighwayCarriageway_Westbound" if direction_index == 0 else "HighwayCarriageway_Eastbound"
-		var carriageway_mesh := BoxMesh.new()
-		carriageway_mesh.size = Vector3(CARRIAGEWAY_WIDTH, 0.16, HIGHWAY_LENGTH)
-		carriageway_mesh.subdivide_width = 2
-		carriageway_mesh.subdivide_depth = 32
-		carriageway.mesh = carriageway_mesh
-		carriageway.position = Vector3(HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET, 0.075, 0.0)
+		var carriageway_center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
+		var carriageway_path := PackedVector3Array([
+			Vector3(carriageway_center_x, 0.0, -HIGHWAY_LENGTH * 0.5),
+			Vector3(carriageway_center_x, 0.0, HIGHWAY_LENGTH * 0.5)
+		])
+		carriageway.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)
+		carriageway.position = Vector3.ZERO
 		carriageway.material_override = highway_asphalt
 		carriageway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(carriageway)
@@ -811,12 +815,12 @@ func _build_coastal_highway() -> void:
 
 	var access_road := MeshInstance3D.new()
 	access_road.name = "HighwayCityConnector"
-	var access_mesh := BoxMesh.new()
-	access_mesh.size = Vector3(52.5, 0.16, 8.0)
-	access_mesh.subdivide_width = 4
-	access_mesh.subdivide_depth = 2
-	access_road.mesh = access_mesh
-	access_road.position = Vector3(-42.75, 0.095, 0.0)
+	var access_path := PackedVector3Array([
+		Vector3(-69.0, 0.0, 0.0),
+		Vector3(-16.5, 0.0, 0.0)
+	])
+	access_road.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)
+	access_road.position = Vector3.ZERO
 	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
 	connector_asphalt.uv1_scale = Vector3(24.0, 5.0, 1.0)
 	access_road.material_override = connector_asphalt
