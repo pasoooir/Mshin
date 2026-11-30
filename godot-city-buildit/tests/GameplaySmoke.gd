@@ -2448,7 +2448,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		_check(inbound_lane_position.distance_to(second_inbound_lane_position) > 1.0, "Each motorway lane index must map to its own physical lane position.")
 		highway_lane_probe.lane_index = 2
 		var third_inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
-		_check(second_inbound_lane_position.distance_to(third_inbound_lane_position) > 1.0, "All three motorway lanes per carriageway must remain physically separated.")
+		_check(second_inbound_lane_position.distance_to(third_inbound_lane_position) > 1.0, "All four motorway lanes per carriageway must remain physically separated.")
 		highway_lane_probe.free()
 
 	for service_id in ["fire_station_small", "fire_station", "fire_station_deluxe"]:
