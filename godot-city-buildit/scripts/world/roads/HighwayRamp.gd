@@ -5,6 +5,8 @@ const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 
 const RAMP_START_WIDTH := 3.7
+const CARRIAGEWAY_WIDTH := 25.9
+const CARRIAGEWAY_OFFSET := 13.35
 const GATEWAY_WIDTH := 1.32
 const ROAD_Y := 0.08
 const RAMP_START_Y := 0.16
@@ -14,7 +16,7 @@ const ENTRY_RAMP_START_Z := -112.0
 
 static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -> PackedVector3Array:
 	# The ramp touches the outer edge of the east-side carriageway, never its centre.
-	var outer_edge_x := highway_center_x + 6.0 + 11.2 * 0.5
+	var outer_edge_x := highway_center_x + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
 	# Put the ramp's inner edge exactly on the carriageway's outer edge.
 	# This creates a shared boundary instead of coplanar overlapping asphalt.
 	var start_center_x := outer_edge_x + RAMP_START_WIDTH * 0.5
@@ -30,7 +32,7 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 # The final approach is shared with the Gateway throat; the two ramps remain
 # physically separated until their merge point.
 static func get_entry_centerline(highway_center_x: float, gateway_approach: Vector3) -> PackedVector3Array:
-	var outer_edge_x := highway_center_x - 6.0 - 11.2 * 0.5
+	var outer_edge_x := highway_center_x - CARRIAGEWAY_OFFSET - CARRIAGEWAY_WIDTH * 0.5
 	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
@@ -69,6 +71,20 @@ static func build(
 	var points := get_centerline(highway_center_x, gateway_approach)
 	var widths := get_width_profile(points)
 	var ramp := RoadContainerScript.create_segment("GatewayRampSurface", points, widths, asphalt, 7.0)
+	if ramp != null:
+		parent.add_child(ramp)
+	return points
+
+
+static func build_entry(
+	parent: Node3D,
+	asphalt: Material,
+	highway_center_x: float,
+	gateway_approach: Vector3
+) -> PackedVector3Array:
+	var points := get_entry_centerline(highway_center_x, gateway_approach)
+	var widths := get_width_profile(points)
+	var ramp := RoadContainerScript.create_segment("CityToHighwayEntryRampSurface", points, widths, asphalt, 7.0)
 	if ramp != null:
 		parent.add_child(ramp)
 	return points
