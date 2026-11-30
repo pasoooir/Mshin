@@ -255,15 +255,15 @@ func _ready() -> void:
 	var starter_access: Dictionary = road_system.graph.get_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID)
 	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
 	var starter_widths: PackedFloat32Array = starter_access.get("widths", PackedFloat32Array())
-	if starter_points.size() != 3 or starter_widths.size() != 3 or starter_points[0].distance_to(gateway_points[-1]) > 0.001 or not is_equal_approx(starter_widths[0], gateway_widths[-1]):
+	if starter_points.size() != 4 or starter_widths.size() != 4 or starter_points[0].distance_to(gateway_points[-1]) > 0.001 or not is_equal_approx(starter_widths[0], gateway_widths[-1]):
 		push_error("[VisualPresentationSmoke] Starter street must join the two-lane gateway with a valid three-point transition")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0) or not is_equal_approx(starter_points[1].z, 0.0) or not is_equal_approx(starter_points[2].z, 1.0):
+	if not is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0) or not is_equal_approx(starter_points[2].x - starter_points[1].x, 4.0) or not is_equal_approx(starter_points[1].z, 0.0) or not is_equal_approx(starter_points[2].z, 0.0) or not is_equal_approx(starter_points[3].z, 1.0):
 		push_error("[VisualPresentationSmoke] Gateway width transition must be short and aligned with the city street")
 		get_tree().quit(1)
 		return
-	if not is_equal_approx(starter_widths[1], 1.16) or not is_equal_approx(starter_widths[2], 1.16) or not is_equal_approx(starter_points[2].x, 3.0):
+	if not is_equal_approx(starter_widths[1], 4.58) or not is_equal_approx(starter_widths[2], 1.16) or not is_equal_approx(starter_widths[3], 1.16) or not is_equal_approx(starter_points[3].x, 3.0):
 		push_error("[VisualPresentationSmoke] Player-facing starter road must remain constant-width after its short gateway throat")
 		get_tree().quit(1)
 		return
