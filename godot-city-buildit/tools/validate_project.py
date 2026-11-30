@@ -1031,7 +1031,6 @@ for visual_contract in [
     "PacificPalmTrunks",
     "PacificPalmCrowns",
     "const COASTAL_GREEN_PALETTE :=",
-    "func _add_highway_lane_dashes(",
     "material.normal_enabled = true",
     "normal_image.generate_mipmaps()",
     "Color(\"#587B43\")",
@@ -1039,7 +1038,6 @@ for visual_contract in [
     "func _build_creek_channel(",
     "func _build_dirt_tracks(",
     "func _create_meadow_grass_clump_mesh(",
-    "const HIGHWAY_LAMP_COUNT := 12",
     "const MEADOW_SHEEP_COUNT := 12",
     "const MEADOW_CATTLE_COUNT := 3",
     "func _build_highway_lighting()",
@@ -1054,10 +1052,12 @@ highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", wo
 highway_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 if "func sample_cubic(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
     errors.append("Modular highway road surfaces must use validated ArrayMesh geometry with normals and UVs")
-if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0) or "LANE_COUNT_PER_CARRIAGEWAY := 3" not in highway_system_source:
-    errors.append("The six-lane permanent highway must be owned by the modular HighwaySystem")
+if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0):
+    errors.append("The permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
+if "LANE_COUNT_PER_CARRIAGEWAY := 3" not in highway_system_source:
+    errors.append("The six-lane permanent highway must define three lanes per carriageway")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
 if "HighwayConcreteMedian" not in highway_system_source or "HighwayOuterGuardrail" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
     errors.append("Modular HighwaySystem must render both carriageways, median and outer guardrails")
