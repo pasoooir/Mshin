@@ -3,6 +3,7 @@ extends SceneTree
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 
 var failures: Array[String] = []
 
@@ -66,6 +67,15 @@ func _initialize() -> void:
 	_expect(
 		is_equal_approx(connector_widths[0], 3.7) and is_equal_approx(connector_widths[1], 1.32),
 		"Gateway connector must taper from 3.7 m to the exact 1.32 m city-road width."
+	)
+
+	_expect(
+		is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5),
+		"Highway outer shoulder must be a narrow 1.5 m strip, not a wide slab."
+	)
+	_expect(
+		is_equal_approx(HighwaySystemScript.RAMP_SHOULDER_OPENING_HALF_LENGTH, 22.0),
+		"Eastbound shoulder and guardrail must leave a 44 m clear ramp exit corridor."
 	)
 
 	if failures.is_empty():
