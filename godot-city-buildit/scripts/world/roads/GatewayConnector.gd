@@ -28,8 +28,10 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		push_error("[GatewayConnector] RoadSystem reference is missing.")
 		return Vector3.ZERO
 	if not road_system.has_road(GATEWAY_ROAD_CELL):
-		push_error("[GatewayConnector] Seeded Gateway cell does not exist: %s" % str(GATEWAY_ROAD_CELL))
-		return Vector3.ZERO
+		# WorldPresentation can become ready before GameBootstrap seeds starter
+		# roads. Build the external connector regardless; RoadSystem will own
+		# and render the Gateway tile as soon as the starter graph is seeded.
+		push_warning("[GatewayConnector] Gateway cell is not seeded yet; connector will meet its reserved boundary.")
 
 	var edge := get_gateway_west_edge()
 	# Join the ramp at one shared cross-section; stop exactly at the western
