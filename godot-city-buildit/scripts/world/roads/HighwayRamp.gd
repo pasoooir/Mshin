@@ -21,12 +21,9 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 
 
 static func get_width_profile(points: PackedVector3Array) -> PackedFloat32Array:
-	var widths := PackedFloat32Array()
-	for index in range(points.size()):
-		var t := float(index) / float(maxi(points.size() - 1, 1))
-		var eased := t * t * (3.0 - 2.0 * t)
-		widths.append(lerpf(RAMP_START_WIDTH, GATEWAY_WIDTH, eased))
-	return widths
+	# Keep the ramp throat constant-width. GatewayConnector owns the final
+	# taper to the 1.32 m player-road profile, so both meshes meet at 3.7 m.
+	return RoadGeometryScript.constant_widths(points, RAMP_START_WIDTH)
 
 
 static func build(
