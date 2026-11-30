@@ -71,22 +71,33 @@ static func _add_ribbon(
 
 
 static func _build_shoulder(parent: Node3D) -> void:
-	# Compact gravel shoulders sit flush against the outside edge of each asphalt carriageway.
+	# Plain rectangular gravel strips; no ribbon geometry or curve sampling.
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color("#928875")
 	material.roughness = 1.0
 	material.metallic = 0.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var half_length := HIGHWAY_LENGTH * 0.5
-	var ramp_z := RAMP_EXIT_STATION_Z
+	var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
+	var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
 	for side in [-1.0, 1.0]:
 		var center_x := HIGHWAY_CENTER_X + float(side) * SHOULDER_CENTER_OFFSET
 		var direction_name := "Westbound" if side < 0.0 else "Eastbound"
-		var opening_start := ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH
-		var opening_end := ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH
-		_add_ribbon(parent, "HighwayGravelShoulder_%s_North" % direction_name, Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, opening_start), SHOULDER_WIDTH, material)
-		_add_ribbon(parent, "HighwayGravelShoulder_%s_South" % direction_name, Vector3(center_x, SHOULDER_Y, opening_end), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
-
+		for segment in [
+			Vector2(-half_length, opening_start),
+			Vector2(opening_end, half_length)
+		]:
+			var length: float = segment.y - segment.x
+			if length <= 0.1:
+				continue
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(SHOULDER_WIDTH, 0.06, length)
+			var strip := MeshInstance3D.new()
+			strip.name = "HighwayGravelShoulder_%s_%s" % [direction_name, "North" if segment.x < opening_start else "South"]
+			strip.mesh = mesh
+			strip.position = Vector3(center_x, 0.13, (segment.x + segment.y) * 0.5)
+			strip.material_override = material
+			strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(strip)
 
 static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
 	for direction_index in range(2):
@@ -187,29 +198,39 @@ static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, 
 	var length := z_end - z_start
 	if length < 1.0:
 		return
-	# One batched metal guardrail mesh per uninterrupted roadside run.
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var beam := BoxMesh.new()
-	beam.size = Vector3(0.09, 0.16, length)
-	tool.append_from(beam, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.69, (z_start + z_end) * 0.5)))
-	var lower_beam := BoxMesh.new()
-	lower_beam.size = Vector3(0.07, 0.08, length)
-	tool.append_from(lower_beam, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.34, (z_start + z_end) * 0.5)))
-	var post := BoxMesh.new()
-	post.size = Vector3(0.12, 0.72, 0.12)
+	var center_z := (z_start + z_end) * 0.5
+	# Two ordinary straight box rails.
+	for rail_data in [
+		{"name": "UpperRail", "y": 0.69, "height": 0.14},
+		{"name": "LowerRail", "y": 0.39, "height": 0.08}
+	]:
+		var rail_mesh := BoxMesh.new()
+		rail_mesh.size = Vector3(0.10, float(rail_data.height), length)
+		var rail := MeshInstance3D.new()
+		rail.name = node_name + "_" + str(rail_data.name)
+		rail.mesh = rail_mesh
+		rail.position = Vector3(x, float(rail_data.y), center_z)
+		rail.material_override = material
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(rail)
+	# Posts are identical boxes placed at regular four-metre intervals.
+	var post_mesh := BoxMesh.new()
+	post_mesh.size = Vector3(0.12, 0.72, 0.12)
 	var post_count := maxi(2, ceili(length / 4.0) + 1)
+	var posts := MultiMesh.new()
+	posts.transform_format = MultiMesh.TRANSFORM_3D
+	posts.mesh = post_mesh
+	posts.instance_count = post_count
 	for index in range(post_count):
 		var t := float(index) / float(post_count - 1)
 		var z := lerpf(z_start + 0.15, z_end - 0.15, t)
-		tool.append_from(post, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.42, z)))
-	var rail := MeshInstance3D.new()
-	rail.name = node_name
-	rail.mesh = tool.commit()
-	rail.material_override = material
-	rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(rail)
-
+		posts.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, 0.42, z)))
+	var post_instance := MultiMeshInstance3D.new()
+	post_instance.name = node_name + "_Posts"
+	post_instance.multimesh = posts
+	post_instance.material_override = material
+	post_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(post_instance)
 
 static func _build_guardrails(parent: Node3D) -> void:
 	var material := StandardMaterial3D.new()
