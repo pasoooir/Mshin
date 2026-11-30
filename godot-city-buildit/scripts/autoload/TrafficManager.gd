@@ -196,8 +196,9 @@ func get_speed_multiplier_for_cell(_cell: Vector2i, vehicle_kind: String = "civi
 func get_speed_for_segment(from_cell: Vector2i, to_cell: Vector2i, vehicle_kind: String = "civilian") -> float:
 	if vehicle_kind == "highway":
 		var ramp_segment := (
-			(from_cell.x == HIGHWAY_GRID_X and from_cell.y >= -56 and from_cell.y <= -1)
-			or (to_cell.x == HIGHWAY_GRID_X and to_cell.y >= -56 and to_cell.y <= -1)
+			from_cell.x == HIGHWAY_GRID_X and to_cell.x == HIGHWAY_GRID_X
+			and from_cell.y >= -56 and from_cell.y <= -1
+			and to_cell.y >= -56 and to_cell.y <= -1
 		)
 		var gateway_connector_segment := (
 			from_cell.y == -1 and to_cell.y == -1
