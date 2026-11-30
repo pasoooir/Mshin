@@ -9,6 +9,7 @@ const HighwaySweptSurface = preload("res://scripts/world/HighwaySweptSurface.gd"
 
 const RAMP_WIDTH := 5.2
 const ROAD_WIDTH := 8.5
+const CITY_ROAD_WIDTH := 1.32
 const LOOP_RADIUS := 22.0
 const LOOP_SAMPLES := 96
 const APPROACH_SAMPLES := 32
@@ -17,7 +18,7 @@ const UNDERPASS_ROOF_Y := 0.35
 const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_HALF_LENGTH := 350.0
-const GATEWAY := Vector3(-45.0, 0.16, -1.32)
+const GATEWAY := Vector3(-45.0, 0.16, -1.0)
 const LOOP_CENTER := Vector3(-110.0, 0.16, 62.0)
 const ROAD_MATERIAL_COLOR := Color("#555C59")
 
@@ -96,7 +97,7 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 	# The road crosses below the uninterrupted motorway with 4.5 m clear height.
 	# Long approach slopes are deliberately separate from the level tunnel floor.
 	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])
-	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, ROAD_WIDTH, asphalt)
+	_add_tapered_ribbon(parent, "TrumpetGatewayConnector", gateway_link, CITY_ROAD_WIDTH, ROAD_WIDTH, asphalt)
 	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(57.0, 0.16, 0.0),
 		Vector3(35.0, -1.39, 0.0),
@@ -149,8 +150,8 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
 	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
 		var points := get_ramp_path(ramp_id)
-		_add_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, asphalt)
-		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge")
+		_add_tapered_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
+		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge", CITY_ROAD_WIDTH + 0.24)
 
 
 static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Material) -> void:
@@ -168,10 +169,19 @@ static func _add_ribbon(parent: Node3D, node_name: String, points: PackedVector3
 	parent.add_child(instance)
 
 
-static func _add_ramp_edge(parent: Node3D, points: PackedVector3Array, width: float, node_name: String) -> void:
+static func _add_tapered_ribbon(parent: Node3D, node_name: String, points: PackedVector3Array, start_width: float, end_width: float, asphalt: Material) -> void:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = HighwaySweptSurface.build_ribbon_mesh(points, start_width, 0.0, 8.0, end_width)
+	instance.material_override = asphalt
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+
+
+static func _add_ramp_edge(parent: Node3D, points: PackedVector3Array, width: float, node_name: String, end_width: float = -1.0) -> void:
 	var edge := MeshInstance3D.new()
 	edge.name = node_name
-	edge.mesh = HighwaySweptSurface.build_ribbon_mesh(points, width, -0.035)
+	edge.mesh = HighwaySweptSurface.build_ribbon_mesh(points, width, -0.035, 8.0, end_width)
 	edge.material_override = _concrete_material()
 	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(edge)

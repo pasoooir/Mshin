@@ -30,7 +30,24 @@ func _initialize() -> void:
 		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-61.0, 0.16, 350.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
 
 	_expect(is_equal_approx(CircularInterchange.UNDERPASS_Y, -4.5), "The underpass road level must provide the specified 4.5 m vertical separation from the motorway surface.")
-	_expect(root.get_node_or_null("TrumpetGatewayConnector") != null, "The underpass approach must connect to the permanent buildable city gateway.")
+	var gateway_connector := root.get_node_or_null("TrumpetGatewayConnector") as MeshInstance3D
+	_expect(gateway_connector != null, "The underpass approach must connect to the permanent buildable city gateway.")
+	if gateway_connector != null and gateway_connector.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(gateway_connector.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Gateway width at the buildable city edge must match a level-one player road.")
+		_expect(is_equal_approx(_mesh_end_width(gateway_connector.mesh), CircularInterchange.ROAD_WIDTH), "Gateway taper must preserve the full interchange width at the highway end.")
+
+	var east_ramp := root.get_node_or_null("Trumpet_EastboundDirectExit") as MeshInstance3D
+	if east_ramp != null and east_ramp.mesh != null:
+		_expect(is_equal_approx(_mesh_end_width(east_ramp.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Direct highway exit must taper to the same width as player-built roads.")
+	_expect(is_equal_approx(
+		CircularInterchange.CITY_ROAD_WIDTH,
+		0.66 * 2.0
+	), "The interchange city-edge width must be sourced from the actual level-one RoadSystem width.")
+	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_expect(road_system_source.contains("const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [0.66"), "Player-road base width must remain 0.66 m half-width in RoadSystem.")
+	_expect(road_system_source.contains("const GATEWAY_ROAD_CELL := Vector2i(-23, -1)"), "The starter gateway road cell must remain stable.")
+	var gateway_cell_center := Vector3(-23.0 * 2.0 + 1.0, 0.16, -1.0 * 2.0 + 1.0)
+	_expect(CircularInterchange.GATEWAY.distance_to(gateway_cell_center) < 0.001, "Gateway centerline must align exactly with the seeded player-road tile.")
 	root.free()
 
 	if failures.is_empty():
@@ -45,3 +62,20 @@ func _initialize() -> void:
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
+
+
+
+func _mesh_start_width(mesh: Mesh) -> float:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if vertices.size() < 4:
+		return -1.0
+	return vertices[0].distance_to(vertices[1])
+
+
+func _mesh_end_width(mesh: Mesh) -> float:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if vertices.size() < 4:
+		return -1.0
+	return vertices[vertices.size() - 2].distance_to(vertices[vertices.size() - 1])
