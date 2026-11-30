@@ -43,7 +43,11 @@ func _initialize() -> void:
 
 	var east_ramp := root.get_node_or_null("Trumpet_EastboundDirectExit") as MeshInstance3D
 	if east_ramp != null and east_ramp.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(east_ramp.mesh), CircularInterchange.RAMP_WIDTH), "Direct ramp must use the full interchange ramp width at its motorway end.")
 		_expect(is_equal_approx(_mesh_end_width(east_ramp.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Direct highway exit must taper to the same width as player-built roads.")
+	var left_loop := root.get_node_or_null("TrumpetMajorLeftTurnLoop") as MeshInstance3D
+	if left_loop != null and left_loop.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(left_loop.mesh), CircularInterchange.RAMP_WIDTH), "The circular left-turn loop must use the full ramp width.")
 	_expect(is_equal_approx(
 		CircularInterchange.CITY_ROAD_WIDTH,
 		0.66 * 2.0
