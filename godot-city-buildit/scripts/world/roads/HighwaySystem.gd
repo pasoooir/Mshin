@@ -14,7 +14,6 @@ const SHOULDER_WIDTH := 1.5
 const SHOULDER_EDGE_OVERLAP := 0.04
 const SHOULDER_CENTER_OFFSET := CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5 + SHOULDER_WIDTH * 0.5 - SHOULDER_EDGE_OVERLAP
 const SHOULDER_Y := 0.055
-const GUARDRAIL_X_OFFSET := SHOULDER_CENTER_OFFSET + SHOULDER_WIDTH * 0.5 - 0.10
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
 const LANE_COUNT_PER_CARRIAGEWAY := 7
@@ -22,10 +21,13 @@ const TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2
 const ASPHALT_TOTAL_WIDTH := CARRIAGEWAY_WIDTH * 2.0 + MEDIAN_WIDTH
 const LANE_WIDTH := CARRIAGEWAY_WIDTH / float(LANE_COUNT_PER_CARRIAGEWAY)
 const LANE_CENTER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET + LANE_WIDTH * 1.5,
-	CARRIAGEWAY_OFFSET + LANE_WIDTH * 0.5,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH * 0.5,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH * 1.5
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 3.0,
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 2.0,
+	CARRIAGEWAY_OFFSET + LANE_WIDTH,
+	CARRIAGEWAY_OFFSET,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 2.0,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 3.0
 ]
 const LANE_DIVIDER_OFFSETS: Array[float] = [
 	-LANE_WIDTH * 2.5,
@@ -38,7 +40,6 @@ const LANE_DIVIDER_OFFSETS: Array[float] = [
 const EDGE_LINE_OFFSET := CARRIAGEWAY_WIDTH * 0.5 - 0.35
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
-const RAMP_SHOULDER_OPENING_HALF_LENGTH := 22.0
 const RAMP_EXIT_STATION_Z := -112.0
 
 
@@ -187,58 +188,3 @@ static func _build_lane_markings(parent: Node3D) -> void:
 static func get_edge_line_ranges(_direction_index: int, _offset: float) -> Array[Vector2]:
 	return [Vector2(-HIGHWAY_LENGTH * 0.5, HIGHWAY_LENGTH * 0.5)]
 
-
-static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, z_start: float, z_end: float, material: Material) -> void:
-	var length := z_end - z_start
-	if length < 1.0:
-		return
-	var center_z := (z_start + z_end) * 0.5
-	# Two ordinary straight box rails.
-	for rail_data in [
-		{"name": "UpperRail", "y": 0.66, "height": 0.14},
-		{"name": "LowerRail", "y": 0.36, "height": 0.08}
-	]:
-		var rail_mesh := BoxMesh.new()
-		rail_mesh.size = Vector3(0.10, float(rail_data.height), length)
-		var rail := MeshInstance3D.new()
-		rail.name = node_name + "_" + str(rail_data.name)
-		rail.mesh = rail_mesh
-		rail.position = Vector3(x, float(rail_data.y), center_z)
-		rail.material_override = material
-		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(rail)
-	# Posts are identical boxes placed at regular four-metre intervals.
-	var post_mesh := BoxMesh.new()
-	post_mesh.size = Vector3(0.12, 0.80, 0.12)
-	var post_count := maxi(2, ceili(length / 4.0) + 1)
-	var posts := MultiMesh.new()
-	posts.transform_format = MultiMesh.TRANSFORM_3D
-	posts.mesh = post_mesh
-	posts.instance_count = post_count
-	for index in range(post_count):
-		var t := float(index) / float(post_count - 1)
-		var z := lerpf(z_start + 0.15, z_end - 0.15, t)
-		posts.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, 0.40, z)))
-	var post_instance := MultiMeshInstance3D.new()
-	post_instance.name = node_name + "_Posts"
-	post_instance.multimesh = posts
-	post_instance.material_override = material
-	post_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(post_instance)
-
-static func _build_guardrails(parent: Node3D) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#AEB6B8")
-	material.metallic = 0.72
-	material.roughness = 0.38
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var z_min := -HIGHWAY_LENGTH * 0.5
-	var z_max := HIGHWAY_LENGTH * 0.5
-	var west_x := HIGHWAY_CENTER_X - GUARDRAIL_X_OFFSET
-	var east_x := HIGHWAY_CENTER_X + GUARDRAIL_X_OFFSET
-	var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
-	var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_North", west_x, z_min, opening_start, material)
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_South", west_x, opening_end, z_max, material)
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
