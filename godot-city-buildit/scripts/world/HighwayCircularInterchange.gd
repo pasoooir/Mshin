@@ -344,7 +344,7 @@ static func _add_junction_apron(parent: Node3D, node_name: String, arms: Array, 
 		var side := Vector3.UP.cross(tangent).normalized()
 		var half_width := float(arm["width"]) * 0.5
 		for along in [0.0, 2.0]:
-			var center := point + tangent * along
+			var center: Vector3 = point + tangent * float(along)
 			footprint.append(Vector2(center.x - side.x * half_width, center.z - side.z * half_width))
 			footprint.append(Vector2(center.x + side.x * half_width, center.z + side.z * half_width))
 	if footprint.size() < 6:
