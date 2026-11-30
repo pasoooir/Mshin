@@ -306,4 +306,5 @@ func _tunnel_concrete_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color("#A4A9A7")
 	material.roughness = 0.88
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return material
