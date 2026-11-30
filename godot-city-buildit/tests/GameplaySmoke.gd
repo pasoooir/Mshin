@@ -2427,6 +2427,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var southbound_route: Array[Vector2i] = TrafficManager.build_highway_route(false)
 	_check(northbound_route.front().y == TrafficManager.HIGHWAY_MAX_GRID_Z and northbound_route.back().y == TrafficManager.HIGHWAY_MIN_GRID_Z, "Northbound motorway traffic must run only toward the north exit.")
 	_check(southbound_route.front().y == TrafficManager.HIGHWAY_MIN_GRID_Z and southbound_route.back().y == TrafficManager.HIGHWAY_MAX_GRID_Z, "Southbound motorway traffic must run only toward the south exit.")
+	_check(northbound_route.size() * RoadSystemScript.GRID_SIZE == WorldPresentationScript.HIGHWAY_LENGTH, "Motorway traffic routes must cover the complete 700 m rendered highway, not only its central 176 m.")
 	var city_bound_highway_route: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(true)
 	_check(city_bound_highway_route.size() > northbound_route.size(), "A motorway vehicle must continue from the external highway into the city instead of leaving on an isolated highway-only loop.")
 	_check(city_bound_highway_route.has(road_system.GATEWAY_ROAD_CELL), "The motorway-to-city route must include the permanent road Gateway.")
