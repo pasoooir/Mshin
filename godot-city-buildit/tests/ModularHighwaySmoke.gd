@@ -103,6 +103,10 @@ func _initialize() -> void:
 		"Seven motorway lanes must retain a standard 3.7 m lane width."
 	)
 	_expect(
+		HighwaySystemScript.LANE_CENTER_OFFSETS.size() == 7 and HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 6,
+		"Each carriageway must have seven lane centre positions and six dashed dividers."
+	)
+	_expect(
 		is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5),
 		"Highway outer shoulder must remain a 1.5 m gravel strip."
 	)
