@@ -1054,7 +1054,7 @@ highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", wo
 highway_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 if "func sample_cubic(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
     errors.append("Modular highway road surfaces must use validated ArrayMesh geometry with normals and UVs")
-if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0) or "HIGHWAY_LANE_COUNT" not in world_source:
+if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0) or "LANE_COUNT_PER_CARRIAGEWAY := 3" not in highway_system_source:
     errors.append("The six-lane permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
@@ -1086,15 +1086,14 @@ if "connections.append(DIR_LEFT)" not in road_system_source:
     errors.append("RoadSystem must expose the permanent Gateway west connection")
 if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -5" not in land_expansion_source:
     errors.append("Land expansion reservation must follow the relocated highway corridor")
-lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
     errors.append("Motorway light poles must be instanced on both sides of the permanent highway")
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
-if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0):
-    errors.append("Highway lane markings must be batched and repeated along the full road")
+if "SurfaceTool.new()" not in highway_system_source or "HighwayLaneDashes" not in highway_system_source:
+    errors.append("Highway lane markings must be batched in the modular HighwaySystem")
 
 starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if starter_world_builder is None:
