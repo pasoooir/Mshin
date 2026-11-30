@@ -7,14 +7,13 @@ class_name HighwayCircularInterchange
 
 const HighwaySweptSurface = preload("res://scripts/world/HighwaySweptSurface.gd")
 
-const RAMP_WIDTH := 5.2
+const RAMP_WIDTH := 12.0
 const ROAD_WIDTH := 8.5
 const CITY_ROAD_WIDTH := 1.32
 const LOOP_RADIUS := 22.0
 const LOOP_SAMPLES := 96
 const APPROACH_SAMPLES := 32
 const UNDERPASS_Y := -4.5
-const UNDERPASS_ROOF_Y := 0.35
 const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
 const HIGHWAY_HALF_LENGTH := 350.0
@@ -96,8 +95,18 @@ static func _sample_beziers(segments: Array) -> PackedVector3Array:
 static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material) -> void:
 	# The road crosses below the uninterrupted motorway with 4.5 m clear height.
 	# Long approach slopes are deliberately separate from the level tunnel floor.
-	var gateway_link := PackedVector3Array([GATEWAY, Vector3(57.0, 0.16, 0.0)])
-	_add_tapered_ribbon(parent, "TrumpetGatewayConnector", gateway_link, CITY_ROAD_WIDTH, ROAD_WIDTH, asphalt)
+	# Keep the long city approach at the exact player-road width. Widen only
+	# over the final 18 m into the interchange approach, avoiding a long wedge
+	# of motorway-width asphalt across the starter-city terrain.
+	# The seeded starter road grid spans tile centres x=-45 m through x=3 m.
+	# Keep the permanent gateway road aligned with that grid, then widen only
+	# after the last starter tile so no narrow strip runs across empty terrain.
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(3.0, 0.16, -1.0)])
+	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, CITY_ROAD_WIDTH, asphalt)
+	var gateway_flare := PackedVector3Array([Vector3(3.0, 0.16, -1.0), Vector3(21.0, 0.16, 0.0)])
+	_add_tapered_ribbon(parent, "TrumpetGatewayFlare", gateway_flare, CITY_ROAD_WIDTH, ROAD_WIDTH, asphalt)
+	var gateway_wide_link := PackedVector3Array([Vector3(21.0, 0.16, 0.0), Vector3(57.0, 0.16, 0.0)])
+	_add_ribbon(parent, "TrumpetGatewayWideLink", gateway_wide_link, ROAD_WIDTH, asphalt)
 	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(57.0, 0.16, 0.0),
 		Vector3(35.0, -1.39, 0.0),
@@ -125,15 +134,9 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 		road_points.append(approach_west[index])
 	_add_ribbon(parent, "TrumpetVillageUnderpassRoad", road_points, ROAD_WIDTH, asphalt)
 
-	var roof := MeshInstance3D.new()
-	roof.name = "TrumpetUnderpassRoof"
-	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(96.0, 0.55, ROAD_WIDTH + 1.8)
-	roof.mesh = roof_mesh
-	roof.position = Vector3(-55.0, UNDERPASS_ROOF_Y, 0.0)
-	roof.material_override = _concrete_material()
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(roof)
+	# Keep the underpass open-cut. A full-width surface-level concrete lid
+	# covered the live motorway in WebGL and appeared as a detached white slab.
+	# The retaining walls below define the trench without hiding either road.
 
 	for side in [-1.0, 1.0]:
 		var wall := MeshInstance3D.new()
@@ -150,14 +153,93 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
 	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
 		var points := get_ramp_path(ramp_id)
-		_add_tapered_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
-		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge", CITY_ROAD_WIDTH + 0.24)
+		var node_name: String = "Trumpet_" + str(ramp_id)
+		if ramp_id == "EastboundDirectExit":
+			# Keep the motorway ramp at full width along its full length. Only
+			# the final 18 m transitions to the player-road gateway width.
+			var split := _split_terminal_taper(points, 18.0)
+			var main_path: PackedVector3Array = split.get("main", PackedVector3Array())
+			var taper_path: PackedVector3Array = split.get("taper", PackedVector3Array())
+			_add_ribbon(parent, node_name, main_path, RAMP_WIDTH, asphalt)
+			_add_ramp_edge(parent, main_path, RAMP_WIDTH + 0.24, node_name + "_Edge")
+			_add_tapered_ribbon(parent, node_name + "_GatewayTaper", taper_path, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
+			_add_ramp_edge(parent, taper_path, RAMP_WIDTH + 0.24, node_name + "_GatewayTaper_Edge", CITY_ROAD_WIDTH + 0.24)
+		else:
+			# The westbound ramp joins the full-width underpass portal; it must
+			# never taper to the narrow player-road width at that portal.
+			_add_ribbon(parent, node_name, points, RAMP_WIDTH, asphalt)
+			_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, node_name + "_Edge")
+		_add_ramp_lane_markings(parent, points, node_name + "_LaneMarkings")
+
+
+static func _split_terminal_taper(points: PackedVector3Array, taper_length: float) -> Dictionary:
+	if points.size() < 2:
+		return {"main": PackedVector3Array(), "taper": PackedVector3Array()}
+	var travelled_from_end := 0.0
+	for index in range(points.size() - 1, 0, -1):
+		var start := points[index - 1]
+		var finish := points[index]
+		var segment_length := start.distance_to(finish)
+		if travelled_from_end + segment_length >= taper_length:
+			var remaining := taper_length - travelled_from_end
+			var fraction_from_finish := remaining / segment_length
+			var split_point := finish.lerp(start, fraction_from_finish)
+			var main_path := PackedVector3Array()
+			for main_index in range(index):
+				main_path.append(points[main_index])
+			main_path.append(split_point)
+			var taper_path := PackedVector3Array([split_point, finish])
+			for taper_index in range(index + 1, points.size()):
+				taper_path.append(points[taper_index])
+			return {"main": main_path, "taper": taper_path}
+		travelled_from_end += segment_length
+	return {"main": PackedVector3Array(), "taper": points}
 
 
 static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Material) -> void:
 	var points := get_major_left_loop_path()
 	_add_ribbon(parent, "TrumpetMajorLeftTurnLoop", points, RAMP_WIDTH, asphalt)
 	_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "TrumpetMajorLeftTurnLoop_Edge")
+	_add_ramp_lane_markings(parent, points, "TrumpetMajorLeftTurnLoop_LaneMarkings")
+
+
+static func _add_ramp_lane_markings(parent: Node3D, points: PackedVector3Array, node_name: String) -> void:
+	# A broken centre line makes the swept asphalt read as a drivable ramp at
+	# mobile zoom levels. One MultiMesh keeps the markings inexpensive.
+	if points.size() < 2:
+		return
+	var dash_mesh := BoxMesh.new()
+	dash_mesh.size = Vector3(0.14, 0.025, 3.0)
+	var transforms: Array[Transform3D] = []
+	var distance_since_dash := 0.0
+	for index in range(1, points.size()):
+		var start := points[index - 1]
+		var finish := points[index]
+		var segment := finish - start
+		var segment_length := Vector2(segment.x, segment.z).length()
+		if segment_length < 0.05:
+			continue
+		distance_since_dash += segment_length
+		if distance_since_dash >= 12.0:
+			var midpoint := (start + finish) * 0.5
+			var yaw := atan2(segment.x, segment.z)
+			transforms.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(midpoint.x, midpoint.y + 0.045, midpoint.z)))
+			distance_since_dash = 0.0
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = dash_mesh
+	multimesh.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		multimesh.set_instance_transform(index, transforms[index])
+	var markings := MultiMeshInstance3D.new()
+	markings.name = node_name
+	markings.multimesh = multimesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#E9ECE8")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	markings.material_override = material
+	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(markings)
 
 
 static func _add_ribbon(parent: Node3D, node_name: String, points: PackedVector3Array, width: float, asphalt: Material) -> void:
