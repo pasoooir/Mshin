@@ -40,12 +40,13 @@ func _run() -> void:
 	var starter_access: Dictionary = roads.graph.get_path(RoadSystem.STARTER_ACCESS_PATH_ID)
 	var starter_points: PackedVector3Array = starter_access["points"]
 	var starter_widths: PackedFloat32Array = starter_access["widths"]
-	assert(starter_points.size() == 3 and starter_widths.size() == 3)
+	assert(starter_points.size() == 4 and starter_widths.size() == 4)
 	assert(starter_points[0].distance_to(gateway_points[-1]) < 0.001)
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
 	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0))
-	assert(is_equal_approx(starter_points[1].z, 0.0) and is_equal_approx(starter_points[2].z, 1.0))
-	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16))
+	assert(is_equal_approx(starter_points[2].x - starter_points[1].x, 4.0))
+	assert(is_equal_approx(starter_points[1].z, 0.0) and is_equal_approx(starter_points[2].z, 0.0) and is_equal_approx(starter_points[3].z, 1.0))
+	assert(is_equal_approx(starter_widths[1], 4.58) and is_equal_approx(starter_widths[2], 1.16) and is_equal_approx(starter_widths[3], 1.16))
 	var starter_gateway_node: int = roads.graph.get_path_endpoint_nodes(RoadSystem.STARTER_ACCESS_PATH_ID).x
 	assert(roads.graph.get_node_paths(starter_gateway_node).size() == 2)
 	assert(not RoadJunctionMeshGeneratorV4.requires_patch(roads.graph, starter_gateway_node), "Straight gateway continuation must not create a wide degree-two junction apron.")
