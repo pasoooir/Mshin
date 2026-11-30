@@ -37,6 +37,15 @@ func _initialize() -> void:
 
 	_expect(west_exit.size() > 20, "Westbound direct exit path must be sampled.")
 	_expect(loop_route.size() > 100, "The single major-left-turn loop must be a continuous sampled route.")
+	var loop_min_y := 1000.0
+	var loop_max_y := -1000.0
+	for point in loop_route:
+		loop_min_y = minf(loop_min_y, point.y)
+		loop_max_y = maxf(loop_max_y, point.y)
+	_expect(loop_max_y >= 5.45, "The major loop must cross the motorway on an elevated bridge with 5.5 m deck level.")
+	_expect(loop_min_y <= 0.17, "The elevated loop must descend back to the eastbound carriageway.")
+	_expect(root.get_node_or_null("TrumpetLoopBridgeConcreteDeck") is MeshInstance3D, "The elevated loop must have a concrete bridge deck.")
+	_expect(root.get_node_or_null("TrumpetLoopBridgePier_00") is MeshInstance3D, "The elevated loop must have structural piers.")
 	if east_exit.size() > 0:
 		_expect(east_exit[east_exit.size() - 1].distance_to(CircularInterchange.GATEWAY) < 0.01, "Eastbound exit must terminate at the permanent city gateway.")
 	if west_exit.size() > 0 and loop_route.size() > 0:
