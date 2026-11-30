@@ -11,8 +11,9 @@ const HIGHWAY_LENGTH := 700.0
 const CARRIAGEWAY_WIDTH := 11.2
 const CARRIAGEWAY_OFFSET := 6.0
 const SHOULDER_WIDTH := 1.5
-const SHOULDER_CENTER_OFFSET := 12.5
-const SHOULDER_Y := 0.105
+const SHOULDER_CENTER_OFFSET := CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5 + SHOULDER_WIDTH * 0.5
+const SHOULDER_Y := 0.125
+const GUARDRAIL_X_OFFSET := SHOULDER_CENTER_OFFSET + SHOULDER_WIDTH * 0.5 + 0.24
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
 const LANE_COUNT_PER_CARRIAGEWAY := 3
@@ -70,21 +71,21 @@ static func _add_ribbon(
 
 
 static func _build_shoulder(parent: Node3D) -> void:
+	# Compact gravel shoulders sit flush against the outside edge of each asphalt carriageway.
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#777D79")
+	material.albedo_color = Color("#928875")
 	material.roughness = 1.0
+	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var half_length := HIGHWAY_LENGTH * 0.5
 	var ramp_z := RAMP_EXIT_STATION_Z
 	for side in [-1.0, 1.0]:
 		var center_x := HIGHWAY_CENTER_X + float(side) * SHOULDER_CENTER_OFFSET
-		if side > 0.0:
-			# Leave a real opening where the ramp leaves the eastbound carriageway.
-			_add_ribbon(parent, "HighwayShoulder_Eastbound_North", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH), SHOULDER_WIDTH, material)
-			_add_ribbon(parent, "HighwayShoulder_Eastbound_South", Vector3(center_x, SHOULDER_Y, ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
-		else:
-			_add_ribbon(parent, "HighwayShoulder_Westbound_North", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH), SHOULDER_WIDTH, material)
-			_add_ribbon(parent, "HighwayShoulder_Westbound_South", Vector3(center_x, SHOULDER_Y, ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
+		var direction_name := "Westbound" if side < 0.0 else "Eastbound"
+		var opening_start := ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH
+		var opening_end := ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH
+		_add_ribbon(parent, "HighwayGravelShoulder_%s_North" % direction_name, Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, opening_start), SHOULDER_WIDTH, material)
+		_add_ribbon(parent, "HighwayGravelShoulder_%s_South" % direction_name, Vector3(center_x, SHOULDER_Y, opening_end), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
 
 
 static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
@@ -183,30 +184,46 @@ static func get_edge_line_ranges(direction_index: int, offset: float) -> Array[V
 
 
 static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, z_start: float, z_end: float, material: Material) -> void:
-	if z_end - z_start < 0.5:
+	var length := z_end - z_start
+	if length < 1.0:
 		return
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.14, 0.58, z_end - z_start)
+	# One batched metal guardrail mesh per uninterrupted roadside run.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var beam := BoxMesh.new()
+	beam.size = Vector3(0.09, 0.16, length)
+	tool.append_from(beam, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.69, (z_start + z_end) * 0.5)))
+	var lower_beam := BoxMesh.new()
+	lower_beam.size = Vector3(0.07, 0.08, length)
+	tool.append_from(lower_beam, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.34, (z_start + z_end) * 0.5)))
+	var post := BoxMesh.new()
+	post.size = Vector3(0.12, 0.72, 0.12)
+	var post_count := maxi(2, ceili(length / 4.0) + 1)
+	for index in range(post_count):
+		var t := float(index) / float(post_count - 1)
+		var z := lerpf(z_start + 0.15, z_end - 0.15, t)
+		tool.append_from(post, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.42, z)))
 	var rail := MeshInstance3D.new()
 	rail.name = node_name
-	rail.mesh = mesh
-	rail.position = Vector3(x, 0.46, (z_start + z_end) * 0.5)
+	rail.mesh = tool.commit()
 	rail.material_override = material
 	rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rail)
 
 
 static func _build_guardrails(parent: Node3D) -> void:
-	var material := RoadMaterialsScript.make_concrete()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#AEB6B8")
+	material.metallic = 0.72
+	material.roughness = 0.38
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var z_min := -HIGHWAY_LENGTH * 0.5
 	var z_max := HIGHWAY_LENGTH * 0.5
-	var west_x := HIGHWAY_CENTER_X - 13.35
-	var east_x := HIGHWAY_CENTER_X + 13.35
+	var west_x := HIGHWAY_CENTER_X - GUARDRAIL_X_OFFSET
+	var east_x := HIGHWAY_CENTER_X + GUARDRAIL_X_OFFSET
 	var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
 	var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_North", west_x, z_min, opening_start, material)
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_South", west_x, opening_end, z_max, material)
-	# The eastbound outer barrier must have a physical gap for the exit ramp.
-	# Its opening shares the same station and clear length as the shoulder gap.
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
+	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Westbound_North", west_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Westbound_South", west_x, opening_end, z_max, material)
+	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayMetalGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
