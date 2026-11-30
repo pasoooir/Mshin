@@ -2,6 +2,7 @@ extends RefCounted
 class_name HighwayRamp
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 
 const RAMP_START_WIDTH := 3.7
 const GATEWAY_WIDTH := 1.32
@@ -27,7 +28,7 @@ static func build(
 		var t := float(index) / float(points.size() - 1)
 		var eased := t * t * (3.0 - 2.0 * t)
 		widths.append(lerpf(RAMP_START_WIDTH, GATEWAY_WIDTH, eased))
-	var ramp := RoadGeometryScript.create_road_instance("GatewayRampSurface", points, widths, asphalt, 7.0)
+	var ramp := RoadContainerScript.create_segment("GatewayRampSurface", points, widths, asphalt, 7.0)
 	if ramp != null:
 		parent.add_child(ramp)
 	return points
