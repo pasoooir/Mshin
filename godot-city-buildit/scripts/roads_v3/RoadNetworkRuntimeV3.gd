@@ -68,7 +68,7 @@ func set_road_mode(active: bool) -> void:
 		cancel_stroke()
 	road_mode_changed.emit(is_road_mode)
 
-func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
+func begin_stroke(start: Vector3, width: float = 4.0) -> bool:
 	if not is_road_mode or _stroke_controller != null:
 		return false
 	_stroke_graph = Graph.from_dict(graph.to_dict())
@@ -80,7 +80,7 @@ func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
 		return false
 	return true
 
-func append_stroke_point(point: Vector3, width: float = 1.16) -> bool:
+func append_stroke_point(point: Vector3, width: float = 4.0) -> bool:
 	if _stroke_controller == null or not _stroke_controller.append_point(point, width):
 		return false
 	return update_stroke_preview()
