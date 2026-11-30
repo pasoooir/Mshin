@@ -44,6 +44,9 @@ func _initialize() -> void:
 		CircularInterchange.CITY_ROAD_WIDTH,
 		RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0
 	), "The interchange city-edge width must be sourced from the actual level-one RoadSystem width.")
+	var gateway_cell: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
+	var gateway_cell_center := Vector3(float(gateway_cell.x) * RoadSystemScript.GRID_SIZE + RoadSystemScript.GRID_HALF, 0.16, float(gateway_cell.y) * RoadSystemScript.GRID_SIZE + RoadSystemScript.GRID_HALF)
+	_expect(CircularInterchange.GATEWAY.distance_to(gateway_cell_center) < 0.001, "Gateway centerline must align exactly with the seeded player-road tile.")
 	root.free()
 
 	if failures.is_empty():
