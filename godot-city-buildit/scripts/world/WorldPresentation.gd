@@ -476,39 +476,62 @@ func _build_meadow_biome_overlays() -> void:
 
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
-	# Golf-course-style continuous turf: broad, smooth colour drift only.
-	# No exposed-soil masks, dry patches, rock fields or mottled biome islands.
+	# Buildable plots remain level and uncluttered. Outside owned plots the
+	# land reads as a stylized golf course: broad fairway ribbons, putting-green
+	# shapes, muted rough and a few soft sand-bunker forms.
 	surface.set_uv(Vector2(point.x * 0.11, point.z * 0.11))
 	var coast := _coastline(point.z)
 	var broad := sin(point.x * 0.012 + point.z * 0.009) * 0.5 + cos(point.z * 0.014 - point.x * 0.011) * 0.5
 	var fine := sin(point.x * 0.19 + point.z * 0.17) * cos(point.z * 0.16 - point.x * 0.13)
-	var turf := Color("#54864A").lerp(Color("#6F9D58"), clampf(0.50 + broad * 0.20 + fine * 0.025, 0.0, 1.0))
-	var color := turf
-	# Preserve the land-ownership visual distinction on the new uniform turf.
-	# Unlocked/buildable land stays brighter; locked expansion land is subtly muted.
-	if not LandExpansionManager.is_world_position_unlocked(point):
-		color = color.lerp(Color("#78835E"), 0.05)
+	var buildable := LandExpansionManager.is_world_position_unlocked(point)
+	var rough := Color("#71875B").lerp(Color("#87966A"), clampf(0.5 + broad * 0.22 + fine * 0.035, 0.0, 1.0))
+	var fairway_center := -236.0 + sin(point.z * 0.016) * 30.0 + sin(point.z * 0.039) * 8.0
+	var fairway_distance := absf(point.x - fairway_center)
+	var fairway_mask := 1.0 - smoothstep(27.0, 43.0, fairway_distance)
+	var fairway := Color("#8EAD68").lerp(Color("#A6BD79"), clampf(0.48 + broad * 0.12, 0.0, 1.0))
+	var color := rough.lerp(fairway, fairway_mask * 0.92)
+	# Two broad putting-green islands provide recognizable golf-course shapes
+	# without introducing props or obstacles into the city construction area.
+	for green_center in [Vector2(-318.0, -88.0), Vector2(-151.0, 92.0)]:
+		var green_delta := Vector2(point.x - green_center.x, point.z - green_center.y)
+		var green_radius := sqrt(pow(green_delta.x / 19.0, 2.0) + pow(green_delta.y / 14.0, 2.0))
+		var green_mask := 1.0 - smoothstep(0.82, 1.12, green_radius)
+		color = color.lerp(Color("#A9C27A"), green_mask * 0.94)
+	# Soft, pale sand traps; these are low-contrast surface shapes, not raised
+	# geometry, and are kept west of the highway/city footprint.
+	for bunker_center in [Vector2(-278.0, -34.0), Vector2(-190.0, 126.0), Vector2(-344.0, 52.0)]:
+		var bunker_delta := Vector2(point.x - bunker_center.x, point.z - bunker_center.y)
+		var bunker_radius := sqrt(pow(bunker_delta.x / 11.0, 2.0) + pow(bunker_delta.y / 6.5, 2.0))
+		var bunker_mask := 1.0 - smoothstep(0.76, 1.12, bunker_radius)
+		color = color.lerp(Color("#CBB88A"), bunker_mask * 0.88)
+	if buildable:
+		# Keep every owned construction tile flat, clean and visually calm.
+		color = Color("#83A56A").lerp(Color("#91AD73"), clampf(0.5 + broad * 0.10, 0.0, 1.0))
 	if point.x > coast - 3.0:
 		var shore_mix := clampf((broad + 1.0) * 0.5, 0.0, 1.0)
 		color = Color("#B79A68").lerp(Color("#E7D2A2"), shore_mix)
 	elif point.x > coast - BEACH_WIDTH:
 		color = Color("#C2AA78").lerp(Color("#E2CB98"), clampf((broad + 1.0) * 0.31, 0.0, 1.0))
-	# Keep the playable land a single continuous turf surface on every region.
-	var terrain_point := Vector3(point.x, 0.0, point.z)
+	var terrain_point := Vector3(point.x, _terrain_height(point.x, point.z), point.z)
 	surface.set_color(color)
 	surface.set_normal(Vector3.UP)
 	surface.add_vertex(terrain_point)
 
 
 func _terrain_vertex_ao(_x: float, _z: float) -> float:
-	# A level golf-course ground has no cavity or slope darkening.
 	return 1.0
 
 
-func _terrain_height(_x: float, _z: float) -> float:
-	# Keep all terrestrial ground on one datum. The coastline and beach are
-	# separate visual bands; terrain relief must never create pits or bumps.
-	return 0.0
+func _terrain_height(x: float, z: float) -> float:
+	# Purchased/owned construction plots and the motorway reserve stay level.
+	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		return 0.0
+	if absf(x - HIGHWAY_CENTER_X) < 19.0:
+		return 0.0
+	var coast_fade := clampf((_coastline(z) - x - BEACH_WIDTH) / 22.0, 0.0, 1.0)
+	var broad_relief := sin(x * 0.014 + z * 0.011) * 0.55 + cos(z * 0.019 - x * 0.008) * 0.45
+	var secondary_relief := sin(x * 0.031 - z * 0.024) * 0.18
+	return (1.45 + broad_relief * 0.72 + secondary_relief * 0.30) * coast_fade
 
 
 func _coastline(z: float) -> float:
@@ -605,21 +628,24 @@ func set_expansion_preview_visible(active: bool) -> void:
 		marker.visible = active
 
 func _build_city_grid() -> void:
+	# Subtle golf-course-style plot guides: short, low-contrast dashes instead
+	# of a continuous construction graph. They stay visible in normal play so
+	# players can read the buildable cells without entering placement mode.
 	var lines := SurfaceTool.new()
 	lines.begin(Mesh.PRIMITIVE_LINES)
+	var grid_color := Color(0.83, 0.91, 0.78, 0.24)
+	var cell_size := BuildManager.GRID_SIZE
+	var tile_size := float(LandExpansionManager.TILE_CELLS) * cell_size
+	var dash_length := minf(0.42, cell_size * 0.26)
+	var dash_step := maxf(dash_length + 0.48, cell_size * 0.52)
 	for tile in LandExpansionManager.get_owned_tiles():
-		var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-		var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-		var x1 := x0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-		var z1 := z0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-		for cell_step in range(0, LandExpansionManager.TILE_CELLS + 1, 4):
-			var x := x0 + float(cell_step) * BuildManager.GRID_SIZE
-			var z := z0 + float(cell_step) * BuildManager.GRID_SIZE
-			lines.set_color(Color(0.57, 0.70, 0.55, 0.17))
-			lines.add_vertex(Vector3(x, 0.035, z0))
-			lines.add_vertex(Vector3(x, 0.035, z1))
-			lines.add_vertex(Vector3(x0, 0.035, z))
-			lines.add_vertex(Vector3(x1, 0.035, z))
+		var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * cell_size
+		var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * cell_size
+		for cell_step in range(LandExpansionManager.TILE_CELLS + 1):
+			var x := x0 + float(cell_step) * cell_size
+			var z := z0 + float(cell_step) * cell_size
+			_add_dashed_grid_line(lines, Vector3(x, 0.042, z0), Vector3(x, 0.042, z0 + tile_size), dash_length, dash_step, grid_color)
+			_add_dashed_grid_line(lines, Vector3(x0, 0.042, z), Vector3(x0 + tile_size, 0.042, z), dash_length, dash_step, grid_color)
 	var grid_instance := MeshInstance3D.new()
 	grid_instance.name = "BuildablePlotGrid"
 	grid_instance.mesh = lines.commit()
@@ -629,8 +655,24 @@ func _build_city_grid() -> void:
 	grid_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	grid_material.no_depth_test = false
 	grid_instance.material_override = grid_material
+	grid_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grid_instance)
 	_refresh_build_grid_visibility()
+
+
+func _add_dashed_grid_line(surface: SurfaceTool, start: Vector3, finish: Vector3, dash_length: float, dash_step: float, color: Color) -> void:
+	var direction := finish - start
+	var total_length := direction.length()
+	if total_length <= 0.001:
+		return
+	var unit_direction := direction / total_length
+	var distance := 0.0
+	while distance < total_length:
+		var dash_end := minf(distance + dash_length, total_length)
+		surface.set_color(color)
+		surface.add_vertex(start + unit_direction * distance)
+		surface.add_vertex(start + unit_direction * dash_end)
+		distance += dash_step
 
 
 func _on_road_mode_changed(_active: bool) -> void:
@@ -641,7 +683,7 @@ func _refresh_build_grid_visibility(_active: bool = false) -> void:
 	var grid_instance := get_node_or_null("BuildablePlotGrid")
 	if not is_instance_valid(grid_instance):
 		return
-	grid_instance.visible = _is_build_overlay_active()
+	grid_instance.visible = true
 
 
 func _is_build_overlay_active() -> bool:
