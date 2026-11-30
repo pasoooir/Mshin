@@ -11,7 +11,8 @@ const HIGHWAY_CENTER_X := -80.0
 const HIGHWAY_LENGTH := 700.0
 const CARRIAGEWAY_WIDTH := 11.2
 const CARRIAGEWAY_OFFSET := 6.0
-const SHOULDER_WIDTH := 26.8
+const SHOULDER_WIDTH := 1.8
+const SHOULDER_CENTER_OFFSET := 12.5
 const SHOULDER_Y := 0.105
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
@@ -31,6 +32,7 @@ const LANE_DIVIDER_OFFSETS: Array[float] = [
 const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
+const RAMP_SHOULDER_OPENING_HALF_LENGTH := 5.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
@@ -48,11 +50,7 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 	_build_median(root)
 	_build_lane_markings(root)
 	_build_guardrails(root)
-	var approach := GatewayConnectorScript.get_gateway_west_edge()
-	approach.x -= 6.0
-	approach.z -= 9.0
-	HighwayRampScript.build(root, asphalt, HIGHWAY_CENTER_X, approach)
-	GatewayConnectorScript.build(root, road_system, asphalt)
+	_build_continuous_ramp_gateway(root, asphalt, road_system)
 	return root
 
 
@@ -76,12 +74,16 @@ static func _build_shoulder(parent: Node3D) -> void:
 	material.albedo_color = Color("#777D79")
 	material.roughness = 1.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_add_ribbon(
-		parent, "HighwayShoulder",
-		Vector3(HIGHWAY_CENTER_X, SHOULDER_Y, -HIGHWAY_LENGTH * 0.5),
-		Vector3(HIGHWAY_CENTER_X, SHOULDER_Y, HIGHWAY_LENGTH * 0.5),
-		SHOULDER_WIDTH, material
-	)
+	var half_length := HIGHWAY_LENGTH * 0.5
+	var ramp_z := -112.0
+	for side in [-1.0, 1.0]:
+		var center_x := HIGHWAY_CENTER_X + float(side) * SHOULDER_CENTER_OFFSET
+		if side > 0.0:
+			# Leave a real opening where the ramp leaves the eastbound carriageway.
+			_add_ribbon(parent, "HighwayShoulder_Eastbound_North", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH), SHOULDER_WIDTH, material)
+			_add_ribbon(parent, "HighwayShoulder_Eastbound_South", Vector3(center_x, SHOULDER_Y, ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
+		else:
+			_add_ribbon(parent, "HighwayShoulder_Westbound", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
 
 
 static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
@@ -96,6 +98,45 @@ static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
 			CARRIAGEWAY_WIDTH,
 			asphalt
 		)
+
+
+static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, road_system: Node) -> void:
+	if not is_instance_valid(road_system) or not road_system.has_method("has_road"):
+		push_error("[HighwaySystem] RoadSystem is missing; cannot validate the Gateway surface.")
+		return
+	if not road_system.has_road(GatewayConnectorScript.GATEWAY_ROAD_CELL):
+		push_warning("[HighwaySystem] Gateway tile is not seeded yet; the continuous connector will terminate at its reserved west edge.")
+
+	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
+	var ramp_points := HighwayRampScript.get_centerline(HIGHWAY_CENTER_X, approach)
+	if ramp_points.size() < 2:
+		push_error("[HighwaySystem] Ramp centreline is invalid.")
+		return
+
+	# The ramp and connector are one mesh, not two coplanar meshes that merely
+	# touch at an endpoint. This removes the visible seam and any depth-buffer
+	# disagreement at their shared cross-section.
+	var points := ramp_points.duplicate()
+	points.append(gateway_edge)
+	var widths := PackedFloat32Array()
+	for _index in range(ramp_points.size()):
+		widths.append(HighwayRampScript.RAMP_START_WIDTH)
+	# Taper only on the final connector leg, reaching the exact Gateway width
+	# at the tile boundary. The first connector cross-section remains 3.7 m.
+	widths.append(GatewayConnectorScript.ROAD_WIDTH)
+
+	if points[points.size() - 2].distance_to(gateway_edge) < 0.025:
+		push_error("[HighwaySystem] Ramp-to-Gateway connector contains a degenerate final segment.")
+		return
+
+	var surface := RoadContainerScript.create_segment(
+		"ContinuousRampGatewaySurface", points, widths, asphalt, 7.0
+	)
+	if surface == null:
+		push_error("[HighwaySystem] Failed to create the continuous ramp/Gateway surface.")
+		return
+	parent.add_child(surface)
 
 
 static func _build_median(parent: Node3D) -> void:
