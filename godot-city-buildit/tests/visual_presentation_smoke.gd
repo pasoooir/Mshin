@@ -154,6 +154,7 @@ func _ready() -> void:
 	var gateway_source := FileAccess.get_file_as_string("res://scripts/world/roads/GatewayConnector.gd")
 	var road_geometry_source := FileAccess.get_file_as_string("res://scripts/world/roads/RoadGeometry.gd")
 	var road_material_source := FileAccess.get_file_as_string("res://scripts/world/roads/RoadMaterials.gd")
+	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	for highway_contract in [
 		"const HIGHWAY_CENTER_X := -80.0",
 		"const CARRIAGEWAY_WIDTH := 11.2",
@@ -178,8 +179,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Gateway must preserve its exact cell, width and explicit mesh normals")
 		get_tree().quit(1)
 		return
-	if not road_material_source.contains('ASPHALT_COLOR := Color("#555C59")') or not road_material_source.contains("BaseMaterial3D.CULL_DISABLED"):
-		push_error("[VisualPresentationSmoke] Modular highway must retain consistent charcoal asphalt and two-sided rendering")
+	if not road_material_source.contains('ASPHALT_COLOR := Color("#555C59")') or not road_material_source.contains("BaseMaterial3D.CULL_DISABLED") or not road_system_source.contains("func get_shared_asphalt_material()") or not highway_source.contains('road_system.call("get_shared_asphalt_material")'):
+		push_error("[VisualPresentationSmoke] Highway, ramp and Gateway must reuse the RoadSystem asphalt material")
 		get_tree().quit(1)
 		return
 
