@@ -197,9 +197,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
-	var east_carriageway_outer_edge := WorldPresentationScript.HIGHWAY_EASTBOUND_X + WorldPresentationScript.HIGHWAY_EASTBOUND_WIDTH * 0.5
-	if connector_bounds.x > east_carriageway_outer_edge - 0.15 or connector_bounds.x < east_carriageway_outer_edge - 0.25 or connector_bounds.y <= connector_bounds.x:
-		push_error("[VisualPresentationSmoke] Gateway throat must remain aligned to the city-facing edge of the eastbound carriageway")
+	if not is_equal_approx(connector_bounds.x, WorldPresentationScript.HIGHWAY_EASTBOUND_X) or connector_bounds.y <= connector_bounds.x:
+		push_error("[VisualPresentationSmoke] Single gateway must join the eastbound carriageway at its centerline")
 		get_tree().quit(1)
 		return
 	var gateway_points: PackedVector3Array = road_system._get_gateway_points()
