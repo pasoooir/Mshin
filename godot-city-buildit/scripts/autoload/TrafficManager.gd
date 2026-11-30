@@ -797,7 +797,7 @@ func spawn_highway_vehicle_now() -> TrafficVehicle:
 			world_speed_limits.append(VEHICLE_BASE_SPEED * CITY_SPEED_MULTIPLIER)
 	var merge_index := -1
 	for point_index in range(world_route.size()):
-		if world_route[point_index].distance_to(Vector3(-45.0, 0.16, -1.0)) < 0.05:
+		if world_route[point_index].distance_to(Vector3(-45.0, 0.16, -1.32)) < 0.05:
 			merge_index = point_index
 			break
 	var vehicle := TrafficVehicle.new()
