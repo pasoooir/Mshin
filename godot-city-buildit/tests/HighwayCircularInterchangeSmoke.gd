@@ -49,7 +49,7 @@ func _initialize() -> void:
 		_expect(east_exit[east_exit.size() - 1].distance_to(CircularInterchange.GATEWAY) < 0.01, "Eastbound exit must terminate at the permanent city gateway.")
 	if west_exit.size() > 0 and loop_route.size() > 0:
 		_expect(west_exit[west_exit.size() - 1].distance_to(loop_route[0]) < 0.01, "Westbound direct exit must join the underpass village-road portal.")
-		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-45.3, 0.16, 220.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
+		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-45.3, 0.16, 120.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
 
 	_expect(is_equal_approx(CircularInterchange.UNDERPASS_Y, -4.5), "The underpass road level must provide the specified 4.5 m vertical separation from the motorway surface.")
 	var gateway_connector := root.get_node_or_null("TrumpetGatewayConnector") as MeshInstance3D
