@@ -187,6 +187,11 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	for direction in CARDINAL_DIRECTIONS:
 		if roads.has(grid_pos + direction):
 			connections.append(direction)
+	# The permanent highway is external to the editable road dictionary.
+	# Expose its west-side connection only for Gateway tile geometry/topology;
+	# do not add a fake road cell or alter the player's road graph.
+	if grid_pos == GATEWAY_ROAD_CELL and not connections.has(DIR_LEFT):
+		connections.append(DIR_LEFT)
 	return connections
 
 func get_road_tile_kind(grid_pos: Vector2i) -> String:
