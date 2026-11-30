@@ -1766,6 +1766,8 @@ for contract in [
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
     "HIGHWAY_GRID_X: int = -28",
+    "HIGHWAY_MIN_GRID_Z: int = -175",
+    "HIGHWAY_MAX_GRID_Z: int = 174",
     "HIGHWAY_WORLD_X: float = -55.0",
     "func build_highway_route(northbound: bool) -> Array[Vector2i]",
     "func spawn_highway_vehicle_now() -> TrafficVehicle:",
