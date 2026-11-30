@@ -25,8 +25,8 @@ const LANE_CENTER_OFFSETS: Array[float] = [
 	CARRIAGEWAY_OFFSET - LANE_WIDTH
 ]
 const LANE_DIVIDER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET - LANE_WIDTH,
-	CARRIAGEWAY_OFFSET + LANE_WIDTH
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 0.5,
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 0.5
 ]
 const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
 const DASH_LENGTH := 3.0
@@ -119,7 +119,7 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	for direction_index in range(2):
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
-		for divider in [-LANE_WIDTH, LANE_WIDTH]:
+		for divider in [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5]:
 			var x: float = center_x + float(divider)
 			for segment in range(0, int(HIGHWAY_LENGTH / (DASH_LENGTH + DASH_GAP))):
 				var z := -HIGHWAY_LENGTH * 0.5 + 3.0 + float(segment) * (DASH_LENGTH + DASH_GAP)
