@@ -24,6 +24,9 @@ var _last_segment_direction: Vector2i = Vector2i.ZERO
 var _route_recovery_pending: bool = false
 var _traffic_stop_elapsed: float = 0.0
 var congestion_release_active: bool = false
+# World-space centreline overrides preserve grid cells for junction and traffic logic.
+var world_route_centers: Dictionary = {}
+var world_route_lane_offsets: Dictionary = {}
 
 func _ready() -> void:
 	_build_vehicle_mesh()
@@ -32,7 +35,7 @@ func _ready() -> void:
 	if use_initial_position:
 		global_position = initial_position
 	else:
-		global_position = _lane_position(route[0], route[1] - route[0])
+		global_position = _route_position(0, route[1] - route[0])
 	_initial_leg_complete = not use_initial_position
 	_started = true
 
@@ -54,10 +57,10 @@ func _process(delta: float) -> void:
 	var to_position: Vector3
 	if not _initial_leg_complete:
 		from_position = initial_position
-		to_position = _lane_position(from_cell, travel_direction)
+		to_position = _route_position(_segment_index, travel_direction)
 	else:
-		from_position = global_position if _route_recovery_pending or (_last_segment_direction != Vector2i.ZERO and _last_segment_direction != travel_direction) else _lane_position(from_cell, travel_direction)
-		to_position = _lane_position(to_cell, travel_direction)
+		from_position = global_position if _route_recovery_pending or (_last_segment_direction != Vector2i.ZERO and _last_segment_direction != travel_direction) else _route_position(_segment_index, travel_direction)
+		to_position = _route_position(_segment_index + 1, travel_direction)
 
 	var segment_length := from_position.distance_to(to_position)
 	if segment_length <= 0.001:
@@ -120,6 +123,8 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 	if new_route.size() < 2:
 		return
 	route = new_route.duplicate()
+	world_route_centers.clear()
+	world_route_lane_offsets.clear()
 	_segment_index = 0
 	_segment_progress = 0.0
 	_initial_leg_complete = true
@@ -131,6 +136,24 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 	lane_direction = route[1] - route[0]
 	_started = true
 	TrafficManager.release_all_junction_entries(self)
+
+func _route_position(route_index: int, travel_direction: Vector2i) -> Vector3:
+	if route_index < 0 or route_index >= route.size() or not world_route_centers.has(route_index):
+		return _lane_position(route[route_index], travel_direction)
+	var center: Vector3 = world_route_centers[route_index]
+	var tangent := Vector3(float(travel_direction.x), 0.0, float(travel_direction.y))
+	if route_index + 1 < route.size():
+		var next_center: Vector3 = world_route_centers.get(route_index + 1, _lane_position(route[route_index + 1], travel_direction))
+		tangent = next_center - center
+	elif route_index > 0:
+		var previous_center: Vector3 = world_route_centers.get(route_index - 1, _lane_position(route[route_index - 1], travel_direction))
+		tangent = center - previous_center
+	var direction := Vector2(tangent.x, tangent.z).normalized()
+	if direction.length_squared() <= 0.0001:
+		direction = Vector2(float(travel_direction.x), float(travel_direction.y)).normalized()
+	var right := Vector2(-direction.y, direction.x)
+	var lateral_offset := float(world_route_lane_offsets.get(route_index, lane_offset))
+	return center + Vector3(right.x * lateral_offset, 0.0, right.y * lateral_offset)
 
 func _cell_center(cell: Vector2i) -> Vector3:
 	var world_x := float(cell.x) * 2.0 + 1.0
@@ -152,6 +175,7 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	if vehicle_kind == "highway" and cell.x == TrafficManager.HIGHWAY_GRID_X and travel_direction.x == 0:
 		var highway_offsets: Array[float] = TrafficManager.HIGHWAY_LANE_OFFSETS
 		lateral_offset = highway_offsets[clampi(lane_index, 0, highway_offsets.size() - 1)]
+
 	return center + Vector3(right.x * lateral_offset, 0.0, right.y * lateral_offset)
 
 func _build_vehicle_mesh() -> void:

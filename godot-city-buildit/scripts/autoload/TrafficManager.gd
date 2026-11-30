@@ -1,5 +1,8 @@
 extends Node
 
+const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+
 signal traffic_changed(demand: int, capacity: int, congestion_ratio: float)
 signal fleet_changed(public_count: int, emergency_count: int)
 
@@ -191,8 +194,23 @@ func get_speed_multiplier_for_cell(_cell: Vector2i, vehicle_kind: String = "civi
 	return HIGHWAY_SPEED_MULTIPLIER if vehicle_kind == "highway" else CITY_SPEED_MULTIPLIER
 
 func get_speed_for_segment(from_cell: Vector2i, to_cell: Vector2i, vehicle_kind: String = "civilian") -> float:
-	if vehicle_kind == "highway" and (from_cell.x == HIGHWAY_GRID_X or to_cell.x == HIGHWAY_GRID_X):
-		return VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
+	if vehicle_kind == "highway":
+		var ramp_segment := (
+			from_cell.x == HIGHWAY_GRID_X and to_cell.x == HIGHWAY_GRID_X
+			and from_cell.y >= -56 and from_cell.y <= -1
+			and to_cell.y >= -56 and to_cell.y <= -1
+		)
+		var gateway_connector_segment := (
+			from_cell.y == -1 and to_cell.y == -1
+			and from_cell.x >= HIGHWAY_GRID_X and from_cell.x <= -23
+			and to_cell.x >= HIGHWAY_GRID_X and to_cell.x <= -23
+		)
+		if ramp_segment or gateway_connector_segment:
+			# 45 km/h through the curved ramp and Gateway throat; 120 km/h only
+			# on the straight motorway carriageway.
+			return VEHICLE_BASE_SPEED * 6.0
+		if from_cell.x == HIGHWAY_GRID_X or to_cell.x == HIGHWAY_GRID_X:
+			return VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
 	return VEHICLE_BASE_SPEED * CITY_SPEED_MULTIPLIER
 
 func is_frontmost_vehicle_in_lane(vehicle: TrafficVehicle) -> bool:
@@ -706,25 +724,78 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 	var city_route := build_gateway_round_trip_route()
 	if city_route.size() < 2:
 		return []
-	var entry_z: int = -1
-	# _get_road_system() is dynamically typed; explicitly type the constant
-	# before using it in Vector2i arithmetic and range bounds.
-	var gateway: Vector2i = Vector2i(road_system.GATEWAY_ROAD_CELL)
+	# The current eastbound ramp is a U-turn: motorway traffic approaches
+	# northbound, turns through the curved ramp, then reaches the Gateway.
+	var transition_start_z := -67
+	var ramp_start_z := -56
+	var outer_z := HIGHWAY_MAX_GRID_Z
 	var route: Array[Vector2i] = []
-	var outer_z := HIGHWAY_MAX_GRID_Z if northbound else HIGHWAY_MIN_GRID_Z
-	var step := -1 if northbound else 1
-	for z in range(outer_z, entry_z + step, step):
+	for z in range(outer_z, transition_start_z, -1):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	# Follow the 22 m shoulder opening as a sampled transition into the ramp.
+	for z in range(transition_start_z, ramp_start_z + 1):
+		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	for z in range(ramp_start_z + 1, 0):
+		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	var gateway: Vector2i = Vector2i(road_system.GATEWAY_ROAD_CELL)
 	for x in range(HIGHWAY_GRID_X + 1, gateway.x + 1):
-		route.append(Vector2i(x, entry_z))
+		route.append(Vector2i(x, gateway.y))
 	for index in range(1, city_route.size()):
 		route.append(city_route[index])
 	for x in range(gateway.x - 1, HIGHWAY_GRID_X - 1, -1):
-		route.append(Vector2i(x, entry_z))
-	var return_step := 1 if northbound else -1
-	for z in range(entry_z + return_step, outer_z + return_step, return_step):
+		route.append(Vector2i(x, gateway.y))
+	for z in range(-2, ramp_start_z - 1, -1):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	for z in range(ramp_start_z - 1, transition_start_z - 1, -1):
+		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	for z in range(transition_start_z - 1, outer_z + 1):
+		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	if northbound:
+		route.reverse()
 	return route
+
+func _sample_highway_ramp_centerline(points: PackedVector3Array, progress: float) -> Vector3:
+	if points.is_empty():
+		return Vector3.ZERO
+	if points.size() == 1:
+		return points[0]
+	var scaled := clampf(progress, 0.0, 1.0) * float(points.size() - 1)
+	var index := mini(int(floor(scaled)), points.size() - 2)
+	return points[index].lerp(points[index + 1], scaled - float(index))
+
+func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Array[Vector2i]) -> void:
+	if not is_instance_valid(vehicle) or route.size() < 2:
+		return
+	var lane_offset := HIGHWAY_LANE_OFFSETS[clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)]
+	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
+	var ramp_points := HighwayRampScript.get_centerline(-80.0, approach)
+	if ramp_points.size() < 2:
+		return
+	for route_index in range(route.size()):
+		var cell: Vector2i = route[route_index]
+		var travel_direction := Vector2i.ZERO
+		if route_index + 1 < route.size():
+			travel_direction = route[route_index + 1] - cell
+		elif route_index > 0:
+			travel_direction = cell - route[route_index - 1]
+		if cell.x == HIGHWAY_GRID_X and cell.y < -67:
+			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
+			vehicle.world_route_lane_offsets[route_index] = lane_offset
+		elif cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y <= -56:
+			# Blend the outer motorway lane into the ramp over the clear shoulder.
+			var blend := inverse_lerp(-67.0, -56.0, float(cell.y))
+			var center := Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(ramp_points[0], blend)
+			vehicle.world_route_centers[route_index] = center
+			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, blend)
+		elif cell.x == HIGHWAY_GRID_X and cell.y > -56 and cell.y <= -1:
+			var ramp_progress := inverse_lerp(-56.0, -1.0, float(cell.y))
+			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(ramp_points, ramp_progress)
+			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
+		elif cell.y == -1 and cell.x >= -40 and cell.x <= -23:
+			var connector_progress := inverse_lerp(-40.0, -23.0, float(cell.x))
+			vehicle.world_route_centers[route_index] = approach.lerp(GatewayConnectorScript.get_gateway_center(), connector_progress)
+			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
@@ -745,6 +816,7 @@ func spawn_highway_vehicle_now() -> TrafficVehicle:
 	vehicle.route_key = "coastal-highway-city-northbound" if northbound else "coastal-highway-city-southbound"
 	vehicle.lane_index = _highway_lane_cursor % HIGHWAY_LANE_OFFSETS.size()
 	vehicle.lane_offset = LANE_CENTER_OFFSET
+	_configure_highway_vehicle_world_route(vehicle, route)
 	_highway_lane_cursor += 1
 	vehicle.route_completed.connect(_on_vehicle_route_completed)
 	world.add_child(vehicle)

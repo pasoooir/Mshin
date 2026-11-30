@@ -53,6 +53,7 @@ func _initialize() -> void:
 			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
+
 	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
 	_expect(
 		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 3.7),
