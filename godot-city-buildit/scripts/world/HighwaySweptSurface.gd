@@ -1,0 +1,96 @@
+extends RefCounted
+class_name HighwaySweptSurface
+
+## Builds a continuous top surface by sweeping a fixed-width ribbon along a
+## sampled centreline. World scale is metres; points are in world coordinates.
+
+static func validate_path(points: PackedVector3Array, width: float) -> Dictionary:
+	if points.size() < 2:
+		return {"valid": false, "error": "A road path requires at least two centreline points."}
+	if width <= 0.1:
+		return {"valid": false, "error": "Road width must be greater than 0.1 metres."}
+	var length := 0.0
+	for index in range(points.size()):
+		var point := points[index]
+		if not is_finite(point.x) or not is_finite(point.y) or not is_finite(point.z):
+			return {"valid": false, "error": "Road path contains a non-finite coordinate."}
+		if index > 0:
+			var segment_length := points[index - 1].distance_to(point)
+			if segment_length < 0.05:
+				return {"valid": false, "error": "Road path contains a degenerate segment at index %d." % index}
+			length += segment_length
+	return {"valid": true, "length": length, "sample_count": points.size(), "width": width}
+
+
+static func build_ribbon_mesh(
+	points: PackedVector3Array,
+	width: float,
+	vertical_offset: float = 0.0,
+	uv_repeat_metres: float = 8.0
+) -> ArrayMesh:
+	var validation := validate_path(points, width)
+	if not bool(validation.get("valid", false)):
+		push_error("[HighwaySweptSurface] " + str(validation.get("error", "Invalid path.")))
+		return null
+
+	var half_width := width * 0.5
+	var repeat_distance := maxf(uv_repeat_metres, 0.25)
+	var left_edges := PackedVector3Array()
+	var right_edges := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var cumulative := PackedFloat32Array([0.0])
+	var travelled := 0.0
+
+	for index in range(points.size()):
+		var tangent: Vector3
+		if index == 0:
+			tangent = (points[1] - points[0]).normalized()
+		elif index == points.size() - 1:
+			tangent = (points[index] - points[index - 1]).normalized()
+		else:
+			tangent = (points[index + 1] - points[index - 1]).normalized()
+		var side := Vector3.UP.cross(tangent)
+		if side.length_squared() < 0.0001:
+			push_error("[HighwaySweptSurface] Path tangent cannot be vertical.")
+			return null
+		side = side.normalized()
+		var normal := tangent.cross(side).normalized()
+		var centre := points[index] + Vector3.UP * vertical_offset
+		left_edges.append(centre - side * half_width)
+		right_edges.append(centre + side * half_width)
+		normals.append(normal)
+		if index > 0:
+			travelled += points[index - 1].distance_to(points[index])
+			cumulative.append(travelled)
+
+	var vertices := PackedVector3Array()
+	var vertex_normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for index in range(points.size() - 1):
+		var base := vertices.size()
+		vertices.append(left_edges[index])
+		vertices.append(right_edges[index])
+		vertices.append(right_edges[index + 1])
+		vertices.append(left_edges[index + 1])
+		var start_uv := float(cumulative[index]) / repeat_distance
+		var end_uv := float(cumulative[index + 1]) / repeat_distance
+		var width_uv := width / repeat_distance
+		uvs.append(Vector2(0.0, start_uv))
+		uvs.append(Vector2(width_uv, start_uv))
+		uvs.append(Vector2(width_uv, end_uv))
+		uvs.append(Vector2(0.0, end_uv))
+		for normal_index in [index, index, index + 1, index + 1]:
+			vertex_normals.append(normals[normal_index])
+		# Winding is counter-clockwise when viewed from above (+Y).
+		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base, base + 3, base + 2]))
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = vertex_normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
