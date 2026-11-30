@@ -764,7 +764,8 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			travel_direction = route[route_index + 1] - cell
 		elif route_index > 0:
 			travel_direction = cell - route[route_index - 1]
-		var lateral_sign := -1.0 if travel_direction.y > 0 else 1.0
+		var follows_gateway_outbound := travel_direction.y > 0 or travel_direction.x > 0
+		var lateral_sign := -1.0 if follows_gateway_outbound else 1.0
 		if cell.x == HIGHWAY_GRID_X and cell.y < -67:
 			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
 			vehicle.world_route_lane_offsets[route_index] = lateral_sign * lane_offset
@@ -777,11 +778,11 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 		elif cell.x == HIGHWAY_GRID_X and cell.y > -56 and cell.y <= -1:
 			var ramp_progress := inverse_lerp(-56.0, -1.0, float(cell.y))
 			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(ramp_points, ramp_progress)
-			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
+			vehicle.world_route_lane_offsets[route_index] = lateral_sign * LANE_CENTER_OFFSET
 		elif cell.y == -1 and cell.x >= -40 and cell.x <= -23:
 			var connector_progress := inverse_lerp(-40.0, -23.0, float(cell.x))
 			vehicle.world_route_centers[route_index] = approach.lerp(GatewayConnectorScript.get_gateway_center(), connector_progress)
-			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
+			vehicle.world_route_lane_offsets[route_index] = lateral_sign * LANE_CENTER_OFFSET
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
