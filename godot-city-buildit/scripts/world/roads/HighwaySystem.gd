@@ -175,7 +175,14 @@ static func _build_ramp_surface_details(parent: Node3D, points: PackedVector3Arr
 		var tangent := points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
 		tangent.y = 0.0
 		if tangent.length_squared() < 0.0001:
-			continue
+			tangent = points[mini(index + 1, points.size() - 1)] - points[index]
+			tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			tangent = points[index] - points[maxi(index - 1, 0)]
+			tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			push_error("[HighwaySystem] Ramp detail tangent is degenerate.")
+			return
 		var side := Vector3.UP.cross(tangent.normalized()).normalized()
 		var center := points[index]
 		center.y += 0.008
