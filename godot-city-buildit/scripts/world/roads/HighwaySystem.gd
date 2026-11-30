@@ -8,8 +8,8 @@ const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnect
 
 const HIGHWAY_CENTER_X := -80.0
 const HIGHWAY_LENGTH := 700.0
-const CARRIAGEWAY_WIDTH := 11.2
-const CARRIAGEWAY_OFFSET := 6.0
+const CARRIAGEWAY_WIDTH := 14.8
+const CARRIAGEWAY_OFFSET := 7.8
 const SHOULDER_WIDTH := 1.5
 const SHOULDER_EDGE_OVERLAP := 0.04
 const SHOULDER_CENTER_OFFSET := CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5 + SHOULDER_WIDTH * 0.5 - SHOULDER_EDGE_OVERLAP
@@ -17,18 +17,20 @@ const SHOULDER_Y := 0.055
 const GUARDRAIL_X_OFFSET := SHOULDER_CENTER_OFFSET + SHOULDER_WIDTH * 0.5 - 0.10
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
-const LANE_COUNT_PER_CARRIAGEWAY := 3
+const LANE_COUNT_PER_CARRIAGEWAY := 4
 const TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2
 const ASPHALT_TOTAL_WIDTH := CARRIAGEWAY_WIDTH * 2.0 + MEDIAN_WIDTH
 const LANE_WIDTH := CARRIAGEWAY_WIDTH / float(LANE_COUNT_PER_CARRIAGEWAY)
 const LANE_CENTER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET + LANE_WIDTH,
-	CARRIAGEWAY_OFFSET,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 1.5,
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 0.5,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 0.5,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 1.5
 ]
 const LANE_DIVIDER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET - LANE_WIDTH * 0.5,
-	CARRIAGEWAY_OFFSET + LANE_WIDTH * 0.5
+	-LANE_WIDTH,
+	0.0,
+	LANE_WIDTH
 ]
 const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
 const DASH_LENGTH := 3.0
@@ -171,11 +173,13 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	for direction_index in range(2):
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
-		for offset in [-5.25, 5.25]:
-			for z_range in get_edge_line_ranges(direction_index, float(offset)):
-				line.size = Vector3(0.10, 0.012, z_range.y - z_range.x)
-				var center_z := (z_range.x + z_range.y) * 0.5
-				line_surface.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(center_x + float(offset), ASPHALT_Y + 0.012, center_z)))
+		# Keep the inner boundary marking beside the median. Remove the outer
+		# white edge stripe so asphalt meets the gravel shoulder cleanly.
+		var inner_offset := 5.25 if direction_index == 0 else -5.25
+		for z_range in get_edge_line_ranges(direction_index, inner_offset):
+			line.size = Vector3(0.10, 0.012, z_range.y - z_range.x)
+			var center_z := (z_range.x + z_range.y) * 0.5
+			line_surface.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(center_x + inner_offset, ASPHALT_Y + 0.012, center_z)))
 	var edge_lines := MeshInstance3D.new()
 	edge_lines.name = "HighwayEdgeLines"
 	edge_lines.mesh = line_surface.commit()
