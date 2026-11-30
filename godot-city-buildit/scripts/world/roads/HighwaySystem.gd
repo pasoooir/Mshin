@@ -11,7 +11,7 @@ const HIGHWAY_CENTER_X := -80.0
 const HIGHWAY_LENGTH := 700.0
 const CARRIAGEWAY_WIDTH := 11.2
 const CARRIAGEWAY_OFFSET := 6.0
-const SHOULDER_WIDTH := 1.8
+const SHOULDER_WIDTH := 1.5
 const SHOULDER_CENTER_OFFSET := 12.5
 const SHOULDER_Y := 0.105
 const ASPHALT_Y := 0.16
@@ -32,7 +32,7 @@ const LANE_DIVIDER_OFFSETS: Array[float] = [
 const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
-const RAMP_SHOULDER_OPENING_HALF_LENGTH := 5.0
+const RAMP_SHOULDER_OPENING_HALF_LENGTH := 22.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
@@ -190,15 +190,30 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	parent.add_child(edge_lines)
 
 
-static func _build_guardrails(parent: Node3D) -> void:
+static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, z_start: float, z_end: float, material: Material) -> void:
+	if z_end - z_start < 0.5:
+		return
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.14, 0.58, HIGHWAY_LENGTH)
+	mesh.size = Vector3(0.14, 0.58, z_end - z_start)
+	var rail := MeshInstance3D.new()
+	rail.name = node_name
+	rail.mesh = mesh
+	rail.position = Vector3(x, 0.46, (z_start + z_end) * 0.5)
+	rail.material_override = material
+	rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rail)
+
+
+static func _build_guardrails(parent: Node3D) -> void:
 	var material := RoadMaterialsScript.make_concrete()
-	for side in [-1.0, 1.0]:
-		var rail := MeshInstance3D.new()
-		rail.name = "HighwayOuterGuardrail"
-		rail.mesh = mesh
-		rail.position = Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.46, 0.0)
-		rail.material_override = material
-		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(rail)
+	var z_min := -HIGHWAY_LENGTH * 0.5
+	var z_max := HIGHWAY_LENGTH * 0.5
+	var west_x := HIGHWAY_CENTER_X - 13.35
+	var east_x := HIGHWAY_CENTER_X + 13.35
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound", west_x, z_min, z_max, material)
+	# The eastbound outer barrier must have a physical gap for the exit ramp.
+	# Its opening shares the same station and clear length as the shoulder gap.
+	var opening_start := -112.0 - RAMP_SHOULDER_OPENING_HALF_LENGTH
+	var opening_end := -112.0 + RAMP_SHOULDER_OPENING_HALF_LENGTH
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
