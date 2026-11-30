@@ -20,7 +20,15 @@ var pending_bulldoze_building_id: String = ""
 var pending_bulldoze_road_cell: Vector2i = Vector2i(2147483647, 2147483647)
 
 func _ready() -> void:
-	camera = get_viewport().get_camera_3d()
+	_refresh_camera_reference()
+
+# Camera3D.current can change after CityInput enters the scene tree (for
+# example when a city camera rig is re-created). Never raycast with a stale
+# camera while projecting touch coordinates from the active viewport camera.
+func _refresh_camera_reference() -> void:
+	var active_camera := get_viewport().get_camera_3d()
+	if is_instance_valid(active_camera):
+		camera = active_camera
 
 # Godot can synthesize mouse events from a physical touch. Treat the real
 # ScreenTouch stream as authoritative so one finger is never counted twice.
@@ -98,8 +106,7 @@ func _begin_move_from_screen(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status("This building cannot be moved right now.")
 
 func _building_at_screen(screen_position: Vector2) -> Building:
-	if camera == null or not is_instance_valid(camera):
-		camera = get_viewport().get_camera_3d()
+	_refresh_camera_reference()
 	if camera == null:
 		return null
 	var ray_origin: Vector3 = camera.project_ray_origin(screen_position)
@@ -191,6 +198,8 @@ func _has_building_detail_modal_open() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
+		_refresh_camera_reference()
 	# Factory, store and residential detail views own the whole input layer.
 	# Never let a background city tap or keyboard shortcut leak through them.
 	var scene := get_tree().current_scene
@@ -624,8 +633,7 @@ func _update_ghost(screen_position: Vector2) -> void:
 	ghost.show_at(BuildManager.grid_to_world(grid), BuildManager.get_selected_size(), BuildManager.can_place_at(grid), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
-	if camera == null or not is_instance_valid(camera):
-		camera = get_viewport().get_camera_3d()
+	_refresh_camera_reference()
 	if camera == null:
 		return null
 	var ray_origin: Vector3 = camera.project_ray_origin(screen_position)
