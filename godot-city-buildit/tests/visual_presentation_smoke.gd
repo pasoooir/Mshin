@@ -163,7 +163,7 @@ func _ready() -> void:
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
 		"HighwayConcreteMedian",
-		"HighwayOuterGuardrail",
+		"HighwayEdgeLines",
 		"RoadContainerScript.create_segment",
 		"SurfaceTool.new()"
 	]:
