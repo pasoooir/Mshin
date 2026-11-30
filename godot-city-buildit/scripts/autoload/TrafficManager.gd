@@ -1,5 +1,7 @@
 extends Node
 
+const HighwayInterchangeScript = preload("res://scripts/world/HighwayCircularInterchange.gd")
+
 signal traffic_changed(demand: int, capacity: int, congestion_ratio: float)
 signal fleet_changed(public_count: int, emergency_count: int)
 
@@ -726,6 +728,50 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
 	return route
 
+func build_highway_city_world_route(northbound: bool) -> PackedVector3Array:
+	var city_route := build_gateway_round_trip_route()
+	if city_route.size() < 2:
+		return PackedVector3Array()
+	var world_route := PackedVector3Array()
+	var lane_index := 1
+	var lane_offset: float = HIGHWAY_LANE_OFFSETS[lane_index]
+	var entry_x := HIGHWAY_WORLD_X + lane_offset if northbound else HIGHWAY_WORLD_X - lane_offset
+	var exit_x := HIGHWAY_WORLD_X - lane_offset if northbound else HIGHWAY_WORLD_X + lane_offset
+	var entry_z := -150.0 if northbound else 150.0
+	var exit_z := 150.0 if northbound else -150.0
+	var approach_start := HIGHWAY_MAX_GRID_Z if northbound else HIGHWAY_MIN_GRID_Z
+	var approach_step := -1.0 if northbound else 1.0
+	var approach_z := float(approach_start) * 2.0 + 1.0
+	while (approach_z - entry_z) * approach_step < 0.0:
+		world_route.append(Vector3(entry_x, 0.18, approach_z))
+		approach_z += approach_step * 2.0
+	world_route.append(Vector3(entry_x, 0.18, entry_z))
+	var entry_center_x := HIGHWAY_EASTBOUND_X if northbound else HIGHWAY_WESTBOUND_X
+	world_route.append(Vector3(entry_center_x, 0.18, entry_z))
+	var entry_ramp_id := "NorthToCity" if northbound else "SouthToCity"
+	var entry_ramp: PackedVector3Array = HighwayInterchangeScript.get_ramp_path(entry_ramp_id)
+	for index in range(1, entry_ramp.size()):
+		world_route.append(entry_ramp[index])
+	for index in range(1, city_route.size()):
+		var cell: Vector2i = city_route[index]
+		world_route.append(Vector3(float(cell.x) * 2.0 + 1.0, 0.18, float(cell.y) * 2.0 + 1.0))
+	var exit_ramp_id := "CityToSouth" if northbound else "CityToNorth"
+	var exit_ramp: PackedVector3Array = HighwayInterchangeScript.get_ramp_path(exit_ramp_id)
+	for index in range(1, exit_ramp.size()):
+		world_route.append(exit_ramp[index])
+	var exit_center_x := HIGHWAY_WESTBOUND_X if northbound else HIGHWAY_EASTBOUND_X
+	world_route.append(Vector3(exit_x, 0.18, exit_z))
+	var departure_step := 2.0 if northbound else -2.0
+	var departure_z := exit_z + departure_step
+	var departure_end := float(HIGHWAY_MAX_GRID_Z * 2 + 1) if northbound else float(HIGHWAY_MIN_GRID_Z * 2 + 1)
+	while (departure_end - departure_z) * departure_step >= 0.0:
+		world_route.append(Vector3(exit_x, 0.18, departure_z))
+		departure_z += departure_step
+	if world_route.size() < 4:
+		return PackedVector3Array()
+	return world_route
+
+
 func spawn_highway_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
 		return null
@@ -734,16 +780,16 @@ func spawn_highway_vehicle_now() -> TrafficVehicle:
 		return null
 	var northbound := posmod(_highway_direction_cursor, 2) == 0
 	_highway_direction_cursor += 1
-	var route := build_highway_city_round_trip_route(northbound)
-	if route.size() < 2:
+	var world_route := build_highway_city_world_route(northbound)
+	if world_route.size() < 4:
 		return null
 	var vehicle := TrafficVehicle.new()
-	vehicle.route = route
+	vehicle.world_route = world_route
 	vehicle.vehicle_kind = "highway"
 	vehicle.ground_height = 0.15
-	vehicle.speed = VEHICLE_BASE_SPEED
-	vehicle.route_key = "coastal-highway-city-northbound" if northbound else "coastal-highway-city-southbound"
-	vehicle.lane_index = _highway_lane_cursor % HIGHWAY_LANE_OFFSETS.size()
+	vehicle.speed = VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
+	vehicle.route_key = "coastal-interchange-northbound-loop" if northbound else "coastal-interchange-southbound-loop"
+	vehicle.lane_index = 0
 	vehicle.lane_offset = LANE_CENTER_OFFSET
 	_highway_lane_cursor += 1
 	vehicle.route_completed.connect(_on_vehicle_route_completed)
