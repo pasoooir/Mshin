@@ -78,6 +78,22 @@ func _initialize() -> void:
 		"Eastbound shoulder and guardrail must leave a 44 m clear ramp exit corridor."
 	)
 
+	var east_outer_ranges := HighwaySystemScript.get_edge_line_ranges(1, 5.25)
+	_expect(
+		east_outer_ranges.size() == 2,
+		"Eastbound outer edge markings must be split into two segments at the ramp mouth."
+	)
+	if east_outer_ranges.size() == 2:
+		_expect(
+			is_equal_approx(east_outer_ranges[0].y, -134.0) and is_equal_approx(east_outer_ranges[1].x, -90.0),
+			"Eastbound outer edge marking must leave the complete 44 m opening from Z=-134 to Z=-90."
+		)
+	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, 5.25)
+	_expect(
+		west_outer_ranges.size() == 1 and is_equal_approx(west_outer_ranges[0].x, -349.0) and is_equal_approx(west_outer_ranges[0].y, 349.0),
+		"Unrelated carriageway edge markings must remain continuous."
+	)
+
 	if failures.is_empty():
 		print("[ModularHighwaySmoke] PASS")
 		quit(0)

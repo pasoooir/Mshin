@@ -33,6 +33,7 @@ const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
 const RAMP_SHOULDER_OPENING_HALF_LENGTH := 22.0
+const RAMP_EXIT_STATION_Z := -112.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
@@ -75,7 +76,7 @@ static func _build_shoulder(parent: Node3D) -> void:
 	material.roughness = 1.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var half_length := HIGHWAY_LENGTH * 0.5
-	var ramp_z := -112.0
+	var ramp_z := RAMP_EXIT_STATION_Z
 	for side in [-1.0, 1.0]:
 		var center_x := HIGHWAY_CENTER_X + float(side) * SHOULDER_CENTER_OFFSET
 		if side > 0.0:
@@ -172,22 +173,37 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(markings)
 
-	# Continuous outer edge lines and inner shoulder lines are one batched mesh.
+	# Batch all edge markings, but keep the eastbound outer edge open at the
+	# exact ramp mouth. A continuous stripe here visually and physically reads
+	# as a closed carriageway boundary across the exit.
 	var line := BoxMesh.new()
-	line.size = Vector3(0.10, 0.012, HIGHWAY_LENGTH - 2.0)
 	var line_surface := SurfaceTool.new()
 	line_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for direction_index in range(2):
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
 		for offset in [-5.25, 5.25]:
-			line_surface.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(center_x + offset, ASPHALT_Y + 0.012, 0.0)))
+			for z_range in get_edge_line_ranges(direction_index, float(offset)):
+				line.size = Vector3(0.10, 0.012, z_range.y - z_range.x)
+				var center_z := (z_range.x + z_range.y) * 0.5
+				line_surface.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(center_x + float(offset), ASPHALT_Y + 0.012, center_z)))
 	var edge_lines := MeshInstance3D.new()
 	edge_lines.name = "HighwayEdgeLines"
 	edge_lines.mesh = line_surface.commit()
 	edge_lines.material_override = RoadMaterialsScript.make_marking()
 	edge_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(edge_lines)
+
+
+static func get_edge_line_ranges(direction_index: int, offset: float) -> Array[Vector2]:
+	var z_min := -HIGHWAY_LENGTH * 0.5 + 1.0
+	var z_max := HIGHWAY_LENGTH * 0.5 - 1.0
+	# direction_index 1 is the eastbound carriageway; +5.25 m is its outer edge.
+	if direction_index == 1 and is_equal_approx(offset, 5.25):
+		var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
+		var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
+		return [Vector2(z_min, opening_start), Vector2(opening_end, z_max)]
+	return [Vector2(z_min, z_max)]
 
 
 static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, z_start: float, z_end: float, material: Material) -> void:
@@ -213,7 +229,7 @@ static func _build_guardrails(parent: Node3D) -> void:
 	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound", west_x, z_min, z_max, material)
 	# The eastbound outer barrier must have a physical gap for the exit ramp.
 	# Its opening shares the same station and clear length as the shoulder gap.
-	var opening_start := -112.0 - RAMP_SHOULDER_OPENING_HALF_LENGTH
-	var opening_end := -112.0 + RAMP_SHOULDER_OPENING_HALF_LENGTH
+	var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
+	var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
 	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
 	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_South", east_x, opening_end, z_max, material)
