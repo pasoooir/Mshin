@@ -36,13 +36,13 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 	match ramp_id:
 		"EastboundDirectExit":
 			return _sample_beziers([
-				[Vector3(-45.3, 0.16, -220.0), Vector3(-45.3, 0.16, -150.0), Vector3(-23.0, 0.16, -82.0), Vector3(-18.0, 0.16, -35.0)],
-				[Vector3(-18.0, 0.16, -35.0), Vector3(-7.0, 0.16, -8.0), Vector3(-18.0, 0.16, 2.0), GATEWAY]
+				[Vector3(-45.3, 0.16, -100.0), Vector3(-45.3, 0.16, -70.0), Vector3(-23.0, 0.16, -35.0), Vector3(-18.0, 0.16, -15.0)],
+				[Vector3(-18.0, 0.16, -15.0), Vector3(-7.0, 0.16, -6.0), Vector3(-18.0, 0.16, 1.0), GATEWAY]
 			])
 		"WestboundDirectExit":
 			return _sample_beziers([
-				[Vector3(-64.7, 0.16, 220.0), Vector3(-74.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
-				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-135.0, 0.16, 22.0), Vector3(-167.0, 0.16, 0.0)]
+				[Vector3(-64.7, 0.16, 100.0), Vector3(-74.0, 0.16, 70.0), Vector3(-94.0, 0.16, 45.0), Vector3(-104.0, 0.16, 30.0)],
+				[Vector3(-104.0, 0.16, 30.0), Vector3(-111.0, 0.16, 15.0), Vector3(-135.0, 0.16, 7.0), Vector3(-167.0, 0.16, 0.0)]
 			])
 		"VillageToEastbound":
 			return get_major_left_turn_loop_path()
@@ -195,15 +195,15 @@ static func get_major_left_turn_loop_path() -> PackedVector3Array:
 	var bridge_climb := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(-132.0, 0.16, 62.0),
 		Vector3(-132.0, 0.16, 38.0),
-		Vector3(-82.0, 5.5, 70.0),
-		Vector3(-55.0, 5.5, 110.0),
+		Vector3(-82.0, 5.5, 60.0),
+		Vector3(-55.0, 5.5, 82.0),
 		APPROACH_SAMPLES
 	)
 	var bridge_descent := HighwaySweptSurface.sample_cubic_bezier(
-		Vector3(-55.0, 5.5, 110.0),
-		Vector3(-43.0, 5.5, 130.0),
-		Vector3(-40.0, 0.16, 180.0),
-		Vector3(-45.3, 0.16, 220.0),
+		Vector3(-55.0, 5.5, 82.0),
+		Vector3(-43.0, 5.5, 95.0),
+		Vector3(-40.0, 0.16, 110.0),
+		Vector3(-45.3, 0.16, 120.0),
 		APPROACH_SAMPLES
 	)
 	# Rebuild from the portal entry and circular arc, replacing the obsolete
@@ -315,17 +315,17 @@ static func _build_junction_aprons(parent: Node3D, asphalt: Material) -> void:
 		{"point": GATEWAY, "tangent": east_exit[east_exit.size() - 2] - GATEWAY, "width": CITY_ROAD_WIDTH},
 		{"point": GATEWAY, "tangent": gateway_link[1] - gateway_link[0], "width": CITY_ROAD_WIDTH}
 	], asphalt)
-	var eastbound_merge := Vector3(-45.3, 0.16, 220.0)
+	var eastbound_merge := Vector3(-45.3, 0.16, 120.0)
 	_add_junction_apron(parent, "TrumpetEastboundLoopMerge", [
 		{"point": eastbound_merge, "tangent": loop[loop.size() - 2] - eastbound_merge, "width": RAMP_MERGE_WIDTH},
 		{"point": Vector3(HIGHWAY_EASTBOUND_X, 0.16, 220.0), "tangent": Vector3(0.0, 0.0, 1.0), "width": 11.2}
 	], asphalt)
-	var eastbound_exit_start := Vector3(-45.3, 0.16, -220.0)
+	var eastbound_exit_start := Vector3(-45.3, 0.16, -100.0)
 	_add_junction_apron(parent, "TrumpetEastboundExitDiverge", [
 		{"point": eastbound_exit_start, "tangent": Vector3(0.0, 0.0, 1.0), "width": RAMP_MERGE_WIDTH},
 		{"point": Vector3(HIGHWAY_EASTBOUND_X, 0.16, -220.0), "tangent": Vector3(0.0, 0.0, 1.0), "width": 11.2}
 	], asphalt)
-	var westbound_exit_start := Vector3(-64.7, 0.16, 220.0)
+	var westbound_exit_start := Vector3(-64.7, 0.16, 100.0)
 	_add_junction_apron(parent, "TrumpetWestboundExitDiverge", [
 		{"point": westbound_exit_start, "tangent": Vector3(0.0, 0.0, -1.0), "width": RAMP_MERGE_WIDTH},
 		{"point": Vector3(HIGHWAY_WESTBOUND_X, 0.16, 220.0), "tangent": Vector3(0.0, 0.0, -1.0), "width": 11.2}
