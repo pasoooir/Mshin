@@ -11,7 +11,7 @@ const HIGHWAY_CENTER_X := -80.0
 const HIGHWAY_LENGTH := 700.0
 const CARRIAGEWAY_WIDTH := 11.2
 const CARRIAGEWAY_OFFSET := 6.0
-const SHOULDER_WIDTH := 26.8
+const SHOULDER_WIDTH := 1.5
 const SHOULDER_Y := 0.105
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
@@ -19,18 +19,11 @@ const LANE_COUNT_PER_CARRIAGEWAY := 3
 const TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2
 const ASPHALT_TOTAL_WIDTH := CARRIAGEWAY_WIDTH * 2.0 + MEDIAN_WIDTH
 const LANE_WIDTH := CARRIAGEWAY_WIDTH / float(LANE_COUNT_PER_CARRIAGEWAY)
-const LANE_CENTER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET + LANE_WIDTH,
-	CARRIAGEWAY_OFFSET,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH
-]
-const LANE_DIVIDER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET - LANE_WIDTH * 0.5,
-	CARRIAGEWAY_OFFSET + LANE_WIDTH * 0.5
-]
 const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
+const RAMP_OPENING_CENTER_Z := -112.0
+const RAMP_OPENING_HALF_LENGTH := 20.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
@@ -43,16 +36,16 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 		asphalt = RoadMaterialsScript.configure_asphalt(shared_asphalt)
 	else:
 		asphalt = RoadMaterialsScript.make_asphalt(source_asphalt)
-	_build_shoulder(root)
+
+	_build_shoulders(root)
 	_build_carriageways(root, asphalt)
 	_build_median(root)
 	_build_lane_markings(root)
 	_build_guardrails(root)
-	var approach := GatewayConnectorScript.get_gateway_west_edge()
-	approach.x -= 6.0
-	approach.z -= 9.0
-	HighwayRampScript.build(root, asphalt, HIGHWAY_CENTER_X, approach)
-	GatewayConnectorScript.build(root, road_system, asphalt)
+
+	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
+	HighwayRampScript.build_continuous_gateway(root, asphalt, HIGHWAY_CENTER_X, approach, gateway_edge)
 	return root
 
 
@@ -71,17 +64,22 @@ static func _add_ribbon(
 		parent.add_child(instance)
 
 
-static func _build_shoulder(parent: Node3D) -> void:
+static func _build_shoulders(parent: Node3D) -> void:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color("#777D79")
 	material.roughness = 1.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_add_ribbon(
-		parent, "HighwayShoulder",
-		Vector3(HIGHWAY_CENTER_X, SHOULDER_Y, -HIGHWAY_LENGTH * 0.5),
-		Vector3(HIGHWAY_CENTER_X, SHOULDER_Y, HIGHWAY_LENGTH * 0.5),
-		SHOULDER_WIDTH, material
-	)
+	var z_min := -HIGHWAY_LENGTH * 0.5
+	var z_max := HIGHWAY_LENGTH * 0.5
+	var west_outer_edge := HIGHWAY_CENTER_X - CARRIAGEWAY_OFFSET - CARRIAGEWAY_WIDTH * 0.5
+	var east_outer_edge := HIGHWAY_CENTER_X + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
+	var west_shoulder_x := west_outer_edge - SHOULDER_WIDTH * 0.5
+	var east_shoulder_x := east_outer_edge + SHOULDER_WIDTH * 0.5
+	_add_ribbon(parent, "HighwayShoulder_West", Vector3(west_shoulder_x, SHOULDER_Y, z_min), Vector3(west_shoulder_x, SHOULDER_Y, z_max), SHOULDER_WIDTH, material)
+	var opening_start := RAMP_OPENING_CENTER_Z - RAMP_OPENING_HALF_LENGTH
+	var opening_end := RAMP_OPENING_CENTER_Z + RAMP_OPENING_HALF_LENGTH
+	_add_ribbon(parent, "HighwayShoulder_East_North", Vector3(east_shoulder_x, SHOULDER_Y, z_min), Vector3(east_shoulder_x, SHOULDER_Y, opening_start), SHOULDER_WIDTH, material)
+	_add_ribbon(parent, "HighwayShoulder_East_South", Vector3(east_shoulder_x, SHOULDER_Y, opening_end), Vector3(east_shoulder_x, SHOULDER_Y, z_max), SHOULDER_WIDTH, material)
 
 
 static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
@@ -111,7 +109,6 @@ static func _build_median(parent: Node3D) -> void:
 
 
 static func _build_lane_markings(parent: Node3D) -> void:
-	# All dashed markings are merged into one ArrayMesh; no per-dash nodes or MultiMesh.
 	var dash := BoxMesh.new()
 	dash.size = Vector3(0.09, 0.012, DASH_LENGTH)
 	var surface := SurfaceTool.new()
@@ -131,7 +128,6 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(markings)
 
-	# Continuous outer edge lines and inner shoulder lines are one batched mesh.
 	var line := BoxMesh.new()
 	line.size = Vector3(0.10, 0.012, HIGHWAY_LENGTH - 2.0)
 	var line_surface := SurfaceTool.new()
@@ -149,15 +145,28 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	parent.add_child(edge_lines)
 
 
-static func _build_guardrails(parent: Node3D) -> void:
+static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, z_start: float, z_end: float, material: Material) -> void:
+	if z_end - z_start < 0.5:
+		return
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.14, 0.58, HIGHWAY_LENGTH)
+	mesh.size = Vector3(0.14, 0.58, z_end - z_start)
+	var rail := MeshInstance3D.new()
+	rail.name = node_name
+	rail.mesh = mesh
+	rail.position = Vector3(x, 0.46, (z_start + z_end) * 0.5)
+	rail.material_override = material
+	rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rail)
+
+
+static func _build_guardrails(parent: Node3D) -> void:
 	var material := RoadMaterialsScript.make_concrete()
-	for side in [-1.0, 1.0]:
-		var rail := MeshInstance3D.new()
-		rail.name = "HighwayOuterGuardrail"
-		rail.mesh = mesh
-		rail.position = Vector3(HIGHWAY_CENTER_X + side * 13.35, 0.46, 0.0)
-		rail.material_override = material
-		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(rail)
+	var z_min := -HIGHWAY_LENGTH * 0.5
+	var z_max := HIGHWAY_LENGTH * 0.5
+	var west_x := HIGHWAY_CENTER_X - 13.35
+	var east_x := HIGHWAY_CENTER_X + 13.35
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_West", west_x, z_min, z_max, material)
+	var opening_start := RAMP_OPENING_CENTER_Z - RAMP_OPENING_HALF_LENGTH
+	var opening_end := RAMP_OPENING_CENTER_Z + RAMP_OPENING_HALF_LENGTH
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_East_North", east_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_East_South", east_x, opening_end, z_max, material)
