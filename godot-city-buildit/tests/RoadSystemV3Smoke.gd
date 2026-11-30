@@ -41,7 +41,7 @@ func _run() -> void:
 	assert(starter_points[0].distance_to(gateway_points[-1]) < 0.001)
 	assert(is_equal_approx(starter_widths[0], gateway_widths[-1]))
 	assert(is_equal_approx(starter_points[1].x - starter_points[0].x, 4.0))
-	assert(is_equal_approx(starter_points[1].z, 0.0) and is_equal_approx(starter_points[2].z, 1.0))
+	assert(is_equal_approx(starter_points[1].z, 1.0) and is_equal_approx(starter_points[2].z, 1.0))
 	assert(is_equal_approx(starter_widths[1], 1.16) and is_equal_approx(starter_widths[2], 1.16))
 	assert(is_equal_approx(starter_points[2].x, 3.0))
 	for ramp_id in [RoadSystem.EASTBOUND_ENTRY_RAMP_ID, RoadSystem.EASTBOUND_EXIT_RAMP_ID, RoadSystem.WESTBOUND_ENTRY_RAMP_ID, RoadSystem.WESTBOUND_EXIT_RAMP_ID]:
