@@ -6287,6 +6287,7 @@ func _run_gameplay_test() -> void:
 	EconomyManager.simoleons = 100000000
 	_check(not BuildManager.can_place_at(Vector2i(-25, -2), "residential_1", 0), "New building placement must reject the permanent highway asphalt corridor.")
 	# Legacy saved buildings beside the city gateway must remain restorable when their original plot is outside the actual asphalt footprint.
+	print("[GameplaySmoke] Legacy gateway restore diagnostic=", BuildManager.get_restore_placement_block_reason(Vector2i(-8, 2), "residential_1", 0))
 	_check(BuildManager.can_place_at(Vector2i(-8, 2), "residential_1", 0, true), "Legacy saved buildings beside the city gateway must remain restorable after their old plots are migrated.")
 	EconomyManager.simoleons = previous_test_simoleons
 	LandExpansionManager.from_save_dict(previous_land_state)
