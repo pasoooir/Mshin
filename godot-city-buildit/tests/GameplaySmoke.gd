@@ -6282,7 +6282,7 @@ func _run_gameplay_test() -> void:
 	LandExpansionManager.from_save_dict(legacy_land_state)
 	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-5, -2], "rotation_quarters":0}])
 	_check(LandExpansionManager.is_cell_unlocked(Vector2i(35, 0)), "A version 3 save must migrate legacy road/building plots to owned land before restoring the city.")
-	_check(LandExpansionManager.is_cell_unlocked(Vector2i(-5, -2)), "A legacy building beside the city gateway must retain ownership of its original non-asphalt plot.")
+	_check(LandExpansionManager.is_cell_unlocked(Vector2i(-5, -2)), "A legacy building beside the starter street must retain ownership of its original non-asphalt plot.")
 	var previous_test_simoleons := EconomyManager.simoleons
 	EconomyManager.simoleons = 100000000
 	_check(not BuildManager.can_place_at(Vector2i(-25, -2), "residential_1", 0), "New building placement must reject the permanent highway asphalt corridor.")
