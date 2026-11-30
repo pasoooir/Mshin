@@ -61,6 +61,11 @@ func _initialize() -> void:
 			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -91.6),
 			"The independent entry ramp must meet the westbound carriageway outer edge without a lateral gap."
 		)
+		var entry_departure := entry_points[1] - entry_points[0]
+		_expect(
+			absf(entry_departure.x) < 0.1 and entry_departure.z > 0.0,
+			"The entry ramp mouth must leave the westbound motorway perpendicular to its edge before beginning the west-side loop."
+		)
 		_expect(
 			entry_points[entry_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
 			"The independent entry ramp must terminate at the Gateway approach."

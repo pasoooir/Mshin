@@ -140,6 +140,7 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 		push_error("[HighwaySystem] Failed to create the continuous ramp/Gateway surface.")
 		return
 	parent.add_child(surface)
+	_build_ramp_surface_details(parent, ramp_points, HighwayRampScript.RAMP_START_WIDTH, "ExitRamp")
 
 
 static func _build_independent_entry_ramp(parent: Node3D, asphalt: Material) -> void:
@@ -155,6 +156,59 @@ static func _build_independent_entry_ramp(parent: Node3D, asphalt: Material) -> 
 		push_error("[HighwaySystem] Failed to create the independent westbound entry ramp.")
 		return
 	parent.add_child(surface)
+	_build_ramp_surface_details(parent, points, HighwayRampScript.RAMP_START_WIDTH, "EntryRamp")
+
+
+
+static func _build_ramp_surface_details(parent: Node3D, points: PackedVector3Array, road_width: float, prefix: String) -> void:
+	if points.size() < 3:
+		return
+	var shoulder_material := StandardMaterial3D.new()
+	shoulder_material.albedo_color = Color("#777D79")
+	shoulder_material.roughness = 1.0
+	shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var marking_material := RoadMaterialsScript.make_marking()
+	var left_shoulder := PackedVector3Array()
+	var right_shoulder := PackedVector3Array()
+	var left_edge := PackedVector3Array()
+	var right_edge := PackedVector3Array()
+	for index in range(points.size()):
+		var tangent := points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
+		tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			tangent = points[mini(index + 1, points.size() - 1)] - points[index]
+			tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			tangent = points[index] - points[maxi(index - 1, 0)]
+			tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			push_error("[HighwaySystem] Ramp detail tangent is degenerate.")
+			return
+		var side := Vector3.UP.cross(tangent.normalized()).normalized()
+		var center := points[index]
+		center.y += 0.008
+		left_shoulder.append(center - side * (road_width * 0.5 + 0.42))
+		right_shoulder.append(center + side * (road_width * 0.5 + 0.42))
+		var edge_center := center - side * (road_width * 0.5 - 0.10)
+		left_edge.append(edge_center)
+		edge_center = center + side * (road_width * 0.5 - 0.10)
+		right_edge.append(edge_center)
+	var shoulder_widths := RoadGeometryScript.constant_widths(points, 0.84)
+	var left_shoulder_surface := RoadContainerScript.create_segment(prefix + "LeftShoulder", left_shoulder, shoulder_widths, shoulder_material, 9.0)
+	var right_shoulder_surface := RoadContainerScript.create_segment(prefix + "RightShoulder", right_shoulder, shoulder_widths, shoulder_material, 9.0)
+	if left_shoulder_surface != null:
+		parent.add_child(left_shoulder_surface)
+	if right_shoulder_surface != null:
+		parent.add_child(right_shoulder_surface)
+	var edge_widths := RoadGeometryScript.constant_widths(points, 0.10)
+	var left_line := RoadContainerScript.create_segment(prefix + "LeftEdgeLine", left_edge, edge_widths, marking_material, 9.0)
+	var right_line := RoadContainerScript.create_segment(prefix + "RightEdgeLine", right_edge, edge_widths, marking_material, 9.0)
+	if left_line != null:
+		parent.add_child(left_line)
+	if right_line != null:
+		parent.add_child(right_line)
+
+
 static func _build_median(parent: Node3D) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
