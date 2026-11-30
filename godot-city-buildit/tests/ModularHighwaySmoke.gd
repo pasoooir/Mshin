@@ -45,8 +45,8 @@ func _initialize() -> void:
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
-			is_equal_approx(ramp_points[0].x, -68.4),
-			"The Gateway ramp must originate at the outer edge of the east carriageway."
+			is_equal_approx(ramp_points[0].x - 3.7 * 0.5, -68.4),
+			"The Gateway ramp's inner asphalt edge must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
 			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.085, -10.0)),
