@@ -1069,6 +1069,32 @@ if "func sample_cubic_bezier(" not in highway_geometry_source or "func build_rib
     errors.append("Highway road surfaces must be generated from validated swept ArrayMesh geometry with normals and UVs")
 if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0) or "HIGHWAY_LANE_COUNT" not in world_source:
     errors.append("The six-lane permanent highway must be owned by the modular HighwaySystem")
+road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
+highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
+gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
+road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
+land_expansion_source = (ROOT / "scripts/autoload/LandExpansionManager.gd").read_text(encoding="utf-8")
+for contract in [
+    "func build_ribbon_mesh(",
+    "Mesh.ARRAY_NORMAL",
+    "Mesh.ARRAY_TEX_UV",
+    "HIGHWAY_CENTER_X := -80.0",
+    "CARRIAGEWAY_WIDTH := 11.2",
+    "CARRIAGEWAY_OFFSET := 6.0",
+]:
+    if contract not in road_geometry_source + highway_system_source:
+        errors.append(f"Modular highway geometry contract is missing: {contract}")
+for contract in [
+    "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
+    "const ROAD_WIDTH := 1.32",
+    "get_gateway_west_edge()",
+]:
+    if contract not in gateway_source:
+        errors.append(f"Gateway connector contract is missing: {contract}")
+if "connections.append(DIR_LEFT)" not in road_system_source:
+    errors.append("RoadSystem must expose the permanent Gateway west connection")
+if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -5" not in land_expansion_source:
+    errors.append("Land expansion reservation must follow the relocated highway corridor")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
