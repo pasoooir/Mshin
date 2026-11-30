@@ -43,8 +43,17 @@ func _initialize() -> void:
 
 	var east_ramp := root.get_node_or_null("Trumpet_EastboundDirectExit") as MeshInstance3D
 	if east_ramp != null and east_ramp.mesh != null:
-		_expect(is_equal_approx(_mesh_start_width(east_ramp.mesh), CircularInterchange.RAMP_WIDTH), "Direct ramp must use the full interchange ramp width at its motorway end.")
-		_expect(is_equal_approx(_mesh_end_width(east_ramp.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Direct highway exit must taper to the same width as player-built roads.")
+		_expect(is_equal_approx(_mesh_start_width(east_ramp.mesh), CircularInterchange.RAMP_WIDTH), "Eastbound ramp must retain full width along the motorway approach.")
+		_expect(is_equal_approx(_mesh_end_width(east_ramp.mesh), CircularInterchange.RAMP_WIDTH), "Eastbound ramp must stay full width until the short gateway taper.")
+	var east_taper := root.get_node_or_null("Trumpet_EastboundDirectExit_GatewayTaper") as MeshInstance3D
+	_expect(east_taper != null, "Eastbound ramp must use a separate short gateway taper.")
+	if east_taper != null and east_taper.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(east_taper.mesh), CircularInterchange.RAMP_WIDTH), "Gateway taper must begin at full interchange ramp width.")
+		_expect(is_equal_approx(_mesh_end_width(east_taper.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Only the terminal gateway taper may narrow to player-road width.")
+	var west_ramp := root.get_node_or_null("Trumpet_WestboundDirectExit") as MeshInstance3D
+	if west_ramp != null and west_ramp.mesh != null:
+		_expect(is_equal_approx(_mesh_start_width(west_ramp.mesh), CircularInterchange.RAMP_WIDTH), "Westbound ramp must begin at full interchange width.")
+		_expect(is_equal_approx(_mesh_end_width(west_ramp.mesh), CircularInterchange.RAMP_WIDTH), "Westbound ramp must remain full width at the underpass portal.")
 	var left_loop := root.get_node_or_null("TrumpetMajorLeftTurnLoop") as MeshInstance3D
 	if left_loop != null and left_loop.mesh != null:
 		_expect(is_equal_approx(_mesh_start_width(left_loop.mesh), CircularInterchange.RAMP_WIDTH), "The circular left-turn loop must use the full ramp width.")
