@@ -140,6 +140,7 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 		push_error("[HighwaySystem] Failed to create the continuous ramp/Gateway surface.")
 		return
 	parent.add_child(surface)
+	_build_ramp_surface_details(parent, ramp_points, HighwayRampScript.RAMP_START_WIDTH, "ExitRamp")
 
 
 static func _build_independent_entry_ramp(parent: Node3D, asphalt: Material) -> void:
