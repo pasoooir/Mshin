@@ -194,8 +194,22 @@ func get_speed_multiplier_for_cell(_cell: Vector2i, vehicle_kind: String = "civi
 	return HIGHWAY_SPEED_MULTIPLIER if vehicle_kind == "highway" else CITY_SPEED_MULTIPLIER
 
 func get_speed_for_segment(from_cell: Vector2i, to_cell: Vector2i, vehicle_kind: String = "civilian") -> float:
-	if vehicle_kind == "highway" and (from_cell.x == HIGHWAY_GRID_X or to_cell.x == HIGHWAY_GRID_X):
-		return VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
+	if vehicle_kind == "highway":
+		var ramp_segment := (
+			(from_cell.x == HIGHWAY_GRID_X and from_cell.y >= -56 and from_cell.y <= -1)
+			or (to_cell.x == HIGHWAY_GRID_X and to_cell.y >= -56 and to_cell.y <= -1)
+		)
+		var gateway_connector_segment := (
+			from_cell.y == -1 and to_cell.y == -1
+			and from_cell.x >= HIGHWAY_GRID_X and from_cell.x <= -23
+			and to_cell.x >= HIGHWAY_GRID_X and to_cell.x <= -23
+		)
+		if ramp_segment or gateway_connector_segment:
+			# 45 km/h through the curved ramp and Gateway throat; 120 km/h only
+			# on the straight motorway carriageway.
+			return VEHICLE_BASE_SPEED * 6.0
+		if from_cell.x == HIGHWAY_GRID_X or to_cell.x == HIGHWAY_GRID_X:
+			return VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
 	return VEHICLE_BASE_SPEED * CITY_SPEED_MULTIPLIER
 
 func is_frontmost_vehicle_in_lane(vehicle: TrafficVehicle) -> bool:
