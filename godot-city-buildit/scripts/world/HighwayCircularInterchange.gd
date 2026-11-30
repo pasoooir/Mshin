@@ -41,11 +41,7 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-135.0, 0.16, 22.0), Vector3(-167.0, 0.16, 0.0)]
 			])
 		"VillageToEastbound":
-			return _sample_beziers([
-				[Vector3(-167.0, 0.16, 0.0), Vector3(-148.0, 0.16, 12.0), Vector3(-133.0, 0.16, 29.0), Vector3(-132.0, 0.16, 40.0)],
-				[Vector3(-132.0, 0.16, 40.0), Vector3(-132.0, 0.16, 90.0), Vector3(-125.0, 0.16, 100.0), Vector3(-110.0, 0.16, 84.0)],
-				[Vector3(-110.0, 0.16, 84.0), Vector3(-92.0, 0.16, 105.0), Vector3(-66.0, 0.16, 175.0), Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH)]
-			])
+			return get_major_left_loop_path()
 		_:
 			return PackedVector3Array()
 
