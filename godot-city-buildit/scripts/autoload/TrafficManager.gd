@@ -795,13 +795,19 @@ func spawn_highway_vehicle_now() -> TrafficVehicle:
 			world_speed_limits.append(13.8888889)
 		else:
 			world_speed_limits.append(VEHICLE_BASE_SPEED * CITY_SPEED_MULTIPLIER)
+	var merge_index := -1
+	for point_index in range(world_route.size()):
+		if world_route[point_index].distance_to(Vector3(-45.0, 0.16, -1.0)) < 0.05:
+			merge_index = point_index
+			break
 	var vehicle := TrafficVehicle.new()
 	vehicle.world_route = world_route
 	vehicle.world_route_speed_limits = world_speed_limits
+	vehicle.world_route_merge_index = merge_index
 	vehicle.vehicle_kind = "highway"
 	vehicle.ground_height = 0.15
 	vehicle.speed = VEHICLE_BASE_SPEED * HIGHWAY_SPEED_MULTIPLIER
-	vehicle.route_key = "coastal-interchange-northbound-loop" if northbound else "coastal-interchange-southbound-loop"
+	vehicle.route_key = "coastal-interchange-shared-city-gateway"
 	vehicle.lane_index = 0
 	vehicle.lane_offset = LANE_CENTER_OFFSET
 	_highway_lane_cursor += 1
