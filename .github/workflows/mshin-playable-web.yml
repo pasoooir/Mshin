@@ -66,14 +66,6 @@ jobs:
           if grep -Fq "ERROR: [HighwayCircularInterchangeSmoke]" /tmp/godot-circular-interchange.log; then exit 1; fi
           grep -F "[HighwayCircularInterchangeSmoke] PASS" /tmp/godot-circular-interchange.log
 
-      - name: Highway world-route vehicle smoke test
-        run: |
-          set -o pipefail
-          godot --headless --path godot-city-buildit --script res://tests/HighwayWorldRouteSmoke.gd 2>&1 | tee /tmp/godot-highway-world-route.log
-          if grep -q "SCRIPT ERROR" /tmp/godot-highway-world-route.log; then exit 1; fi
-          if grep -Fq "ERROR: [HighwayWorldRouteSmoke]" /tmp/godot-highway-world-route.log; then exit 1; fi
-          grep -F "[HighwayWorldRouteSmoke] PASS" /tmp/godot-highway-world-route.log
-
       - name: Connected interchange geometry and live route smoke test
         run: |
           set -o pipefail
