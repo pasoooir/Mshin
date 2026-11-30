@@ -22,6 +22,28 @@ static func validate_path(points: PackedVector3Array, width: float) -> Dictionar
 	return {"valid": true, "length": length, "sample_count": points.size(), "width": width}
 
 
+static func sample_cubic_bezier(
+	start: Vector3,
+	control_a: Vector3,
+	control_b: Vector3,
+	finish: Vector3,
+	sample_count: int = 24
+) -> PackedVector3Array:
+	var count := maxi(sample_count, 2)
+	var samples := PackedVector3Array()
+	for index in range(count + 1):
+		var t := float(index) / float(count)
+		var inverse_t := 1.0 - t
+		var point := (
+			inverse_t * inverse_t * inverse_t * start
+			+ 3.0 * inverse_t * inverse_t * t * control_a
+			+ 3.0 * inverse_t * t * t * control_b
+			+ t * t * t * finish
+		)
+		samples.append(point)
+	return samples
+
+
 static func build_ribbon_mesh(
 	points: PackedVector3Array,
 	width: float,
