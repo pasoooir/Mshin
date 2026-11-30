@@ -99,6 +99,9 @@ func _has_current_gateway_topology() -> bool:
 			return false
 	if not graph.get_path(HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty():
 		return false
+	for legacy_ramp_id in [EASTBOUND_ENTRY_RAMP_ID, EASTBOUND_EXIT_RAMP_ID, WESTBOUND_ENTRY_RAMP_ID, WESTBOUND_EXIT_RAMP_ID]:
+		if not graph.get_path(legacy_ramp_id).is_empty():
+			return false
 	# The starter topology deliberately has no slip ramps or grade-separated crossings.
 	var gateway: Dictionary = graph.get_path(GATEWAY_PATH_ID)
 	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
