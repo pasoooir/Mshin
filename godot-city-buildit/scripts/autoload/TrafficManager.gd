@@ -14,13 +14,13 @@ const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
 const HIGHWAY_SPAWN_INTERVAL: float = 1.5
-const HIGHWAY_WORLD_X: float = -55.0
-const HIGHWAY_GRID_X: int = -28
+const HIGHWAY_WORLD_X: float = -80.0
+const HIGHWAY_GRID_X: int = -40
 # Cell centres cover the complete 700 m rendered motorway: z=-349 m through z=349 m.
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
 # Three physical lanes per carriageway, measured from the highway centre line.
-const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
+const HIGHWAY_LANE_OFFSETS: Array[float] = [9.733333, 6.0, 2.266667]
 const EMERGENCY_SPAWN_INTERVAL: float = 12.0
 # City traffic decisions are less latency-sensitive than rendering and vehicle motion.
 # Keep vehicle motion per-frame, but schedule manager-wide scans at bounded rates.

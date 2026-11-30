@@ -134,6 +134,8 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 
 func _cell_center(cell: Vector2i) -> Vector3:
 	var world_x := float(cell.x) * 2.0 + 1.0
+	if vehicle_kind == "highway" and cell.x == TrafficManager.HIGHWAY_GRID_X:
+		world_x = TrafficManager.HIGHWAY_WORLD_X
 	return Vector3(world_x, ground_height, float(cell.y) * 2.0 + 1.0)
 
 func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:

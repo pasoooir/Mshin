@@ -2,10 +2,12 @@ extends Node3D
 
 var _road_system_cache: Node
 var _expansion_preview_active := false
+var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
-const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
-const HighwayCircularInterchangeScript = preload("res://scripts/world/HighwayCircularInterchange.gd")
+const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 
@@ -19,17 +21,7 @@ const CITY_HALF_EXTENT := 40
 
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
-const HIGHWAY_CENTER_X := -55.0
-const HIGHWAY_ASPHALT_WIDTH := 24.0
-const HIGHWAY_SHOULDER_WIDTH := 26.8
-const HIGHWAY_LENGTH := 700.0
-const HIGHWAY_LANE_COUNT := 6
-const HIGHWAY_MEDIAN_WIDTH := 0.8
-const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
-const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
-const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
-const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]
-const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5
+const HIGHWAY_CENTER_X := HighwaySystemScript.HIGHWAY_CENTER_X
 const HIGHWAY_LAMP_COUNT := 12
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
@@ -382,7 +374,7 @@ func _build_meadow_biome_overlays() -> void:
 		var center_z := rng.randf_range(-136.0, 136.0)
 		if center_x > _coastline(center_z) - BEACH_WIDTH - 14.0:
 			continue
-		if absf(center_x - HIGHWAY_CENTER_X) < 15.5 or _is_city_road_footprint(center_x, center_z):
+		if _is_permanent_highway_footprint(center_x, center_z) or _is_city_road_footprint(center_x, center_z):
 			continue
 		var in_starter_city := absf(center_x) < 34.0 and absf(center_z) < 34.0
 		var radius_x := rng.randf_range(1.5, 2.8) if in_starter_city else rng.randf_range(5.5, 10.5)
@@ -539,7 +531,7 @@ func _terrain_height(x: float, z: float) -> float:
 	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return 0.0
 	# The starter city is 48 x 48 m. Keep it level, then blend into rolling land.
-	if absf(x - HIGHWAY_CENTER_X) < 14.0:
+	if _is_permanent_highway_footprint(x, z):
 		return 0.0
 	var distance_from_city := maxf(absf(x) - 24.0, absf(z) - 24.0)
 	var relief_mask := smoothstep(-1.0, 9.0, distance_from_city)
@@ -694,125 +686,11 @@ func _is_build_overlay_active() -> bool:
 
 
 func _build_coastal_highway() -> void:
-	# The highway is a permanent landmark, not a buildable city road. Its
-	# carriageways, shoulders, median and connector are deliberately separate.
-	var shoulder := MeshInstance3D.new()
-	shoulder.name = "HighwayShoulder"
-	var shoulder_path := PackedVector3Array([
-		Vector3(HIGHWAY_CENTER_X, 0.0, -HIGHWAY_LENGTH * 0.5),
-		Vector3(HIGHWAY_CENTER_X, 0.0, HIGHWAY_LENGTH * 0.5)
-	])
-	shoulder.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)
-	shoulder.position = Vector3.ZERO
-	var shoulder_material := StandardMaterial3D.new()
-	shoulder_material.albedo_color = Color("#777D79")
-	shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shoulder_material.roughness = 1.0
-	shoulder.material_override = shoulder_material
-	add_child(shoulder)
-
-	# Two independent carriageways replace the old single slab. The central
-	# reservation remains continuous; city access is grade-separated above it.
-	var highway_asphalt := _create_asphalt_material()
-	highway_asphalt.albedo_color = Color("#555C59")
-	highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	highway_asphalt.uv1_scale = Vector3.ONE
-	const CARRIAGEWAY_WIDTH := HIGHWAY_CARRIAGEWAY_WIDTH
-	const CARRIAGEWAY_OFFSET := HIGHWAY_CARRIAGEWAY_OFFSET
-	for direction_index in range(2):
-		var side := -1.0 if direction_index == 0 else 1.0
-		var carriageway := MeshInstance3D.new()
-		carriageway.name = "HighwayCarriageway_Westbound" if direction_index == 0 else "HighwayCarriageway_Eastbound"
-		var carriageway_center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
-		var carriageway_path := PackedVector3Array([
-			Vector3(carriageway_center_x, 0.0, -HIGHWAY_LENGTH * 0.5),
-			Vector3(carriageway_center_x, 0.0, HIGHWAY_LENGTH * 0.5)
-		])
-		carriageway.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)
-		carriageway.position = Vector3.ZERO
-		carriageway.material_override = highway_asphalt
-		carriageway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(carriageway)
-
-	# Contrasting shoulder strips sit just inside the asphalt edge and are
-	# batched into one draw call for mobile rendering.
-	var shoulder_strip_path := PackedVector3Array([
-		Vector3(0.0, 0.0, -(HIGHWAY_LENGTH - 2.0) * 0.5),
-		Vector3(0.0, 0.0, (HIGHWAY_LENGTH - 2.0) * 0.5)
-	])
-	var shoulder_strip_mesh := HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)
-	var shoulder_strips := MultiMesh.new()
-	shoulder_strips.transform_format = MultiMesh.TRANSFORM_3D
-	shoulder_strips.mesh = shoulder_strip_mesh
-	shoulder_strips.instance_count = 2
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		shoulder_strips.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + side * 10.25, 0.163, 0.0)))
-	var shoulder_strip_instance := MultiMeshInstance3D.new()
-	shoulder_strip_instance.name = "HighwayShoulderStrips"
-	shoulder_strip_instance.multimesh = shoulder_strips
-	var shoulder_strip_material := StandardMaterial3D.new()
-	shoulder_strip_material.albedo_color = Color("#A0A4A0")
-	shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shoulder_strip_material.roughness = 1.0
-	shoulder_strip_instance.material_override = shoulder_strip_material
-	add_child(shoulder_strip_instance)
-
-	# Three lanes in each direction. Four dashed separators are one MultiMesh,
-	# not 124 individual MeshInstance3D nodes.
-	_add_highway_lane_dashes()
-	for edge_x in [HIGHWAY_CENTER_X - 11.35, HIGHWAY_CENTER_X + 11.35]:
-		_add_road_marking(Vector3(edge_x, 0.164, 0.0), Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0), Color("#E8ECE8"))
-	for shoulder_line_x in [HIGHWAY_CENTER_X - HIGHWAY_SHOULDER_LINE_OFFSET, HIGHWAY_CENTER_X + HIGHWAY_SHOULDER_LINE_OFFSET]:
-		_add_road_marking(Vector3(shoulder_line_x, 0.164, 0.0), Vector3(0.10, 0.012, HIGHWAY_LENGTH - 2.0), Color("#DDE2DE"))
-	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
-
-	# Continuous central barrier: no at-grade opening remains beneath the
-	# grade-separated circular interchange.
-	var median_mesh := BoxMesh.new()
-	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
-	var median := MeshInstance3D.new()
-	median.name = "HighwayConcreteMedian"
-	median.mesh = median_mesh
-	median.position = Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)
-	var median_material := StandardMaterial3D.new()
-	median_material.albedo_color = Color("#AEB3AF")
-	median_material.roughness = 0.94
-	median.material_override = median_material
-	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(median)
-
-	# One batched guardrail mesh: continuous on the outer edge and opened on
-	# the city-facing side so the connector and sidewalks remain unobstructed.
-	var rail_mesh := BoxMesh.new()
-	rail_mesh.size = Vector3(0.14, 0.58, HIGHWAY_LENGTH)
-	var rails := MultiMesh.new()
-	rails.transform_format = MultiMesh.TRANSFORM_3D
-	rails.mesh = rail_mesh
-	rails.instance_count = 3
-	rails.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - 13.35, 0.46, 0.0)))
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 0.48))
-		rails.set_instance_transform(index + 1, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + 13.35, 0.46, side * 49.5)))
-	var guardrails := MultiMeshInstance3D.new()
-	guardrails.name = "HighwayGuardrails"
-	guardrails.multimesh = rails
-	var guardrail_material := StandardMaterial3D.new()
-	guardrail_material.albedo_color = Color("#C0C6C8")
-	guardrail_material.metallic = 0.62
-	guardrail_material.roughness = 0.48
-	guardrails.material_override = guardrail_material
-	guardrails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(guardrails)
-
-	# The existing motorway remains the through-road. City access is rebuilt
-	# as a trumpet T with a 4.5 m underpass and one major-left-turn loop.
-	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
-	connector_asphalt.uv1_scale = Vector3.ONE
-	connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)
+	# The modular highway owns its meshes. RoadSystem retains ownership of the
+	# seeded Gateway tile and only exposes its western visual connection.
+	if get_node_or_null("CoastalHighway") != null:
+		return
+	HighwaySystemScript.build(self, _create_asphalt_material(), _road_system_cache)
 
 
 func _build_highway_lighting() -> void:
@@ -885,30 +763,6 @@ func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vecto
 	return instance
 
 
-func _add_highway_lane_dashes() -> void:
-	var dash_mesh := BoxMesh.new()
-	dash_mesh.size = Vector3(0.09, 0.012, 3.0)
-	var lane_positions: Array[Vector3] = []
-	for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS:
-		for side in [-1.0, 1.0]:
-			var lane_x: float = HIGHWAY_CENTER_X + float(side) * lane_offset
-			for segment in range(-55, 56):
-				lane_positions.append(Vector3(lane_x, 0.164, float(segment) * 6.0))
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = dash_mesh
-	multimesh.instance_count = lane_positions.size()
-	for index in range(lane_positions.size()):
-		multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, lane_positions[index]))
-	var markings := MultiMeshInstance3D.new()
-	markings.name = "HighwayLaneDashes"
-	markings.multimesh = multimesh
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#E9ECE8")
-	markings.material_override = material
-	add_child(markings)
-
 
 func _add_sidewalk_segment(center_z: float, length_z: float) -> void:
 	var sidewalk := MeshInstance3D.new()
@@ -961,7 +815,7 @@ func _build_tree_belts() -> void:
 		var z := -58.0 + fposmod(float(index) * 29.1, 116.0)
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 15.0 or x > _coastline(z) - BEACH_WIDTH - 8.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0 or _is_city_road_footprint(x, z):
 			continue
 		positions.append(Vector3(x, _terrain_height(x, z), z))
 	# A broader landscaped urban greenbelt replaces the old sparse rural fringe.
@@ -971,7 +825,7 @@ func _build_tree_belts() -> void:
 		var z := -86.0 + fposmod(float(index) * 43.71, 172.0)
 		if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 16.0 or x > _coastline(z) - BEACH_WIDTH - 8.0:
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0:
 			continue
 		if _is_city_road_footprint(x, z):
 			continue
@@ -986,7 +840,7 @@ func _build_tree_belts() -> void:
 			var x := center.x + cos(angle) * radius
 			var z := center.y + sin(angle) * radius * 0.82
 			var point := Vector3(x, 0.0, z)
-			if LandExpansionManager.is_world_position_unlocked(point) or absf(x - HIGHWAY_CENTER_X) < 17.0:
+			if LandExpansionManager.is_world_position_unlocked(point) or _is_permanent_highway_footprint(x, z):
 				continue
 			if x > _coastline(z) - BEACH_WIDTH - 10.0 or _is_city_road_footprint(x, z):
 				continue
@@ -1001,7 +855,7 @@ func _build_tree_belts() -> void:
 		var z := -132.0 + fposmod(float(index) * 47.91, 264.0)
 		if absf(x) < 29.0 and absf(z) < 29.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 17.0:
+		if _is_permanent_highway_footprint(x, z):
 			continue
 		if x > _coastline(z) - BEACH_WIDTH - 12.0:
 			continue
@@ -1470,6 +1324,35 @@ void fragment() {
 	return material
 
 
+func _get_permanent_highway_centerline() -> PackedVector3Array:
+	if _permanent_highway_centerline.is_empty():
+		var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+		var approach := Vector3(gateway_edge.x - 6.0, gateway_edge.y, gateway_edge.z - 9.0)
+		_permanent_highway_centerline = HighwayRampScript.get_centerline(HIGHWAY_CENTER_X, approach)
+		_permanent_highway_centerline.append(gateway_edge)
+	return _permanent_highway_centerline
+
+
+func _is_permanent_highway_footprint(x: float, z: float) -> bool:
+	# Mainline corridor plus the actual sampled ramp/connector centreline.
+	# A cheap bounding-box rejection keeps terrain and scatter generation fast.
+	if absf(x - HIGHWAY_CENTER_X) < 14.0:
+		return true
+	if x < -70.5 or x > -44.0 or z < -116.0 or z > 2.0:
+		return false
+	var sample := Vector2(x, z)
+	var points := _get_permanent_highway_centerline()
+	for index in range(points.size() - 1):
+		var start := Vector2(points[index].x, points[index].z)
+		var finish := Vector2(points[index + 1].x, points[index + 1].z)
+		var segment := finish - start
+		var t := clampf((sample - start).dot(segment) / maxf(segment.length_squared(), 0.0001), 0.0, 1.0)
+		var closest := start + segment * t
+		if sample.distance_to(closest) <= 3.0:
+			return true
+	return false
+
+
 func _is_city_road_footprint(x: float, z: float) -> bool:
 	# RoadSystem is a scene node, not an autoload singleton. Resolve it from
 	# the active scene once, then reuse the reference for scatter placement.
@@ -1618,7 +1501,7 @@ func _build_grass_detail() -> void:
 			continue
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 14.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 			continue
 		var creek_x := 36.0 + sin(z * 0.045) * 2.0
 		if absf(x - creek_x) < 5.0 or x > _coastline(z) - 13.0:
@@ -1971,7 +1854,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var z := -86.0 + fposmod(float(index) * 37.19, 172.0)
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 15.0 or x > _coastline(z) - 14.0:
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 14.0:
 			continue
 		var creek_x := 36.0 + sin(z * 0.045) * 2.0
 		if absf(x - creek_x) < 6.0 or _is_city_road_footprint(x, z):
@@ -1983,7 +1866,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var radius := 27.5 + sin(float(index) * 2.7) * 1.3
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if absf(x - HIGHWAY_CENTER_X) < 16.0 or x > _coastline(z) - 15.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 15.0 or _is_city_road_footprint(x, z):
 			continue
 		var creek_x := 36.0 + sin(z * 0.045) * 2.0
 		if absf(x - creek_x) < 6.0:
@@ -2025,7 +1908,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var z := -87.0 + fposmod(float(index) * 41.17, 174.0)
 		if absf(x) < 25.0 and absf(z) < 25.0:
 			continue
-		if absf(x - HIGHWAY_CENTER_X) < 14.0 or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
 			continue
 		stone_positions.append(Vector3(x, _terrain_height(x, z) + 0.12, z))
 	for index in range(96):
@@ -2033,7 +1916,7 @@ func _build_meadow_shrubs_and_stones() -> void:
 		var radius := 25.5 + float(index % 4) * 1.5
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if absf(x - HIGHWAY_CENTER_X) < 14.0 or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
+		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - 10.0 or _is_city_road_footprint(x, z):
 			continue
 		stone_positions.append(Vector3(x, _terrain_height(x, z) + 0.12, z))
 	stone_batch.instance_count = stone_positions.size()

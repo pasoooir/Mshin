@@ -276,8 +276,9 @@ for script in re.findall(r'="[*]res://([^"]+)"', project):
 build_manager = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
-if "const HIGHWAY_LENGTH := 700.0" not in world_presentation_source or "for segment in range(-55, 56):" not in world_presentation_source:
-    errors.append("Regional highway must remain visually continuous along the city gateway edge")
+highway_system_contract = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
+if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -80.0" not in highway_system_contract:
+    errors.append("Regional highway must remain continuous at the relocated X=-80 corridor")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
     "func _build_shrubland_detail() -> void:",
@@ -1001,14 +1002,6 @@ for visual_contract in [
     "render_mode unshaded, cull_disabled;",
     'color = color.lerp(Color("#A5AD7B"), 0.16)',
     'color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.18)',
-    "const HIGHWAY_LANE_COUNT := 6",
-    "const HIGHWAY_LANE_COUNT := 6",
-    "const HIGHWAY_ASPHALT_WIDTH := 24.0",
-    "const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
-    "const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
-    "const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
-    "const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
-    "const HIGHWAY_SHOULDER_WIDTH := 26.8",
     "const TERRAIN_HALF_DEPTH := 320.0",
     "const TERRAIN_LEFT := -420.0",
     "const TERRAIN_DIVISIONS := 192",
@@ -1031,20 +1024,6 @@ for visual_contract in [
     "PacificPalmTrunks",
     "PacificPalmCrowns",
     "const COASTAL_GREEN_PALETTE :=",
-    "func _add_highway_lane_dashes(",
-    "HighwayConcreteMedian",
-    "HighwayGuardrails",
-    "HighwayCarriageway_Westbound",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
-    "HighwayCarriageway_Eastbound",
-    'highway_asphalt.albedo_color = Color("#555C59")',
-    "highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)",
-    "HighwayConcreteMedian",
     "material.normal_enabled = true",
     "normal_image.generate_mipmaps()",
     "Color(\"#587B43\")",
@@ -1052,7 +1031,6 @@ for visual_contract in [
     "func _build_creek_channel(",
     "func _build_dirt_tracks(",
     "func _create_meadow_grass_clump_mesh(",
-    "const HIGHWAY_LAMP_COUNT := 12",
     "const MEADOW_SHEEP_COUNT := 12",
     "const MEADOW_CATTLE_COUNT := 3",
     "func _build_highway_lighting()",
@@ -1064,20 +1042,51 @@ for visual_contract in [
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-highway_geometry_source = (ROOT / "scripts/world/HighwaySweptSurface.gd").read_text(encoding="utf-8")
-if "func sample_cubic_bezier(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
-    errors.append("Highway road surfaces must be generated from validated swept ArrayMesh geometry with normals and UVs")
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCircularInterchangeScript.build" not in highway_body.group(0) or "HighwayConcreteMedian" not in highway_body.group(0):
-    errors.append("The six-lane permanent highway must retain its grade-separated circular city interchange and continuous median")
-lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
+highway_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
+if "func sample_cubic(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
+    errors.append("Modular highway road surfaces must use validated ArrayMesh geometry with normals and UVs")
+if highway_body is None or "HighwaySystemScript.build" not in highway_body.group(0):
+    errors.append("The permanent highway must be owned by the modular HighwaySystem")
+road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
+highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
+if "LANE_COUNT_PER_CARRIAGEWAY := 3" not in highway_system_source:
+    errors.append("The six-lane permanent highway must define three lanes per carriageway")
+gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
+if "HighwayConcreteMedian" not in highway_system_source or "HighwayOuterGuardrail" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
+    errors.append("Modular HighwaySystem must render both carriageways, median and outer guardrails")
+road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
+land_expansion_source = (ROOT / "scripts/autoload/LandExpansionManager.gd").read_text(encoding="utf-8")
+for contract in [
+    "func build_ribbon_mesh(",
+    "Mesh.ARRAY_NORMAL",
+    "Mesh.ARRAY_TEX_UV",
+    "HIGHWAY_CENTER_X := -80.0",
+    "CARRIAGEWAY_WIDTH := 11.2",
+    "CARRIAGEWAY_OFFSET := 6.0",
+]:
+    if contract not in road_geometry_source + highway_system_source:
+        errors.append(f"Modular highway geometry contract is missing: {contract}")
+for contract in [
+    "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
+    "const ROAD_WIDTH := 1.32",
+    "get_gateway_west_edge()",
+]:
+    if contract not in gateway_source:
+        errors.append(f"Gateway connector contract is missing: {contract}")
+if "func get_shared_asphalt_material()" not in road_system_source or 'road_system.call("get_shared_asphalt_material")' not in highway_system_source:
+    errors.append("Highway and Gateway must reuse the exact RoadSystem asphalt material")
+if "connections.append(DIR_LEFT)" not in road_system_source:
+    errors.append("RoadSystem must expose the permanent Gateway west connection")
+if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -4" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MIN_X := -35" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MAX_X := -24" not in land_expansion_source:
+    errors.append("Land expansion reservation must follow the relocated highway and ramp corridor")
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
     errors.append("Motorway light poles must be instanced on both sides of the permanent highway")
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
-if lane_body is None or "MultiMesh" not in lane_body.group(0) or "range(-55, 56)" not in lane_body.group(0):
-    errors.append("Highway lane markings must be batched and repeated along the full road")
+if "SurfaceTool.new()" not in highway_system_source or "HighwayLaneDashes" not in highway_system_source:
+    errors.append("Highway lane markings must be batched in the modular HighwaySystem")
 
 starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if starter_world_builder is None:
@@ -1763,14 +1772,14 @@ for contract in [
     "CITY_SPEED_MULTIPLIER: float = 4.0",
     "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
     "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
+    "HIGHWAY_LANE_OFFSETS: Array[float] = [9.733333, 6.0, 2.266667]",
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
-    "HIGHWAY_GRID_X: int = -28",
+    "HIGHWAY_GRID_X: int = -40",
     "HIGHWAY_MIN_GRID_Z: int = -175",
     "HIGHWAY_MAX_GRID_Z: int = 174",
-    "HIGHWAY_WORLD_X: float = -55.0",
+    "HIGHWAY_WORLD_X: float = -80.0",
     "func build_highway_route(northbound: bool) -> Array[Vector2i]",
     "func spawn_highway_vehicle_now() -> TrafficVehicle:",
     "func _update_emergency_dispatch(delta: float) -> void:",

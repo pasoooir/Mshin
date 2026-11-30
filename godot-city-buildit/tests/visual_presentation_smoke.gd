@@ -150,30 +150,40 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return
+	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
+	var gateway_source := FileAccess.get_file_as_string("res://scripts/world/roads/GatewayConnector.gd")
+	var road_geometry_source := FileAccess.get_file_as_string("res://scripts/world/roads/RoadGeometry.gd")
+	var road_material_source := FileAccess.get_file_as_string("res://scripts/world/roads/RoadMaterials.gd")
+	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	for highway_contract in [
+		"const HIGHWAY_CENTER_X := -80.0",
+		"const CARRIAGEWAY_WIDTH := 11.2",
+		"const CARRIAGEWAY_OFFSET := 6.0",
+		"const MEDIAN_WIDTH := 0.8",
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
-		"HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
-		"HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
-		"HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
-		"HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)",
-		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
-		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
-		"const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]",
-		"const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5",
-		"for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS",
-		"const HIGHWAY_MEDIAN_WIDTH := 0.8",
-		"median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)",
-		"HighwayConcreteMedian"
+		"HighwayConcreteMedian",
+		"HighwayOuterGuardrail",
+		"RoadContainerScript.create_segment",
+		"SurfaceTool.new()"
 	]:
-		if not world_source.contains(highway_contract):
-			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)
+		if not highway_source.contains(highway_contract):
+			push_error("[VisualPresentationSmoke] Modular divided motorway geometry is incomplete: " + highway_contract)
 			get_tree().quit(1)
 			return
-	if not world_source.contains('highway_asphalt.albedo_color = Color("#555C59")') or not world_source.contains("highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED") or not world_source.contains("connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED"):
-		push_error("[VisualPresentationSmoke] Pacific motorway must retain charcoal asphalt contrast")
+	if not world_source.contains("HighwaySystemScript.build(self") or not road_geometry_source.contains("func build_ribbon_mesh("):
+		push_error("[VisualPresentationSmoke] WorldPresentation must delegate highway construction to RoadGeometry/HighwaySystem")
 		get_tree().quit(1)
 		return
+	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH := 1.32") or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
+		push_error("[VisualPresentationSmoke] Gateway must preserve its exact cell, width and explicit mesh normals")
+		get_tree().quit(1)
+		return
+	if not road_material_source.contains('ASPHALT_COLOR := Color("#555C59")') or not road_material_source.contains("BaseMaterial3D.CULL_DISABLED") or not road_system_source.contains("func get_shared_asphalt_material()") or not highway_source.contains('road_system.call("get_shared_asphalt_material")'):
+		push_error("[VisualPresentationSmoke] Highway, ramp and Gateway must reuse the RoadSystem asphalt material")
+		get_tree().quit(1)
+		return
+
 	# Compatibility/WebGL terrain uses authored, unshaded vertex colours so the palette
 	# is not washed out by stacked lighting or the old procedural spatial shader.
 	var terrain_material_source := world_source
