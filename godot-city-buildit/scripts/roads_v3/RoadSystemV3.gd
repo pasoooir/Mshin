@@ -31,7 +31,7 @@ const LEGACY_GATEWAY_CELL := Vector2i(-23, -1)
 const ROAD_COST_PER_CELL := 50
 const ROAD_UPGRADE_COSTS_PER_LEVEL := [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS := [9, 15, 20]
-const CITY_ROAD_WIDTHS := [1.16, 1.32, 1.48, 1.64]
+const CITY_ROAD_WIDTHS := [4.0, 4.6, 5.2, 5.8]
 const ROAD_SURFACE_Y := 0.175
 const ROAD_ACCESS_CLEARANCE := 0.35
 const LEGACY_CARDINAL_DIRECTIONS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
@@ -183,11 +183,12 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func _get_starter_access_points() -> PackedVector3Array:
-	# Transition from the wide two-lane gateway to the normal city street over
-	# a short 4 m throat, then keep the player-facing starter road constant-width.
+	# Blend the 8 m gateway into a realistic two-lane city street over 12 m.
+	# The old 4 m / 8-to-1.16 m taper created an oversized black apron and a
+	# thread-thin city road in the playable view.
 	return PackedVector3Array([
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 1.0),
+		Vector3(GATEWAY_CONNECTOR_END_X + 12.0, GATEWAY_SURFACE_Y, 1.0),
 		Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 	])
 
@@ -407,10 +408,10 @@ func _legacy_cell_to_world(cell: Vector2i) -> Vector3:
 
 func _legacy_width_for_level(level: int) -> float:
 	match clampi(level, 1, 4):
-		1: return 1.16
-		2: return 1.32
-		3: return 1.48
-		_: return 1.64
+		1: return 4.0
+		2: return 4.6
+		3: return 5.2
+		_: return 5.8
 
 func _legacy_edge_key(first: Vector2i, second: Vector2i) -> String:
 	var a := first
@@ -441,13 +442,13 @@ func set_road_upgrade_mode(active: bool) -> void:
 			build_manager.call("cancel_placement")
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 
-func begin_stroke(start: Vector3, width: float = 1.16) -> bool:
+func begin_stroke(start: Vector3, width: float = 4.0) -> bool:
 	var nearest := get_nearest_road_sample(start, GATEWAY_PATH_ID)
 	if nearest.is_empty() or float(nearest["distance"]) > float(nearest["width"]) * 0.5 + ROAD_ACCESS_CLEARANCE:
 		return false
 	return super.begin_stroke(nearest["point"], width)
 
-func append_stroke_point(point: Vector3, width: float = 1.16) -> bool:
+func append_stroke_point(point: Vector3, width: float = 4.0) -> bool:
 	var nearest := get_nearest_road_sample(point, GATEWAY_PATH_ID)
 	var snapped_point := point
 	if not nearest.is_empty() and float(nearest["distance"]) <= float(nearest["width"]) * 0.5 + ROAD_ACCESS_CLEARANCE:
