@@ -15,9 +15,10 @@ const SHOULDER_WIDTH := 26.8
 const SHOULDER_Y := 0.105
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
+const LANE_COUNT_PER_CARRIAGEWAY := 3
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
-const LANE_WIDTH := CARRIAGEWAY_WIDTH / 3.0
+const LANE_WIDTH := CARRIAGEWAY_WIDTH / float(LANE_COUNT_PER_CARRIAGEWAY)
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
