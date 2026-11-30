@@ -1077,7 +1077,7 @@ if "func get_shared_asphalt_material()" not in road_system_source or 'road_syste
     errors.append("Highway and Gateway must reuse the exact RoadSystem asphalt material")
 if "connections.append(DIR_LEFT)" not in road_system_source:
     errors.append("RoadSystem must expose the permanent Gateway west connection")
-if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -5" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MIN_X := -35" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MAX_X := -24" not in land_expansion_source:
+if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -4" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MIN_X := -35" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MAX_X := -24" not in land_expansion_source:
     errors.append("Land expansion reservation must follow the relocated highway and ramp corridor")
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
