@@ -169,7 +169,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Divided regional motorway geometry is incomplete: " + highway_contract)
 			get_tree().quit(1)
 			return
-	if not world_source.contains('highway_asphalt.albedo_color = Color("#555C59")'):
+	if not world_source.contains('highway_asphalt.albedo_color = Color("#555C59")') or not world_source.contains("highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED") or not world_source.contains("connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED"):
 		push_error("[VisualPresentationSmoke] Pacific motorway must retain charcoal asphalt contrast")
 		get_tree().quit(1)
 		return
