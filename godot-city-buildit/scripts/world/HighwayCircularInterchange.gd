@@ -7,7 +7,7 @@ class_name HighwayCircularInterchange
 
 const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
 
-const RAMP_WIDTH := 6.0
+const RAMP_WIDTH := 3.5
 const LOOP_SAMPLES := 32
 const DECK_Y := 7.0
 const DECK_WIDTH := 11.0
@@ -65,13 +65,32 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 		"SouthToCity":
 			return southbound_path
 		"CityToNorth":
-			northbound_path.reverse()
-			return northbound_path
+			return _offset_reversed_path(northbound_path, 0.32, 3.5)
 		"CityToSouth":
-			southbound_path.reverse()
-			return southbound_path
+			return _offset_reversed_path(southbound_path, 0.32, 3.5)
 		_:
 			return PackedVector3Array()
+
+
+static func _offset_reversed_path(source: PackedVector3Array, gateway_offset: float, highway_offset: float) -> PackedVector3Array:
+	var points := source.duplicate()
+	points.reverse()
+	for index in range(points.size()):
+		var previous_index := maxi(0, index - 1)
+		var next_index := mini(points.size() - 1, index + 1)
+		var tangent := Vector2(
+			points[next_index].x - points[previous_index].x,
+			points[next_index].z - points[previous_index].z
+		)
+		if tangent.length_squared() <= 0.0001:
+			continue
+		tangent = tangent.normalized()
+		var right := Vector2(-tangent.y, tangent.x)
+		var progress := float(index) / float(maxi(1, points.size() - 1))
+		var lateral_offset := lerpf(gateway_offset, highway_offset, smoothstep(0.0, 1.0, progress))
+		points[index].x += right.x * lateral_offset
+		points[index].z += right.y * lateral_offset
+	return points
 
 
 static func _build_three_segment_path(
