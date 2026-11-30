@@ -21,13 +21,22 @@ func _initialize() -> void:
 	var west_exit := CircularInterchange.get_ramp_path("WestboundDirectExit")
 	var loop_route := CircularInterchange.get_major_left_loop_path()
 	_expect(east_exit.size() > 20, "Eastbound direct exit path must be sampled.")
+	# Ramp terminals must meet the outer edges of their respective carriageways,
+	# not start in the middle of live traffic lanes or overlap the concrete median.
+	var east_ramp_start := east_exit[0]
+	var west_ramp_start := west_exit[0]
+	_expect(is_equal_approx(east_ramp_start.x, -37.4), "Eastbound exit must start outside the eastbound carriageway edge.")
+	_expect(is_equal_approx(west_ramp_start.x, -72.6), "Westbound exit must start outside the westbound carriageway edge.")
+	_expect(absf(east_ramp_start.x - CircularInterchange.HIGHWAY_EASTBOUND_X) >= 11.59, "Eastbound ramp must not overlap the live carriageway surface.")
+	_expect(absf(west_ramp_start.x - CircularInterchange.HIGHWAY_WESTBOUND_X) >= 11.59, "Westbound ramp must not overlap the live carriageway surface.")
+
 	_expect(west_exit.size() > 20, "Westbound direct exit path must be sampled.")
 	_expect(loop_route.size() > 100, "The single major-left-turn loop must be a continuous sampled route.")
 	if east_exit.size() > 0:
 		_expect(east_exit[east_exit.size() - 1].distance_to(CircularInterchange.GATEWAY) < 0.01, "Eastbound exit must terminate at the permanent city gateway.")
 	if west_exit.size() > 0 and loop_route.size() > 0:
 		_expect(west_exit[west_exit.size() - 1].distance_to(loop_route[0]) < 0.01, "Westbound direct exit must join the underpass village-road portal.")
-		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-61.0, 0.16, 350.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
+		_expect(loop_route[loop_route.size() - 1].distance_to(Vector3(-72.6, 0.16, 350.0)) < 0.01, "The major-left-turn loop must return to the opposite motorway carriageway.")
 
 	_expect(is_equal_approx(CircularInterchange.UNDERPASS_Y, -4.5), "The underpass road level must provide the specified 4.5 m vertical separation from the motorway surface.")
 	var gateway_connector := root.get_node_or_null("TrumpetGatewayConnector") as MeshInstance3D
