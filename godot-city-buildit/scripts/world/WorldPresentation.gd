@@ -705,6 +705,7 @@ func _build_coastal_highway() -> void:
 	shoulder.position = Vector3.ZERO
 	var shoulder_material := StandardMaterial3D.new()
 	shoulder_material.albedo_color = Color("#777D79")
+	shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	shoulder_material.roughness = 1.0
 	shoulder.material_override = shoulder_material
 	add_child(shoulder)
@@ -713,6 +714,7 @@ func _build_coastal_highway() -> void:
 	# reservation stays physically open only at the city access crossing.
 	var highway_asphalt := _create_asphalt_material()
 	highway_asphalt.albedo_color = Color("#555C59")
+	highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
 	highway_asphalt.uv1_scale = Vector3.ONE
 	const CARRIAGEWAY_WIDTH := HIGHWAY_CARRIAGEWAY_WIDTH
 	const CARRIAGEWAY_OFFSET := HIGHWAY_CARRIAGEWAY_OFFSET
@@ -750,6 +752,7 @@ func _build_coastal_highway() -> void:
 	shoulder_strip_instance.multimesh = shoulder_strips
 	var shoulder_strip_material := StandardMaterial3D.new()
 	shoulder_strip_material.albedo_color = Color("#A0A4A0")
+	shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	shoulder_strip_material.roughness = 1.0
 	shoulder_strip_instance.material_override = shoulder_strip_material
 	add_child(shoulder_strip_instance)
@@ -826,6 +829,7 @@ func _build_coastal_highway() -> void:
 	access_road.position = Vector3.ZERO
 	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
 	connector_asphalt.uv1_scale = Vector3.ONE
+	connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
 	access_road.material_override = connector_asphalt
 	access_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
