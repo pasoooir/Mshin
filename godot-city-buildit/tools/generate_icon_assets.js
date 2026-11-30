@@ -24,7 +24,15 @@ function allPaths(){
  for(const [id,src] of Object.entries({smoke:"warning",no_power:"services",no_water:"services",no_fire_coverage:"services",storage_full:"warning",ready_collect:"collect",upgrading:"hard_hat",abandoned:"warning"}))add("status",id,"ui",src);
  // Every actual service/residential/commercial/industrial building is in its matching folder.
  for(const x of building){const cat=categoryOf(x);if(cat!=="services"&&cat!=="specializations")add(cat,x,cat,x);}
- return out;
+ const byPath = new Map();
+ for (const item of out) {
+   const previous = byPath.get(item.path);
+   if (previous && previous.source !== item.source) {
+     throw new Error("Conflicting icon sources for " + item.path);
+   }
+   byPath.set(item.path, item);
+ }
+ return [...byPath.values()];
 }
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function rgba(hex,a=255){const s=hex.slice(1);return [parseInt(s.slice(0,2),16),parseInt(s.slice(2,4),16),parseInt(s.slice(4,6),16),a];}
