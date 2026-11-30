@@ -157,8 +157,8 @@ func _ready() -> void:
 	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	for highway_contract in [
 		"const HIGHWAY_CENTER_X := -80.0",
-		"const CARRIAGEWAY_WIDTH := 14.8",
-		"const CARRIAGEWAY_OFFSET := 7.8",
+		"const CARRIAGEWAY_WIDTH := 25.9",
+		"const CARRIAGEWAY_OFFSET := 13.35",
 		"const MEDIAN_WIDTH := 0.8",
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
