@@ -62,7 +62,7 @@ func should_render_lane_guides(path_id: String) -> bool:
 func should_render_center_dashes(path_id: String) -> bool:
 	# A one-lane directional ramp has no center separator; keep its edge lines
 	# and directional arrows without painting a false lane divider.
-	return should_render_lane_guides(path_id) and not path_id.begins_with(HIGHWAY_RAMP_PREFIX)
+	return should_render_lane_guides(path_id)
 
 func should_render_direction_arrows(path_id: String) -> bool:
 	return should_render_lane_guides(path_id)
@@ -92,7 +92,6 @@ func _has_current_gateway_topology() -> bool:
 		HIGHWAY_EASTBOUND_PATH_ID,
 		HIGHWAY_WESTBOUND_PATH_ID,
 		GATEWAY_PATH_ID,
-		STARTER_ACCESS_PATH_ID,
 		STARTER_ACCESS_PATH_ID
 	]
 	for required_path_id in required_path_ids:
@@ -197,7 +196,6 @@ func should_render_path(path_id: String) -> bool:
 		or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID)
 		or path_id.begins_with(GATEWAY_PATH_ID)
 		or path_id.begins_with(STARTER_ACCESS_PATH_ID)
-		or path_id.begins_with(HIGHWAY_RAMP_PREFIX)
 		or not _is_protected_path_id(path_id)
 	)
 
@@ -206,8 +204,6 @@ func get_path_shoulder_width(path_id: String) -> float:
 		return 1.8
 	if path_id.begins_with(GATEWAY_PATH_ID):
 		return 0.55
-	if path_id.begins_with(HIGHWAY_RAMP_PREFIX):
-		return 0.65
 	return super.get_path_shoulder_width(path_id)
 
 func should_render_junction(source_graph: RoadGraphV3, node_id: int) -> bool:
