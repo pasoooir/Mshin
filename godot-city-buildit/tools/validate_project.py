@@ -1038,15 +1038,13 @@ for visual_contract in [
     "HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
     "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
     "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)",
     "HighwayCarriageway_Eastbound",
-    "const MEDIAN_OPENING_LENGTH := 8.0",
-    "MEDIAN_SEGMENT_LENGTH * 0.5",
     'highway_asphalt.albedo_color = Color("#555C59")',
     "highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED",
     "shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
     "shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)",
+    "HighwayConcreteMedian",
     "material.normal_enabled = true",
     "normal_image.generate_mipmaps()",
     "Color(\"#587B43\")",
@@ -1069,8 +1067,8 @@ highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", wo
 highway_geometry_source = (ROOT / "scripts/world/HighwaySweptSurface.gd").read_text(encoding="utf-8")
 if "func sample_cubic_bezier(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
     errors.append("Highway road surfaces must be generated from validated swept ArrayMesh geometry with normals and UVs")
-if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0):
-    errors.append("The six-lane permanent highway must retain its city connector")
+if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCircularInterchangeScript.build" not in highway_body.group(0) or "HighwayConcreteMedian" not in highway_body.group(0):
+    errors.append("The six-lane permanent highway must retain its grade-separated circular city interchange and continuous median")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
