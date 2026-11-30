@@ -500,6 +500,12 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 		color = color.lerp(Color("#587244"), 0.12 + park_edge * 0.08)
 	if not LandExpansionManager.is_world_position_unlocked(point):
 		color = color.lerp(Color("#78835E"), 0.05)
+	# The motorway corridor must read as a maintained coastal verge, not as the
+	# surrounding dry straw/soil biome. Asphalt and gravel meshes sit above this
+	# level ground; this green base also removes tan terrain slivers at their edges.
+	if _is_permanent_highway_footprint(point.x, point.z):
+		var verge_variation := 0.5 + 0.5 * sin(point.z * 0.037 + point.x * 0.021)
+		color = Color("#607F49").lerp(Color("#789253"), verge_variation * 0.38)
 	var terrain_point := point
 	terrain_point.y = _terrain_height(point.x, point.z)
 	# Compatibility-safe baked-style cavity shading: preserve a perfectly level build zone.
