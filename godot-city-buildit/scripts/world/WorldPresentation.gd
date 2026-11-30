@@ -4,8 +4,7 @@ var _road_system_cache: Node
 var _expansion_preview_active := false
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
-const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
-const HighwayCircularInterchangeScript = preload("res://scripts/world/HighwayCircularInterchange.gd")
+const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 
@@ -19,7 +18,7 @@ const CITY_HALF_EXTENT := 40
 
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
-const HIGHWAY_CENTER_X := -55.0
+const HIGHWAY_CENTER_X := -80.0
 const HIGHWAY_ASPHALT_WIDTH := 24.0
 const HIGHWAY_SHOULDER_WIDTH := 26.8
 const HIGHWAY_LENGTH := 700.0
@@ -694,125 +693,11 @@ func _is_build_overlay_active() -> bool:
 
 
 func _build_coastal_highway() -> void:
-	# The highway is a permanent landmark, not a buildable city road. Its
-	# carriageways, shoulders, median and connector are deliberately separate.
-	var shoulder := MeshInstance3D.new()
-	shoulder.name = "HighwayShoulder"
-	var shoulder_path := PackedVector3Array([
-		Vector3(HIGHWAY_CENTER_X, 0.0, -HIGHWAY_LENGTH * 0.5),
-		Vector3(HIGHWAY_CENTER_X, 0.0, HIGHWAY_LENGTH * 0.5)
-	])
-	shoulder.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)
-	shoulder.position = Vector3.ZERO
-	var shoulder_material := StandardMaterial3D.new()
-	shoulder_material.albedo_color = Color("#777D79")
-	shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shoulder_material.roughness = 1.0
-	shoulder.material_override = shoulder_material
-	add_child(shoulder)
-
-	# Two independent carriageways replace the old single slab. The central
-	# reservation remains continuous; city access is grade-separated above it.
-	var highway_asphalt := _create_asphalt_material()
-	highway_asphalt.albedo_color = Color("#555C59")
-	highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	highway_asphalt.uv1_scale = Vector3.ONE
-	const CARRIAGEWAY_WIDTH := HIGHWAY_CARRIAGEWAY_WIDTH
-	const CARRIAGEWAY_OFFSET := HIGHWAY_CARRIAGEWAY_OFFSET
-	for direction_index in range(2):
-		var side := -1.0 if direction_index == 0 else 1.0
-		var carriageway := MeshInstance3D.new()
-		carriageway.name = "HighwayCarriageway_Westbound" if direction_index == 0 else "HighwayCarriageway_Eastbound"
-		var carriageway_center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
-		var carriageway_path := PackedVector3Array([
-			Vector3(carriageway_center_x, 0.0, -HIGHWAY_LENGTH * 0.5),
-			Vector3(carriageway_center_x, 0.0, HIGHWAY_LENGTH * 0.5)
-		])
-		carriageway.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)
-		carriageway.position = Vector3.ZERO
-		carriageway.material_override = highway_asphalt
-		carriageway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(carriageway)
-
-	# Contrasting shoulder strips sit just inside the asphalt edge and are
-	# batched into one draw call for mobile rendering.
-	var shoulder_strip_path := PackedVector3Array([
-		Vector3(0.0, 0.0, -(HIGHWAY_LENGTH - 2.0) * 0.5),
-		Vector3(0.0, 0.0, (HIGHWAY_LENGTH - 2.0) * 0.5)
-	])
-	var shoulder_strip_mesh := HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)
-	var shoulder_strips := MultiMesh.new()
-	shoulder_strips.transform_format = MultiMesh.TRANSFORM_3D
-	shoulder_strips.mesh = shoulder_strip_mesh
-	shoulder_strips.instance_count = 2
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		shoulder_strips.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + side * 10.25, 0.163, 0.0)))
-	var shoulder_strip_instance := MultiMeshInstance3D.new()
-	shoulder_strip_instance.name = "HighwayShoulderStrips"
-	shoulder_strip_instance.multimesh = shoulder_strips
-	var shoulder_strip_material := StandardMaterial3D.new()
-	shoulder_strip_material.albedo_color = Color("#A0A4A0")
-	shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shoulder_strip_material.roughness = 1.0
-	shoulder_strip_instance.material_override = shoulder_strip_material
-	add_child(shoulder_strip_instance)
-
-	# Three lanes in each direction. Four dashed separators are one MultiMesh,
-	# not 124 individual MeshInstance3D nodes.
-	_add_highway_lane_dashes()
-	for edge_x in [HIGHWAY_CENTER_X - 11.35, HIGHWAY_CENTER_X + 11.35]:
-		_add_road_marking(Vector3(edge_x, 0.164, 0.0), Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0), Color("#E8ECE8"))
-	for shoulder_line_x in [HIGHWAY_CENTER_X - HIGHWAY_SHOULDER_LINE_OFFSET, HIGHWAY_CENTER_X + HIGHWAY_SHOULDER_LINE_OFFSET]:
-		_add_road_marking(Vector3(shoulder_line_x, 0.164, 0.0), Vector3(0.10, 0.012, HIGHWAY_LENGTH - 2.0), Color("#DDE2DE"))
-	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.085, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
-
-	# Continuous central barrier: no at-grade opening remains beneath the
-	# grade-separated circular interchange.
-	var median_mesh := BoxMesh.new()
-	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
-	var median := MeshInstance3D.new()
-	median.name = "HighwayConcreteMedian"
-	median.mesh = median_mesh
-	median.position = Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)
-	var median_material := StandardMaterial3D.new()
-	median_material.albedo_color = Color("#AEB3AF")
-	median_material.roughness = 0.94
-	median.material_override = median_material
-	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(median)
-
-	# One batched guardrail mesh: continuous on the outer edge and opened on
-	# the city-facing side so the connector and sidewalks remain unobstructed.
-	var rail_mesh := BoxMesh.new()
-	rail_mesh.size = Vector3(0.14, 0.58, HIGHWAY_LENGTH)
-	var rails := MultiMesh.new()
-	rails.transform_format = MultiMesh.TRANSFORM_3D
-	rails.mesh = rail_mesh
-	rails.instance_count = 3
-	rails.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - 13.35, 0.46, 0.0)))
-	for index in range(2):
-		var side := -1.0 if index == 0 else 1.0
-		var basis := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 0.48))
-		rails.set_instance_transform(index + 1, Transform3D(basis, Vector3(HIGHWAY_CENTER_X + 13.35, 0.46, side * 49.5)))
-	var guardrails := MultiMeshInstance3D.new()
-	guardrails.name = "HighwayGuardrails"
-	guardrails.multimesh = rails
-	var guardrail_material := StandardMaterial3D.new()
-	guardrail_material.albedo_color = Color("#C0C6C8")
-	guardrail_material.metallic = 0.62
-	guardrail_material.roughness = 0.48
-	guardrails.material_override = guardrail_material
-	guardrails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(guardrails)
-
-	# The existing motorway remains the through-road. City access is rebuilt
-	# as a trumpet T with a 4.5 m underpass and one major-left-turn loop.
-	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
-	connector_asphalt.uv1_scale = Vector3.ONE
-	connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)
+	# The modular highway owns its meshes. RoadSystem retains ownership of the
+	# seeded Gateway tile and only exposes its western visual connection.
+	if get_node_or_null("CoastalHighway") != null:
+		return
+	HighwaySystemScript.build(self, _create_asphalt_material(), _road_system_cache)
 
 
 func _build_highway_lighting() -> void:
