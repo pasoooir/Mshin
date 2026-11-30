@@ -183,12 +183,12 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func _get_starter_access_points() -> PackedVector3Array:
-	# Blend the 8 m gateway into the grid-safe starter street over 12 m.
-	# Spreading the width transition avoids the abrupt wedge produced by the
-	# former 4 m throat while preserving the 2 m city-grid footprint.
+	# Continue straight from the highway through the full-width 4 m throat.
+	# The old 14-degree kink at this endpoint forced a degree-two junction
+	# apron across the wide gateway; turn only after the street has narrowed.
 	return PackedVector3Array([
 		Vector3(GATEWAY_CONNECTOR_END_X, GATEWAY_SURFACE_Y, 0.0),
-		Vector3(GATEWAY_CONNECTOR_END_X + 12.0, GATEWAY_SURFACE_Y, 1.0),
+		Vector3(GATEWAY_CONNECTOR_END_X + 4.0, GATEWAY_SURFACE_Y, 0.0),
 		Vector3(3.0, GATEWAY_SURFACE_Y, 1.0)
 	])
 
