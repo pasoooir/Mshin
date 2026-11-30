@@ -657,17 +657,26 @@ func _build_coastal_highway() -> void:
 	# markings, the two-way city connector and junction surfaces. WorldPresentation is limited
 	# to non-road infrastructure layered over that authoritative geometry.
 	_add_highway_lane_dashes()
+	# Both yellow median-edge markings stop at the gateway and resume beyond it.
+	var median_line_length := (HIGHWAY_LENGTH - 2.0 - HIGHWAY_GATEWAY_CLEARANCE_HALF * 2.0) * 0.5
 	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
+		for side in [-1.0, 1.0]:
+			var median_line_center_z := side * (HIGHWAY_GATEWAY_CLEARANCE_HALF + median_line_length * 0.5)
+			_add_road_marking(Vector3(median_line_x, 0.164, median_line_center_z), Vector3(0.12, 0.012, median_line_length), Color("#F2C84B"))
 
-	# Raised concrete median between the two independent carriageway paths.
+	# Split the raised median into two pieces, leaving an 8.8 m opening for the
+	# 8 m two-way gateway plus 0.4 m clearance on each side.
+	var median_segment_length := (HIGHWAY_LENGTH - HIGHWAY_GATEWAY_CLEARANCE_HALF * 2.0) * 0.5
 	var median_mesh := BoxMesh.new()
-	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
+	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, median_segment_length)
 	var median_multimesh := MultiMesh.new()
 	median_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	median_multimesh.mesh = median_mesh
-	median_multimesh.instance_count = 1
-	median_multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)))
+	median_multimesh.instance_count = 2
+	for index in range(2):
+		var side := -1.0 if index == 0 else 1.0
+		var center_z := side * (HIGHWAY_GATEWAY_CLEARANCE_HALF + median_segment_length * 0.5)
+		median_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, center_z)))
 	var median := MultiMeshInstance3D.new()
 	median.name = "HighwayConcreteMedian"
 	median.multimesh = median_multimesh
@@ -771,8 +780,8 @@ func _get_highway_connector_bounds() -> Vector2:
 
 
 func _build_highway_access_markings() -> void:
-	# Mark the two-way city connector only on the city-facing side of the
-	# eastbound carriageway. It is not a cross-road over the motorway.
+	# The two-way city gateway crosses the divided motorway at grade through
+	# the reserved median opening; these marks separate its opposing lanes.
 	var connector_bounds := _get_highway_connector_bounds()
 	var connector_length := connector_bounds.y - connector_bounds.x
 	var connector_center_x := (connector_bounds.x + connector_bounds.y) * 0.5
@@ -1023,6 +1032,9 @@ func _add_highway_lane_dashes() -> void:
 	for lane_x in HIGHWAY_LANE_DIVIDER_X:
 		for segment in range(-58, 59):
 			var lane_z := float(segment) * 6.0
+			# Leave a clear gap around the single at-grade gateway crossing.
+			if absf(lane_z) <= HIGHWAY_GATEWAY_CLEARANCE_HALF + dash_mesh.size.z * 0.5:
+				continue
 			lane_positions.append(Vector3(lane_x, 0.164, lane_z))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
