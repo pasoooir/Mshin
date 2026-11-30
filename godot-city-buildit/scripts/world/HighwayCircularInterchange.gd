@@ -5,7 +5,7 @@ class_name HighwayCircularInterchange
 ## The motorway axis is Z, the city gateway is (-45, -1), and the bridge deck
 ## crosses the motorway on X. Traffic and rendering consume the same samples.
 
-const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurfaceScript.gd")
+const HighwaySweptSurfaceScript = preload("res://scripts/world/HighwaySweptSurface.gd")
 
 const RAMP_WIDTH := 6.0
 const LOOP_SAMPLES := 32
