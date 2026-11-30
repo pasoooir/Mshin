@@ -32,12 +32,12 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 	match ramp_id:
 		"EastboundDirectExit":
 			return _sample_beziers([
-				[Vector3(HIGHWAY_EASTBOUND_X, 0.16, -220.0), Vector3(-49.0, 0.16, -150.0), Vector3(-34.0, 0.16, -82.0), Vector3(-18.0, 0.16, -35.0)],
+				[Vector3(-37.4, 0.16, -220.0), Vector3(-37.4, 0.16, -150.0), Vector3(-23.0, 0.16, -82.0), Vector3(-18.0, 0.16, -35.0)],
 				[Vector3(-18.0, 0.16, -35.0), Vector3(-7.0, 0.16, -8.0), Vector3(-18.0, 0.16, 2.0), GATEWAY]
 			])
 		"WestboundDirectExit":
 			return _sample_beziers([
-				[Vector3(HIGHWAY_WESTBOUND_X, 0.16, 220.0), Vector3(-76.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
+				[Vector3(-72.6, 0.16, 220.0), Vector3(-80.0, 0.16, 150.0), Vector3(-94.0, 0.16, 105.0), Vector3(-104.0, 0.16, 76.0)],
 				[Vector3(-104.0, 0.16, 76.0), Vector3(-111.0, 0.16, 45.0), Vector3(-135.0, 0.16, 22.0), Vector3(-167.0, 0.16, 0.0)]
 			])
 		"VillageToEastbound":
@@ -70,8 +70,8 @@ static func get_major_left_loop_path() -> PackedVector3Array:
 	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(-132.0, 0.16, 62.0),
 		Vector3(-118.0, 0.16, 92.0),
-		Vector3(-66.0, 0.16, 175.0),
-		Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH),
+		Vector3(-72.6, 0.16, 175.0),
+		Vector3(-72.6, 0.16, HIGHWAY_HALF_LENGTH),
 		APPROACH_SAMPLES
 	)
 	for index in range(1, exit_path.size()):
