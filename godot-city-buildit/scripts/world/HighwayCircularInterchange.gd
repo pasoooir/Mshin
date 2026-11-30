@@ -27,7 +27,7 @@ static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
 		ramp.name = "ConnectedRamp_" + ramp_id
 		ramp.mesh = HighwaySweptSurface.build_ribbon_mesh(points, RAMP_WIDTH, 0.0)
 		ramp.material_override = asphalt
-		ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		ramp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(ramp)
 		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.25, ramp_id + "_OuterEdge")
 	_build_supports(parent, center_x)
@@ -125,7 +125,7 @@ static func _build_cross_deck(parent: Node3D, center_x: float, asphalt: Material
 	])
 	deck.mesh = HighwaySweptSurface.build_ribbon_mesh(path, DECK_WIDTH, 0.0)
 	deck.material_override = asphalt
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(deck)
 	var edge_material := StandardMaterial3D.new()
 	edge_material.albedo_color = Color("#D6DAD7")
@@ -138,6 +138,7 @@ static func _build_cross_deck(parent: Node3D, center_x: float, asphalt: Material
 		rail.mesh = rail_mesh
 		rail.position = Vector3(center_x, DECK_Y + 0.42, side * (DECK_WIDTH * 0.5 - 0.12))
 		rail.material_override = edge_material
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rail)
 
 
@@ -149,6 +150,7 @@ static func _add_ramp_edge(parent: Node3D, points: PackedVector3Array, width: fl
 	material.albedo_color = Color("#A9AFAC")
 	material.roughness = 0.9
 	edge.material_override = material
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(edge)
 
 
@@ -166,6 +168,7 @@ static func _build_supports(parent: Node3D, center_x: float) -> void:
 		pier.mesh = support_mesh
 		pier.position = Vector3(center_x + x_offset, SUPPORT_HEIGHT * 0.5, 0.0)
 		pier.material_override = material
+		pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(pier)
 	for ramp_id in ["NorthToCity", "SouthToCity", "CityToNorth", "CityToSouth"]:
 		var points := get_ramp_path(ramp_id)
@@ -182,6 +185,7 @@ static func _build_supports(parent: Node3D, center_x: float) -> void:
 			pier.mesh = pier_mesh
 			pier.position = Vector3(points[index].x, 0.1 + ramp_height * 0.5, points[index].z)
 			pier.material_override = material
+			pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(pier)
 
 
@@ -198,4 +202,5 @@ static func _build_barriers(parent: Node3D, center_x: float) -> void:
 		barrier.mesh = mesh
 		barrier.position = Vector3(center_x, DECK_Y + 0.38, side * (DECK_WIDTH * 0.5))
 		barrier.material_override = material
+		barrier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(barrier)
