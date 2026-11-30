@@ -72,8 +72,8 @@ static func get_major_left_loop_path() -> PackedVector3Array:
 			LOOP_CENTER.z + sin(angle) * LOOP_RADIUS
 		))
 	var exit_path := HighwaySweptSurface.sample_cubic_bezier(
-		Vector3(-110.0, 0.16, 84.0),
-		Vector3(-92.0, 0.16, 105.0),
+		Vector3(-132.0, 0.16, 62.0),
+		Vector3(-118.0, 0.16, 92.0),
 		Vector3(-66.0, 0.16, 175.0),
 		Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_HALF_LENGTH),
 		APPROACH_SAMPLES
@@ -151,7 +151,7 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 
 
 static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
-	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]
+	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
 		var points := get_ramp_path(ramp_id)
 		_add_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, asphalt)
 		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge")
