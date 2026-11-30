@@ -93,27 +93,14 @@ func _has_current_gateway_topology() -> bool:
 		HIGHWAY_WESTBOUND_PATH_ID,
 		GATEWAY_PATH_ID,
 		STARTER_ACCESS_PATH_ID,
-		EASTBOUND_ENTRY_RAMP_ID,
-		EASTBOUND_EXIT_RAMP_ID,
-		WESTBOUND_ENTRY_RAMP_ID,
-		WESTBOUND_EXIT_RAMP_ID
+		STARTER_ACCESS_PATH_ID
 	]
 	for required_path_id in required_path_ids:
 		if graph.get_path(required_path_id).is_empty():
 			return false
 	if not graph.get_path(HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty():
 		return false
-	for ramp_id in [EASTBOUND_ENTRY_RAMP_ID, EASTBOUND_EXIT_RAMP_ID, WESTBOUND_ENTRY_RAMP_ID, WESTBOUND_EXIT_RAMP_ID]:
-		if graph.get_path(ramp_id).is_empty() or not graph.are_paths_connected(ramp_id, GATEWAY_PATH_ID):
-			return false
-	if not graph.are_paths_connected(EASTBOUND_ENTRY_RAMP_ID, HIGHWAY_EASTBOUND_PATH_ID):
-		return false
-	if not graph.are_paths_connected(EASTBOUND_EXIT_RAMP_ID, HIGHWAY_EASTBOUND_PATH_ID):
-		return false
-	if not graph.are_paths_connected(WESTBOUND_ENTRY_RAMP_ID, HIGHWAY_WESTBOUND_PATH_ID):
-		return false
-	if not graph.are_paths_connected(WESTBOUND_EXIT_RAMP_ID, HIGHWAY_WESTBOUND_PATH_ID):
-		return false
+	# The starter topology deliberately has no slip ramps or grade-separated crossings.
 	var gateway: Dictionary = graph.get_path(GATEWAY_PATH_ID)
 	var gateway_points: PackedVector3Array = gateway.get("points", PackedVector3Array())
 	var gateway_widths: PackedFloat32Array = gateway.get("widths", PackedFloat32Array())
@@ -180,8 +167,7 @@ func _normalize_gateway_candidate(candidate: RoadGraphV3) -> bool:
 		PackedFloat32Array([8.0, 1.16])
 	):
 		return false
-	if not _append_directional_ramps(candidate):
-		return false
+	# Keep the permanent highway connected to the city through one at-grade gateway only.
 	return _commit_candidate(candidate)
 
 func _ensure_topology_path(candidate: RoadGraphV3, path_id: String, points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
@@ -1016,44 +1002,18 @@ func get_directional_traffic_routes() -> Dictionary:
 		Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH),
 		Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)
 	])
-	var east_entry := _get_route_path(EASTBOUND_ENTRY_RAMP_ID)
-	var east_exit := _get_route_path(EASTBOUND_EXIT_RAMP_ID)
-	var west_entry := _get_route_path(WESTBOUND_ENTRY_RAMP_ID)
-	var west_exit := _get_route_path(WESTBOUND_EXIT_RAMP_ID)
-	if east_entry.size() < 2 or east_exit.size() < 2 or west_entry.size() < 2 or west_exit.size() < 2:
-		return {}
-	var routes := {
+	var gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)])
+	var gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH), gateway_city_end, city_access])
+	var west_gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)])
+	var west_gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH), gateway_city_end, city_access])
+	return {
 		"eastbound_through": {"points": east_main, "direction": 1, "kind": "through", "source": "motorway", "lane_count": 4, "lane_offsets": HIGHWAY_EASTBOUND_LANE_OFFSETS, "passing_lane_index": 3},
-		"westbound_through": {"points": west_main, "direction": -1, "kind": "through", "source": "motorway", "lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS, "passing_lane_index": 2}
+		"westbound_through": {"points": west_main, "direction": -1, "kind": "through", "source": "motorway", "lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS, "passing_lane_index": 2},
+		"eastbound_city_entry": {"points": gateway_outbound, "direction": 1, "kind": "entry", "source": "city", "lane_count": 1},
+		"eastbound_city_exit": {"points": gateway_inbound, "direction": 1, "kind": "exit", "source": "motorway", "lane_count": 1},
+		"westbound_city_entry": {"points": west_gateway_outbound, "direction": -1, "kind": "entry", "source": "city", "lane_count": 1},
+		"westbound_city_exit": {"points": west_gateway_inbound, "direction": -1, "kind": "exit", "source": "motorway", "lane_count": 1}
 	}
-	var east_entry_route := PackedVector3Array([city_access, gateway_city_end, east_entry[0]])
-	for i in range(1, east_entry.size()):
-		east_entry_route.append(east_entry[i])
-	east_entry_route.append(Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH))
-	routes["eastbound_city_entry"] = {"points": east_entry_route, "direction": 1, "kind": "entry", "source": "city", "lane_count": 1}
-	var east_exit_route := PackedVector3Array([
-		Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH),
-		east_exit[0]
-	])
-	for i in range(1, east_exit.size()):
-		east_exit_route.append(east_exit[i])
-	east_exit_route.append(gateway_city_end)
-	east_exit_route.append(city_access)
-	routes["eastbound_city_exit"] = {"points": east_exit_route, "direction": 1, "kind": "exit", "source": "motorway", "lane_count": 1}
-	var west_entry_route := PackedVector3Array([city_access, gateway_city_end, west_entry[0]])
-	for i in range(1, west_entry.size()):
-		west_entry_route.append(west_entry[i])
-	west_entry_route.append(Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH))
-	routes["westbound_city_entry"] = {"points": west_entry_route, "direction": -1, "kind": "entry", "source": "city", "lane_count": 1}
-	var west_exit_route := PackedVector3Array([west_exit[0]])
-	for i in range(1, west_exit.size()):
-		west_exit_route.append(west_exit[i])
-	west_exit_route.append(gateway_city_end)
-	west_exit_route.append(city_access)
-	routes["westbound_city_exit"] = {"points": west_exit_route, "direction": -1, "kind": "exit", "source": "motorway", "lane_count": 1}
-	# The four ramp endpoints above are the exact graph junctions; through
-	# carriageway segments between a ramp throat and its route end may be long.
-	return routes
 
 func _get_route_path(path_id: String) -> PackedVector3Array:
 	var path := graph.get_path(path_id)
