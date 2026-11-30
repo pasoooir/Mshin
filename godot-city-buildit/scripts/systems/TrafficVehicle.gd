@@ -175,6 +175,11 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	if vehicle_kind == "highway" and cell.x == TrafficManager.HIGHWAY_GRID_X and travel_direction.x == 0:
 		var highway_offsets: Array[float] = TrafficManager.HIGHWAY_LANE_OFFSETS
 		lateral_offset = highway_offsets[clampi(lane_index, 0, highway_offsets.size() - 1)]
+		# The Gateway ramp is attached to the east carriageway. Keep its
+		# outbound (+Z) approach on that same physical side; the return (-Z)
+		# uses the opposite lateral orientation so both legs stay continuous.
+		if travel_direction.y > 0:
+			lateral_offset = -lateral_offset
 	return center + Vector3(right.x * lateral_offset, 0.0, right.y * lateral_offset)
 
 func _build_vehicle_mesh() -> void:
