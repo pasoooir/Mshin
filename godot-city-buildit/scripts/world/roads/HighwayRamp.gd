@@ -34,7 +34,10 @@ static func get_entry_centerline(highway_center_x: float, gateway_approach: Vect
 	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
-	var control_a := Vector3(start_center_x - 18.0, RAMP_START_Y, -78.0)
+	# Keep the first cross-section perpendicular to the motorway edge. Turning
+	# away from the highway in the first Bezier handle rotates the ramp mouth
+	# and leaves a wedge-shaped gap even when the centre points touch.
+	var control_a := Vector3(start_center_x, RAMP_START_Y, -78.0)
 	var control_b := Vector3(highway_center_x - 31.0, RAMP_START_Y, -34.0)
 	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
 	# Shape the vertical profile independently from the horizontal Bezier:
