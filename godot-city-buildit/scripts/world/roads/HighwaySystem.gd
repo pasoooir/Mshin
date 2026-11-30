@@ -12,8 +12,8 @@ const CARRIAGEWAY_WIDTH := 11.2
 const CARRIAGEWAY_OFFSET := 6.0
 const SHOULDER_WIDTH := 1.5
 const SHOULDER_CENTER_OFFSET := CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5 + SHOULDER_WIDTH * 0.5
-const SHOULDER_Y := 0.125
-const GUARDRAIL_X_OFFSET := SHOULDER_CENTER_OFFSET + SHOULDER_WIDTH * 0.5 + 0.24
+const SHOULDER_Y := 0.075
+const GUARDRAIL_X_OFFSET := SHOULDER_CENTER_OFFSET + SHOULDER_WIDTH * 0.5 - 0.10
 const ASPHALT_Y := 0.16
 const MEDIAN_WIDTH := 0.8
 const LANE_COUNT_PER_CARRIAGEWAY := 3
@@ -90,11 +90,11 @@ static func _build_shoulder(parent: Node3D) -> void:
 			if length <= 0.1:
 				continue
 			var mesh := BoxMesh.new()
-			mesh.size = Vector3(SHOULDER_WIDTH, 0.06, length)
+			mesh.size = Vector3(SHOULDER_WIDTH, 0.15, length)
 			var strip := MeshInstance3D.new()
 			strip.name = "HighwayGravelShoulder_%s_%s" % [direction_name, "North" if segment.x < opening_start else "South"]
 			strip.mesh = mesh
-			strip.position = Vector3(center_x, 0.13, (segment.x + segment.y) * 0.5)
+			strip.position = Vector3(center_x, SHOULDER_Y, (segment.x + segment.y) * 0.5)
 			strip.material_override = material
 			strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(strip)
@@ -201,8 +201,8 @@ static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, 
 	var center_z := (z_start + z_end) * 0.5
 	# Two ordinary straight box rails.
 	for rail_data in [
-		{"name": "UpperRail", "y": 0.69, "height": 0.14},
-		{"name": "LowerRail", "y": 0.39, "height": 0.08}
+		{"name": "UpperRail", "y": 0.66, "height": 0.14},
+		{"name": "LowerRail", "y": 0.36, "height": 0.08}
 	]:
 		var rail_mesh := BoxMesh.new()
 		rail_mesh.size = Vector3(0.10, float(rail_data.height), length)
@@ -215,7 +215,7 @@ static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, 
 		parent.add_child(rail)
 	# Posts are identical boxes placed at regular four-metre intervals.
 	var post_mesh := BoxMesh.new()
-	post_mesh.size = Vector3(0.12, 0.72, 0.12)
+	post_mesh.size = Vector3(0.12, 0.80, 0.12)
 	var post_count := maxi(2, ceili(length / 4.0) + 1)
 	var posts := MultiMesh.new()
 	posts.transform_format = MultiMesh.TRANSFORM_3D
@@ -224,7 +224,7 @@ static func _add_guardrail_segment(parent: Node3D, node_name: String, x: float, 
 	for index in range(post_count):
 		var t := float(index) / float(post_count - 1)
 		var z := lerpf(z_start + 0.15, z_end - 0.15, t)
-		posts.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, 0.42, z)))
+		posts.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, 0.40, z)))
 	var post_instance := MultiMeshInstance3D.new()
 	post_instance.name = node_name + "_Posts"
 	post_instance.multimesh = posts
