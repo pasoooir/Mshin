@@ -155,6 +155,7 @@ func _ready() -> void:
 		"HighwayCarriageway_Eastbound",
 		"HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
 		"HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
+		"HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
 		"HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)",
 		"const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2",
 		"const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]",
