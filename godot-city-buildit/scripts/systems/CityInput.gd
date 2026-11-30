@@ -513,7 +513,7 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if world_position == null:
 		_set_status("Touch an existing connected road to start a new route.")
 		return
-	if not road_system.begin_stroke(world_position, 4.0):
+	if not road_system.begin_stroke(world_position, 1.16):
 		_set_status("Start the route on an existing highway-connected road surface.")
 		return
 	road_stroke_active[pointer_id] = true
@@ -532,7 +532,7 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var preview_points: PackedVector3Array = road_system.get_stroke_preview_points()
 	if preview_points.is_empty() or preview_points[preview_points.size() - 1].distance_to(world_position) < 0.65:
 		return
-	if road_system.append_stroke_point(world_position, 4.0):
+	if road_system.append_stroke_point(world_position, 1.16):
 		var validation: Dictionary = road_system.validate_active_stroke()
 		if bool(validation.get("valid", false)):
 			_set_status("Preview: %d new road points · %d Simoleons. Release to build." % [(validation.get("cells", []) as Array).size(), int(validation.get("cost", 0))])
