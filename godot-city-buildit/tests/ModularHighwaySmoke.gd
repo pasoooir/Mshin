@@ -106,7 +106,7 @@ func _initialize() -> void:
 		)
 	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -5.25)
 	_expect(
-		west_outer_ranges.size() == 1 and is_equal_approx(west_outer_ranges[0].x, -349.0) and is_equal_approx(west_outer_ranges[0].y, 349.0),
+		west_outer_ranges.size() == 2 and is_equal_approx(west_outer_ranges[0].y, -134.0) and is_equal_approx(west_outer_ranges[1].x, -90.0),
 		"Westbound outer edge markings must leave a matching 44 m entry-ramp opening."
 	)
 
