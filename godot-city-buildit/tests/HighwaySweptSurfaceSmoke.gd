@@ -70,8 +70,8 @@ func _initialize() -> void:
 	if ramp_points.size() == 33:
 		_expect(is_equal_approx(ramp_points[0].x, -68.4), "The Gateway ramp must originate at the outer edge of the east carriageway.")
 		_expect(ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.085, -10.0)), "The ramp must terminate at the Gateway approach cross-section.")
-	var ramp_surface := ramp_root.get_node_or_null("GatewayRampSurface") as MeshInstance3D
-	_expect(ramp_surface != null and ramp_surface.mesh is ArrayMesh, "The Gateway ramp must create a valid ArrayMesh instance.")
+	var ramp_container := ramp_root.get_node_or_null("GatewayRampSurface") as RoadContainer
+	_expect(ramp_container != null and ramp_container.get_child_count() == 1, "The Gateway ramp must be owned by one RoadContainer with one mesh child.")
 
 	var duplicate_point := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(duplicate_point, 8.0).get("valid", true)), "Degenerate centreline segments must be rejected.")
