@@ -56,7 +56,12 @@ function gameState(profile) {
 }
 
 function syncMarketAccount(profile, state) {
-  profile.market_account = { simoleons: balance(state) };
+  const existing = profile.market_account && typeof profile.market_account === "object" && !Array.isArray(profile.market_account)
+    ? profile.market_account
+    : {};
+  // Market mutations own only the Simoleon balance. Preserve server-owned
+  // SimCash, reward eligibility/claims and any future account metadata.
+  profile.market_account = { ...existing, simoleons: balance(state) };
 }
 
 function balance(state) {
