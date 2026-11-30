@@ -101,7 +101,7 @@ static func _build_lane_markings(parent: Node3D) -> void:
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
 		for divider in [-LANE_WIDTH, LANE_WIDTH]:
-			var x := center_x + divider
+			var x: float = center_x + float(divider)
 			for segment in range(0, int(HIGHWAY_LENGTH / (DASH_LENGTH + DASH_GAP))):
 				var z := -HIGHWAY_LENGTH * 0.5 + 3.0 + float(segment) * (DASH_LENGTH + DASH_GAP)
 				surface.append_from(dash, 0, Transform3D(Basis.IDENTITY, Vector3(x, ASPHALT_Y + 0.012, z)))
