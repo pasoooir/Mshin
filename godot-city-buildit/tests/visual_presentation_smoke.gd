@@ -197,8 +197,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var connector_bounds: Vector2 = presentation._get_highway_connector_bounds()
-	if not is_equal_approx(connector_bounds.x, WorldPresentationScript.HIGHWAY_EASTBOUND_X) or connector_bounds.y <= connector_bounds.x:
-		push_error("[VisualPresentationSmoke] Single gateway must join the eastbound carriageway at its centerline")
+	if not is_equal_approx(connector_bounds.x, WorldPresentationScript.HIGHWAY_WESTBOUND_X) or connector_bounds.y <= connector_bounds.x:
+		push_error("[VisualPresentationSmoke] Single gateway must span both carriageways from the westbound centerline")
 		get_tree().quit(1)
 		return
 	var gateway_points: PackedVector3Array = road_system._get_gateway_points()
