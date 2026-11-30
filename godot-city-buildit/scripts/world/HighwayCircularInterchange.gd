@@ -6,14 +6,14 @@ class_name HighwayCircularInterchange
 ## crosses the motorway on X. Traffic and rendering consume the same samples.
 
 const RAMP_WIDTH := 6.0
-const LOOP_RADIUS := 24.0
-const LOOP_SAMPLES := 96
+const LOOP_SAMPLES := 32
 const DECK_Y := 7.0
 const DECK_WIDTH := 11.0
 const SUPPORT_HEIGHT := 6.8
 const HIGHWAY_WESTBOUND_X := -61.0
 const HIGHWAY_EASTBOUND_X := -49.0
-const HIGHWAY_TIE_IN_Z := 150.0
+const HIGHWAY_TIE_IN_Z := 250.0
+const RAMP_CROSSING_HEIGHT := 13.0
 const GATEWAY := Vector3(-45.0, 0.16, -1.0)
 const RAMP_CLEARANCE_Y := 9.5
 
@@ -33,34 +33,65 @@ static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
 
 
 static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
-	var start: Vector3
-	var control_a: Vector3
-	var control_b: Vector3
-	var finish: Vector3
+	var northbound_path := _build_three_segment_path(
+		Vector3(HIGHWAY_EASTBOUND_X, 0.16, -HIGHWAY_TIE_IN_Z),
+		Vector3(-5.0, 0.16, -HIGHWAY_TIE_IN_Z),
+		Vector3(-5.0, RAMP_CROSSING_HEIGHT, -50.0),
+		Vector3(-5.0, RAMP_CROSSING_HEIGHT, -1.0),
+		Vector3(-5.0, RAMP_CROSSING_HEIGHT, 80.0),
+		Vector3(60.0, 0.16, 250.0),
+		Vector3(60.0, 0.16, 280.0),
+		Vector3(60.0, 0.16, 80.0),
+		Vector3(20.0, 0.16, -1.0),
+		GATEWAY
+	)
+	var southbound_path := _build_three_segment_path(
+		Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_TIE_IN_Z),
+		Vector3(-120.0, 0.16, HIGHWAY_TIE_IN_Z),
+		Vector3(-120.0, RAMP_CROSSING_HEIGHT, -50.0),
+		Vector3(-5.0, RAMP_CROSSING_HEIGHT, -1.0),
+		Vector3(-5.0, RAMP_CROSSING_HEIGHT, 80.0),
+		Vector3(90.0, 0.16, 270.0),
+		Vector3(90.0, 0.16, 300.0),
+		Vector3(90.0, 0.16, 120.0),
+		Vector3(20.0, 0.16, -1.0),
+		GATEWAY
+	)
 	match ramp_id:
 		"NorthToCity":
-			start = Vector3(HIGHWAY_EASTBOUND_X, 0.16, -HIGHWAY_TIE_IN_Z)
-			control_a = Vector3(-5.0, 0.16, -HIGHWAY_TIE_IN_Z)
-			control_b = Vector3(-5.0, RAMP_CLEARANCE_Y, -1.0)
-			finish = GATEWAY
+			return northbound_path
 		"SouthToCity":
-			start = Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_TIE_IN_Z)
-			control_a = Vector3(-105.0, 0.16, HIGHWAY_TIE_IN_Z)
-			control_b = Vector3(-5.0, RAMP_CLEARANCE_Y, -1.0)
-			finish = GATEWAY
+			return southbound_path
 		"CityToNorth":
-			start = GATEWAY
-			control_a = Vector3(-5.0, RAMP_CLEARANCE_Y, -1.0)
-			control_b = Vector3(-5.0, 0.16, -HIGHWAY_TIE_IN_Z)
-			finish = Vector3(HIGHWAY_EASTBOUND_X, 0.16, -HIGHWAY_TIE_IN_Z)
+			northbound_path.reverse()
+			return northbound_path
 		"CityToSouth":
-			start = GATEWAY
-			control_a = Vector3(-5.0, RAMP_CLEARANCE_Y, -1.0)
-			control_b = Vector3(-105.0, 0.16, HIGHWAY_TIE_IN_Z)
-			finish = Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_TIE_IN_Z)
+			southbound_path.reverse()
+			return southbound_path
 		_:
 			return PackedVector3Array()
-	return HighwaySweptSurface.sample_cubic_bezier(start, control_a, control_b, finish, LOOP_SAMPLES)
+
+
+static func _build_three_segment_path(
+	start: Vector3,
+	first_control_a: Vector3,
+	first_control_b: Vector3,
+	crossing: Vector3,
+	second_control_a: Vector3,
+	second_control_b: Vector3,
+	outer_apex: Vector3,
+	third_control_a: Vector3,
+	third_control_b: Vector3,
+	finish: Vector3
+) -> PackedVector3Array:
+	var points := HighwaySweptSurface.sample_cubic_bezier(start, first_control_a, first_control_b, crossing, LOOP_SAMPLES)
+	var second := HighwaySweptSurface.sample_cubic_bezier(crossing, second_control_a, second_control_b, outer_apex, LOOP_SAMPLES)
+	for index in range(1, second.size()):
+		points.append(second[index])
+	var third := HighwaySweptSurface.sample_cubic_bezier(outer_apex, third_control_a, third_control_b, finish, LOOP_SAMPLES)
+	for index in range(1, third.size()):
+		points.append(third[index])
+	return points
 
 
 static func _build_cross_deck(parent: Node3D, center_x: float, asphalt: Material) -> void:
