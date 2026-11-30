@@ -1,7 +1,7 @@
 extends RefCounted
 class_name HighwaySweptSurface
 
-## Builds a continuous top surface by sweeping a fixed-width ribbon along a
+## Builds a continuous top surface by sweeping a fixed or linearly tapered ribbon along a
 ## sampled centreline. World scale is metres; points are in world coordinates.
 
 static func validate_path(points: PackedVector3Array, width: float) -> Dictionary:
@@ -57,7 +57,7 @@ static func build_ribbon_mesh(
 ) -> ArrayMesh:
 	var resolved_end_width := width if end_width <= 0.0 else end_width
 	var validation := validate_path(points, maxf(width, resolved_end_width))
-	if not bool(validation.get("valid", false)) or resolved_end_width <= 0.1:
+	if width <= 0.1 or resolved_end_width <= 0.1 or not bool(validation.get("valid", false)):
 		push_error("[HighwaySweptSurface] Invalid variable-width road ribbon.")
 		return null
 	var total_length := 0.0
