@@ -1080,6 +1080,8 @@ for contract in [
 ]:
     if contract not in gateway_source:
         errors.append(f"Gateway connector contract is missing: {contract}")
+if "func get_shared_asphalt_material()" not in road_system_source or 'road_system.call("get_shared_asphalt_material")' not in highway_system_source:
+    errors.append("Highway and Gateway must reuse the exact RoadSystem asphalt material")
 if "connections.append(DIR_LEFT)" not in road_system_source:
     errors.append("RoadSystem must expose the permanent Gateway west connection")
 if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -5" not in land_expansion_source:
