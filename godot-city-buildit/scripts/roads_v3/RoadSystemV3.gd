@@ -14,7 +14,6 @@ const EASTBOUND_ENTRY_RAMP_ID := HIGHWAY_RAMP_PREFIX + "eastbound_entry"
 const EASTBOUND_EXIT_RAMP_ID := HIGHWAY_RAMP_PREFIX + "eastbound_exit"
 const WESTBOUND_ENTRY_RAMP_ID := HIGHWAY_RAMP_PREFIX + "westbound_entry"
 const WESTBOUND_EXIT_RAMP_ID := HIGHWAY_RAMP_PREFIX + "westbound_exit"
-const HIGHWAY_RAMP_WIDTH := 4.4
 const RAMP_START_STUB_PREFIX := "__ramp_stub_start__"
 const RAMP_END_STUB_PREFIX := "__ramp_stub_end__"
 const HIGHWAY_EASTBOUND_X := -48.3
@@ -60,8 +59,7 @@ func should_render_lane_guides(path_id: String) -> bool:
 	return path_id != HIGHWAY_EASTBOUND_PATH_ID and path_id != HIGHWAY_WESTBOUND_PATH_ID
 
 func should_render_center_dashes(path_id: String) -> bool:
-	# A one-lane directional ramp has no center separator; keep its edge lines
-	# and directional arrows without painting a false lane divider.
+	# The two-way city gateway receives a center separator and directional arrows.
 	return should_render_lane_guides(path_id)
 
 func should_render_direction_arrows(path_id: String) -> bool:
@@ -188,7 +186,7 @@ func _get_gateway_widths() -> PackedFloat32Array:
 	return PackedFloat32Array([8.0, 8.0])
 
 func should_render_path(path_id: String) -> bool:
-	# Directional motorway ramps are first-class Road V3 surfaces.
+	# Legacy ramp stubs are never rendered; saved ramp paths are removed during restore.
 	if path_id.begins_with(RAMP_START_STUB_PREFIX) or path_id.begins_with(RAMP_END_STUB_PREFIX) or path_id.begins_with(HIGHWAY_CONNECTOR_STUB_PATH_ID):
 		return false
 	# All permanent highway, Gateway connector and city-road asphalt is
@@ -662,7 +660,7 @@ func get_road_upgrade_cost(cell: Vector2i) -> int:
 func get_road_upgrade_error(cell: Vector2i) -> String:
 	var path_id := _path_id_at_cell(cell)
 	if path_id.is_empty():
-		return "Tap an existing city road to upgrade it. Highway and ramp surfaces are permanent."
+		return "Tap an existing city road to upgrade it. Highway and gateway surfaces are permanent."
 	if not is_path_gateway_connected(path_id):
 		return "Road must connect to the highway Gateway before upgrading."
 	var level := get_road_level(cell)
@@ -896,72 +894,6 @@ func _build_canonical_protected_graph() -> RoadGraphV3:
 		return null
 	return candidate
 
-func _get_directional_ramp_definitions() -> Array[Dictionary]:
-	var city_y := GATEWAY_SURFACE_Y
-	var highway_y := HIGHWAY_SURFACE_Y
-	return [
-		{
-			"id": EASTBOUND_ENTRY_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(-37.0, city_y, 0.0), Vector3(HIGHWAY_EASTBOUND_X, highway_y, 100.0), Vector3(-38.0, city_y, 10.0), Vector3(-47.0, highway_y, 66.0)),
-			"widths": _make_ramp_widths(17)
-		},
-		{
-			"id": EASTBOUND_EXIT_RAMP_ID,
-			"points": _build_ramp_curve(Vector3(HIGHWAY_EASTBOUND_X, highway_y, -100.0), Vector3(-30.5, city_y, 0.0), Vector3(-47.0, highway_y, -66.0), Vector3(-34.0, city_y, -10.0)),
-			"widths": _make_ramp_widths(17)
-		},
-		{
-			"id": WESTBOUND_ENTRY_RAMP_ID,
-			# The westbound entry sweeps outside the motorway before crossing
-			# the eastbound carriageway on a long, shallow flyover.
-			"points": _build_ramp_curve(Vector3(-24.0, city_y, 0.0), Vector3(HIGHWAY_WESTBOUND_X, highway_y, -270.0), Vector3(-24.0, city_y, -150.0), Vector3(-200.0, highway_y, -240.0), 5.8, 0.28),
-			"widths": _make_ramp_widths(17)
-		},
-		{
-			"id": WESTBOUND_EXIT_RAMP_ID,
-			# The westbound exit diverges through its own outer-shoulder
-			# opening, loops outside the motorway and rises over eastbound traffic.
-			"points": _build_ramp_curve(Vector3(HIGHWAY_WESTBOUND_X, highway_y, 300.0), Vector3(-17.5, city_y, 0.0), Vector3(-180.0, highway_y, 270.0), Vector3(-40.0, highway_y, 120.0), 5.8, 0.72),
-			"widths": _make_ramp_widths(17)
-		}
-	]
-
-
-func _build_ramp_curve(start: Vector3, finish: Vector3, control_a: Vector3, control_b: Vector3, overpass_height: float = 0.0, overpass_peak_t: float = 0.5) -> PackedVector3Array:
-	var points := PackedVector3Array()
-	const SAMPLE_COUNT := 17
-	for sample_index in range(SAMPLE_COUNT):
-		var t := float(sample_index) / float(SAMPLE_COUNT - 1)
-		var inverse_t := 1.0 - t
-		var x := inverse_t * inverse_t * inverse_t * start.x + 3.0 * inverse_t * inverse_t * t * control_a.x + 3.0 * inverse_t * t * t * control_b.x + t * t * t * finish.x
-		var z := inverse_t * inverse_t * inverse_t * start.z + 3.0 * inverse_t * inverse_t * t * control_a.z + 3.0 * inverse_t * t * t * control_b.z + t * t * t * finish.z
-		var base_y := lerpf(start.y, finish.y, t)
-		# Cubic smoothstep gives zero vertical grade at the ramp endpoints
-		# and at the crest, avoiding the sharp pitch of a sine half-wave.
-		var peak_t := clampf(overpass_peak_t, 0.05, 0.95)
-		var profile_t := t / peak_t if t <= peak_t else (1.0 - t) / (1.0 - peak_t)
-		profile_t = clampf(profile_t, 0.0, 1.0)
-		var deck_profile := profile_t * profile_t * (3.0 - 2.0 * profile_t)
-		var y := base_y + deck_profile * maxf(0.0, overpass_height)
-		points.append(Vector3(x, y, z))
-	return points
-
-
-func _make_ramp_widths(sample_count: int) -> PackedFloat32Array:
-	var widths := PackedFloat32Array()
-	widths.resize(sample_count)
-	widths.fill(HIGHWAY_RAMP_WIDTH)
-	return widths
-
-func _append_directional_ramps(candidate: RoadGraphV3) -> bool:
-	if candidate == null:
-		return false
-	for definition in _get_directional_ramp_definitions():
-		if not candidate.add_path(str(definition["id"]), definition["points"], definition["widths"]):
-			push_error("[RoadSystemV3] Failed to stage directional ramp: " + str(definition["id"]))
-			return false
-	return true
-
 func clear_city_paths() -> bool:
 	# Rebuild the protected motorway and single city-gateway topology from
 	# canonical source geometry. Merely deleting city paths leaves stale #cross/#split fragments
@@ -1030,8 +962,8 @@ func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0
 	var best_distance := INF
 	var best_width := 0.0
 	for path_id in graph.get_path_ids():
-		# The motorway and its ramps are connected to the gateway for vehicle
-		# routing, but they are not local street frontage for building access.
+		# The motorway and legacy ramp IDs remain protected from building frontage;
+		# they are not valid local street frontage for building access.
 		if _is_protected_path_id(str(path_id)) and not str(path_id).begins_with(GATEWAY_PATH_ID) and not str(path_id).begins_with(STARTER_ACCESS_PATH_ID):
 			continue
 		if not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):

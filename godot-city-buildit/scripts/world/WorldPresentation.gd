@@ -75,7 +75,7 @@ func _ready() -> void:
 		push_error("[WorldPresentation] The authoritative Road V3 system must exist before highway infrastructure is built.")
 		return
 	# Sibling _ready order is not a topology dependency: initialize the graph
-	# here before guardrail openings, ramp piers, and traffic read its geometry.
+	# before highway barriers, markings, and traffic read its geometry.
 	if not _road_system_cache.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 interchange initialization failed before infrastructure rendering.")
 		return
@@ -652,22 +652,42 @@ func _is_build_overlay_active() -> bool:
 	return bool(_road_system_cache.get("is_road_mode")) or bool(_road_system_cache.get("is_road_upgrade_mode"))
 
 
+func _get_highway_median_segment_specs() -> Array[Vector2]:
+	var segment_length := (HIGHWAY_LENGTH - HIGHWAY_GATEWAY_CLEARANCE_HALF * 2.0) * 0.5
+	var center_offset := HIGHWAY_GATEWAY_CLEARANCE_HALF + segment_length * 0.5
+	return [Vector2(-center_offset, segment_length), Vector2(center_offset, segment_length)]
+
+
+func _get_highway_median_marking_specs() -> Array[Vector3]:
+	var line_length := (HIGHWAY_LENGTH - 2.0 - HIGHWAY_GATEWAY_CLEARANCE_HALF * 2.0) * 0.5
+	var specs: Array[Vector3] = []
+	for line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
+		for side in [-1.0, 1.0]:
+			var center_z: float = float(side) * (HIGHWAY_GATEWAY_CLEARANCE_HALF + line_length * 0.5)
+			specs.append(Vector3(line_x, center_z, line_length))
+	return specs
+
+
 func _build_coastal_highway() -> void:
 	# Road V3 owns all permanent highway/Gateway asphalt, shoulders, edge
 	# markings, the two-way city connector and junction surfaces. WorldPresentation is limited
 	# to non-road infrastructure layered over that authoritative geometry.
 	_add_highway_lane_dashes()
-	for median_line_x in [HIGHWAY_CENTER_X - 0.52, HIGHWAY_CENTER_X + 0.52]:
-		_add_road_marking(Vector3(median_line_x, 0.164, 0.0), Vector3(0.12, 0.012, HIGHWAY_LENGTH - 2.0), Color("#F2C84B"))
+	for marking_spec in _get_highway_median_marking_specs():
+		_add_road_marking(Vector3(marking_spec.x, 0.164, marking_spec.y), Vector3(0.12, 0.012, marking_spec.z), Color("#F2C84B"))
 
-	# Raised concrete median between the two independent carriageway paths.
+	# Split the raised median into two pieces around the at-grade gateway.
+	var median_segments := _get_highway_median_segment_specs()
+	var median_segment_length := median_segments[0].y
 	var median_mesh := BoxMesh.new()
-	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
+	median_mesh.size = Vector3(HIGHWAY_MEDIAN_WIDTH, 0.56, median_segment_length)
 	var median_multimesh := MultiMesh.new()
 	median_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	median_multimesh.mesh = median_mesh
-	median_multimesh.instance_count = 1
-	median_multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)))
+	median_multimesh.instance_count = median_segments.size()
+	for index in range(median_segments.size()):
+		var segment: Vector2 = median_segments[index]
+		median_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.435, segment.x)))
 	var median := MultiMeshInstance3D.new()
 	median.name = "HighwayConcreteMedian"
 	median.multimesh = median_multimesh
@@ -678,9 +698,8 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-	# Guardrails remain separate from the V3 asphalt ribbons. The two
-	# eastbound directional ramps receive individual openings; elevated
-	# westbound ramps pass above the intact outer guardrail and median.
+	# Guardrails remain separate from the V3 asphalt ribbons and stay continuous
+	# along both motorway edges; the single at-grade gateway does not cut them.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	rail_mesh.subdivide_depth = 32
@@ -740,8 +759,6 @@ func _build_coastal_highway() -> void:
 	_build_highway_reflectors()
 
 
-# Legacy static contract retained for the disabled ramp-clearance implementation:
-# func _get_highway_clearance_gaps(_side: float) -> Array[Vector2]:
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	# The starter motorway has no slip ramps. Keep both outer guardrails continuous.
 	return []
@@ -774,8 +791,8 @@ func _get_highway_connector_bounds() -> Vector2:
 
 
 func _build_highway_access_markings() -> void:
-	# Mark the two-way city connector only on the city-facing side of the
-	# eastbound carriageway. It is not a cross-road over the motorway.
+	# The two-way city gateway crosses the divided motorway at grade through
+	# the reserved median opening; these marks separate its opposing lanes.
 	var connector_bounds := _get_highway_connector_bounds()
 	var connector_length := connector_bounds.y - connector_bounds.x
 	var connector_center_x := (connector_bounds.x + connector_bounds.y) * 0.5
@@ -796,11 +813,6 @@ func _build_highway_city_connector() -> void:
 	if not road_system.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 could not initialize the continuous two-lane city connector.")
 
-func _get_highway_ramp_support_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#AEB4B1")
-	material.roughness = 0.88
-	return material
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
@@ -1024,14 +1036,23 @@ func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vecto
 	return instance
 
 
-func _add_highway_lane_dashes() -> void:
-	var dash_mesh := BoxMesh.new()
-	dash_mesh.size = Vector3(0.09, 0.012, 3.0)
+func _get_highway_lane_dash_positions() -> Array[Vector3]:
 	var lane_positions: Array[Vector3] = []
+	const DASH_HALF_LENGTH := 1.5
 	for lane_x in HIGHWAY_LANE_DIVIDER_X:
 		for segment in range(-58, 59):
 			var lane_z := float(segment) * 6.0
+			# Leave a clear gap around the single at-grade gateway crossing.
+			if absf(lane_z) <= HIGHWAY_GATEWAY_CLEARANCE_HALF + DASH_HALF_LENGTH:
+				continue
 			lane_positions.append(Vector3(lane_x, 0.164, lane_z))
+	return lane_positions
+
+
+func _add_highway_lane_dashes() -> void:
+	var dash_mesh := BoxMesh.new()
+	dash_mesh.size = Vector3(0.09, 0.012, 3.0)
+	var lane_positions := _get_highway_lane_dash_positions()
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = dash_mesh

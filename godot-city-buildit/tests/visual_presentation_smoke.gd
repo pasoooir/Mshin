@@ -207,6 +207,51 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Gateway must remain a constant-width two-lane city collector")
 		get_tree().quit(1)
 		return
+
+	# The raised median and its lane markings must leave a real opening for
+	# the at-grade two-way gateway, rather than drawing concrete across asphalt.
+	var median_segments: Array[Vector2] = presentation._get_highway_median_segment_specs()
+	if median_segments.size() != 2:
+		push_error("[VisualPresentationSmoke] Concrete median must be split into two pieces around the city gateway")
+		get_tree().quit(1)
+		return
+	var negative_median_inner_edge := median_segments[0].x + median_segments[0].y * 0.5
+	var positive_median_inner_edge := median_segments[1].x - median_segments[1].y * 0.5
+	var gateway_clearance := WorldPresentationScript.HIGHWAY_GATEWAY_CLEARANCE_HALF
+	if not is_equal_approx(negative_median_inner_edge, -gateway_clearance) or not is_equal_approx(positive_median_inner_edge, gateway_clearance) or gateway_clearance < gateway_widths[0] * 0.5 + 0.4:
+		push_error("[VisualPresentationSmoke] Median opening must clear the two-lane gateway by at least 0.4m on both sides")
+		get_tree().quit(1)
+		return
+	var median_markings: Array[Vector3] = presentation._get_highway_median_marking_specs()
+	if median_markings.size() != 4:
+		push_error("[VisualPresentationSmoke] Both median-edge lines must stop and resume on either side of the gateway")
+		get_tree().quit(1)
+		return
+	for marking_spec in median_markings:
+		if not is_equal_approx(absf(marking_spec.y) - marking_spec.z * 0.5, gateway_clearance):
+			push_error("[VisualPresentationSmoke] Median-edge yellow markings must stop at the gateway opening")
+			get_tree().quit(1)
+			return
+	var lane_dash_positions: Array[Vector3] = presentation._get_highway_lane_dash_positions()
+	if lane_dash_positions.is_empty():
+		push_error("[VisualPresentationSmoke] Highway lane divider markings must be generated")
+		get_tree().quit(1)
+		return
+	var has_before_gateway_dash := false
+	var has_after_gateway_dash := false
+	for dash_position in lane_dash_positions:
+		if absf(dash_position.z) <= gateway_clearance + 1.5:
+			push_error("[VisualPresentationSmoke] Highway lane dashes must stop before the gateway crossing")
+			get_tree().quit(1)
+			return
+		if is_equal_approx(dash_position.z, -6.0):
+			has_before_gateway_dash = true
+		if is_equal_approx(dash_position.z, 6.0):
+			has_after_gateway_dash = true
+	if not has_before_gateway_dash or not has_after_gateway_dash:
+		push_error("[VisualPresentationSmoke] Highway lane dashes must resume immediately beyond both gateway edges")
+		get_tree().quit(1)
+		return
 	var starter_access: Dictionary = road_system.graph.get_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID)
 	var starter_points: PackedVector3Array = starter_access.get("points", PackedVector3Array())
 	var starter_widths: PackedFloat32Array = starter_access.get("widths", PackedFloat32Array())
