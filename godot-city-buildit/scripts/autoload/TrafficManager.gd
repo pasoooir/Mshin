@@ -743,11 +743,11 @@ func build_highway_city_world_route(northbound: bool) -> PackedVector3Array:
 	var entry_z := -tie_in_z if northbound else tie_in_z
 	var exit_z := tie_in_z if northbound else -tie_in_z
 	var approach_start := HIGHWAY_MAX_GRID_Z if northbound else HIGHWAY_MIN_GRID_Z
-	var approach_step := -1.0 if northbound else 1.0
+	var approach_step := -10.0 if northbound else 10.0
 	var approach_z := float(approach_start) * 2.0 + 1.0
 	while (approach_z - entry_z) * approach_step < 0.0:
 		world_route.append(Vector3(entry_x, 0.18, approach_z))
-		approach_z += approach_step * 2.0
+		approach_z += approach_step
 	world_route.append(Vector3(entry_x, 0.18, entry_z))
 	var entry_center_x := HIGHWAY_EASTBOUND_X if northbound else HIGHWAY_WESTBOUND_X
 	world_route.append(Vector3(entry_center_x, 0.18, entry_z))
@@ -763,12 +763,13 @@ func build_highway_city_world_route(northbound: bool) -> PackedVector3Array:
 	for index in range(1, exit_ramp.size()):
 		world_route.append(exit_ramp[index])
 	world_route.append(Vector3(exit_x, 0.18, exit_z))
-	var departure_step := 2.0 if northbound else -2.0
+	var departure_step := 10.0 if northbound else -10.0
 	var departure_z := exit_z + departure_step
 	var departure_end := float(HIGHWAY_MAX_GRID_Z * 2 + 1) if northbound else float(HIGHWAY_MIN_GRID_Z * 2 + 1)
 	while (departure_end - departure_z) * departure_step >= 0.0:
 		world_route.append(Vector3(exit_x, 0.18, departure_z))
 		departure_z += departure_step
+	world_route.append(Vector3(exit_x, 0.18, departure_end))
 	if world_route.size() < 4:
 		return PackedVector3Array()
 	return world_route
