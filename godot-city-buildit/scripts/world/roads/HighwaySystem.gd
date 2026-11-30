@@ -106,7 +106,7 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	var highway_outer_edge_x := HIGHWAY_CENTER_X + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
 	var ramp_start := Vector3(highway_outer_edge_x + 1.85, ASPHALT_Y + 0.006, RAMP_EXIT_STATION_Z)
-	var ramp_finish := Vector3(gateway_edge.x, GatewayConnectorScript.ROAD_SURFACE_Y + 0.006, gateway_edge.z)
+	var ramp_finish := Vector3(gateway_edge.x, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z)
 	var points := PackedVector3Array([ramp_start, ramp_finish])
 	var widths := PackedFloat32Array([3.7, GatewayConnectorScript.ROAD_WIDTH])
 	var surface := RoadContainerScript.create_segment("StraightGatewayAsphalt", points, widths, asphalt, 7.0)

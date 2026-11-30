@@ -8,7 +8,7 @@ const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
 const APPROACH_WIDTH := 3.7
 const ROAD_WIDTH := 1.32
-const ROAD_SURFACE_Y := 0.08
+const ROAD_SURFACE_Y := 0.105
 
 
 static func get_gateway_center() -> Vector3:
