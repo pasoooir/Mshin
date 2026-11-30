@@ -52,6 +52,7 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 	_build_lane_markings(root)
 	_build_guardrails(root)
 	_build_continuous_ramp_gateway(root, asphalt, road_system)
+	_build_independent_entry_ramp(root, asphalt)
 	return root
 
 
@@ -84,7 +85,8 @@ static func _build_shoulder(parent: Node3D) -> void:
 			_add_ribbon(parent, "HighwayShoulder_Eastbound_North", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH), SHOULDER_WIDTH, material)
 			_add_ribbon(parent, "HighwayShoulder_Eastbound_South", Vector3(center_x, SHOULDER_Y, ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
 		else:
-			_add_ribbon(parent, "HighwayShoulder_Westbound", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
+			_add_ribbon(parent, "HighwayShoulder_Westbound_North", Vector3(center_x, SHOULDER_Y, -half_length), Vector3(center_x, SHOULDER_Y, ramp_z - RAMP_SHOULDER_OPENING_HALF_LENGTH), SHOULDER_WIDTH, material)
+			_add_ribbon(parent, "HighwayShoulder_Westbound_South", Vector3(center_x, SHOULDER_Y, ramp_z + RAMP_SHOULDER_OPENING_HALF_LENGTH), Vector3(center_x, SHOULDER_Y, half_length), SHOULDER_WIDTH, material)
 
 
 static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
@@ -140,6 +142,19 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 	parent.add_child(surface)
 
 
+static func _build_independent_entry_ramp(parent: Node3D, asphalt: Material) -> void:
+	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
+	var points := HighwayRampScript.get_entry_centerline(HIGHWAY_CENTER_X, approach)
+	if points.size() < 2:
+		push_error("[HighwaySystem] Independent entry-ramp centreline is invalid.")
+		return
+	var widths := RoadGeometryScript.constant_widths(points, HighwayRampScript.RAMP_START_WIDTH)
+	var surface := RoadContainerScript.create_segment("IndependentWestboundEntryRamp", points, widths, asphalt, 7.0)
+	if surface == null:
+		push_error("[HighwaySystem] Failed to create the independent westbound entry ramp.")
+		return
+	parent.add_child(surface)
 static func _build_median(parent: Node3D) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
@@ -199,7 +214,7 @@ static func get_edge_line_ranges(direction_index: int, offset: float) -> Array[V
 	var z_min := -HIGHWAY_LENGTH * 0.5 + 1.0
 	var z_max := HIGHWAY_LENGTH * 0.5 - 1.0
 	# direction_index 1 is the eastbound carriageway; +5.25 m is its outer edge.
-	if direction_index == 1 and is_equal_approx(offset, 5.25):
+	if (direction_index == 1 and is_equal_approx(offset, 5.25)) or (direction_index == 0 and is_equal_approx(offset, -5.25)):
 		var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
 		var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
 		return [Vector2(z_min, opening_start), Vector2(opening_end, z_max)]
@@ -226,10 +241,11 @@ static func _build_guardrails(parent: Node3D) -> void:
 	var z_max := HIGHWAY_LENGTH * 0.5
 	var west_x := HIGHWAY_CENTER_X - 13.35
 	var east_x := HIGHWAY_CENTER_X + 13.35
-	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound", west_x, z_min, z_max, material)
-	# The eastbound outer barrier must have a physical gap for the exit ramp.
-	# Its opening shares the same station and clear length as the shoulder gap.
 	var opening_start := RAMP_EXIT_STATION_Z - RAMP_SHOULDER_OPENING_HALF_LENGTH
 	var opening_end := RAMP_EXIT_STATION_Z + RAMP_SHOULDER_OPENING_HALF_LENGTH
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_North", west_x, z_min, opening_start, material)
+	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Westbound_South", west_x, opening_end, z_max, material)
+	# The eastbound outer barrier must have a physical gap for the exit ramp.
+	# Its opening shares the same station and clear length as the shoulder gap.
 	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_North", east_x, z_min, opening_start, material)
 	_add_guardrail_segment(parent, "HighwayOuterGuardrail_Eastbound_South", east_x, opening_end, z_max, material)

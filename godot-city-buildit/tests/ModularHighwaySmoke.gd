@@ -54,6 +54,21 @@ func _initialize() -> void:
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
 
+	var entry_points := HighwayRampScript.get_entry_centerline(-80.0, Vector3(-52.0, 0.08, -10.0))
+	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
+	if entry_points.size() == 49:
+		_expect(
+			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -91.6),
+			"The independent entry ramp must meet the westbound carriageway outer edge without a lateral gap."
+		)
+		_expect(
+			entry_points[entry_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
+			"The independent entry ramp must terminate at the Gateway approach."
+		)
+		var peak_height := 0.0
+		for point in entry_points:
+			peak_height = maxf(peak_height, point.y)
+		_expect(peak_height >= 5.0, "The independent entry ramp must pass over the existing interchange on a raised deck.")
 	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
 	_expect(
 		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 3.7),
@@ -89,10 +104,10 @@ func _initialize() -> void:
 			is_equal_approx(east_outer_ranges[0].y, -134.0) and is_equal_approx(east_outer_ranges[1].x, -90.0),
 			"Eastbound outer edge marking must leave the complete 44 m opening from Z=-134 to Z=-90."
 		)
-	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, 5.25)
+	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -5.25)
 	_expect(
-		west_outer_ranges.size() == 1 and is_equal_approx(west_outer_ranges[0].x, -349.0) and is_equal_approx(west_outer_ranges[0].y, 349.0),
-		"Unrelated carriageway edge markings must remain continuous."
+		west_outer_ranges.size() == 2 and is_equal_approx(west_outer_ranges[0].y, -134.0) and is_equal_approx(west_outer_ranges[1].x, -90.0),
+		"Westbound outer edge markings must leave a matching 44 m entry-ramp opening."
 	)
 
 	if failures.is_empty():
