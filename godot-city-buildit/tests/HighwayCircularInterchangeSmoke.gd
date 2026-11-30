@@ -13,7 +13,7 @@ func _initialize() -> void:
 	_expect(root.get_node_or_null("TrumpetVillageUnderpassRoad") != null, "The village road must pass below the existing motorway.")
 	_expect(root.get_node_or_null("TrumpetUnderpassRoof") != null, "The underpass roof must be rendered.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop") != null, "Exactly one major-left-turn loop must be rendered.")
-	_expect(root.get_node_or_null("Trumpet_TrumpetMajorLeftTurnLoop_Edge") == null, "The loop edge must not be duplicated.")
+	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop_Edge") != null, "The loop edge must be rendered.")
 	_expect(root.get_node_or_null("Trumpet_LoopRamp_NE") == null, "The former four-loop cloverleaf must not remain.")
 	_expect(root.get_node_or_null("InterchangeCityOverpass") == null, "The former elevated city overpass must be removed.")
 
