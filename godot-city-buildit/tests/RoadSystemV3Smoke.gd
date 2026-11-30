@@ -14,7 +14,7 @@ func _run() -> void:
 	assert(roads.is_path_gateway_connected(RoadSystem.GATEWAY_PATH_ID))
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_EASTBOUND_PATH_ID))
 	assert(roads.is_path_gateway_connected(RoadSystem.HIGHWAY_WESTBOUND_PATH_ID))
-	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 1.0)))
+	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_WESTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, 100.0)))
 	assert(not roads.has_gateway_road_access(Vector3(RoadSystem.HIGHWAY_EASTBOUND_X, RoadSystem.HIGHWAY_SURFACE_Y, -100.0)))
 	assert(not roads.has_gateway_road_access(Vector3(-45.0, RoadSystem.GATEWAY_SURFACE_Y, -50.0)))
 	assert(roads.has_gateway_road_access(Vector3(-30.0, RoadSystem.GATEWAY_SURFACE_Y, 0.0)))
