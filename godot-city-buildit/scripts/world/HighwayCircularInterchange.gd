@@ -35,10 +35,10 @@ static func build(parent: Node3D, center_x: float, asphalt: Material) -> void:
 static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 	var northbound_path := _build_three_segment_path(
 		Vector3(HIGHWAY_EASTBOUND_X, 0.16, -HIGHWAY_TIE_IN_Z),
-		Vector3(-5.0, 0.16, -HIGHWAY_TIE_IN_Z),
-		Vector3(-5.0, RAMP_CROSSING_HEIGHT, -50.0),
-		Vector3(-5.0, RAMP_CROSSING_HEIGHT, -1.0),
-		Vector3(-5.0, RAMP_CROSSING_HEIGHT, 80.0),
+		Vector3(-15.0, 0.16, -HIGHWAY_TIE_IN_Z),
+		Vector3(-15.0, RAMP_CROSSING_HEIGHT, -50.0),
+		Vector3(-15.0, RAMP_CROSSING_HEIGHT, -1.0),
+		Vector3(-15.0, RAMP_CROSSING_HEIGHT, 80.0),
 		Vector3(60.0, 0.16, 250.0),
 		Vector3(60.0, 0.16, 280.0),
 		Vector3(60.0, 0.16, 80.0),
@@ -49,8 +49,8 @@ static func get_ramp_path(ramp_id: String) -> PackedVector3Array:
 		Vector3(HIGHWAY_WESTBOUND_X, 0.16, HIGHWAY_TIE_IN_Z),
 		Vector3(-120.0, 0.16, HIGHWAY_TIE_IN_Z),
 		Vector3(-120.0, RAMP_CROSSING_HEIGHT, -50.0),
-		Vector3(-5.0, RAMP_CROSSING_HEIGHT, -1.0),
-		Vector3(-5.0, RAMP_CROSSING_HEIGHT, 80.0),
+		Vector3(5.0, RAMP_CROSSING_HEIGHT, -1.0),
+		Vector3(5.0, RAMP_CROSSING_HEIGHT, 80.0),
 		Vector3(90.0, 0.16, 270.0),
 		Vector3(90.0, 0.16, 300.0),
 		Vector3(90.0, 0.16, 120.0),
@@ -148,10 +148,17 @@ static func _build_supports(parent: Node3D, center_x: float) -> void:
 	for ramp_id in ["NorthToCity", "SouthToCity", "CityToNorth", "CityToSouth"]:
 		var points := get_ramp_path(ramp_id)
 		for index in range(24, points.size() - 8, 24):
+			var ramp_height: float = points[index].y - 0.2
+			if ramp_height < 1.0:
+				continue
+			var pier_mesh := CylinderMesh.new()
+			pier_mesh.top_radius = 0.42
+			pier_mesh.bottom_radius = 0.62
+			pier_mesh.height = ramp_height
 			var pier := MeshInstance3D.new()
 			pier.name = "ConnectedRampPier_" + ramp_id
-			pier.mesh = support_mesh
-			pier.position = Vector3(points[index].x, maxf(0.0, points[index].y * 0.5), points[index].z)
+			pier.mesh = pier_mesh
+			pier.position = Vector3(points[index].x, 0.1 + ramp_height * 0.5, points[index].z)
 			pier.material_override = material
 			parent.add_child(pier)
 
