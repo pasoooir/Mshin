@@ -124,6 +124,35 @@ static func build_ribbon_mesh(
 			base + 1, base + 2, base + 3
 		]))
 
+	# Give every generated road ribbon a shallow vertical asphalt edge.
+	# This applies equally to highway carriageways, ramps and the city gateway,
+	# avoiding zero-thickness exposed edges and terrain pinholes.
+	const EDGE_DROP := 0.08
+	for index in range(points.size() - 1):
+		var base := index * 2
+		var tangent := points[index + 1] - points[index]
+		tangent.y = 0.0
+		tangent = tangent.normalized()
+		var side := Vector3.UP.cross(tangent).normalized()
+		var left_top_start: Vector3 = vertices[base]
+		var left_top_end: Vector3 = vertices[base + 2]
+		var right_top_start: Vector3 = vertices[base + 1]
+		var right_top_end: Vector3 = vertices[base + 3]
+		var left_bottom_end := left_top_end - Vector3.UP * EDGE_DROP
+		var left_bottom_start := left_top_start - Vector3.UP * EDGE_DROP
+		var right_bottom_start := right_top_start - Vector3.UP * EDGE_DROP
+		var right_bottom_end := right_top_end - Vector3.UP * EDGE_DROP
+		var side_base := vertices.size()
+		vertices.append_array(PackedVector3Array([left_top_start, left_top_end, left_bottom_end, left_bottom_start]))
+		normals.append_array(PackedVector3Array([-side, -side, -side, -side]))
+		uvs.append_array(PackedVector2Array([Vector2(0.0, cumulative[index] / repeat_distance), Vector2(0.0, cumulative[index + 1] / repeat_distance), Vector2(0.01, cumulative[index + 1] / repeat_distance), Vector2(0.01, cumulative[index] / repeat_distance)]))
+		indices.append_array(PackedInt32Array([side_base, side_base + 1, side_base + 2, side_base, side_base + 2, side_base + 3]))
+		side_base = vertices.size()
+		vertices.append_array(PackedVector3Array([right_top_start, right_bottom_start, right_bottom_end, right_top_end]))
+		normals.append_array(PackedVector3Array([side, side, side, side]))
+		uvs.append_array(PackedVector2Array([Vector2(0.0, cumulative[index] / repeat_distance), Vector2(0.01, cumulative[index] / repeat_distance), Vector2(0.01, cumulative[index + 1] / repeat_distance), Vector2(0.0, cumulative[index + 1] / repeat_distance)]))
+		indices.append_array(PackedInt32Array([side_base, side_base + 1, side_base + 2, side_base, side_base + 2, side_base + 3]))
+
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
