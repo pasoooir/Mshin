@@ -14,11 +14,11 @@ func _initialize() -> void:
 	_expect(root.get_node_or_null("TrumpetUnderpassRoof") == null, "The open-cut underpass must not render a surface-level slab over the motorway.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop") != null, "Exactly one major-left-turn loop must be rendered.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop_Edge") != null, "The loop edge must be rendered.")
-	_expect(root.get_node_or_null("TrumpetUnderpassPortalJunction") is MeshInstance3D, "The underpass portal must have a triangulated paved junction connecting the three road arms.")
+	_expect(root.get_node_or_null("TrumpetUnderpassPortalJunction") is MeshInstance3D, "The underpass portal must have a paved junction connecting its three road arms.")
 	_expect(root.get_node_or_null("TrumpetCityGatewayJunction") is MeshInstance3D, "The city gateway must have a paved transition joining the ramp to the starter road.")
-	_expect(root.get_node_or_null("TrumpetEastboundLoopMerge") is MeshInstance3D
+	_expect(root.get_node_or_null("TrumpetEastboundLoopMerge") is MeshInstance3D, "The loop must merge into the eastbound carriageway through a paved junction surface.")
 	_expect(root.get_node_or_null("TrumpetEastboundExitDiverge") is MeshInstance3D, "The eastbound exit must share a paved diverge throat with the motorway outer lane.")
-	_expect(root.get_node_or_null("TrumpetWestboundExitDiverge") is MeshInstance3D, "The westbound exit must share a paved diverge throat with the motorway outer lane."), "The loop must merge into the eastbound carriageway through a paved junction surface.")
+	_expect(root.get_node_or_null("TrumpetWestboundExitDiverge") is MeshInstance3D, "The westbound exit must share a paved diverge throat with the motorway outer lane.")
 	_expect(root.get_node_or_null("Trumpet_LoopRamp_NE") == null, "The former four-loop cloverleaf must not remain.")
 	_expect(root.get_node_or_null("InterchangeCityOverpass") == null, "The former elevated city overpass must be removed.")
 
