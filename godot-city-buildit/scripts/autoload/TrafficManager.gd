@@ -16,8 +16,9 @@ const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
 const HIGHWAY_SPAWN_INTERVAL: float = 1.5
 const HIGHWAY_WORLD_X: float = -55.0
 const HIGHWAY_GRID_X: int = -28
-const HIGHWAY_MIN_GRID_Z: int = -44
-const HIGHWAY_MAX_GRID_Z: int = 44
+# Cell centres cover the complete 700 m rendered motorway: z=-349 m through z=349 m.
+const HIGHWAY_MIN_GRID_Z: int = -175
+const HIGHWAY_MAX_GRID_Z: int = 174
 # Three physical lanes per carriageway, measured from the highway centre line.
 const HIGHWAY_LANE_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
 const EMERGENCY_SPAWN_INTERVAL: float = 12.0

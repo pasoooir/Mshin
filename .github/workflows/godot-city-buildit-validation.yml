@@ -53,6 +53,13 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Highway swept-surface geometry smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/HighwaySweptSurfaceSmoke.gd 2>&1 | tee /tmp/godot-highway-swept-surface.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-highway-swept-surface.log; then exit 1; fi
+          grep -F "[HighwaySweptSurfaceSmoke] PASS" /tmp/godot-highway-swept-surface.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail

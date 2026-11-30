@@ -1034,14 +1034,19 @@ for visual_contract in [
     "func _add_highway_lane_dashes(",
     "HighwayConcreteMedian",
     "HighwayGuardrails",
-    "highway_asphalt.uv1_scale = Vector3(9.0, 72.0, 1.0)",
-    "connector_asphalt.uv1_scale = Vector3(24.0, 5.0, 1.0)",
-    "carriageway_mesh.subdivide_depth = 32",
     "HighwayCarriageway_Westbound",
+    "HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
+    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
+    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
+    "HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)",
     "HighwayCarriageway_Eastbound",
     "const MEDIAN_OPENING_LENGTH := 8.0",
     "MEDIAN_SEGMENT_LENGTH * 0.5",
     'highway_asphalt.albedo_color = Color("#555C59")',
+    "highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
+    "connector_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED",
     "material.normal_enabled = true",
     "normal_image.generate_mipmaps()",
     "Color(\"#587B43\")",
@@ -1061,6 +1066,9 @@ for visual_contract in [
     if visual_contract not in world_source:
         errors.append(f"Highway/natural-terrain visual contract is missing: {visual_contract}")
 highway_body = re.search(r"func _build_coastal_highway\(\).*?(?=\nfunc |\Z)", world_source, re.S)
+highway_geometry_source = (ROOT / "scripts/world/HighwaySweptSurface.gd").read_text(encoding="utf-8")
+if "func sample_cubic_bezier(" not in highway_geometry_source or "func build_ribbon_mesh(" not in highway_geometry_source or "Mesh.PRIMITIVE_TRIANGLES" not in highway_geometry_source or "Mesh.ARRAY_NORMAL" not in highway_geometry_source or "Mesh.ARRAY_TEX_UV" not in highway_geometry_source:
+    errors.append("Highway road surfaces must be generated from validated swept ArrayMesh geometry with normals and UVs")
 if highway_body is None or "HIGHWAY_LANE_COUNT" not in world_source or "HighwayCityConnector" not in highway_body.group(0):
     errors.append("The six-lane permanent highway must retain its city connector")
 lane_body = re.search(r"func _add_highway_lane_dashes\(\).*?(?=\nfunc |\Z)", world_source, re.S)
@@ -1762,6 +1770,8 @@ for contract in [
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
     "HIGHWAY_GRID_X: int = -28",
+    "HIGHWAY_MIN_GRID_Z: int = -175",
+    "HIGHWAY_MAX_GRID_Z: int = 174",
     "HIGHWAY_WORLD_X: float = -55.0",
     "func build_highway_route(northbound: bool) -> Array[Vector2i]",
     "func spawn_highway_vehicle_now() -> TrafficVehicle:",
