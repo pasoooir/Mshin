@@ -51,8 +51,13 @@ func _run() -> void:
 	get_root().add_child(main)
 	roads.seed_starter_access()
 	await process_frame
-	var north_route: PackedVector3Array = TrafficManager.build_highway_city_world_route(true)
-	var south_route: PackedVector3Array = TrafficManager.build_highway_city_world_route(false)
+	var traffic_manager := get_root().get_node_or_null("TrafficManager")
+	_expect(traffic_manager != null, "TrafficManager autoload must be available to the route integration test.")
+	if traffic_manager == null:
+		quit(1)
+		return
+	var north_route: PackedVector3Array = traffic_manager.call("build_highway_city_world_route", true)
+	var south_route: PackedVector3Array = traffic_manager.call("build_highway_city_world_route", false)
 	_expect(north_route.size() > 200, "Northbound live traffic route must connect highway, ramps, city roads and opposite carriageway.")
 	_expect(south_route.size() > 200, "Southbound live traffic route must connect highway, ramps, city roads and opposite carriageway.")
 	if north_route.size() > 10:
@@ -60,7 +65,7 @@ func _run() -> void:
 	if south_route.size() > 10:
 		_expect(south_route[0].z < -300.0 and south_route[south_route.size() - 1].z < -300.0, "Southbound traffic must enter from the south carriageway and leave on the northbound carriageway.")
 
-	var live_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
+	var live_vehicle: TrafficVehicle = traffic_manager.call("spawn_highway_vehicle_now") as TrafficVehicle
 	_expect(is_instance_valid(live_vehicle), "The live highway traffic spawner must create a vehicle on the connected interchange route.")
 	if is_instance_valid(live_vehicle):
 		_expect(live_vehicle.world_route.size() > 200 and live_vehicle.route.is_empty(), "Live highway vehicles must use the connected world-space route, not the legacy grid shortcut.")
