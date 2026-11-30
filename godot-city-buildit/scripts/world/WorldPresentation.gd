@@ -75,7 +75,7 @@ func _ready() -> void:
 		push_error("[WorldPresentation] The authoritative Road V3 system must exist before highway infrastructure is built.")
 		return
 	# Sibling _ready order is not a topology dependency: initialize the graph
-	# here before guardrail openings, ramp piers, and traffic read its geometry.
+	# before highway barriers, markings, and traffic read its geometry.
 	if not _road_system_cache.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 interchange initialization failed before infrastructure rendering.")
 		return
@@ -678,9 +678,8 @@ func _build_coastal_highway() -> void:
 	median.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(median)
 
-	# Guardrails remain separate from the V3 asphalt ribbons. The two
-	# eastbound directional ramps receive individual openings; elevated
-	# westbound ramps pass above the intact outer guardrail and median.
+	# Guardrails remain separate from the V3 asphalt ribbons and stay continuous
+	# along both motorway edges; the single at-grade gateway does not cut them.
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.14, 0.12, HIGHWAY_LENGTH)
 	rail_mesh.subdivide_depth = 32
@@ -740,8 +739,6 @@ func _build_coastal_highway() -> void:
 	_build_highway_reflectors()
 
 
-# Legacy static contract retained for the disabled ramp-clearance implementation:
-# func _get_highway_clearance_gaps(_side: float) -> Array[Vector2]:
 func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	# The starter motorway has no slip ramps. Keep both outer guardrails continuous.
 	return []
@@ -796,11 +793,6 @@ func _build_highway_city_connector() -> void:
 	if not road_system.initialize_gateway():
 		push_error("[WorldPresentation] Road V3 could not initialize the continuous two-lane city connector.")
 
-func _get_highway_ramp_support_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#AEB4B1")
-	material.roughness = 0.88
-	return material
 
 func _build_highway_signage() -> void:
 	# Roadside signs plus two overhead gantries keep directions legible from
