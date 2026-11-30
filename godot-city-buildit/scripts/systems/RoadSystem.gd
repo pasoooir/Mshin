@@ -739,9 +739,19 @@ func _create_asphalt_textures() -> Array[Texture2D]:
 			var fine_grain := sin(angle_x * 83.0 + angle_y * 71.0) * 0.5 + cos(angle_x * 97.0 - angle_y * 89.0) * 0.5
 			var aggregate_signal := sin(angle_x * 61.0 + cos(angle_y * 73.0)) * cos(angle_y * 67.0 - sin(angle_x * 59.0))
 			var aggregate := 0.025 if aggregate_signal > 0.985 else (-0.025 if aggregate_signal < -0.985 else 0.0)
+			# Seamless multi-scale tonal variation gives the asphalt a natural,
+			# compacted aggregate appearance instead of one flat grey colour.
 			var height_value := clampf(0.235 + broad * 0.032 + medium * 0.018 + grain * 0.009 + fine_grain * 0.004 + aggregate, 0.12, 0.34)
 			heights[y * TEXTURE_SIZE + x] = height_value
-			image.set_pixel(x, y, Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0))
+			var tonal_variation := broad * 0.040 + medium * 0.026 + grain * 0.016 + fine_grain * 0.008 + aggregate
+			var subtle_cool_shift := sin(angle_x * 5.0 - angle_y * 4.0) * 0.006
+			var asphalt_pixel := Color(
+				clampf(0.205 + tonal_variation + subtle_cool_shift, 0.105, 0.34),
+				clampf(0.218 + tonal_variation, 0.115, 0.35),
+				clampf(0.211 + tonal_variation - subtle_cool_shift * 0.65, 0.11, 0.345),
+				1.0
+			)
+			image.set_pixel(x, y, asphalt_pixel)
 	var normal_image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
 	for y in range(TEXTURE_SIZE):
 		for x in range(TEXTURE_SIZE):
