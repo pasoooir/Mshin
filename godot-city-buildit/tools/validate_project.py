@@ -276,8 +276,8 @@ for script in re.findall(r'="[*]res://([^"]+)"', project):
 build_manager = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
-if "const HIGHWAY_LENGTH := 700.0" not in world_presentation_source or "for segment in range(-55, 56):" not in world_presentation_source:
-    errors.append("Regional highway must remain visually continuous along the city gateway edge")
+if "const HIGHWAY_LENGTH := 700.0" not in world_presentation_source or "const HIGHWAY_CENTER_X := -80.0" not in world_presentation_source:
+    errors.append("Regional highway must remain continuous at the relocated X=-80 corridor")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
     "func _build_shrubland_detail() -> void:",
@@ -1032,19 +1032,6 @@ for visual_contract in [
     "PacificPalmCrowns",
     "const COASTAL_GREEN_PALETTE :=",
     "func _add_highway_lane_dashes(",
-    "HighwayConcreteMedian",
-    "HighwayGuardrails",
-    "HighwayCarriageway_Westbound",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(carriageway_path, CARRIAGEWAY_WIDTH, 0.16)",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_path, HIGHWAY_SHOULDER_WIDTH, 0.15)",
-    "HighwaySweptSurfaceScript.build_ribbon_mesh(shoulder_strip_path, 1.45, 0.005)",
-    "HighwayCarriageway_Eastbound",
-    'highway_asphalt.albedo_color = Color("#555C59")',
-    "highway_asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "shoulder_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "shoulder_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED",
-    "HighwayCircularInterchangeScript.build(self, HIGHWAY_CENTER_X, connector_asphalt)",
-    "HighwayConcreteMedian",
     "material.normal_enabled = true",
     "normal_image.generate_mipmaps()",
     "Color(\"#587B43\")",
@@ -1072,6 +1059,8 @@ if highway_body is None or "HighwaySystemScript.build" not in highway_body.group
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
+if "HighwayConcreteMedian" not in highway_system_source or "HighwayOuterGuardrail" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
+    errors.append("Modular HighwaySystem must render both carriageways, median and outer guardrails")
 road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
 land_expansion_source = (ROOT / "scripts/autoload/LandExpansionManager.gd").read_text(encoding="utf-8")
 for contract in [
@@ -1793,7 +1782,7 @@ for contract in [
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
-    "HIGHWAY_GRID_X: int = -28",
+    "HIGHWAY_GRID_X: int = -40",
     "HIGHWAY_MIN_GRID_Z: int = -175",
     "HIGHWAY_MAX_GRID_Z: int = 174",
     "HIGHWAY_WORLD_X: float = -80.0",
