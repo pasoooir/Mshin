@@ -740,7 +740,7 @@ func _build_coastal_highway() -> void:
 	_build_highway_reflectors()
 
 
-func _get_highway_clearance_gaps(_side: float) -> Array[Vector2]:
+func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:
 	# The starter motorway has no slip ramps. Keep both outer guardrails continuous.
 	return []
 
