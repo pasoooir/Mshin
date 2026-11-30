@@ -32,7 +32,7 @@ const LANE_DIVIDER_OFFSETS: Array[float] = [
 	0.0,
 	LANE_WIDTH
 ]
-const OUTER_LINE_OFFSET := CARRIAGEWAY_OFFSET + 5.25
+const EDGE_LINE_OFFSET := CARRIAGEWAY_WIDTH * 0.5 - 0.35
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
 const RAMP_SHOULDER_OPENING_HALF_LENGTH := 22.0
@@ -175,7 +175,7 @@ static func _build_lane_markings(parent: Node3D) -> void:
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
 		# Keep the inner boundary marking beside the median. Remove the outer
 		# white edge stripe so asphalt meets the gravel shoulder cleanly.
-		var inner_offset := 5.25 if direction_index == 0 else -5.25
+		var inner_offset := EDGE_LINE_OFFSET if direction_index == 0 else -EDGE_LINE_OFFSET
 		for z_range in get_edge_line_ranges(direction_index, inner_offset):
 			line.size = Vector3(0.10, 0.012, z_range.y - z_range.x)
 			var center_z := (z_range.x + z_range.y) * 0.5
