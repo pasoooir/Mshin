@@ -6,6 +6,8 @@ signal route_completed
 var route: Array[Vector2i] = []
 var world_route: PackedVector3Array = PackedVector3Array()
 var world_route_speed_limits: PackedFloat32Array = PackedFloat32Array()
+var world_route_merge_index: int = -1
+var _world_merge_reset_done: bool = false
 var speed: float = 2.0833333333
 var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
@@ -130,6 +132,9 @@ func _process(delta: float) -> void:
 		_segment_progress = 0.0
 
 func _process_world_route(delta: float) -> void:
+	if world_route_merge_index >= 0 and _world_segment_index == world_route_merge_index and not _world_merge_reset_done:
+		route_distance = 0.0
+		_world_merge_reset_done = true
 	if _world_segment_index >= world_route.size() - 1:
 		_started = false
 		_world_route_active = false
