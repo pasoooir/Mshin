@@ -20,7 +20,7 @@ func _run() -> void:
 		if ramp_id == "SouthToCity":
 			_expect(path[0].distance_to(Vector3(-61.0, 0.16, 250.0)) < 0.1, "Southbound entry must start on its westbound carriageway tie-in.")
 		if ramp_id.ends_with("ToCity"):
-			_expect(path[path.size() - 1].distance_to(Vector3(-45.0, 0.16, -1.0)) < 0.1, "%s must terminate exactly at the city gateway." % ramp_id)
+			_expect(path[path.size() - 1].distance_to(Vector3(-45.0, 0.16, -1.32)) < 0.1, "%s must terminate in the inbound city lane." % ramp_id)
 		if ramp_id.begins_with("CityTo"):
 			_expect(path[0].distance_to(Vector3(-45.0, 0.16, -0.68)) < 0.1, "%s must begin in the outbound city lane." % ramp_id)
 		var maximum_grade := 0.0
