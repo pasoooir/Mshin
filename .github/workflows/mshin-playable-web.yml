@@ -155,7 +155,11 @@ jobs:
             }
           });
           const errors = [];
-          page.on('pageerror', error => errors.push(error.message));
+          page.on('pageerror', error => {
+            const diagnostic = { message: error.message, stack: error.stack || '(no stack)' };
+            errors.push(diagnostic);
+            console.log('[desktop pageerror] ' + JSON.stringify(diagnostic));
+          });
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
           page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
@@ -339,7 +343,8 @@ jobs:
             throw new Error('Game canvas became hidden after single- and multi-touch gestures');
           }
           if (errors.length) {
-            throw new Error('Browser page errors: ' + errors.join(' | '));
+            console.log('[desktop page errors] ' + JSON.stringify(errors, null, 2));
+            throw new Error('Browser page errors: ' + errors.map(error => error.message).join(' | '));
           }
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
