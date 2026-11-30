@@ -23,7 +23,7 @@ func _run() -> void:
 		Vector3(-16.5, 0.175, 0.0),
 		Vector3(1.0, 0.175, -1.0)
 	])
-	var widths := PackedFloat32Array([4.0, 4.0])
+	var widths := PackedFloat32Array([1.16, 1.16])
 	assert(roads.place_build_path("residential_frontage", frontage_points, widths))
 	assert(BuildManager.has_road_access(Vector2i.ZERO, Vector2i(2, 2)))
 
