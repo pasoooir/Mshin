@@ -1061,8 +1061,8 @@ for contract in [
     "Mesh.ARRAY_NORMAL",
     "Mesh.ARRAY_TEX_UV",
     "HIGHWAY_CENTER_X := -80.0",
-    "CARRIAGEWAY_WIDTH := 14.8",
-    "CARRIAGEWAY_OFFSET := 7.8",
+    "CARRIAGEWAY_WIDTH := 25.9",
+    "CARRIAGEWAY_OFFSET := 13.35",
 ]:
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
