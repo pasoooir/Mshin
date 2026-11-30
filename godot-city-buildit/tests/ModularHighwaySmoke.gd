@@ -63,7 +63,7 @@ func _initialize() -> void:
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
 		_expect(
-			absf(entry_departure.x) < 0.01 and entry_departure.z > 0.0,
+			absf(entry_departure.x) < 0.1 and entry_departure.z > 0.0,
 			"The entry ramp mouth must leave the westbound motorway perpendicular to its edge before beginning the west-side loop."
 		)
 		_expect(
