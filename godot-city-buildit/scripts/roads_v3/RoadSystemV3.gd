@@ -974,7 +974,8 @@ func has_gateway_road_access(world_position: Vector3, extra_clearance: float = 0
 		# they are not valid local street frontage for building access.
 		if _is_protected_path_id(str(path_id)) and not str(path_id).begins_with(GATEWAY_PATH_ID) and not str(path_id).begins_with(STARTER_ACCESS_PATH_ID):
 			continue
-		if not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):
+		var is_permanent_access_path := str(path_id).begins_with(GATEWAY_PATH_ID) or str(path_id).begins_with(STARTER_ACCESS_PATH_ID)
+		if not is_permanent_access_path and not graph.are_paths_connected(str(path_id), GATEWAY_PATH_ID):
 			continue
 		var path: Dictionary = graph.get_path(str(path_id))
 		var points: PackedVector3Array = path.get("points", PackedVector3Array())
