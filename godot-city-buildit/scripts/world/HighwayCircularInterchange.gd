@@ -98,10 +98,15 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 	# Keep the long city approach at the exact player-road width. Widen only
 	# over the final 18 m into the interchange approach, avoiding a long wedge
 	# of motorway-width asphalt across the starter-city terrain.
-	var gateway_link := PackedVector3Array([GATEWAY, Vector3(39.0, 0.16, 0.0)])
+	# The seeded starter road grid spans tile centres x=-45 m through x=3 m.
+	# Keep the permanent gateway road aligned with that grid, then widen only
+	# after the last starter tile so no narrow strip runs across empty terrain.
+	var gateway_link := PackedVector3Array([GATEWAY, Vector3(3.0, 0.16, -1.0)])
 	_add_ribbon(parent, "TrumpetGatewayConnector", gateway_link, CITY_ROAD_WIDTH, asphalt)
-	var gateway_flare := PackedVector3Array([Vector3(39.0, 0.16, 0.0), Vector3(57.0, 0.16, 0.0)])
+	var gateway_flare := PackedVector3Array([Vector3(3.0, 0.16, -1.0), Vector3(21.0, 0.16, 0.0)])
 	_add_tapered_ribbon(parent, "TrumpetGatewayFlare", gateway_flare, CITY_ROAD_WIDTH, ROAD_WIDTH, asphalt)
+	var gateway_wide_link := PackedVector3Array([Vector3(21.0, 0.16, 0.0), Vector3(57.0, 0.16, 0.0)])
+	_add_ribbon(parent, "TrumpetGatewayWideLink", gateway_wide_link, ROAD_WIDTH, asphalt)
 	var approach_east := HighwaySweptSurface.sample_cubic_bezier(
 		Vector3(57.0, 0.16, 0.0),
 		Vector3(35.0, -1.39, 0.0),
