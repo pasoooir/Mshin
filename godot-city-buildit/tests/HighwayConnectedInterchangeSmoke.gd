@@ -85,6 +85,7 @@ func _run() -> void:
 		_expect(north_completed[0], "A real northbound vehicle must traverse the ramp, city road network and opposite carriageway to complete its route.")
 
 	await get_tree().process_frame
+	TrafficManager._prune_vehicle_list()
 	var south_completed := [false]
 	var south_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
 	_expect(is_instance_valid(south_vehicle), "The southbound traffic spawner must create a second vehicle.")
