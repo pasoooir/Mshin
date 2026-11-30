@@ -148,9 +148,47 @@ static func _build_underpass(parent: Node3D, center_x: float, asphalt: Material)
 static func _build_direct_ramps(parent: Node3D, _center_x: float, asphalt: Material) -> void:
 	for ramp_id in ["EastboundDirectExit", "WestboundDirectExit"]:
 		var points := get_ramp_path(ramp_id)
-		_add_tapered_ribbon(parent, "Trumpet_" + ramp_id, points, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
-		_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, "Trumpet_" + ramp_id + "_Edge", CITY_ROAD_WIDTH + 0.24)
-		_add_ramp_lane_markings(parent, points, "Trumpet_" + ramp_id + "_LaneMarkings")
+		var node_name := "Trumpet_" + ramp_id
+		if ramp_id == "EastboundDirectExit":
+			# Keep the motorway ramp at full width along its full length. Only
+			# the final 18 m transitions to the player-road gateway width.
+			var split := _split_terminal_taper(points, 18.0)
+			var main_path: PackedVector3Array = split.get("main", PackedVector3Array())
+			var taper_path: PackedVector3Array = split.get("taper", PackedVector3Array())
+			_add_ribbon(parent, node_name, main_path, RAMP_WIDTH, asphalt)
+			_add_ramp_edge(parent, main_path, RAMP_WIDTH + 0.24, node_name + "_Edge")
+			_add_tapered_ribbon(parent, node_name + "_GatewayTaper", taper_path, RAMP_WIDTH, CITY_ROAD_WIDTH, asphalt)
+			_add_ramp_edge(parent, taper_path, RAMP_WIDTH + 0.24, node_name + "_GatewayTaper_Edge", CITY_ROAD_WIDTH + 0.24)
+		else:
+			# The westbound ramp joins the full-width underpass portal; it must
+			# never taper to the narrow player-road width at that portal.
+			_add_ribbon(parent, node_name, points, RAMP_WIDTH, asphalt)
+			_add_ramp_edge(parent, points, RAMP_WIDTH + 0.24, node_name + "_Edge")
+		_add_ramp_lane_markings(parent, points, node_name + "_LaneMarkings")
+
+
+static func _split_terminal_taper(points: PackedVector3Array, taper_length: float) -> Dictionary:
+	if points.size() < 2:
+		return {"main": PackedVector3Array(), "taper": PackedVector3Array()}
+	var travelled_from_end := 0.0
+	for index in range(points.size() - 1, 0, -1):
+		var start := points[index - 1]
+		var finish := points[index]
+		var segment_length := start.distance_to(finish)
+		if travelled_from_end + segment_length >= taper_length:
+			var remaining := taper_length - travelled_from_end
+			var fraction_from_finish := remaining / segment_length
+			var split_point := finish.lerp(start, fraction_from_finish)
+			var main_path := PackedVector3Array()
+			for main_index in range(index):
+				main_path.append(points[main_index])
+			main_path.append(split_point)
+			var taper_path := PackedVector3Array([split_point, finish])
+			for taper_index in range(index + 1, points.size()):
+				taper_path.append(points[taper_index])
+			return {"main": main_path, "taper": taper_path}
+		travelled_from_end += segment_length
+	return {"main": PackedVector3Array(), "taper": points}
 
 
 static func _build_major_left_loop(parent: Node3D, _center_x: float, asphalt: Material) -> void:
