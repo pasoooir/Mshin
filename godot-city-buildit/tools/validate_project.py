@@ -1080,7 +1080,7 @@ for visual_contract in [
     "const HIGHWAY_GATEWAY_CLEARANCE_HALF := 4.4",
 
 
-    "func _get_highway_clearance_gaps(_side: float) -> Array[Vector2]:",
+    "func _get_highway_clearance_gaps(side: float) -> Array[Vector2]:",
     "func _get_highway_segment_specs(total_length: float) -> Array[Vector3]:",
     "func _is_highway_clearance_gap(side: float, z_position: float) -> bool:",
 
