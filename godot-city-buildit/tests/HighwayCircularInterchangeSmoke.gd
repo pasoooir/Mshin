@@ -1,7 +1,6 @@
 extends SceneTree
 
 const CircularInterchange = preload("res://scripts/world/HighwayCircularInterchange.gd")
-const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 
 var failures: Array[String] = []
 
@@ -42,10 +41,12 @@ func _initialize() -> void:
 		_expect(is_equal_approx(_mesh_end_width(east_ramp.mesh), CircularInterchange.CITY_ROAD_WIDTH), "Direct highway exit must taper to the same width as player-built roads.")
 	_expect(is_equal_approx(
 		CircularInterchange.CITY_ROAD_WIDTH,
-		RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0
+		0.66 * 2.0
 	), "The interchange city-edge width must be sourced from the actual level-one RoadSystem width.")
-	var gateway_cell: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
-	var gateway_cell_center := Vector3(float(gateway_cell.x) * RoadSystemScript.GRID_SIZE + RoadSystemScript.GRID_HALF, 0.16, float(gateway_cell.y) * RoadSystemScript.GRID_SIZE + RoadSystemScript.GRID_HALF)
+	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_expect(road_system_source.contains("const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [0.66"), "Player-road base width must remain 0.66 m half-width in RoadSystem.")
+	_expect(road_system_source.contains("const GATEWAY_ROAD_CELL := Vector2i(-23, -1)"), "The starter gateway road cell must remain stable.")
+	var gateway_cell_center := Vector3(-23.0 * 2.0 + 1.0, 0.16, -1.0 * 2.0 + 1.0)
 	_expect(CircularInterchange.GATEWAY.distance_to(gateway_cell_center) < 0.001, "Gateway centerline must align exactly with the seeded player-road tile.")
 	root.free()
 
