@@ -31,6 +31,14 @@ func _initialize() -> void:
 	])
 	var curved_mesh := HighwaySweptSurfaceScript.build_ribbon_mesh(curve, 7.0)
 	_expect(curved_mesh != null and curved_mesh.get_surface_count() == 1, "A curved sampled centreline must generate a continuous single-surface mesh.")
+	var bezier_start := Vector3(-12.0, 0.0, -8.0)
+	var bezier_finish := Vector3(14.0, 0.0, 16.0)
+	var bezier_path := HighwaySweptSurfaceScript.sample_cubic_bezier(
+		bezier_start, Vector3(-12.0, 0.0, 8.0), Vector3(14.0, 0.0, 8.0), bezier_finish, 16
+	)
+	_expect(bezier_path.size() == 17, "Cubic ramp centreline sampling must return the requested number of intervals plus endpoints.")
+	_expect(bezier_path.front().is_equal_approx(bezier_start) and bezier_path.back().is_equal_approx(bezier_finish), "Cubic ramp samples must preserve their exact endpoints.")
+	_expect(HighwaySweptSurfaceScript.build_ribbon_mesh(bezier_path, 6.0) != null, "A sampled cubic ramp centreline must generate a valid swept road surface.")
 	var duplicate_point := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(duplicate_point, 8.0).get("valid", true)), "Degenerate centreline segments must be rejected.")
 	_expect(not bool(HighwaySweptSurfaceScript.validate_path(straight, 0.0).get("valid", true)), "Zero-width roads must be rejected.")
