@@ -8,6 +8,8 @@ const MOUNTAIN_HALF_WIDTH_MARGIN := 20.0
 const MOUNTAIN_ARCH_HEIGHT := 28.0
 const PORTAL_SEGMENTS := 24
 const LONGITUDINAL_SEGMENTS := 8
+const PORTAL_FRAME_LAYERS := 2
+const PORTAL_GUIDE_STRIPES := 6
 
 var _highway_center_x := -55.7
 var _highway_length := 700.0
@@ -16,6 +18,7 @@ var _geometry_built := false
 var _mountain_flank_count := 0
 var _mountain_vertex_counts: Array[int] = []
 var _tunnel_roof_vertex_counts: Array[int] = []
+var _portal_frame_vertex_counts: Array[int] = []
 
 func configure(center_x: float, highway_length: float, road_envelope_width: float) -> void:
 	_highway_center_x = center_x
@@ -43,6 +46,18 @@ func get_mountain_ridge_centers() -> Array[Vector3]:
 		centers.append(Vector3(_highway_center_x, 0.0, float(spec["center"].z)))
 	return centers
 
+func get_portal_view_targets() -> Array[Dictionary]:
+	var targets: Array[Dictionary] = []
+	for spec in get_tunnel_specs():
+		var center: Vector3 = spec["center"]
+		var half_length := float(spec["length"]) * 0.5
+		targets.append({
+			"id": str(spec["id"]),
+			"position": Vector3(center.x, ROAD_SURFACE_Y + 2.5, center.z - half_length - 5.0),
+			"zoom": 19.0
+		})
+	return targets
+
 func get_geometry_report() -> Dictionary:
 	return {
 		"built": _geometry_built,
@@ -51,6 +66,10 @@ func get_geometry_report() -> Dictionary:
 		"mountain_vertex_counts": _mountain_vertex_counts.duplicate(),
 		"tunnel_roof_count": _tunnel_roof_vertex_counts.size(),
 		"tunnel_roof_vertex_counts": _tunnel_roof_vertex_counts.duplicate(),
+		"portal_frame_count": _portal_frame_vertex_counts.size(),
+		"portal_frame_vertex_counts": _portal_frame_vertex_counts.duplicate(),
+		"portal_frame_layers": PORTAL_FRAME_LAYERS,
+		"portal_guide_stripes": PORTAL_GUIDE_STRIPES,
 		"runtime_mesh_nodes": 4
 	}
 
@@ -64,12 +83,18 @@ func build_geometry_for_acceptance() -> bool:
 		for _spec in get_tunnel_specs():
 			_mountain_vertex_counts.append(LONGITUDINAL_SEGMENTS * (PORTAL_SEGMENTS * 12 + 12) + PORTAL_SEGMENTS * 12)
 			_tunnel_roof_vertex_counts.append(PORTAL_SEGMENTS * LONGITUDINAL_SEGMENTS * 6)
+			_portal_frame_vertex_counts.append(PORTAL_SEGMENTS * 12 * PORTAL_FRAME_LAYERS * 2 + 36 * PORTAL_GUIDE_STRIPES)
 	else:
 		_build_mountain_flanks()
 		_build_mountain_ridges()
 		_build_tunnel_bores()
 	_geometry_built = true
-	return _mountain_flank_count == 2 and _mountain_vertex_counts.size() == 2 and _tunnel_roof_vertex_counts.size() == 2
+	return (
+		_mountain_flank_count == 2
+		and _mountain_vertex_counts.size() == 2
+		and _tunnel_roof_vertex_counts.size() == 2
+		and _portal_frame_vertex_counts.size() == 2
+	)
 
 func _ready() -> void:
 	build_geometry_for_acceptance()
@@ -87,7 +112,6 @@ func _build_mountain_flanks() -> void:
 	var centers := get_mountain_flank_centers()
 	for index in range(centers.size()):
 		var center: Vector3 = centers[index]
-		var side := -1.0 if index == 0 else 1.0
 		multi.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3(28.0, 20.0, _highway_length * 0.56)), center))
 	var flank_instance := MultiMeshInstance3D.new()
 	flank_instance.name = "HighwayMountainFlanks"
@@ -161,13 +185,14 @@ func _build_tunnel_bores() -> void:
 		tunnel.name = "HighwayTunnel_%s" % str(spec["id"]).capitalize()
 		tunnel.position = spec["center"]
 		var assembly := MeshInstance3D.new()
-		assembly.name = "ContinuousTunnelAssembly"
+		assembly.name = "PortalFacade_ArchLining_Abutments_Guides"
 		assembly.mesh = _create_tunnel_assembly_mesh(float(spec["half_width"]), float(spec["clear_height"]), float(spec["length"]) * 0.5)
 		assembly.material_override = _tunnel_concrete_material()
 		assembly.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		tunnel.add_child(assembly)
 		add_child(tunnel)
 		_tunnel_roof_vertex_counts.append(PORTAL_SEGMENTS * LONGITUDINAL_SEGMENTS * 6)
+		_portal_frame_vertex_counts.append(PORTAL_SEGMENTS * 12 * PORTAL_FRAME_LAYERS * 2 + 36 * PORTAL_GUIDE_STRIPES)
 
 func _create_tunnel_assembly_mesh(half_width: float, clear_height: float, half_length: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
@@ -179,8 +204,54 @@ func _create_tunnel_assembly_mesh(half_width: float, clear_height: float, half_l
 			_add_box_geometry(surface, Vector3(0.9, clear_height + 0.4, 1.0), Vector3(side * (half_width + 0.45), (clear_height + 0.4) * 0.5, z))
 	for z in [-half_length, half_length]:
 		_add_box_geometry(surface, Vector3(0.9, 0.72, 0.9), Vector3(0.0, clear_height + 0.36, z))
+		_append_portal_face(surface, half_width, clear_height, z, -1.0 if z < 0.0 else 1.0)
+	_append_portal_guide_stripes(surface, half_width, clear_height, half_length)
 	surface.generate_normals()
 	return surface.commit()
+
+func _append_portal_face(surface: SurfaceTool, half_width: float, clear_height: float, z: float, facing: float) -> void:
+	# Two stepped arch rings create a readable, deep portal reveal rather than a
+	# thin tunnel roof disappearing into the mountain shell.
+	for layer in range(PORTAL_FRAME_LAYERS):
+		var outer_width := half_width + 1.0 - float(layer) * 0.34
+		var outer_height := clear_height + 0.95 - float(layer) * 0.34
+		var inner_width := half_width - 0.18 - float(layer) * 0.12
+		var inner_height := clear_height - 0.18 - float(layer) * 0.12
+		var face_z := z + facing * (0.10 + float(layer) * 0.13)
+		for segment in range(PORTAL_SEGMENTS):
+			var a0 := PI * float(segment) / PORTAL_SEGMENTS
+			var a1 := PI * float(segment + 1) / PORTAL_SEGMENTS
+			var outer0 := Vector3(cos(a0) * outer_width, sin(a0) * outer_height, face_z)
+			var outer1 := Vector3(cos(a1) * outer_width, sin(a1) * outer_height, face_z)
+			var inner0 := Vector3(cos(a0) * inner_width, sin(a0) * inner_height, face_z)
+			var inner1 := Vector3(cos(a1) * inner_width, sin(a1) * inner_height, face_z)
+			_add_quad(surface, outer0, outer1, inner0, inner1)
+		# Square lower jambs visually anchor the arch into the retaining walls.
+		var jamb_width := 0.82
+		for side in [-1.0, 1.0]:
+			var x0 := side * (inner_width - jamb_width)
+			var x1 := side * (outer_width + 0.12)
+			_add_quad(surface,
+				Vector3(x0, 0.0, face_z), Vector3(x1, 0.0, face_z),
+				Vector3(x0, clear_height, face_z), Vector3(x1, clear_height, face_z))
+
+func _append_portal_guide_stripes(surface: SurfaceTool, half_width: float, clear_height: float, half_length: float) -> void:
+	# Short diagonal bands on both portal piers provide a high-contrast road
+	# safety cue. They are part of the same mesh to avoid extra draw calls.
+	for end_sign in [-1.0, 1.0]:
+		var z := end_sign * (half_length + 0.19)
+		for side in [-1.0, 1.0]:
+			for stripe in range(PORTAL_GUIDE_STRIPES):
+				var y0 := 0.35 + float(stripe) * 0.78
+				var x := side * (half_width + 0.55)
+				var width := 0.42
+				var height := 0.34
+				var shift := 0.26
+				_add_quad(surface,
+					Vector3(x - width, y0, z),
+					Vector3(x + width, y0 + shift, z),
+					Vector3(x - width, y0 + height, z),
+					Vector3(x + width, y0 + shift + height, z))
 
 func _append_tunnel_arch(surface: SurfaceTool, half_width: float, clear_height: float, half_length: float) -> void:
 	for segment in range(PORTAL_SEGMENTS):
@@ -233,6 +304,6 @@ func _mountain_material() -> StandardMaterial3D:
 
 func _tunnel_concrete_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#777F80")
-	material.roughness = 0.94
+	material.albedo_color = Color("#A4A9A7")
+	material.roughness = 0.88
 	return material
