@@ -2215,7 +2215,21 @@ func _test_camera_touch_gesture_integration() -> void:
 
 func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: String, target_grid: Vector2i) -> void:
 	BuildManager.select_building(type_id)
-	var target_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(target_grid))
+	var target_world := BuildManager.grid_to_world(target_grid)
+	var target_screen: Vector2 = active_camera.unproject_position(target_world)
+	var ground_hit: Variant = input_node._raycast_ground(target_screen)
+	var projected_grid := BuildManager.world_to_grid(ground_hit) if ground_hit is Vector3 else Vector2i(2147483647, 2147483647)
+	var road_system = get_node_or_null("World/RoadSystem")
+	print("[GameplaySmoke] placement diagnostic type=", type_id,
+		" target=", target_grid, " selected=", BuildManager.selected_building_type,
+		" placing=", BuildManager.is_placing, " level=", GameManager.level,
+		" pointer_start=", input_node.pointer_start, " multi_touch=", input_node.multi_touch_gesture,
+		" screen=", target_screen, " viewport=", get_viewport().get_visible_rect(),
+		" ground_hit=", ground_hit, " projected_grid=", projected_grid,
+		" can_place=", BuildManager.can_place_at(target_grid, type_id),
+		" cell_free=", BuildManager.is_cell_free(target_grid, BuildManager.get_building_size(type_id)),
+		" road_access=", BuildManager.has_road_access(target_grid, BuildManager.get_building_size(type_id)),
+		" road_system=", road_system != null)
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
