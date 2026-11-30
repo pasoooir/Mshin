@@ -24,10 +24,9 @@ func _initialize() -> void:
 
 	var east_exit := CircularInterchange.get_ramp_path("EastboundDirectExit")
 	var west_exit := CircularInterchange.get_ramp_path("WestboundDirectExit")
-	var loop_route := CircularInterchange.get_major_left_turn_loop_path()
+	var loop_route := CircularInterchange.get_major_left_loop_path()
 	_expect(east_exit.size() > 20, "Eastbound direct exit path must be sampled.")
-	# Ramp terminals must meet the outer edges of their respective carriageways,
-	# not start in the middle of live traffic lanes or overlap the concrete median.
+	# Single-lane ramp throats must meet the outer-lane centres without crossing the median.
 	var east_ramp_start := east_exit[0]
 	var west_ramp_start := west_exit[0]
 	_expect(is_equal_approx(east_ramp_start.x, -45.3), "Eastbound exit must start outside the eastbound carriageway edge.")
