@@ -2,6 +2,7 @@ extends RefCounted
 class_name GatewayConnector
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
@@ -39,7 +40,7 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	var approach := Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z - 9.0)
 	var points := PackedVector3Array([approach, edge])
 	var widths := PackedFloat32Array([3.7, ROAD_WIDTH])
-	var connector := RoadGeometryScript.create_road_instance(
+	var connector := RoadContainerScript.create_segment(
 		"GatewayConnectorSurface", points, widths, asphalt, 6.0
 	)
 	if connector == null:
