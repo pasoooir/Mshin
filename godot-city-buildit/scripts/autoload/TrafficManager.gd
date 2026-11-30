@@ -709,24 +709,34 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 	var city_route := build_gateway_round_trip_route()
 	if city_route.size() < 2:
 		return []
-	var entry_z: int = -1
-	# _get_road_system() is dynamically typed; explicitly type the constant
-	# before using it in Vector2i arithmetic and range bounds.
-	var gateway: Vector2i = Vector2i(road_system.GATEWAY_ROAD_CELL)
+	# The currently rendered interchange has one physical ramp at z=-112 m.
+	# Approach it from the southbound end of the east carriageway, then follow
+	# the ramp centreline in its authored direction (z increases).
+	var ramp_start_z := -56
+	var outer_z := HIGHWAY_MIN_GRID_Z
 	var route: Array[Vector2i] = []
-	var outer_z := HIGHWAY_MAX_GRID_Z if northbound else HIGHWAY_MIN_GRID_Z
-	var step := -1 if northbound else 1
-	for z in range(outer_z, entry_z + step, step):
+	for z in range(outer_z, ramp_start_z + 1):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	# Sample the ramp with the same 2 m grid stations used by TrafficVehicle.
+	for z in range(ramp_start_z + 1, -1 + 1):
+		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	var gateway: Vector2i = Vector2i(road_system.GATEWAY_ROAD_CELL)
 	for x in range(HIGHWAY_GRID_X + 1, gateway.x + 1):
-		route.append(Vector2i(x, entry_z))
+		route.append(Vector2i(x, gateway.y))
 	for index in range(1, city_route.size()):
 		route.append(city_route[index])
+	# The city route returns to the Gateway. Follow the same connector and ramp
+	# in reverse, then continue to the motorway's southbound end.
 	for x in range(gateway.x - 1, HIGHWAY_GRID_X - 1, -1):
-		route.append(Vector2i(x, entry_z))
-	var return_step := 1 if northbound else -1
-	for z in range(entry_z + return_step, outer_z + return_step, return_step):
+		route.append(Vector2i(x, gateway.y))
+	for z in range(-2, ramp_start_z - 1, -1):
 		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	for z in range(ramp_start_z - 1, outer_z - 1, -1):
+		route.append(Vector2i(HIGHWAY_GRID_X, z))
+	# Keep the argument meaningful for callers that alternate fleet labels;
+	# geometry is intentionally identical because only one physical ramp exists.
+	if northbound:
+		route.reverse()
 	return route
 
 func _sample_highway_ramp_centerline(points: PackedVector3Array, progress: float) -> Vector3:
@@ -749,18 +759,26 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 		return
 	for route_index in range(route.size()):
 		var cell: Vector2i = route[route_index]
-		if cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y <= -56:
-			# The outer motorway lane shifts laterally through the 44 m clear
-			# shoulder opening before joining the ramp's sampled centreline.
+		var travel_direction := Vector2i.ZERO
+		if route_index + 1 < route.size():
+			travel_direction = route[route_index + 1] - cell
+		elif route_index > 0:
+			travel_direction = cell - route[route_index - 1]
+		var lateral_sign := -1.0 if travel_direction.y > 0 else 1.0
+		if cell.x == HIGHWAY_GRID_X and cell.y < -67:
+			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
+			vehicle.world_route_lane_offsets[route_index] = lateral_sign * lane_offset
+		elif cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y <= -56:
+			# Blend the outer motorway lane into the ramp over the clear shoulder.
 			var blend := inverse_lerp(-67.0, -56.0, float(cell.y))
 			var center := Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(ramp_points[0], blend)
 			vehicle.world_route_centers[route_index] = center
-			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, blend)
+			vehicle.world_route_lane_offsets[route_index] = lerpf(lateral_sign * lane_offset, lateral_sign * LANE_CENTER_OFFSET, blend)
 		elif cell.x == HIGHWAY_GRID_X and cell.y > -56 and cell.y <= -1:
 			var ramp_progress := inverse_lerp(-56.0, -1.0, float(cell.y))
 			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(ramp_points, ramp_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
-		elif cell.y == -1 and cell.x >= -39 and cell.x <= -23:
+		elif cell.y == -1 and cell.x >= -40 and cell.x <= -23:
 			var connector_progress := inverse_lerp(-40.0, -23.0, float(cell.x))
 			vehicle.world_route_centers[route_index] = approach.lerp(GatewayConnectorScript.get_gateway_center(), connector_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
