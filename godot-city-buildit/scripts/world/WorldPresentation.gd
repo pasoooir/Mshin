@@ -713,7 +713,7 @@ func _build_coastal_highway() -> void:
 	# reservation stays physically open only at the city access crossing.
 	var highway_asphalt := _create_asphalt_material()
 	highway_asphalt.albedo_color = Color("#555C59")
-	highway_asphalt.uv1_scale = Vector3(9.0, 72.0, 1.0)
+	highway_asphalt.uv1_scale = Vector3.ONE
 	const CARRIAGEWAY_WIDTH := HIGHWAY_CARRIAGEWAY_WIDTH
 	const CARRIAGEWAY_OFFSET := HIGHWAY_CARRIAGEWAY_OFFSET
 	for direction_index in range(2):
@@ -822,7 +822,7 @@ func _build_coastal_highway() -> void:
 	access_road.mesh = HighwaySweptSurfaceScript.build_ribbon_mesh(access_path, 8.0, 0.175)
 	access_road.position = Vector3.ZERO
 	var connector_asphalt := highway_asphalt.duplicate() as StandardMaterial3D
-	connector_asphalt.uv1_scale = Vector3(24.0, 5.0, 1.0)
+	connector_asphalt.uv1_scale = Vector3.ONE
 	access_road.material_override = connector_asphalt
 	access_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
