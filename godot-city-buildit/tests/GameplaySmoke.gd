@@ -2678,16 +2678,15 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var highway_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
 	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external six-lane motorway must spawn its own traffic fleet.")
 	if is_instance_valid(highway_vehicle):
-		_check(highway_vehicle.route_key.begins_with("coastal-highway-"), "Motorway vehicles must start on the external motorway and follow a connected route through the city Gateway.")
-		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must transition onto the city's legal right-hand lane geometry at the Gateway.")
-		_check(highway_vehicle.route.has(road_system.GATEWAY_ROAD_CELL), "Motorway vehicle routes must enter the city through the permanent Gateway.")
-		_check(highway_vehicle.route.any(func(cell): return cell.x > TrafficManager.HIGHWAY_GRID_X), "Motorway vehicle routes must continue beyond the highway boundary into the city road network.")
-		var expected_highway_start := highway_vehicle._lane_position(highway_vehicle.route[0], highway_vehicle.route[1] - highway_vehicle.route[0])
-		_check(highway_vehicle.global_position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
-		_check(highway_vehicle.route.front() == highway_vehicle.route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
-		highway_vehicle._segment_index = highway_vehicle.route.size() - 1
+		_check(highway_vehicle.route_key == "coastal-interchange-shared-city-gateway", "Motorway vehicles must use the shared directed interchange route and city-gateway merge.")
+		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must retain the city's legal right-hand lane offset.")
+		_check(highway_vehicle.world_route.size() > 200 and highway_vehicle.route.is_empty(), "Motorway vehicles must use the complete world-space highway, ramp and city route.")
+		_check(highway_vehicle.world_route_merge_index > 0, "Motorway vehicles must identify the buildable city-gateway merge point.")
+		_check(highway_vehicle.global_position.distance_to(highway_vehicle.world_route[0]) < 0.001, "Motorway vehicles must spawn on the physical external carriageway.")
+		_check(highway_vehicle.world_route[0].z > 300.0 and highway_vehicle.world_route[highway_vehicle.world_route.size() - 1].z > 300.0, "The northbound motorway trip must return to the opposite carriageway exit.")
+		highway_vehicle._world_segment_index = highway_vehicle.world_route.size() - 1
 		highway_vehicle._process(0.0)
-		_check(highway_vehicle.is_queued_for_deletion(), "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city.")
+		_check(highway_vehicle.is_queued_for_deletion(), "A vehicle must retire after completing its world-space highway-city-highway route instead of remaining parked.")
 		await get_tree().process_frame
 		TrafficManager._prune_vehicle_list()
 	_check(TrafficManager._active_public_vehicle_count() == 0, "Completed highway trips must be removed from the active traffic fleet.")
