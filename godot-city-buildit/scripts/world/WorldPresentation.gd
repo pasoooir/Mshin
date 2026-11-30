@@ -19,17 +19,7 @@ const CITY_HALF_EXTENT := 40
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := -80.0
-const HIGHWAY_ASPHALT_WIDTH := 24.0
-const HIGHWAY_SHOULDER_WIDTH := 26.8
 const HIGHWAY_LENGTH := 700.0
-const HIGHWAY_LANE_COUNT := 6
-const HIGHWAY_MEDIAN_WIDTH := 0.8
-const HIGHWAY_CARRIAGEWAY_WIDTH := 11.2
-const HIGHWAY_CARRIAGEWAY_OFFSET := 6.0
-const HIGHWAY_LANE_CENTER_OFFSETS: Array[float] = [8.0, 5.0, 2.0]
-const HIGHWAY_LANE_DIVIDER_OFFSETS: Array[float] = [3.5, 6.5]
-const HIGHWAY_SHOULDER_LINE_OFFSET := 9.5
-const HIGHWAY_LAMP_COUNT := 12
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
 const ENVIRONMENT_SMALL_DETAIL_END := 145.0
@@ -769,30 +759,6 @@ func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vecto
 	instance.material_override = material
 	return instance
 
-
-func _add_highway_lane_dashes() -> void:
-	var dash_mesh := BoxMesh.new()
-	dash_mesh.size = Vector3(0.09, 0.012, 3.0)
-	var lane_positions: Array[Vector3] = []
-	for lane_offset in HIGHWAY_LANE_DIVIDER_OFFSETS:
-		for side in [-1.0, 1.0]:
-			var lane_x: float = HIGHWAY_CENTER_X + float(side) * lane_offset
-			for segment in range(-55, 56):
-				lane_positions.append(Vector3(lane_x, 0.164, float(segment) * 6.0))
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = dash_mesh
-	multimesh.instance_count = lane_positions.size()
-	for index in range(lane_positions.size()):
-		multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, lane_positions[index]))
-	var markings := MultiMeshInstance3D.new()
-	markings.name = "HighwayLaneDashes"
-	markings.multimesh = multimesh
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#E9ECE8")
-	markings.material_override = material
-	add_child(markings)
 
 
 func _add_sidewalk_segment(center_z: float, length_z: float) -> void:
