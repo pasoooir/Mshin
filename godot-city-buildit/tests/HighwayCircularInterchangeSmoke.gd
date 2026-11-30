@@ -11,7 +11,7 @@ func _initialize() -> void:
 	CircularInterchange.build(root, -55.0, asphalt)
 
 	_expect(root.get_node_or_null("TrumpetVillageUnderpassRoad") != null, "The village road must pass below the existing motorway.")
-	_expect(root.get_node_or_null("TrumpetUnderpassRoof") != null, "The underpass roof must be rendered.")
+	_expect(root.get_node_or_null("TrumpetUnderpassRoof") == null, "The open-cut underpass must not render a surface-level slab over the motorway.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop") != null, "Exactly one major-left-turn loop must be rendered.")
 	_expect(root.get_node_or_null("TrumpetMajorLeftTurnLoop_Edge") != null, "The loop edge must be rendered.")
 	_expect(root.get_node_or_null("Trumpet_LoopRamp_NE") == null, "The former four-loop cloverleaf must not remain.")
