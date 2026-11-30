@@ -279,7 +279,7 @@ static func _split_initial_taper(points: PackedVector3Array, taper_length: float
 	return {"taper": points, "main": PackedVector3Array()}
 
 
-static func _build_loop_bridge_deck(parent: Node3D, asphalt: Material) -> void:
+static func _build_loop_bridge_deck(parent: Node3D, _asphalt: Material) -> void:
 	var points := get_major_left_turn_loop_path()
 	var deck := MeshInstance3D.new()
 	deck.name = "TrumpetLoopBridgeConcreteDeck"
@@ -287,24 +287,36 @@ static func _build_loop_bridge_deck(parent: Node3D, asphalt: Material) -> void:
 	deck.material_override = _concrete_material()
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(deck)
-	var pier_mesh := CylinderMesh.new()
-	pier_mesh.top_radius = 0.34
-	pier_mesh.bottom_radius = 0.58
-	pier_mesh.height = 5.0
-	for index in range(5):
+
+	# Place piers from the actual vertical profile. Each pier starts at grade
+	# and terminates just below the bridge soffit; no fixed-height columns poke
+	# through the deck or float above the ground.
+	var last_pier_position := Vector3(-INF, 0.0, 0.0)
+	var pier_index := 0
+	for point in points:
+		if point.y < 2.0:
+			continue
+		if point.x >= -67.0 and point.x <= -43.0:
+			continue # keep the live six-lane motorway completely unobstructed
+		if last_pier_position.x > -INF and Vector2(point.x - last_pier_position.x, point.z - last_pier_position.z).length() < 18.0:
+			continue
+		var pier_top := point.y - 0.46
+		var pier_height := pier_top - 0.16
+		if pier_height < 0.8:
+			continue
+		var pier_mesh := CylinderMesh.new()
+		pier_mesh.top_radius = 0.34
+		pier_mesh.bottom_radius = 0.58
+		pier_mesh.height = pier_height
 		var pier := MeshInstance3D.new()
-		pier.name = "TrumpetLoopBridgePier_%02d" % index
+		pier.name = "TrumpetLoopBridgePier_%02d" % pier_index
 		pier.mesh = pier_mesh
-		pier.position = [
-			Vector3(-100.0, 2.65, 66.0),
-			Vector3(-86.0, 2.65, 82.0),
-			Vector3(-71.0, 2.65, 98.0),
-			Vector3(-42.0, 2.65, 145.0),
-			Vector3(-42.0, 1.30, 184.0)
-		][index]
+		pier.position = Vector3(point.x, 0.16 + pier_height * 0.5, point.z)
 		pier.material_override = _concrete_material()
 		pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(pier)
+		last_pier_position = point
+		pier_index += 1
 
 
 static func _build_junction_aprons(parent: Node3D, asphalt: Material) -> void:
