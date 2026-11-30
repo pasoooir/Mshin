@@ -1011,7 +1011,7 @@ for visual_contract in [
     "func _terrain_vertex_ao(_x: float, _z: float) -> float:",
     "LandExpansionManager.is_world_position_unlocked(point)",
     "func _add_dashed_grid_line(",
-    "grid_instance.visible = true",
+    "grid_instance.visible = _is_build_overlay_active()",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
     "material.vertex_color_use_as_albedo = true",
     "material.roughness = 0.98",
