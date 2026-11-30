@@ -1000,10 +1000,12 @@ func get_directional_traffic_routes() -> Dictionary:
 		Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH),
 		Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)
 	])
-	var gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)])
-	var gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH), gateway_city_end, city_access])
-	var west_gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)])
-	var west_gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH), gateway_city_end, city_access])
+	var east_merge := Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, 0.0)
+	var west_merge := Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, 0.0)
+	var gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), east_merge, Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH)])
+	var gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_EASTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH), east_merge, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), gateway_city_end, city_access])
+	var west_gateway_outbound := PackedVector3Array([city_access, gateway_city_end, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), west_merge, Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, -HIGHWAY_HALF_LENGTH)])
+	var west_gateway_inbound := PackedVector3Array([Vector3(HIGHWAY_WESTBOUND_X, HIGHWAY_SURFACE_Y, HIGHWAY_HALF_LENGTH), west_merge, Vector3(GATEWAY_CONNECTOR_START_X, GATEWAY_SURFACE_Y, 0.0), gateway_city_end, city_access])
 	return {
 		"eastbound_through": {"points": east_main, "direction": 1, "kind": "through", "source": "motorway", "lane_count": 4, "lane_offsets": HIGHWAY_EASTBOUND_LANE_OFFSETS, "passing_lane_index": 3},
 		"westbound_through": {"points": west_main, "direction": -1, "kind": "through", "source": "motorway", "lane_count": 3, "lane_offsets": HIGHWAY_WESTBOUND_LANE_OFFSETS, "passing_lane_index": 2},
