@@ -8,8 +8,6 @@ signal placement_mode_changed(active: bool)
 
 const GRID_SIZE: float = 2.0
 const WORLD_HALF_CELLS: int = 40
-const ROAD_V3_SHOULDER_CLEARANCE := 0.34
-const ROAD_V3_ACCESS_CLEARANCE := 0.44
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
 const BUILDING_MODEL_REGISTRY := {
 	# Each entry is keyed by an exact gameplay type ID. A category-wide model
@@ -305,15 +303,13 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 		return false
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	if not road_system is RoadSystemV3:
-		return false
 	for cell in get_footprint_cells(grid_pos, size):
 		if allow_reserved_restore:
 			if not LandExpansionManager.is_cell_unlocked(cell):
 				return false
 		elif not LandExpansionManager.is_cell_buildable(cell):
 			return false
-		if road_system.has_road_near_position(grid_to_world(cell), ROAD_V3_SHOULDER_CLEARANCE):
+		if road_system and road_system.has_road(cell):
 			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
@@ -325,21 +321,21 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	if not road_system is RoadSystemV3:
+	if road_system == null:
 		return false
 	for x in range(size.x):
-		var north_point := Vector3(float(anchor.x + x) * 2.0 + 1.0, 0.175, float(anchor.y) * 2.0)
-		var south_point := Vector3(float(anchor.x + x) * 2.0 + 1.0, 0.175, float(anchor.y + size.y) * 2.0)
-		if road_system.has_gateway_road_access(north_point, ROAD_V3_ACCESS_CLEARANCE):
+		var north := anchor + Vector2i(x, -1)
+		var south := anchor + Vector2i(x, size.y)
+		if road_system.has_road(north) and road_system.is_road_connected_to_gateway(north):
 			return true
-		if road_system.has_gateway_road_access(south_point, ROAD_V3_ACCESS_CLEARANCE):
+		if road_system.has_road(south) and road_system.is_road_connected_to_gateway(south):
 			return true
 	for y in range(size.y):
-		var west_point := Vector3(float(anchor.x) * 2.0, 0.175, float(anchor.y + y) * 2.0 + 1.0)
-		var east_point := Vector3(float(anchor.x + size.x) * 2.0, 0.175, float(anchor.y + y) * 2.0 + 1.0)
-		if road_system.has_gateway_road_access(west_point, ROAD_V3_ACCESS_CLEARANCE):
+		var west := anchor + Vector2i(-1, y)
+		var east := anchor + Vector2i(size.x, y)
+		if road_system.has_road(west) and road_system.is_road_connected_to_gateway(west):
 			return true
-		if road_system.has_gateway_road_access(east_point, ROAD_V3_ACCESS_CLEARANCE):
+		if road_system.has_road(east) and road_system.is_road_connected_to_gateway(east):
 			return true
 	return false
 
@@ -598,25 +594,19 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	if chosen == "" or not building_types.has(chosen):
 		return false
 	var definition: Dictionary = building_types[chosen]
-	# Restoring a saved city is not a new placement action. Progression,
-	# region, population, factory and affordability gates were already satisfied
-	# when the building was originally placed; rechecking them against partially
-	# restored city totals (especially population, which is rebuilt afterwards)
-	# can reject the first saved building and leave the city empty.
-	if not allow_reserved_restore:
-		if int(definition.get("level", 1)) > GameManager.level:
-			return false
-		if get_region_build_lock_reason(chosen) != "":
-			return false
-		if get_population_build_lock_reason(chosen) != "":
-			return false
-		# Factory gates are checked before affordability and physical placement.
-		if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
-			return false
-		if not EconomyManager.can_afford(int(definition.get("cost", 0))):
-			return false
-		if not get_construction_bom_lock_reason(chosen).is_empty():
-			return false
+	if int(definition.get("level", 1)) > GameManager.level:
+		return false
+	if get_region_build_lock_reason(chosen) != "":
+		return false
+	if get_population_build_lock_reason(chosen) != "":
+		return false
+	# Factory gates are checked before affordability and physical placement.
+	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
+		return false
+	if not EconomyManager.can_afford(int(definition.get("cost", 0))):
+		return false
+	if not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
+		return false
 	var applied_rotation := rotation_quarters
 	if applied_rotation < 0:
 		applied_rotation = placement_rotation_quarters if chosen == selected_building_type else 0
@@ -624,29 +614,6 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	if not is_cell_free(grid_pos, size, allow_reserved_restore) or not has_road_access(grid_pos, size):
 		return false
 	return true
-
-func get_restore_placement_block_reason(grid_pos: Vector2i, type_id: String, rotation_quarters: int = 0) -> String:
-	if type_id.is_empty() or not building_types.has(type_id):
-		return "unknown building type '%s'" % type_id
-	var size := get_building_size(type_id, rotation_quarters)
-	if not is_inside_world(grid_pos, size):
-		return "footprint %s size %s is outside world bounds" % [str(grid_pos), str(size)]
-	var scene = get_tree().current_scene
-	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	if not road_system is RoadSystemV3:
-		return "authoritative Road V3 system is unavailable"
-	for cell in get_footprint_cells(grid_pos, size):
-		if not LandExpansionManager.is_cell_unlocked(cell):
-			return "footprint cell %s is locked land" % str(cell)
-		if road_system.has_road_near_position(grid_to_world(cell), ROAD_V3_SHOULDER_CLEARANCE):
-			return "footprint cell %s overlaps a Road V3 surface or shoulder" % str(cell)
-		if building_cells.has(cell):
-			var occupant = building_cells[cell]
-			if is_instance_valid(occupant):
-				return "footprint cell %s is occupied by building '%s'" % [str(cell), str(occupant.building_type)]
-	if not has_road_access(grid_pos, size):
-		return "no gateway-connected road adjacent to footprint %s size %s" % [str(grid_pos), str(size)]
-	return ""
 
 func can_move_to(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
@@ -698,24 +665,11 @@ func finish_move() -> bool:
 	if not moving_preview_valid or not can_move_to(target):
 		cancel_move()
 		return false
-	# Road frontage meshes cache their building-adjacency state. Notify the
-	# road renderer while the old footprint is still unregistered, then again
-	# after the new footprint has been committed.
-	building_removed.emit(building.building_id)
 	building.grid_pos = target
 	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	for cell in get_footprint_cells(target, size):
 		building_cells[cell] = building
 	building.global_position = grid_to_world(target) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
-	building_placed.emit({
-		"id": building.building_id,
-		"type": building.building_type,
-		"grid_pos": target,
-		"definition": building.definition,
-		"rotation_y": building.rotation.y,
-		"status": building.status,
-		"upgrade_stage": building.upgrade_stage
-	})
 	if building.has_method("set_move_preview"):
 		building.set_move_preview(false, true)
 	moving_building = null
@@ -760,10 +714,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 		return false
 	var definition: Dictionary = building_types[chosen]
 	var cost: int = int(definition.get("cost", 0))
-	# The saved building's purchase was already paid when it was first
-	# placed. Do not reject restoration because the player's current balance
-	# is lower than the original catalog price.
-	if not allow_reserved_restore and cost > 0 and not EconomyManager.can_afford(cost):
+	if cost > 0 and not EconomyManager.can_afford(cost):
 		return false
 	var scene = get_tree().current_scene
 	var world = scene.get_node_or_null("World/Buildings") if scene else null
@@ -781,14 +732,14 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 			building_node.free()
 			return false
 		construction_cost_batches = construction_removal.get("cost_batches", {}).duplicate(true)
-	if not allow_reserved_restore and cost > 0 and not EconomyManager.spend_simoleons(cost):
+	if cost > 0 and not EconomyManager.spend_simoleons(cost):
 		if not construction_bom.is_empty():
 			StorageManager.restore_items_with_cost_batches(construction_bom, construction_cost_batches)
 		building_node.free()
 		return false
 	building_node.construction_reserved_bom = construction_bom.duplicate(true)
 	building_node.construction_reserved_cost_batches = construction_cost_batches.duplicate(true)
-	building_node.construction_reserved_simoleons = cost if not allow_reserved_restore else 0
+	building_node.construction_reserved_simoleons = cost
 	var building_id: String = "b_%d_%d" % [Time.get_ticks_msec(), buildings.size()]
 	var data: Dictionary = {
 		"id": building_id,

@@ -426,15 +426,12 @@ func _create_visual() -> void:
 func _should_use_external_model(model_path: String) -> bool:
 	if model_path.is_empty():
 		return false
-	# Preserve the tested imported residential models for the early
-	# low-rise stages. Rebuild only at the villa-to-tower transition and above,
-	# where the complete procedural tower replaces the entire previous shell.
-	# Forcing every upgraded home through the procedural path caused a broad
-	# WebGL visual regression across ordinary upgraded houses.
-	if str(definition.get("category", "")) == "residential" and upgrade_stage >= 4:
-		return false
+	# Preserve the hand-authored level-one villa hero. Higher residential
+	# stages may use their local GLTF base, with unique stage geometry layered on top.
 	var is_starter_villa := (building_type == "residential_1" or building_type == "residential_villa") and upgrade_stage == 1
-	return not is_starter_villa
+	var is_villa_tower := str(definition.get("subtype", "")) == "villa" and upgrade_stage >= 4
+	# Do not leave the original low-rise GLTF embedded inside the generated tower.
+	return not is_starter_villa and not is_villa_tower
 
 
 func _get_residential_stage_floor_count(stage: int, subtype: String) -> int:
@@ -487,13 +484,6 @@ func _build_residential(w: float, d: float, height: float, color: Color) -> void
 	else:
 		body_h = minf(height, 1.85)
 
-	# High-rise stages are a complete replacement building, not a villa shell
-	# with tower details attached. Build a fresh podium, full-height envelope,
-	# four finished elevations and a flat roof, then add only tower-stage design.
-	if not is_farm and is_apartment and upgrade_stage >= 4:
-		_build_residential_tower(w, d, body_h, color, floors)
-		return
-
 	# Raised stone foundation and a projecting water-table course.
 	_add_box(Vector3(w * 0.98, 0.30, d * 0.98), Vector3(0, 0.15, 0), stone)
 	_add_box(Vector3(w * 1.01, 0.075, d * 1.01), Vector3(0, 0.31, 0), stone_cap)
@@ -520,13 +510,7 @@ func _build_residential(w: float, d: float, height: float, color: Color) -> void
 		var window_y := 0.34 + (float(floor_index) + 0.55) * body_h / float(floors)
 		for column in range(columns):
 			var x_pos := -w * 0.29 + float(column) * (w * 0.58 / float(maxi(columns - 1, 1)))
-			if is_apartment:
-				# Apartment/tower floors must read as a complete 3D building, not a
-				# single decorated front plane. Give both front and rear real window bays.
-				_add_window(Vector3(x_pos, window_y, d * 0.435), frame, glass, false, false, 0.44, 0.48, 1.0)
-				_add_window(Vector3(x_pos, window_y, -d * 0.435), frame, glass, false, false, 0.44, 0.48, -1.0)
-			else:
-				_add_natural_window(Vector3(x_pos, window_y, d * 0.435), frame, glass)
+			_add_natural_window(Vector3(x_pos, window_y, d * 0.435), frame, glass)
 			if is_apartment and floor_index > 0:
 				# Small projecting sill/balcony rails make apartment floors read as occupied.
 				_add_box(Vector3(window_w * 1.45, 0.055, 0.18),
@@ -536,15 +520,6 @@ func _build_residential(w: float, d: float, height: float, color: Color) -> void
 				for rail_x in [-0.5, 0.5]:
 					_add_box(Vector3(0.035, 0.17, 0.035),
 						Vector3(x_pos + rail_x * window_w, window_y - 0.18, d * 0.545), frame)
-		if is_apartment:
-			# Two windows on each side wall per floor. The side-aware window helper
-			# rotates the frames so their glass and sills face outward from the mass.
-			for z_sign in [-1.0, 1.0]:
-				for side_column in [-1.0, 1.0]:
-					_add_window(
-						Vector3(z_sign * w * 0.435, window_y, side_column * d * 0.22),
-						frame, glass, false, true, 0.38, 0.48
-					)
 
 	# A real entrance composition: recessed dark door, surround, lintel, handle and two steps.
 	var door_w := 0.48
@@ -617,57 +592,6 @@ func _build_residential(w: float, d: float, height: float, color: Color) -> void
 		)
 
 
-func _build_residential_tower(w: float, d: float, body_h: float, color: Color, floors: int) -> void:
-	var concrete := Color(0.78, 0.82, 0.82)
-	var concrete_light := Color(0.91, 0.93, 0.90)
-	var graphite := Color(0.16, 0.21, 0.25)
-	var frame := Color(0.72, 0.82, 0.84)
-	var glass := Color(0.16, 0.42, 0.58)
-	var accent := Color(0.12, 0.62, 0.66)
-	var stone := Color(0.43, 0.48, 0.51)
-	var front := d * 0.435
-	var side := w * 0.435
-	var floor_height := body_h / float(maxi(floors, 1))
-
-	# The tower is one clean structural volume on its own foundation.
-	_add_box(Vector3(w * 1.02, 0.30, d * 1.02), Vector3(0, 0.15, 0), stone)
-	_add_box(Vector3(w * 0.94, 0.22, d * 0.94), Vector3(0, 0.41, 0), accent)
-	_add_box(Vector3(w * 0.88, body_h, d * 0.86), Vector3(0, body_h * 0.5 + 0.52, 0), concrete)
-
-	# Repeated windows and floor bands wrap around every elevation.
-	for floor_index in range(floors):
-		var window_y := 0.52 + (float(floor_index) + 0.52) * floor_height
-		for column in range(3):
-			var x_pos := -w * 0.27 + float(column) * (w * 0.27)
-			if floor_index == 0 and column == 1:
-				continue # Reserve the central ground-floor entrance.
-			_add_window(Vector3(x_pos, window_y, front), frame, glass, false, false, 0.48, 0.62, 1.0)
-			_add_window(Vector3(x_pos, window_y, -front), frame, glass, false, false, 0.48, 0.62, -1.0)
-		for side_sign in [-1.0, 1.0]:
-			for side_column in [-1.0, 1.0]:
-				_add_window(Vector3(side_sign * side, window_y, side_column * d * 0.22),
-					frame, glass, false, true, 0.42, 0.62)
-		if floor_index > 0:
-			var band_y := 0.52 + float(floor_index) * floor_height
-			_add_box(Vector3(w * 0.94, 0.065, d * 0.92), Vector3(0, band_y, 0), graphite)
-
-	# Ground-floor entrance and accessible front steps are part of the new tower.
-	_add_box(Vector3(0.82, 1.42, 0.10), Vector3(0, 1.23, front + 0.035), concrete_light)
-	_add_box(Vector3(0.56, 1.12, 0.055), Vector3(0, 1.12, front + 0.095), graphite)
-	_add_box(Vector3(0.12, 0.12, 0.035), Vector3(0.18, 1.12, front + 0.13), Color(0.88, 0.72, 0.35))
-	_add_box(Vector3(1.05, 0.12, 0.48), Vector3(0, 0.40, front + 0.22), stone)
-	_add_box(Vector3(0.86, 0.10, 0.34), Vector3(0, 0.29, front + 0.52), concrete_light)
-
-	# Finished flat roof with a continuous parapet; no villa roof or old-house wing.
-	_add_box(Vector3(w * 0.94, 0.18, d * 0.92), Vector3(0, body_h + 0.62, 0), graphite)
-	_add_box(Vector3(w * 0.88, 0.12, d * 0.86), Vector3(0, body_h + 0.77, 0), concrete_light)
-	_add_box(Vector3(w * 0.90, 0.22, 0.10), Vector3(0, body_h + 0.90, front * 0.86), accent)
-	_build_residential_level_architecture(
-		w, d, body_h, concrete, concrete_light, stone,
-		Color(0.48, 0.22, 0.16), frame, glass, true, false
-	)
-
-
 func _build_residential_level_architecture(
 	w: float, d: float, body_h: float, wall: Color, trim: Color,
 	stone: Color, roof: Color, frame: Color, glass: Color,
@@ -731,19 +655,17 @@ func _build_residential_level_architecture(
 		if stage >= 3:
 			_add_box(Vector3(w * 0.34, 1.35, d * 0.70), Vector3(-w * 0.31, body_h + 0.68, 0), modern_white)
 			_add_box(Vector3(w * 0.38, 0.12, d * 0.74), Vector3(-w * 0.31, body_h + 1.38, 0), accent)
-			# Use discrete floor windows and continuous structural bands on all four
-			# elevations. A single glass sheet on the front made the tower read like
-			# a thin facade instead of a complete building volume.
-			for floor_band in range(1, maxi(2, _get_residential_stage_floor_count(stage, str(definition.get("subtype", "villa"))))):
-				var band_y := 0.34 + body_h * float(floor_band) / float(maxi(2, _get_residential_stage_floor_count(stage, str(definition.get("subtype", "villa")))))
-				_add_box(Vector3(w * 0.92, 0.055, 0.075),
-					Vector3(0, band_y, front + 0.055), graphite, "painted_metal")
-				_add_box(Vector3(w * 0.92, 0.055, 0.075),
-					Vector3(0, band_y, -front - 0.055), graphite, "painted_metal")
-				_add_box(Vector3(0.075, 0.055, d * 0.86),
-					Vector3(side + 0.055, band_y, 0), graphite, "painted_metal")
-				_add_box(Vector3(0.075, 0.055, d * 0.86),
-					Vector3(-side - 0.055, band_y, 0), graphite, "painted_metal")
+			# One continuous reflective curtain-wall panel instead of dozens of panes.
+			_add_box(Vector3(w * 0.78, body_h * 0.90, 0.055),
+				Vector3(0, body_h * 0.52 + 0.34, front + 0.065), glass_blue, "glass")
+			for mullion in range(4):
+				var mullion_x := -w * 0.34 + float(mullion) * (w * 0.68 / 3.0)
+				_add_box(Vector3(0.045, body_h * 0.88, 0.075),
+					Vector3(mullion_x, body_h * 0.52 + 0.34, front + 0.105), frame, "painted_metal")
+			for floor_band in range(1, 4):
+				var band_y := 0.34 + body_h * float(floor_band) / 4.0
+				_add_box(Vector3(w * 0.82, 0.055, 0.075),
+					Vector3(0, band_y, front + 0.11), graphite, "painted_metal")
 		if stage >= 4:
 			_add_box(Vector3(0.34, body_h * 0.72, 0.30), Vector3(side * 0.66, body_h * 0.52 + 0.34, front + 0.06), glass_blue, "glass")
 			_add_box(Vector3(w * 1.08, 0.16, d * 0.20), Vector3(0, body_h + 0.84, -d * 0.34), warm_wood)
@@ -968,8 +890,7 @@ func _add_gabled_roof(w: float, d: float, base_y: float, rise: float, roof_col: 
 
 
 func _add_window(pos: Vector3, frame_col: Color, glass_col: Color, has_shutters: bool = false,
-		side: bool = false, window_w: float = 0.52, window_h: float = 0.52,
-		face_sign: float = 1.0) -> void:
+		side: bool = false, window_w: float = 0.52, window_h: float = 0.52) -> void:
 	var frame_depth := 0.075
 	var glass_depth := 0.035
 	var frame_size: Vector3
@@ -992,9 +913,9 @@ func _add_window(pos: Vector3, frame_col: Color, glass_col: Color, has_shutters:
 		glass_size = Vector3(window_w * 0.76, window_h * 0.76, glass_depth)
 		cross_size = Vector3(0.045, window_h * 0.76, glass_depth * 1.2)
 		sill_size = Vector3(window_w * 1.08, 0.07, 0.14)
-		glass_offset = Vector3(0, 0, 0.045 * face_sign)
-		cross_offset = Vector3(0, 0, 0.066 * face_sign)
-		sill_offset = Vector3(0, -window_h * 0.5 - 0.025, 0.075 * face_sign)
+		glass_offset = Vector3(0, 0, 0.045)
+		cross_offset = Vector3(0, 0, 0.066)
+		sill_offset = Vector3(0, -window_h * 0.5 - 0.025, 0.075)
 	_add_box(frame_size, pos, frame_col, "painted_metal")
 	_add_box(glass_size, pos + glass_offset, glass_col, "glass")
 	_add_box(cross_size, pos + cross_offset, frame_col.darkened(0.16), "painted_metal")
@@ -2536,9 +2457,7 @@ func cancel_upgrade() -> bool:
 	_remove_residential_tower_crane()
 	_clear_scaffold_visuals()
 	if is_instance_valid(mesh_root) and str(definition.get("category", "")) == "residential":
-		# Cancellation restores the unchanged source stage from its saved state.
 		mesh_root.visible = true
-		_create_visual()
 	_check_upgrade_ready()
 	return true
 
@@ -2547,12 +2466,7 @@ func _start_residential_upgrade_animation() -> void:
 		return
 	_create_scaffold()
 	if str(definition.get("category", "")) == "residential" and is_instance_valid(mesh_root):
-		# Demolish the previous residential model at the start of the upgrade.
-		# The construction frame is a separate temporary root; it must never
-		# coexist visibly with the completed old home.
 		mesh_root.visible = false
-		for old_piece in mesh_root.get_children():
-			old_piece.queue_free()
 	_ensure_residential_construction_crane()
 	if is_instance_valid(_upgrade_tween) and _upgrade_tween.is_running():
 		_upgrade_tween.kill()

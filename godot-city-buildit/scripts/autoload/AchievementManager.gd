@@ -60,8 +60,8 @@ func _collect_metrics() -> Dictionary:
 			metrics["epic_buildings"] = int(metrics["epic_buildings"]) + 1
 	var scene := get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	if is_instance_valid(road_system) and road_system.has_method("get_road_cell_equivalent_count"):
-		metrics["roads"] = int(road_system.get_road_cell_equivalent_count())
+	if is_instance_valid(road_system) and road_system.has_method("get_road_count"):
+		metrics["roads"] = int(road_system.get_road_count())
 	return metrics
 
 func _check_achievements() -> void:

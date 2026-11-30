@@ -4,11 +4,8 @@ const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 
 const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
-const RoadSurfaceMaterialScript = preload("res://scripts/systems/RoadSurfaceMaterial.gd")
-const RoadSystemV3Script = preload("res://scripts/roads_v3/RoadSystemV3.gd")
-const RoadDetailMeshGeneratorV3Script = preload("res://scripts/roads_v3/geometry/RoadDetailMeshGeneratorV3.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
-const HighwayTrafficVisualScript = preload("res://scripts/world/HighwayTrafficVisual.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
 const GhostPreviewScript = preload("res://scripts/systems/GhostPreview.gd")
@@ -48,6 +45,7 @@ class FireHazardTestBuilding extends Node3D:
 var failures: Array[String] = []
 var storage_capacity_signal_count := 0
 var storage_changed_signal_count := 0
+var traffic_test_fleet_signal_count := 0
 
 func _on_test_storage_capacity_changed(_new_capacity: int) -> void:
 	storage_capacity_signal_count += 1
@@ -55,11 +53,11 @@ func _on_test_storage_capacity_changed(_new_capacity: int) -> void:
 func _on_test_storage_changed() -> void:
 	storage_changed_signal_count += 1
 
+func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -> void:
+	traffic_test_fleet_signal_count += 1
+
 func _ready() -> void:
-	_test_highway_traffic_visual()
 	_test_camera_gesture_math()
-	_test_shared_asphalt_material_contract()
-	_test_city_road_surface_detail_contract()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -69,7 +67,6 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
-
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
@@ -328,70 +325,6 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		probe.queue_free()
 		await get_tree().process_frame
 
-
-func _test_highway_traffic_visual() -> void:
-	var traffic := HighwayTrafficVisualScript.new()
-	traffic.name = "HighwayTrafficSmokeProbe"
-	add_child(traffic)
-	_check(traffic.get_vehicle_count() == 28, "The seven-lane motorway must display four vehicles in each lane.")
-	var start := traffic.get_vehicle_position(0)
-	var lane := traffic.get_vehicle_lane(0)
-	_check(int(lane.get("direction", 0)) != 0, "Every motorway vehicle must have an explicit travel direction.")
-	_check(float(lane.get("speed", 0.0)) >= 18.0 and float(lane.get("speed", 0.0)) <= 32.0, "Motorway vehicles must start within the safe adaptive speed range.")
-	var distinct_cruise_speeds := {}
-	for vehicle_index in range(traffic.get_vehicle_count()):
-		var vehicle_state: Dictionary = traffic.get_vehicle_lane(vehicle_index)
-		distinct_cruise_speeds[snappedf(float(vehicle_state.get("speed", 0.0)), 0.1)] = true
-	_check(distinct_cruise_speeds.size() > 1, "Motorway drivers must not share one fixed cruise speed.")
-	traffic._process(1.0)
-	_check(traffic.get_vehicle_position(0).distance_to(start) > 1.7, "Motorway vehicles must move along their assigned lanes.")
-	for _frame in range(1800):
-		traffic._process(0.1)
-	print("[GameplaySmoke] traffic lane changes total=%d eastbound=%d westbound=%d diagnostics=%s" % [traffic.get_completed_lane_change_count(), traffic.get_completed_lane_change_count_for_direction(1), traffic.get_completed_lane_change_count_for_direction(-1), str(traffic.get_overtake_diagnostics())])
-	_check(traffic.get_completed_lane_change_count() >= 2, "A three-minute seven-lane motorway simulation must complete repeated safe overtaking lane changes.")
-	_check(traffic.get_completed_lane_change_count_for_direction(1) > 0 and traffic.get_completed_lane_change_count_for_direction(-1) > 0, "Both eastbound and westbound carriageways must complete safe overtakes outside the interchange weaving zone.")
-	_check(traffic.get_completed_city_entry_count() > 0, "City-origin vehicles must merge onto both directional carriageways and reach their motorway sinks.")
-	_check(traffic.get_completed_city_exit_count() > 0, "Motorway vehicles must take directional exit ramps and reach the city sink.")
-	_check(traffic.get_completed_city_entry_count_for_direction(1) > 0 and traffic.get_completed_city_entry_count_for_direction(-1) > 0, "Both eastbound and westbound city-entry ramps must carry completed trips.")
-	_check(traffic.get_completed_city_exit_count_for_direction(1) > 0 and traffic.get_completed_city_exit_count_for_direction(-1) > 0, "Both eastbound and westbound city-exit ramps must carry completed trips.")
-	_check(traffic.get_completed_through_trip_count() > 0 and traffic.get_despawned_vehicle_count() > 0, "Through traffic must leave the finite motorway endpoints instead of looping or teleporting.")
-	_check(traffic.get_spawned_vehicle_count() > 24, "The motorway traffic source must replenish vehicles during sustained simulation.")
-	traffic.free()
-
-func _test_city_road_surface_detail_contract() -> void:
-	var points := PackedVector3Array([Vector3(-8.0, 0.0, 0.0), Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, -8.0)])
-	var widths := PackedFloat32Array([6.0, 6.0, 6.0])
-	var shoulders := RoadDetailMeshGeneratorV3Script.build_shoulder_surfaces(points, widths, 1.5)
-	var markings := RoadDetailMeshGeneratorV3Script.build_edge_markings(points, widths, 0.12, 0.18)
-	_check(shoulders.size() == 2, "Road V3 must generate independent left and right shoulder ribbons.")
-	_check(markings.size() == 2, "Road V3 must generate independent left and right edge markings.")
-	for mesh in shoulders + markings:
-		_check(mesh != null and mesh.get_surface_count() == 1, "Every Road V3 shoulder and edge marking must produce one valid mesh surface.")
-		if mesh == null:
-			continue
-		var arrays := mesh.surface_get_arrays(0)
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		_check(vertices.size() >= 6 and normals.size() == vertices.size(), "Road V3 detail mesh must have complete vertex normals.")
-		for index in range(mini(vertices.size(), normals.size())):
-			_check(is_finite(vertices[index].x) and is_finite(vertices[index].y) and is_finite(vertices[index].z), "Road V3 detail mesh vertices must remain finite.")
-			_check(normals[index].dot(Vector3.UP) > 0.99, "Road V3 detail mesh normals must face upward.")
-
-func _test_shared_asphalt_material_contract() -> void:
-	# Highway and city surfaces need the same aggregate maps, but independent
-	# material instances so UV density and surface tint cannot leak between them.
-	var highway_material := RoadSurfaceMaterialScript.create_asphalt_material()
-	var city_material := RoadSurfaceMaterialScript.create_asphalt_material()
-	_check(highway_material != city_material, "Motorway and city asphalt must use separate material instances so their UV settings remain independent.")
-	_check(highway_material.albedo_texture != null and highway_material.albedo_texture == city_material.albedo_texture, "Motorway and city asphalt must reuse one cached local albedo aggregate texture.")
-	_check(highway_material.normal_enabled and city_material.normal_enabled and highway_material.normal_texture != null and highway_material.normal_texture == city_material.normal_texture, "Motorway and city asphalt must reuse one cached normal map for consistent aggregate relief.")
-	_check(is_equal_approx(highway_material.roughness, 0.97) and is_equal_approx(city_material.roughness, 0.97), "Both road classes must retain the same dry asphalt roughness.")
-	_check(highway_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and city_material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "Motorway and city asphalt must remain opaque in GL Compatibility/WebGL.")
-	_check(is_equal_approx(highway_material.albedo_color.a, 1.0) and is_equal_approx(city_material.albedo_color.a, 1.0), "Asphalt albedo must never carry transparent alpha.")
-
-
-
-
 func _test_camera_gesture_math() -> void:
 	var blocked_touch := InputEventScreenTouch.new()
 	var blocked_drag := InputEventScreenDrag.new()
@@ -591,7 +524,7 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 	var camera_zoom_before_blocked_drag := float(camera.get("current_zoom"))
 	var building_count_before_blocked_drag := BuildManager.buildings.size()
 	var road_system_before_blocked_drag = get_node_or_null("World/RoadSystem")
-	var road_count_before_blocked_drag := int(road_system_before_blocked_drag.get_path_count()) if is_instance_valid(road_system_before_blocked_drag) else -1
+	var road_count_before_blocked_drag := int(road_system_before_blocked_drag.get_road_count()) if is_instance_valid(road_system_before_blocked_drag) else -1
 	var world_first_drag := InputEventScreenDrag.new()
 	world_first_drag.index = 43
 	world_first_drag.position = world_position + Vector2(38.0, 18.0)
@@ -600,7 +533,7 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 	_check(camera.get("touch_points").is_empty(), "HUD capture after a world-first touch must clear the camera's existing pointer.")
 	_check(city_input.get("pointer_start").is_empty() and city_input.get("road_stroke_active").is_empty(), "HUD capture after a world-first touch must clear CityInput pointer and road-stroke state.")
 	_check(camera.global_position.distance_to(camera_position_before_blocked_drag) <= 0.001 and camera.rotation_degrees.distance_to(camera_rotation_before_blocked_drag) <= 0.001 and is_equal_approx(float(camera.get("current_zoom")), camera_zoom_before_blocked_drag), "A world finger moving after HUD capture must not pan, rotate or zoom the camera.")
-	_check(BuildManager.buildings.size() == building_count_before_blocked_drag and (not is_instance_valid(road_system_before_blocked_drag) or int(road_system_before_blocked_drag.get_path_count()) == road_count_before_blocked_drag), "A world finger moving after HUD capture must not commit a building or road action.")
+	_check(BuildManager.buildings.size() == building_count_before_blocked_drag and (not is_instance_valid(road_system_before_blocked_drag) or int(road_system_before_blocked_drag.get_road_count()) == road_count_before_blocked_drag), "A world finger moving after HUD capture must not commit a building or road action.")
 	var world_first_release := InputEventScreenTouch.new()
 	world_first_release.index = 43
 	world_first_release.pressed = false
@@ -1062,29 +995,18 @@ func _test_live_production_queue_eta() -> void:
 	_check(int(queue_probe.slots[1].get("finish_unix", 0)) > now and int(queue_probe.slots[2].get("finish_unix", 0)) == 0, "A newer order in a lower free slot must not jump an older queued order.")
 
 
-	# Use a synthetic supplier/material pair so unrelated factories in the live
-	# GameplaySmoke scene cannot legitimately lower this fixture ETA to zero.
-	var factory_probe_type := "__gameplay_smoke_parallel_factory__"
-	var factory_probe_material := "__gameplay_smoke_parallel_raw__"
-	var had_factory_probe_type := ProductionManager.factory_materials.has(factory_probe_type)
-	var previous_factory_probe_materials: Array = ProductionManager.factory_materials.get(factory_probe_type, []).duplicate()
-	ProductionManager.factory_materials[factory_probe_type] = [factory_probe_material]
 	var factory_probe = ProductionComponentScript.new()
 	factory_probe.is_factory = true
-	factory_probe.factory_type = factory_probe_type
+	factory_probe.factory_type = "snowberry_farm"
 	factory_probe.slot_count = 2
 	var factory_slots: Array[Dictionary] = [
-		{"item_id":factory_probe_material, "finish_unix":now + 60, "ready":false},
-		{"item_id":factory_probe_material, "finish_unix":now + 25, "ready":false}
+		{"item_id":"snowberry", "finish_unix":now + 60, "ready":false},
+		{"item_id":"snowberry", "finish_unix":now + 25, "ready":false}
 	]
 	factory_probe.slots = factory_slots
 	add_child(factory_probe)
-	var factory_delay := ProductionManager.get_live_factory_queue_delay_seconds(factory_probe_material)
+	var factory_delay := ProductionManager.get_live_factory_queue_delay_seconds("snowberry")
 	_check(factory_delay >= 25.0 and factory_delay <= 26.0, "Raw-material ETA must use the earliest available parallel factory slot.")
-	if had_factory_probe_type:
-		ProductionManager.factory_materials[factory_probe_type] = previous_factory_probe_materials
-	else:
-		ProductionManager.factory_materials.erase(factory_probe_type)
 
 	# Flour Bag and Cream both come from Farmer's Market. Their production
 	# must serialize on that shared supplier, while Bread Roll then runs at the
@@ -1839,6 +1761,23 @@ func _test_immigration_coefficients() -> void:
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, false), 1.0), "Dual-utility immigration factor must be 1.0.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, true), 1.15), "Full-service immigration factor must be 1.15.")
 
+func _test_traffic_manager_frame_budget() -> void:
+	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
+	_check(is_equal_approx(TrafficManager.VEHICLE_PRUNE_INTERVAL, 0.5), "Vehicle-list and reservation pruning must be throttled to twice per second.")
+	_check(is_equal_approx(TrafficManager.EMERGENCY_DISPATCH_SCAN_INTERVAL, 0.5), "Emergency-station scans must not traverse every building on every render frame.")
+	_check(is_equal_approx(TrafficManager.FLEET_SIGNAL_INTERVAL, 0.25), "Fleet UI notifications must be checked at a bounded four Hz cadence.")
+	var previous_public := TrafficManager._last_emitted_public_count
+	var previous_emergency := TrafficManager._last_emitted_emergency_count
+	var previous_count := traffic_test_fleet_signal_count
+	TrafficManager.fleet_changed.connect(_on_test_traffic_fleet_changed)
+	TrafficManager._last_emitted_public_count = -1
+	TrafficManager._last_emitted_emergency_count = -1
+	TrafficManager._emit_fleet_changed_if_needed()
+	TrafficManager._emit_fleet_changed_if_needed()
+	_check(traffic_test_fleet_signal_count == previous_count + 1, "Unchanged fleet counts must not emit duplicate UI signals.")
+	TrafficManager.fleet_changed.disconnect(_on_test_traffic_fleet_changed)
+	TrafficManager._last_emitted_public_count = previous_public
+	TrafficManager._last_emitted_emergency_count = previous_emergency
 
 func _test_camera_focus_math() -> void:
 	var current := Vector3(-9.0, 0.0, 2.5)
@@ -2212,6 +2151,678 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._refresh_processing()
 
 
+func _test_road_gateway_connectivity(road_system) -> void:
+	var saved_simoleons := EconomyManager.simoleons
+	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "The seeded highway gateway tile must belong to the connected road network.")
+	_check(not road_system.remove_road(RoadSystemScript.GATEWAY_ROAD_CELL), "The permanent highway gateway tile must not be removable.")
+	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "The far end of the seeded starter connector must be connected to the gateway.")
+
+	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway bridge tile must be removable for the connectivity test.")
+	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
+	_check(not road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Removing both bridge tiles must disconnect the far road segment from the highway gateway.")
+	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside a disconnected road segment must lose valid road access.")
+	_check(road_system.get_road_upgrade_error(Vector2i(1, 0)).contains("connected to the highway Gateway"), "A disconnected road tile must not be upgraded.")
+	var disconnected_building := FireHazardTestBuilding.new()
+	disconnected_building.status = "completed"
+	disconnected_building.grid_pos = Vector2i(1, 1)
+	disconnected_building.definition = {"size": Vector2i.ONE, "category": "service"}
+	add_child(disconnected_building)
+	_check(not BuildManager.is_building_operational(disconnected_building), "A completed building beside a disconnected road must become non-operational.")
+	var disconnected_factory = ProductionComponentScript.new()
+	disconnected_factory.is_factory = true
+	disconnected_factory.slot_count = 1
+	disconnected_factory.factory_type = "factory_small"
+	disconnected_factory.owner_building = disconnected_building
+	add_child(disconnected_factory)
+	_check(not disconnected_factory.start_factory("metal", 0), "A disconnected factory must not start production.")
+	_check(road_system.get_road_placement_error(Vector2i(2, 0)).contains("highway network"), "New roads must not extend a disconnected road segment.")
+
+	_check(road_system.place_road(Vector2i(0, -1)), "The first bridge tile must reconnect to the gateway.")
+	_check(road_system.place_road(Vector2i(0, 0)), "The second bridge tile must reconnect the far segment.")
+	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Restoring the bridge must reconnect the far road segment.")
+	_check(BuildManager.is_building_operational(disconnected_building), "Restoring the gateway connection must reactivate the building.")
+	_check(disconnected_factory.start_factory("metal", 0), "A reconnected factory must be able to resume production.")
+
+	# A running factory must freeze its deadline while the road gateway is cut,
+	# then add the disconnected interval back when access is restored.
+	var active_slot: Dictionary = disconnected_factory.get_slot(0)
+	var pause_test_now := int(Time.get_unix_time_from_system())
+	active_slot["finish_unix"] = pause_test_now + 120
+	disconnected_factory.slots[0] = active_slot
+	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway tile must disconnect the factory for its timer-pause test.")
+	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway tile must complete the factory timer-pause disconnection.")
+	disconnected_factory.refresh_slots()
+	var paused_slot: Dictionary = disconnected_factory.get_slot(0)
+	_check(int(paused_slot.get("paused_at_unix", 0)) > 0, "A running factory slot must record when road access is lost.")
+	# Move the pause timestamp back in a controlled way to test time compensation
+	# without sleeping in the gameplay smoke test.
+	paused_slot["paused_at_unix"] = pause_test_now - 15
+	disconnected_factory.slots[0] = paused_slot
+	_check(road_system.place_road(Vector2i(0, -1)), "The first gateway tile must reconnect the factory timer test.")
+	_check(road_system.place_road(Vector2i(0, 0)), "The second gateway tile must reconnect the factory timer test.")
+	disconnected_factory.refresh_slots()
+	var resumed_slot: Dictionary = disconnected_factory.get_slot(0)
+	_check(int(resumed_slot.get("finish_unix", 0)) >= pause_test_now + 135, "A factory must preserve its remaining production time across a 15-second road outage.")
+	_check(not resumed_slot.has("paused_at_unix"), "A reconnected factory slot must clear its paused timestamp.")
+
+	# Ready goods remain on the building while it is disconnected and cannot be
+	# collected until the road connection is restored.
+	resumed_slot["ready"] = true
+	disconnected_factory.slots[0] = resumed_slot
+	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway tile must disconnect the ready-product collection test.")
+	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway tile must disconnect the ready-product collection test.")
+	_check(not disconnected_factory.collect(0), "A disconnected factory must not allow collection of a ready product.")
+	_check(road_system.place_road(Vector2i(0, -1)), "The first gateway tile must restore ready-product access.")
+	_check(road_system.place_road(Vector2i(0, 0)), "The second gateway tile must restore ready-product access.")
+
+	# Store queues obey the same road-operational boundary as factories.
+	var disconnected_store := ProductionComponentScript.new()
+	disconnected_store.is_factory = false
+	disconnected_store.slot_count = 2
+	disconnected_store.shop_id = "building_supplies"
+	disconnected_store.owner_building = disconnected_building
+	add_child(disconnected_store)
+	var disconnected_home := load("res://scenes/buildings/Building.tscn").instantiate() as Building
+	disconnected_home.building_id = "road_access_test_home"
+	disconnected_home.building_type = "residential_villa"
+	disconnected_home.grid_pos = Vector2i(1, 1)
+	disconnected_home.definition = {"size": Vector2i.ONE, "category": "residential"}
+	disconnected_home.status = "completed"
+	add_child(disconnected_home)
+	var disconnected_construction := load("res://scenes/buildings/Building.tscn").instantiate() as Building
+	disconnected_construction.building_id = "road_access_test_construction"
+	disconnected_construction.building_type = "road_access_test_construction"
+	disconnected_construction.grid_pos = Vector2i(1, 1)
+	disconnected_construction.definition = {"size": Vector2i.ONE, "category": "residential"}
+	disconnected_construction.status = "constructing"
+	add_child(disconnected_construction)
+
+	var store_pause_now := int(Time.get_unix_time_from_system())
+	disconnected_store.slots[0] = {
+		"item_id": "nails",
+		"start_unix": store_pause_now,
+		"finish_unix": store_pause_now + 120,
+		"ready": false,
+		"queued": false
+	}
+	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway tile must disconnect store and residential operation tests.")
+	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway tile must disconnect store and residential operation tests.")
+	disconnected_home.current_product = "nails"
+	disconnected_home.has_ready_product = true
+	_check(not disconnected_home.collect_production(), "A disconnected Building must not collect a ready product through the legacy Building-level collection path.")
+	disconnected_construction.construction_finish_unix = store_pause_now + 3
+	disconnected_construction.construction_paused_remaining_seconds = -1
+	disconnected_construction.update_construction_access_state(store_pause_now + 1)
+	_check(disconnected_construction.construction_paused_remaining_seconds == 2 and disconnected_construction.construction_finish_unix == 0, "An in-progress construction must freeze with its exact remaining seconds when Gateway access is lost.")
+	disconnected_construction.update_construction_access_state(store_pause_now + 100)
+	_check(disconnected_construction.construction_paused_remaining_seconds == 2, "A long road outage must not consume paused construction time.")
+	_check(not disconnected_store.start_craft("nails", 1), "A disconnected commercial building must not accept a new store order.")
+	disconnected_store.refresh_slots()
+	var paused_store_slot: Dictionary = disconnected_store.get_slot(0)
+	_check(int(paused_store_slot.get("paused_at_unix", 0)) > 0, "A running store order must record its pause when road access is lost.")
+	_check(not disconnected_home.try_upgrade(), "A residential building disconnected from the gateway must reject an upgrade.")
+	disconnected_home.upgrade_in_progress = true
+	disconnected_home.upgrade_finish_unix = store_pause_now + 3
+	disconnected_home.upgrade_paused_remaining_seconds = -1
+	disconnected_home.update_upgrade_access_state(store_pause_now + 1)
+	_check(disconnected_home.upgrade_paused_remaining_seconds == 2 and disconnected_home.upgrade_finish_unix == 0, "A residential upgrade must freeze with its exact remaining seconds when road access is lost.")
+	disconnected_home.update_upgrade_access_state(store_pause_now + 100)
+	_check(disconnected_home.upgrade_paused_remaining_seconds == 2, "A long road outage must not consume the paused residential upgrade time.")
+	var previous_registered_home = BuildManager.buildings.get(disconnected_home.building_id)
+	var previous_registered_construction = BuildManager.buildings.get(disconnected_construction.building_id)
+	BuildManager.buildings[disconnected_home.building_id] = disconnected_home
+	BuildManager.buildings[disconnected_construction.building_id] = disconnected_construction
+	var paused_snapshot := SaveManager.capture_region_snapshot()
+	var paused_state_saved := false
+	for saved_building in paused_snapshot.get("buildings", []):
+		if str(saved_building.get("type", "")) == "residential_villa" and saved_building.get("grid", []) == [1, 1]:
+			var saved_production: Dictionary = saved_building.get("production", {})
+			paused_state_saved = int(saved_production.get("upgrade_paused_remaining_seconds", -1)) == 2
+	_check(paused_state_saved, "SaveManager must persist the remaining time of a road-paused residential upgrade.")
+	var construction_state_saved := false
+	for saved_building in paused_snapshot.get("buildings", []):
+		if str(saved_building.get("type", "")) == "road_access_test_construction":
+			var saved_production: Dictionary = saved_building.get("production", {})
+			construction_state_saved = int(saved_production.get("construction_paused_remaining_seconds", -1)) == 2
+	_check(construction_state_saved, "SaveManager must persist the remaining time of road-paused construction.")
+	if previous_registered_home == null:
+		BuildManager.buildings.erase(disconnected_home.building_id)
+	else:
+		BuildManager.buildings[disconnected_home.building_id] = previous_registered_home
+	if previous_registered_construction == null:
+		BuildManager.buildings.erase(disconnected_construction.building_id)
+	else:
+		BuildManager.buildings[disconnected_construction.building_id] = previous_registered_construction
+	paused_store_slot["paused_at_unix"] = store_pause_now - 15
+	disconnected_store.slots[0] = paused_store_slot
+	_check(road_system.place_road(Vector2i(0, -1)), "The first gateway tile must reconnect store and residential operation tests.")
+	_check(road_system.place_road(Vector2i(0, 0)), "The second gateway tile must reconnect store and residential operation tests.")
+	disconnected_store.refresh_slots()
+	var resumed_store_slot: Dictionary = disconnected_store.get_slot(0)
+	_check(int(resumed_store_slot.get("finish_unix", 0)) >= store_pause_now + 135, "A store must preserve its remaining order time across a 15-second road outage.")
+	_check(not resumed_store_slot.has("paused_at_unix"), "A reconnected store order must clear its paused timestamp.")
+
+	disconnected_home.update_upgrade_access_state(store_pause_now + 100)
+	_check(disconnected_home.upgrade_in_progress and disconnected_home.upgrade_paused_remaining_seconds == -1 and disconnected_home.upgrade_finish_unix == store_pause_now + 102, "A residential upgrade must resume with its preserved two seconds after Gateway reconnection.")
+	disconnected_construction.update_construction_access_state(store_pause_now + 100)
+	_check(disconnected_construction.status == "constructing" and disconnected_construction.construction_paused_remaining_seconds == -1 and disconnected_construction.construction_finish_unix == store_pause_now + 102, "Construction must resume with its preserved two seconds after Gateway reconnection.")
+	# Commercial production must not be gated or paused by the separate
+	# Mshin utility/workforce simulation. Only Gateway road access controls it.
+	var previous_store_probe_storage: Dictionary = StorageManager.to_save_dict()
+	var commercial_store_owner := FireHazardTestBuilding.new()
+	commercial_store_owner.building_id = "commercial_store_without_utility_coverage"
+	commercial_store_owner.status = "completed"
+	commercial_store_owner.grid_pos = Vector2i(1, 1)
+	commercial_store_owner.definition = {"size": Vector2i.ONE, "category": "commercial", "shop_id": "building_supplies"}
+	add_child(commercial_store_owner)
+	var live_nails_store := ProductionComponentScript.new()
+	live_nails_store.shop_id = "building_supplies"
+	live_nails_store.slot_count = 2
+	live_nails_store.owner_building = commercial_store_owner
+	add_child(live_nails_store)
+	StorageManager.from_save_dict({"capacity": 50, "items": {"metal": 2}})
+	_check(not ServiceManager.is_building_services_served(commercial_store_owner), "The commercial store fixture must have no power/water service coverage so the production regression is actually exercised.")
+	_check(BuildManager.is_production_building_operational(commercial_store_owner), "A Gateway-connected commercial store must remain operational for production without municipal utility/workforce coverage.")
+	_check(live_nails_store.start_craft("nails", 0), "A Building Supplies store must accept Nails when its exact two Metal prerequisites are in City Storage.")
+	var live_nails_slot: Dictionary = live_nails_store.get_slot(0)
+	_check(int(live_nails_slot.get("finish_unix", 0)) > int(Time.get_unix_time_from_system()), "An accepted Nails order must immediately receive a future production deadline.")
+	_check(not live_nails_slot.has("paused_at_unix"), "A commercial Nails order must not start in a service-paused state.")
+	# Simulate a store order restored from an old save while service coverage
+	# was missing. The new production gate must resume the deadline and clear
+	# the stale pause marker, after which the live UI countdown can advance.
+	var timer_probe_now := int(Time.get_unix_time_from_system())
+	live_nails_slot["finish_unix"] = timer_probe_now + 120
+	live_nails_slot["paused_at_unix"] = timer_probe_now - 15
+	live_nails_store.slots[0] = live_nails_slot
+	live_nails_store.refresh_slots()
+	var resumed_nails_slot: Dictionary = live_nails_store.get_slot(0)
+	_check(int(resumed_nails_slot.get("finish_unix", 0)) >= timer_probe_now + 135, "A previously paused commercial store timer must resume without losing remaining production time.")
+	_check(not resumed_nails_slot.has("paused_at_unix"), "A service-paused commercial order must clear the stale pause marker when road access is valid.")
+	live_nails_store.queue_free()
+	commercial_store_owner.queue_free()
+	StorageManager.from_save_dict(previous_store_probe_storage)
+	await get_tree().process_frame
+	disconnected_home.upgrade_in_progress = false
+	disconnected_home.upgrade_finish_unix = 0
+	disconnected_home.upgrade_paused_remaining_seconds = -1
+
+	disconnected_store.queue_free()
+	disconnected_home.queue_free()
+	disconnected_construction.queue_free()
+	disconnected_factory.queue_free()
+	disconnected_building.queue_free()
+	EconomyManager.simoleons = saved_simoleons
+
+func _test_road_traffic_capacity(road_system) -> void:
+	var saved_level := GameManager.level
+	var saved_population := GameManager.population
+	var saved_money := EconomyManager.simoleons
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	GameManager.level = 20
+	EconomyManager.simoleons = 50000
+	GameManager.set_population(5000)
+	TrafficManager.recalculate_from_roads()
+	_check(road_system.get_road_count() == 50, "Traffic capacity test must start with the 50-tile Gateway connector.")
+	_check(TrafficManager.traffic_demand == 100, "Traffic demand must convert 5,000 residents into 100 Mshin traffic units.")
+	_check(TrafficManager.road_capacity == 100, "Fifty connected two-lane road tiles must provide 100 traffic units of capacity.")
+	_check(is_equal_approx(TrafficManager.congestion_ratio, 1.0), "Traffic congestion ratio must reflect demand divided by road capacity.")
+	_check(is_equal_approx(TrafficManager.get_happiness_penalty(), -8.0), "At-capacity traffic must apply the documented Mshin -8 happiness penalty.")
+
+	var upgrade_cells: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 0), Vector2i(-1, 0), Vector2i(-2, 0), Vector2i(-3, 0)]
+	for cell in upgrade_cells:
+		for tier_step in range(3):
+			_check(road_system.upgrade_road(cell), "Connected road tile must upgrade through all three tiers for traffic-capacity validation.")
+	TrafficManager.recalculate_from_roads()
+	_check(TrafficManager.road_capacity == 130, "Five Avenue tiles must add 30 traffic-capacity units to the Gateway network.")
+	_check(TrafficManager.congestion_ratio < 0.8, "Upgrading roads must reduce congestion below the service-penalty threshold.")
+	_check(is_equal_approx(TrafficManager.get_happiness_penalty(), 0.0), "Road capacity upgrades must remove the traffic happiness penalty when capacity is sufficient.")
+
+	for cell in upgrade_cells:
+		road_system.restore_road_level(cell, 1)
+	GameManager.level = saved_level
+	GameManager.set_population(saved_population)
+	EconomyManager.simoleons = saved_money
+	TrafficManager.recalculate_from_roads()
+
+func _test_gateway_vehicle_route(road_system) -> void:
+	var previous_enabled: bool = TrafficManager.vehicle_simulation_enabled
+	TrafficManager.vehicle_simulation_enabled = false
+	TrafficManager.clear_active_vehicle()
+	await get_tree().process_frame
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
+	var route: Array[Vector2i] = TrafficManager.build_gateway_round_trip_route()
+	_check(route.size() >= 3, "A connected Gateway road network must produce an outbound-and-return vehicle route.")
+	_check(route.front() == road_system.GATEWAY_ROAD_CELL and route.back() == road_system.GATEWAY_ROAD_CELL, "The simulated vehicle route must start and finish at the permanent Gateway.")
+	for cell in route:
+		_check(connected_roads.has(cell), "Every vehicle route cell must belong to the Gateway-connected road graph.")
+	var adaptive_route: Array[Vector2i] = TrafficManager.build_route_between(road_system.GATEWAY_ROAD_CELL, Vector2i(1, -1))
+	_check(adaptive_route.size() >= 2 and adaptive_route.front() == road_system.GATEWAY_ROAD_CELL and adaptive_route.back() == Vector2i(1, -1), "The city route planner must find a valid path between connected road destinations.")
+	for cell in adaptive_route:
+		_check(connected_roads.has(cell), "Adaptive route planning must never leave the Gateway-connected road graph.")
+	var vehicle: TrafficVehicle = TrafficManager.spawn_vehicle_now()
+	_check(is_instance_valid(vehicle), "TrafficManager must spawn a vehicle on the Gateway route.")
+	if is_instance_valid(vehicle):
+		_check(vehicle.get_node_or_null("Body") != null and vehicle.get_node_or_null("Cabin") != null, "The simulated vehicle must have visible original 3D body and cabin geometry.")
+		var start_position: Vector3 = vehicle.global_position
+		vehicle._process(0.25)
+		_check(vehicle.global_position.distance_to(start_position) > 0.1, "The simulated vehicle must advance along its road route.")
+	TrafficManager.clear_active_vehicle()
+	await get_tree().process_frame
+	TrafficManager.vehicle_simulation_enabled = previous_enabled
+	TrafficManager.recalculate_from_roads()
+
+func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
+	var previous_simulation_enabled: bool = TrafficManager.vehicle_simulation_enabled
+	TrafficManager.vehicle_simulation_enabled = false
+	var traffic_test_world := get_node("World") as Node3D
+	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(0, 0), Vector2i(1, 0)), TrafficManager.VEHICLE_BASE_SPEED * 4.0), "City vehicles must use the required 4x speed multiplier.")
+	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(0, 0), Vector2i(1, 0)) * 3.6, TrafficManager.CITY_SPEED_LIMIT_KMH), "City traffic must stay within the calibrated 30 km/h urban speed ceiling.")
+	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(-1, 0), Vector2i(0, 0)), TrafficManager.VEHICLE_BASE_SPEED * 4.0), "Negative city grid coordinates must not be misclassified as motorway lanes.")
+	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(TrafficManager.HIGHWAY_GRID_X, -1), "highway"), TrafficManager.VEHICLE_BASE_SPEED * 16.0), "External highway vehicles must use the required 16x speed multiplier.")
+	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(TrafficManager.HIGHWAY_GRID_X, -1), "highway") * 3.6, TrafficManager.HIGHWAY_SPEED_LIMIT_KMH), "Motorway traffic must stay within the calibrated 120 km/h speed ceiling.")
+	var northbound_route: Array[Vector2i] = TrafficManager.build_highway_route(true)
+	var southbound_route: Array[Vector2i] = TrafficManager.build_highway_route(false)
+	_check(northbound_route.front().y == TrafficManager.HIGHWAY_MAX_GRID_Z and northbound_route.back().y == TrafficManager.HIGHWAY_MIN_GRID_Z, "Northbound motorway traffic must run only toward the north exit.")
+	_check(southbound_route.front().y == TrafficManager.HIGHWAY_MIN_GRID_Z and southbound_route.back().y == TrafficManager.HIGHWAY_MAX_GRID_Z, "Southbound motorway traffic must run only toward the south exit.")
+	var city_bound_highway_route: Array[Vector2i] = TrafficManager.build_highway_city_round_trip_route(true)
+	_check(city_bound_highway_route.size() > northbound_route.size(), "A motorway vehicle must continue from the external highway into the city instead of leaving on an isolated highway-only loop.")
+	_check(city_bound_highway_route.has(road_system.GATEWAY_ROAD_CELL), "The motorway-to-city route must include the permanent road Gateway.")
+	_check(city_bound_highway_route.front() == city_bound_highway_route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
+	if city_bound_highway_route.size() >= 2:
+		var inbound_direction: Vector2i = city_bound_highway_route[1] - city_bound_highway_route[0]
+		var outbound_direction: Vector2i = city_bound_highway_route[city_bound_highway_route.size() - 1] - city_bound_highway_route[city_bound_highway_route.size() - 2]
+		_check(inbound_direction == -outbound_direction, "Highway entry and city exit must use opposite directions on adjacent carriageways.")
+		var highway_lane_probe := TrafficVehicle.new()
+		highway_lane_probe.vehicle_kind = "highway"
+		highway_lane_probe.lane_index = 0
+		var inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
+		var outbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.back(), outbound_direction)
+		_check(absf(inbound_lane_position.x - outbound_lane_position.x) > 1.0, "Highway entry and exit must occupy physically separate adjacent carriageways.")
+		highway_lane_probe.lane_index = 1
+		var second_inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
+		_check(inbound_lane_position.distance_to(second_inbound_lane_position) > 1.0, "Each motorway lane index must map to its own physical lane position.")
+		highway_lane_probe.lane_index = 2
+		var third_inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
+		_check(second_inbound_lane_position.distance_to(third_inbound_lane_position) > 1.0, "All three motorway lanes per carriageway must remain physically separated.")
+		highway_lane_probe.free()
+
+	for service_id in ["fire_station_small", "fire_station", "fire_station_deluxe"]:
+		_check(str(BuildManager.building_types[service_id].get("service_group", "")) == "fire", "Every fire station tier must be included in emergency fleet dispatch: " + service_id)
+	for service_id in ["police_station", "police_small", "police_basic", "police_precinct"]:
+		_check(str(BuildManager.building_types[service_id].get("service_group", "")) == "police", "Every police station tier must be included in emergency fleet dispatch: " + service_id)
+
+	var lane_probe := TrafficVehicle.new()
+	var east_center := lane_probe._cell_center(Vector2i.ZERO)
+	var east_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
+	var west_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(-1, 0))
+	_check(east_lane.z > east_center.z and west_lane.z < east_center.z, "Opposing traffic must occupy opposite right-hand lanes, never drive head-on in one lane.")
+	lane_probe.free()
+
+	var follower := TrafficVehicle.new()
+	var leader := TrafficVehicle.new()
+	traffic_test_world.add_child(follower)
+	traffic_test_world.add_child(leader)
+	follower.route_key = "traffic-following-test"
+	leader.route_key = "traffic-following-test"
+	follower.lane_direction = Vector2i(1, 0)
+	leader.lane_direction = Vector2i(1, 0)
+	follower.route_distance = 8.0
+	leader.route_distance = 9.5
+	var previous_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
+	TrafficManager._active_vehicles.clear()
+	TrafficManager._active_vehicles.append(follower)
+	TrafficManager._active_vehicles.append(leader)
+	var load_probe_a := TrafficVehicle.new()
+	var load_probe_b := TrafficVehicle.new()
+	var highway_load_probe := TrafficVehicle.new()
+	load_probe_a.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
+	load_probe_b.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
+	highway_load_probe.vehicle_kind = "highway"
+	highway_load_probe.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
+	TrafficManager._active_vehicles.append(load_probe_a)
+	TrafficManager._active_vehicles.append(load_probe_b)
+	TrafficManager._active_vehicles.append(highway_load_probe)
+	_check(TrafficManager.get_road_cell_vehicle_load(Vector2i(-22, -1)) == 3, "The city traffic network must count vehicles currently occupying a road segment.")
+	_check(TrafficManager.get_road_cell_vehicle_load(Vector2i(-22, -1)) == 3, "Motorway vehicles must contribute to city road occupancy after entering the city.")
+	var congestion_aware_route: Array[Vector2i] = TrafficManager.build_route_between(road_system.GATEWAY_ROAD_CELL, Vector2i(1, -1))
+	_check(not congestion_aware_route.has(Vector2i(-22, -1)), "Route planning must divert around a heavily occupied road when a connected alternative has lower travel cost.")
+	TrafficManager._active_vehicles.erase(load_probe_a)
+	TrafficManager._active_vehicles.erase(load_probe_b)
+	TrafficManager._active_vehicles.erase(highway_load_probe)
+	load_probe_a.free()
+	load_probe_b.free()
+	highway_load_probe.free()
+	_check(not TrafficManager.is_frontmost_vehicle_in_lane(follower), "A vehicle with another vehicle ahead in its lane must not be treated as the frontmost stopped vehicle.")
+	_check(TrafficManager.is_frontmost_vehicle_in_lane(leader), "The leading vehicle with no vehicle ahead in its lane must be eligible for the four-second release.")
+	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
+	follower.congestion_release_active = true
+	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must never bypass its stopped leader, even if its release flag is set.")
+	leader.congestion_release_active = true
+	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(leader, 40.0), TrafficManager.CONGESTION_CRAWL_SPEED), "Only the frontmost stopped vehicle may resume controlled crawl after four seconds.")
+	var highway_city_follower := TrafficVehicle.new()
+	var highway_city_leader := TrafficVehicle.new()
+	traffic_test_world.add_child(highway_city_follower)
+	traffic_test_world.add_child(highway_city_leader)
+	highway_city_follower.vehicle_kind = "highway"
+	highway_city_follower.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
+	highway_city_follower.route_key = "highway-city-shared-lane-test"
+	highway_city_follower.lane_direction = Vector2i(1, 0)
+	highway_city_leader.vehicle_kind = "highway"
+	highway_city_leader.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
+	highway_city_leader.route_key = "highway-city-shared-lane-test"
+	highway_city_leader.lane_direction = Vector2i(1, 0)
+	highway_city_follower.lane_index = 0
+	highway_city_leader.lane_index = 2
+	highway_city_follower.route_distance = 8.0
+	highway_city_leader.route_distance = 9.5
+	TrafficManager._active_vehicles.append(highway_city_follower)
+	TrafficManager._active_vehicles.append(highway_city_leader)
+	_check(not TrafficManager.is_frontmost_vehicle_in_lane(highway_city_follower), "Highway vehicles with different motorway lane indices must still follow the same city lane safely.")
+	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(highway_city_follower, 40.0), 0.0), "Merged highway traffic must obey the city-road minimum following gap.")
+	TrafficManager._active_vehicles.erase(highway_city_follower)
+	TrafficManager._active_vehicles.erase(highway_city_leader)
+	highway_city_follower.queue_free()
+	highway_city_leader.queue_free()
+	await get_tree().process_frame
+	_check(is_equal_approx(TrafficManager.MAX_TRAFFIC_STOP_SECONDS, 4.0), "The maximum frontmost stopped-vehicle wait must be exactly four seconds.")
+
+	# Every T/cross junction is an exclusive conflict zone: only one vehicle may enter.
+	var junction_a := TrafficVehicle.new()
+	var junction_b := TrafficVehicle.new()
+	var junction_cell := Vector2i(0, 0)
+	junction_a.route = [Vector2i(-1, 0), junction_cell, Vector2i(1, 0)]
+	junction_b.route = [Vector2i(-1, 0), junction_cell, Vector2i(1, 0)]
+	_check(TrafficManager.is_junction_cell(junction_cell), "The starter road T-junction must be recognized as a controlled junction.")
+	TrafficManager._junction_signal_states.erase(junction_cell)
+	_check(not TrafficManager.request_junction_entry(junction_a, junction_cell, Vector2i(-1, 0)), "A missing junction controller phase must never be treated as implicit green permission.")
+	TrafficManager._junction_signal_states[junction_cell] = {"approach": Vector2i(1, 0), "stage": "green", "elapsed": 0.0, "green_duration": TrafficManager.JUNCTION_MIN_GREEN_SECONDS, "waiting": {}}
+	_check(TrafficManager.request_junction_entry(junction_a, junction_cell, Vector2i(-1, 0)), "The first vehicle must acquire an unoccupied junction.")
+	TrafficManager._junction_signal_states[junction_cell]["stage"] = "yellow"
+	_check(TrafficManager.request_junction_entry(junction_a, junction_cell, Vector2i(-1, 0)), "A vehicle already admitted to a junction must retain permission to clear after yellow begins.")
+	TrafficManager._junction_signal_states[junction_cell]["stage"] = "green"
+	_check(not TrafficManager.request_junction_entry(junction_b, junction_cell, Vector2i(-1, 0)), "A second vehicle must wait while the same movement occupies the junction conflict zone.")
+	TrafficManager.release_junction_entry(junction_a, junction_cell)
+	_check(TrafficManager.request_junction_entry(junction_b, junction_cell, Vector2i(-1, 0)), "The waiting vehicle must acquire the junction after the first vehicle clears it.")
+	TrafficManager.release_all_junction_entries(junction_b)
+	TrafficManager._junction_signal_states.erase(junction_cell)
+	var west_to_east_from := Vector2i(-1, 0)
+	var west_to_east_to := Vector2i(1, 0)
+	var east_to_west_from := Vector2i(1, 0)
+	var east_to_west_to := Vector2i(-1, 0)
+	_check(not TrafficManager._junction_movements_conflict(west_to_east_from, west_to_east_to, east_to_west_from, east_to_west_to, junction_cell), "Opposing straight-through movements on separated right-hand lanes must be compatible.")
+	_check(TrafficManager._junction_movements_conflict(west_to_east_from, west_to_east_to, Vector2i(0, -1), Vector2i(0, 1), junction_cell), "Crossing straight-through movements must be classified as conflicting.")
+	_check(TrafficManager._junction_movements_conflict(Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), junction_cell), "A left turn must conflict with an opposing straight-through movement.")
+	_check(TrafficManager._movement_segment(Vector2i(-1, 0), junction_cell, Vector2i(0, -1)).size() == TrafficManager.JUNCTION_MOVEMENT_CURVE_SAMPLES + 1, "Turning paths must be sampled as curved swept centre-lines rather than a single straight chord.")
+	_check(TrafficManager._approach_has_right_of_way(Vector2i(1, 0), {Vector2i(0, -1): 1}), "A vehicle must yield to queued traffic approaching from its right.")
+	_check(TrafficManager._select_junction_approach({Vector2i(1, 0): 1, Vector2i(0, -1): 1}, {Vector2i(1, 0): 0.0, Vector2i(0, -1): 0.0}) == Vector2i(0, -1), "Right-hand priority must select the approach that has right of way.")
+	_check(is_equal_approx(TrafficManager._select_junction_approach({Vector2i(1, 0): 1, Vector2i(0, -1): 1}, {Vector2i(1, 0): 9.0, Vector2i(0, -1): 0.0}).x, 1.0), "The eight-second fairness override must prevent permanent starvation under right-hand yielding.")
+	var four_way_queue := {Vector2i(1, 0): 1, Vector2i(0, -1): 1, Vector2i(-1, 0): 1, Vector2i(0, 1): 1}
+	_check(TrafficManager._select_junction_approach(four_way_queue, {}) == Vector2i.ZERO, "A fully yielding four-way queue must remain all-red until the eight-second fairness override.")
+	_check(TrafficManager._select_junction_approach(four_way_queue, {Vector2i(1, 0): 8.1, Vector2i(0, -1): 0.0, Vector2i(-1, 0): 0.0, Vector2i(0, 1): 0.0}) == Vector2i(1, 0), "A fully yielding four-way queue must resume after one approach reaches the eight-second fairness override.")
+	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(99, 99)), "An exit without Gateway-connected road space must be rejected.")
+	var exit_blocker := TrafficVehicle.new()
+	exit_blocker.route = [Vector2i(0, 0), Vector2i(1, 0)]
+	exit_blocker._segment_progress = 0.75
+	TrafficManager._active_vehicles.append(exit_blocker)
+	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(1, 0)), "A downstream exit cell already being occupied by another vehicle must be rejected.")
+	TrafficManager._active_vehicles.erase(exit_blocker)
+	exit_blocker.free()
+	junction_a.route.append(Vector2i(1, -1))
+	var second_exit_blocker := TrafficVehicle.new()
+	second_exit_blocker.route = [Vector2i(1, -1), Vector2i(0, -1)]
+	TrafficManager._active_vehicles.append(second_exit_blocker)
+	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(1, 0)), "A junction entry must be denied when the second downstream storage cell is occupied.")
+	TrafficManager._active_vehicles.erase(second_exit_blocker)
+	second_exit_blocker.free()
+	var dynamic_block_cell := Vector2i(-22, -1)
+	var block_test_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
+	TrafficManager._active_vehicles.clear()
+	var block_test_vehicle := TrafficVehicle.new()
+	block_test_vehicle.route = [road_system.GATEWAY_ROAD_CELL, dynamic_block_cell, Vector2i(-21, -1), Vector2i(-20, -1)]
+	TrafficManager._active_vehicles.append(block_test_vehicle)
+	_check(not TrafficManager.set_road_cell_blocked(road_system.GATEWAY_ROAD_CELL, true), "The permanent highway Gateway must never be marked as blocked.")
+	var capacity_before_block: int = TrafficManager.road_capacity
+	_check(TrafficManager.set_road_cell_blocked(dynamic_block_cell, true), "A connected road cell must accept a temporary traffic blockage.")
+	_check(TrafficManager.road_capacity == capacity_before_block - 2, "A blocked two-lane road tile must be removed from effective traffic capacity.")
+	var new_trip_while_blocked := TrafficManager.build_gateway_round_trip_route()
+	_check(new_trip_while_blocked.size() >= 2 and not new_trip_while_blocked.has(dynamic_block_cell), "New city trips must remain buildable while avoiding a temporarily blocked road cell.")
+	_check(not block_test_vehicle.route.has(dynamic_block_cell) and block_test_vehicle.route.has(Vector2i(-22, 0)), "Vehicles must recalculate their route when an incident marks a road cell blocked.")
+	_check(TrafficManager.set_road_cell_blocked(dynamic_block_cell, false), "A road cell must become routable again after its blockage clears.")
+	_check(TrafficManager.road_capacity == capacity_before_block, "Clearing a temporary blockage must restore the road tile's traffic capacity.")
+	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "collision:vehicle-1", true), "A collision incident must be able to register its own road-closure source.")
+	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "roadwork:site-2", true), "A second independent incident must be able to share the same road closure.")
+	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "collision:vehicle-1", false) and TrafficManager._blocked_road_cells.has(dynamic_block_cell), "Clearing one incident must not reopen a road that remains blocked by another incident.")
+	_check(TrafficManager.set_road_cell_blocked_by_source(dynamic_block_cell, "roadwork:site-2", false) and not TrafficManager._blocked_road_cells.has(dynamic_block_cell), "The road must reopen only after every incident source clears its closure.")
+	TrafficManager._active_vehicles.clear()
+	for block_previous_vehicle in block_test_fleet:
+		TrafficManager._active_vehicles.append(block_previous_vehicle)
+	block_test_vehicle.free()
+	var closure_cell := Vector2i(-22, -1)
+	var saved_closure_road = road_system.roads[closure_cell]
+	var reroute_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
+	TrafficManager._active_vehicles.clear()
+	var reroute_vehicle := TrafficVehicle.new()
+	reroute_vehicle.route = [road_system.GATEWAY_ROAD_CELL, closure_cell, Vector2i(-21, -1), Vector2i(-20, -1)]
+	TrafficManager._active_vehicles.append(reroute_vehicle)
+	road_system.roads.erase(closure_cell)
+	road_system.invalidate_road_connectivity_cache()
+	TrafficManager._validate_active_vehicle_routes(road_system.get_gateway_connected_roads())
+	_check(is_instance_valid(reroute_vehicle) and not reroute_vehicle.route.has(closure_cell) and reroute_vehicle.route.has(Vector2i(-22, 0)), "An active vehicle must reroute through the surviving parallel road after its planned road cell is closed.")
+	road_system.roads[closure_cell] = saved_closure_road
+	road_system.invalidate_road_connectivity_cache()
+	TrafficManager._active_vehicles.clear()
+	for reroute_previous_vehicle in reroute_fleet:
+		TrafficManager._active_vehicles.append(reroute_previous_vehicle)
+	reroute_vehicle.free()
+	_check(TrafficManager.request_junction_entry(junction_a, Vector2i(99, 99)), "A non-junction cell must not require an intersection reservation.")
+	TrafficManager.release_all_junction_entries(junction_a)
+	junction_a.free()
+	junction_b.free()
+
+	# Adaptive signal phases admit only the selected approach, then clear the
+	# junction through yellow/all-red before serving a waiting competing queue.
+	var signal_a := TrafficVehicle.new()
+	var signal_b := TrafficVehicle.new()
+	signal_a.route = [Vector2i(-1, 0), junction_cell, Vector2i(0, -1)]
+	signal_b.route = [Vector2i(0, 1), junction_cell, Vector2i(1, 0)]
+	var signal_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
+	TrafficManager._active_vehicles.clear()
+	TrafficManager._active_vehicles.append(signal_a)
+	TrafficManager._active_vehicles.append(signal_b)
+	TrafficManager._junction_signal_states.clear()
+	TrafficManager._junction_reservations.clear()
+	TrafficManager._update_junction_controllers(0.1)
+	var initial_signal_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
+	_check(initial_signal_state.get("stage", "") == "green", "A queued junction approach must receive an initial green phase.")
+	# Seed a deterministic older wait on the north approach so the test proves
+	# the scheduler changes phases rather than relying on dictionary order.
+	initial_signal_state["approach"] = Vector2i(1, 0)
+	initial_signal_state["waiting"] = {Vector2i(1, 0): 0.0, Vector2i(0, -1): 5.0}
+	TrafficManager._junction_signal_states[junction_cell] = initial_signal_state
+	_check(TrafficManager.request_junction_entry(signal_a, junction_cell, Vector2i(-1, 0)), "The selected green approach must be admitted.")
+	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "A conflicting approach must not enter during another approach's green phase.")
+	TrafficManager._update_junction_controllers(10.0)
+	var yellow_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
+	_check(yellow_state.get("stage", "") == "yellow", "Demand-responsive green must transition to yellow when its maximum phase expires.")
+	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "No new vehicle may enter during yellow clearance.")
+	TrafficManager._update_junction_controllers(TrafficManager.JUNCTION_YELLOW_SECONDS + 0.1)
+	var all_red_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
+	_check(all_red_state.get("stage", "") == "all_red", "Yellow must be followed by an all-red clearance interval.")
+	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "No approach may enter during all-red clearance.")
+	TrafficManager.release_all_junction_entries(signal_a)
+	TrafficManager._update_junction_controllers(TrafficManager.JUNCTION_ALL_RED_SECONDS + 0.1)
+	var next_signal_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
+	_check(next_signal_state.get("stage", "") == "green" and next_signal_state.get("approach", Vector2i.ZERO) == Vector2i(0, -1), "The longest-waiting competing approach must receive the next green phase to prevent starvation.")
+	_check(TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "The newly selected green approach must be admitted after clearance.")
+	TrafficManager.release_all_junction_entries(signal_a)
+	TrafficManager.release_all_junction_entries(signal_b)
+	TrafficManager._junction_signal_states.clear()
+	TrafficManager._active_vehicles.clear()
+	for signal_previous_vehicle in signal_fleet:
+		TrafficManager._active_vehicles.append(signal_previous_vehicle)
+	signal_a.free()
+	signal_b.free()
+	TrafficManager._active_vehicles.clear()
+	for previous_vehicle in previous_fleet:
+		TrafficManager._active_vehicles.append(previous_vehicle)
+	follower.queue_free()
+	leader.queue_free()
+	await get_tree().process_frame
+
+	TrafficManager.clear_active_vehicle()
+	await get_tree().process_frame
+	var highway_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
+	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external six-lane motorway must spawn its own traffic fleet.")
+	if is_instance_valid(highway_vehicle):
+		_check(highway_vehicle.route_key.begins_with("coastal-highway-"), "Motorway vehicles must start on the external motorway and follow a connected route through the city Gateway.")
+		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must transition onto the city's legal right-hand lane geometry at the Gateway.")
+		_check(highway_vehicle.route.has(road_system.GATEWAY_ROAD_CELL), "Motorway vehicle routes must enter the city through the permanent Gateway.")
+		_check(highway_vehicle.route.any(func(cell): return cell.x > TrafficManager.HIGHWAY_GRID_X), "Motorway vehicle routes must continue beyond the highway boundary into the city road network.")
+		var expected_highway_start := highway_vehicle._lane_position(highway_vehicle.route[0], highway_vehicle.route[1] - highway_vehicle.route[0])
+		_check(highway_vehicle.global_position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
+		_check(highway_vehicle.route.front() == highway_vehicle.route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
+		highway_vehicle._segment_index = highway_vehicle.route.size() - 1
+		highway_vehicle._process(0.0)
+		_check(highway_vehicle.is_queued_for_deletion(), "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city.")
+		await get_tree().process_frame
+		TrafficManager._prune_vehicle_list()
+	_check(TrafficManager._active_public_vehicle_count() == 0, "Completed highway trips must be removed from the active traffic fleet.")
+
+	var saved_traffic_population := GameManager.population
+	GameManager.population = 0
+	_check(TrafficManager._get_public_vehicle_limit() == 4, "An empty city must cap the complete public traffic loop at four vehicles.")
+	GameManager.population = TrafficManager.RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE
+	_check(TrafficManager._get_public_vehicle_limit() == 5, "Public traffic capacity must grow gradually with real city population.")
+	GameManager.population = 0
+	var capped_highway_fleet: Array[TrafficVehicle] = []
+	for _vehicle_index in range(4):
+		var capped_vehicle: TrafficVehicle = TrafficVehicle.new()
+		capped_vehicle.vehicle_kind = "highway"
+		capped_highway_fleet.append(capped_vehicle)
+		TrafficManager._active_vehicles.append(capped_vehicle)
+	_check(capped_highway_fleet.size() == 4, "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles.")
+	_check(TrafficManager._active_public_vehicle_count() == 4, "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
+	_check(TrafficManager.spawn_highway_vehicle_now() == null, "A fifth highway vehicle must be rejected while the empty-city traffic loop is full.")
+	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
+	for capped_vehicle in capped_highway_fleet:
+		TrafficManager._active_vehicles.erase(capped_vehicle)
+		capped_vehicle.free()
+	GameManager.population = saved_traffic_population
+	var world := traffic_test_world
+	# Emergency response now depends on a staffed, powered station. Give this
+	# isolated traffic test a real occupied household and connected utilities.
+	var emergency_home := FireHazardTestBuilding.new()
+	emergency_home.building_id = "traffic-smoke-emergency-home"
+	emergency_home.definition = {"category": "residential", "size": Vector2i(2, 2), "service_demand": 1}
+	emergency_home.status = "completed"
+	emergency_home.grid_pos = Vector2i(1, 1)
+	emergency_home.global_position = Vector3.ZERO
+	emergency_home.current_population = 100
+	emergency_home.set_meta("immigration_population_initialized", true)
+	world.add_child(emergency_home)
+	BuildManager.buildings[emergency_home.building_id] = emergency_home
+	var emergency_power := FireHazardTestBuilding.new()
+	emergency_power.building_id = "traffic-smoke-emergency-power"
+	emergency_power.definition = BuildManager.building_types["power_wind"]
+	emergency_power.status = "completed"
+	emergency_power.grid_pos = Vector2i(0, 1)
+	emergency_power.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
+	world.add_child(emergency_power)
+	BuildManager.buildings[emergency_power.building_id] = emergency_power
+	var emergency_water := FireHazardTestBuilding.new()
+	emergency_water.building_id = "traffic-smoke-emergency-water"
+	emergency_water.definition = BuildManager.building_types["water_tower"]
+	emergency_water.status = "completed"
+	emergency_water.grid_pos = Vector2i(0, 1)
+	emergency_water.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
+	world.add_child(emergency_water)
+	BuildManager.buildings[emergency_water.building_id] = emergency_water
+	var police_station := FireHazardTestBuilding.new()
+	police_station.building_id = "traffic-smoke-police"
+	police_station.building_type = "police_station"
+	police_station.grid_pos = Vector2i(0, 1)
+	police_station.definition = {"service_group": "police", "size": Vector2i(2, 2)}
+	police_station.status = "completed"
+	police_station.global_position = BuildManager.grid_to_world(police_station.grid_pos) + Vector3(1.0, 0.0, 1.0)
+	world.add_child(police_station)
+	BuildManager.buildings[police_station.building_id] = police_station
+	ServiceManager.recalculate_from_buildings()
+	_check(BuildManager.is_building_operational(police_station), "A completed, powered and staffed police station with Gateway-connected road access must be operational.")
+	var police_route: Array[Vector2i] = TrafficManager.build_station_patrol_route(police_station)
+	_check(police_route.size() >= 3 and road_system.get_gateway_connected_roads().has(police_route.front()), "Police patrol route must start from the station's connected road exit.")
+	TrafficManager._update_emergency_dispatch(TrafficManager.EMERGENCY_SPAWN_INTERVAL)
+	var police_vehicle: TrafficVehicle
+	for active_vehicle in TrafficManager._active_vehicles:
+		if active_vehicle.station_building_id == police_station.building_id:
+			police_vehicle = active_vehicle
+	_check(is_instance_valid(police_vehicle) and police_vehicle.vehicle_kind == "police", "An operational police station must automatically dispatch a police vehicle.")
+	if is_instance_valid(police_vehicle):
+		_check(police_vehicle.station_building_id == police_station.building_id, "Police patrol vehicle must retain its originating station identity.")
+		_check(police_vehicle.global_position.distance_to(police_station.global_position) > 2.0 and police_vehicle.global_position.distance_to(police_station.global_position) < 3.0, "Police vehicle must spawn at the station exit before entering its patrol route.")
+		_check(police_vehicle.get_node_or_null("EmergencyLightbar") != null, "Police vehicle must visibly carry an emergency lightbar.")
+		var police_exit_position := police_vehicle.global_position
+		TrafficManager._update_junction_controllers(0.1)
+		police_vehicle._process(0.2)
+		_check(police_vehicle.global_position.distance_to(police_exit_position) > 0.1, "Police vehicle must leave its station exit and advance onto the patrol route.")
+
+	var fire_station := FireHazardTestBuilding.new()
+	fire_station.building_id = "traffic-smoke-fire"
+	fire_station.building_type = "fire_station_small"
+	fire_station.grid_pos = Vector2i(1, 1)
+	fire_station.definition = {"service_group": "fire", "size": Vector2i.ONE}
+	fire_station.status = "completed"
+	fire_station.global_position = BuildManager.grid_to_world(fire_station.grid_pos)
+	world.add_child(fire_station)
+	BuildManager.buildings[fire_station.building_id] = fire_station
+	ServiceManager.recalculate_from_buildings()
+	TrafficManager._update_emergency_dispatch(TrafficManager.EMERGENCY_SPAWN_INTERVAL)
+	var fire_vehicle: TrafficVehicle
+	for active_vehicle in TrafficManager._active_vehicles:
+		if active_vehicle.station_building_id == fire_station.building_id:
+			fire_vehicle = active_vehicle
+	_check(is_instance_valid(fire_vehicle) and fire_vehicle.vehicle_kind == "fire", "An operational fire station must automatically dispatch a fire engine.")
+	if is_instance_valid(fire_vehicle):
+		_check(fire_vehicle.get_node_or_null("EmergencyLightbar") != null and fire_vehicle.get_node_or_null("FireEquipment") != null, "Fire engine must show its emergency lights and fire-service equipment.")
+		_check(fire_vehicle.global_position.distance_to(fire_station.global_position) > 1.0 and fire_vehicle.global_position.distance_to(fire_station.global_position) < 2.0, "Fire engine must spawn at the fire station exit before entering its route.")
+		var fire_exit_position := fire_vehicle.global_position
+		TrafficManager._update_junction_controllers(0.1)
+		fire_vehicle._process(0.2)
+		_check(fire_vehicle.global_position.distance_to(fire_exit_position) > 0.1, "Fire engine must leave its station exit and advance onto the response route.")
+
+	TrafficManager.clear_active_vehicle()
+	await get_tree().process_frame
+	BuildManager.buildings.erase(police_station.building_id)
+	BuildManager.buildings.erase(fire_station.building_id)
+	BuildManager.buildings.erase(emergency_home.building_id)
+	BuildManager.buildings.erase(emergency_power.building_id)
+	BuildManager.buildings.erase(emergency_water.building_id)
+	police_station.queue_free()
+	fire_station.queue_free()
+	emergency_home.queue_free()
+	emergency_power.queue_free()
+	emergency_water.queue_free()
+	await get_tree().process_frame
+	ServiceManager.recalculate_from_buildings()
+	TrafficManager.recalculate_from_roads()
+	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
+
+func _test_road_painting_drag(road_system) -> void:
+	var input_node = get_node("CityInput")
+	var active_camera: Camera3D = get_viewport().get_camera_3d()
+	road_system.set_road_mode(true)
+	var start_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, 0)))
+	var end_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0)))
+	input_node._start_road_stroke(77, start_screen)
+	input_node._continue_road_stroke(77, end_screen)
+	input_node._end_road_stroke(77)
+	road_system.set_road_mode(false)
+	_check(road_system.get_road_count() == 54, "Dragging the road tool should pave every connected tile between the start and end.")
+	for x in range(2, 6):
+		_check(road_system.has_road(Vector2i(x, 0)), "Road drag skipped connected grid tile %d." % x)
+	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
 
 func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: String, target_grid: Vector2i) -> void:
 	BuildManager.select_building(type_id)
@@ -2420,7 +3031,7 @@ func _test_build_menu_visibility() -> void:
 	hud.active_category = "services"
 	hud.active_service_group = ""
 	hud._show_submenu("services")
-	_check(hud.context_header_subtitle.text.contains("Sewage") and hud.context_header_subtitle.text.contains("Waste") and hud.context_header_subtitle.text.contains("Fire") and hud.context_header_subtitle.text.contains("Police") and hud.context_header_subtitle.text.contains("Health"), "The City Services header must show sewage, waste and emergency-service coverage.")
+	_check(hud.context_header_subtitle.text.contains("Sewage") and hud.context_header_subtitle.text.contains("Waste") and hud.context_header_subtitle.text.contains("Fire") and hud.context_header_subtitle.text.contains("Police") and hud.context_header_subtitle.text.contains("Health") and hud.context_header_subtitle.text.contains("Traffic"), "The City Services header must show sewage, waste and traffic demand/capacity.")
 	_check(hud.context_header_subtitle.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and hud.context_header_subtitle.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "The long City Services summary must wrap within the mobile header instead of overflowing horizontally.")
 	hud._on_cancel_pressed()
 	var category_scroll := toolbar.get_node_or_null("CategoryScroll") as ScrollContainer
@@ -2716,69 +3327,16 @@ func _create_service_test_home(building_id: String, service_demand: int, grid_po
 	BuildManager.buildings[home.building_id] = home
 	return home
 
-
-func _create_service_test_access_network(road_system: Node, prefix: String, branch_zs: Array) -> Array[String]:
-	var created_paths: Array[String] = []
-	if not road_system is RoadSystemV3Script:
-		return created_paths
-	var width_pair := PackedFloat32Array([1.16, 1.16])
-	var home_frontage_id := prefix + "_home_frontage"
-	var home_frontage := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(7.0, 0.175, 1.0)])
-	var frontage_valid: Dictionary = road_system.validate_build_path(home_frontage_id, home_frontage, width_pair)
-	if not road_system.place_build_path(home_frontage_id, home_frontage, width_pair):
-		print("[GameplaySmoke] Service fixture path failed: ", home_frontage_id, " validation=", frontage_valid)
-		return created_paths
-	created_paths.append(home_frontage_id)
-	var spine_id := prefix + "_spine"
-	var spine_end_z := 1.0
-	for branch_z in branch_zs:
-		spine_end_z = minf(spine_end_z, float(branch_z))
-	var spine_points := PackedVector3Array([
-		Vector3(3.0, 0.175, 1.0),
-		Vector3(1.0, 0.175, 1.0),
-		Vector3(1.0, 0.175, spine_end_z)
-	])
-	var spine_widths := PackedFloat32Array([1.16, 1.16, 1.16])
-	var spine_valid: Dictionary = road_system.validate_build_path(spine_id, spine_points, spine_widths)
-	if not road_system.place_build_path(spine_id, spine_points, spine_widths):
-		print("[GameplaySmoke] Service fixture path failed: ", spine_id, " validation=", spine_valid)
-		return created_paths
-	created_paths.append(spine_id)
-	for index in range(branch_zs.size()):
-		var branch_z := float(branch_zs[index])
-		var branch_id := prefix + "_branch_" + str(index)
-		var branch_points := PackedVector3Array([
-			Vector3(1.0, 0.175, branch_z),
-			Vector3(3.0, 0.175, branch_z)
-		])
-		var branch_valid: Dictionary = road_system.validate_build_path(branch_id, branch_points, width_pair)
-		if not road_system.place_build_path(branch_id, branch_points, width_pair):
-			print("[GameplaySmoke] Service fixture path failed: ", branch_id, " validation=", branch_valid)
-			return created_paths
-		created_paths.append(branch_id)
-	return created_paths
-
-
-func _remove_service_test_access_network(road_system: Node, path_ids: Array[String]) -> void:
-	if not road_system is RoadSystemV3Script:
-		return
-	# Road V3 removes all graph-split fragments when the authored root path is removed.
-	for index in range(path_ids.size() - 1, -1, -1):
-		road_system.remove_path(path_ids[index])
-
 func _test_sewage_service_happiness() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
-	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	GameManager.level = 8
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
-		road_system.initialize_gateway()
-	var service_road_paths := _create_service_test_access_network(road_system, "sewage_fixture", [-5.0, -7.0, -9.0])
-	_check(service_road_paths.size() == 5, "Sewage fixtures must use Gateway-connected frontage and facility access roads.")
+		road_system.seed_starter_access()
 
 	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("sewage_medium_home", 2, Vector2i(1, 1))
@@ -2835,12 +3393,9 @@ func _test_sewage_service_happiness() -> void:
 		BuildManager.buildings.erase(home.building_id)
 		remove_child(home)
 		home.free()
-	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
-	EconomyManager.simoleons = saved_simoleons
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.recalculate_from_buildings()
 
 func _test_power_water_coverage_preview() -> void:
@@ -2863,15 +3418,12 @@ func _test_waste_service_happiness() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
-	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	GameManager.level = 14
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
-		road_system.initialize_gateway()
-	var service_road_paths := _create_service_test_access_network(road_system, "waste_fixture", [-7.0, -9.0])
-	_check(service_road_paths.size() == 4, "Waste fixtures must use Gateway-connected frontage and facility access roads.")
+		road_system.seed_starter_access()
 
 	var low_home := _create_service_test_home("waste_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("waste_medium_home", 2, Vector2i(1, 1))
@@ -2934,12 +3486,9 @@ func _test_waste_service_happiness() -> void:
 		BuildManager.buildings.erase(home.building_id)
 		remove_child(home)
 		home.free()
-	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
-	EconomyManager.simoleons = saved_simoleons
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.recalculate_from_buildings()
 
 
@@ -2947,15 +3496,12 @@ func _test_power_water_gateway_access() -> void:
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
-	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	GameManager.level = 15
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
-		road_system.initialize_gateway()
-	var service_road_paths := _create_service_test_access_network(road_system, "utility_fixture", [-5.0])
-	_check(service_road_paths.size() == 3, "Utility fixtures must use Gateway-connected frontage and provider access roads.")
+		road_system.seed_starter_access()
 
 	var connected_home := _create_service_test_home("utility_connected_home", 1, Vector2i(1, 1))
 	var disconnected_home := _create_service_test_home("utility_disconnected_home", 1, Vector2i(35, 35))
@@ -3103,12 +3649,9 @@ func _test_power_water_gateway_access() -> void:
 		BuildManager.buildings.erase(test_building.building_id)
 		remove_child(test_building)
 		test_building.free()
-	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	GameManager.population = saved_population
-	EconomyManager.simoleons = saved_simoleons
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.recalculate_from_buildings()
 
 
@@ -3125,24 +3668,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	ServiceManager.coverage_radius = 10.0
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
-		road_system.initialize_gateway()
-	var emergency_access_path_id := "emergency_service_access"
-	var emergency_access_points := PackedVector3Array([
-		Vector3(3.0, 0.175, 1.0),
-		Vector3(3.0, 0.175, -5.0)
-	])
-	var emergency_access_widths := PackedFloat32Array([1.16, 1.16])
-	var emergency_home_access_path_id := "emergency_home_access"
-	var emergency_home_access_points := PackedVector3Array([
-		Vector3(3.0, 0.175, 1.0),
-		Vector3(9.0, 0.175, 1.0)
-	])
-	_check(
-		road_system is RoadSystemV3Script
-		and road_system.place_build_path(emergency_access_path_id, emergency_access_points, emergency_access_widths)
-		and road_system.place_build_path(emergency_home_access_path_id, emergency_home_access_points, emergency_access_widths),
-		"Emergency service fixtures must connect both the home and its utility providers to the permanent Gateway road."
-	)
+		road_system.seed_starter_access()
 
 	var home := _create_service_test_home("emergency_service_test_home", 1, Vector2i(1, 1))
 	home.current_population = 100
@@ -3169,7 +3695,6 @@ func _test_emergency_service_tier_happiness() -> void:
 	water_provider.global_position = Vector3(15.0, 0.0, 0.0)
 	BuildManager.buildings[water_provider.building_id] = water_provider
 	ServiceManager.recalculate_from_buildings()
-	print("[GameplaySmoke] emergency fixture access home=", BuildManager.has_road_access(home.grid_pos, home.definition.get("size", Vector2i.ONE)), " power=", BuildManager.has_road_access(power_provider.grid_pos, power_provider.definition.get("size", Vector2i.ONE)), " water=", BuildManager.has_road_access(water_provider.grid_pos, water_provider.definition.get("size", Vector2i.ONE)))
 	var baseline_happiness := HappinessManager.calculate_home_happiness(home)
 	_check(baseline_happiness <= 92.0, "Emergency happiness test baseline must leave room for the existing +8 service bonus.")
 	var service_cases := {
@@ -3200,20 +3725,7 @@ func _test_emergency_service_tier_happiness() -> void:
 			water_provider.global_position = Vector3(provider_x, 0.0, 0.0)
 			BuildManager.buildings[facility.building_id] = facility
 			ServiceManager.recalculate_from_buildings()
-			print("[GameplaySmoke] emergency tier ", service_id,
-				" operational=", BuildManager.is_building_operational(facility),
-				" power=", ServiceManager.power_served_ids.has(facility.building_id),
-				" water=", ServiceManager.water_served_ids.has(facility.building_id),
-				" workers=", ServiceManager.workforce_served_ids.has(facility.building_id),
-				" population=", GameManager.population,
-				" available_workers=", ServiceManager.available_workers,
-				" total_power=", ServiceManager.total_power,
-				" total_water=", ServiceManager.total_water,
-				" provider_distance=", power_provider.global_position.distance_to(facility.global_position),
-				" coverage_radius=", ServiceManager.coverage_radius,
-				" nearby_power=", ServiceManager._has_nearby_utility(facility, "power"),
-				" nearby_water=", ServiceManager._has_nearby_utility(facility, "water"),
-				" road=", BuildManager.has_road_access(facility.grid_pos, facility.definition.get("size", Vector2i.ONE)))
+			print("[GameplaySmoke] emergency tier ", service_id, " operational=", BuildManager.is_building_operational(facility), " power=", ServiceManager.power_served_ids.has(facility.building_id), " water=", ServiceManager.water_served_ids.has(facility.building_id), " workers=", ServiceManager.workforce_served_ids.has(facility.building_id), " population=", GameManager.population, " available_workers=", ServiceManager.available_workers, " road=", BuildManager.has_road_access(facility.grid_pos, facility.definition.get("size", Vector2i.ONE)))
 			_check(str(facility.definition.get("service_group", "")) == service_group, "Emergency service catalog tier must belong to its declared service group: " + service_id)
 			_check(served_ids.has(home.building_id), "Every connected emergency service tier must serve a connected home inside its catalog radius: " + service_id)
 			var coverage_warnings: Dictionary = HappinessManager.get_city_service_warnings().get("counts", {})
@@ -3274,15 +3786,15 @@ func _test_emergency_service_tier_happiness() -> void:
 	ServiceManager.recalculate_from_buildings()
 	_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring station workforce must restore emergency coverage.")
 	_check(ServiceManager.served_fire_homes == 1 and ServiceManager.demand_fire_homes == 2, "Emergency service HUD metrics must report covered homes against all completed homes.")
-	if road_system is RoadSystemV3Script:
-		_check(road_system.remove_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Emergency coverage test must be able to remove the city's only starter-access path.")
+	if road_system:
+		_check(road_system.remove_road(Vector2i(1, 0)), "Emergency coverage test must be able to cut the home's only Gateway access tile.")
 		ServiceManager.recalculate_from_buildings()
-		_check(not ServiceManager.fire_served_ids.has(home.building_id), "Removing the home's only Gateway-connected V3 access path must revoke Fire coverage.")
-		_check(not ServiceManager.police_served_ids.has(home.building_id) and not ServiceManager.health_served_ids.has(home.building_id), "Removing the home's V3 access path must revoke every emergency service.")
-		_check(road_system.initialize_gateway(), "Emergency coverage test must restore the permanent starter-access path.")
+		_check(not ServiceManager.fire_served_ids.has(home.building_id), "Cutting the home's Gateway road must revoke Fire coverage.")
+		_check(not ServiceManager.police_served_ids.has(home.building_id) and not ServiceManager.health_served_ids.has(home.building_id), "Cutting the home's Gateway road must revoke every emergency service.")
+		_check(road_system.place_road(Vector2i(1, 0)), "Emergency coverage test must restore the home's Gateway access tile.")
 		ServiceManager.recalculate_from_buildings()
-		_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring the Road V3 Gateway access path must restore Fire coverage.")
-		_check(ServiceManager.served_fire_homes == 1, "Restoring Road V3 access must restore the emergency covered-home metric.")
+		_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring Gateway road access must restore Fire coverage.")
+		_check(ServiceManager.served_fire_homes == 1, "Restoring Gateway road access must restore the emergency covered-home metric.")
 
 	BuildManager.buildings.erase(fire_facility.building_id)
 	remove_child(fire_facility)
@@ -3295,10 +3807,6 @@ func _test_emergency_service_tier_happiness() -> void:
 		BuildManager.buildings.erase(home_node.building_id)
 		remove_child(home_node)
 		home_node.free()
-	if road_system is RoadSystemV3Script:
-		road_system.remove_path(emergency_access_path_id)
-		road_system.remove_path(emergency_home_access_path_id)
-		road_system.remove_path(emergency_home_access_path_id)
 	BuildManager.buildings = saved_buildings
 	GameManager.level = saved_level
 	EconomyManager.simoleons = saved_simoleons
@@ -3310,16 +3818,13 @@ func _test_fire_hazard_state_machine() -> void:
 	var saved_timers: Dictionary = FireHazardManager.unprotected_time.duplicate()
 	var saved_smoking: Dictionary = FireHazardManager.smoking_ids.duplicate()
 	var saved_coverage_radius := ServiceManager.coverage_radius
-	var saved_simoleons := EconomyManager.simoleons
 	BuildManager.buildings.clear()
 	ServiceManager.coverage_radius = 40.0
 	FireHazardManager.unprotected_time.clear()
 	FireHazardManager.smoking_ids.clear()
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
-		road_system.initialize_gateway()
-	var service_road_paths := _create_service_test_access_network(road_system, "fire_hazard_fixture", [-5.0])
-	_check(service_road_paths.size() == 3, "Fire hazard fixtures must use Gateway-connected home and station frontage roads.")
+		road_system.seed_starter_access()
 
 	var home = FireHazardTestBuilding.new()
 	add_child(home)
@@ -3417,10 +3922,7 @@ func _test_fire_hazard_state_machine() -> void:
 		BuildManager.buildings.erase(provider.building_id)
 		remove_child(provider)
 		provider.free()
-	_remove_service_test_access_network(road_system, service_road_paths)
 	BuildManager.buildings = saved_buildings
-	EconomyManager.simoleons = saved_simoleons
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
 	ServiceManager.coverage_radius = saved_coverage_radius
 	FireHazardManager.unprotected_time = saved_timers
 	FireHazardManager.smoking_ids = saved_smoking
@@ -3455,7 +3957,6 @@ func _test_placement_rotation_contract() -> void:
 	else:
 		BuildManager.cancel_placement()
 	BuildManager.cancel_placement()
-
 
 func _test_building_model_loader_contract() -> void:
 	var surface_types := ["plaster", "brick", "wood", "glass", "metal", "roof", "concrete"]
@@ -3573,23 +4074,8 @@ func _test_building_model_loader_contract() -> void:
 	villa_visual_probe.upgrade_stage = 1
 	_check(not villa_visual_probe._should_use_external_model(model_paths[0]), "Level-one starter villa must retain its bespoke hero visual.")
 	villa_visual_probe.upgrade_stage = 2
-	_check(villa_visual_probe._should_use_external_model(model_paths[0]), "Villa stage 2 must retain the verified low-rise model while its stage-specific additions are rendered.")
-	villa_visual_probe.upgrade_stage = 3
-	_check(villa_visual_probe._should_use_external_model(model_paths[0]), "Villa stage 3 must retain the verified low-rise model while its stage-specific additions are rendered.")
-	for stage in range(4, 7):
-		villa_visual_probe.upgrade_stage = stage
-		_check(not villa_visual_probe._should_use_external_model(model_paths[0]), "Villa tower stage %d must use the complete independent replacement tower." % stage)
+	_check(villa_visual_probe._should_use_external_model(model_paths[0]), "Upgraded villa must be able to use the local GLTF model.")
 	villa_visual_probe.free()
-	var apartment_visual_probe := Building.new()
-	apartment_visual_probe.building_type = "residential_apartment"
-	apartment_visual_probe.definition = {"category": "residential", "subtype": "apartment"}
-	for stage in range(2, 4):
-		apartment_visual_probe.upgrade_stage = stage
-		_check(apartment_visual_probe._should_use_external_model(model_paths[0]), "Apartment low-rise stage %d must retain the verified imported model." % stage)
-	for stage in range(4, 7):
-		apartment_visual_probe.upgrade_stage = stage
-		_check(not apartment_visual_probe._should_use_external_model(model_paths[0]), "Apartment tower stage %d must use the complete independent replacement tower." % stage)
-	apartment_visual_probe.free()
 	var roof_villa_probe := Building.new()
 	roof_villa_probe.building_type = "la_roof_garden_villa"
 	roof_villa_probe.definition = {"category": "residential", "subtype": "villa"}
@@ -3632,8 +4118,6 @@ func _test_residential_construction_progress_math() -> void:
 	_check(is_equal_approx(probe._get_residential_construction_progress(105), 0.5), "Initial residential construction must use the same timestamp-based visual progress calculation.")
 	var source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	_check(source.contains("func _create_residential_progress_frame") and source.contains("ConstructionFloor_") and source.contains("TowerCraneHoistLoad") and source.contains("TowerCraneHoistCable") and source.contains("ResidentialMobileCrane") and source.contains("ResidentialTowerCrane"), "Residential construction must build staged floor frames and animate a visible crane hoist load.")
-	_check(source.contains("mesh_root.visible = false") and source.contains("old_piece.queue_free()"), "Starting a residential upgrade must hide and remove every mesh from the previous completed home before scaffold construction.")
-	_check(source.contains("func _build_residential_tower(") and source.contains("_build_residential_tower(w, d, body_h, color, floors)"), "Villa stages 4–6 and high-rise apartment stages must use a dedicated replacement tower body, not the low-rise villa shell.")
 	probe.free()
 
 
@@ -3661,24 +4145,6 @@ func _test_residential_six_stage_visual_growth() -> void:
 		_check(visual_height > 0.0, "Ordinary villa stage %d must generate measurable 3D geometry." % stage)
 		if stage > 1:
 			_check(visual_height > measured_heights[stage - 2] + 0.20, "Ordinary villa stage %d must be visibly taller than stage %d (%.2fm <= %.2fm)." % [stage, stage - 1, visual_height, measured_heights[stage - 2]])
-		if stage >= 4:
-			var rotated_roof_panels := 0
-			for visual in probe.mesh_root.get_children():
-				if visual is MeshInstance3D and (abs(visual.rotation.x) > 0.001 or abs(visual.rotation.z) > 0.001):
-					rotated_roof_panels += 1
-			_check(rotated_roof_panels == 0, "Villa tower stage %d must not retain pitched villa roof panels." % stage)
-			var tower_body_found := false
-			for visual in probe.mesh_root.get_children():
-				if visual is MeshInstance3D and visual.mesh is BoxMesh:
-					var box := visual.mesh as BoxMesh
-					if is_equal_approx(box.size.x, 3.4 * 0.88) and is_equal_approx(box.size.z, 3.4 * 0.86):
-						tower_body_found = true
-			_check(tower_body_found, "Villa tower stage %d must have its own full-height structural body." % stage)
-			var side_window_frames := 0
-			for visual in probe.mesh_root.get_children():
-				if visual is MeshInstance3D and abs(abs(visual.position.x) - 3.4 * 0.435) < 0.02 and abs(visual.position.z) > 0.10:
-					side_window_frames += 1
-			_check(side_window_frames >= 8, "Villa tower stage %d must have window frames on both side facades, not only one decorated wall." % stage)
 		if stage == 6:
 			_check(probe.mesh_root.get_child_count() >= 7, "Stage 6 villa must include the Manhattan crown geometry.")
 			var crown_cap := probe.mesh_root.get_child(probe.mesh_root.get_child_count() - 1) as MeshInstance3D
@@ -3686,41 +4152,6 @@ func _test_residential_six_stage_visual_growth() -> void:
 			_check(crown_box != null and is_equal_approx(crown_box.size.y, 0.10), "Stage 6 villa must end with the Art Deco crown's narrow cap detail.")
 		probe.mesh_root.free()
 		probe.free()
-
-	# Apartment plots have their own early high-rise progression. Verify each
-	# generated stage has outward-facing side facade geometry on both sides.
-	for stage in range(1, 7):
-		var apartment := Building.new()
-		apartment.building_type = "residential_apartment"
-		apartment.definition = {"category": "residential", "subtype": "apartment"}
-		apartment.upgrade_stage = stage
-		apartment.mesh_root = Node3D.new()
-		var apartment_floors := apartment._get_residential_stage_floor_count(stage, "apartment")
-		var apartment_height := maxf(2.05, float(apartment_floors) * 1.35)
-		apartment._build_residential(3.4, 3.4, apartment_height, Color(0.72, 0.66, 0.54))
-		var apartment_side_windows := 0
-		for visual in apartment.mesh_root.get_children():
-			if visual is MeshInstance3D and abs(abs(visual.position.x) - 3.4 * 0.435) < 0.02 and abs(visual.position.z) > 0.10:
-				apartment_side_windows += 1
-		_check(apartment_side_windows >= apartment_floors * 4, "Apartment stage %d must have four side-facade windows per floor (expected at least %d, found %d)." % [stage, apartment_floors * 4, apartment_side_windows])
-		var expected_apartment_floors := [1, 3, 5, 7, 9, 12]
-		_check(apartment_floors == int(expected_apartment_floors[stage - 1]), "Apartment stage %d must follow its designed %d-floor progression." % [stage, int(expected_apartment_floors[stage - 1])])
-		apartment.mesh_root.free()
-		apartment.free()
-
-	# Farms deliberately remain low-rise rural properties and must never be
-	# swept into the villa-to-tower conversion at any residential upgrade stage.
-	for stage in range(1, 7):
-		var farm := Building.new()
-		farm.building_type = "residential_farm"
-		farm.definition = {"category": "residential", "subtype": "farm"}
-		farm.upgrade_stage = stage
-		farm.mesh_root = Node3D.new()
-		farm._build_residential(3.4, 3.4, 2.05 + float(stage - 1) * 0.32, Color(0.72, 0.66, 0.54))
-		_check(farm._get_residential_stage_floor_count(stage, "farm") == 1, "Farm stage %d must retain its single-storey rural profile." % stage)
-		_check(farm.mesh_root.get_child_count() >= 5, "Farm stage %d must generate its own complete rural building geometry." % stage)
-		farm.mesh_root.free()
-		farm.free()
 
 
 func _test_regional_building_and_material_gates() -> void:
@@ -3850,22 +4281,18 @@ func _test_region_city_snapshots() -> void:
 		return
 	var original_snapshot: Dictionary = SaveManager.capture_region_snapshot()
 	StorageManager.items = {"metal":7}
-	var marker_path_id := "region_snapshot_marker_path"
-	var marker_points := PackedVector3Array([
-		Vector3(3.0, 0.175, 1.0),
-		Vector3(9.0, 0.175, 1.0)
-	])
-	var marker_widths := PackedFloat32Array([1.16, 1.16])
-	_check(road_system.place_build_path(marker_path_id, marker_points, marker_widths), "Region snapshot test must add a connected Road V3 marker path.")
+	var gateway: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
+	var marker_road := gateway + Vector2i.UP
+	if not road_system.has_road(marker_road):
+		_check(road_system.place_road(marker_road), "Region snapshot test must add a connected marker road.")
 	var capital_snapshot: Dictionary = SaveManager.capture_region_snapshot()
 	_check(capital_snapshot.has("storage") and capital_snapshot.storage.get("items", {}) == {"metal":7}, "A region snapshot must include its own warehouse inventory.")
-	_check(capital_snapshot.has("road_network_v3") and capital_snapshot.has("buildings") and capital_snapshot.has("epic_projects"), "Each region snapshot must include roads, buildings and Epic Project state.")
+	_check(capital_snapshot.has("roads") and capital_snapshot.has("buildings") and capital_snapshot.has("epic_projects"), "Each region snapshot must include roads, buildings and Epic Project state.")
 	GameManager.level = 25
 	RegionManager._refresh_unlocks()
 	_check("sunny_isles" in RegionManager.unlocked_regions, "Sunny Isles must unlock at Mayor Level 25.")
 	RegionManager.region_states["sunny_isles"] = {
-		"roads": [],
-		"road_network_v3": {},
+		"roads": [[gateway.x, gateway.y, 1]],
 		"buildings": [],
 		"epic_projects": {},
 		"storage": {"capacity":StorageManager.DEFAULT_CAPACITY, "items":{"coconut":3}},
@@ -3877,19 +4304,14 @@ func _test_region_city_snapshots() -> void:
 	HappinessManager.low_happiness_time["old_region_home"] = 45.0
 	HappinessManager.home_scores["old_region_home"] = 12.0
 	_check(RegionManager.switch_region("sunny_isles", false), "Unlocked Sunny Isles must open as an independent region.")
-	_check(
-		RegionManager.active_region_id == "sunny_isles"
-		and road_system.get_road_cell_equivalent_count() == 0
-		and road_system.is_path_gateway_connected(RoadSystemV3Script.STARTER_ACCESS_PATH_ID),
-		"A new region must load its own connected Gateway topology without inheriting capital city roads."
-	)
+	_check(RegionManager.active_region_id == "sunny_isles" and road_system.get_road_count() == 1, "A new region must load its own gateway-only road map.")
 	_check(StorageManager.get_count("coconut") == 3 and StorageManager.get_count("metal") == 0, "Switching regions must load the target region warehouse without leaking the capital inventory.")
 	_check(StorageManager.add_item("coconut", 2), "Regional warehouse must accept local production while the region is active.")
 	_check(is_zero_approx(HappinessManager._high_happiness_elapsed), "Switching regions must reset the previous city's high-Happiness XP streak.")
 	_check(HappinessManager.low_happiness_time.is_empty() and HappinessManager.home_scores.is_empty(), "Switching regions must clear cached household Happiness and abandonment timers.")
 	_check(is_equal_approx(GameManager.happiness, 100.0), "An empty new region must calculate its own default Happiness instead of retaining the previous city's score.")
 	_check(RegionManager.switch_region("capital", false), "The saved Capital City must be reachable again.")
-	_check(road_system.graph.get_path(marker_path_id).size() > 0 and road_system.get_path_count() == capital_snapshot.get("road_network_v3", {}).get("paths", []).size(), "Returning to Capital City must restore its independent road layout.")
+	_check(road_system.has_road(marker_road) and road_system.get_road_count() == capital_snapshot.get("roads", []).size(), "Returning to Capital City must restore its independent road layout.")
 	_check(StorageManager.get_count("metal") == 7 and StorageManager.get_count("coconut") == 0, "Returning to the capital must restore its independent warehouse inventory.")
 	_check(RegionManager.switch_region("sunny_isles", false), "Sunny Isles must be switchable after saving its regional inventory.")
 	_check(StorageManager.get_count("coconut") == 5 and StorageManager.get_count("metal") == 0, "Returning to a region must restore its saved regional warehouse inventory.")
@@ -3913,31 +4335,19 @@ func _test_achievements() -> void:
 	var previous_ship_departures := TradeManager.ship_departures
 	AchievementManager.from_save_dict({})
 	var achievement_road_system = get_node_or_null("World/RoadSystem")
-	_check(is_instance_valid(achievement_road_system) and achievement_road_system.get_script() == RoadSystemV3Script, "Road achievement regression requires the live Road V3 graph.")
+	_check(is_instance_valid(achievement_road_system), "Road achievement regression requires the live RoadSystem.")
 	if is_instance_valid(achievement_road_system):
-		var previous_road_network: Dictionary = achievement_road_system.to_dict()
-		achievement_road_system.clear_city_paths()
-		var widths_50 := PackedFloat32Array([1.16, 1.16, 1.16])
-		var points_50 := PackedVector3Array([
-			Vector3(3.0, 0.175, 1.0),
-			Vector3(80.0, 0.175, 1.0),
-			Vector3(80.0, 0.175, 24.0)
-		])
-		_check(achievement_road_system.place_build_path("achievement_road_50", points_50, widths_50), "Road V3 must accept a connected 50-cell equivalent achievement test path.")
-		_check(achievement_road_system.get_road_cell_equivalent_count() == 50, "Connected City progress must count actual connected V3 road length, not path count.")
+		var previous_road_tiles: Dictionary = achievement_road_system.roads.duplicate()
+		achievement_road_system.roads.clear()
+		for road_index in range(50):
+			achievement_road_system.roads[Vector2i(road_index, 0)] = null
 		AchievementManager._check_achievements()
-		_check(not bool(AchievementManager.unlocked.get("road_network", false)), "A 50-cell connected city-road network must not unlock the 75-cell achievement.")
-		achievement_road_system.remove_build_path("achievement_road_50")
-		var points_75 := PackedVector3Array([
-			Vector3(3.0, 0.175, 1.0),
-			Vector3(80.0, 0.175, 1.0),
-			Vector3(80.0, 0.175, 74.0)
-		])
-		_check(achievement_road_system.place_build_path("achievement_road_75", points_75, widths_50), "Road V3 must accept a connected 75-cell equivalent achievement test path.")
-		_check(achievement_road_system.get_road_cell_equivalent_count() == 75, "Road V3 connected city-road length must report exactly 75 two-metre cell equivalents.")
+		_check(not bool(AchievementManager.unlocked.get("road_network", false)), "The 50 free starter highway tiles must not unlock Connected City on a fresh city.")
+		for road_index in range(50, 75):
+			achievement_road_system.roads[Vector2i(road_index, 0)] = null
 		AchievementManager._check_achievements()
-		_check(bool(AchievementManager.unlocked.get("road_network", false)), "Connected City must unlock only after the connected V3 road network reaches 75 cell equivalents.")
-		_check(achievement_road_system.restore_network(previous_road_network), "Road achievement test must restore the exact previous Road V3 snapshot.")
+		_check(bool(AchievementManager.unlocked.get("road_network", false)), "Connected City must unlock only after the road network reaches 75 tiles.")
+		achievement_road_system.roads = previous_road_tiles
 	BuildManager.buildings = {}
 	GameManager.level = 10
 	GameManager.population = 10000
@@ -4916,6 +5326,7 @@ func _run_gameplay_test() -> void:
 	_test_account_profile_restore_isolation()
 	_test_camera_touch_gesture_integration()
 	_test_camera_focus_math()
+	_test_traffic_manager_frame_budget()
 	_test_placement_rotation_contract()
 	_check(is_equal_approx(HappinessManager.BASE_HAPPINESS, 100.0), "A new city home should not start with an unexplained 30% happiness score.")
 	_check(IconAtlas.validate_all_icons(), "One or more local UI icon textures are missing or empty.")
@@ -4930,7 +5341,7 @@ func _run_gameplay_test() -> void:
 	var camera_rig := get_node_or_null("CameraRig")
 	await _test_mixed_hud_world_touch_isolation(input_node, camera_rig)
 	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("max_zoom")), 150.0), "The city camera must expose enough zoom-out range beyond its 84 m opening overview.")
-	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("world_min_x")), -300.0) and is_equal_approx(float(camera_rig.get("world_max_x")), 60.0) and is_equal_approx(float(camera_rig.get("world_min_z")), -380.0) and is_equal_approx(float(camera_rig.get("world_max_z")), 380.0), "The city camera must expose asymmetric pan bounds that cover the expanded inland city and full coastal water view.")
+	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("world_min_x")), -300.0) and is_equal_approx(float(camera_rig.get("world_max_x")), 60.0) and is_equal_approx(float(camera_rig.get("world_min_z")), -240.0) and is_equal_approx(float(camera_rig.get("world_max_z")), 240.0), "The city camera must expose asymmetric pan bounds that cover the expanded inland city and full coastal water view.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalWater") != null, "Coastal water was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/BuildablePlotGrid") != null, "Buildable plot grid was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalHighway") != null, "Coastal highway was not generated.")
@@ -4940,76 +5351,76 @@ func _run_gameplay_test() -> void:
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") != null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") != null, "Batched coastal palm trees were not generated.")
-	_check(WorldPresentationScript.HIGHWAY_LANE_COUNT == 7, "Permanent entrance highway must provide exactly seven lanes across both directions.")
-	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_EASTBOUND_WIDTH, 14.0) and is_equal_approx(WorldPresentationScript.HIGHWAY_WESTBOUND_WIDTH, 11.2) and is_equal_approx(WorldPresentationScript.HIGHWAY_MEDIAN_WIDTH, 0.8), "Permanent highway must use a four-lane and a three-lane carriageway with a separated median.")
-	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, -55.7), "The permanent divided motorway must retain its authored world-space centreline.")
-	_check(WorldPresentationScript.HIGHWAY_LANE_CENTER_X_EASTBOUND.size() == 4 and WorldPresentationScript.HIGHWAY_LANE_CENTER_X_WESTBOUND.size() == 3, "The divided motorway must expose four eastbound and three westbound lane centres.")
-	_check(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_X.size() == 5, "Seven motorway lanes must have five internal lane-divider markings.")
+	_check(WorldPresentationScript.HIGHWAY_LANE_COUNT == 6, "Permanent entrance highway must provide three lanes in each direction.")
+	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_ASPHALT_WIDTH, 24.0), "Permanent highway asphalt must be a genuinely wide divided-motorway surface.")
+	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, TrafficManager.HIGHWAY_WORLD_X), "The rendered motorway centreline must match the traffic simulation world coordinate.")
+	_check(is_equal_approx(float(TrafficManager.HIGHWAY_GRID_X) * 2.0 + 1.0, TrafficManager.HIGHWAY_WORLD_X), "The highway grid column must map exactly onto the rendered motorway centreline.")
+	_check(WorldPresentationScript.HIGHWAY_LANE_CENTER_OFFSETS.size() == TrafficManager.HIGHWAY_LANE_OFFSETS.size(), "Rendered and simulated motorway lane counts must match.")
+	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
+		var lane_offset := TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]
+		_check(is_equal_approx(WorldPresentationScript.HIGHWAY_LANE_CENTER_OFFSETS[lane_index], lane_offset), "Rendered lane centre and vehicle lane offset must match for lane %d." % lane_index)
+		_check(lane_offset > WorldPresentationScript.HIGHWAY_MEDIAN_WIDTH * 0.5 + 0.28 and lane_offset < WorldPresentationScript.HIGHWAY_SHOULDER_LINE_OFFSET - 0.28, "Every vehicle lane must stay between the median and shoulder boundaries.")
+	_check(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_OFFSETS.size() == 2 and is_equal_approx(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_OFFSETS[0], 3.5) and is_equal_approx(WorldPresentationScript.HIGHWAY_LANE_DIVIDER_OFFSETS[1], 6.5), "Three motorway lane centres must have divider markings at their exact midpoints.")
+	var geometry_lane_probe := TrafficVehicle.new()
+	geometry_lane_probe.vehicle_kind = "highway"
+	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
+		geometry_lane_probe.lane_index = lane_index
+		var northbound_lane := geometry_lane_probe._lane_position(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(0, -1))
+		var southbound_lane := geometry_lane_probe._lane_position(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(0, 1))
+		_check(is_equal_approx(northbound_lane.x, TrafficManager.HIGHWAY_WORLD_X + TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]), "Northbound vehicles must occupy the rendered northbound lane centre.")
+		_check(is_equal_approx(southbound_lane.x, TrafficManager.HIGHWAY_WORLD_X - TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]), "Southbound vehicles must occupy the rendered southbound lane centre.")
+	geometry_lane_probe.free()
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
 	_check(EconomyManager.simoleons >= 25000, "Starter Simoleons grant is too small.")
 	_check(EconomyManager.golden_keys >= 10 and EconomyManager.sim_cash >= 25, "Starter premium currency grant is missing.")
 	var road_system = get_node_or_null("World/RoadSystem")
-	_check(road_system != null and road_system.get_script() == RoadSystemV3Script, "Main scene must use Road V3 as its only authoritative road system.")
-	if road_system == null or road_system.get_script() != RoadSystemV3Script:
-		_finish(1)
+	_check(road_system != null, "Main scene has no RoadSystem.")
+	if road_system == null:
+		_finish()
 		return
-	_check(road_system.get_path_count() >= 4, "Road V3 must seed both carriageways, one gateway and the starter street.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "The single city connector must belong to the live Road V3 gateway graph.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_EASTBOUND_PATH_ID), "Eastbound carriageway must connect to the single city gateway.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.HIGHWAY_WESTBOUND_PATH_ID), "Westbound carriageway must connect to the single city gateway.")
-	_check(road_system.should_render_path(RoadSystemV3Script.GATEWAY_PATH_ID) and road_system.should_render_path(RoadSystemV3Script.STARTER_ACCESS_PATH_ID), "Road V3 must render the single two-way gateway and continuous starter street.")
-	for ramp_id in [RoadSystemV3Script.EASTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.EASTBOUND_EXIT_RAMP_ID, RoadSystemV3Script.WESTBOUND_ENTRY_RAMP_ID, RoadSystemV3Script.WESTBOUND_EXIT_RAMP_ID]:
-		_check(road_system.graph.get_path(ramp_id).is_empty(), "Legacy diagonal and elevated ramp paths must be absent: %s" % ramp_id)
-	var directional_routes: Dictionary = road_system.get_directional_traffic_routes()
-	_check(directional_routes.size() == 6, "Road V3 must expose two through routes and four gateway-based traffic flows.")
-	for route_id in directional_routes:
-		var route_points: PackedVector3Array = directional_routes[route_id].get("points", PackedVector3Array())
-		_check(route_points.size() >= 2, "Every motorway traffic flow must have a valid route through the single gateway: %s" % str(route_id))
-		for route_point_index in range(1, route_points.size()):
-			_check(route_points[route_point_index - 1].distance_to(route_points[route_point_index]) >= 0.05, "Directional route must not contain duplicate gateway junction samples: %s" % str(route_id))
-	var live_gateway: Dictionary = road_system.graph.get_path(RoadSystemV3Script.GATEWAY_PATH_ID)
-	var live_gateway_widths: PackedFloat32Array = live_gateway.get("widths", PackedFloat32Array())
-	_check(live_gateway_widths.size() == 2 and is_equal_approx(live_gateway_widths[0], 8.0) and is_equal_approx(live_gateway_widths[1], 8.0), "The city connector must be exactly two lanes, one in each direction.")
-	_check(road_system.graph.get_path(RoadSystemV3Script.HIGHWAY_CONNECTOR_STUB_PATH_ID).is_empty(), "The retired direct highway connector stub must not be generated.")
-	_check(road_system.get_generated_path_mesh_count() >= 4, "Road V3 must render both carriageways, the single gateway and starter access.")
-	var starter_road_snapshot: Dictionary = road_system.to_dict()
-	var starter_road_count: int = road_system.get_path_count()
-	var city_road_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
-	var city_road_funds_before := EconomyManager.simoleons
-	var city_road_validation: Dictionary = road_system.validate_road_path(city_road_cells)
-	_check(bool(city_road_validation.get("valid", false)) and int(city_road_validation.get("cost", -1)) == 100, "Road V3 must validate a two-cell extension from the free starter street with its exact aggregate cost.")
-	if bool(city_road_validation.get("valid", false)):
-		_check(road_system.place_road_path(city_road_cells), "Road V3 must commit a fully validated connected city route.")
-		_check(road_system.is_road_connected_to_gateway(Vector2i(0, 1)), "New Road V3 city paths must remain connected to the highway gateway.")
-		_check(EconomyManager.simoleons == city_road_funds_before - 100, "Road V3 must deduct the validated route cost exactly once.")
-	else:
-		_check(false, "Road V3 route could not be validated: " + str(city_road_validation.get("error", "")))
-	var road_upgrade_cell := Vector2i(0, 1)
-	var saved_level_before_road_test := GameManager.level
-	var saved_money_before_road_test := city_road_funds_before
-	GameManager.level = 8
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 9"), "Road V3 four-lane upgrade must remain locked before City Level 9.")
-	GameManager.level = 9
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 300 and road_system.upgrade_road(road_upgrade_cell), "Road V3 must apply the level-2 width upgrade at City Level 9 for 300 Simoleons.")
-	GameManager.level = 14
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 15"), "Road V3 six-lane upgrade must remain locked before City Level 15.")
-	GameManager.level = 15
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1200 and road_system.upgrade_road(road_upgrade_cell), "Road V3 must apply the level-3 width upgrade at City Level 15 for 1200 Simoleons.")
-	GameManager.level = 19
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 20"), "Road V3 Avenue upgrade must remain locked before City Level 20.")
-	GameManager.level = 20
-	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1500 and road_system.upgrade_road(road_upgrade_cell), "Road V3 must apply the level-4 width upgrade at City Level 20 for 1500 Simoleons.")
-	_check(road_system.get_road_level(road_upgrade_cell) == 4, "Road V3 must persist the upgraded Avenue width in its graph.")
-	_check(not road_system.upgrade_road(RoadSystemV3Script.LEGACY_GATEWAY_CELL), "The permanent gateway and highway paths must never be upgradeable.")
-	GameManager.level = saved_level_before_road_test
-	EconomyManager.simoleons = saved_money_before_road_test
-	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
-	# The road-placement/upgrade fixture occupies the exact starter-home plot
-	# (0, 1). Restore the pre-fixture graph before subsequent building tests so
-	# a test road cannot masquerade as permanent city geometry.
-	_check(road_system.restore_network(starter_road_snapshot), "Road V3 gameplay fixture must restore the original starter network after upgrade assertions.")
-	_check(road_system.get_path_count() == starter_road_count, "Road V3 gameplay fixture leaked its temporary city road into later building-placement tests.")
+	road_system.seed_starter_access()
+	_test_road_gateway_connectivity(road_system)
+	_test_road_traffic_capacity(road_system)
+	await _test_gateway_vehicle_route(road_system)
+	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
+	var starter_road_count: int = road_system.get_road_count()
+	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
+
+	_test_road_painting_drag(road_system)
+	for x in range(6, 18):
+		_check(road_system.place_road(Vector2i(x, 0)), "Could not extend starter road with tile %d." % x)
+
+	# Neighbor-driven road topology and local mesh refresh regression coverage.
+	_check(road_system.get_road_tile_kind(Vector2i(0, 0)) == RoadSystemScript.TILE_T, "A three-neighbor starter-road tile was not classified as a T-junction.")
+	_check(road_system.get_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_T, "The opposite starter-road row did not resolve its T-junction topology.")
+	var topology_center := Vector2i(18, 0)
+	var money_before_topology := EconomyManager.simoleons
+	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road.")
+	_check(EconomyManager.simoleons == money_before_topology - RoadSystemScript.ROAD_COST, "Road placement must retain the existing 50-Simoleon cost.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "A road with one neighbor must be an End/stub.")
+	var first_revision := int(road_system.roads[topology_center].get_meta("road_revision", 0))
+	_check(road_system.place_road(Vector2i(19, 0)), "Could not extend topology test into a straight road.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_STRAIGHT, "Opposite neighbors must produce a Straight tile.")
+	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "Placed road mesh was not refreshed to Straight after its neighbor was added.")
+	_check(int(road_system.roads[topology_center].get_meta("road_revision", 0)) > first_revision, "Road mesh revision did not advance after neighbor placement.")
+	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "The adjacent road mesh was not refreshed after placement.")
+	_check(road_system.place_road(Vector2i(18, -1)), "Could not create topology test corner/T connection.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Three connected neighbors must produce a T-junction.")
+	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_T, "T-junction visual mesh was not refreshed.")
+	_check(road_system.place_road(Vector2i(18, 1)), "Could not complete topology test four-way intersection.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_CROSS, "Four connected neighbors must produce a Cross intersection.")
+	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_CROSS, "Cross visual mesh was not refreshed.")
+	_check(road_system.remove_road(Vector2i(18, 1)), "Could not remove topology test cross arm.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Removing a cross arm must refresh the center back to T.")
+	_check(road_system.remove_road(Vector2i(19, 0)), "Could not remove topology test straight arm.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_CORNER, "Removing one T arm must refresh the center to Corner.")
+	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_CORNER, "Corner visual mesh was not refreshed after road removal.")
+	_check(road_system.remove_road(Vector2i(18, -1)), "Could not remove topology test corner arm.")
+	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "Removing the corner arm must refresh the center to End.")
+	_check(road_system.remove_road(topology_center), "Could not remove topology test center road.")
+	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_END, "Neighbor mesh was not refreshed after deleting the connecting road.")
+
 	var hud = get_node_or_null("HUD")
 	var saved_level := GameManager.level
 	if hud:
@@ -5124,28 +5535,22 @@ func _run_gameplay_test() -> void:
 		hud._unhandled_input(cancel_key)
 		_check(hud.get_node_or_null("BulldozerModeIndicator") == null or not hud.get_node("BulldozerModeIndicator").visible, "X did not hide the bulldozer indicator.")
 		_check(not input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "X/Cancel did not exit bulldozer mode.")
-		# Exercise both demolition tools against independent Road V3 path objects.
-		var test_road_cell := Vector2i(10, 0)
-		var test_road_path := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(37.0, 0.175, 1.0)])
-		var test_road_widths := PackedFloat32Array([1.16, 1.16])
-		_check(road_system.place_build_path("road_bulldoze_test", test_road_path, test_road_widths), "Could not create a connected Road V3 path for road-only demolition.")
+		# Exercise road-only demolition: one asphalt tile disappears, nothing else changes.
+		var test_road_cell := Vector2i(18, 0)
+		_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
 		input_node.set_bulldoze_road_mode(true)
 		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(road_system.has_road(test_road_cell), "First road-only bulldozer tap must request confirmation without removing the V3 path.")
-		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(not road_system.has_road(test_road_cell), "Confirmed road-only bulldozer action did not remove the selected V3 path.")
+		_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected asphalt tile.")
 		input_node.set_bulldoze_road_mode(false)
-		var general_road_cell := Vector2i(10, 0)
-		var general_road_path := PackedVector3Array([Vector3(3.0, 0.175, 1.0), Vector3(37.0, 0.175, 2.0)])
-		_check(road_system.place_build_path("general_bulldoze_test", general_road_path, test_road_widths), "Could not create a connected Road V3 path for general bulldozer.")
+		# The general bulldozer must also remove road tiles without touching buildings.
+		var general_road_cell := Vector2i(18, 0)
+		_check(road_system.place_road(general_road_cell), "Could not create test road tile for general bulldozer.")
 		input_node.set_bulldoze_mode(true)
 		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(road_system.has_road(general_road_cell), "First general bulldozer tap must request confirmation without removing asphalt.")
-		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(not road_system.has_road(general_road_cell), "Confirmed general bulldozer action did not remove the selected V3 path.")
+		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove a road tile.")
 		input_node.set_bulldoze_mode(false)
 		# General building demolition requires a second tap and unregisters the whole footprint.
-		var demo_cell := Vector2i(8, 1)
+		var demo_cell := Vector2i(12, 1)
 		_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
 		var demo_building = BuildManager.building_at_cell(demo_cell)
 		var population_before_demo := GameManager.population
@@ -5162,7 +5567,7 @@ func _run_gameplay_test() -> void:
 		input_node.set_bulldoze_mode(false)
 		# Factory removal must release its factory slot as well as its occupied cells.
 		var factories_before_demo := BuildManager.factory_count
-		var factory_demo_cell := Vector2i(8, 1)
+		var factory_demo_cell := Vector2i(14, 1)
 		_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
 		var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
 		_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
@@ -5218,46 +5623,7 @@ func _run_gameplay_test() -> void:
 	else:
 		_check(false, "HUD node is missing for building submenu tests.")
 	GameManager.level = saved_level
-	# A saved building must restore even when its original population unlock is
-	# not yet reconstructed. New placement still obeys the population gate.
-	var restore_gate_level := GameManager.level
-	var restore_gate_population := GameManager.population
-	GameManager.level = 60
-	GameManager.population = 0
-	var restore_road_system = get_node_or_null("World/RoadSystem")
-	var restore_depot_access_id := "restore_trade_depot_access"
-	var restore_depot_access_points := PackedVector3Array([
-		Vector3(3.0, 0.175, 1.0),
-		Vector3(3.0, 0.175, 2.0),
-		Vector3(23.0, 0.175, 2.0)
-	])
-	var restore_depot_access_widths := PackedFloat32Array([1.16, 1.16, 1.16])
-	var restore_depot_road_ready: bool = false
-	if restore_road_system is RoadSystemV3Script:
-		var restore_depot_validation: Dictionary = restore_road_system.validate_build_path(restore_depot_access_id, restore_depot_access_points, restore_depot_access_widths)
-		print("[GameplaySmoke] Trade Depot road fixture validation=", restore_depot_validation, " graph_paths=", restore_road_system.graph.get_path_ids())
-		restore_depot_road_ready = bool(restore_road_system.place_build_path(restore_depot_access_id, restore_depot_access_points, restore_depot_access_widths))
-	_check(restore_depot_road_ready, "Saved Trade Depot restoration fixture must provide a Gateway-connected road frontage.")
-	_check(not BuildManager.can_place_at(Vector2i(8, 1), "trade_depot"), "New Trade Depot placement must remain population-locked below 8,000 residents.")
-	_check(BuildManager.can_place_at(Vector2i(8, 1), "trade_depot", 0, true), "Saved Trade Depot must restore before city population is recalculated, without reapplying the original population unlock gate.")
-	_check(BuildManager.get_restore_placement_block_reason(Vector2i(0, 1), "__missing_building__", 0).contains("unknown building type"), "City restore diagnostics must identify unknown saved building IDs.")
-	var restore_gate_money := EconomyManager.simoleons
-	EconomyManager.simoleons = 0
-	var restored_trade_depot := BuildManager.place_building(Vector2i(8, 1), "trade_depot", 1, "completed", 0, true)
-	_check(restored_trade_depot, "Saved Trade Depot must restore even when the current Simoleon balance is below its original purchase price.")
-	if restored_trade_depot:
-		var restored_trade_depot_node := BuildManager.building_at_cell(Vector2i(8, 1))
-		if restored_trade_depot_node != null:
-			BuildManager.unregister_building(restored_trade_depot_node.building_id)
-			restored_trade_depot_node.queue_free()
-	EconomyManager.simoleons = restore_gate_money
-	GameManager.level = restore_gate_level
-	GameManager.population = restore_gate_population
-	if restore_depot_road_ready:
-		restore_road_system.remove_path(restore_depot_access_id)
-	var disconnected_cells: Array[Vector2i] = [Vector2i(20, 20), Vector2i(21, 20)]
-	var disconnected_route: Dictionary = road_system.validate_road_path(disconnected_cells)
-	_check(not bool(disconnected_route.get("valid", false)), "A disconnected Road V3 route was incorrectly accepted.")
+	_check(not road_system.place_road(Vector2i(20, 20)), "Disconnected road was incorrectly accepted.")
 	_check(not BuildManager.can_place_at(Vector2i(20, 20), "residential_1"), "Building without road access was incorrectly accepted.")
 	_test_drag_gestures_do_not_place()
 
@@ -5270,14 +5636,11 @@ func _run_gameplay_test() -> void:
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
 	_check(BuildManager.building_at_cell(Vector2i(1, 2)) == indexed_house, "Building cell index did not cover the full house footprint.")
 	var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
-	if indexed_house != null and footprint_test_camera != null:
-		var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
-		_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
-		# Normal taps resolve the visible building volume before the ground cell.
-		_check(input_node._visible_building_for_tap(construction_roof_screen) == indexed_house, "A normal facade/roof tap must resolve the visible building instead of the ground cell behind it.")
-		input_node._begin_move_from_screen(77, construction_roof_screen)
-	else:
-		_check(false, "Building interaction probe cannot continue because the starter house was not placed.")
+	var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
+	_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
+	# Normal taps resolve the visible building volume before the ground cell.
+	_check(input_node._visible_building_for_tap(construction_roof_screen) == indexed_house, "A normal facade/roof tap must resolve the visible building instead of the ground cell behind it.")
+	input_node._begin_move_from_screen(77, construction_roof_screen)
 	_check(get_node("HUD/StatusLabel").text == "Still under construction", "Long-pressing the visible roof of a building under construction did not report construction status.")
 	input_node._begin_move_from_screen(78, footprint_test_camera.unproject_position(BuildManager.grid_to_world(Vector2i(12, 12))))
 	_check(get_node("HUD/StatusLabel").text == "No building selected. Press and hold directly on a building to move it.", "Long-pressing empty ground did not provide feedback.")
@@ -5301,10 +5664,6 @@ func _run_gameplay_test() -> void:
 
 	await _wait_seconds(4.5)
 	var home = _find_building("residential_1")
-	if not is_instance_valid(home):
-		_check(false, "Residential upgrade acceptance cannot continue because the starter home was not placed.")
-		_finish(1)
-		return
 	var city_needs_snapshot: Dictionary = CityDemandManager.get_city_snapshot()
 	_check(int(city_needs_snapshot.get("summary", {}).get("homes", 0)) >= 1, "City Needs must aggregate completed residential buildings.")
 	var nails_need_found := false
@@ -6152,23 +6511,44 @@ func _run_gameplay_test() -> void:
 	_check(home != null and home.upgrade_in_progress and home.upgrade_stage == 2, "Second residential upgrade must remain in progress before save.")
 	home.upgrade_finish_unix = int(Time.get_unix_time_from_system()) + 3600
 
-	# Keep a real, persistent Avenue away from the starter-home footprint.
-	# The earlier placement/upgrade fixture is intentionally rolled back so it
-	# cannot occupy the first residential plot; this route separately verifies
-	# that Road V3 width tiers survive the actual save/load cycle.
-	var saved_avenue_route: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
-	var saved_avenue_validation: Dictionary = road_system.validate_road_path(saved_avenue_route)
-	_check(bool(saved_avenue_validation.get("valid", false)), "A persistent save-test Avenue route must validate from the starter street: %s" % str(saved_avenue_validation.get("error", "")))
-	if bool(saved_avenue_validation.get("valid", false)):
-		_check(road_system.place_road_path(saved_avenue_route), "A persistent save-test Avenue route must be committed before saving.")
-		var save_avenue_level_before := GameManager.level
-		GameManager.level = 20
-		for _upgrade_step in range(3):
-			if road_system.get_road_level(Vector2i(2, 0)) < 4:
-				_check(road_system.upgrade_road(Vector2i(2, 0)), "The persistent save-test Avenue must reach level 4.")
-		GameManager.level = save_avenue_level_before
-	_check(road_system.get_road_level(Vector2i(2, 0)) == 4, "The persistent save-test road must be an Avenue before saving.")
-	var saved_road_path_count: int = road_system.get_path_count()
+	# Verify the four supported road tiers, their real unlock levels and the
+	# researched upper-end per-tile upgrade costs before persisting the city.
+	var road_upgrade_cell := Vector2i(0, 0)
+	var saved_level_before_road_test := GameManager.level
+	var saved_money_before_road_test := EconomyManager.simoleons
+	GameManager.level = 8
+	EconomyManager.simoleons = 5000
+	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 9"), "Four-lane roads must remain locked before City Level 9.")
+	GameManager.level = 9
+	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 300, "Four-lane road upgrade must use the sourced 300-Simoleon upper-range per-tile cost.")
+	_check(road_system.upgrade_road(road_upgrade_cell), "A road must upgrade to four lanes at City Level 9.")
+	_check(road_system.get_road_level(road_upgrade_cell) == 2, "Four-lane upgrade did not persist its road tier.")
+	GameManager.level = 14
+	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 15"), "Six-lane roads must remain locked before City Level 15.")
+	GameManager.level = 15
+	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1200, "Six-lane road upgrade must use the sourced 1200-Simoleon upper-range per-tile cost.")
+	_check(road_system.upgrade_road(road_upgrade_cell), "A four-lane road must upgrade to six lanes at City Level 15.")
+	GameManager.level = 19
+	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("City Level 20"), "Avenues must remain locked before City Level 20.")
+	GameManager.level = 20
+	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1500, "Avenue upgrade must use the sourced 1500-Simoleon upper-range per-tile cost.")
+	_check(road_system.upgrade_road(road_upgrade_cell), "A six-lane road must upgrade to an Avenue at City Level 20.")
+	_check(road_system.get_road_level(road_upgrade_cell) == 4, "Avenue upgrade did not reach road tier four.")
+	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("already an Avenue"), "An Avenue must reject further upgrades.")
+	_check(road_system.get_road_upgrade_error(RoadSystemScript.GATEWAY_ROAD_CELL).contains("Gateway"), "The permanent highway Gateway must not be upgraded.")
+
+	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
+	GameManager.level = 9
+	var refund_test_cell := Vector2i(18, 0)
+	_check(road_system.place_road(refund_test_cell), "Could not create the isolated road tile for the upgrade-refund test.")
+	_check(road_system.upgrade_road(refund_test_cell), "Refund test road could not be upgraded to four lanes.")
+	var money_before_refund := EconomyManager.simoleons
+	_check(road_system.remove_road(refund_test_cell), "Could not bulldoze the upgraded refund-test road.")
+	_check(EconomyManager.simoleons == money_before_refund + 150, "Bulldozing a four-lane road must refund 50% of its latest 300-Simoleon upgrade.")
+	GameManager.level = saved_level_before_road_test
+	EconomyManager.simoleons = saved_money_before_road_test
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
+
 	var saved_population_expected := GameManager.population
 	var saved_level_expected := GameManager.level
 	var saved_experience_expected := GameManager.experience
@@ -6187,7 +6567,10 @@ func _run_gameplay_test() -> void:
 	BuildManager.buildings.clear()
 	BuildManager.building_cells.clear()
 	BuildManager.factory_count = 0
-	_check(road_system.clear_city_paths(), "Road V3 must clear only city paths while preserving permanent highway and starter access.")
+	for road_mesh in road_system.roads.values():
+		if is_instance_valid(road_mesh):
+			road_mesh.queue_free()
+	road_system.roads.clear()
 	await get_tree().process_frame
 	GameManager.experience = 0
 	_check(SaveManager.load_game(), "SaveManager could not restore the saved city.")
@@ -6201,9 +6584,9 @@ func _run_gameplay_test() -> void:
 		_check(restored_xp_progress != null and int(restored_xp_progress.value) == saved_experience_expected, "HUD XP progress bar must refresh immediately after loading a saved city.")
 	GameManager.xp_changed.disconnect(xp_restore_listener)
 	var restored_home = _find_building("residential_1")
-	_check(road_system.get_path_count() == saved_road_path_count, "Road network was not restored from save.")
-	_check(road_system.is_path_gateway_connected(RoadSystemV3Script.GATEWAY_PATH_ID), "Save/load must restore the permanent highway gateway before other road tiles.")
-	_check(road_system.get_road_level(Vector2i(2, 0)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
+	_check(road_system.get_road_count() == starter_road_count + 16, "Road network was not restored from save.")
+	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "Save/load must restore the permanent highway gateway before other road tiles.")
+	_check(road_system.get_road_level(Vector2i(0, 0)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
 	_check(BuildManager.buildings.size() == 5, "All five buildings were not restored from save.")
 	_check(restored_home != null and restored_home.upgrade_stage == 2, "House upgrade stage was not restored.")
 	_check(restored_home != null and is_equal_approx(restored_home.rotation.y, PI * 0.5), "Building orientation must survive save/load.")
@@ -6235,17 +6618,8 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_placement_error(Vector2i(35, 0)).contains("locked"), "Road placement must reject unopened land with a clear expansion message.")
 	_check(road_system.get_road_placement_error(Vector2i(-24, 0)).contains("highway asphalt"), "New roads must not be placed over the permanent highway asphalt.")
 	_check(road_system.get_road_placement_error(Vector2i(-24, 5)).contains("highway asphalt"), "The full highway asphalt width must remain reserved even outside the seeded Gateway road rows.")
-	# Legacy saved roads on the reserved asphalt edge must still restore without using the new placement action.
-	# Exercise the supported legacy-save migration path rather than calling
-	# the removed V1/V2 tile mutation API on the Road V3 runtime.
-	var road_graph_before_legacy_restore: Dictionary = road_system.to_dict()
-	var legacy_reserved_edge_roads: Array = []
-	for legacy_y in range(-1, 21):
-		legacy_reserved_edge_roads.append([-23, legacy_y, 1])
-	legacy_reserved_edge_roads.append([-24, 20, 1])
-	var legacy_reserved_restore: Dictionary = road_system.migrate_legacy_roads(legacy_reserved_edge_roads)
-	_check(bool(legacy_reserved_restore.get("valid", false)), "Legacy saved roads on the reserved asphalt edge must migrate through Road V3 without using the new placement action: %s" % str(legacy_reserved_restore.get("error", "")))
-	_check(road_system.restore_network(road_graph_before_legacy_restore), "The reserved-edge legacy migration fixture must restore the original Road V3 graph after its assertions.")
+	_check(road_system.restore_road(Vector2i(-24, 20)), "Legacy saved roads on the reserved asphalt edge must still restore without using the new placement action.")
+	_check(road_system.remove_road(Vector2i(-24, 20)), "The reserved-edge road restoration smoke fixture must clean up successfully.")
 	_check(LandExpansionManager.get_available_expansion_tiles().has(expansion_test_tile), "A plot directly adjacent to owned land must be available for expansion.")
 	_check(not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(-16, 0)) and not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(-4, 0)) and LandExpansionManager.get_available_expansion_tiles().has(Vector2i(3, 0)) and not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(7, 0)), "Expansion choices must span the inland landmass while excluding the motorway and following the curved sandy coastline.")
 	_check(not LandExpansionManager.expand_tile(expansion_test_tile), "Land expansion must reject a purchase when any required Dozer item is missing.")
@@ -6280,14 +6654,12 @@ func _run_gameplay_test() -> void:
 	LandExpansionManager.from_save_dict(previous_land_state)
 	var legacy_land_state: Dictionary = {"owned_tiles": [[-3, -3]]}
 	LandExpansionManager.from_save_dict(legacy_land_state)
-	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-5, -2], "rotation_quarters":0}])
+	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-25, -2], "rotation_quarters":0}])
 	_check(LandExpansionManager.is_cell_unlocked(Vector2i(35, 0)), "A version 3 save must migrate legacy road/building plots to owned land before restoring the city.")
-	_check(LandExpansionManager.is_cell_unlocked(Vector2i(-5, -2)), "A legacy building beside the starter street must retain ownership of its original non-asphalt plot.")
 	var previous_test_simoleons := EconomyManager.simoleons
 	EconomyManager.simoleons = 100000000
 	_check(not BuildManager.can_place_at(Vector2i(-25, -2), "residential_1", 0), "New building placement must reject the permanent highway asphalt corridor.")
-	# Legacy saved buildings beside the starter street must remain restorable when their original plot is outside the actual asphalt footprint.
-	_check(BuildManager.can_place_at(Vector2i(-5, -2), "residential_1", 0, true), "Legacy saved buildings beside the starter street must remain restorable after their old plots are migrated.")
+	_check(BuildManager.can_place_at(Vector2i(-25, -2), "residential_1", 0, true), "Legacy saved buildings on the reserved highway edge must remain restorable after their old plots are migrated.")
 	EconomyManager.simoleons = previous_test_simoleons
 	LandExpansionManager.from_save_dict(previous_land_state)
 	StorageManager.items = previous_storage_items
@@ -6319,6 +6691,8 @@ func _run_gameplay_test() -> void:
 		print("[GameplaySmoke] PASS: road network, footprint collision, road access, touch drag safety, fire hazard coverage/smoke timers, construction, production, collection, crafting, utilities, upgrade, population, save and load.")
 	else:
 		push_error("[GameplaySmoke] FAILURES: %d" % failures.size())
+	TrafficManager.vehicle_simulation_enabled = false
+	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	_finish(0 if failures.is_empty() else 1)
 

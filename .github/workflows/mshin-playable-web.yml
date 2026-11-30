@@ -155,12 +155,7 @@ jobs:
             }
           });
           const errors = [];
-          let interactionStage = 'startup and game initialization';
-          page.on('pageerror', error => {
-            const diagnostic = { stage: interactionStage, message: error.message, stack: error.stack || '(no stack)' };
-            errors.push(diagnostic);
-            console.log('[desktop pageerror] ' + JSON.stringify(diagnostic));
-          });
+          page.on('pageerror', error => errors.push(error.message));
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
           page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
@@ -275,7 +270,6 @@ jobs:
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
           const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
 
-          interactionStage = 'two-finger pinch, pan and twist';
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
             touchPoints: [touch(1, centerX - 42, centerY), touch(2, centerX + 42, centerY)]
@@ -296,7 +290,6 @@ jobs:
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/02-near-zoom.png');
           // Reverse pinch to capture the medium/overview transition.
-          interactionStage = 'reverse two-finger pinch';
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
             touchPoints: [touch(4, centerX - 78, centerY), touch(5, centerX + 78, centerY)]
@@ -308,7 +301,6 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/03-medium-zoom.png');
-          interactionStage = 'single-finger pan';
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
             touchPoints: [touch(3, centerX, centerY)]
@@ -318,50 +310,25 @@ jobs:
             touchPoints: [touch(3, centerX + 36, centerY + 22)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          // Move the highway gateway into the viewport center, then zoom far
-          // enough to inspect ramp portals, guardrails and lane markings.
-          interactionStage = 'highway gateway pan and pinch';
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(6, centerX, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(6, centerX + 180, centerY + 18)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(250);
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(7, centerX - 48, centerY), touch(8, centerX + 48, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(7, centerX - 145, centerY), touch(8, centerX + 145, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
-          await capture('artifacts/visual-acceptance/04-highway-detail.png');
           await touchSession.detach();
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
             throw new Error('Game canvas became hidden after single- and multi-touch gestures');
           }
           if (errors.length) {
-            console.log('[desktop page errors] ' + JSON.stringify(errors, null, 2));
-            throw new Error('Browser page errors: ' + errors.map(error => error.message).join(' | '));
+            throw new Error('Browser page errors: ' + errors.join(' | '));
           }
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway close-up pan and pinch'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan'],
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          if (captures.length !== 4) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom and highway-detail PNG captures; received ' + captures.length);
+          if (captures.length !== 3) {
+            throw new Error('Visual acceptance requires all overview, near-zoom and medium-zoom PNG captures; received ' + captures.length);
           }
           // SwiftShader can leave Chromium's GPU utility process alive after
           // the page has closed. All assertions and PNG writes are complete at
