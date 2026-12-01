@@ -11,7 +11,7 @@ const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
 # No outer sidewalk/curb extension: the complete city-road footprint must never exceed the motorway throat.
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.0, 0.0, 0.0, 0.0]
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
 const CURB_WIDTH: float = 0.08
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
@@ -194,6 +194,7 @@ func _rebuild_road_surface_occupancy() -> void:
 			continue
 		var level := get_road_level(road_cell)
 		var half_width := ROAD_HALF_WIDTH_BY_LEVEL[level - 1]
+		var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
 		if road_cell == GATEWAY_ROAD_CELL:
 			half_width = MOTORWAY_CARRIAGEWAY_WIDTH * 0.5
 		var tile_center := Vector3(
@@ -206,8 +207,8 @@ func _rebuild_road_surface_occupancy() -> void:
 			var right_direction := -left_direction
 			var left_connected: bool = arms.has(left_direction)
 			var right_connected: bool = arms.has(right_direction)
-			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else half_width
-			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else half_width
+			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else half_width + CURB_WIDTH + sidewalk_width
+			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else half_width + CURB_WIDTH + sidewalk_width
 			var side_offset := (right_extent - left_extent) * 0.5
 			var arm_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * side_offset
 			var half_x := HALF_SEGMENT if direction.x != 0 else (left_extent + right_extent) * 0.5
@@ -690,8 +691,8 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 
 	_add_road_markings(marking_tool, white_marking_tool, sidewalk_tool, grid_pos, tile_kind, arms, road_level)
 	marking_boxes = _count_marking_boxes(tile_kind, arms, grid_pos)
-	white_marking_boxes = arms.size() * 5 if tile_kind == TILE_CROSS else arms.size() * _lane_divider_offsets(road_level).size() * 2
-	if tile_kind == TILE_CROSS:
+	white_marking_boxes = arms.size() * 5 if tile_kind in [TILE_CROSS, TILE_T] else arms.size() * _lane_divider_offsets(road_level).size() * 2
+	if tile_kind in [TILE_CROSS, TILE_T]:
 		sidewalk_boxes += 4
 
 	var road_mesh := ArrayMesh.new()
@@ -765,15 +766,11 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	elif tile_kind != TILE_CROSS:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
-	if tile_kind == TILE_CROSS:
+	if tile_kind == TILE_CROSS or tile_kind == TILE_T:
 		for direction in arms:
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
-		# Small raised corner pads keep pedestrian space visually connected
-		# through a four-way intersection instead of ending sidewalks abruptly.
-		for x_side in [-1.0, 1.0]:
-			for z_side in [-1.0, 1.0]:
-				var corner_center := Vector3(x_side * 0.82, 0.095, z_side * 0.82)
-				_append_top_quad(sidewalk_surface_tool, grid_pos, corner_center, Vector3(0.34, 0.06, 0.34))
+			_add_stop_line(white_surface_tool, grid_pos, direction)
+		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 
 	if tile_kind == TILE_CORNER:
@@ -849,14 +846,34 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 				var dash_size: Vector3 = Vector3(0.56, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.56)
 				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
-func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
-	var lateral := Vector2i(-direction.y, direction.x)
-	for stripe_index in range(5):
-		var lateral_offset := (float(stripe_index) - 2.0) * 0.22
-		var center := _direction_to_world(direction) * 0.57 + _direction_to_world(lateral) * lateral_offset
-		center.y = 0.089
-		var stripe_size := Vector3(0.10, 0.006, 0.075) if direction.x != 0 else Vector3(0.075, 0.006, 0.10)
+	# Zebra bars run perpendicular to vehicle travel and span nearly the full
+	# 7.4 m carriageway. Four bars plus a stop line form a readable crossing.
+	for stripe_index in range(4):
+		var along_offset := 0.30 + float(stripe_index) * 0.20
+		var center := _direction_to_world(direction) * along_offset
+		center.y = 0.092
+		var stripe_size := Vector3(0.18, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.6) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.6, 0.006, 0.18)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
+
+func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
+	var center := _direction_to_world(direction) * 0.94
+	center.y = 0.092
+	var line_size := Vector3(0.09, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.5) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.5, 0.006, 0.09)
+	_append_top_quad(surface_tool, grid_pos, center, line_size)
+
+func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
+	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1]
+	if sidewalk_width <= 0.0:
+		return
+	var corner_offset := MOTORWAY_CARRIAGEWAY_WIDTH * 0.5 + CURB_WIDTH + sidewalk_width * 0.5
+	for x_side in [-1.0, 1.0]:
+		for z_side in [-1.0, 1.0]:
+			var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
+			var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
+			# A corner island exists only where both street approaches meet.
+			if arms.has(horizontal_arm) and arms.has(vertical_arm):
+				var corner_center := Vector3(x_side * corner_offset, 0.035, z_side * corner_offset)
+				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
