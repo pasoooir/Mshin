@@ -11,6 +11,8 @@ const ROAD_WIDTH := 7.4
 const ROAD_SURFACE_Y := 0.08
 const HIGHWAY_SURFACE_Y := 0.16
 const CROSSING_START_X := -120.0
+const HIGHWAY_WEST_EDGE_X := -113.0
+const HIGHWAY_EAST_EDGE_X := -57.0
 
 
 static func get_gateway_center() -> Vector3:
@@ -39,11 +41,16 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		push_warning("[GatewayConnector] Gateway cell is not seeded yet; crossing will meet its reserved boundary.")
 
 	var gateway_edge := get_gateway_west_edge()
-	# One straight two-way road crosses both carriageways and meets the city Gateway.
-	var start := Vector3(CROSSING_START_X, HIGHWAY_SURFACE_Y, gateway_edge.z)
-	var finish := gateway_edge
-	var points := PackedVector3Array([start, finish])
-	var widths := PackedFloat32Array([ROAD_WIDTH, ROAD_WIDTH])
+	# Keep the crossing at the exact motorway asphalt height across both
+	# carriageways. Grade changes happen only outside the motorway shoulders,
+	# so the highway mesh cannot cover the connector in the intersection.
+	var points := PackedVector3Array([
+		Vector3(CROSSING_START_X, ROAD_SURFACE_Y, gateway_edge.z),
+		Vector3(HIGHWAY_WEST_EDGE_X, HIGHWAY_SURFACE_Y, gateway_edge.z),
+		Vector3(HIGHWAY_EAST_EDGE_X, HIGHWAY_SURFACE_Y, gateway_edge.z),
+		gateway_edge
+	])
+	var widths := PackedFloat32Array([ROAD_WIDTH, ROAD_WIDTH, ROAD_WIDTH, ROAD_WIDTH])
 	var crossing := RoadContainerScript.create_segment("CityHighwayAtGradeCrossing", points, widths, asphalt, 8.0)
 	if crossing == null:
 		push_error("[GatewayConnector] Could not create the at-grade crossing surface.")
@@ -54,7 +61,7 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	marking_material.albedo_color = Color("#F4F1E8")
 	marking_material.roughness = 0.9
 	marking_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var length := finish.x - start.x
+	var length := gateway_edge.x - CROSSING_START_X
 	for item in [
 		{"name": "CrossingCenterDivider", "z": 0.0, "width": 0.10},
 		{"name": "CrossingNorthEdge", "z": -3.58, "width": 0.12},
@@ -65,7 +72,9 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		var line := MeshInstance3D.new()
 		line.name = str(item["name"])
 		line.mesh = mesh
-		line.position = Vector3((start.x + finish.x) * 0.5, (start.y + finish.y) * 0.5 + 0.025, gateway_edge.z + float(item["z"]))
+		# Markings stay visible over the motorway surface; their slight
+		# clearance prevents z-fighting with the highway asphalt.
+		line.position = Vector3((CROSSING_START_X + gateway_edge.x) * 0.5, HIGHWAY_SURFACE_Y + 0.035, gateway_edge.z + float(item["z"]))
 		line.material_override = marking_material
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(line)
