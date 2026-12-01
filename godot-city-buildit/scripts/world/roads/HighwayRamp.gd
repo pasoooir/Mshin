@@ -11,6 +11,7 @@ const CARRIAGEWAY_OFFSET := 13.35
 const ROAD_Y := 0.08
 const RAMP_START_Y := 0.16
 const ENTRY_RAMP_DECK_HEIGHT := 5.8
+const EXIT_RAMP_START_Z := -12.0
 const ENTRY_RAMP_START_Z := -112.0
 const DECK_THICKNESS := 0.34
 const DECK_SEGMENT_OVERLAP := 0.16
@@ -21,10 +22,11 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 	# Highway-to-city exit leaves the outside edge of the south-to-north carriageway.
 	var outer_edge_x := highway_center_x + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
 	var start_center_x := outer_edge_x + RAMP_START_WIDTH * 0.5
-	var start := Vector3(start_center_x, RAMP_START_Y, -112.0)
+	var start := Vector3(start_center_x, RAMP_START_Y, EXIT_RAMP_START_Z)
 	var finish := Vector3(gateway_approach.x, ROAD_Y, gateway_approach.z)
-	var control_a := Vector3(start_center_x, RAMP_START_Y, -72.0)
-	var control_b := Vector3(gateway_approach.x - 12.0, 0.105, gateway_approach.z - 18.0)
+	# Keep the exit beside the gateway, not parallel to the motorway for 110 m.
+	var control_a := start + Vector3(0.0, 0.0, 4.0)
+	var control_b := finish - Vector3(3.0, 0.0, 0.0)
 	return RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 32)
 
 
