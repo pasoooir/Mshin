@@ -84,10 +84,10 @@ func _initialize() -> void:
 		HighwayRampScript.build_entry(ramp_parent, asphalt, -80.0, Vector3(-52.0, 0.08, -10.0))
 		var entry_root := ramp_parent.get_node_or_null("CityToHighwayEntryRampSurface")
 		_expect(entry_root != null, "The raised entry ramp must create its named scene node.")
+		var deck_count := 0
+		var barrier_count := 0
+		var pier_count := 0
 		if entry_root != null:
-			var deck_count := 0
-			var barrier_count := 0
-			var pier_count := 0
 			for child in entry_root.get_children():
 				if child.name.begins_with("RoadDeck_"):
 					deck_count += 1
