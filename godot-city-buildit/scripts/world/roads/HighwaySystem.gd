@@ -132,8 +132,9 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 	if gateway_approach == Vector3.ZERO:
 		push_error("[HighwaySystem] Gateway connector could not be created.")
 		return
-	var highway_to_city := HighwayRampScript.build(parent, asphalt, HIGHWAY_CENTER_X, gateway_approach)
-	var city_to_highway := HighwayRampScript.build_entry(parent, asphalt, HIGHWAY_CENTER_X, gateway_approach)
+	# Each one-way ramp meets a different lane of the two-way city gateway.
+	var highway_to_city := HighwayRampScript.build(parent, asphalt, HIGHWAY_CENTER_X, GatewayConnectorScript.get_exit_approach())
+	var city_to_highway := HighwayRampScript.build_entry(parent, asphalt, HIGHWAY_CENTER_X, GatewayConnectorScript.get_entry_approach())
 	if highway_to_city.size() < 2 or city_to_highway.size() < 2:
 		push_error("[HighwaySystem] One of the independent motorway ramps could not be created.")
 
