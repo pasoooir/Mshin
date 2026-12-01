@@ -2951,7 +2951,7 @@ func _test_drag_gestures_do_not_place() -> void:
 	# Exercise all three main placement categories through the actual touch
 	# event path, not by calling BuildManager.place_building directly.
 	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-2, 4))
-	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(0, 1))
+	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(0, 4))
 	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(2, 4))
 
 	# A two-finger gesture must remain camera navigation and never place.
@@ -5733,11 +5733,11 @@ func _run_gameplay_test() -> void:
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
-	_check(BuildManager.can_place_at(Vector2i(0, 1)), "House plot beside road should be valid.")
-	_check(BuildManager.place_building(Vector2i(0, 1)), "Could not place starter house.")
-	var construction_fixture = BuildManager.building_at_cell(Vector2i(0, 1))
+	_check(BuildManager.can_place_at(Vector2i(0, 4)), "House plot beside road should be valid.")
+	_check(BuildManager.place_building(Vector2i(0, 4)), "Could not place starter house.")
+	var construction_fixture = BuildManager.building_at_cell(Vector2i(0, 4))
 	_check(construction_fixture != null and construction_fixture.construction_finish_unix > int(Time.get_unix_time_from_system()), "New construction must store an authoritative finish timestamp.")
-	var indexed_house = BuildManager.building_at_cell(Vector2i(0, 1))
+	var indexed_house = BuildManager.building_at_cell(Vector2i(0, 4))
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
 	_check(BuildManager.building_at_cell(Vector2i(1, 5)) == indexed_house, "Building cell index did not cover the full house footprint.")
 	var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
@@ -5752,18 +5752,18 @@ func _run_gameplay_test() -> void:
 	_check(not BuildManager.can_place_at(Vector2i(1, 4), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
 
 	BuildManager.select_building("industrial_1")
-	_check(BuildManager.place_building(Vector2i(2, 1)), "Could not place factory.")
+	_check(BuildManager.place_building(Vector2i(2, 4)), "Could not place factory.")
 	BuildManager.select_building("building_supplies")
 	_check(BuildManager.place_building(Vector2i(4, 4)), "Could not place Building Supplies shop.")
 	BuildManager.select_building("power_wind")
 	var money_before_starter_utilities := EconomyManager.simoleons
 	StorageManager.items = {}
-	_check(BuildManager.can_place_at(Vector2i(6, 1), "power_wind"), "Starter wind power must be placeable at Level 1 without a material inventory prerequisite.")
-	_check(BuildManager.place_building(Vector2i(6, 1), "power_wind"), "Could not place starter wind power using its Simoleon cost alone.")
+	_check(BuildManager.can_place_at(Vector2i(6, 4), "power_wind"), "Starter wind power must be placeable at Level 1 without a material inventory prerequisite.")
+	_check(BuildManager.place_building(Vector2i(6, 4), "power_wind"), "Could not place starter wind power using its Simoleon cost alone.")
 	_check(EconomyManager.simoleons == money_before_starter_utilities - int(BuildManager.building_types["power_wind"].get("cost", 0)) and StorageManager.items.is_empty(), "Starter wind power must charge its catalog cost without consuming unavailable materials.")
 	BuildManager.select_building("water_tower")
-	_check(BuildManager.can_place_at(Vector2i(7, 1), "water_tower"), "Starter water tower must be placeable at Level 1 without a material inventory prerequisite.")
-	_check(BuildManager.place_building(Vector2i(7, 1), "water_tower"), "Could not place starter water tower using its Simoleon cost alone.")
+	_check(BuildManager.can_place_at(Vector2i(7, 4), "water_tower"), "Starter water tower must be placeable at Level 1 without a material inventory prerequisite.")
+	_check(BuildManager.place_building(Vector2i(7, 4), "water_tower"), "Could not place starter water tower using its Simoleon cost alone.")
 	_check(StorageManager.items.is_empty(), "Starter water tower must not consume material inventory.")
 	EconomyManager.simoleons = money_before_starter_utilities
 
