@@ -343,6 +343,11 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var ocean_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	if not ocean_source.contains("vec3 horizon_water = vec3(0.27, 0.43, 0.48)") or not ocean_source.contains("float horizon_fade = smoothstep(0.62, 1.0, u)") or not ocean_source.contains("wave_light = (long_swell"):
+		push_error("[VisualPresentationSmoke] Ocean color, wave contrast and roughness must fade naturally toward the distant horizon")
+		main_instance.free()
+		get_tree().quit(1)
+		return
 	if not ocean_source.contains("const TERRAIN_HALF_DEPTH := 320.0") or not ocean_source.contains("const BEACH_WIDTH := 8.0") or not ocean_source.contains("_create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)") or not ocean_source.contains("cull_disabled, diffuse_burley, specular_schlick_ggx"):
 		push_error("[VisualPresentationSmoke] Expanded coastal world bounds and broad ocean mesh must remain in the playable scene")
 		main_instance.free()
