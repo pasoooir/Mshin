@@ -640,10 +640,13 @@ func _build_land_expansion_markers() -> void:
 	add_child(marker_root)
 
 func set_expansion_preview_visible(active: bool) -> void:
+	if _expansion_preview_active == active:
+		return
 	_expansion_preview_active = active
 	var marker := get_node_or_null("LandExpansionMarkers")
 	if is_instance_valid(marker):
-		marker.visible = active
+		marker.free()
+	_build_land_expansion_markers()
 
 func _build_city_grid() -> void:
 	var lines := SurfaceTool.new()
