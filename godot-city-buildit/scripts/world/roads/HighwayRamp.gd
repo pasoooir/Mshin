@@ -2,6 +2,7 @@ extends RefCounted
 class_name HighwayRamp
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
 
 const RAMP_START_WIDTH := 7.4
 const CARRIAGEWAY_WIDTH := 25.9
