@@ -5482,6 +5482,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
 	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "The outer sidewalk edge must also be reserved from building placement.")
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 3)), "Land beyond the complete sidewalk corridor must remain available for buildings.")
+	_check(BuildManager.has_road_access(Vector2i(0, 3), Vector2i(2, 2)), "A building immediately beyond the sidewalk must retain access to its connected street through the pedestrian corridor.")
 	_test_road_gateway_connectivity(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
