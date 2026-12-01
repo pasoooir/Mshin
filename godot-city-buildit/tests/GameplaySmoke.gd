@@ -2827,6 +2827,7 @@ func _test_road_painting_drag(road_system) -> void:
 	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
 		_check(is_equal_approx(sidewalk_width, 1.4), "Every city-road level must add a 1.4 m sidewalk on each side of the fixed 7.4 m asphalt carriageway.")
 	var input_node = get_node("CityInput")
+	_check(input_node._minimum_road_segment_cells() == 1, "A road stroke must advance in 2 m pieces, half the standard starter home's 4 m width.")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	road_system.set_road_mode(true)
 	var money_before_free_route := EconomyManager.simoleons
