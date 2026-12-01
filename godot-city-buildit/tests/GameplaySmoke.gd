@@ -2830,10 +2830,8 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._start_road_stroke(77, start_screen)
 	input_node._continue_road_stroke(77, end_screen)
 	input_node._end_road_stroke(77)
-	_check(road_system.get_road_count() == 50, "A road drag must remain a preview until the player confirms it.")
-	input_node._confirm_pending_road_path()
+	_check(road_system.get_road_count() == 54, "Releasing a valid road drag must immediately pave every connected tile without a confirmation dialog.")
 	road_system.set_road_mode(false)
-	_check(road_system.get_road_count() == 54, "Confirming a road route should pave every connected tile in one operation.")
 	_check(EconomyManager.simoleons == 0, "Building a connected road route with zero Simoleons must succeed without charging the player.")
 	EconomyManager.simoleons = money_before_free_route
 	for x in range(2, 6):

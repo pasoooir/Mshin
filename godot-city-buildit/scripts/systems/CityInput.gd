@@ -16,18 +16,12 @@ var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
 var road_stroke_cells: Dictionary = {}
-var _pending_road_path: Array[Vector2i] = []
-var _road_confirmation: ConfirmationDialog
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
 
 func _ready() -> void:
 	_refresh_camera_reference()
-	_road_confirmation = ConfirmationDialog.new()
-	_road_confirmation.title = "Build road"
-	_road_confirmation.confirmed.connect(_confirm_pending_road_path)
-	add_child(_road_confirmation)
 
 # Camera3D.current can change after CityInput enters the scene tree (for
 # example when a city camera rig is re-created). Never raycast with a stale
@@ -523,7 +517,7 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var error: String = road_system.get_road_path_placement_error(candidate)
 	if error.is_empty():
 		road_stroke_cells[pointer_id] = candidate
-		_set_status("Preview: 1 free road tile. Release to review.")
+		_set_status("Preview: 1 free road tile. Release to build.")
 	else:
 		_set_status(error)
 
@@ -555,7 +549,7 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 			route.append(cell)
 		road_stroke_last_cell[pointer_id] = cell
 	road_stroke_cells[pointer_id] = route
-	_set_status("Preview: %d free road tiles. Release to review." % route.size())
+	_set_status("Preview: %d free road tiles. Release to build." % route.size())
 
 func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
 	# The road graph is cardinal; never generate diagonal-only contacts.
@@ -580,34 +574,25 @@ func _end_road_stroke(pointer_id: int) -> void:
 	road_stroke_last_cell.erase(pointer_id)
 	if route.is_empty():
 		return
-	_pending_road_path = route
-	_road_confirmation.dialog_text = "Build %d road tiles for free?\nRoad width remains fixed at 7.4 m." % route.size()
-	_road_confirmation.popup_centered()
+	_commit_road_path(route)
 
-func _confirm_pending_road_path() -> void:
-	if is_instance_valid(_road_confirmation):
-		_road_confirmation.hide()
+func _commit_road_path(route: Array[Vector2i]) -> void:
 	var roads = _road_system()
 	if roads == null:
 		_set_status("Road system is unavailable.")
-		_pending_road_path.clear()
 		return
-	var error: String = roads.get_road_path_placement_error(_pending_road_path)
+	var error: String = roads.get_road_path_placement_error(route)
 	if not error.is_empty():
 		_set_status(error)
-	elif roads.place_road_path(_pending_road_path):
-		_set_status("Built %d connected road tiles." % _pending_road_path.size())
+	elif roads.place_road_path(route):
+		_set_status("Built %d connected road tiles." % route.size())
 	else:
 		_set_status("Road construction could not be completed.")
-	_pending_road_path.clear()
 
 func _cancel_all_road_strokes() -> void:
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
 	road_stroke_cells.clear()
-	_pending_road_path.clear()
-	if is_instance_valid(_road_confirmation):
-		_road_confirmation.hide()
 
 func _handle_tap(screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
