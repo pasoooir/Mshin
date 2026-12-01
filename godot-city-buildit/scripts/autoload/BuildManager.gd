@@ -327,20 +327,31 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null:
 		return false
+	# The physical 7.4 m carriageway plus curb and sidewalk spans multiple
+	# 2 m build cells. Buildings touch the outside edge of that pedestrian
+	# corridor, not the logical traffic tile itself, so resolve access through
+	# contiguous reserved road-surface cells to the nearest connected road.
+	var max_access_cells := int(ceil((3.7 + 0.08 + 1.4) / GRID_SIZE)) + 1
 	for x in range(size.x):
-		var north := anchor + Vector2i(x, -1)
-		var south := anchor + Vector2i(x, size.y)
-		if road_system.has_road(north) and road_system.is_road_connected_to_gateway(north):
+		if _has_connected_road_through_surface(anchor + Vector2i(x, -1), Vector2i(0, -1), max_access_cells, road_system):
 			return true
-		if road_system.has_road(south) and road_system.is_road_connected_to_gateway(south):
+		if _has_connected_road_through_surface(anchor + Vector2i(x, size.y), Vector2i(0, 1), max_access_cells, road_system):
 			return true
 	for y in range(size.y):
-		var west := anchor + Vector2i(-1, y)
-		var east := anchor + Vector2i(size.x, y)
-		if road_system.has_road(west) and road_system.is_road_connected_to_gateway(west):
+		if _has_connected_road_through_surface(anchor + Vector2i(-1, y), Vector2i(-1, 0), max_access_cells, road_system):
 			return true
-		if road_system.has_road(east) and road_system.is_road_connected_to_gateway(east):
+		if _has_connected_road_through_surface(anchor + Vector2i(size.x, y), Vector2i(1, 0), max_access_cells, road_system):
 			return true
+	return false
+
+func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system: Node) -> bool:
+	var cell := start_cell
+	for _distance in range(max_distance):
+		if road_system.has_road(cell):
+			return road_system.is_road_connected_to_gateway(cell)
+		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
+			return false
+		cell += direction
 	return false
 
 func is_building_operational(building: Node) -> bool:
