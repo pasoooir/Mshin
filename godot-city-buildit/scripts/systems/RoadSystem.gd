@@ -15,6 +15,11 @@ const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
 const CURB_WIDTH: float = 0.08
 # Keep the sidewalk's inner edge exactly flush with the outer curb face.
 const CURB_OVERLAP: float = 0.02
+# Each half-cell arm overlaps its neighbor slightly so connected road surfaces cannot expose seams.
+const ROAD_SURFACE_ARM_OVERLAP: float = 0.01
+const PEDESTRIAN_SURFACE_ARM_OVERLAP: float = 0.02
+const ROAD_SURFACE_ARM_LENGTH: float = GRID_HALF + ROAD_SURFACE_ARM_OVERLAP
+const PEDESTRIAN_SURFACE_ARM_LENGTH: float = GRID_HALF + PEDESTRIAN_SURFACE_ARM_OVERLAP
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
 const ROAD_SURFACE_Y: float = 0.04
@@ -188,7 +193,7 @@ func is_cell_covered_by_road_surface(grid_pos: Vector2i) -> bool:
 func _rebuild_road_surface_occupancy() -> void:
 	_road_surface_occupancy.clear()
 	_road_surface_occupancy_dirty = false
-	const HALF_SEGMENT := 0.505
+	const HALF_SEGMENT := ROAD_SURFACE_ARM_LENGTH * 0.5
 	const EDGE_EPSILON := 0.001
 	for road_cell_variant in roads.keys():
 		var road_cell: Vector2i = road_cell_variant
@@ -694,7 +699,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		var arm_center_along := _direction_to_world(direction) * 0.5
 		var arm_center := arm_center_along + _direction_to_world(right_direction) * side_offset
 		var along_x: bool = direction.x != 0
-		var road_size := Vector3(1.01, ROAD_SURFACE_HEIGHT, width) if along_x else Vector3(width, ROAD_SURFACE_HEIGHT, 1.01)
+		var road_size := Vector3(ROAD_SURFACE_ARM_LENGTH, ROAD_SURFACE_HEIGHT, width) if along_x else Vector3(width, ROAD_SURFACE_HEIGHT, ROAD_SURFACE_ARM_LENGTH)
 		# Keep the horizontal asphalt as a top-only surface. The overlapping
 		# curb closes the visible boundary without adding hidden slab faces.
 		_append_top_quad(asphalt_tool, grid_pos, arm_center + Vector3(0.0, ROAD_SURFACE_Y, 0.0), road_size)
@@ -707,14 +712,14 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
 			var curb_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) - CURB_WIDTH * 0.5)
 			curb_center.y = 0.09
-			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
+			var curb_size := Vector3(PEDESTRIAN_SURFACE_ARM_LENGTH, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, PEDESTRIAN_SURFACE_ARM_LENGTH)
 			_append_box(curb_tool, grid_pos, curb_center, curb_size)
 			curb_boxes += 1
 
 			if sidewalk_width > 0.0:
 				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5)
 				sidewalk_center.y = 0.03
-				var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
+				var sidewalk_size := Vector3(PEDESTRIAN_SURFACE_ARM_LENGTH, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, PEDESTRIAN_SURFACE_ARM_LENGTH)
 				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 				sidewalk_boxes += 1
 
