@@ -303,7 +303,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var previous_single_position := _last_single_touch_position
 		var previous_touch_points: Dictionary = touch_points.duplicate()
-		var pointer_movement := event.position.distance_to(previous_touch_points[event.index])
+		var previous_pointer_position: Vector2 = previous_touch_points[event.index]
+		var pointer_movement: float = event.position.distance_to(previous_pointer_position)
 		touch_points[event.index] = event.position
 		if pointer_movement > 0.5:
 			touch_last_moved_msec[event.index] = Time.get_ticks_msec()
