@@ -86,6 +86,21 @@ static func _make_box_segment(
 
 
 static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt: Material, raised: bool) -> void:
+	# A single continuous ribbon keeps asphalt UVs metre-scaled around the curve.
+	# The previous per-sample BoxMesh deck stretched the full texture over every
+	# short segment, making the ramp visibly grey and segmented in WebGL.
+	var deck := RoadGeometryScript.create_road_instance(
+		"ContinuousAsphaltDeck",
+		points,
+		get_width_profile(points),
+		asphalt,
+		8.0
+	)
+	if deck == null:
+		push_error("[HighwayRamp] Continuous asphalt deck could not be generated.")
+		return
+	parent.add_child(deck)
+
 	var concrete := StandardMaterial3D.new()
 	concrete.albedo_color = Color("#AEB5B2")
 	concrete.roughness = 0.94
@@ -97,19 +112,9 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 		var start := points[index]
 		var finish := points[index + 1]
 		var segment_length := start.distance_to(finish)
-		_make_box_segment(
-			parent,
-			"RoadDeck_%02d" % index,
-			start,
-			finish,
-			RAMP_START_WIDTH,
-			DECK_THICKNESS,
-			asphalt,
-			-DECK_THICKNESS * 0.5
-		)
 
 		if raised and minf(start.y, finish.y) > 1.2:
-			# Simple concrete edge barriers make the elevated deck legible.
+			# Continuous concrete barriers follow the same centreline as asphalt.
 			for edge_side in [-1.0, 1.0]:
 				var barrier_tangent := finish - start
 				barrier_tangent.y = 0.0
@@ -146,6 +151,58 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 				pier.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 				parent.add_child(pier)
 			next_support_at += SUPPORT_SPACING
+
+	_build_ramp_lane_markings(parent, points)
+
+
+static func _build_ramp_lane_markings(parent: Node3D, points: PackedVector3Array) -> void:
+	# The ramps are two-lane one-way roads: a broken centre divider and
+	# continuous white edge lines make their usable width legible.
+	var dash := BoxMesh.new()
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in range(0, points.size() - 1, 2):
+		var start := points[index]
+		var finish := points[index + 1]
+		var tangent := finish - start
+		tangent.y = 0.0
+		if tangent.length_squared() < 0.0001:
+			continue
+		tangent = tangent.normalized()
+		var side := Vector3.UP.cross(tangent).normalized()
+		var up := tangent.cross(side).normalized()
+		var midpoint := (start + finish) * 0.5 + up * 0.055
+		dash.size = Vector3(0.12, 0.018, start.distance_to(finish) * 0.72)
+		surface.append_from(dash, 0, Transform3D(Basis(side, up, tangent), midpoint))
+	var divider := MeshInstance3D.new()
+	divider.name = "RampLaneDividerDashes"
+	divider.mesh = surface.commit()
+	divider.material_override = RoadMaterialsScript.make_marking()
+	divider.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(divider)
+
+	var edge_material := RoadMaterialsScript.make_marking()
+	for edge_side in [-1.0, 1.0]:
+		var edge_points := PackedVector3Array()
+		for index in range(points.size()):
+			var previous := points[maxi(index - 1, 0)]
+			var following := points[mini(index + 1, points.size() - 1)]
+			var tangent := following - previous
+			tangent.y = 0.0
+			if tangent.length_squared() < 0.0001:
+				tangent = Vector3.FORWARD
+			var side := Vector3.UP.cross(tangent.normalized()).normalized()
+			edge_points.append(points[index] + side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.22))
+		var edge_line := RoadGeometryScript.create_road_instance(
+			"RampOuterEdgeLine_%s" % ("L" if edge_side < 0.0 else "R"),
+			edge_points,
+			RoadGeometryScript.constant_widths(edge_points, 0.12),
+			edge_material,
+			8.0
+		)
+		if edge_line != null:
+			edge_line.position.y += 0.07
+			parent.add_child(edge_line)
 
 
 static func build(
