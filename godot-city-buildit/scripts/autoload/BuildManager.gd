@@ -344,7 +344,7 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 			return true
 	return false
 
-func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system: Node) -> bool:
+func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
 	var cell := start_cell
 	for _distance in range(max_distance):
 		if road_system.has_road(cell):
