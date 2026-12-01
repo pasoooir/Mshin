@@ -3886,6 +3886,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	if road_system:
 		_check(road_system.remove_road(Vector2i(1, 0)), "Emergency coverage test must be able to cut the home's only Gateway access tile.")
 		ServiceManager.recalculate_from_buildings()
+		_check(not BuildManager.has_road_access(home.grid_pos, Vector2i(2, 2)), "A cut near-side Gateway lane must not regain building access by crossing the asphalt to the parallel traffic-only lane.")
 		_check(not ServiceManager.fire_served_ids.has(home.building_id), "Cutting the home's Gateway road must revoke Fire coverage.")
 		_check(not ServiceManager.police_served_ids.has(home.building_id) and not ServiceManager.health_served_ids.has(home.building_id), "Cutting the home's Gateway road must revoke every emergency service.")
 		_check(road_system.place_road(Vector2i(1, 0)), "Emergency coverage test must restore the home's Gateway access tile.")
@@ -6330,9 +6331,9 @@ func _run_gameplay_test() -> void:
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	var hardware_store_placed := BuildManager.place_building(Vector2i(-12, 3), "hardware_store")
+	var hardware_store_placed := BuildManager.place_building(Vector2i(-12, 4), "hardware_store")
 	if not hardware_store_placed:
-		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " can_place=", BuildManager.can_place_at(Vector2i(-12, 3), "hardware_store"), " free=", BuildManager.is_cell_free(Vector2i(-12, 3), hardware_store_size, false, true), " road_access=", BuildManager.has_road_access(Vector2i(-12, 3), hardware_store_size), " cells=", BuildManager.get_footprint_cells(Vector2i(-12, 3), hardware_store_size))
+		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " can_place=", BuildManager.can_place_at(Vector2i(-12, 4), "hardware_store"), " free=", BuildManager.is_cell_free(Vector2i(-12, 4), hardware_store_size, false, true), " road_access=", BuildManager.has_road_access(Vector2i(-12, 4), hardware_store_size), " cells=", BuildManager.get_footprint_cells(Vector2i(-12, 4), hardware_store_size))
 	_check(hardware_store_placed, "Could not place Hardware Store for production acceptance.")
 	if not hardware_store_placed:
 		return
