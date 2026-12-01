@@ -41,7 +41,6 @@ const ORBIT_INERTIA_STOP_SPEED := 0.01
 const TWO_FINGER_PAN_DEADZONE := 0.8
 const PINCH_DEADZONE := 0.35
 const TWIST_DEADZONE := 0.002
-const PITCH_GESTURE_STATIONARY_SLOP := 2.5
 const PITCH_GESTURE_MOVE_THRESHOLD := 3.0
 const PITCH_ANCHOR_STATIONARY_MSEC := 100
 const PITCH_GESTURE_DEGREES_PER_PIXEL := 0.12
@@ -188,7 +187,7 @@ static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: flo
 	# Yaw is normalized but never clamped, so repeated twists can complete full turns.
 	return wrapf(current_y_degrees + rad_to_deg(angle_delta_radians), -180.0, 180.0)
 
-static func two_finger_pitch_delta(first_delta: Vector2, second_delta: Vector2, first_anchor_is_still: bool = true, second_anchor_is_still: bool = true, stationary_slop: float = PITCH_GESTURE_STATIONARY_SLOP, movement_threshold: float = PITCH_GESTURE_MOVE_THRESHOLD) -> float:
+static func two_finger_pitch_delta(first_delta: Vector2, second_delta: Vector2, first_anchor_is_still: bool = true, second_anchor_is_still: bool = true, movement_threshold: float = PITCH_GESTURE_MOVE_THRESHOLD) -> float:
 	# Either pointer may be the anchor, but it must have remained still across
 	# multiple input events; a single untouched event is not enough to infer an anchor.
 	if first_anchor_is_still and second_delta.length() >= movement_threshold and absf(second_delta.y) >= absf(second_delta.x) * 1.25:
@@ -213,6 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_instance_valid(hud) and hud.has_method("has_active_native_ui_touch") and hud.has_active_native_ui_touch():
 			# A HUD-owned finger blocks every world-camera pointer until release.
 			touch_points.clear()
+			touch_last_moved_msec.clear()
 			_multi_touch_gesture_active = false
 			last_pinch_distance = 0.0
 			last_pinch_angle = 0.0
