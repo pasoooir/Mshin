@@ -802,27 +802,33 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
-	if tile_kind == TILE_STRAIGHT:
-		# A straight tile has two opposite arms. Build its lane markings once
-		# along the canonical axis; iterating both arms used to stack sparse,
-		# offset dashes at the tile ends instead of a regular center divider.
-		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
-		_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
-	elif tile_kind not in [TILE_CROSS, TILE_T]:
-		for direction in arms:
-			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
-	if tile_kind == TILE_CROSS or tile_kind == TILE_T:
+	# Junction approaches receive their own zebra crossing and stop line.
+	# Do not draw lane dividers through the conflict area.
+	if tile_kind in [TILE_CROSS, TILE_T]:
 		for direction in arms:
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
 			_add_stop_line(white_surface_tool, grid_pos, direction)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 
-	if tile_kind == TILE_CORNER:
+	if tile_kind == TILE_STRAIGHT:
+		# Opposing traffic is separated by the yellow centerline. White
+		# markings are reserved for additional same-direction lane dividers.
+		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
+		if road_level > 1:
+			_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
+	elif tile_kind == TILE_CORNER:
 		for direction in arms:
 			_add_arm_center_dashes(surface_tool, grid_pos, direction)
+			if road_level > 1:
+				_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
+	elif tile_kind == TILE_END and not arms.is_empty():
+		# An end tile exposes two render arms along one axis. Emit the white
+		# lane dividers once, not once per opposite arm.
+		if road_level > 1:
+			_add_lane_divider_dashes(white_surface_tool, grid_pos, arms[0], road_level)
 
 	var main_axis := Vector2i.ZERO
 	if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT):
@@ -834,6 +840,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	if main_axis == Vector2i.ZERO:
 		return
 
+	# Yellow dashed centerline remains visible on straight and terminal roads.
 	_add_axis_dashes(surface_tool, grid_pos, main_axis, false)
 
 func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i, leave_center_gap: bool) -> void:
