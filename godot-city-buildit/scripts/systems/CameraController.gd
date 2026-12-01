@@ -43,7 +43,7 @@ const TWIST_DEADZONE := 0.002
 const PITCH_GESTURE_STATIONARY_SLOP := 2.5
 const PITCH_GESTURE_MOVE_THRESHOLD := 3.0
 const PITCH_GESTURE_DEGREES_PER_PIXEL := 0.12
-const TOP_DOWN_PITCH_THRESHOLD := 89.5
+const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
 const MAX_PAN_INERTIA_SPEED := 700.0
 
@@ -493,4 +493,6 @@ func _update_camera_transform() -> void:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 		var pitch: float = deg_to_rad(camera_pitch_degrees)
 		camera.position = Vector3(0.0, sin(pitch) * current_zoom, cos(pitch) * current_zoom)
-		camera.look_at(global_position, Vector3.UP)
+		# Keep the camera basis stable in the near-vertical perspective transition.
+		var camera_up: Vector3 = Vector3(0.0, 0.0, -1.0) if camera_pitch_degrees >= 80.0 else Vector3.UP
+		camera.look_at(global_position, camera_up)
