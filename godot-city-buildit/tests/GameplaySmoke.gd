@@ -2836,26 +2836,49 @@ func _test_road_painting_drag(road_system) -> void:
 	for x in range(2, 6):
 		_check(road_system.has_road(Vector2i(x, 0)), "Road drag skipped connected grid tile %d." % x)
 
-	# Cardinal snap: a turn is ignored until the current straight segment has
-	# travelled two cells, then the route makes an exact 90-degree corner.
+	# The minimum straight block must come from the standard residential
+	# footprint (2 cells x 2 m = 4 m), not a hard-coded arbitrary delay.
+	var standard_home: Dictionary = BuildManager.building_types.get("residential_1", {})
+	var standard_home_size: Vector2i = standard_home.get("size", Vector2i(2, 2))
+	_check(input_node._minimum_road_segment_cells() == maxi(standard_home_size.x, standard_home_size.y), "Minimum road block length must match the standard residential plot width.")
+	_check(is_equal_approx(float(input_node._minimum_road_segment_cells()) * BuildManager.GRID_SIZE, float(standard_home_size.x) * BuildManager.GRID_SIZE), "Minimum road segment must use the physical width of one standard home plot.")
+
+	# Cardinal snap: ignore a short early corner, then allow a 90-degree turn
+	# after one full house-width block. Direction is measured from the accepted
+	# road endpoint so touch jitter does not repeatedly flip the chosen axis.
 	var snap_start := Vector2i(5, 0)
 	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
 	var short_segment_route: Array = input_node.road_stroke_cells.get(78, [])
-	_check(not short_segment_route.has(Vector2i(6, 1)), "A road must not turn before the minimum straight segment has been completed.")
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 1))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 3))))
-	var snapped_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
+	_check(not short_segment_route.has(Vector2i(6, 1)), "A road must not turn before it reaches one house-width straight segment.")
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 0))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 2))))
 	var expected_snap_route: Array[Vector2i] = [
-		Vector2i(6, 0), Vector2i(7, 0), Vector2i(8, 0),
-		Vector2i(8, 1), Vector2i(8, 2), Vector2i(8, 3)
+		Vector2i(6, 0), Vector2i(7, 0),
+		Vector2i(7, 1), Vector2i(7, 2)
 	]
-	_check(snapped_route == expected_snap_route, "Road drawing must snap to cardinal cells and create a clean 90-degree turn after the minimum straight segment. Actual route: %s" % str(snapped_route))
+	var snapped_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
+	_check(snapped_route == expected_snap_route, "Road drawing must snap to a clean 90-degree corner after one house-width segment. Actual route: %s" % str(snapped_route))
+
+	# The player can reverse along the just-drawn segment, then branch in a
+	# different cardinal direction without duplicate cells or a broken path.
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 0))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(3, 0))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(3, 1))))
+	var reversed_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
+	_check(reversed_route.has(Vector2i(3, 1)), "Road drawing must support reversing direction over an existing preview and then turning into a new branch.")
+	_check(reversed_route.size() == 5, "Reversing over the preview must not add duplicate road cells.")
+
+	var refresh_before: Dictionary = {}
+	for snapped_cell in reversed_route:
+		refresh_before[snapped_cell] = int(road_system.road_refresh_counts.get(snapped_cell, 0))
 	input_node._end_road_stroke(78)
-	for snapped_cell in expected_snap_route:
-		_check(road_system.has_road(snapped_cell), "The snapped L-shaped road must be committed on release at %s." % str(snapped_cell))
-	for snapped_cell in expected_snap_route:
+	for snapped_cell in reversed_route:
+		_check(road_system.has_road(snapped_cell), "The snapped and reversed road route must be committed on release at %s." % str(snapped_cell))
+		_check(int(road_system.road_refresh_counts.get(snapped_cell, 0)) - int(refresh_before[snapped_cell]) == 1, "Batch road placement must refresh each affected road tile only once.")
+	for snapped_cell in reversed_route:
 		road_system.remove_road(snapped_cell)
 	road_system.set_road_mode(false)
 

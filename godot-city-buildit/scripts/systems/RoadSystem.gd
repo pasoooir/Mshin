@@ -304,11 +304,29 @@ func place_road_path(path: Array[Vector2i]) -> bool:
 		if not seen.has(cell):
 			seen[cell] = true
 			unique_cells.append(cell)
+	# Register the complete path before rebuilding any geometry so every new
+	# tile sees its final straight/corner/T-junction neighbors.
 	for cell in unique_cells:
 		roads[cell] = null
 	invalidate_road_connectivity_cache()
+
+	# Refresh each affected tile once, then rebuild each touched 8x8 render
+	# chunk once. Calling _refresh_road_neighborhood per tile rebuilt the same
+	# chunk repeatedly for every cell in a long drag.
+	var affected: Dictionary = {}
 	for cell in unique_cells:
-		_refresh_road_neighborhood(cell)
+		affected[cell] = true
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour: Vector2i = cell + direction
+			if roads.has(neighbour):
+				affected[neighbour] = true
+	var affected_cells: Array[Vector2i] = []
+	for cell in affected.keys():
+		_refresh_road_mesh(cell)
+		affected_cells.append(cell)
+	_refresh_road_render_chunks_for_cells(affected_cells)
+
+	for cell in unique_cells:
 		road_placed.emit(cell)
 	_queue_service_recalculation()
 	return true
