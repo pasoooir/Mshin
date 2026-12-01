@@ -602,7 +602,13 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
-	if tile_kind != TILE_CROSS:
+	if tile_kind == TILE_STRAIGHT:
+		# A straight tile has two opposite arms. Build its lane markings once
+		# along the canonical axis; iterating both arms used to stack sparse,
+		# offset dashes at the tile ends instead of a regular center divider.
+		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
+		_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
+	elif tile_kind != TILE_CROSS:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
 	if tile_kind == TILE_CROSS:
@@ -677,14 +683,17 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 	var lateral := Vector2i(-direction.y, direction.x)
 	var offsets: Array[float] = _lane_divider_offsets(road_level)
 	for offset: float in offsets:
-		# Level 1 is a two-way road: draw one dashed center divider.
-		# Wider upgrades receive paired lane dividers on either side.
+		# Level 1 is a two-way road: one dashed center divider. Wider
+		# upgrades receive paired lane dividers. Two evenly spaced dash
+		# segments are emitted per 2 m tile so the line remains visible and
+		# continuous-looking at every camera zoom without a solid stripe.
 		var side_signs: Array[float] = [1.0] if is_zero_approx(offset) else [-1.0, 1.0]
 		for side_sign: float in side_signs:
-			var center: Vector3 = _direction_to_world(direction) * 0.62 + _direction_to_world(lateral) * (offset * side_sign)
-			center.y = 0.091
-			var dash_size: Vector3 = Vector3(0.28, 0.006, 0.035) if direction.x != 0 else Vector3(0.035, 0.006, 0.28)
-			_append_top_quad(surface_tool, grid_pos, center, dash_size)
+			for along_distance in [-0.5, 0.5]:
+				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
+				center.y = 0.091
+				var dash_size: Vector3 = Vector3(0.56, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.56)
+				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
