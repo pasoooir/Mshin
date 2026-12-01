@@ -767,8 +767,7 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	if not is_instance_valid(vehicle) or route.size() < 2:
 		return
 	var lane_offset := HIGHWAY_LANE_OFFSETS[clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)]
-	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
-	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
+	var approach := GatewayConnectorScript.get_gateway_approach()
 	var exit_points := HighwayRampScript.get_centerline(HIGHWAY_WORLD_X, approach)
 	var entry_points := HighwayRampScript.get_entry_centerline(HIGHWAY_WORLD_X, approach)
 	if exit_points.size() < 2 or entry_points.size() < 2:
