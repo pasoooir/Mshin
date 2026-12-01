@@ -12,7 +12,7 @@ const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
 # No outer sidewalk/curb extension: the complete city-road footprint must never exceed the motorway throat.
 const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.0, 0.0, 0.0, 0.0]
-const CURB_WIDTH: float = 0.08
+const CURB_WIDTH: float = 0.0
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 21]
 const ROAD_SURFACE_Y: float = 0.04
@@ -592,18 +592,20 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 			if is_gateway or arms.has(side_direction):
 				continue
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
-			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
-			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5 - 0.02)
-			curb_center.y = 0.09
-			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
-			_append_box(curb_tool, grid_pos, curb_center, curb_size)
-			curb_boxes += 1
+			if CURB_WIDTH > 0.0:
+				# Optional edge detail is disabled in the fixed-width road profile.
+				var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5 - 0.02)
+				curb_center.y = 0.09
+				var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
+				_append_box(curb_tool, grid_pos, curb_center, curb_size)
+				curb_boxes += 1
 
-			var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
-			sidewalk_center.y = 0.03
-			var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
-			_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
-			sidewalk_boxes += 1
+			if sidewalk_width > 0.0:
+				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
+				sidewalk_center.y = 0.03
+				var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
+				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
+				sidewalk_boxes += 1
 
 	# A dead-end stub receives a transverse curb cap at the unconnected end.
 	var connections := get_road_connections(grid_pos)
