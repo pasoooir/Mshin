@@ -2,6 +2,7 @@ extends Node3D
 
 const TAP_SLOP: float = 14.0
 const LONG_PRESS_MOVE_SLOP: float = 36.0
+const ROAD_SNAP_MIN_STRAIGHT_CELLS: int = 2
 
 @onready var camera: Camera3D = null
 
@@ -16,6 +17,9 @@ var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
 var road_stroke_cells: Dictionary = {}
+var road_stroke_pointer_cell: Dictionary = {}
+var road_stroke_direction: Dictionary = {}
+var road_stroke_run_length: Dictionary = {}
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
@@ -44,9 +48,7 @@ func _clear_emulated_mouse_pointer() -> void:
 	pointer_moved.erase(-1)
 	pointer_hold_elapsed.erase(-1)
 	pointer_last_position.erase(-1)
-	road_stroke_active.erase(-1)
-	road_stroke_last_cell.erase(-1)
-	road_stroke_cells.erase(-1)
+	_clear_road_stroke(-1)
 
 func _process(delta: float) -> void:
 	# Modal detail views own the whole pointer session. This also clears a
@@ -158,9 +160,7 @@ func take_over_camera_drag(pointer_id: int, screen_position: Vector2) -> bool:
 	pointer_hold_elapsed.erase(pointer_id)
 	pointer_last_position.erase(pointer_id)
 	placement_rotate_pointer.erase(pointer_id)
-	road_stroke_active.erase(pointer_id)
-	road_stroke_last_cell.erase(pointer_id)
-	road_stroke_cells.erase(pointer_id)
+	_clear_road_stroke(pointer_id)
 	return true
 
 # Kept for callers that only need to query a pending building hold.
@@ -217,8 +217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pointer_hold_elapsed.clear()
 		pointer_last_position.clear()
 		placement_rotate_pointer.clear()
-		road_stroke_active.clear()
-		road_stroke_last_cell.clear()
+		_cancel_all_road_strokes()
 		move_pointer_id = -999
 		multi_touch_gesture = false
 		# Both world handlers must observe a blocked pointer to clear their own state.
@@ -341,9 +340,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					BuildManager.cancel_move()
 					move_pointer_id = -999
 					_set_status("Move cancelled. Building returned to its original location.")
-				road_stroke_active.erase(event.index)
-				road_stroke_last_cell.erase(event.index)
-				road_stroke_cells.erase(event.index)
+				_clear_road_stroke(event.index)
 				_clear_touch_pointer_state(event.index)
 				# Let CameraController observe the same cancelled release.
 				return
@@ -498,8 +495,11 @@ func _road_system():
 	return scene.get_node_or_null("World/RoadSystem") if scene else null
 
 func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
+	_clear_road_stroke(pointer_id)
 	road_stroke_active[pointer_id] = true
 	road_stroke_cells[pointer_id] = []
+	road_stroke_direction[pointer_id] = Vector2i.ZERO
+	road_stroke_run_length[pointer_id] = 0
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null:
 		_set_status("Tap or drag on the ground to preview a road route.")
@@ -510,6 +510,7 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status("Road system is unavailable.")
 		return
 	road_stroke_last_cell[pointer_id] = cell
+	road_stroke_pointer_cell[pointer_id] = cell
 	if road_system.has_road(cell):
 		_set_status("Drag from this connected road to preview an extension.")
 		return
@@ -521,33 +522,64 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	else:
 		_set_status(error)
 
+func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
+	if delta == Vector2i.ZERO:
+		return Vector2i.ZERO
+	if absi(delta.x) >= absi(delta.y):
+		return Vector2i(1 if delta.x > 0 else -1, 0)
+	return Vector2i(0, 1 if delta.y > 0 else -1)
+
 func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null or not road_stroke_last_cell.has(pointer_id):
 		return
 	var target_cell: Vector2i = BuildManager.world_to_grid(world_position)
-	var previous: Vector2i = road_stroke_last_cell[pointer_id]
-	if target_cell == previous:
+	var pointer_cell: Vector2i = road_stroke_pointer_cell.get(pointer_id, road_stroke_last_cell[pointer_id])
+	var pointer_delta := target_cell - pointer_cell
+	if pointer_delta == Vector2i.ZERO:
 		return
+	road_stroke_pointer_cell[pointer_id] = target_cell
+	var requested_direction := _cardinal_direction_from_delta(pointer_delta)
+	var direction: Vector2i = road_stroke_direction.get(pointer_id, Vector2i.ZERO)
+	var run_length := int(road_stroke_run_length.get(pointer_id, 0))
+	if direction == Vector2i.ZERO:
+		direction = requested_direction
+	elif requested_direction != direction:
+		# Keep the current heading until it has travelled at least two full
+		# grid cells. This prevents accidental corners from touch jitter.
+		if run_length < ROAD_SNAP_MIN_STRAIGHT_CELLS:
+			return
+		direction = requested_direction
+		run_length = 0
+	road_stroke_direction[pointer_id] = direction
 	var road_system = _road_system()
 	if road_system == null:
+		return
+	var last_cell: Vector2i = road_stroke_last_cell[pointer_id]
+	var target_axis := target_cell.x if direction.x != 0 else target_cell.y
+	var last_axis := last_cell.x if direction.x != 0 else last_cell.y
+	var signed_distance := (target_axis - last_axis) * (direction.x if direction.x != 0 else direction.y)
+	if signed_distance <= 0:
 		return
 	var route: Array[Vector2i] = []
 	for saved_cell in road_stroke_cells.get(pointer_id, []):
 		route.append(saved_cell)
-	for cell in _grid_line(previous, target_cell):
-		if road_system.has_road(cell):
-			road_stroke_last_cell[pointer_id] = cell
-			continue
-		var candidate := route.duplicate()
-		candidate.append(cell)
-		var error: String = road_system.get_road_path_placement_error(candidate)
-		if not error.is_empty():
-			_set_status(error)
+	for _step in range(signed_distance):
+		var next_cell := last_cell + direction
+		if route.has(next_cell):
 			break
-		if not route.has(cell):
-			route.append(cell)
-		road_stroke_last_cell[pointer_id] = cell
+		if not road_system.has_road(next_cell):
+			var candidate := route.duplicate()
+			candidate.append(next_cell)
+			var error: String = road_system.get_road_path_placement_error(candidate)
+			if not error.is_empty():
+				_set_status(error)
+				break
+			route.append(next_cell)
+		last_cell = next_cell
+		run_length += 1
+	road_stroke_last_cell[pointer_id] = last_cell
+	road_stroke_run_length[pointer_id] = run_length
 	road_stroke_cells[pointer_id] = route
 	_set_status("Preview: %d free road tiles. Release to build." % route.size())
 
@@ -566,15 +598,21 @@ func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
 	return cells
 
 func _end_road_stroke(pointer_id: int) -> void:
-	road_stroke_active.erase(pointer_id)
 	var route: Array[Vector2i] = []
 	for saved_cell in road_stroke_cells.get(pointer_id, []):
 		route.append(saved_cell)
-	road_stroke_cells.erase(pointer_id)
-	road_stroke_last_cell.erase(pointer_id)
+	_clear_road_stroke(pointer_id)
 	if route.is_empty():
 		return
 	_commit_road_path(route)
+
+func _clear_road_stroke(pointer_id: int) -> void:
+	road_stroke_active.erase(pointer_id)
+	road_stroke_last_cell.erase(pointer_id)
+	road_stroke_cells.erase(pointer_id)
+	road_stroke_pointer_cell.erase(pointer_id)
+	road_stroke_direction.erase(pointer_id)
+	road_stroke_run_length.erase(pointer_id)
 
 func _commit_road_path(route: Array[Vector2i]) -> void:
 	var roads = _road_system()
@@ -593,6 +631,9 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
 	road_stroke_cells.clear()
+	road_stroke_pointer_cell.clear()
+	road_stroke_direction.clear()
+	road_stroke_run_length.clear()
 
 func _handle_tap(screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
