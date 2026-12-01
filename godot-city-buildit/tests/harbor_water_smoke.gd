@@ -12,8 +12,13 @@ func _run() -> void:
 	var presentation := WorldPresentationScript.new()
 	presentation.call("_build_passenger_harbor")
 	var harbor := presentation.get_node_or_null("PassengerHarbor")
-	if harbor == null or harbor.get_node_or_null("PierDeck") == null or harbor.get_node_or_null("FerryTerminal") == null:
+	if harbor == null or harbor.get_node_or_null("ShoreAccessRamp") == null or harbor.get_node_or_null("PierDeck") == null or harbor.get_node_or_null("OuterBerthDeck") == null or harbor.get_node_or_null("FerryTerminal") == null or harbor.get_node_or_null("FerryGangway") == null:
 		_fail("The live world must build a pier, gangway and passenger terminal.")
+		return
+
+	var pier_source := FileAccess.get_file_as_string("res://scripts/world/CoastalPier.gd")
+	if not pier_source.contains("const SHORE_START_X := 106.0") or not pier_source.contains("const PIER_END_X := 187.0"):
+		_fail("The pier must span continuously from the beach landing to the ferry berth.")
 		return
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
