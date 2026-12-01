@@ -881,6 +881,21 @@ func _build_tree_belts() -> void:
 			continue
 		positions.append(Vector3(x, _terrain_height(x, z), z))
 
+	# Extend the woodland into the distant western backdrop. The previous
+	# scatter began at x=-118, leaving the large far-west terrain sheet visibly
+	# empty in the mobile overview. Keep all expansion plots, roads and beach clear.
+	for index in range(720):
+		var x := -410.0 + fposmod(float(index) * 37.17, 286.0)
+		var z := -292.0 + fposmod(float(index) * 61.73, 584.0)
+		if x > _coastline(z) - BEACH_WIDTH - 14.0:
+			continue
+		if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
+			continue
+		var distant_candidate := Vector3(x, 0.0, z)
+		if LandExpansionManager.is_world_position_unlocked(distant_candidate):
+			continue
+		positions.append(Vector3(x, _terrain_height(x, z), z))
+
 	var tree_density := clampf(float(_quality_preset().get("tree_density", 1.0)), 0.1, 1.0)
 	if tree_density < 0.999:
 		var reduced_positions: Array[Vector3] = []
