@@ -136,7 +136,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Fine 2 m road-placement grid must appear only while drawing roads and follow road-mode changes")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk("):
+	if not road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
 		push_error("[VisualPresentationSmoke] City roads must render separated sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
