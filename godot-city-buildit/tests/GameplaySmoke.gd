@@ -2822,9 +2822,9 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 
 func _test_road_painting_drag(road_system) -> void:
 	var road_half_width := RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0]
-	var pedestrian_edge := road_system._pedestrian_edge_offset(road_half_width)
+	var pedestrian_edge: float = road_system._pedestrian_edge_offset(road_half_width)
 	var curb_outer_edge := road_half_width - RoadSystemScript.CURB_WIDTH * 0.5 + RoadSystemScript.CURB_OVERLAP + RoadSystemScript.CURB_WIDTH * 0.5
-	_check(is_equal_approx(pedestrian_edge, curb_outer_edge), "The sidewalk inner edge must meet the curb outer face without a visible gap.")	
+	_check(is_equal_approx(pedestrian_edge, curb_outer_edge), "The sidewalk inner edge must meet the curb outer face without a visible gap.")
 	_check(is_equal_approx(pedestrian_edge, 3.72), "The curb/sidewalk join must retain the intended 2 cm overlap beyond the asphalt edge.")
 	_check(is_equal_approx(RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0, 7.4), "Level 1 road asphalt must match the 7.4 m motorway carriageway width.")
 	for road_width_half in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
