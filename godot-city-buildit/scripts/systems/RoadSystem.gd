@@ -126,15 +126,12 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 
 func seed_starter_access() -> void:
 	road_levels.clear()
-	# The starter access is one two-way carriageway, not two parallel
-	# road rows. Remove the obsolete second row from existing starter saves.
+	# Keep both logical lane rows for routing, service access and incident
+	# detours. The second row is a graph-only lane: the renderer combines the
+	# pair into one 7.4 m carriageway instead of drawing overlapping asphalt.
 	for x in range(-23, 2):
-		var obsolete_cell := Vector2i(x, 0)
-		var obsolete_mesh = roads.get(obsolete_cell)
-		if is_instance_valid(obsolete_mesh):
-			obsolete_mesh.queue_free()
-		roads.erase(obsolete_cell)
-		roads[Vector2i(x, -1)] = null
+		for z in [-1, 0]:
+			roads[Vector2i(x, z)] = null
 	for cell in roads.keys():
 		_refresh_road_mesh(cell)
 	_refresh_all_road_render_chunks()
@@ -198,8 +195,23 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 		connections.append(DIR_LEFT)
 	return connections
 
-func get_road_tile_kind(grid_pos: Vector2i) -> String:
+func _is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
+	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= 1
+
+func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
+	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
+
+func _get_render_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	var connections := get_road_connections(grid_pos)
+	# The two logical rows are opposite lanes of one physical carriageway.
+	# Do not render their shared graph edge as a perpendicular road spur.
+	if _is_starter_access_primary_cell(grid_pos):
+		connections.erase(DIR_DOWN)
+	elif _is_starter_access_shadow_cell(grid_pos):
+		connections.erase(DIR_UP)
+	return connections
+
+func _classify_road_connections(connections: Array[Vector2i]) -> String:
 	match connections.size():
 		0, 1:
 			return TILE_END
@@ -212,8 +224,14 @@ func get_road_tile_kind(grid_pos: Vector2i) -> String:
 		_:
 			return TILE_CROSS
 
+func get_road_tile_kind(grid_pos: Vector2i) -> String:
+	return _classify_road_connections(get_road_connections(grid_pos))
+
+func _get_render_road_tile_kind(grid_pos: Vector2i) -> String:
+	return _classify_road_connections(_get_render_road_connections(grid_pos))
+
 func _get_tile_arms(grid_pos: Vector2i) -> Array[Vector2i]:
-	var connections := get_road_connections(grid_pos)
+	var connections := _get_render_road_connections(grid_pos)
 	if connections.is_empty():
 		return [DIR_UP, DIR_DOWN]
 	if connections.size() == 1:
@@ -459,8 +477,16 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	if DisplayServer.get_name() == "headless":
 		return Node3D.new()
 
+	# The shadow row remains in the logical road graph, but has no duplicate
+	# asphalt mesh. Its vehicles use the single visible 7.4 m carriageway.
+	if _is_starter_access_shadow_cell(grid_pos):
+		var hidden_lane := MeshInstance3D.new()
+		hidden_lane.mesh = ArrayMesh.new()
+		hidden_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return hidden_lane
+
 	var arms := _get_tile_arms(grid_pos)
-	var tile_kind := get_road_tile_kind(grid_pos)
+	var tile_kind := _get_render_road_tile_kind(grid_pos)
 	var road_level := get_road_level(grid_pos)
 	# The permanent motorway Gateway is a two-lane, 7.4 m throat. Keep its
 	# asphalt width consistent with GatewayConnector instead of pinching it
