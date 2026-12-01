@@ -229,14 +229,14 @@ func _rebuild_road_surface_occupancy() -> void:
 		# reserve those small corner pads just like the straight sidewalks.
 		if sidewalk_width > 0.0 and _get_render_road_tile_kind(road_cell) in [TILE_T, TILE_CROSS]:
 			var corner_offset := half_width + CURB_WIDTH + sidewalk_width * 0.5
-			for x_side in [-1.0, 1.0]:
-				for z_side in [-1.0, 1.0]:
+			for x_side: float in [-1.0, 1.0]:
+				for z_side: float in [-1.0, 1.0]:
 					var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
 					var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
 					if not arms.has(horizontal_arm) or not arms.has(vertical_arm):
 						continue
-					var center_x := tile_center.x + x_side * corner_offset
-					var center_z := tile_center.z + z_side * corner_offset
+					var center_x: float = tile_center.x + x_side * corner_offset
+					var center_z: float = tile_center.z + z_side * corner_offset
 					var pad_half := sidewalk_width * 0.5
 					var pad_first_x := floori((center_x - pad_half + EDGE_EPSILON) / GRID_SIZE)
 					var pad_last_x := floori((center_x + pad_half - EDGE_EPSILON) / GRID_SIZE)
