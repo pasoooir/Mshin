@@ -767,7 +767,7 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 		return
 	var lane_offset := HIGHWAY_LANE_OFFSETS[clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)]
 	var gateway_center := GatewayConnectorScript.get_gateway_center()
-	var highway_crossing_center := Vector3(-83.0, 0.18, gateway_center.z)
+	var highway_crossing_center := Vector3(-85.0, 0.18, gateway_center.z)
 	var gateway_cell: Vector2i = GatewayConnectorScript.GATEWAY_ROAD_CELL
 	var first_gateway_index := -1
 	var last_gateway_index := -1
