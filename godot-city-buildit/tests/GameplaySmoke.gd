@@ -2870,6 +2870,9 @@ func _test_road_painting_drag(road_system) -> void:
 	var reversed_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
 	_check(reversed_route.has(Vector2i(3, 1)), "Road drawing must support reversing direction over an existing preview and then turning into a new branch.")
 	_check(reversed_route.size() == 5, "Reversing over the preview must not add duplicate road cells.")
+	_check(input_node.road_stroke_lookup.get(78, {}).size() == reversed_route.size(), "The road stroke membership index must stay synchronized with the accepted route.")
+	var incremental_extension: Array[Vector2i] = [Vector2i(3, 2)]
+	_check(road_system.get_road_path_extension_error(input_node.road_stroke_lookup.get(78, {}), incremental_extension).is_empty(), "Incremental validation must accept a new cell connected to the accepted route without rescanning/rebuilding the route array.")
 
 	var refresh_before: Dictionary = {}
 	for snapped_cell in reversed_route:
