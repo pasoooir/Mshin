@@ -881,13 +881,18 @@ func _lane_divider_offsets(level: int) -> Array[float]:
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
-	var offsets: Array[float] = _lane_divider_offsets(road_level)
+	var offsets: Array = _lane_divider_offsets(road_level)
 	for offset: float in offsets:
 		# Level 1 is a two-way road: one dashed center divider. Wider
 		# upgrades receive paired lane dividers. Two evenly spaced dash
 		# segments are emitted per 2 m tile so the line remains visible and
 		# continuous-looking at every camera zoom without a solid stripe.
-		var side_signs: Array[float] = [1.0] if is_zero_approx(offset) else [-1.0, 1.0]
+		var side_signs: Array[float] = []
+		if is_zero_approx(offset):
+			side_signs.append(1.0)
+		else:
+			side_signs.append(-1.0)
+			side_signs.append(1.0)
 		for side_sign: float in side_signs:
 			for along_distance in [-0.5, 0.5]:
 				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
