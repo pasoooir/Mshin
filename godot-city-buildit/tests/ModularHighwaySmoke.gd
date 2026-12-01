@@ -25,7 +25,7 @@ func _initialize() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_expect(road_source.contains("const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [3.7, 3.7, 3.7, 3.7]"), "Every city road level must retain the same 7.4 m asphalt width.")
 	_expect(road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.12, 0.12, 0.12, 0.12]"), "Every city road level must retain the same sidewalk width.")
-	_expect(road_source.contains("for z in [-1]:"), "The starter access must be a single two-way carriageway, not a doubled parallel strip.")
+	_expect(road_source.contains("roads[Vector2i(x, -1)] = null") and road_source.contains("roads.erase(obsolete_cell)"), "The starter access must seed one two-way carriageway and erase its obsolete parallel row.")
 	_expect(road_source.contains("return [0.0]"), "Level-one roads must have a dashed center divider.")
 	_expect(road_source.contains("maxf(GRID_HALF, road_half_width)"), "Road width must not pinch at perpendicular junctions.")
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
