@@ -2825,7 +2825,7 @@ func _test_road_painting_drag(road_system) -> void:
 	for road_width_half in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
 		_check(is_equal_approx(road_width_half * 2.0, 7.4), "Road upgrades must never widen the carriageway beyond 7.4 m.")
 	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
-		_check(is_equal_approx(sidewalk_width, 0.0), "Road edge details must not extend the city-road footprint beyond the motorway width.")
+		_check(is_equal_approx(sidewalk_width, 1.4), "Every city-road level must add a 1.4 m sidewalk on each side of the fixed 7.4 m asphalt carriageway.")
 	var input_node = get_node("CityInput")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	road_system.set_road_mode(true)
@@ -5478,9 +5478,10 @@ func _run_gameplay_test() -> void:
 	# The visible starter carriageway is 7.4 m wide, while its traffic graph
 	# intentionally uses only two logical rows. Verify the complete rendered
 	# asphalt footprint is reserved for placement, including adjacent grid rows.
-	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, -3)), "The outer north edge of starter-road asphalt must be reserved from building placement.")
-	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of starter-road asphalt must be reserved from building placement.")
-	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "Land beyond the physical asphalt edge must remain available for buildings.")
+	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, -3)), "The outer north edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
+	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
+	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "The outer sidewalk edge must also be reserved from building placement.")
+	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 3)), "Land beyond the complete sidewalk corridor must remain available for buildings.")
 	_test_road_gateway_connectivity(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
