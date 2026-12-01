@@ -815,7 +815,7 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(exit_points, ramp_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 		elif cell.y == -1 and cell.x >= -40 and cell.x <= -23:
-			var connector_progress := inverse_lerp(-40.0, -23.0, float(cell.x))
+			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x))
 			vehicle.world_route_centers[route_index] = approach.lerp(GatewayConnectorScript.get_gateway_center(), connector_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 
