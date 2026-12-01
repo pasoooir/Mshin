@@ -30,8 +30,8 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var shadow_material := _material(Color("#111918"), 1.0)
 
 	# Rounded low-poly hills frame the motorway without changing its alignment.
-	_add_hill(root, "MountainShoulderOuter_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - 72.0, 12.0, direction * 369.0), Vector3(66.0, 25.0, 58.0), mountain_material)
-	_add_hill(root, "MountainShoulderInner_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + 72.0, 12.0, direction * 369.0), Vector3(66.0, 25.0, 58.0), rock_material)
+	_add_hill(root, "MountainShoulderOuter_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - 81.0, 12.0, direction * 369.0), Vector3(42.0, 23.0, 58.0), mountain_material)
+	_add_hill(root, "MountainShoulderInner_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + 81.0, 12.0, direction * 369.0), Vector3(42.0, 23.0, 58.0), rock_material)
 	# The crown sits above the portal arch; the road corridor remains open below it.
 	_add_hill(root, "MountainCrown_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X, 28.0, direction * 371.0), Vector3(78.0, 18.0, 60.0), mountain_material)
 
@@ -106,7 +106,7 @@ static func _add_dark_arch(parent: Node3D, node_name: String, portal_z: float, m
 	points.append(Vector2(HIGHWAY_CENTER_X - PORTAL_HALF_WIDTH + 0.7, 0.12))
 	points.append(Vector2(HIGHWAY_CENTER_X + PORTAL_HALF_WIDTH - 0.7, 0.12))
 	for segment in range(17):
-		var angle := -PI * 0.5 + PI * float(segment) / 16.0
+		var angle := PI * 0.5 - PI * float(segment) / 16.0
 		points.append(Vector2(
 			HIGHWAY_CENTER_X + sin(angle) * (PORTAL_HALF_WIDTH - 0.7),
 			PORTAL_HEIGHT * 0.24 + cos(angle) * (PORTAL_HEIGHT * 0.76 - 0.7)
