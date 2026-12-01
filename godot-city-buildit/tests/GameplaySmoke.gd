@@ -2214,8 +2214,34 @@ func _test_camera_touch_gesture_integration() -> void:
 
 
 func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: String, target_grid: Vector2i) -> void:
+	# This smoke test runs after HUD touch tests. Clear any UI-owned finger
+	# reservations and stale world pointers before injecting a fresh gesture;
+	# otherwise CityInput correctly blocks the synthetic touch as a second
+	# finger belonging to an earlier HUD interaction.
+	var hud = get_node_or_null("HUD")
+	if is_instance_valid(hud):
+		for touch_state_name in ["_native_ui_touch_targets", "_native_ui_touch_origins", "_native_ui_touch_last_positions", "_native_ui_touch_scrolls", "_native_ui_touch_dragged", "_native_ui_touch_excluded"]:
+			var touch_state = hud.get(touch_state_name)
+			if touch_state is Dictionary:
+				touch_state.clear()
+		if hud.has_method("_clear_production_touch_drag"):
+			hud.call("_clear_production_touch_drag", true)
+	input_node.pointer_start.clear()
+	input_node.pointer_moved.clear()
+	input_node.pointer_hold_elapsed.clear()
+	input_node.pointer_last_position.clear()
+	input_node.placement_rotate_pointer.clear()
+	input_node.road_stroke_active.clear()
+	input_node.multi_touch_gesture = false
+	input_node.move_pointer_id = -999
 	BuildManager.select_building(type_id)
+	_check(BuildManager.is_placing and BuildManager.selected_building_type == type_id,
+		"Building selection did not enter placement mode for %s." % type_id)
 	var target_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(target_grid))
+	var projected_world: Variant = input_node._raycast_ground(target_screen)
+	var projected_grid := BuildManager.world_to_grid(projected_world) if projected_world is Vector3 else Vector2i(2147483647, 2147483647)
+	_check(projected_grid == target_grid, "Touch projection mismatch for %s: expected=%s actual=%s." % [type_id, target_grid, projected_grid])
+	_check(BuildManager.can_place_at(target_grid, type_id), "Placement fixture is invalid for %s at %s." % [type_id, target_grid])
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
