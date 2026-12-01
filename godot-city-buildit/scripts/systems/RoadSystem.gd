@@ -593,24 +593,25 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 				continue
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
 			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
-			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH * 0.5 - 0.02)
+			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent - CURB_WIDTH * 0.5 + 0.02)
 			curb_center.y = 0.09
 			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
 			_append_box(curb_tool, grid_pos, curb_center, curb_size)
 			curb_boxes += 1
 
-			var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
-			sidewalk_center.y = 0.03
-			var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
-			_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
-			sidewalk_boxes += 1
+			if sidewalk_width > 0.0:
+				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
+				sidewalk_center.y = 0.03
+				var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
+				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
+				sidewalk_boxes += 1
 
 	# A dead-end stub receives a transverse curb cap at the unconnected end.
 	var connections := get_road_connections(grid_pos)
 	if connections.size() <= 1:
 		var travel_direction: Vector2i = connections[0] if connections.size() == 1 else DIR_UP
 		var cap_direction := -travel_direction
-		var cap_center := _direction_to_world(cap_direction) * 0.965
+		var cap_center := _direction_to_world(cap_direction) * 0.465
 		cap_center.y = 0.09
 		var cap_size := Vector3(road_half_width * 2.0, 0.14, CURB_WIDTH) if cap_direction.x != 0 else Vector3(CURB_WIDTH, 0.14, road_half_width * 2.0)
 		_append_box(curb_tool, grid_pos, cap_center, cap_size)
