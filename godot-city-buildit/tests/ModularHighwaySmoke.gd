@@ -70,8 +70,13 @@ func _initialize() -> void:
 		var entry_departure := entry_points[1] - entry_points[0]
 		_expect(
 			absf(entry_departure.x) < 0.1 and entry_departure.z > 0.0,
-			"The entry ramp mouth must leave the westbound motorway perpendicular to its edge before beginning the west-side loop."
+			"The entry ramp must leave the westbound motorway perpendicular to its edge."
 		)
+		var entry_length := 0.0
+		for index in range(entry_points.size() - 1):
+			entry_length += entry_points[index].distance_to(entry_points[index + 1])
+		_expect(entry_length < 150.0, "The elevated entry must use a direct diagonal connection, not a long loop.")
+		_expect(entry_points[entry_points.size() - 2].x < entry_points[entry_points.size() - 1].x, "The entry ramp must arrive at the Gateway heading toward the city.")
 		_expect(
 			entry_points[entry_points.size() - 1].is_equal_approx(gateway_approach),
 			"The independent entry ramp must terminate at the Gateway approach."
