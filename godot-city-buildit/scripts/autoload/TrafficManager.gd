@@ -726,8 +726,8 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 		return []
 	# The current eastbound ramp is a U-turn: motorway traffic approaches
 	# northbound, turns through the curved ramp, then reaches the Gateway.
-	var exit_transition_start_z := -17
-	var exit_ramp_start_z := -12
+	var exit_transition_start_z := -11
+	var exit_ramp_start_z := -6
 	var entry_transition_start_z := -67
 	var entry_ramp_start_z := -56
 	var outer_z := HIGHWAY_MAX_GRID_Z
@@ -807,17 +807,17 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			var transition_blend := inverse_lerp(-67.0, -56.0, float(cell.y))
 			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(entry_points[0], transition_blend)
 			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, transition_blend)
-		elif cell.x == HIGHWAY_GRID_X and cell.y < -17:
+		elif cell.x == HIGHWAY_GRID_X and cell.y < -11:
 			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
 			vehicle.world_route_lane_offsets[route_index] = lane_offset
-		elif cell.x == HIGHWAY_GRID_X and cell.y >= -17 and cell.y <= -12:
+		elif cell.x == HIGHWAY_GRID_X and cell.y >= -11 and cell.y <= -6:
 			# Blend the eastbound motorway into the short exit slip road.
-			var blend := inverse_lerp(-17.0, -12.0, float(cell.y))
-			var center := Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(exit_points[0], blend)
+			var blend := inverse_lerp(-11.0, -6.0, float(cell.y))
+			var center := Vector3(HIGHWAY_WORLD_X, 0.16, -21.0).lerp(exit_points[0], blend)
 			vehicle.world_route_centers[route_index] = center
 			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, blend)
-		elif cell.x == HIGHWAY_GRID_X and cell.y > -12 and cell.y <= -1:
-			var ramp_progress := inverse_lerp(-12.0, -1.0, float(cell.y))
+		elif cell.x == HIGHWAY_GRID_X and cell.y > -6 and cell.y <= -1:
+			var ramp_progress := inverse_lerp(-6.0, -1.0, float(cell.y))
 			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(exit_points, ramp_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 		elif cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
