@@ -5,6 +5,7 @@ const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
 
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_LENGTH := 700.0
@@ -56,6 +57,7 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 	_build_carriageways(root, asphalt)
 	_build_median(root)
 	_build_lane_markings(root)
+	HighwayTunnelPortalsScript.build(root)
 	# Detached guardrail rails caused dark, broken strips on the surrounding soil.
 	# The continuous gravel shoulders and edge stripes define the road boundary.
 	_build_continuous_ramp_gateway(root, asphalt, road_system)
