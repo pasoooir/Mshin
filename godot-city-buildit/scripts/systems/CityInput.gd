@@ -16,6 +16,7 @@ var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
 var road_stroke_cells: Dictionary = {}
+var road_stroke_lookup: Dictionary = {}
 var road_stroke_direction: Dictionary = {}
 var road_stroke_run_length: Dictionary = {}
 var bulldoze_mode: bool = false
@@ -495,7 +496,9 @@ func _road_system():
 func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	_clear_road_stroke(pointer_id)
 	road_stroke_active[pointer_id] = true
-	road_stroke_cells[pointer_id] = []
+	var empty_route: Array[Vector2i] = []
+	road_stroke_cells[pointer_id] = empty_route
+	road_stroke_lookup[pointer_id] = {}
 	road_stroke_direction[pointer_id] = Vector2i.ZERO
 	road_stroke_run_length[pointer_id] = 0
 	var world_position: Variant = _raycast_ground(screen_position)
@@ -515,6 +518,7 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var error: String = road_system.get_road_path_placement_error(candidate)
 	if error.is_empty():
 		road_stroke_cells[pointer_id] = candidate
+		road_stroke_lookup[pointer_id][cell] = true
 		_set_status("Preview: 1 free road tile. Release to build.")
 	else:
 		_set_status(error)
@@ -567,34 +571,40 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if signed_distance <= 0:
 		return
 
-	var route: Array[Vector2i] = []
-	for saved_cell in road_stroke_cells.get(pointer_id, []):
-		route.append(saved_cell)
-	var previous_route := route.duplicate()
+	# Keep the route array and membership set for the whole finger session.
+	# A drag event now examines only newly crossed cells; it never copies or
+	# searches the complete route accumulated by earlier events.
+	var route: Array[Vector2i] = road_stroke_cells[pointer_id]
+	var route_lookup: Dictionary = road_stroke_lookup[pointer_id]
+	var new_cells: Array[Vector2i] = []
+	var candidate_lookup: Dictionary = route_lookup.duplicate()
 	for _step in range(signed_distance):
 		var next_cell := last_cell + direction
-		# Moving back over the preview or existing road is allowed. It changes
-		# the active endpoint without adding duplicate paving cells.
-		if not route.has(next_cell) and not road_system.has_road(next_cell):
-			route.append(next_cell)
+		# Reversing over the preview or an existing road moves the endpoint
+		# without inserting duplicate paving cells.
+		if not candidate_lookup.has(next_cell) and not road_system.has_road(next_cell):
+			new_cells.append(next_cell)
+			candidate_lookup[next_cell] = true
 		last_cell = next_cell
 		run_length += 1
 
-	# Validate once per touch event. The old implementation revalidated the
-	# entire growing route for every cell, producing quadratic work while
-	# dragging across a long street.
-	var route_changed := route != previous_route
-	if route_changed:
-		var error: String = road_system.get_road_path_placement_error(route)
+	# Validate only the newly crossed cells against the already accepted route.
+	# This makes total drag validation linear in the number of road tiles.
+	if not new_cells.is_empty():
+		var error: String = road_system.get_road_path_extension_error(route_lookup, new_cells)
 		if not error.is_empty():
 			_set_status(error)
 			return
+		for cell in new_cells:
+			route.append(cell)
+			route_lookup[cell] = true
 
 	road_stroke_direction[pointer_id] = direction
 	road_stroke_last_cell[pointer_id] = last_cell
 	road_stroke_run_length[pointer_id] = run_length
 	road_stroke_cells[pointer_id] = route
-	if route_changed:
+	road_stroke_lookup[pointer_id] = route_lookup
+	if not new_cells.is_empty():
 		_set_status("Preview: %d free road tiles. Release to build." % route.size())
 
 func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
@@ -624,6 +634,7 @@ func _clear_road_stroke(pointer_id: int) -> void:
 	road_stroke_active.erase(pointer_id)
 	road_stroke_last_cell.erase(pointer_id)
 	road_stroke_cells.erase(pointer_id)
+	road_stroke_lookup.erase(pointer_id)
 	road_stroke_direction.erase(pointer_id)
 	road_stroke_run_length.erase(pointer_id)
 
@@ -644,6 +655,7 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
 	road_stroke_cells.clear()
+	road_stroke_lookup.clear()
 	road_stroke_direction.clear()
 	road_stroke_run_length.clear()
 
