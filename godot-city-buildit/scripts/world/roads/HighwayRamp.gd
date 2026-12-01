@@ -2,14 +2,17 @@ extends RefCounted
 class_name HighwayRamp
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 
-const RAMP_START_WIDTH := 7.4
+const RAMP_START_WIDTH := 3.7
 const CARRIAGEWAY_WIDTH := 25.9
 const CARRIAGEWAY_OFFSET := 13.35
 const ROAD_Y := 0.08
 const RAMP_START_Y := 0.16
 const ENTRY_RAMP_DECK_HEIGHT := 5.8
-const ENTRY_RAMP_START_Z := -112.0
+const EXIT_RAMP_START_Z := -12.0
+const ENTRY_RAMP_START_Z := -12.0
 const DECK_THICKNESS := 0.34
 const DECK_SEGMENT_OVERLAP := 0.16
 const SUPPORT_SPACING := 8.0
@@ -19,10 +22,11 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 	# Highway-to-city exit leaves the outside edge of the south-to-north carriageway.
 	var outer_edge_x := highway_center_x + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
 	var start_center_x := outer_edge_x + RAMP_START_WIDTH * 0.5
-	var start := Vector3(start_center_x, RAMP_START_Y, -112.0)
+	var start := Vector3(start_center_x, RAMP_START_Y, EXIT_RAMP_START_Z)
 	var finish := Vector3(gateway_approach.x, ROAD_Y, gateway_approach.z)
-	var control_a := Vector3(start_center_x, RAMP_START_Y, -72.0)
-	var control_b := Vector3(gateway_approach.x - 12.0, 0.105, gateway_approach.z - 18.0)
+	# Keep the exit beside the gateway, not parallel to the motorway for 110 m.
+	var control_a := start + Vector3(0.0, 0.0, 4.0)
+	var control_b := finish - Vector3(3.0, 0.0, 0.0)
 	return RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 32)
 
 
@@ -33,8 +37,12 @@ static func get_entry_centerline(highway_center_x: float, gateway_approach: Vect
 	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
-	var control_a := Vector3(start_center_x, RAMP_START_Y, -78.0)
-	var control_b := Vector3(highway_center_x - 31.0, RAMP_START_Y, -34.0)
+	# One clean crossing: keep the deck almost perpendicular to the
+	# north-south motorway. The control points lie on the same straight
+	# approach so there is no long parallel leg, loop, or U-turn.
+	var delta := finish - start
+	var control_a := start + delta / 3.0
+	var control_b := start + delta * (2.0 / 3.0)
 	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
 	for index in range(points.size()):
 		var progress := float(index) / float(points.size() - 1)
@@ -86,6 +94,21 @@ static func _make_box_segment(
 
 
 static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt: Material, raised: bool) -> void:
+	# A single continuous ribbon keeps asphalt UVs metre-scaled around the curve.
+	# The previous per-sample BoxMesh deck stretched the full texture over every
+	# short segment, making the ramp visibly grey and segmented in WebGL.
+	var deck := RoadGeometryScript.create_road_instance(
+		"ContinuousAsphaltDeck",
+		points,
+		get_width_profile(points),
+		asphalt,
+		8.0
+	)
+	if deck == null:
+		push_error("[HighwayRamp] Continuous asphalt deck could not be generated.")
+		return
+	parent.add_child(deck)
+
 	var concrete := StandardMaterial3D.new()
 	concrete.albedo_color = Color("#AEB5B2")
 	concrete.roughness = 0.94
@@ -97,19 +120,21 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 		var start := points[index]
 		var finish := points[index + 1]
 		var segment_length := start.distance_to(finish)
-		_make_box_segment(
-			parent,
-			"RoadDeck_%02d" % index,
-			start,
-			finish,
-			RAMP_START_WIDTH,
-			DECK_THICKNESS,
-			asphalt,
-			-DECK_THICKNESS * 0.5
-		)
 
 		if raised and minf(start.y, finish.y) > 1.2:
-			# Simple concrete edge barriers make the elevated deck legible.
+			# A continuous concrete soffit makes the bridge deck read as a
+			# real elevated structure instead of a thin dark ribbon.
+			_make_box_segment(
+				parent,
+				"BridgeDeckSoffit_%02d" % index,
+				start,
+				finish,
+				RAMP_START_WIDTH + 0.18,
+				DECK_THICKNESS,
+				concrete,
+				-0.18
+			)
+			# Continuous concrete barriers follow the same centreline as asphalt.
 			for edge_side in [-1.0, 1.0]:
 				var barrier_tangent := finish - start
 				barrier_tangent.y = 0.0
@@ -147,6 +172,35 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 				parent.add_child(pier)
 			next_support_at += SUPPORT_SPACING
 
+	_build_ramp_lane_markings(parent, points)
+
+
+static func _build_ramp_lane_markings(parent: Node3D, points: PackedVector3Array) -> void:
+	# Each connector is one-way and one lane wide. Do not draw a centre
+	# divider across a single lane; only the two continuous edge lines remain.
+	var edge_material := RoadMaterialsScript.make_marking()
+	for edge_side in [-1.0, 1.0]:
+		var edge_points := PackedVector3Array()
+		for index in range(points.size()):
+			var previous := points[maxi(index - 1, 0)]
+			var following := points[mini(index + 1, points.size() - 1)]
+			var tangent := following - previous
+			tangent.y = 0.0
+			if tangent.length_squared() < 0.0001:
+				tangent = Vector3.FORWARD
+			var side := Vector3.UP.cross(tangent.normalized()).normalized()
+			edge_points.append(points[index] + side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.22))
+		var edge_line := RoadGeometryScript.create_road_instance(
+			"RampOuterEdgeLine_%s" % ("L" if edge_side < 0.0 else "R"),
+			edge_points,
+			RoadGeometryScript.constant_widths(edge_points, 0.12),
+			edge_material,
+			8.0
+		)
+		if edge_line != null:
+			edge_line.position.y += 0.07
+			parent.add_child(edge_line)
+
 
 static func build(
 	parent: Node3D,
@@ -154,7 +208,7 @@ static func build(
 	highway_center_x: float,
 	gateway_approach: Vector3
 ) -> PackedVector3Array:
-	var points := get_centerline(highway_center_x, gateway_approach)
+	var points := get_centerline(highway_center_x, GatewayConnectorScript.get_exit_approach())
 	var ramp := Node3D.new()
 	ramp.name = "GatewayRampSurface"
 	parent.add_child(ramp)
@@ -168,7 +222,7 @@ static func build_entry(
 	highway_center_x: float,
 	gateway_approach: Vector3
 ) -> PackedVector3Array:
-	var points := get_entry_centerline(highway_center_x, gateway_approach)
+	var points := get_entry_centerline(highway_center_x, GatewayConnectorScript.get_entry_approach())
 	var ramp := Node3D.new()
 	ramp.name = "CityToHighwayEntryRampSurface"
 	parent.add_child(ramp)

@@ -41,8 +41,10 @@ const LANE_DIVIDER_OFFSETS: Array[float] = [
 const EDGE_LINE_OFFSET := CARRIAGEWAY_WIDTH * 0.5 - 0.35
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
-const RAMP_EXIT_STATION_Z := -112.0
-const RAMP_OPENING_HALF_LENGTH := 20.0
+const RAMP_EXIT_STATION_Z := -12.0
+const RAMP_ENTRY_STATION_Z := -12.0
+const EXIT_OPENING_HALF_LENGTH := 8.0
+const ENTRY_OPENING_HALF_LENGTH := 8.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
@@ -105,9 +107,12 @@ static func _build_shoulder(parent: Node3D) -> void:
 	material.metallic = 0.0
 	var z_min := -HIGHWAY_LENGTH * 0.5
 	var z_max := HIGHWAY_LENGTH * 0.5
-	var opening_start := RAMP_EXIT_STATION_Z - RAMP_OPENING_HALF_LENGTH
-	var opening_end := RAMP_EXIT_STATION_Z + RAMP_OPENING_HALF_LENGTH
 	for side in [-1.0, 1.0]:
+		# Entry leaves the westbound side far south; exit branches beside the Gateway.
+		var station := RAMP_ENTRY_STATION_Z if side < 0.0 else RAMP_EXIT_STATION_Z
+		var half_length := ENTRY_OPENING_HALF_LENGTH if side < 0.0 else EXIT_OPENING_HALF_LENGTH
+		var opening_start := station - half_length
+		var opening_end := station + half_length
 		_add_shoulder_segment(parent, float(side), z_min, opening_start, material)
 		_add_shoulder_segment(parent, float(side), opening_end, z_max, material)
 
@@ -132,8 +137,9 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 	if gateway_approach == Vector3.ZERO:
 		push_error("[HighwaySystem] Gateway connector could not be created.")
 		return
-	var highway_to_city := HighwayRampScript.build(parent, asphalt, HIGHWAY_CENTER_X, gateway_approach)
-	var city_to_highway := HighwayRampScript.build_entry(parent, asphalt, HIGHWAY_CENTER_X, gateway_approach)
+	# Each one-way ramp meets a different lane of the two-way city gateway.
+	var highway_to_city := HighwayRampScript.build(parent, asphalt, HIGHWAY_CENTER_X, GatewayConnectorScript.get_exit_approach())
+	var city_to_highway := HighwayRampScript.build_entry(parent, asphalt, HIGHWAY_CENTER_X, GatewayConnectorScript.get_entry_approach())
 	if highway_to_city.size() < 2 or city_to_highway.size() < 2:
 		push_error("[HighwaySystem] One of the independent motorway ramps could not be created.")
 
@@ -178,11 +184,13 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	line_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z_min := -HIGHWAY_LENGTH * 0.5
 	var z_max := HIGHWAY_LENGTH * 0.5
-	var opening_start := RAMP_EXIT_STATION_Z - RAMP_OPENING_HALF_LENGTH
-	var opening_end := RAMP_EXIT_STATION_Z + RAMP_OPENING_HALF_LENGTH
 	for direction_index in range(2):
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
+		var station := RAMP_ENTRY_STATION_Z if side < 0.0 else RAMP_EXIT_STATION_Z
+		var half_length := ENTRY_OPENING_HALF_LENGTH if side < 0.0 else EXIT_OPENING_HALF_LENGTH
+		var opening_start := station - half_length
+		var opening_end := station + half_length
 		for edge_offset in [-side * EDGE_LINE_OFFSET, side * EDGE_LINE_OFFSET]:
 			line.size = Vector3(0.14, 0.018, HIGHWAY_LENGTH)
 			if edge_offset * side > 0.0:
@@ -213,7 +221,10 @@ static func get_edge_line_ranges(direction_index: int, offset: float) -> Array[V
 	var is_outer_edge := (direction_index == 0 and offset < 0.0) or (direction_index == 1 and offset > 0.0)
 	if not is_outer_edge:
 		return [full_range]
-	var opening_start := RAMP_EXIT_STATION_Z - RAMP_OPENING_HALF_LENGTH
-	var opening_end := RAMP_EXIT_STATION_Z + RAMP_OPENING_HALF_LENGTH
+	var side := -1.0 if direction_index == 0 else 1.0
+	var station := RAMP_ENTRY_STATION_Z if side < 0.0 else RAMP_EXIT_STATION_Z
+	var half_length := ENTRY_OPENING_HALF_LENGTH if side < 0.0 else EXIT_OPENING_HALF_LENGTH
+	var opening_start := station - half_length
+	var opening_end := station + half_length
 	return [Vector2(full_range.x, opening_start), Vector2(opening_end, full_range.y)]
 

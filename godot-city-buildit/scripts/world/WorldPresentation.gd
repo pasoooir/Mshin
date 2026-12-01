@@ -1333,9 +1333,9 @@ void fragment() {
 func _get_permanent_highway_centerline() -> PackedVector3Array:
 	if _permanent_highway_centerline.is_empty():
 		var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
-		var approach := Vector3(gateway_edge.x - 6.0, gateway_edge.y, gateway_edge.z - 9.0)
+		var approach := GatewayConnectorScript.get_exit_approach()
 		_permanent_highway_centerline = HighwayRampScript.get_centerline(HIGHWAY_CENTER_X, approach)
-		_permanent_highway_centerline.append(gateway_edge)
+		_permanent_highway_centerline.append(gateway_edge + Vector3(0.0, 0.0, -1.85))
 	return _permanent_highway_centerline
 
 
