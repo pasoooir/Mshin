@@ -67,6 +67,9 @@ func _ready() -> void:
 	_build_land_expansion_markers()
 	_build_city_grid()
 	_build_coastal_highway()
+	# The authored woodland generator existed but was never called, leaving the
+	# entire inland backdrop as an exposed flat green terrain sheet.
+	_build_tree_belts()
 	_build_highway_lighting()
 	# Keep the playable city visually clear and avoid hundreds of decorative
 	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
@@ -1278,11 +1281,16 @@ void fragment() {
 	vec3 pacific_blue = vec3(0.002, 0.014, 0.085);
 	vec3 water_color = mix(coastal_teal, coastal_blue, smoothstep(0.0, 0.055, u));
 	water_color = mix(water_color, mediterranean_blue, smoothstep(0.07, 0.34, u));
-	water_color = mix(water_color, pacific_blue, smoothstep(0.34, 0.96, u));
+	water_color = mix(water_color, pacific_blue, smoothstep(0.34, 0.70, u));
+	// Atmospheric ocean falloff: distant water softens toward the coastal sky
+	// instead of ending as a hard dark-blue sheet or a visible green boundary.
+	vec3 horizon_water = vec3(0.27, 0.43, 0.48);
+	float horizon_fade = smoothstep(0.62, 1.0, u);
+	water_color = mix(water_color, horizon_water, horizon_fade * 0.84);
 	float long_swell = sin(world_position.x * 0.024 + world_position.z * 0.018 + TIME * 0.25);
 	float cross_swell = cos(world_position.x * 0.052 - world_position.z * 0.037 + TIME * 0.39);
 	float fine_ripple = sin(world_position.x * 0.29 + world_position.z * 0.21 + TIME * 1.1);
-	float wave_light = long_swell * 0.006 + cross_swell * 0.0035 + fine_ripple * 0.0015;
+	float wave_light = (long_swell * 0.006 + cross_swell * 0.0035 + fine_ripple * 0.0015) * (1.0 - horizon_fade * 0.78);
 	NORMAL = normalize(vec3(-wave_normal_x, 1.0, -wave_normal_z));
 	float view_facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
 	float fresnel = pow(1.0 - view_facing, 5.0);
@@ -1290,7 +1298,7 @@ void fragment() {
 	float sun_glint = crest * 0.025 * (0.35 + 0.65 * fresnel);
 	ALBEDO = max(vec3(0.0), water_color + vec3(wave_light + sun_glint));
 	ALBEDO = mix(ALBEDO, vec3(0.30, 0.48, 0.62), fresnel * 0.08);
-	ROUGHNESS = mix(0.30, 0.43, u);
+	ROUGHNESS = mix(0.30, 0.72, horizon_fade);
 	METALLIC = 0.0;
 	SPECULAR = 0.48;
 }
