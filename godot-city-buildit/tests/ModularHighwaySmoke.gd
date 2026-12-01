@@ -80,6 +80,7 @@ func _initialize() -> void:
 		_expect(peak_height >= 5.0, "The independent entry ramp must pass over the existing interchange on a raised deck.")
 		# Exercise the actual Godot primitive-mesh construction, not only its path math.
 		var ramp_parent := Node3D.new()
+		root.add_child(ramp_parent)
 		var asphalt := StandardMaterial3D.new()
 		HighwayRampScript.build_entry(ramp_parent, asphalt, -80.0, Vector3(-52.0, 0.08, -10.0))
 		var entry_root := ramp_parent.get_node_or_null("CityToHighwayEntryRampSurface")
