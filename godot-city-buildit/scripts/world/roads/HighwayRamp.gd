@@ -2,23 +2,22 @@ extends RefCounted
 class_name HighwayRamp
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
-const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 
 const RAMP_START_WIDTH := 3.7
 const CARRIAGEWAY_WIDTH := 25.9
 const CARRIAGEWAY_OFFSET := 13.35
-const GATEWAY_WIDTH := 1.32
 const ROAD_Y := 0.08
 const RAMP_START_Y := 0.16
 const ENTRY_RAMP_DECK_HEIGHT := 5.8
 const ENTRY_RAMP_START_Z := -112.0
+const DECK_THICKNESS := 0.34
+const DECK_SEGMENT_OVERLAP := 0.16
+const SUPPORT_SPACING := 8.0
 
 
 static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -> PackedVector3Array:
-	# The ramp touches the outer edge of the east-side carriageway, never its centre.
+	# Highway-to-city exit leaves the outside edge of the south-to-north carriageway.
 	var outer_edge_x := highway_center_x + CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5
-	# Put the ramp's inner edge exactly on the carriageway's outer edge.
-	# This creates a shared boundary instead of coplanar overlapping asphalt.
 	var start_center_x := outer_edge_x + RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, -112.0)
 	var finish := Vector3(gateway_approach.x, ROAD_Y, gateway_approach.z)
@@ -27,24 +26,16 @@ static func get_centerline(highway_center_x: float, gateway_approach: Vector3) -
 	return RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 32)
 
 
-# Independent city-to-westbound entry ramp. It loops around the west side of
-# the interchange and crosses the existing exit ramp/highway on a raised deck.
-# The final approach is shared with the Gateway throat; the two ramps remain
-# physically separated until their merge point.
+# City-to-highway entry uses the opposite carriageway and passes above the exit
+# connection. Its deck is built from ordinary Godot BoxMesh segments and piers.
 static func get_entry_centerline(highway_center_x: float, gateway_approach: Vector3) -> PackedVector3Array:
 	var outer_edge_x := highway_center_x - CARRIAGEWAY_OFFSET - CARRIAGEWAY_WIDTH * 0.5
 	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
-	# Keep the first cross-section perpendicular to the motorway edge. Turning
-	# away from the highway in the first Bezier handle rotates the ramp mouth
-	# and leaves a wedge-shaped gap even when the centre points touch.
 	var control_a := Vector3(start_center_x, RAMP_START_Y, -78.0)
 	var control_b := Vector3(highway_center_x - 31.0, RAMP_START_Y, -34.0)
 	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
-	# Shape the vertical profile independently from the horizontal Bezier:
-	# climb onto the overpass, hold a level 5.8 m deck over the carriageways,
-	# then descend to the shared Gateway approach.
 	for index in range(points.size()):
 		var progress := float(index) / float(points.size() - 1)
 		if progress < 0.38:
@@ -57,9 +48,104 @@ static func get_entry_centerline(highway_center_x: float, gateway_approach: Vect
 
 
 static func get_width_profile(points: PackedVector3Array) -> PackedFloat32Array:
-	# Keep the ramp throat constant-width. GatewayConnector owns the final
-	# taper to the 1.32 m player-road profile, so both meshes meet at 3.7 m.
 	return RoadGeometryScript.constant_widths(points, RAMP_START_WIDTH)
+
+
+static func _make_box_segment(
+	parent: Node3D,
+	node_name: String,
+	start: Vector3,
+	finish: Vector3,
+	width: float,
+	height: float,
+	material: Material,
+	y_offset: float = 0.0
+) -> void:
+	var tangent := finish - start
+	var length := tangent.length()
+	if length < 0.05:
+		return
+	tangent /= length
+	var side := Vector3.UP.cross(tangent).normalized()
+	if side.length_squared() < 0.001:
+		side = Vector3.RIGHT
+	var up := tangent.cross(side).normalized()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(width, height, length + DECK_SEGMENT_OVERLAP)
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.transform = Transform3D(
+		Basis(side, up, tangent),
+		(start + finish) * 0.5 + up * y_offset
+	)
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	parent.add_child(instance)
+
+
+static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt: Material, raised: bool) -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color("#AEB5B2")
+	concrete.roughness = 0.94
+	concrete.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var travelled := 0.0
+	var next_support_at := SUPPORT_SPACING
+	for index in range(points.size() - 1):
+		var start := points[index]
+		var finish := points[index + 1]
+		var segment_length := start.distance_to(finish)
+		_make_box_segment(
+			parent,
+			"RoadDeck_%02d" % index,
+			start,
+			finish,
+			RAMP_START_WIDTH,
+			DECK_THICKNESS,
+			asphalt,
+			-DECK_THICKNESS * 0.5
+		)
+
+		if raised and minf(start.y, finish.y) > 1.2:
+			# Simple concrete edge barriers make the elevated deck legible.
+			for edge_side in [-1.0, 1.0]:
+				var tangent := finish - start
+				tangent.y = 0.0
+				var side := Vector3.UP.cross(tangent.normalized()).normalized()
+				var edge_offset := side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.12)
+				_make_box_segment(
+					parent,
+					"BridgeBarrier_%02d_%s" % [index, "L" if edge_side < 0.0 else "R"],
+					start + edge_offset,
+					finish + edge_offset,
+					0.16,
+					0.52,
+					concrete,
+					0.24
+				)
+
+		travelled += segment_length
+		if raised and travelled >= next_support_at and points[index + 1].y > 1.4:
+			var support_point := points[index + 1]
+			var support_height := maxf(support_point.y - DECK_THICKNESS, 0.35)
+			for pier_side in [-1.0, 1.0]:
+				var pier := MeshInstance3D.new()
+				pier.name = "BridgePier_%02d_%s" % [index, "L" if pier_side < 0.0 else "R"]
+				var pier_mesh := BoxMesh.new()
+				pier_mesh.size = Vector3(0.42, support_height, 0.42)
+				pier.mesh = pier_mesh
+				var tangent := finish - start
+				tangent.y = 0.0
+				var side := Vector3.UP.cross(tangent.normalized()).normalized()
+				pier.position = support_point + side * pier_side * 1.0
+				pier.position.y = support_height * 0.5 + 0.04
+				pier.material_override = concrete
+				pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				pier.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+				parent.add_child(pier)
+			next_support_at += SUPPORT_SPACING
 
 
 static func build(
@@ -69,10 +155,10 @@ static func build(
 	gateway_approach: Vector3
 ) -> PackedVector3Array:
 	var points := get_centerline(highway_center_x, gateway_approach)
-	var widths := get_width_profile(points)
-	var ramp := RoadContainerScript.create_segment("GatewayRampSurface", points, widths, asphalt, 7.0)
-	if ramp != null:
-		parent.add_child(ramp)
+	var ramp := Node3D.new()
+	ramp.name = "GatewayRampSurface"
+	parent.add_child(ramp)
+	_build_box_road(ramp, points, asphalt, false)
 	return points
 
 
@@ -83,8 +169,8 @@ static func build_entry(
 	gateway_approach: Vector3
 ) -> PackedVector3Array:
 	var points := get_entry_centerline(highway_center_x, gateway_approach)
-	var widths := get_width_profile(points)
-	var ramp := RoadContainerScript.create_segment("CityToHighwayEntryRampSurface", points, widths, asphalt, 7.0)
-	if ramp != null:
-		parent.add_child(ramp)
+	var ramp := Node3D.new()
+	ramp.name = "CityToHighwayEntryRampSurface"
+	parent.add_child(ramp)
+	_build_box_road(ramp, points, asphalt, true)
 	return points
