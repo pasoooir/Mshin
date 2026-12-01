@@ -1,6 +1,5 @@
 extends Node
 
-const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 
 signal traffic_changed(demand: int, capacity: int, congestion_ratio: float)
@@ -763,16 +762,12 @@ func _sample_highway_ramp_centerline(points: PackedVector3Array, progress: float
 	var index := mini(int(floor(scaled)), points.size() - 2)
 	return points[index].lerp(points[index + 1], scaled - float(index))
 
-func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Array[Vector2i], northbound: bool) -> void:
+func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Array[Vector2i], _northbound: bool) -> void:
 	if not is_instance_valid(vehicle) or route.size() < 2:
 		return
 	var lane_offset := HIGHWAY_LANE_OFFSETS[clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)]
-	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
-	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
-	var exit_points := HighwayRampScript.get_centerline(HIGHWAY_WORLD_X, approach)
-	var entry_points := HighwayRampScript.get_entry_centerline(HIGHWAY_WORLD_X, approach)
-	if exit_points.size() < 2 or entry_points.size() < 2:
-		return
+	var gateway_center := GatewayConnectorScript.get_gateway_center()
+	var highway_crossing_center := Vector3(GatewayConnectorScript.HIGHWAY_APPROACH_X, 0.18, gateway_center.z)
 	var gateway_cell: Vector2i = GatewayConnectorScript.GATEWAY_ROAD_CELL
 	var first_gateway_index := -1
 	var last_gateway_index := -1
@@ -786,38 +781,13 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 		return
 	for route_index in range(route.size()):
 		var cell: Vector2i = route[route_index]
-		var is_entry_leg := (northbound and route_index < first_gateway_index) or (not northbound and route_index > last_gateway_index)
-		if is_entry_leg and cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
-			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x)) if northbound else inverse_lerp(-23.0, float(HIGHWAY_GRID_X), float(cell.x))
-			var connector_start := approach if northbound else GatewayConnectorScript.get_gateway_center()
-			var connector_end := GatewayConnectorScript.get_gateway_center() if northbound else approach
-			vehicle.world_route_centers[route_index] = connector_start.lerp(connector_end, connector_progress)
-			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
-		elif is_entry_leg and cell.x == HIGHWAY_GRID_X and cell.y >= -56 and cell.y <= -2:
-			var ramp_progress := inverse_lerp(-56.0, -2.0, float(cell.y)) if northbound else 1.0 - inverse_lerp(-2.0, -56.0, float(cell.y))
-			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(entry_points, ramp_progress)
-			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
-		elif is_entry_leg and cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y < -56:
-			var transition_blend := inverse_lerp(-67.0, -56.0, float(cell.y))
-			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(entry_points[0], transition_blend)
-			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, transition_blend)
-		elif cell.x == HIGHWAY_GRID_X and cell.y < -67:
-			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
+		if cell.x == HIGHWAY_GRID_X and cell.y != -1:
+			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, vehicle.ground_height, float(cell.y) * 2.0 + 1.0)
 			vehicle.world_route_lane_offsets[route_index] = lane_offset
-		elif cell.x == HIGHWAY_GRID_X and cell.y >= -67 and cell.y <= -56:
-			# The exit ramp is reserved for traffic leaving the eastbound motorway.
-			var blend := inverse_lerp(-67.0, -56.0, float(cell.y))
-			var center := Vector3(HIGHWAY_WORLD_X, 0.16, -133.0).lerp(exit_points[0], blend)
-			vehicle.world_route_centers[route_index] = center
-			vehicle.world_route_lane_offsets[route_index] = lerpf(lane_offset, LANE_CENTER_OFFSET, blend)
-		elif cell.x == HIGHWAY_GRID_X and cell.y > -56 and cell.y <= -1:
-			var ramp_progress := inverse_lerp(-56.0, -1.0, float(cell.y))
-			vehicle.world_route_centers[route_index] = _sample_highway_ramp_centerline(exit_points, ramp_progress)
-			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 		elif cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
-			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x))
-			vehicle.world_route_centers[route_index] = approach.lerp(GatewayConnectorScript.get_gateway_center(), connector_progress)
-			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
+			var progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x))
+			vehicle.world_route_centers[route_index] = highway_crossing_center.lerp(gateway_center, progress)
+			vehicle.world_route_lane_offsets[route_index] = 1.85 if route_index <= first_gateway_index else -1.85
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():

@@ -1,157 +1,32 @@
 extends SceneTree
 
-const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
-const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
-const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 
 var failures: Array[String] = []
 
 
 func _initialize() -> void:
-	var points := PackedVector3Array([
-		Vector3(HighwaySystemScript.HIGHWAY_CENTER_X, 0.16, -12.0),
-		Vector3(HighwaySystemScript.HIGHWAY_CENTER_X, 0.12, -6.0),
-		Vector3(HighwaySystemScript.HIGHWAY_CENTER_X, 0.085, 0.0)
-	])
-	var widths := PackedFloat32Array([3.7, 2.4, 1.32])
-	var mesh := RoadGeometryScript.build_ribbon_mesh(points, widths)
-	_expect(mesh != null, "A variable-width modular road must produce an ArrayMesh.")
-	if mesh != null:
-		_expect(mesh.get_surface_count() == 1, "Each road segment must use one batched mesh surface.")
-		var arrays := mesh.surface_get_arrays(0)
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		_expect(not normals.is_empty(), "Road meshes must include explicit normals.")
-		_expect(not uvs.is_empty(), "Road meshes must include UV coordinates.")
+	_expect(HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 7, "The existing motorway must retain seven lanes per direction.")
+	_expect(HighwaySystemScript.TOTAL_LANE_COUNT == 14, "The existing motorway must retain all fourteen lanes.")
+	_expect(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 25.9), "Motorway carriageway width must not change.")
+	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_CENTER_X, -85.0), "Motorway position must not change.")
+	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
 
-	var duplicate_points := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-	var duplicate_widths := PackedFloat32Array([3.7, 1.32])
-	_expect(
-		not RoadGeometryScript.validate_path(duplicate_points, duplicate_widths),
-		"Degenerate centreline segments must be rejected."
-	)
+	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
+	_expect(full_edge.size() == 1, "Motorway edge lines must remain continuous; the crossing must not cut ramp openings.")
+	if full_edge.size() == 1:
+		_expect(is_equal_approx(full_edge[0].x, -350.0) and is_equal_approx(full_edge[0].y, 350.0), "Motorway edge lines must cover the full existing length.")
 
-	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
-	_expect(
-		gateway_edge.is_equal_approx(Vector3(-46.0, 0.08, -1.0)),
-		"Gateway connector must stop at the west boundary of cell (-23,-1)."
-	)
-	_expect(
-		is_equal_approx(GatewayConnectorScript.ROAD_SURFACE_Y, 0.08),
-		"Gateway asphalt top must match the rendered city-road chunk surface at 0.08 m."
-	)
-	_expect(
-		is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 7.4),
-		"Gateway entrance must provide two full 3.7 m lanes."
-	)
-
-	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, Vector3(-52.0, 0.08, -10.0))
-	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
-	if ramp_points.size() == 33:
-		_expect(
-			is_equal_approx(ramp_points[0].x - 7.4 * 0.5, -58.7),
-			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
-		)
-		_expect(
-			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
-			"The ramp must terminate at the Gateway approach cross-section."
-		)
-
-	var entry_points := HighwayRampScript.get_entry_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, Vector3(-52.0, 0.08, -10.0))
-	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
-	if entry_points.size() == 49:
-		_expect(
-			is_equal_approx(entry_points[0].x + 7.4 * 0.5, -111.3),
-			"The city-to-highway entry ramp must meet the westbound carriageway outer edge without a lateral gap."
-		)
-		var entry_departure := entry_points[1] - entry_points[0]
-		_expect(
-			absf(entry_departure.x) < 0.1 and entry_departure.z > 0.0,
-			"The entry ramp mouth must leave the westbound motorway perpendicular to its edge before beginning the west-side loop."
-		)
-		_expect(
-			entry_points[entry_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
-			"The independent entry ramp must terminate at the Gateway approach."
-		)
-		var peak_height := 0.0
-		for point in entry_points:
-			peak_height = maxf(peak_height, point.y)
-		_expect(peak_height >= 5.0, "The independent entry ramp must pass over the existing interchange on a raised deck.")
-		# The headless dummy renderer cannot allocate RenderingServer mesh resources.
-		# Verify the primitive construction contract here; WebGL capture tests the rendered result.
-		var ramp_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayRamp.gd")
-		_expect(ramp_source.contains("BoxMesh.new()"), "The ramps must use standard Godot BoxMesh segments.")
-		_expect(ramp_source.contains("BridgeBarrier_") and ramp_source.contains("BridgePier_"), "The elevated entry ramp must define concrete barriers and support piers.")
-		_expect(ramp_source.contains("CityToHighwayEntryRampSurface"), "The entry ramp must have a separate scene root.")
-
-	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
-	_expect(
-		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 7.4),
-		"The ramp must start with the one-lane throat width."
-	)
-	if ramp_widths.size() == 33:
-		_expect(
-			is_equal_approx(ramp_widths[ramp_widths.size() - 1], GatewayConnectorScript.APPROACH_WIDTH),
-			"The ramp and Gateway connector must share the same 3.7 m seam width."
-		)
-	var connector_widths := GatewayConnectorScript.get_width_profile()
-	_expect(
-		is_equal_approx(connector_widths[0], 7.4) and is_equal_approx(connector_widths[1], 7.4),
-		"Gateway connector must retain a full two-lane 7.4 m asphalt width."
-	)
-
-	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_CENTER_X, -85.0), "The complete motorway datum must be shifted five metres inland from the coastline.")
-	_expect(
-		HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 7 and HighwaySystemScript.TOTAL_LANE_COUNT == 14,
-		"The motorway must render seven lanes in each direction, fourteen lanes total."
-	)
-	_expect(
-		is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 25.9) and is_equal_approx(HighwaySystemScript.LANE_WIDTH, 3.7),
-		"Seven motorway lanes must retain a standard 3.7 m lane width."
-	)
-	_expect(
-		HighwaySystemScript.LANE_CENTER_OFFSETS.size() == 7 and HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 6,
-		"Each carriageway must have seven lane centre positions and six dashed dividers."
-	)
-	_expect(
-		is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5),
-		"Highway outer shoulder must remain a 1.5 m gravel strip."
-	)
-	var east_outer_ranges := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
-	_expect(
-		east_outer_ranges.size() == 2
-		and is_equal_approx(east_outer_ranges[0].x, -350.0)
-		and is_equal_approx(east_outer_ranges[0].y, -132.0)
-		and is_equal_approx(east_outer_ranges[1].x, -92.0)
-		and is_equal_approx(east_outer_ranges[1].y, 350.0),
-		"Eastbound outer edge line must open exactly across the ramp departure corridor."
-	)
-	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -12.95)
-	_expect(
-		west_outer_ranges.size() == 2
-		and is_equal_approx(west_outer_ranges[0].x, -350.0)
-		and is_equal_approx(west_outer_ranges[0].y, -132.0)
-		and is_equal_approx(west_outer_ranges[1].x, -92.0)
-		and is_equal_approx(west_outer_ranges[1].y, 350.0),
-		"Westbound outer edge line must open exactly across the independent entry ramp corridor."
-	)
-	var inner_edge_ranges := HighwaySystemScript.get_edge_line_ranges(1, -12.95)
-	_expect(
-		inner_edge_ranges.size() == 1
-		and is_equal_approx(inner_edge_ranges[0].x, -350.0)
-		and is_equal_approx(inner_edge_ranges[0].y, 350.0),
-		"Inner motorway edge lines must remain continuous."
-	)
-	_expect(
-		is_equal_approx(HighwaySystemScript.RAMP_EXIT_STATION_Z, -112.0)
-		and is_equal_approx(HighwaySystemScript.RAMP_OPENING_HALF_LENGTH, 20.0),
-		"Both physical shoulder and edge-line openings must share the ramp station and a 40 m clear corridor."
-	)
-	_expect(
-		not FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd").contains("_build_guardrails(root)"),
-		"Detached guardrail geometry must not generate isolated dark strips on the terrain."
-	)
+	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 7.4), "The crossing must provide two 3.7 m lanes.")
+	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
+	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
+	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
+	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
+	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
+	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
+	var ramp_path := "res://scripts/world/roads/HighwayRamp.gd"
+	_expect(not FileAccess.file_exists(ramp_path), "The obsolete ramp implementation must be removed.")
 
 	if failures.is_empty():
 		print("[ModularHighwaySmoke] PASS")

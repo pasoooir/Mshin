@@ -6,7 +6,6 @@ var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
-const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
@@ -1333,9 +1332,12 @@ void fragment() {
 func _get_permanent_highway_centerline() -> PackedVector3Array:
 	if _permanent_highway_centerline.is_empty():
 		var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
-		var approach := Vector3(gateway_edge.x - 6.0, gateway_edge.y, gateway_edge.z - 9.0)
-		_permanent_highway_centerline = HighwayRampScript.get_centerline(HIGHWAY_CENTER_X, approach)
-		_permanent_highway_centerline.append(gateway_edge)
+		var crossing_start := Vector3(
+			GatewayConnectorScript.CROSSING_START_X,
+			GatewayConnectorScript.HIGHWAY_SURFACE_Y,
+			gateway_edge.z
+		)
+		_permanent_highway_centerline = PackedVector3Array([crossing_start, gateway_edge])
 	return _permanent_highway_centerline
 
 
@@ -1348,7 +1350,10 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 	var highway_flat_half_width := HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 + HighwaySystemScript.SHOULDER_WIDTH + TERRAIN_EDGE_MARGIN
 	if absf(x - HIGHWAY_CENTER_X) < highway_flat_half_width:
 		return true
-	if x < -70.5 or x > -44.0 or z < -116.0 or z > 2.0:
+	var gateway_z := GatewayConnectorScript.get_gateway_center().z
+	if x < GatewayConnectorScript.CROSSING_START_X - TERRAIN_EDGE_MARGIN or x > -44.0:
+		return false
+	if absf(z - gateway_z) > GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN:
 		return false
 	var sample := Vector2(x, z)
 	var points := _get_permanent_highway_centerline()
@@ -1358,7 +1363,7 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 		var segment := finish - start
 		var t := clampf((sample - start).dot(segment) / maxf(segment.length_squared(), 0.0001), 0.0, 1.0)
 		var closest := start + segment * t
-		if sample.distance_to(closest) <= 3.0:
+		if sample.distance_to(closest) <= GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN:
 			return true
 	return false
 
