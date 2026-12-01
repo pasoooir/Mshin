@@ -7,7 +7,7 @@ const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwayRampScript = preload("res://scripts/world/roads/HighwayRamp.gd")
 
-const HIGHWAY_CENTER_X := -80.0
+const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_LENGTH := 700.0
 const CARRIAGEWAY_WIDTH := 25.9
 const CARRIAGEWAY_OFFSET := 13.35
