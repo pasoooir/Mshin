@@ -670,13 +670,13 @@ func _build_city_grid() -> void:
 		# Road placement uses the actual 2 m road cell size (one half-width
 		# of the standard 2x2-cell starter home), not the coarser 8 m plot grid.
 		for cell_step in range(0, LandExpansionManager.TILE_CELLS + 1):
-			var x := x0 + float(cell_step) * BuildManager.GRID_SIZE
-			var z := z0 + float(cell_step) * BuildManager.GRID_SIZE
+			var road_x := x0 + float(cell_step) * BuildManager.GRID_SIZE
+			var road_z := z0 + float(cell_step) * BuildManager.GRID_SIZE
 			road_lines.set_color(Color(0.88, 0.92, 0.82, 0.30))
-			road_lines.add_vertex(Vector3(x, 0.041, z0))
-			road_lines.add_vertex(Vector3(x, 0.041, z1))
-			road_lines.add_vertex(Vector3(x0, 0.041, z))
-			road_lines.add_vertex(Vector3(x1, 0.041, z))
+			road_lines.add_vertex(Vector3(road_x, 0.041, z0))
+			road_lines.add_vertex(Vector3(road_x, 0.041, z1))
+			road_lines.add_vertex(Vector3(x0, 0.041, road_z))
+			road_lines.add_vertex(Vector3(x1, 0.041, road_z))
 	var grid_material := StandardMaterial3D.new()
 	grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	grid_material.vertex_color_use_as_albedo = true
