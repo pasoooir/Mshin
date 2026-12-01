@@ -5475,6 +5475,12 @@ func _run_gameplay_test() -> void:
 		_finish()
 		return
 	road_system.seed_starter_access()
+	# The visible starter carriageway is 7.4 m wide, while its traffic graph
+	# intentionally uses only two logical rows. Verify the complete rendered
+	# asphalt footprint is reserved for placement, including adjacent grid rows.
+	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, -3)), "The outer north edge of starter-road asphalt must be reserved from building placement.")
+	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of starter-road asphalt must be reserved from building placement.")
+	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "Land beyond the physical asphalt edge must remain available for buildings.")
 	_test_road_gateway_connectivity(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
