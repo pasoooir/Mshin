@@ -227,7 +227,8 @@ func _rebuild_road_surface_occupancy() -> void:
 					_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
 		# Junction corner paving is a real part of the pedestrian surface;
 		# reserve those small corner pads just like the straight sidewalks.
-		if sidewalk_width > 0.0 and _get_render_road_tile_kind(road_cell) in [TILE_T, TILE_CROSS]:
+		var road_tile_kind := _get_render_road_tile_kind(road_cell)
+		if sidewalk_width > 0.0 and road_tile_kind in [TILE_CORNER, TILE_T, TILE_CROSS]:
 			var corner_offset := half_width + CURB_WIDTH + sidewalk_width * 0.5
 			for x_side: float in [-1.0, 1.0]:
 				for z_side: float in [-1.0, 1.0]:
@@ -245,6 +246,14 @@ func _rebuild_road_surface_occupancy() -> void:
 					for cell_x in range(pad_first_x, pad_last_x + 1):
 						for cell_z in range(pad_first_z, pad_last_z + 1):
 							_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
+					if road_tile_kind == TILE_CORNER:
+						var opposite_first_x := floori((tile_center.x - x_side * corner_offset - pad_half + EDGE_EPSILON) / GRID_SIZE)
+						var opposite_last_x := floori((tile_center.x - x_side * corner_offset + pad_half - EDGE_EPSILON) / GRID_SIZE)
+						var opposite_first_z := floori((tile_center.z - z_side * corner_offset - pad_half + EDGE_EPSILON) / GRID_SIZE)
+						var opposite_last_z := floori((tile_center.z - z_side * corner_offset + pad_half - EDGE_EPSILON) / GRID_SIZE)
+						for cell_x in range(opposite_first_x, opposite_last_x + 1):
+							for cell_z in range(opposite_first_z, opposite_last_z + 1):
+								_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
 
 func clear_roads() -> void:
 	is_road_mode = false
@@ -791,11 +800,19 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
 			_add_stop_line(white_surface_tool, grid_pos, direction)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
+		if tile_kind == TILE_T:
+			var through_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
+			for side in [-1.0, 1.0]:
+				var center: Vector3 = _direction_to_world(through_axis) * (0.72 * float(side))
+				center.y = 0.088
+				var dash_size := Vector3(0.42, 0.006, 0.045) if through_axis.x != 0 else Vector3(0.045, 0.006, 0.42)
+				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 		return
 
 	if tile_kind == TILE_CORNER:
 		for direction in arms:
 			_add_arm_center_dashes(surface_tool, grid_pos, direction)
+		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 
 	var main_axis := Vector2i.ZERO
@@ -887,14 +904,19 @@ func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vec
 	if sidewalk_width <= 0.0:
 		return
 	var corner_offset := MOTORWAY_CARRIAGEWAY_WIDTH * 0.5 + CURB_WIDTH + sidewalk_width * 0.5
+	var tile_kind := _classify_road_connections(arms)
 	for x_side in [-1.0, 1.0]:
 		for z_side in [-1.0, 1.0]:
 			var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
 			var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
-			# A corner island exists only where both street approaches meet.
+			# Junction corner paving joins the two pedestrian edges that meet.
 			if arms.has(horizontal_arm) and arms.has(vertical_arm):
 				var corner_center := Vector3(x_side * corner_offset, 0.035, z_side * corner_offset)
 				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
+				# A 90-degree bend also needs its outer corner connection.
+				if tile_kind == TILE_CORNER:
+					var outer_center := Vector3(-x_side * corner_offset, 0.035, -z_side * corner_offset)
+					_append_top_quad(surface_tool, grid_pos, outer_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
