@@ -349,6 +349,11 @@ func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector
 	for _distance in range(max_distance):
 		if road_system.has_road(cell):
 			return road_system.is_road_connected_to_gateway(cell)
+		# The starter street has two logical lane rows for traffic, but the
+		# shadow row is the near-side access boundary. Never walk across its
+		# asphalt footprint to the far-side row when this access tile is cut.
+		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
+			return false
 		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
 			return false
 		cell += direction
