@@ -2,7 +2,6 @@ extends Node3D
 
 const TAP_SLOP: float = 14.0
 const LONG_PRESS_MOVE_SLOP: float = 36.0
-const ROAD_SNAP_MIN_STRAIGHT_CELLS: int = 2
 
 @onready var camera: Camera3D = null
 
