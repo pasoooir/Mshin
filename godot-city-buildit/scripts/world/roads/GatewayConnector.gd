@@ -8,7 +8,8 @@ const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
 const APPROACH_WIDTH := 7.4
 const ROAD_WIDTH := 7.4
-const ROAD_SURFACE_Y := 0.08
+const ROAD_SURFACE_Y := 0.18
+const CROSSING_START_X := -120.0
 
 
 static func get_gateway_center() -> Vector3:
@@ -34,40 +35,40 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		push_error("[GatewayConnector] RoadSystem reference is missing.")
 		return Vector3.ZERO
 	if not road_system.has_road(GATEWAY_ROAD_CELL):
-		# WorldPresentation can become ready before GameBootstrap seeds starter
-		# roads. Build the external connector regardless; RoadSystem will own
-		# and render the Gateway tile as soon as the starter graph is seeded.
-		push_warning("[GatewayConnector] Gateway cell is not seeded yet; connector will meet its reserved boundary.")
+		push_warning("[GatewayConnector] Gateway cell is not seeded yet; crossing will meet its reserved boundary.")
 
-	var edge := get_gateway_west_edge()
-	# Join the ramp at one shared cross-section; stop exactly at the western
-	# boundary of the seeded Gateway tile. RoadSystem owns the tile itself.
-	var approach := Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z - 9.0)
-	var points := PackedVector3Array([approach, edge])
-	var widths := get_width_profile()
-	var connector := RoadContainerScript.create_segment(
-		"GatewayConnectorSurface", points, widths, asphalt, 6.0
-	)
-	if connector == null:
+	var gateway_edge := get_gateway_west_edge()
+	# One straight two-way road crosses both carriageways and meets the city Gateway.
+	var start := Vector3(CROSSING_START_X, ROAD_SURFACE_Y, gateway_edge.z)
+	var finish := Vector3(gateway_edge.x, ROAD_SURFACE_Y, gateway_edge.z)
+	var points := PackedVector3Array([start, finish])
+	var widths := PackedFloat32Array([ROAD_WIDTH, ROAD_WIDTH])
+	var crossing := RoadContainerScript.create_segment("CityHighwayAtGradeCrossing", points, widths, asphalt, 8.0)
+	if crossing == null:
+		push_error("[GatewayConnector] Could not create the at-grade crossing surface.")
 		return Vector3.ZERO
-	parent.add_child(connector)
-	# Two clearly marked 3.7 m lanes on the city gateway approach.
-	var markings := StandardMaterial3D.new()
-	markings.albedo_color = Color("#F4F1E8")
-	markings.roughness = 0.9
-	markings.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for marking in [
-		{"name": "GatewayLaneDivider", "z": 0.0, "width": 0.10},
-		{"name": "GatewayLeftEdgeLine", "z": -3.58, "width": 0.12},
-		{"name": "GatewayRightEdgeLine", "z": 3.58, "width": 0.12}
+	parent.add_child(crossing)
+
+	var marking_material := StandardMaterial3D.new()
+	marking_material.albedo_color = Color("#F4F1E8")
+	marking_material.roughness = 0.9
+	marking_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var length := finish.x - start.x
+	for item in [
+		{"name": "CrossingCenterDivider", "z": 0.0, "width": 0.10},
+		{"name": "CrossingNorthEdge", "z": -3.58, "width": 0.12},
+		{"name": "CrossingSouthEdge", "z": 3.58, "width": 0.12}
 	]:
-		var line_mesh := BoxMesh.new()
-		line_mesh.size = Vector3(6.0, 0.025, float(marking["width"]))
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(length, 0.025, float(item["width"]))
 		var line := MeshInstance3D.new()
-		line.name = str(marking["name"])
-		line.mesh = line_mesh
-		line.position = Vector3((approach.x + edge.x) * 0.5, ROAD_SURFACE_Y + 0.025, approach.z + float(marking["z"]))
-		line.material_override = markings
+		line.name = str(item["name"])
+		line.mesh = mesh
+		line.position = Vector3((start.x + finish.x) * 0.5, ROAD_SURFACE_Y + 0.025, gateway_edge.z + float(item["z"]))
+		line.material_override = marking_material
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(line)
-	return approach
+	return Vector3(HIGHWAY_APPROACH_X, ROAD_SURFACE_Y, gateway_edge.z)
+
+
+const HIGHWAY_APPROACH_X := -83.0
