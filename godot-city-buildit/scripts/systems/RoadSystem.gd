@@ -10,7 +10,7 @@ const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
-# No outer sidewalk/curb extension: the complete city-road footprint must never exceed the motorway throat.
+# The 7.4 m asphalt carriageway matches the motorway; pedestrian sidewalks are separate outer surfaces.
 const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
 const CURB_WIDTH: float = 0.08
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
@@ -638,8 +638,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	var tile_kind := _get_render_road_tile_kind(grid_pos)
 	var road_level := get_road_level(grid_pos)
 	# The permanent motorway Gateway is a two-lane, 7.4 m throat. Keep its
-	# asphalt width consistent with GatewayConnector instead of pinching it
-	# back to the ordinary 1.32 m city-road profile at the tile boundary.
+	# asphalt width consistent with GatewayConnector at the tile boundary.
 	var is_gateway := grid_pos == GATEWAY_ROAD_CELL
 	var road_half_width := 3.7 if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[road_level - 1]
 	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[road_level - 1]
@@ -784,7 +783,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		# offset dashes at the tile ends instead of a regular center divider.
 		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
 		_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
-	elif tile_kind != TILE_CROSS:
+	elif tile_kind not in [TILE_CROSS, TILE_T]:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
 	if tile_kind == TILE_CROSS or tile_kind == TILE_T:
