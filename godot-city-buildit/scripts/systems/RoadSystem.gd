@@ -871,9 +871,12 @@ func _lane_divider_offsets(level: int) -> Array[float]:
 		2:
 			offsets.append(0.28)
 		3:
-			offsets.append_array([0.28, 0.52])
+			offsets.append(0.28)
+			offsets.append(0.52)
 		4:
-			offsets.append_array([0.28, 0.52, 0.70])
+			offsets.append(0.28)
+			offsets.append(0.52)
+			offsets.append(0.70)
 	return offsets
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
