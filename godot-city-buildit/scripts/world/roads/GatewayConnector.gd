@@ -13,6 +13,10 @@ const HIGHWAY_SURFACE_Y := 0.16
 const CROSSING_START_X := -120.0
 const HIGHWAY_WEST_EDGE_X := -113.0
 const HIGHWAY_EAST_EDGE_X := -57.0
+const HIGHWAY_APPROACH_X := -85.0
+const EDGE_OFFSET := ROAD_WIDTH * 0.5 - 0.16
+const EDGE_BAND_WIDTH := 0.22
+const EDGE_LINE_WIDTH := 0.12
 
 
 static func get_gateway_center() -> Vector3:
@@ -33,6 +37,33 @@ static func get_width_profile() -> PackedFloat32Array:
 	return PackedFloat32Array([APPROACH_WIDTH, ROAD_WIDTH])
 
 
+static func _offset_path(source: PackedVector3Array, z_offset: float, y_offset: float) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for point in source:
+		result.append(Vector3(point.x, point.y + y_offset, point.z + z_offset))
+	return result
+
+
+static func _add_edge_band(parent: Node3D, name: String, points: PackedVector3Array, z_offset: float, material: Material) -> void:
+	var band_points := _offset_path(points, z_offset, 0.012)
+	var widths := PackedFloat32Array()
+	for _point in band_points:
+		widths.append(EDGE_BAND_WIDTH)
+	var band := RoadContainerScript.create_segment(name, band_points, widths, material, 8.0)
+	if band != null:
+		parent.add_child(band)
+
+
+static func _add_marking(parent: Node3D, name: String, points: PackedVector3Array, z_offset: float, width: float, material: Material) -> void:
+	var line_points := _offset_path(points, z_offset, 0.028)
+	var widths := PackedFloat32Array()
+	for _point in line_points:
+		widths.append(width)
+	var line := RoadContainerScript.create_segment(name, line_points, widths, material, 8.0)
+	if line != null:
+		parent.add_child(line)
+
+
 static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vector3:
 	if not is_instance_valid(road_system) or not road_system.has_method("has_road"):
 		push_error("[GatewayConnector] RoadSystem reference is missing.")
@@ -41,9 +72,8 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		push_warning("[GatewayConnector] Gateway cell is not seeded yet; crossing will meet its reserved boundary.")
 
 	var gateway_edge := get_gateway_west_edge()
-	# Keep the crossing at the exact motorway asphalt height across both
-	# carriageways. Grade changes happen only outside the motorway shoulders,
-	# so the highway mesh cannot cover the connector in the intersection.
+	# A single straight, at-grade, two-way asphalt surface crosses the motorway.
+	# The motorway carriageways and their 14 lanes are not modified.
 	var points := PackedVector3Array([
 		Vector3(CROSSING_START_X, ROAD_SURFACE_Y, gateway_edge.z),
 		Vector3(HIGHWAY_WEST_EDGE_X, HIGHWAY_SURFACE_Y, gateway_edge.z),
@@ -57,28 +87,28 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		return Vector3.ZERO
 	parent.add_child(crossing)
 
-	var marking_material := StandardMaterial3D.new()
-	marking_material.albedo_color = Color("#F4F1E8")
-	marking_material.roughness = 0.9
-	marking_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var length := gateway_edge.x - CROSSING_START_X
-	for item in [
-		{"name": "CrossingCenterDivider", "z": 0.0, "width": 0.10},
-		{"name": "CrossingNorthEdge", "z": -3.58, "width": 0.12},
-		{"name": "CrossingSouthEdge", "z": 3.58, "width": 0.12}
-	]:
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(length, 0.025, float(item["width"]))
-		var line := MeshInstance3D.new()
-		line.name = str(item["name"])
-		line.mesh = mesh
-		# Markings stay visible over the motorway surface; their slight
-		# clearance prevents z-fighting with the highway asphalt.
-		line.position = Vector3((CROSSING_START_X + gateway_edge.x) * 0.5, HIGHWAY_SURFACE_Y + 0.035, gateway_edge.z + float(item["z"]))
-		line.material_override = marking_material
-		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(line)
+	# Flush concrete edge bands give the road a clean, continuous kerbed outline
+	# without placing raised obstacles in the live motorway traffic lanes.
+	var kerb_material := StandardMaterial3D.new()
+	kerb_material.albedo_color = Color("#B8B5AC")
+	kerb_material.roughness = 0.96
+	_add_edge_band(parent, "CrossingKerbLeft", points, -EDGE_OFFSET, kerb_material)
+	_add_edge_band(parent, "CrossingKerbRight", points, EDGE_OFFSET, kerb_material)
+
+	# Crisp white edge lines follow the same four-point height profile as asphalt.
+	var white_material := StandardMaterial3D.new()
+	white_material.albedo_color = Color("#F4F1E8")
+	white_material.roughness = 0.9
+	white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_add_marking(parent, "CrossingEdgeLineLeft", points, -EDGE_OFFSET + 0.02, EDGE_LINE_WIDTH, white_material)
+	_add_marking(parent, "CrossingEdgeLineRight", points, EDGE_OFFSET - 0.02, EDGE_LINE_WIDTH, white_material)
+
+	# Double yellow center line separates opposing traffic along the full connector.
+	var yellow_material := StandardMaterial3D.new()
+	yellow_material.albedo_color = Color("#F2C84B")
+	yellow_material.roughness = 0.9
+	yellow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_add_marking(parent, "CrossingCenterLineLeft", points, -0.09, 0.075, yellow_material)
+	_add_marking(parent, "CrossingCenterLineRight", points, 0.09, 0.075, yellow_material)
+
 	return Vector3(HIGHWAY_APPROACH_X, HIGHWAY_SURFACE_Y, gateway_edge.z)
-
-
-const HIGHWAY_APPROACH_X := -85.0
