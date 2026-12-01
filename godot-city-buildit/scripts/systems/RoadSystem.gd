@@ -13,6 +13,8 @@ const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5
 # The 7.4 m asphalt carriageway matches the motorway; pedestrian sidewalks are separate outer surfaces.
 const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
 const CURB_WIDTH: float = 0.08
+# Keep the sidewalk's inner edge exactly flush with the outer curb face.
+const CURB_OVERLAP: float = 0.02
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
 const ROAD_SURFACE_Y: float = 0.04
@@ -72,6 +74,10 @@ func set_road_upgrade_mode(active: bool) -> void:
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
 		BuildManager.cancel_placement()
+
+# Shared physical edge for the curb's outer face and sidewalk's inner face.
+func _pedestrian_edge_offset(road_half_width: float) -> float:
+	return road_half_width + CURB_OVERLAP
 
 func get_road_level(grid_pos: Vector2i) -> int:
 	return clampi(int(road_levels.get(grid_pos, 1)), 1, 4)
@@ -208,8 +214,8 @@ func _rebuild_road_surface_occupancy() -> void:
 			var right_direction := -left_direction
 			var left_connected: bool = arms.has(left_direction)
 			var right_connected: bool = arms.has(right_direction)
-			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else half_width + CURB_WIDTH + sidewalk_width
-			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else half_width + CURB_WIDTH + sidewalk_width
+			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else _pedestrian_edge_offset(half_width) + sidewalk_width
+			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else _pedestrian_edge_offset(half_width) + sidewalk_width
 			var side_offset := (right_extent - left_extent) * 0.5
 			var arm_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * side_offset
 			var half_x := HALF_SEGMENT if direction.x != 0 else (left_extent + right_extent) * 0.5
@@ -229,7 +235,7 @@ func _rebuild_road_surface_occupancy() -> void:
 		# reserve those small corner pads just like the straight sidewalks.
 		var road_tile_kind := _get_render_road_tile_kind(road_cell)
 		if sidewalk_width > 0.0 and road_tile_kind in [TILE_CORNER, TILE_T, TILE_CROSS]:
-			var corner_offset := half_width + CURB_WIDTH + sidewalk_width * 0.5
+			var corner_offset := _pedestrian_edge_offset(half_width) + sidewalk_width * 0.5
 			for x_side: float in [-1.0, 1.0]:
 				for z_side: float in [-1.0, 1.0]:
 					var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
@@ -699,14 +705,14 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 				continue
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
 			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
-			var curb_center := arm_center_along + _direction_to_world(side_direction) * (side_extent - CURB_WIDTH * 0.5 + 0.02)
+			var curb_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) - CURB_WIDTH * 0.5)
 			curb_center.y = 0.09
 			var curb_size := Vector3(1.02, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, 1.02)
 			_append_box(curb_tool, grid_pos, curb_center, curb_size)
 			curb_boxes += 1
 
 			if sidewalk_width > 0.0:
-				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (side_extent + CURB_WIDTH + sidewalk_width * 0.5)
+				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5)
 				sidewalk_center.y = 0.03
 				var sidewalk_size := Vector3(1.02, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, 1.02)
 				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
@@ -893,7 +899,7 @@ func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vec
 	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1]
 	if sidewalk_width <= 0.0:
 		return
-	var corner_offset := MOTORWAY_CARRIAGEWAY_WIDTH * 0.5 + CURB_WIDTH + sidewalk_width * 0.5
+	var corner_offset := _pedestrian_edge_offset(MOTORWAY_CARRIAGEWAY_WIDTH * 0.5) + sidewalk_width * 0.5
 	var tile_kind := _classify_road_connections(arms)
 	for x_side in [-1.0, 1.0]:
 		for z_side in [-1.0, 1.0]:
