@@ -196,6 +196,7 @@ func _get_starter_access_points() -> PackedVector3Array:
 func _get_starter_access_widths() -> PackedFloat32Array:
 	# Keep the intermediate footprint at the established city-road width.
 	# A wider taper overlaps legacy build plots and changes save restoration.
+	# Keep this invariant covered by gameplay and visual smoke tests.
 	return PackedFloat32Array([8.0, CITY_ROAD_WIDTHS[0], CITY_ROAD_WIDTHS[0]])
 
 func should_render_path(path_id: String) -> bool:
