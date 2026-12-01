@@ -12,14 +12,22 @@ func _run() -> void:
 	var presentation := WorldPresentationScript.new()
 	presentation.call("_build_passenger_harbor")
 	var harbor := presentation.get_node_or_null("PassengerHarbor")
-	if harbor == null or harbor.get_node_or_null("ShoreAccessRamp") == null or harbor.get_node_or_null("PierDeck") == null or harbor.get_node_or_null("OuterBerthDeck") == null or harbor.get_node_or_null("FerryTerminal") == null or harbor.get_node_or_null("FerryGangway") == null:
-		_fail("The live world must build a pier, gangway and passenger terminal.")
+	if harbor == null:
+		_fail("The live world must build the passenger pier.")
+		return
+	for required_node in ["ShoreAccessRamp", "PierDeck", "OuterBerthDeck", "FerryGangway", "FerryTerminal"]:
+		if harbor.get_node_or_null(required_node) == null:
+			_fail("The timber pier is missing " + required_node)
+			return
+	if harbor.get_child_count() < 45:
+		_fail("The pier must contain repeated deck planks, timber piles and edge posts.")
 		return
 
 	var pier_source := FileAccess.get_file_as_string("res://scripts/world/CoastalPier.gd")
-	if not pier_source.contains("const SHORE_START_X := 106.0") or not pier_source.contains("const PIER_END_X := 187.0"):
-		_fail("The pier must span continuously from the beach landing to the ferry berth.")
-		return
+	for required in ["const SHORE_START_X := 100.0", "const PIER_END_X := 187.0", "DeckPlank_", "TimberPile_", "TimberEdgePost_"]:
+		if not pier_source.contains(required):
+			_fail("The simple timber jetty construction is incomplete: " + required)
+			return
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for required in [
@@ -42,8 +50,6 @@ func _run() -> void:
 		_fail("The arriving ferry must carry eight visible passengers.")
 		return
 
-	# Advance the real ferry state machine deterministically while yielding frames
-	# so queue_free/reparent operations are processed by the SceneTree.
 	for frame in range(28):
 		ferry.call("_process", 1.0)
 		await get_tree().process_frame
@@ -55,10 +61,10 @@ func _run() -> void:
 		_fail("All eight passengers must disembark before the ferry departs.")
 		return
 	if ferry.get_waiting_passenger_count() != 0 or ferry.get_walking_passenger_count() != 0:
-		_fail("Passengers must finish walking from the gangway to the terminal.")
+		_fail("Passengers must finish walking from the gangway to the pier.")
 		return
 
-	print("[HarborWaterSmoke] PASS: ocean palette, animated waves, pier, terminal and 8-passenger ferry cycle")
+	print("[HarborWaterSmoke] PASS: timber pier, shoreline connection, and 8-passenger ferry cycle")
 	ferry.queue_free()
 	presentation.free()
 	get_tree().quit(0)
