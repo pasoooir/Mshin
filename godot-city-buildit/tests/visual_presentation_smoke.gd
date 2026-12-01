@@ -282,15 +282,15 @@ func _ready() -> void:
 			return
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 0.0)) < 0.35 or float(low_mobile_preset.get("tree_density", 1.0)) > 0.5 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
 		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
 	var ready_block_start := world_visual_source.find("func _ready() -> void:")
 	var ready_block_end := world_visual_source.find("\nfunc ", ready_block_start + 1)
 	var runtime_world_setup := world_visual_source.substr(ready_block_start, ready_block_end - ready_block_start)
-	if runtime_world_setup.contains("_build_tree_belts()") or runtime_world_setup.contains("_build_grass_detail()") or runtime_world_setup.contains("_build_shrubland_detail()"):
-		push_error("[VisualPresentationSmoke] Decorative tree and ground-cover batches must not be instantiated in the playable world")
+	if not runtime_world_setup.contains("_build_tree_belts()") or runtime_world_setup.contains("_build_grass_detail()") or runtime_world_setup.contains("_build_shrubland_detail()"):
+		push_error("[VisualPresentationSmoke] Coastal woodland must render in the playable world while expensive grass/shrub carpets remain disabled")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("range(grass_instance_count)") or not world_visual_source.contains("range(cluster_count)") or not world_visual_source.contains("range(360)") or not world_visual_source.contains("range(300)") or not graphics_quality_source.contains('"grass_instances": 3600') or not graphics_quality_source.contains('"shrub_clusters": 240'):
@@ -331,7 +331,23 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
+	if not runtime_world_setup.contains("_build_tree_belts()") or not world_visual_source.contains("for index in range(720)") or not world_visual_source.contains("var x := -410.0 + fposmod(float(index) * 37.17, 286.0)"):
+		push_error("[VisualPresentationSmoke] Distant western green backdrop must be covered by the deterministic forest scatter")
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	var foliage_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
+	if not foliage_quality_source.contains('"tree_density": 0.42'):
+		push_error("[VisualPresentationSmoke] Low-end mobile quality must retain a reduced but visible forest")
+		main_instance.free()
+		get_tree().quit(1)
+		return
 	var ocean_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	if not ocean_source.contains("vec3 horizon_water = vec3(0.27, 0.43, 0.48)") or not ocean_source.contains("float horizon_fade = smoothstep(0.62, 1.0, u)") or not ocean_source.contains("wave_light = (long_swell"):
+		push_error("[VisualPresentationSmoke] Ocean color, wave contrast and roughness must fade naturally toward the distant horizon")
+		main_instance.free()
+		get_tree().quit(1)
+		return
 	if not ocean_source.contains("const TERRAIN_HALF_DEPTH := 320.0") or not ocean_source.contains("const BEACH_WIDTH := 8.0") or not ocean_source.contains("_create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)") or not ocean_source.contains("cull_disabled, diffuse_burley, specular_schlick_ggx"):
 		push_error("[VisualPresentationSmoke] Expanded coastal world bounds and broad ocean mesh must remain in the playable scene")
 		main_instance.free()
