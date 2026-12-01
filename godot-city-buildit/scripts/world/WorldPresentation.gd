@@ -1384,9 +1384,12 @@ func _is_city_road_footprint(x: float, z: float) -> bool:
 		if scene == null:
 			return false
 		_road_system_cache = scene.find_child("RoadSystem", true, false)
-	if not is_instance_valid(_road_system_cache) or not _road_system_cache.has_method("has_road"):
+	if not is_instance_valid(_road_system_cache):
 		return false
-	return bool(_road_system_cache.call("has_road", cell))
+	# Keep decorative ground-cover out of the visible asphalt footprint too.
+	if _road_system_cache.has_method("is_cell_covered_by_road_surface"):
+		return bool(_road_system_cache.call("is_cell_covered_by_road_surface", cell))
+	return bool(_road_system_cache.call("has_road", cell)) if _road_system_cache.has_method("has_road") else false
 
 
 func _build_shrubland_detail() -> void:
