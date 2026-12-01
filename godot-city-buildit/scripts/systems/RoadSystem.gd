@@ -866,6 +866,7 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 				var dash_size: Vector3 = Vector3(0.56, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.56)
 				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
+func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	# Zebra bars run perpendicular to vehicle travel and span nearly the full
 	# 7.4 m carriageway. Four bars plus a stop line form a readable crossing.
 	for stripe_index in range(4):
