@@ -197,6 +197,7 @@ func _rebuild_road_surface_occupancy() -> void:
 		var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
 		if road_cell == GATEWAY_ROAD_CELL:
 			half_width = MOTORWAY_CARRIAGEWAY_WIDTH * 0.5
+			sidewalk_width = 0.0
 		var tile_center := Vector3(
 			float(road_cell.x) * GRID_SIZE + GRID_HALF,
 			0.0,
@@ -224,6 +225,26 @@ func _rebuild_road_surface_occupancy() -> void:
 			for cell_x in range(first_x, last_x + 1):
 				for cell_z in range(first_z, last_z + 1):
 					_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
+		# Junction corner paving is a real part of the pedestrian surface;
+		# reserve those small corner pads just like the straight sidewalks.
+		if sidewalk_width > 0.0 and _get_render_road_tile_kind(road_cell) in [TILE_T, TILE_CROSS]:
+			var corner_offset := half_width + CURB_WIDTH + sidewalk_width * 0.5
+			for x_side in [-1.0, 1.0]:
+				for z_side in [-1.0, 1.0]:
+					var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
+					var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
+					if not arms.has(horizontal_arm) or not arms.has(vertical_arm):
+						continue
+					var center_x := tile_center.x + x_side * corner_offset
+					var center_z := tile_center.z + z_side * corner_offset
+					var pad_half := sidewalk_width * 0.5
+					var pad_first_x := floori((center_x - pad_half + EDGE_EPSILON) / GRID_SIZE)
+					var pad_last_x := floori((center_x + pad_half - EDGE_EPSILON) / GRID_SIZE)
+					var pad_first_z := floori((center_z - pad_half + EDGE_EPSILON) / GRID_SIZE)
+					var pad_last_z := floori((center_z + pad_half - EDGE_EPSILON) / GRID_SIZE)
+					for cell_x in range(pad_first_x, pad_last_x + 1):
+						for cell_z in range(pad_first_z, pad_last_z + 1):
+							_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
 
 func clear_roads() -> void:
 	is_road_mode = false
