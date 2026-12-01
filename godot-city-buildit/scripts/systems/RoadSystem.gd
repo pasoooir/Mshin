@@ -89,6 +89,7 @@ func set_road_upgrade_mode(active: bool) -> void:
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
 		BuildManager.cancel_placement()
+		clear_road_preview()
 
 # Shared physical edge for the curb's outer face and sidewalk's inner face.
 func _pedestrian_edge_offset(road_half_width: float) -> float:
@@ -183,10 +184,11 @@ func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
 	grid_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const GRID_LINE_WIDTH: float = 0.025
 	for cell in cells:
-		_append_top_quad(grid_tool, cell, Vector3(0.0, 0.18, -GRID_HALF + GRID_LINE_WIDTH * 0.5), Vector3(GRID_SIZE, 0.006, GRID_LINE_WIDTH))
-		_append_top_quad(grid_tool, cell, Vector3(0.0, 0.18, GRID_HALF - GRID_LINE_WIDTH * 0.5), Vector3(GRID_SIZE, 0.006, GRID_LINE_WIDTH))
-		_append_top_quad(grid_tool, cell, Vector3(-GRID_HALF + GRID_LINE_WIDTH * 0.5, 0.18, 0.0), Vector3(GRID_LINE_WIDTH, 0.006, GRID_SIZE))
-		_append_top_quad(grid_tool, cell, Vector3(GRID_HALF - GRID_LINE_WIDTH * 0.5, 0.18, 0.0), Vector3(GRID_LINE_WIDTH, 0.006, GRID_SIZE))
+		var cell_center := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
+		_append_top_quad(grid_tool, Vector2i.ZERO, cell_center + Vector3(0.0, 0.18, -GRID_HALF + GRID_LINE_WIDTH * 0.5), Vector3(GRID_SIZE, 0.006, GRID_LINE_WIDTH))
+		_append_top_quad(grid_tool, Vector2i.ZERO, cell_center + Vector3(0.0, 0.18, GRID_HALF - GRID_LINE_WIDTH * 0.5), Vector3(GRID_SIZE, 0.006, GRID_LINE_WIDTH))
+		_append_top_quad(grid_tool, Vector2i.ZERO, cell_center + Vector3(-GRID_HALF + GRID_LINE_WIDTH * 0.5, 0.18, 0.0), Vector3(GRID_LINE_WIDTH, 0.006, GRID_SIZE))
+		_append_top_quad(grid_tool, Vector2i.ZERO, cell_center + Vector3(GRID_HALF - GRID_LINE_WIDTH * 0.5, 0.18, 0.0), Vector3(GRID_LINE_WIDTH, 0.006, GRID_SIZE))
 	var grid_mesh := ArrayMesh.new()
 	grid_tool.commit(grid_mesh)
 	if grid_mesh.get_surface_count() == 0:
