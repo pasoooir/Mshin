@@ -298,7 +298,7 @@ func get_footprint_cells(anchor: Vector2i, size: Vector2i) -> Array[Vector2i]:
 func is_inside_world(anchor: Vector2i, size: Vector2i = Vector2i.ONE) -> bool:
 	return anchor.x >= -WORLD_HALF_CELLS and anchor.y >= -WORLD_HALF_CELLS and anchor.x + size.x <= WORLD_HALF_CELLS and anchor.y + size.y <= WORLD_HALF_CELLS
 
-func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reserved_restore: bool = false) -> bool:
+func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reserved_restore: bool = false, reserve_road_surface: bool = false) -> bool:
 	if not is_inside_world(grid_pos, size):
 		return false
 	var scene = get_tree().current_scene
@@ -313,7 +313,7 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 			return false
 		# A rendered road can extend beyond its logical traffic cells. Reserve
 		# every grid cell intersected by asphalt so buildings cannot sit on it.
-		if road_system and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
+		if reserve_road_surface and road_system and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
 			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
@@ -615,7 +615,7 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	if applied_rotation < 0:
 		applied_rotation = placement_rotation_quarters if chosen == selected_building_type else 0
 	var size: Vector2i = get_building_size(chosen, applied_rotation)
-	if not is_cell_free(grid_pos, size, allow_reserved_restore) or not has_road_access(grid_pos, size):
+	if not is_cell_free(grid_pos, size, allow_reserved_restore, true) or not has_road_access(grid_pos, size):
 		return false
 	return true
 
@@ -623,7 +623,7 @@ func can_move_to(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
-	return is_cell_free(grid_pos, size) and has_road_access(grid_pos, size)
+	return is_cell_free(grid_pos, size, false, true) and has_road_access(grid_pos, size)
 
 func begin_move(building: Variant) -> bool:
 	if is_moving or not is_instance_valid(building) or not (building is Building):
