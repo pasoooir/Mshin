@@ -6327,19 +6327,20 @@ func _run_gameplay_test() -> void:
 	StorageManager.items = {}
 
 	# Hardware Store remains compatible with the same component and consumes inputs at order time.
-	# Build a short connected spur away from the starter home's footprint.
-	# The store sits beyond the side-walk edge of this perpendicular street;
-	# it must not overlap the much wider reserved starter-highway corridor.
-	var hardware_access_path: Array[Vector2i] = [Vector2i(-5, 1), Vector2i(-5, 2), Vector2i(-5, 3)]
+	# Build an isolated connected spur well clear of the starter highway and
+	# other smoke-test buildings. The store sits outside the spur's sidewalk.
+	var hardware_access_path: Array[Vector2i] = []
+	for road_y in range(1, 11):
+		hardware_access_path.append(Vector2i(-15, road_y))
 	var added_hardware_access_road := false
 	if not road_system.has_road(hardware_access_path[0]):
 		added_hardware_access_road = road_system.place_road_path(hardware_access_path)
-	_check(road_system.has_road(hardware_access_path[0]) and road_system.has_road(hardware_access_path[1]) and road_system.has_road(hardware_access_path[2]) and road_system.is_road_connected_to_gateway(hardware_access_path[2]), "Hardware Store fixture must have a real three-cell city road connected to the Gateway.")
+	_check(road_system.has_road(hardware_access_path[0]) and road_system.has_road(hardware_access_path[-1]) and road_system.is_road_connected_to_gateway(hardware_access_path[-1]), "Hardware Store fixture must have a ten-cell city road connected to the Gateway.")
 	var previous_level := GameManager.level
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	var hardware_store_anchor := Vector2i(-1, 3)
+	var hardware_store_anchor := Vector2i(-11, 10)
 	var hardware_store_placed := BuildManager.place_building(hardware_store_anchor, "hardware_store")
 	if not hardware_store_placed:
 		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " can_place=", BuildManager.can_place_at(hardware_store_anchor, "hardware_store"), " free=", BuildManager.is_cell_free(hardware_store_anchor, hardware_store_size, false, true), " road_access=", BuildManager.has_road_access(hardware_store_anchor, hardware_store_size), " cells=", BuildManager.get_footprint_cells(hardware_store_anchor, hardware_store_size))
@@ -6388,7 +6389,8 @@ func _run_gameplay_test() -> void:
 	BuildManager.unregister_building(hardware.building_id)
 	hardware.queue_free()
 	if added_hardware_access_road:
-		for road_cell in hardware_access_path.duplicate():
+		for road_index in range(hardware_access_path.size() - 1, -1, -1):
+			var road_cell: Vector2i = hardware_access_path[road_index]
 			if road_system.has_road(road_cell):
 				road_system.remove_road(road_cell)
 	await get_tree().process_frame
