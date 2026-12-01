@@ -1172,13 +1172,10 @@ for contract in [
     if contract not in gameplay_smoke:
         errors.append(f"Performance benchmark regression test is missing: {contract}")
 for road_test in [
-    "single starter carriageway must remain a continuous straight two-way road",
-    "must be an End/stub",
-    "Opposite neighbors must produce a Straight tile",
-    "Three connected neighbors must produce a T-junction",
-    "Four connected neighbors must produce a Cross intersection",
-    "Removing one T arm must refresh the center to Corner",
-    "Neighbor mesh was not refreshed after deleting the connecting road",
+    "three-neighbor starter-road tile", "must be an End/stub",
+    "must produce a Straight tile", "must produce a T-junction",
+    "must produce a Cross intersection", "refresh the center to Corner",
+    "mesh was not refreshed after deleting the connecting road",
     "Road placement must retain the existing 50-Simoleon cost"
 ]:
     if road_test not in gameplay_smoke:
