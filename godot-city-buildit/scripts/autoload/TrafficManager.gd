@@ -767,9 +767,11 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	if not is_instance_valid(vehicle) or route.size() < 2:
 		return
 	var lane_offset := HIGHWAY_LANE_OFFSETS[clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)]
-	var approach := GatewayConnectorScript.get_gateway_approach()
-	var exit_points := HighwayRampScript.get_centerline(HIGHWAY_WORLD_X, approach)
-	var entry_points := HighwayRampScript.get_entry_centerline(HIGHWAY_WORLD_X, approach)
+	var exit_approach := GatewayConnectorScript.get_exit_approach()
+	var entry_approach := GatewayConnectorScript.get_entry_approach()
+	var gateway_center := GatewayConnectorScript.get_gateway_center()
+	var exit_points := HighwayRampScript.get_centerline(HIGHWAY_WORLD_X, exit_approach)
+	var entry_points := HighwayRampScript.get_entry_centerline(HIGHWAY_WORLD_X, entry_approach)
 	if exit_points.size() < 2 or entry_points.size() < 2:
 		return
 	var gateway_cell: Vector2i = GatewayConnectorScript.GATEWAY_ROAD_CELL
@@ -791,8 +793,8 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 		var is_entry_leg := (northbound and route_index > last_gateway_index) or (not northbound and route_index < first_gateway_index)
 		if is_entry_leg and cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
 			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x)) if northbound else inverse_lerp(-23.0, float(HIGHWAY_GRID_X), float(cell.x))
-			var connector_start := approach if northbound else GatewayConnectorScript.get_gateway_center()
-			var connector_end := GatewayConnectorScript.get_gateway_center() if northbound else approach
+			var connector_start := gateway_center if northbound else entry_approach
+			var connector_end := entry_approach if northbound else gateway_center
 			vehicle.world_route_centers[route_index] = connector_start.lerp(connector_end, connector_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 		elif is_entry_leg and cell.x == HIGHWAY_GRID_X and cell.y >= -56 and cell.y <= -2:
@@ -818,7 +820,9 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 		elif cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
 			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x))
-			vehicle.world_route_centers[route_index] = approach.lerp(GatewayConnectorScript.get_gateway_center(), connector_progress)
+			var connector_start := exit_approach if northbound else gateway_center
+			var connector_end := gateway_center if northbound else exit_approach
+			vehicle.world_route_centers[route_index] = connector_start.lerp(connector_end, connector_progress)
 			vehicle.world_route_lane_offsets[route_index] = LANE_CENTER_OFFSET
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
