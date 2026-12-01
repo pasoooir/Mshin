@@ -58,6 +58,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 	traffic_test_fleet_signal_count += 1
 
 func _ready() -> void:
+	_test_road_direction_hysteresis()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -325,6 +326,21 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		hud.call("_close_production_panel")
 		probe.queue_free()
 		await get_tree().process_frame
+
+func _test_road_direction_hysteresis() -> void:
+	var right := Vector2i.RIGHT
+	var down := Vector2i.DOWN
+	var initial := CityInputScript.resolve_road_direction_sample(Vector2i.ZERO, right, Vector2i.ZERO, 0, 0)
+	_check(bool(initial.accepted) and initial.direction == right, "Road drawing must lock its first cardinal heading immediately.")
+	var first_jitter := CityInputScript.resolve_road_direction_sample(right, down, Vector2i.ZERO, 0, 1)
+	_check(not bool(first_jitter.accepted) and first_jitter.direction == right and first_jitter.pending_samples == 1, "A single perpendicular sample must not bend a road.")
+	var second_jitter := CityInputScript.resolve_road_direction_sample(right, right, down, 1, 1)
+	_check(bool(second_jitter.accepted) and second_jitter.direction == right and second_jitter.pending_samples == 0, "A transient perpendicular sample must be discarded when the finger resumes its locked heading.")
+	var first_turn := CityInputScript.resolve_road_direction_sample(right, down, Vector2i.ZERO, 0, 1)
+	var confirmed_turn := CityInputScript.resolve_road_direction_sample(right, down, first_turn.pending_direction, first_turn.pending_samples, 1)
+	_check(not bool(first_turn.accepted) and bool(confirmed_turn.accepted) and confirmed_turn.direction == down, "A genuine 90-degree turn must be accepted after two consecutive samples and one road tile.")
+	var early_turn := CityInputScript.resolve_road_direction_sample(right, down, Vector2i.ZERO, 0, 0)
+	_check(not bool(early_turn.accepted), "A turn must not occur before the minimum one-tile road segment.");
 
 func _test_camera_gesture_math() -> void:
 	var blocked_touch := InputEventScreenTouch.new()
