@@ -2,6 +2,7 @@ extends SceneTree
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 
 var failures: Array[String] = []
 
@@ -22,6 +23,15 @@ func _initialize() -> void:
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
 	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
+	for width in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
+		_expect(is_equal_approx(width, 3.7), "Every city road level must retain the same 7.4 m asphalt width.")
+	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
+		_expect(is_equal_approx(sidewalk_width, 0.12), "Every city road level must retain the same sidewalk width.")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_expect(road_source.contains("maxf(GRID_HALF, road_half_width)"), "Road width must not pinch at perpendicular junctions.")
+	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
+	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
+
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
