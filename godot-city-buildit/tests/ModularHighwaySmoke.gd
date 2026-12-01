@@ -51,6 +51,7 @@ func _initialize() -> void:
 	var exit_approach := GatewayConnectorScript.get_exit_approach()
 	var entry_approach := GatewayConnectorScript.get_entry_approach()
 	_expect(is_equal_approx(exit_approach.distance_to(entry_approach), 3.7), "The independent ramps must meet separate one-way lanes, not overlap at the same Gateway point.")
+	_expect(is_equal_approx(HighwayRampScript.RAMP_START_WIDTH, 3.7), "Each motorway connector must be a single 3.7 m lane.")
 	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, exit_approach)
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
@@ -92,7 +93,7 @@ func _initialize() -> void:
 		# Verify the primitive construction contract here; WebGL capture tests the rendered result.
 		var ramp_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayRamp.gd")
 		_expect(ramp_source.contains("ContinuousAsphaltDeck"), "Both ramps must use one continuous, metre-textured asphalt ribbon.")
-		_expect(ramp_source.contains("RampLaneDividerDashes"), "Both ramps must render a visible two-lane divider.")
+		_expect(ramp_source.contains("RampOuterEdgeLine_"), "Both one-way ramps must render continuous outer edge lines.")
 		_expect(ramp_source.contains("BoxMesh.new()"), "The ramps must use standard Godot BoxMesh segments.")
 		_expect(ramp_source.contains("BridgeBarrier_") and ramp_source.contains("BridgePier_"), "The elevated entry ramp must define concrete barriers and support piers.")
 		_expect(ramp_source.contains("CityToHighwayEntryRampSurface"), "The entry ramp must have a separate scene root.")
