@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -182,4 +182,35 @@ test("listing validation rejects unknown goods, excessive price, quantity and un
   assert.equal(quantity.status, 400);
   const response = await fetch(f.base + "/v1/market");
   assert.equal(response.status, 401);
+});
+
+
+test("market mutations preserve SimCash and reward metadata in the player account", async t => {
+  const f = await fixture(); t.after(f.close);
+  await f.seed(100001, state({ coins: 250, items: { metal: 4 } }));
+  const profilePath = path.join(f.directory, "players", "100001.json");
+  const profile = JSON.parse(await readFile(profilePath, "utf8"));
+  profile.market_account = {
+    ...profile.market_account,
+    sim_cash: 37,
+    rewards: {
+      welcome_eligible: true,
+      daily_last_claim_utc: "2026-11-29",
+      custom_future_flag: "preserve-me"
+    }
+  };
+  await writeFile(profilePath, JSON.stringify(profile), "utf8");
+
+  const listed = await f.json(100001, "/v1/market/list", "POST", {
+    item_id: "metal", quantity: 1, unit_price: 10
+  });
+  assert.equal(listed.status, 201);
+  const stored = JSON.parse(await readFile(profilePath, "utf8"));
+  assert.equal(stored.market_account.simoleons, 250);
+  assert.equal(stored.market_account.sim_cash, 37);
+  assert.deepEqual(stored.market_account.rewards, {
+    welcome_eligible: true,
+    daily_last_claim_utc: "2026-11-29",
+    custom_future_flag: "preserve-me"
+  });
 });
