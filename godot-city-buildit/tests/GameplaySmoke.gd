@@ -5382,7 +5382,7 @@ func _run_gameplay_test() -> void:
 	_check(HighwaySystemScript.TOTAL_LANE_COUNT == 14, "Permanent entrance highway must provide seven lanes in each direction.")
 	_check(is_equal_approx(HighwaySystemScript.ASPHALT_TOTAL_WIDTH, 52.6), "Permanent highway asphalt must be a genuinely wide fourteen-lane divided-motorway surface.")
 	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, TrafficManager.HIGHWAY_WORLD_X), "The rendered motorway centreline must match the traffic simulation world coordinate.")
-	_check(TrafficManager.HIGHWAY_GRID_X == -40 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -80.0), "The highway traffic grid must use the relocated X=-80 world centreline.")
+	_check(TrafficManager.HIGHWAY_GRID_X == -42 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -85.0), "The highway traffic grid must use the rebuilt X=-85 world centreline.")
 	_check(HighwaySystemScript.LANE_CENTER_OFFSETS.size() == TrafficManager.HIGHWAY_LANE_OFFSETS.size(), "Rendered and simulated motorway lane counts must match.")
 	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
 		var lane_offset := TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]

@@ -10,9 +10,9 @@ var failures: Array[String] = []
 
 func _initialize() -> void:
 	var points := PackedVector3Array([
-		Vector3(-80.0, 0.16, -12.0),
-		Vector3(-80.0, 0.12, -6.0),
-		Vector3(-80.0, 0.085, 0.0)
+		Vector3(HighwaySystemScript.HIGHWAY_CENTER_X, 0.16, -12.0),
+		Vector3(HighwaySystemScript.HIGHWAY_CENTER_X, 0.12, -6.0),
+		Vector3(HighwaySystemScript.HIGHWAY_CENTER_X, 0.085, 0.0)
 	])
 	var widths := PackedFloat32Array([3.7, 2.4, 1.32])
 	var mesh := RoadGeometryScript.build_ribbon_mesh(points, widths)
@@ -46,11 +46,11 @@ func _initialize() -> void:
 		"Gateway entrance must provide two full 3.7 m lanes."
 	)
 
-	var ramp_points := HighwayRampScript.get_centerline(-80.0, Vector3(-52.0, 0.08, -10.0))
+	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, Vector3(-52.0, 0.08, -10.0))
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
-			is_equal_approx(ramp_points[0].x - 7.4 * 0.5, -53.7),
+			is_equal_approx(ramp_points[0].x - 7.4 * 0.5, -58.7),
 			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
@@ -58,11 +58,11 @@ func _initialize() -> void:
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
 
-	var entry_points := HighwayRampScript.get_entry_centerline(-80.0, Vector3(-52.0, 0.08, -10.0))
+	var entry_points := HighwayRampScript.get_entry_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, Vector3(-52.0, 0.08, -10.0))
 	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
 	if entry_points.size() == 49:
 		_expect(
-			is_equal_approx(entry_points[0].x + 7.4 * 0.5, -106.3),
+			is_equal_approx(entry_points[0].x + 7.4 * 0.5, -111.3),
 			"The city-to-highway entry ramp must meet the westbound carriageway outer edge without a lateral gap."
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
@@ -101,6 +101,7 @@ func _initialize() -> void:
 		"Gateway connector must retain a full two-lane 7.4 m asphalt width."
 	)
 
+	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_CENTER_X, -85.0), "The complete motorway datum must be shifted five metres inland from the coastline.")
 	_expect(
 		HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 7 and HighwaySystemScript.TOTAL_LANE_COUNT == 14,
 		"The motorway must render seven lanes in each direction, fourteen lanes total."
@@ -119,13 +120,33 @@ func _initialize() -> void:
 	)
 	var east_outer_ranges := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
 	_expect(
-		east_outer_ranges.size() == 1 and is_equal_approx(east_outer_ranges[0].x, -350.0) and is_equal_approx(east_outer_ranges[0].y, 350.0),
-		"Eastbound white edge line must remain uninterrupted for the full highway length."
+		east_outer_ranges.size() == 2
+		and is_equal_approx(east_outer_ranges[0].x, -350.0)
+		and is_equal_approx(east_outer_ranges[0].y, -132.0)
+		and is_equal_approx(east_outer_ranges[1].x, -92.0)
+		and is_equal_approx(east_outer_ranges[1].y, 350.0),
+		"Eastbound outer edge line must open exactly across the ramp departure corridor."
 	)
 	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -12.95)
 	_expect(
-		west_outer_ranges.size() == 1 and is_equal_approx(west_outer_ranges[0].x, -350.0) and is_equal_approx(west_outer_ranges[0].y, 350.0),
-		"Westbound white edge line must remain uninterrupted for the full highway length."
+		west_outer_ranges.size() == 2
+		and is_equal_approx(west_outer_ranges[0].x, -350.0)
+		and is_equal_approx(west_outer_ranges[0].y, -132.0)
+		and is_equal_approx(west_outer_ranges[1].x, -92.0)
+		and is_equal_approx(west_outer_ranges[1].y, 350.0),
+		"Westbound outer edge line must open exactly across the independent entry ramp corridor."
+	)
+	var inner_edge_ranges := HighwaySystemScript.get_edge_line_ranges(1, -12.95)
+	_expect(
+		inner_edge_ranges.size() == 1
+		and is_equal_approx(inner_edge_ranges[0].x, -350.0)
+		and is_equal_approx(inner_edge_ranges[0].y, 350.0),
+		"Inner motorway edge lines must remain continuous."
+	)
+	_expect(
+		is_equal_approx(HighwaySystemScript.RAMP_EXIT_STATION_Z, -112.0)
+		and is_equal_approx(HighwaySystemScript.RAMP_OPENING_HALF_LENGTH, 20.0),
+		"Both physical shoulder and edge-line openings must share the ramp station and a 40 m clear corridor."
 	)
 	_expect(
 		not FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd").contains("_build_guardrails(root)"),

@@ -277,8 +277,8 @@ build_manager = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="
 hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 highway_system_contract = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -80.0" not in highway_system_contract:
-    errors.append("Regional highway must remain continuous at the relocated X=-80 corridor")
+if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -85.0" not in highway_system_contract:
+    errors.append("Regional highway must remain continuous at the rebuilt X=-85 corridor")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
     "func _build_shrubland_detail() -> void:",
@@ -1060,7 +1060,7 @@ for contract in [
     "func build_ribbon_mesh(",
     "Mesh.ARRAY_NORMAL",
     "Mesh.ARRAY_TEX_UV",
-    "HIGHWAY_CENTER_X := -80.0",
+    "HIGHWAY_CENTER_X := -85.0",
     "CARRIAGEWAY_WIDTH := 25.9",
     "CARRIAGEWAY_OFFSET := 13.35",
 ]:
@@ -1776,10 +1776,10 @@ for contract in [
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",
-    "HIGHWAY_GRID_X: int = -40",
+    "HIGHWAY_GRID_X: int = -42",
     "HIGHWAY_MIN_GRID_Z: int = -175",
     "HIGHWAY_MAX_GRID_Z: int = 174",
-    "HIGHWAY_WORLD_X: float = -80.0",
+    "HIGHWAY_WORLD_X: float = -85.0",
     "func build_highway_route(northbound: bool) -> Array[Vector2i]",
     "func spawn_highway_vehicle_now() -> TrafficVehicle:",
     "func _update_emergency_dispatch(delta: float) -> void:",
