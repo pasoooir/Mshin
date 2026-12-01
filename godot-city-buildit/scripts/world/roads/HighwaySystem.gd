@@ -126,31 +126,15 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 
 
 static func _build_median(parent: Node3D) -> void:
-	# Leave a full-width, at-grade opening where the city connector crosses.
-	# The carriageways and all 14 traffic lanes remain unchanged.
-	var gateway_center_z: float = GatewayConnectorScript.get_gateway_center().z
-	var opening_half_length: float = (GatewayConnectorScript.ROAD_WIDTH + 1.0) * 0.5
-	var highway_start := -HIGHWAY_LENGTH * 0.5
-	var highway_end := HIGHWAY_LENGTH * 0.5
-	var median_ranges := [
-		Vector2(highway_start, gateway_center_z - opening_half_length),
-		Vector2(gateway_center_z + opening_half_length, highway_end)
-	]
-	var material := RoadMaterialsScript.make_concrete()
-	for index in range(median_ranges.size()):
-		var segment: Vector2 = median_ranges[index]
-		var segment_length := segment.y - segment.x
-		if segment_length <= 0.0:
-			continue
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(MEDIAN_WIDTH, 0.56, segment_length)
-		var instance := MeshInstance3D.new()
-		instance.name = "HighwayConcreteMedian_%d" % index
-		instance.mesh = mesh
-		instance.position = Vector3(HIGHWAY_CENTER_X, 0.435, (segment.x + segment.y) * 0.5)
-		instance.material_override = material
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(instance)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(MEDIAN_WIDTH, 0.56, HIGHWAY_LENGTH)
+	var instance := MeshInstance3D.new()
+	instance.name = "HighwayConcreteMedian"
+	instance.mesh = mesh
+	instance.position = Vector3(HIGHWAY_CENTER_X, 0.435, 0.0)
+	instance.material_override = RoadMaterialsScript.make_concrete()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
 
 
 static func _build_lane_markings(parent: Node3D) -> void:
