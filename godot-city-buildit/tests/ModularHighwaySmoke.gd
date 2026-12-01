@@ -42,15 +42,15 @@ func _initialize() -> void:
 		"Gateway asphalt top must match the rendered city-road chunk surface at 0.08 m."
 	)
 	_expect(
-		is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 1.32),
-		"Gateway connector width must exactly match the player road width."
+		is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 7.4),
+		"Gateway entrance must provide two full 3.7 m lanes."
 	)
 
 	var ramp_points := HighwayRampScript.get_centerline(-80.0, Vector3(-52.0, 0.08, -10.0))
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
-			is_equal_approx(ramp_points[0].x - 3.7 * 0.5, -53.7),
+			is_equal_approx(ramp_points[0].x - 7.4 * 0.5, -53.7),
 			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
@@ -62,7 +62,7 @@ func _initialize() -> void:
 	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
 	if entry_points.size() == 49:
 		_expect(
-			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -106.3),
+			is_equal_approx(entry_points[0].x + 7.4 * 0.5, -106.3),
 			"The city-to-highway entry ramp must meet the westbound carriageway outer edge without a lateral gap."
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
@@ -87,7 +87,7 @@ func _initialize() -> void:
 
 	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
 	_expect(
-		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 3.7),
+		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 7.4),
 		"The ramp must start with the one-lane throat width."
 	)
 	if ramp_widths.size() == 33:
@@ -97,8 +97,8 @@ func _initialize() -> void:
 		)
 	var connector_widths := GatewayConnectorScript.get_width_profile()
 	_expect(
-		is_equal_approx(connector_widths[0], 3.7) and is_equal_approx(connector_widths[1], 1.32),
-		"Gateway connector must taper from 3.7 m to the exact 1.32 m city-road width."
+		is_equal_approx(connector_widths[0], 7.4) and is_equal_approx(connector_widths[1], 7.4),
+		"Gateway connector must retain a full two-lane 7.4 m asphalt width."
 	)
 
 	_expect(
