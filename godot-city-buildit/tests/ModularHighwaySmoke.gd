@@ -120,13 +120,33 @@ func _initialize() -> void:
 	)
 	var east_outer_ranges := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
 	_expect(
-		east_outer_ranges.size() == 1 and is_equal_approx(east_outer_ranges[0].x, -350.0) and is_equal_approx(east_outer_ranges[0].y, 350.0),
-		"Eastbound white edge line must remain uninterrupted for the full highway length."
+		east_outer_ranges.size() == 2
+		and is_equal_approx(east_outer_ranges[0].x, -350.0)
+		and is_equal_approx(east_outer_ranges[0].y, -132.0)
+		and is_equal_approx(east_outer_ranges[1].x, -92.0)
+		and is_equal_approx(east_outer_ranges[1].y, 350.0),
+		"Eastbound outer edge line must open exactly across the ramp departure corridor."
 	)
 	var west_outer_ranges := HighwaySystemScript.get_edge_line_ranges(0, -12.95)
 	_expect(
-		west_outer_ranges.size() == 1 and is_equal_approx(west_outer_ranges[0].x, -350.0) and is_equal_approx(west_outer_ranges[0].y, 350.0),
-		"Westbound white edge line must remain uninterrupted for the full highway length."
+		west_outer_ranges.size() == 2
+		and is_equal_approx(west_outer_ranges[0].x, -350.0)
+		and is_equal_approx(west_outer_ranges[0].y, -132.0)
+		and is_equal_approx(west_outer_ranges[1].x, -92.0)
+		and is_equal_approx(west_outer_ranges[1].y, 350.0),
+		"Westbound outer edge line must open exactly across the independent entry ramp corridor."
+	)
+	var inner_edge_ranges := HighwaySystemScript.get_edge_line_ranges(1, -12.95)
+	_expect(
+		inner_edge_ranges.size() == 1
+		and is_equal_approx(inner_edge_ranges[0].x, -350.0)
+		and is_equal_approx(inner_edge_ranges[0].y, 350.0),
+		"Inner motorway edge lines must remain continuous."
+	)
+	_expect(
+		is_equal_approx(HighwaySystemScript.RAMP_EXIT_STATION_Z, -112.0)
+		and is_equal_approx(HighwaySystemScript.RAMP_OPENING_HALF_LENGTH, 20.0),
+		"Both physical shoulder and edge-line openings must share the ramp station and a 40 m clear corridor."
 	)
 	_expect(
 		not FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd").contains("_build_guardrails(root)"),
