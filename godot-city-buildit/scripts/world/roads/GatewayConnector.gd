@@ -71,4 +71,4 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	return Vector3(HIGHWAY_APPROACH_X, ROAD_SURFACE_Y, gateway_edge.z)
 
 
-const HIGHWAY_APPROACH_X := -83.0
+const HIGHWAY_APPROACH_X := -85.0
