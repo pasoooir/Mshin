@@ -2156,13 +2156,13 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	var saved_simoleons := EconomyManager.simoleons
 	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "The seeded highway gateway tile must belong to the connected road network.")
 	_check(not road_system.remove_road(RoadSystemScript.GATEWAY_ROAD_CELL), "The permanent highway gateway tile must not be removable.")
-	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "The far end of the seeded starter connector must be connected to the gateway.")
+	_check(road_system.is_road_connected_to_gateway(Vector2i(1, -1)), "The far end of the seeded starter connector must be connected to the gateway.")
 
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway bridge tile must be removable for the connectivity test.")
-	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
-	_check(not road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Removing both bridge tiles must disconnect the far road segment from the highway gateway.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "The obsolete parallel starter row must not exist.")
+	_check(not road_system.is_road_connected_to_gateway(Vector2i(1, -1)), "Removing both bridge tiles must disconnect the far road segment from the highway gateway.")
 	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside a disconnected road segment must lose valid road access.")
-	_check(road_system.get_road_upgrade_error(Vector2i(1, 0)).contains("connected to the highway Gateway"), "A disconnected road tile must not be upgraded.")
+	_check(road_system.get_road_upgrade_error(Vector2i(1, -1)).contains("connected to the highway Gateway"), "A disconnected road tile must not be upgraded.")
 	var disconnected_building := FireHazardTestBuilding.new()
 	disconnected_building.status = "completed"
 	disconnected_building.grid_pos = Vector2i(1, 1)
@@ -2176,11 +2176,11 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	disconnected_factory.owner_building = disconnected_building
 	add_child(disconnected_factory)
 	_check(not disconnected_factory.start_factory("metal", 0), "A disconnected factory must not start production.")
-	_check(road_system.get_road_placement_error(Vector2i(2, 0)).contains("highway network"), "New roads must not extend a disconnected road segment.")
+	_check(road_system.get_road_placement_error(Vector2i(2, -1)).contains("highway network"), "New roads must not extend a disconnected road segment.")
 
 	_check(road_system.place_road(Vector2i(0, -1)), "The first bridge tile must reconnect to the gateway.")
-	_check(road_system.place_road(Vector2i(0, 0)), "The second bridge tile must reconnect the far segment.")
-	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Restoring the bridge must reconnect the far road segment.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "Reconnection must not recreate the obsolete parallel row.")
+	_check(road_system.is_road_connected_to_gateway(Vector2i(1, -1)), "Restoring the bridge must reconnect the far road segment.")
 	_check(BuildManager.is_building_operational(disconnected_building), "Restoring the gateway connection must reactivate the building.")
 	_check(disconnected_factory.start_factory("metal", 0), "A reconnected factory must be able to resume production.")
 
@@ -2191,7 +2191,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	active_slot["finish_unix"] = pause_test_now + 120
 	disconnected_factory.slots[0] = active_slot
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway tile must disconnect the factory for its timer-pause test.")
-	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway tile must complete the factory timer-pause disconnection.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "The factory timer test must keep the obsolete parallel row absent.")
 	disconnected_factory.refresh_slots()
 	var paused_slot: Dictionary = disconnected_factory.get_slot(0)
 	_check(int(paused_slot.get("paused_at_unix", 0)) > 0, "A running factory slot must record when road access is lost.")
@@ -2200,7 +2200,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	paused_slot["paused_at_unix"] = pause_test_now - 15
 	disconnected_factory.slots[0] = paused_slot
 	_check(road_system.place_road(Vector2i(0, -1)), "The first gateway tile must reconnect the factory timer test.")
-	_check(road_system.place_road(Vector2i(0, 0)), "The second gateway tile must reconnect the factory timer test.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "The factory timer test must not recreate the obsolete parallel row.")
 	disconnected_factory.refresh_slots()
 	var resumed_slot: Dictionary = disconnected_factory.get_slot(0)
 	_check(int(resumed_slot.get("finish_unix", 0)) >= pause_test_now + 135, "A factory must preserve its remaining production time across a 15-second road outage.")
@@ -2211,10 +2211,10 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	resumed_slot["ready"] = true
 	disconnected_factory.slots[0] = resumed_slot
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway tile must disconnect the ready-product collection test.")
-	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway tile must disconnect the ready-product collection test.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "The ready-product test must keep the obsolete parallel row absent.")
 	_check(not disconnected_factory.collect(0), "A disconnected factory must not allow collection of a ready product.")
 	_check(road_system.place_road(Vector2i(0, -1)), "The first gateway tile must restore ready-product access.")
-	_check(road_system.place_road(Vector2i(0, 0)), "The second gateway tile must restore ready-product access.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "The ready-product test must not recreate the obsolete parallel row.")
 
 	# Store queues obey the same road-operational boundary as factories.
 	var disconnected_store := ProductionComponentScript.new()
@@ -2247,7 +2247,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 		"queued": false
 	}
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway tile must disconnect store and residential operation tests.")
-	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway tile must disconnect store and residential operation tests.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "Store and residential tests must keep the obsolete parallel row absent.")
 	disconnected_home.current_product = "nails"
 	disconnected_home.has_ready_product = true
 	_check(not disconnected_home.collect_production(), "A disconnected Building must not collect a ready product through the legacy Building-level collection path.")
@@ -2297,7 +2297,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	paused_store_slot["paused_at_unix"] = store_pause_now - 15
 	disconnected_store.slots[0] = paused_store_slot
 	_check(road_system.place_road(Vector2i(0, -1)), "The first gateway tile must reconnect store and residential operation tests.")
-	_check(road_system.place_road(Vector2i(0, 0)), "The second gateway tile must reconnect store and residential operation tests.")
+	_check(not road_system.has_road(Vector2i(0, 0)), "Store and residential tests must not recreate the obsolete parallel row.")
 	disconnected_store.refresh_slots()
 	var resumed_store_slot: Dictionary = disconnected_store.get_slot(0)
 	_check(int(resumed_store_slot.get("finish_unix", 0)) >= store_pause_now + 135, "A store must preserve its remaining order time across a 15-second road outage.")
