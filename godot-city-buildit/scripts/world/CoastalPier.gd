@@ -4,7 +4,7 @@ extends RefCounted
 # Coastline at ROUTE_Z is approximately x=101 m; the deck begins on the sand
 # and reaches the existing ferry gangway at x=187 m.
 const ROUTE_Z := -22.0
-const SHORE_START_X := 99.5
+const SHORE_START_X := 106.0
 const PIER_END_X := 187.0
 const DECK_TOP_Y := 0.83
 
