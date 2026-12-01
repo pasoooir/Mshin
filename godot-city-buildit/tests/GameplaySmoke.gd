@@ -2900,6 +2900,14 @@ func _test_road_painting_drag(road_system) -> void:
 	_check(_surface_tool_vertex_count(white_tee) == 90, "A T-junction must create three zebra crossings and three stop lines.")
 	_check(_surface_tool_vertex_count(sidewalk_tee) == 12, "A T-junction must connect both inner pedestrian corners.")
 
+	var preview_test_route: Array[Vector2i] = [Vector2i(6, 6), Vector2i(7, 6)]
+	road_system.update_road_preview(preview_test_route, true)
+	_check(road_system._road_preview_cells.size() == 2 and road_system._road_preview_valid, "Road preview must retain the accepted route and its valid state.")
+	road_system.update_road_preview(preview_test_route, false)
+	_check(road_system._road_preview_cells.size() == 2 and not road_system._road_preview_valid, "Blocked road extensions must be represented by a red invalid preview.")
+	road_system.clear_road_preview()
+	_check(road_system._road_preview_cells.is_empty(), "Road preview must clear when the stroke is cancelled or committed.")
+
 	var input_node = get_node("CityInput")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	road_system.set_road_mode(true)
@@ -2909,7 +2917,9 @@ func _test_road_painting_drag(road_system) -> void:
 	var end_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0)))
 	input_node._start_road_stroke(77, start_screen)
 	input_node._continue_road_stroke(77, end_screen)
+	_check(not road_system._road_preview_cells.is_empty() and road_system._road_preview_valid, "Dragging a road must show a live valid geometry preview before release.")
 	input_node._end_road_stroke(77)
+	_check(road_system._road_preview_cells.is_empty(), "Committing the road must remove the temporary preview overlay.")
 	_check(road_system.get_road_count() == 54, "Releasing a valid road drag must immediately pave every connected tile without a confirmation dialog.")
 	_check(EconomyManager.simoleons == 0, "Building a connected road route with zero Simoleons must succeed without charging the player.")
 	EconomyManager.simoleons = money_before_free_route
