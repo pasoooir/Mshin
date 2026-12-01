@@ -338,7 +338,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					BuildManager.cancel_move()
 					move_pointer_id = -999
 					_set_status("Move cancelled. Building returned to its original location.")
-				_end_road_stroke(event.index)
+				road_stroke_active.erase(event.index)
+				road_stroke_last_cell.erase(event.index)
+				road_stroke_cells.erase(event.index)
 				_clear_touch_pointer_state(event.index)
 				# Let CameraController observe the same cancelled release.
 				return

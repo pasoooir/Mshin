@@ -8,11 +8,13 @@ signal road_mode_changed(active: bool)
 const GRID_SIZE: float = 2.0
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 50
-const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [3.7, 3.7, 3.7, 3.7]
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.12, 0.12, 0.12, 0.12]
+const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
+const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
+# No outer sidewalk/curb extension: the complete city-road footprint must never exceed the motorway throat.
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.0, 0.0, 0.0, 0.0]
 const CURB_WIDTH: float = 0.08
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
-const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
+const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 21]
 const ROAD_SURFACE_Y: float = 0.04
 const ROAD_SURFACE_HEIGHT: float = 0.08
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
@@ -264,6 +266,60 @@ func get_road_placement_error(grid_pos: Vector2i) -> String:
 	if not EconomyManager.can_afford(ROAD_COST):
 		return "Not enough Simoleons. Each road tile costs 50."
 	return ""
+
+func get_road_path_placement_error(path: Array[Vector2i]) -> String:
+	if path.is_empty():
+		return "Draw a road route first."
+	var simulated: Dictionary = {}
+	var connected := get_gateway_connected_roads()
+	for cell in path:
+		if simulated.has(cell):
+			continue
+		if roads.has(cell):
+			return "The route overlaps an existing road."
+		if not BuildManager.is_inside_world(cell):
+			return "The route leaves the buildable city area."
+		if not LandExpansionManager.is_cell_unlocked(cell):
+			return "The route crosses locked land."
+		if not LandExpansionManager.is_cell_road_buildable(cell):
+			return "The route crosses the reserved highway corridor."
+		if not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+			return "The route crosses an occupied building plot."
+		var touches_network := false
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour: Vector2i = cell + direction
+			if connected.has(neighbour) or simulated.has(neighbour):
+				touches_network = true
+				break
+		if not touches_network:
+			return "The route must start at the connected highway road network."
+		simulated[cell] = true
+	var total_cost := simulated.size() * ROAD_COST
+	if not EconomyManager.can_afford(total_cost):
+		return "Not enough Simoleons. Route costs %d (%d per tile)." % [total_cost, ROAD_COST]
+	return ""
+
+func place_road_path(path: Array[Vector2i]) -> bool:
+	var error := get_road_path_placement_error(path)
+	if not error.is_empty():
+		return false
+	var unique_cells: Array[Vector2i] = []
+	var seen: Dictionary = {}
+	for cell in path:
+		if not seen.has(cell):
+			seen[cell] = true
+			unique_cells.append(cell)
+	var total_cost := unique_cells.size() * ROAD_COST
+	if not EconomyManager.spend_simoleons(total_cost, {"source":"road_construction", "tile_count":unique_cells.size()}):
+		return false
+	for cell in unique_cells:
+		roads[cell] = null
+	invalidate_road_connectivity_cache()
+	for cell in unique_cells:
+		_refresh_road_neighborhood(cell)
+		road_placed.emit(cell)
+	_queue_service_recalculation()
+	return true
 
 func place_road(grid_pos: Vector2i) -> bool:
 	if get_road_placement_error(grid_pos) != "":
