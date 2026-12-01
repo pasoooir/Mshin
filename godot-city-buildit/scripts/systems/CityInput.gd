@@ -519,8 +519,10 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if error.is_empty():
 		road_stroke_cells[pointer_id] = candidate
 		road_stroke_lookup[pointer_id][cell] = true
+		road_system.update_road_preview(candidate, true)
 		_set_status("Preview: 1 free road tile. Release to build.")
 	else:
+		road_system.update_road_preview(candidate, false)
 		_set_status(error)
 
 func _minimum_road_segment_cells() -> int:
@@ -593,6 +595,12 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if not new_cells.is_empty():
 		var error: String = road_system.get_road_path_extension_error(route_lookup, new_cells)
 		if not error.is_empty():
+			var rejected_preview: Array[Vector2i] = []
+			for accepted_cell in route:
+				rejected_preview.append(accepted_cell)
+			for rejected_cell in new_cells:
+				rejected_preview.append(rejected_cell)
+			road_system.update_road_preview(rejected_preview, false)
 			_set_status(error)
 			return
 		for cell in new_cells:
@@ -605,6 +613,7 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	road_stroke_cells[pointer_id] = route
 	road_stroke_lookup[pointer_id] = route_lookup
 	if not new_cells.is_empty():
+		road_system.update_road_preview(route, true)
 		_set_status("Preview: %d free road tiles. Release to build." % route.size())
 
 func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
@@ -631,6 +640,10 @@ func _end_road_stroke(pointer_id: int) -> void:
 	_commit_road_path(route)
 
 func _clear_road_stroke(pointer_id: int) -> void:
+	if is_inside_tree():
+		var roads = _road_system()
+		if roads != null:
+			roads.clear_road_preview()
 	road_stroke_active.erase(pointer_id)
 	road_stroke_last_cell.erase(pointer_id)
 	road_stroke_cells.erase(pointer_id)
@@ -652,6 +665,9 @@ func _commit_road_path(route: Array[Vector2i]) -> void:
 		_set_status("Road construction could not be completed.")
 
 func _cancel_all_road_strokes() -> void:
+	var roads = _road_system()
+	if roads != null:
+		roads.clear_road_preview()
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
 	road_stroke_cells.clear()
