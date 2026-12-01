@@ -42,6 +42,7 @@ const EDGE_LINE_OFFSET := CARRIAGEWAY_WIDTH * 0.5 - 0.35
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
 const RAMP_EXIT_STATION_Z := -112.0
+const RAMP_OPENING_HALF_LENGTH := 20.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
@@ -79,23 +80,36 @@ static func _add_ribbon(
 		parent.add_child(instance)
 
 
+static func _add_shoulder_segment(parent: Node3D, side: float, z_start: float, z_end: float, material: Material) -> void:
+	if z_end - z_start < 0.5:
+		return
+	var center_x := HIGHWAY_CENTER_X + side * SHOULDER_CENTER_OFFSET
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(SHOULDER_WIDTH, 0.15, z_end - z_start)
+	var strip := MeshInstance3D.new()
+	strip.name = "HighwayGravelShoulder_%s_%d" % ["Westbound" if side < 0.0 else "Eastbound", int(round((z_start + z_end) * 0.5))]
+	strip.mesh = mesh
+	strip.position = Vector3(center_x, SHOULDER_Y, (z_start + z_end) * 0.5)
+	strip.material_override = material
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(strip)
+
+
 static func _build_shoulder(parent: Node3D) -> void:
-	# One uninterrupted gravel strip per direction, including the ramp station.
+	# Both motorway directions have a clear shoulder opening where their
+	# independent ramps leave the carriageways. The asphalt and ramp geometry
+	# share the same station and opening length.
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color("#928875")
 	material.roughness = 1.0
 	material.metallic = 0.0
+	var z_min := -HIGHWAY_LENGTH * 0.5
+	var z_max := HIGHWAY_LENGTH * 0.5
+	var opening_start := RAMP_EXIT_STATION_Z - RAMP_OPENING_HALF_LENGTH
+	var opening_end := RAMP_EXIT_STATION_Z + RAMP_OPENING_HALF_LENGTH
 	for side in [-1.0, 1.0]:
-		var center_x := HIGHWAY_CENTER_X + float(side) * SHOULDER_CENTER_OFFSET
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(SHOULDER_WIDTH, 0.15, HIGHWAY_LENGTH)
-		var strip := MeshInstance3D.new()
-		strip.name = "HighwayGravelShoulder_%s_Continuous" % ("Westbound" if side < 0.0 else "Eastbound")
-		strip.mesh = mesh
-		strip.position = Vector3(center_x, SHOULDER_Y, 0.0)
-		strip.material_override = material
-		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(strip)
+		_add_shoulder_segment(parent, float(side), z_min, opening_start, material)
+		_add_shoulder_segment(parent, float(side), opening_end, z_max, material)
 
 static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
 	for direction_index in range(2):
@@ -157,23 +171,34 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(markings)
 
-	# Inner and outer white boundaries are continuous for the complete highway.
-	# They sit above the asphalt and are batched separately from every other mesh.
+	# Outer white edge lines are interrupted only at the two ramp mouths;
+	# inner edge lines and all six lane dividers remain continuous.
 	var line := BoxMesh.new()
 	var line_surface := SurfaceTool.new()
 	line_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z_min := -HIGHWAY_LENGTH * 0.5
 	var z_max := HIGHWAY_LENGTH * 0.5
+	var opening_start := RAMP_EXIT_STATION_Z - RAMP_OPENING_HALF_LENGTH
+	var opening_end := RAMP_EXIT_STATION_Z + RAMP_OPENING_HALF_LENGTH
 	for direction_index in range(2):
 		var side := -1.0 if direction_index == 0 else 1.0
 		var center_x := HIGHWAY_CENTER_X + side * CARRIAGEWAY_OFFSET
 		for edge_offset in [-side * EDGE_LINE_OFFSET, side * EDGE_LINE_OFFSET]:
 			line.size = Vector3(0.14, 0.018, HIGHWAY_LENGTH)
-			line_surface.append_from(
-				line,
-				0,
-				Transform3D(Basis.IDENTITY, Vector3(center_x + edge_offset, ASPHALT_Y + 0.035, (z_min + z_max) * 0.5))
-			)
+			if edge_offset * side > 0.0:
+				for interval in [Vector2(z_min, opening_start), Vector2(opening_end, z_max)]:
+					var segment_length := interval.y - interval.x
+					line.size = Vector3(0.14, 0.018, segment_length)
+					line_surface.append_from(
+						line, 0,
+						Transform3D(Basis.IDENTITY, Vector3(center_x + edge_offset, ASPHALT_Y + 0.035, (interval.x + interval.y) * 0.5))
+					)
+			else:
+				line.size = Vector3(0.14, 0.018, HIGHWAY_LENGTH)
+				line_surface.append_from(
+					line, 0,
+					Transform3D(Basis.IDENTITY, Vector3(center_x + edge_offset, ASPHALT_Y + 0.035, (z_min + z_max) * 0.5))
+				)
 	var edge_lines := MeshInstance3D.new()
 	edge_lines.name = "HighwayEdgeLines"
 	edge_lines.mesh = line_surface.commit()
@@ -183,7 +208,12 @@ static func _build_lane_markings(parent: Node3D) -> void:
 	edge_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(edge_lines)
 
-
-static func get_edge_line_ranges(_direction_index: int, _offset: float) -> Array[Vector2]:
-	return [Vector2(-HIGHWAY_LENGTH * 0.5, HIGHWAY_LENGTH * 0.5)]
+static func get_edge_line_ranges(direction_index: int, offset: float) -> Array[Vector2]:
+	var full_range := Vector2(-HIGHWAY_LENGTH * 0.5, HIGHWAY_LENGTH * 0.5)
+	var is_outer_edge := (direction_index == 0 and offset < 0.0) or (direction_index == 1 and offset > 0.0)
+	if not is_outer_edge:
+		return [full_range]
+	var opening_start := RAMP_EXIT_STATION_Z - RAMP_OPENING_HALF_LENGTH
+	var opening_end := RAMP_EXIT_STATION_Z + RAMP_OPENING_HALF_LENGTH
+	return [Vector2(full_range.x, opening_start), Vector2(opening_end, full_range.y)]
 
