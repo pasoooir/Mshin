@@ -1068,7 +1068,7 @@ for contract in [
         errors.append(f"Modular highway geometry contract is missing: {contract}")
 for contract in [
     "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
-    "const ROAD_WIDTH := 1.32",
+    "const ROAD_WIDTH := 7.4",
     "get_gateway_west_edge()",
 ]:
     if contract not in gateway_source:
