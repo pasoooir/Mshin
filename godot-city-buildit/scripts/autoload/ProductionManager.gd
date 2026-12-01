@@ -544,7 +544,10 @@ func _schedule_automatic_chain_item(item_id: String, amount: int, chain_id: Stri
 		if not is_instance_valid(component) or not component is ProductionComponent:
 			continue
 		for slot in component.slots:
-			if not str(slot.get("auto_chain_id", "")).is_empty() and str(slot.get("item_id", "")) == item_id:
+			# Reservations belong to one root order only. Counting the same
+			# dependency from another chain here can make this chain believe
+			# its own input is already scheduled, leaving it permanently queued.
+			if str(slot.get("auto_chain_id", "")) == chain_id and str(slot.get("item_id", "")) == item_id:
 				outstanding += 1
 	# Reconcile inventory, all pending consumers, and already-reserved outputs.
 	# This prevents one branch's Metal reservation from being incorrectly
