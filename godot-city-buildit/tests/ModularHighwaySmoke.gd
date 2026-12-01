@@ -2,6 +2,7 @@ extends SceneTree
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
 
 var failures: Array[String] = []
 
@@ -31,9 +32,20 @@ func _initialize() -> void:
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
 	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
 
+	var portal_parent := Node3D.new()
+	root.add_child(portal_parent)
+	var portal_root := HighwayTunnelPortalsScript.build(portal_parent)
+	_expect(portal_root.get_node_or_null("MountainCrown_North") != null, "The north motorway end must be framed by a natural mountain crown.")
+	_expect(portal_root.get_node_or_null("MountainCrown_South") != null, "The south motorway end must be framed by a natural mountain crown.")
+	_expect(portal_root.get_node_or_null("TunnelPortalStone_North_LeftPier") != null, "The north tunnel must have a visible stone portal.")
+	_expect(portal_root.get_node_or_null("TunnelPortalStone_South_LeftPier") != null, "The south tunnel must have a visible stone portal.")
+	_expect(portal_root.get_node_or_null("TunnelDarkOpening_North") != null and portal_root.get_node_or_null("TunnelDarkOpening_South") != null, "Both tunnel mouths must have arch-shaped dark openings.")
+	_expect(portal_root.get_child_count() >= 90, "Both tunnel mouths must include mountain framing and interior ribs.")
+
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
+	_expect(highway_source.contains("HighwayTunnelPortalsScript.build(root)"), "The highway builder must install the two natural tunnel portals.")
 	var ramp_path := "res://scripts/world/roads/HighwayRamp.gd"
 	_expect(not FileAccess.file_exists(ramp_path), "The obsolete ramp implementation must be removed.")
 
