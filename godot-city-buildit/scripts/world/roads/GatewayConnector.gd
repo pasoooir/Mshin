@@ -25,9 +25,6 @@ static func get_gateway_west_edge() -> Vector3:
 	return center
 
 
-	return Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z)
-
-
 static func get_gateway_approach() -> Vector3:
 	var edge := get_gateway_west_edge()
 	return Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z)
