@@ -1144,7 +1144,7 @@ func _show_submenu(category: String) -> void:
 	_update_context_header(category)
 	if category == "road":
 		_add_submenu_button("road_build", "Build Road", "road_build", "50 / tile", false, "road")
-		_add_submenu_button("road_upgrade", "Upgrade Road", "road_upgrade", "4 lanes Lv 9 · 6 lanes Lv 15 · Avenue Lv 21", false, "road")
+		_add_submenu_button("road_upgrade", "Upgrade Road", "road_upgrade", "4 lanes Lv 9 · 6 lanes Lv 15 · Avenue Lv 20", false, "road")
 		_add_submenu_button("bulldoze_road", "Bulldoze Road", "road_bulldoze", "Remove road", false, "road")
 	elif category == "services":
 		_show_group_options(SERVICE_GROUPS, "services")
@@ -1624,7 +1624,7 @@ func _start_road_upgrade_mode() -> void:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system:
 		road_system.set_road_upgrade_mode(true)
-		status_label.text = "Road upgrade mode — tap a road tile. Unlocks: 4 lanes Lv 9, 6 lanes Lv 15, Avenue Lv 21. Width stays 7.4 m. Costs: 300 / 1200 / 1500 per tile."
+		status_label.text = "Road upgrade mode — tap a road tile. Unlocks: 4 lanes Lv 9, 6 lanes Lv 15, Avenue Lv 20. Width stays 7.4 m. Costs: 300 / 1200 / 1500 per tile."
 	else:
 		status_label.text = "Road system is unavailable."
 
