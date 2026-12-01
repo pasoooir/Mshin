@@ -782,7 +782,7 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	for route_index in range(route.size()):
 		var cell: Vector2i = route[route_index]
 		if cell.x == HIGHWAY_GRID_X and cell.y != -1:
-			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, 0.16, float(cell.y) * 2.0 + 1.0)
+			vehicle.world_route_centers[route_index] = Vector3(HIGHWAY_WORLD_X, vehicle.ground_height, float(cell.y) * 2.0 + 1.0)
 			vehicle.world_route_lane_offsets[route_index] = lane_offset
 		elif cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
 			var progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x))
