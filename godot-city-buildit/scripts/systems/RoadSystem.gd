@@ -864,16 +864,17 @@ func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direc
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _lane_divider_offsets(level: int) -> Array[float]:
+	var offsets: Array[float] = []
 	match clampi(level, 1, 4):
 		1:
-			return [0.0]
+			offsets.append(0.0)
 		2:
-			return [0.28]
+			offsets.append(0.28)
 		3:
-			return [0.28, 0.52]
+			offsets.append_array([0.28, 0.52])
 		4:
-			return [0.28, 0.52, 0.70]
-	return [0.0]
+			offsets.append_array([0.28, 0.52, 0.70])
+	return offsets
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
