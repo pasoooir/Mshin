@@ -34,8 +34,11 @@ static func get_entry_centerline(highway_center_x: float, gateway_approach: Vect
 	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
-	var control_a := Vector3(start_center_x, RAMP_START_Y, -78.0)
-	var control_b := Vector3(highway_center_x - 31.0, RAMP_START_Y, -34.0)
+	# A direct diagonal bridge: leave the westbound carriageway at a
+	# right angle, cross the median and opposite carriageway once, then
+	# arrive tangent to the eastbound city approach. No loop or U-turn.
+	var control_a := start + Vector3(0.0, 0.0, 30.0)
+	var control_b := finish - Vector3(30.0, 0.0, 0.0)
 	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
 	for index in range(points.size()):
 		var progress := float(index) / float(points.size() - 1)
