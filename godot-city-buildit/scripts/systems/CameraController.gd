@@ -25,6 +25,7 @@ var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
+var touch_last_moved_msec: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
 var last_pinch_distance: float = 0.0
 var last_pinch_angle: float = 0.0
@@ -42,6 +43,7 @@ const PINCH_DEADZONE := 0.35
 const TWIST_DEADZONE := 0.002
 const PITCH_GESTURE_STATIONARY_SLOP := 2.5
 const PITCH_GESTURE_MOVE_THRESHOLD := 3.0
+const PITCH_ANCHOR_STATIONARY_MSEC := 100
 const PITCH_GESTURE_DEGREES_PER_PIXEL := 0.12
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
@@ -186,12 +188,12 @@ static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: flo
 	# Yaw is normalized but never clamped, so repeated twists can complete full turns.
 	return wrapf(current_y_degrees + rad_to_deg(angle_delta_radians), -180.0, 180.0)
 
-static func two_finger_pitch_delta(first_delta: Vector2, second_delta: Vector2, stationary_slop: float = PITCH_GESTURE_STATIONARY_SLOP, movement_threshold: float = PITCH_GESTURE_MOVE_THRESHOLD) -> float:
-	# Either pointer may be the anchor: one remains still while the other moves
-	# mostly vertically. Moving both fingers together remains a pan/pinch gesture.
-	if first_delta.length() <= stationary_slop and second_delta.length() >= movement_threshold and absf(second_delta.y) >= absf(second_delta.x) * 1.25:
+static func two_finger_pitch_delta(first_delta: Vector2, second_delta: Vector2, first_anchor_is_still: bool = true, second_anchor_is_still: bool = true, stationary_slop: float = PITCH_GESTURE_STATIONARY_SLOP, movement_threshold: float = PITCH_GESTURE_MOVE_THRESHOLD) -> float:
+	# Either pointer may be the anchor, but it must have remained still across
+	# multiple input events; a single untouched event is not enough to infer an anchor.
+	if first_anchor_is_still and second_delta.length() >= movement_threshold and absf(second_delta.y) >= absf(second_delta.x) * 1.25:
 		return -second_delta.y * PITCH_GESTURE_DEGREES_PER_PIXEL
-	if second_delta.length() <= stationary_slop and first_delta.length() >= movement_threshold and absf(first_delta.y) >= absf(first_delta.x) * 1.25:
+	if second_anchor_is_still and first_delta.length() >= movement_threshold and absf(first_delta.y) >= absf(first_delta.x) * 1.25:
 		return -first_delta.y * PITCH_GESTURE_DEGREES_PER_PIXEL
 	return 0.0
 
@@ -272,6 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not touch_points.is_empty():
 				_multi_touch_gesture_active = true
 			touch_points[event.index] = event.position
+			touch_last_moved_msec[event.index] = Time.get_ticks_msec()
 			if touch_points.size() == 1:
 				_last_single_touch_position = event.position
 			else:
@@ -283,6 +286,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
 			touch_points.erase(event.index)
+			touch_last_moved_msec.erase(event.index)
 			if _multi_touch_gesture_active:
 				pan_velocity = Vector2.ZERO
 				orbit_velocity = 0.0
@@ -299,7 +303,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var previous_single_position := _last_single_touch_position
 		var previous_touch_points: Dictionary = touch_points.duplicate()
+		var pointer_movement := event.position.distance_to(previous_touch_points[event.index])
 		touch_points[event.index] = event.position
+		if pointer_movement > 0.5:
+			touch_last_moved_msec[event.index] = Time.get_ticks_msec()
 		if touch_points.size() == 1:
 			# A deliberate drag takes ownership from CityInput's pending tap/hold.
 			# This lets the map pan when the gesture starts on a building too.
@@ -323,6 +330,7 @@ static func is_cancelled_touch_release(event: InputEvent) -> bool:
 
 func _reset_touch_session() -> void:
 	touch_points.clear()
+	touch_last_moved_msec.clear()
 	_multi_touch_gesture_active = false
 	last_pinch_distance = 0.0
 	last_pinch_angle = 0.0
@@ -385,7 +393,10 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		return
 	var first_delta: Vector2 = points[0] - previous_touch_points[previous_ids[0]]
 	var second_delta: Vector2 = points[1] - previous_touch_points[previous_ids[1]]
-	var pitch_delta := two_finger_pitch_delta(first_delta, second_delta)
+	var now_msec := Time.get_ticks_msec()
+	var first_anchor_is_still := now_msec - int(touch_last_moved_msec.get(previous_ids[0], now_msec)) >= PITCH_ANCHOR_STATIONARY_MSEC
+	var second_anchor_is_still := now_msec - int(touch_last_moved_msec.get(previous_ids[1], now_msec)) >= PITCH_ANCHOR_STATIONARY_MSEC
+	var pitch_delta := two_finger_pitch_delta(first_delta, second_delta, first_anchor_is_still, second_anchor_is_still)
 	if absf(pitch_delta) > 0.001:
 		_apply_pitch_drag(pitch_delta)
 		# Rebase all two-finger measurements so the next gesture starts cleanly.
