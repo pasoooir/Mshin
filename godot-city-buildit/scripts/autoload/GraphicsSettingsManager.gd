@@ -17,7 +17,7 @@ const QUALITY_PRESETS := {
 		"water_columns": 18,
 		"grass_instances": 0,
 		"shrub_clusters": 0,
-		"tree_density": 0.0
+		"tree_density": 0.42
 	},
 	"balanced": {
 		"label": "Balanced",
