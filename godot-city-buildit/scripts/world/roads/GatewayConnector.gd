@@ -8,7 +8,8 @@ const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
 const APPROACH_WIDTH := 7.4
 const ROAD_WIDTH := 7.4
-const ROAD_SURFACE_Y := 0.18
+const ROAD_SURFACE_Y := 0.08
+const HIGHWAY_SURFACE_Y := 0.16
 const CROSSING_START_X := -120.0
 
 
@@ -39,8 +40,8 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 
 	var gateway_edge := get_gateway_west_edge()
 	# One straight two-way road crosses both carriageways and meets the city Gateway.
-	var start := Vector3(CROSSING_START_X, ROAD_SURFACE_Y, gateway_edge.z)
-	var finish := Vector3(gateway_edge.x, ROAD_SURFACE_Y, gateway_edge.z)
+	var start := Vector3(CROSSING_START_X, HIGHWAY_SURFACE_Y, gateway_edge.z)
+	var finish := gateway_edge
 	var points := PackedVector3Array([start, finish])
 	var widths := PackedFloat32Array([ROAD_WIDTH, ROAD_WIDTH])
 	var crossing := RoadContainerScript.create_segment("CityHighwayAtGradeCrossing", points, widths, asphalt, 8.0)
@@ -64,11 +65,11 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		var line := MeshInstance3D.new()
 		line.name = str(item["name"])
 		line.mesh = mesh
-		line.position = Vector3((start.x + finish.x) * 0.5, ROAD_SURFACE_Y + 0.025, gateway_edge.z + float(item["z"]))
+		line.position = Vector3((start.x + finish.x) * 0.5, (start.y + finish.y) * 0.5 + 0.025, gateway_edge.z + float(item["z"]))
 		line.material_override = marking_material
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(line)
-	return Vector3(HIGHWAY_APPROACH_X, ROAD_SURFACE_Y, gateway_edge.z)
+	return Vector3(HIGHWAY_APPROACH_X, HIGHWAY_SURFACE_Y, gateway_edge.z)
 
 
 const HIGHWAY_APPROACH_X := -85.0
