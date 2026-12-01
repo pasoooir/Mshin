@@ -1129,7 +1129,7 @@ for road_contract in [
     "for x in range(chunk_key.x * ROAD_RENDER_CHUNK_SIZE", "for z in range(chunk_key.y * ROAD_RENDER_CHUNK_SIZE",
     "func _add_crosswalk(", "func _get_sidewalk_material(",
     "func _get_curb_material(", "road_placed.emit(grid_pos)",
-    "road_removed.emit(grid_pos)", "EconomyManager.spend_simoleons(ROAD_COST)",
+    "road_removed.emit(grid_pos)", "const ROAD_COST: int = 0",
     "func get_road_placement_error("
 ]:
     if road_contract not in road_source:
@@ -1176,7 +1176,7 @@ for road_test in [
     "must produce a Straight tile", "must produce a T-junction",
     "must produce a Cross intersection", "refresh the center to Corner",
     "mesh was not refreshed after deleting the connecting road",
-    "Road placement must retain the existing 50-Simoleon cost"
+    "Base road placement must be free and must not change the Simoleon balance"
 ]:
     if road_test not in gameplay_smoke:
         errors.append(f"Road auto-tiling regression test is missing: {road_test}")
