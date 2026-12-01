@@ -24,9 +24,20 @@ func _run() -> void:
 		return
 
 	var pier_source := FileAccess.get_file_as_string("res://scripts/world/CoastalPier.gd")
-	for required in ["const SHORE_START_X := 100.0", "const PIER_END_X := 187.0", "DeckPlank_", "TimberPile_", "TimberEdgePost_"]:
+	for required in [
+		"const SHORE_START_X := 100.0",
+		"const PIER_END_X := 187.0",
+		"DeckPlank_",
+		"TimberPile_",
+		"TimberEdgePost_",
+		'const DECK_HONEY := "#B58A59"',
+		'const DECK_LIGHT := "#C39A68"',
+		'const DECK_GOLDEN := "#A97B4D"',
+		'const BEAM_WALNUT := "#76543A"',
+		'const PILE_WEATHERED := "#594331"'
+	]:
 		if not pier_source.contains(required):
-			_fail("The simple timber jetty construction is incomplete: " + required)
+			_fail("The timber pier geometry or natural wood palette is incomplete: " + required)
 			return
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
@@ -64,7 +75,7 @@ func _run() -> void:
 		_fail("Passengers must finish walking from the gangway to the pier.")
 		return
 
-	print("[HarborWaterSmoke] PASS: timber pier, shoreline connection, and 8-passenger ferry cycle")
+	print("[HarborWaterSmoke] PASS: natural timber pier palette, shoreline connection, and 8-passenger ferry cycle")
 	ferry.queue_free()
 	presentation.free()
 	get_tree().quit(0)
