@@ -585,6 +585,8 @@ func _end_road_stroke(pointer_id: int) -> void:
 	_road_confirmation.popup_centered()
 
 func _confirm_pending_road_path() -> void:
+	if is_instance_valid(_road_confirmation):
+		_road_confirmation.hide()
 	var roads = _road_system()
 	if roads == null:
 		_set_status("Road system is unavailable.")
