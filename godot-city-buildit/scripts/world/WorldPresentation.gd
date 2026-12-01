@@ -160,7 +160,7 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
@@ -171,7 +171,7 @@ func refresh_region_appearance() -> void:
 
 
 func _on_land_expansion_changed() -> void:
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
@@ -652,6 +652,8 @@ func set_expansion_preview_visible(active: bool) -> void:
 func _build_city_grid() -> void:
 	var lines := SurfaceTool.new()
 	lines.begin(Mesh.PRIMITIVE_LINES)
+	var road_lines := SurfaceTool.new()
+	road_lines.begin(Mesh.PRIMITIVE_LINES)
 	for tile in LandExpansionManager.get_owned_tiles():
 		var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 		var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
@@ -665,16 +667,31 @@ func _build_city_grid() -> void:
 			lines.add_vertex(Vector3(x, 0.035, z1))
 			lines.add_vertex(Vector3(x0, 0.035, z))
 			lines.add_vertex(Vector3(x1, 0.035, z))
-	var grid_instance := MeshInstance3D.new()
-	grid_instance.name = "BuildablePlotGrid"
-	grid_instance.mesh = lines.commit()
+		# Road placement uses the actual 2 m road cell size (one half-width
+		# of the standard 2x2-cell starter home), not the coarser 8 m plot grid.
+		for cell_step in range(0, LandExpansionManager.TILE_CELLS + 1):
+			var road_x := x0 + float(cell_step) * BuildManager.GRID_SIZE
+			var road_z := z0 + float(cell_step) * BuildManager.GRID_SIZE
+			road_lines.set_color(Color(0.88, 0.92, 0.82, 0.30))
+			road_lines.add_vertex(Vector3(road_x, 0.041, z0))
+			road_lines.add_vertex(Vector3(road_x, 0.041, z1))
+			road_lines.add_vertex(Vector3(x0, 0.041, road_z))
+			road_lines.add_vertex(Vector3(x1, 0.041, road_z))
 	var grid_material := StandardMaterial3D.new()
 	grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	grid_material.vertex_color_use_as_albedo = true
 	grid_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	grid_material.no_depth_test = false
+	var grid_instance := MeshInstance3D.new()
+	grid_instance.name = "BuildablePlotGrid"
+	grid_instance.mesh = lines.commit()
 	grid_instance.material_override = grid_material
 	add_child(grid_instance)
+	var road_grid_instance := MeshInstance3D.new()
+	road_grid_instance.name = "RoadPlacementGrid"
+	road_grid_instance.mesh = road_lines.commit()
+	road_grid_instance.material_override = grid_material
+	add_child(road_grid_instance)
 	_refresh_build_grid_visibility()
 
 
@@ -684,9 +701,12 @@ func _on_road_mode_changed(_active: bool) -> void:
 
 func _refresh_build_grid_visibility(_active: bool = false) -> void:
 	var grid_instance := get_node_or_null("BuildablePlotGrid")
-	if not is_instance_valid(grid_instance):
-		return
-	grid_instance.visible = _is_build_overlay_active()
+	var road_grid_instance := get_node_or_null("RoadPlacementGrid")
+	var road_mode := is_instance_valid(_road_system_cache) and bool(_road_system_cache.get("is_road_mode"))
+	if is_instance_valid(grid_instance):
+		grid_instance.visible = _is_build_overlay_active() and not road_mode
+	if is_instance_valid(road_grid_instance):
+		road_grid_instance.visible = road_mode
 
 
 func _is_build_overlay_active() -> bool:
@@ -1384,9 +1404,12 @@ func _is_city_road_footprint(x: float, z: float) -> bool:
 		if scene == null:
 			return false
 		_road_system_cache = scene.find_child("RoadSystem", true, false)
-	if not is_instance_valid(_road_system_cache) or not _road_system_cache.has_method("has_road"):
+	if not is_instance_valid(_road_system_cache):
 		return false
-	return bool(_road_system_cache.call("has_road", cell))
+	# Keep decorative ground-cover out of the complete visible street corridor.
+	if _road_system_cache.has_method("is_cell_covered_by_road_surface"):
+		return bool(_road_system_cache.call("is_cell_covered_by_road_surface", cell))
+	return bool(_road_system_cache.call("has_road", cell)) if _road_system_cache.has_method("has_road") else false
 
 
 func _build_shrubland_detail() -> void:

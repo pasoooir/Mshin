@@ -10,8 +10,8 @@ const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
-# No outer sidewalk/curb extension: the complete city-road footprint must never exceed the motorway throat.
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.0, 0.0, 0.0, 0.0]
+# The 7.4 m asphalt carriageway matches the motorway; pedestrian sidewalks are separate outer surfaces.
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
 const CURB_WIDTH: float = 0.08
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
@@ -44,6 +44,10 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
+# Cached grid cells touched by the rendered street surface (asphalt, curb,
+# sidewalks and junction paving), not merely by the logical traffic graph.
+var _road_surface_occupancy: Dictionary = {}
+var _road_surface_occupancy_dirty := true
 
 static var _shared_asphalt_material: StandardMaterial3D
 static var _shared_sidewalk_material: StandardMaterial3D
@@ -142,6 +146,7 @@ func seed_starter_access() -> void:
 
 func invalidate_road_connectivity_cache() -> void:
 	_road_connectivity_dirty = true
+	_road_surface_occupancy_dirty = true
 
 func get_gateway_connected_roads() -> Dictionary:
 	if not _road_connectivity_dirty:
@@ -166,6 +171,89 @@ func get_gateway_connected_roads() -> Dictionary:
 
 func is_road_connected_to_gateway(grid_pos: Vector2i) -> bool:
 	return get_gateway_connected_roads().has(grid_pos)
+
+
+func is_cell_covered_by_road_surface(grid_pos: Vector2i) -> bool:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	return _road_surface_occupancy.has(grid_pos)
+
+
+func _rebuild_road_surface_occupancy() -> void:
+	_road_surface_occupancy.clear()
+	_road_surface_occupancy_dirty = false
+	const HALF_SEGMENT := 0.505
+	const EDGE_EPSILON := 0.001
+	for road_cell_variant in roads.keys():
+		var road_cell: Vector2i = road_cell_variant
+		# This second row is only a graph/traffic lane; it has no rendered asphalt.
+		if _is_starter_access_shadow_cell(road_cell):
+			continue
+		var arms := _get_tile_arms(road_cell)
+		if arms.is_empty():
+			continue
+		var level := get_road_level(road_cell)
+		var half_width := ROAD_HALF_WIDTH_BY_LEVEL[level - 1]
+		var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
+		if road_cell == GATEWAY_ROAD_CELL:
+			half_width = MOTORWAY_CARRIAGEWAY_WIDTH * 0.5
+			sidewalk_width = 0.0
+		var tile_center := Vector3(
+			float(road_cell.x) * GRID_SIZE + GRID_HALF,
+			0.0,
+			float(road_cell.y) * GRID_SIZE + GRID_HALF
+		)
+		for direction in arms:
+			var left_direction := Vector2i(-direction.y, direction.x)
+			var right_direction := -left_direction
+			var left_connected: bool = arms.has(left_direction)
+			var right_connected: bool = arms.has(right_direction)
+			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else half_width + CURB_WIDTH + sidewalk_width
+			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else half_width + CURB_WIDTH + sidewalk_width
+			var side_offset := (right_extent - left_extent) * 0.5
+			var arm_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * side_offset
+			var half_x := HALF_SEGMENT if direction.x != 0 else (left_extent + right_extent) * 0.5
+			var half_z := (left_extent + right_extent) * 0.5 if direction.x != 0 else HALF_SEGMENT
+			var min_x := arm_center.x - half_x
+			var max_x := arm_center.x + half_x
+			var min_z := arm_center.z - half_z
+			var max_z := arm_center.z + half_z
+			var first_x := floori((min_x + EDGE_EPSILON) / GRID_SIZE)
+			var last_x := floori((max_x - EDGE_EPSILON) / GRID_SIZE)
+			var first_z := floori((min_z + EDGE_EPSILON) / GRID_SIZE)
+			var last_z := floori((max_z - EDGE_EPSILON) / GRID_SIZE)
+			for cell_x in range(first_x, last_x + 1):
+				for cell_z in range(first_z, last_z + 1):
+					_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
+		# Junction corner paving is a real part of the pedestrian surface;
+		# reserve those small corner pads just like the straight sidewalks.
+		var road_tile_kind := _get_render_road_tile_kind(road_cell)
+		if sidewalk_width > 0.0 and road_tile_kind in [TILE_CORNER, TILE_T, TILE_CROSS]:
+			var corner_offset := half_width + CURB_WIDTH + sidewalk_width * 0.5
+			for x_side: float in [-1.0, 1.0]:
+				for z_side: float in [-1.0, 1.0]:
+					var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
+					var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
+					if not arms.has(horizontal_arm) or not arms.has(vertical_arm):
+						continue
+					var center_x: float = tile_center.x + x_side * corner_offset
+					var center_z: float = tile_center.z + z_side * corner_offset
+					var pad_half := sidewalk_width * 0.5
+					var pad_first_x := floori((center_x - pad_half + EDGE_EPSILON) / GRID_SIZE)
+					var pad_last_x := floori((center_x + pad_half - EDGE_EPSILON) / GRID_SIZE)
+					var pad_first_z := floori((center_z - pad_half + EDGE_EPSILON) / GRID_SIZE)
+					var pad_last_z := floori((center_z + pad_half - EDGE_EPSILON) / GRID_SIZE)
+					for cell_x in range(pad_first_x, pad_last_x + 1):
+						for cell_z in range(pad_first_z, pad_last_z + 1):
+							_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
+					if road_tile_kind == TILE_CORNER:
+						var opposite_first_x := floori((tile_center.x - x_side * corner_offset - pad_half + EDGE_EPSILON) / GRID_SIZE)
+						var opposite_last_x := floori((tile_center.x - x_side * corner_offset + pad_half - EDGE_EPSILON) / GRID_SIZE)
+						var opposite_first_z := floori((tile_center.z - z_side * corner_offset - pad_half + EDGE_EPSILON) / GRID_SIZE)
+						var opposite_last_z := floori((tile_center.z - z_side * corner_offset + pad_half - EDGE_EPSILON) / GRID_SIZE)
+						for cell_x in range(opposite_first_x, opposite_last_x + 1):
+							for cell_z in range(opposite_first_z, opposite_last_z + 1):
+								_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
 
 func clear_roads() -> void:
 	is_road_mode = false
@@ -199,6 +287,11 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 
 func _is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
 	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= 1
+
+func is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
+	# Public topology query for building access: this logical lane is the near-side
+	# Gateway access boundary, not a traversable sidewalk cell when its road tile is absent.
+	return _is_starter_access_shadow_cell(grid_pos)
 
 func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
 	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
@@ -559,8 +652,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	var tile_kind := _get_render_road_tile_kind(grid_pos)
 	var road_level := get_road_level(grid_pos)
 	# The permanent motorway Gateway is a two-lane, 7.4 m throat. Keep its
-	# asphalt width consistent with GatewayConnector instead of pinching it
-	# back to the ordinary 1.32 m city-road profile at the tile boundary.
+	# asphalt width consistent with GatewayConnector at the tile boundary.
 	var is_gateway := grid_pos == GATEWAY_ROAD_CELL
 	var road_half_width := 3.7 if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[road_level - 1]
 	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[road_level - 1]
@@ -633,8 +725,8 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 
 	_add_road_markings(marking_tool, white_marking_tool, sidewalk_tool, grid_pos, tile_kind, arms, road_level)
 	marking_boxes = _count_marking_boxes(tile_kind, arms, grid_pos)
-	white_marking_boxes = arms.size() * 5 if tile_kind == TILE_CROSS else arms.size() * _lane_divider_offsets(road_level).size() * 2
-	if tile_kind == TILE_CROSS:
+	white_marking_boxes = arms.size() * 5 if tile_kind in [TILE_CROSS, TILE_T] else arms.size() * _lane_divider_offsets(road_level).size() * 2
+	if tile_kind in [TILE_CROSS, TILE_T]:
 		sidewalk_boxes += 4
 
 	var road_mesh := ArrayMesh.new()
@@ -705,23 +797,20 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		# offset dashes at the tile ends instead of a regular center divider.
 		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
 		_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
-	elif tile_kind != TILE_CROSS:
+	elif tile_kind not in [TILE_CROSS, TILE_T]:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
-	if tile_kind == TILE_CROSS:
+	if tile_kind == TILE_CROSS or tile_kind == TILE_T:
 		for direction in arms:
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
-		# Small raised corner pads keep pedestrian space visually connected
-		# through a four-way intersection instead of ending sidewalks abruptly.
-		for x_side in [-1.0, 1.0]:
-			for z_side in [-1.0, 1.0]:
-				var corner_center := Vector3(x_side * 0.82, 0.095, z_side * 0.82)
-				_append_top_quad(sidewalk_surface_tool, grid_pos, corner_center, Vector3(0.34, 0.06, 0.34))
+			_add_stop_line(white_surface_tool, grid_pos, direction)
+		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 
 	if tile_kind == TILE_CORNER:
 		for direction in arms:
 			_add_arm_center_dashes(surface_tool, grid_pos, direction)
+		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 
 	var main_axis := Vector2i.ZERO
@@ -734,15 +823,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	if main_axis == Vector2i.ZERO:
 		return
 
-	if tile_kind == TILE_T:
-		# Preserve the through-road centerline but leave a balanced open gap at the junction.
-		for side in [-1.0, 1.0]:
-			var center: Vector3 = _direction_to_world(main_axis) * (0.72 * float(side))
-			center.y = 0.088
-			var dash_size := Vector3(0.42, 0.006, 0.045) if main_axis.x != 0 else Vector3(0.045, 0.006, 0.42)
-			_append_top_quad(surface_tool, grid_pos, center, dash_size)
-	else:
-		_add_axis_dashes(surface_tool, grid_pos, main_axis, false)
+	_add_axis_dashes(surface_tool, grid_pos, main_axis, false)
 
 func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i, leave_center_gap: bool) -> void:
 	var grid_coordinate: int = grid_pos.x if axis.x != 0 else grid_pos.y
@@ -793,13 +874,39 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
-	var lateral := Vector2i(-direction.y, direction.x)
-	for stripe_index in range(5):
-		var lateral_offset := (float(stripe_index) - 2.0) * 0.22
-		var center := _direction_to_world(direction) * 0.57 + _direction_to_world(lateral) * lateral_offset
-		center.y = 0.089
-		var stripe_size := Vector3(0.10, 0.006, 0.075) if direction.x != 0 else Vector3(0.075, 0.006, 0.10)
+	# Zebra bars run perpendicular to vehicle travel and span nearly the full
+	# 7.4 m carriageway. Four bars plus a stop line form a readable crossing.
+	for stripe_index in range(4):
+		var along_offset := 0.18 + float(stripe_index) * 0.18
+		var center := _direction_to_world(direction) * along_offset
+		center.y = 0.092
+		var stripe_size := Vector3(0.14, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.6) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.6, 0.006, 0.14)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
+
+func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
+	var center := _direction_to_world(direction) * 0.92
+	center.y = 0.092
+	var line_size := Vector3(0.08, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.5) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.5, 0.006, 0.08)
+	_append_top_quad(surface_tool, grid_pos, center, line_size)
+
+func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
+	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1]
+	if sidewalk_width <= 0.0:
+		return
+	var corner_offset := MOTORWAY_CARRIAGEWAY_WIDTH * 0.5 + CURB_WIDTH + sidewalk_width * 0.5
+	var tile_kind := _classify_road_connections(arms)
+	for x_side in [-1.0, 1.0]:
+		for z_side in [-1.0, 1.0]:
+			var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
+			var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
+			# Junction corner paving joins the two pedestrian edges that meet.
+			if arms.has(horizontal_arm) and arms.has(vertical_arm):
+				var corner_center := Vector3(x_side * corner_offset, 0.035, z_side * corner_offset)
+				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
+				# A 90-degree bend also needs its outer corner connection.
+				if tile_kind == TILE_CORNER:
+					var outer_center := Vector3(-x_side * corner_offset, 0.035, -z_side * corner_offset)
+					_append_top_quad(surface_tool, grid_pos, outer_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
@@ -888,9 +995,38 @@ func _get_sidewalk_material() -> StandardMaterial3D:
 	if _shared_sidewalk_material != null:
 		return _shared_sidewalk_material
 	_shared_sidewalk_material = StandardMaterial3D.new()
-	_shared_sidewalk_material.albedo_color = Color(0.62, 0.63, 0.59)
-	_shared_sidewalk_material.roughness = 0.96
+	_shared_sidewalk_material.albedo_texture = _create_sidewalk_texture()
+	_shared_sidewalk_material.roughness = 0.98
+	_shared_sidewalk_material.metallic = 0.0
+	_shared_sidewalk_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return _shared_sidewalk_material
+
+
+func _create_sidewalk_texture() -> Texture2D:
+	# Locally generated, seamless stone pavers: staggered 0.5 m slabs with
+	# darker grout joints and restrained per-stone tonal variation.
+	const TEXTURE_SIZE := 256
+	const PAVER_SIZE := 16
+	const GROUT_SIZE := 1
+	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
+	for y in range(TEXTURE_SIZE):
+		var row := floori(float(y) / float(PAVER_SIZE))
+		var row_shift := PAVER_SIZE / 2 if row % 2 == 1 else 0
+		var local_y := posmod(y, PAVER_SIZE)
+		for x in range(TEXTURE_SIZE):
+			var shifted_x := posmod(x + row_shift, TEXTURE_SIZE)
+			var local_x := posmod(shifted_x, PAVER_SIZE)
+			var tile_x := floori(float(shifted_x) / float(PAVER_SIZE))
+			var tile_y := row
+			if local_x < GROUT_SIZE or local_y < GROUT_SIZE:
+				image.set_pixel(x, y, Color(0.39, 0.40, 0.37, 1.0))
+				continue
+			var stone_seed := float(posmod(tile_x * 37 + tile_y * 61, 19)) / 18.0
+			var grain := sin(float(x) * 0.31 + float(y) * 0.17) * 0.012 + cos(float(x) * 0.13 - float(y) * 0.27) * 0.009
+			var tone := (stone_seed - 0.5) * 0.045 + grain
+			image.set_pixel(x, y, Color(0.66 + tone, 0.67 + tone, 0.64 + tone, 1.0))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 func _get_curb_material() -> StandardMaterial3D:
 	if _shared_curb_material != null:

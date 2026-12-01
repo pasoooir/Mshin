@@ -298,7 +298,7 @@ func get_footprint_cells(anchor: Vector2i, size: Vector2i) -> Array[Vector2i]:
 func is_inside_world(anchor: Vector2i, size: Vector2i = Vector2i.ONE) -> bool:
 	return anchor.x >= -WORLD_HALF_CELLS and anchor.y >= -WORLD_HALF_CELLS and anchor.x + size.x <= WORLD_HALF_CELLS and anchor.y + size.y <= WORLD_HALF_CELLS
 
-func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reserved_restore: bool = false) -> bool:
+func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reserved_restore: bool = false, reserve_road_surface: bool = false) -> bool:
 	if not is_inside_world(grid_pos, size):
 		return false
 	var scene = get_tree().current_scene
@@ -310,6 +310,10 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 		elif not LandExpansionManager.is_cell_buildable(cell):
 			return false
 		if road_system and road_system.has_road(cell):
+			return false
+		# A rendered street corridor extends beyond its logical traffic cells.
+		# Reserve asphalt, curb, sidewalk and junction paving from buildings.
+		if reserve_road_surface and road_system and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
 			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
@@ -323,20 +327,36 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null:
 		return false
+	# The physical 7.4 m carriageway plus curb and sidewalk spans multiple
+	# 2 m build cells. Buildings touch the outside edge of that pedestrian
+	# corridor, not the logical traffic tile itself, so resolve access through
+	# contiguous reserved road-surface cells to the nearest connected road.
+	var max_access_cells := int(ceil((3.7 + 0.08 + 1.4) / GRID_SIZE)) + 1
 	for x in range(size.x):
-		var north := anchor + Vector2i(x, -1)
-		var south := anchor + Vector2i(x, size.y)
-		if road_system.has_road(north) and road_system.is_road_connected_to_gateway(north):
+		if _has_connected_road_through_surface(anchor + Vector2i(x, -1), Vector2i(0, -1), max_access_cells, road_system):
 			return true
-		if road_system.has_road(south) and road_system.is_road_connected_to_gateway(south):
+		if _has_connected_road_through_surface(anchor + Vector2i(x, size.y), Vector2i(0, 1), max_access_cells, road_system):
 			return true
 	for y in range(size.y):
-		var west := anchor + Vector2i(-1, y)
-		var east := anchor + Vector2i(size.x, y)
-		if road_system.has_road(west) and road_system.is_road_connected_to_gateway(west):
+		if _has_connected_road_through_surface(anchor + Vector2i(-1, y), Vector2i(-1, 0), max_access_cells, road_system):
 			return true
-		if road_system.has_road(east) and road_system.is_road_connected_to_gateway(east):
+		if _has_connected_road_through_surface(anchor + Vector2i(size.x, y), Vector2i(1, 0), max_access_cells, road_system):
 			return true
+	return false
+
+func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
+	var cell := start_cell
+	for _distance in range(max_distance):
+		if road_system.has_road(cell):
+			return road_system.is_road_connected_to_gateway(cell)
+		# The starter street has two logical lane rows for traffic, but the
+		# shadow row is the near-side access boundary. Never walk across its
+		# asphalt footprint to the far-side row when this access tile is cut.
+		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
+			return false
+		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
+			return false
+		cell += direction
 	return false
 
 func is_building_operational(building: Node) -> bool:
@@ -611,7 +631,11 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	if applied_rotation < 0:
 		applied_rotation = placement_rotation_quarters if chosen == selected_building_type else 0
 	var size: Vector2i = get_building_size(chosen, applied_rotation)
-	if not is_cell_free(grid_pos, size, allow_reserved_restore) or not has_road_access(grid_pos, size):
+	# Legacy-save restoration may reuse a plot inside the old highway
+	# reservation, but it must never overlap an actual logical road tile.
+	# New player placement continues to reserve the complete asphalt/curb/
+	# sidewalk surface.
+	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore) or not has_road_access(grid_pos, size):
 		return false
 	return true
 
@@ -619,7 +643,7 @@ func can_move_to(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
-	return is_cell_free(grid_pos, size) and has_road_access(grid_pos, size)
+	return is_cell_free(grid_pos, size, false, true) and has_road_access(grid_pos, size)
 
 func begin_move(building: Variant) -> bool:
 	if is_moving or not is_instance_valid(building) or not (building is Building):
