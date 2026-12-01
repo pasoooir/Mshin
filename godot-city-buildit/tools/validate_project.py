@@ -1176,7 +1176,7 @@ for road_test in [
     "must produce a Straight tile", "must produce a T-junction",
     "must produce a Cross intersection", "refresh the center to Corner",
     "mesh was not refreshed after deleting the connecting road",
-    "Base road placement must be free and must not change the Simoleon balance"
+    "Single-tile road placement must be free even with zero Simoleons"
 ]:
     if road_test not in gameplay_smoke:
         errors.append(f"Road auto-tiling regression test is missing: {road_test}")
