@@ -268,9 +268,15 @@ func get_road_placement_error(grid_pos: Vector2i) -> String:
 func get_road_path_placement_error(path: Array[Vector2i]) -> String:
 	if path.is_empty():
 		return "Draw a road route first."
-	var simulated: Dictionary = {}
+	return get_road_path_extension_error({}, path)
+
+# Validate only a new segment against the already accepted route. The prefix
+# is a Vector2i-keyed set supplied by CityInput, avoiding a full route scan on
+# every mobile touch-drag event.
+func get_road_path_extension_error(existing_cells: Dictionary, extension: Array[Vector2i]) -> String:
+	var simulated: Dictionary = existing_cells.duplicate()
 	var connected := get_gateway_connected_roads()
-	for cell in path:
+	for cell in extension:
 		if simulated.has(cell):
 			continue
 		if roads.has(cell):
