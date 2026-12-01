@@ -5438,8 +5438,10 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_T, "The opposite starter-road row did not resolve its T-junction topology.")
 	var topology_center := Vector2i(18, 0)
 	var money_before_topology := EconomyManager.simoleons
-	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road.")
-	_check(EconomyManager.simoleons == money_before_topology, "Base road placement must be free and must not change the Simoleon balance.")
+	EconomyManager.simoleons = 0
+	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road with an empty wallet.")
+	_check(EconomyManager.simoleons == 0, "Single-tile road placement must be free even with zero Simoleons.")
+	EconomyManager.simoleons = money_before_topology
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "A road with one neighbor must be an End/stub.")
 	var first_revision := int(road_system.roads[topology_center].get_meta("road_revision", 0))
 	_check(road_system.place_road(Vector2i(19, 0)), "Could not extend topology test into a straight road.")
