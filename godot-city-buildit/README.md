@@ -51,7 +51,7 @@ Detailed implementation status and acceptance evidence: [Production Economy Impl
 
 ## First city — complete gameplay loop
 
-1. Tap the **road** icon and place a connected road chain. Each tile costs 50 Simoleons; after the first tile, each new tile must connect to the existing road network.
+1. Tap the **road** icon and place a connected road chain. Road construction is free; each new tile must connect to the existing road network. Road upgrades still cost Simoleons.
 2. Tap **house** and place a house beside the road.
 3. Tap **factory** and place a factory beside the road.
 4. Tap **shop** and place a Building Supplies shop beside the road.
