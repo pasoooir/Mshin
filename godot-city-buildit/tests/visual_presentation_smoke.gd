@@ -132,8 +132,12 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Repeated road tiles must not consume the shadow-caster pass")
 		get_tree().quit(1)
 		return
-	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not road_source.contains("signal road_mode_changed(active: bool)"):
-		push_error("[VisualPresentationSmoke] Build grid visibility must follow building placement and road editing modes")
+	if not world_source.contains("grid_instance.visible = _is_build_overlay_active()") or not world_source.contains("road_grid_instance.visible = road_mode") or not world_source.contains("RoadPlacementGrid") or not road_source.contains("signal road_mode_changed(active: bool)"):
+		push_error("[VisualPresentationSmoke] Fine 2 m road-placement grid must appear only while drawing roads and follow road-mode changes")
+		get_tree().quit(1)
+		return
+	if not road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk("):
+		push_error("[VisualPresentationSmoke] City roads must render separated sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
