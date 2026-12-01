@@ -2654,7 +2654,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	initial_signal_state["waiting"] = {Vector2i(1, 0): 0.0, Vector2i(0, -1): 5.0}
 	TrafficManager._junction_signal_states[junction_cell] = initial_signal_state
 	_check(TrafficManager.request_junction_entry(signal_a, junction_cell, Vector2i(-1, 0)), "The selected green approach must be admitted.")
-	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "A conflicting approach must not enter during another approach's green phase.")
+	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 4)), "A conflicting approach must not enter during another approach's green phase.")
 	TrafficManager._update_junction_controllers(10.0)
 	var yellow_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
 	_check(yellow_state.get("stage", "") == "yellow", "Demand-responsive green must transition to yellow when its maximum phase expires.")
@@ -2855,7 +2855,7 @@ func _test_road_painting_drag(road_system) -> void:
 	var snap_start := Vector2i(5, 0)
 	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 4))))
 	var short_segment_route: Array = input_node.road_stroke_cells.get(78, [])
 	_check(not short_segment_route.has(Vector2i(6, 1)), "A road must not turn before it reaches one house-width straight segment.")
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 0))))
@@ -2869,7 +2869,7 @@ func _test_road_painting_drag(road_system) -> void:
 
 	# The player can reverse along the just-drawn segment, then branch in a
 	# different cardinal direction without duplicate cells or a broken path.
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 4))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(3, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(3, 1))))
@@ -2950,9 +2950,9 @@ func _test_drag_gestures_do_not_place() -> void:
 
 	# Exercise all three main placement categories through the actual touch
 	# event path, not by calling BuildManager.place_building directly.
-	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-2, 1))
+	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-2, 4))
 	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(0, 1))
-	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(2, 1))
+	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(2, 4))
 
 	# A two-finger gesture must remain camera navigation and never place.
 	var initial_count: int = BuildManager.buildings.size()
@@ -5739,7 +5739,7 @@ func _run_gameplay_test() -> void:
 	_check(construction_fixture != null and construction_fixture.construction_finish_unix > int(Time.get_unix_time_from_system()), "New construction must store an authoritative finish timestamp.")
 	var indexed_house = BuildManager.building_at_cell(Vector2i(0, 1))
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
-	_check(BuildManager.building_at_cell(Vector2i(1, 2)) == indexed_house, "Building cell index did not cover the full house footprint.")
+	_check(BuildManager.building_at_cell(Vector2i(1, 5)) == indexed_house, "Building cell index did not cover the full house footprint.")
 	var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
 	var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
 	_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
@@ -5749,12 +5749,12 @@ func _run_gameplay_test() -> void:
 	_check(get_node("HUD/StatusLabel").text == "Still under construction", "Long-pressing the visible roof of a building under construction did not report construction status.")
 	input_node._begin_move_from_screen(78, footprint_test_camera.unproject_position(BuildManager.grid_to_world(Vector2i(12, 12))))
 	_check(get_node("HUD/StatusLabel").text == "No building selected. Press and hold directly on a building to move it.", "Long-pressing empty ground did not provide feedback.")
-	_check(not BuildManager.can_place_at(Vector2i(1, 1), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
+	_check(not BuildManager.can_place_at(Vector2i(1, 4), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
 
 	BuildManager.select_building("industrial_1")
 	_check(BuildManager.place_building(Vector2i(2, 1)), "Could not place factory.")
 	BuildManager.select_building("building_supplies")
-	_check(BuildManager.place_building(Vector2i(4, 1)), "Could not place Building Supplies shop.")
+	_check(BuildManager.place_building(Vector2i(4, 4)), "Could not place Building Supplies shop.")
 	BuildManager.select_building("power_wind")
 	var money_before_starter_utilities := EconomyManager.simoleons
 	StorageManager.items = {}
@@ -5877,7 +5877,7 @@ func _run_gameplay_test() -> void:
 	input_node._process(input_node.LONG_PRESS_SECONDS + 0.01)
 	_check(BuildManager.is_moving and BuildManager.moving_building == home, "Long press on a completed residential building with small mobile touch jitter did not enter Move mode while placement was active.")
 	_check(not BuildManager.is_placing, "Starting a building move did not exit the active placement palette.")
-	var moved_to := Vector2i(8, 1)
+	var moved_to := Vector2i(8, 4)
 	var moved_footprint: Vector2i = home.definition.get("size", Vector2i(2, 2))
 	var moved_center_offset := Vector3((moved_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (moved_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var moved_center_world: Vector3 = BuildManager.grid_to_world(moved_to) + moved_center_offset
@@ -6324,7 +6324,7 @@ func _run_gameplay_test() -> void:
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	var hardware_store_placed := BuildManager.place_building(Vector2i(9, 1), "hardware_store")
+	var hardware_store_placed := BuildManager.place_building(Vector2i(9, 4), "hardware_store")
 	if not hardware_store_placed:
 		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " free=", BuildManager.is_cell_free(Vector2i(9, 1), hardware_store_size), " road_access=", BuildManager.has_road_access(Vector2i(9, 1), hardware_store_size))
 	_check(hardware_store_placed, "Could not place Hardware Store for production acceptance.")
