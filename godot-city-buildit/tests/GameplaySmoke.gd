@@ -6327,19 +6327,19 @@ func _run_gameplay_test() -> void:
 	StorageManager.items = {}
 
 	# Hardware Store remains compatible with the same component and consumes inputs at order time.
-	# Build a short, connected city-road spur and put the store beyond its
-	# sidewalk. The starter highway's broad pedestrian reservation is not a
-	# valid building plot and must not be bypassed by moving the fixture a cell.
-	var hardware_access_road := Vector2i(1, 1)
+	# Build a short connected spur away from the starter home's footprint.
+	# The store sits beyond the side-walk edge of this perpendicular street;
+	# it must not overlap the much wider reserved starter-highway corridor.
+	var hardware_access_path: Array[Vector2i] = [Vector2i(-5, 1), Vector2i(-5, 2), Vector2i(-5, 3)]
 	var added_hardware_access_road := false
-	if not road_system.has_road(hardware_access_road):
-		added_hardware_access_road = road_system.place_road(hardware_access_road)
-	_check(road_system.has_road(hardware_access_road) and road_system.is_road_connected_to_gateway(hardware_access_road), "Hardware Store fixture must have a real city road connected to the Gateway.")
+	if not road_system.has_road(hardware_access_path[0]):
+		added_hardware_access_road = road_system.place_road_path(hardware_access_path)
+	_check(road_system.has_road(hardware_access_path[0]) and road_system.has_road(hardware_access_path[1]) and road_system.has_road(hardware_access_path[2]) and road_system.is_road_connected_to_gateway(hardware_access_path[2]), "Hardware Store fixture must have a real three-cell city road connected to the Gateway.")
 	var previous_level := GameManager.level
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	var hardware_store_anchor := Vector2i(5, 1)
+	var hardware_store_anchor := Vector2i(-1, 3)
 	var hardware_store_placed := BuildManager.place_building(hardware_store_anchor, "hardware_store")
 	if not hardware_store_placed:
 		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " can_place=", BuildManager.can_place_at(hardware_store_anchor, "hardware_store"), " free=", BuildManager.is_cell_free(hardware_store_anchor, hardware_store_size, false, true), " road_access=", BuildManager.has_road_access(hardware_store_anchor, hardware_store_size), " cells=", BuildManager.get_footprint_cells(hardware_store_anchor, hardware_store_size))
@@ -6387,8 +6387,10 @@ func _run_gameplay_test() -> void:
 	_check(hardware_component.get_slot(0).is_empty() and StorageManager.get_count("hammer") == 1, "Collecting the finished Hammer must transfer it to City Storage and clear the store queue slot.")
 	BuildManager.unregister_building(hardware.building_id)
 	hardware.queue_free()
-	if added_hardware_access_road and road_system.has_road(hardware_access_road):
-		road_system.remove_road(hardware_access_road)
+	if added_hardware_access_road:
+		for road_cell in hardware_access_path.duplicate():
+			if road_system.has_road(road_cell):
+				road_system.remove_road(road_cell)
 	await get_tree().process_frame
 	await _test_all_store_production_panels(production_hud)
 	GameManager.level = previous_level
