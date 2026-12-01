@@ -8,8 +8,8 @@ signal road_mode_changed(active: bool)
 const GRID_SIZE: float = 2.0
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 50
-const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [0.66, 0.70, 0.74, 0.78]
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.24, 0.20, 0.16, 0.12]
+const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [3.7, 3.7, 3.7, 3.7]
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.12, 0.12, 0.12, 0.12]
 const CURB_WIDTH: float = 0.08
 const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
@@ -489,8 +489,8 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		var right_direction := -left_direction
 		var left_connected: bool = arms.has(left_direction)
 		var right_connected: bool = arms.has(right_direction)
-		var left_extent: float = GRID_HALF if left_connected else road_half_width
-		var right_extent: float = GRID_HALF if right_connected else road_half_width
+		var left_extent: float = maxf(GRID_HALF, road_half_width) if left_connected else road_half_width
+		var right_extent: float = maxf(GRID_HALF, road_half_width) if right_connected else road_half_width
 		var width: float = left_extent + right_extent
 		var side_offset: float = (right_extent - left_extent) * 0.5
 		var arm_center_along := _direction_to_world(direction) * 0.5
