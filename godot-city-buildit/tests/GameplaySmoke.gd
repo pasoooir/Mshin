@@ -2654,7 +2654,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	initial_signal_state["waiting"] = {Vector2i(1, 0): 0.0, Vector2i(0, -1): 5.0}
 	TrafficManager._junction_signal_states[junction_cell] = initial_signal_state
 	_check(TrafficManager.request_junction_entry(signal_a, junction_cell, Vector2i(-1, 0)), "The selected green approach must be admitted.")
-	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 4)), "A conflicting approach must not enter during another approach's green phase.")
+	_check(not TrafficManager.request_junction_entry(signal_b, junction_cell, Vector2i(0, 1)), "A conflicting approach must not enter during another approach's green phase.")
 	TrafficManager._update_junction_controllers(10.0)
 	var yellow_state: Dictionary = TrafficManager._junction_signal_states.get(junction_cell, {})
 	_check(yellow_state.get("stage", "") == "yellow", "Demand-responsive green must transition to yellow when its maximum phase expires.")
@@ -2855,7 +2855,7 @@ func _test_road_painting_drag(road_system) -> void:
 	var snap_start := Vector2i(5, 0)
 	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 4))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
 	var short_segment_route: Array = input_node.road_stroke_cells.get(78, [])
 	_check(not short_segment_route.has(Vector2i(6, 1)), "A road must not turn before it reaches one house-width straight segment.")
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 0))))
@@ -2869,7 +2869,7 @@ func _test_road_painting_drag(road_system) -> void:
 
 	# The player can reverse along the just-drawn segment, then branch in a
 	# different cardinal direction without duplicate cells or a broken path.
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 4))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 1))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(3, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(3, 1))))
