@@ -288,6 +288,11 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 func _is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
 	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= 1
 
+func is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
+	# Public topology query for building access: this logical lane is the near-side
+	# Gateway access boundary, not a traversable sidewalk cell when its road tile is absent.
+	return _is_starter_access_shadow_cell(grid_pos)
+
 func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
 	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
 
