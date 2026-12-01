@@ -531,11 +531,10 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status(error)
 
 func _minimum_road_segment_cells() -> int:
-	# Residential plots are the city-block unit. Derive the minimum street
-	# segment from the standard Level 1 home's real grid footprint.
-	var home_definition: Dictionary = BuildManager.building_types.get("residential_1", {})
-	var home_footprint: Vector2i = home_definition.get("size", Vector2i(2, 2))
-	return maxi(1, maxi(home_footprint.x, home_footprint.y))
+	# One road tile is the smallest paving increment (half the width of the
+	# standard 2-cell residential frontage). Allow a turn after one tile so
+	# short driveways and compact city intersections are easy to draw.
+	return 1
 
 func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 	if delta == Vector2i.ZERO:
@@ -562,7 +561,8 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if direction == Vector2i.ZERO:
 		direction = requested_direction
 	elif requested_direction != direction:
-		# Every straight city block must span at least one standard house width.
+		# A single grid tile is a complete road segment. Do not force the
+		# player to drag an arbitrary house-width distance before turning.
 		if run_length < _minimum_road_segment_cells():
 			return
 		direction = requested_direction
