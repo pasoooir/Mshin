@@ -6,8 +6,8 @@ const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd"
 
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
-const APPROACH_WIDTH := 3.7
-const ROAD_WIDTH := 1.32
+const APPROACH_WIDTH := 7.4
+const ROAD_WIDTH := 7.4
 const ROAD_SURFACE_Y := 0.08
 
 
@@ -51,4 +51,23 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	if connector == null:
 		return Vector3.ZERO
 	parent.add_child(connector)
+	# Two clearly marked 3.7 m lanes on the city gateway approach.
+	var markings := StandardMaterial3D.new()
+	markings.albedo_color = Color("#F4F1E8")
+	markings.roughness = 0.9
+	markings.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for marking in [
+		{"name": "GatewayLaneDivider", "z": 0.0, "width": 0.10},
+		{"name": "GatewayLeftEdgeLine", "z": -3.58, "width": 0.12},
+		{"name": "GatewayRightEdgeLine", "z": 3.58, "width": 0.12}
+	]:
+		var line_mesh := BoxMesh.new()
+		line_mesh.size = Vector3(6.0, 0.025, float(marking["width"]))
+		var line := MeshInstance3D.new()
+		line.name = str(marking["name"])
+		line.mesh = line_mesh
+		line.position = Vector3((approach.x + edge.x) * 0.5, ROAD_SURFACE_Y + 0.025, approach.z + float(marking["z"]))
+		line.material_override = markings
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(line)
 	return approach

@@ -1049,11 +1049,11 @@ if highway_body is None or "HighwaySystemScript.build" not in highway_body.group
     errors.append("The permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "LANE_COUNT_PER_CARRIAGEWAY := 4" not in highway_system_source:
-    errors.append("The eight-lane permanent highway must define four lanes per carriageway")
+if "LANE_COUNT_PER_CARRIAGEWAY := 7" not in highway_system_source or "TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2" not in highway_system_source:
+    errors.append("The fourteen-lane permanent highway must define seven lanes per carriageway")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
-if "HighwayConcreteMedian" not in highway_system_source or "HighwayOuterGuardrail" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
-    errors.append("Modular HighwaySystem must render both carriageways, median and outer guardrails")
+if "HighwayConcreteMedian" not in highway_system_source or "HighwayEdgeLines" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
+    errors.append("Modular HighwaySystem must render both carriageways, median and continuous edge lines")
 road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
 land_expansion_source = (ROOT / "scripts/autoload/LandExpansionManager.gd").read_text(encoding="utf-8")
 for contract in [
@@ -1061,14 +1061,14 @@ for contract in [
     "Mesh.ARRAY_NORMAL",
     "Mesh.ARRAY_TEX_UV",
     "HIGHWAY_CENTER_X := -80.0",
-    "CARRIAGEWAY_WIDTH := 14.8",
-    "CARRIAGEWAY_OFFSET := 7.8",
+    "CARRIAGEWAY_WIDTH := 25.9",
+    "CARRIAGEWAY_OFFSET := 13.35",
 ]:
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
 for contract in [
     "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
-    "const ROAD_WIDTH := 1.32",
+    "const ROAD_WIDTH := 7.4",
     "get_gateway_west_edge()",
 ]:
     if contract not in gateway_source:
@@ -1772,7 +1772,7 @@ for contract in [
     "CITY_SPEED_MULTIPLIER: float = 4.0",
     "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
     "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [13.35, 9.65, 5.95, 2.25]",
+    "HIGHWAY_LANE_OFFSETS: Array[float] = [24.45, 20.75, 17.05, 13.35, 9.65, 5.95, 2.25]",
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = 0.32",

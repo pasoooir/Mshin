@@ -157,13 +157,13 @@ func _ready() -> void:
 	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	for highway_contract in [
 		"const HIGHWAY_CENTER_X := -80.0",
-		"const CARRIAGEWAY_WIDTH := 14.8",
-		"const CARRIAGEWAY_OFFSET := 7.8",
+		"const CARRIAGEWAY_WIDTH := 25.9",
+		"const CARRIAGEWAY_OFFSET := 13.35",
 		"const MEDIAN_WIDTH := 0.8",
 		"HighwayCarriageway_Westbound",
 		"HighwayCarriageway_Eastbound",
 		"HighwayConcreteMedian",
-		"HighwayOuterGuardrail",
+		"HighwayEdgeLines",
 		"RoadContainerScript.create_segment",
 		"SurfaceTool.new()"
 	]:
@@ -175,7 +175,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] WorldPresentation must delegate highway construction to RoadGeometry/HighwaySystem")
 		get_tree().quit(1)
 		return
-	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH := 1.32") or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
+	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH := 7.4") or not road_system_source.contains("var road_half_width := 3.7 if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[road_level - 1]") or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
 		push_error("[VisualPresentationSmoke] Gateway must preserve its exact cell, width and explicit mesh normals")
 		get_tree().quit(1)
 		return

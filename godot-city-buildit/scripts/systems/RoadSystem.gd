@@ -458,8 +458,12 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	var arms := _get_tile_arms(grid_pos)
 	var tile_kind := get_road_tile_kind(grid_pos)
 	var road_level := get_road_level(grid_pos)
-	var road_half_width := ROAD_HALF_WIDTH_BY_LEVEL[road_level - 1]
-	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[road_level - 1]
+	# The permanent motorway Gateway is a two-lane, 7.4 m throat. Keep its
+	# asphalt width consistent with GatewayConnector instead of pinching it
+	# back to the ordinary 1.32 m city-road profile at the tile boundary.
+	var is_gateway := grid_pos == GATEWAY_ROAD_CELL
+	var road_half_width := 3.7 if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[road_level - 1]
+	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[road_level - 1]
 	var asphalt_tool := SurfaceTool.new()
 	var marking_tool := SurfaceTool.new()
 	var white_marking_tool := SurfaceTool.new()
@@ -499,7 +503,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		asphalt_boxes += 1
 
 		for side_direction in [left_direction, right_direction]:
-			if arms.has(side_direction):
+			if is_gateway or arms.has(side_direction):
 				continue
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
 			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
