@@ -44,8 +44,8 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
-# Cached grid cells touched by the rendered asphalt surface, not merely by the
-# logical traffic graph. Building placement and terrain scatter share this map.
+# Cached grid cells touched by the rendered street surface (asphalt, curb,
+# sidewalks and junction paving), not merely by the logical traffic graph.
 var _road_surface_occupancy: Dictionary = {}
 var _road_surface_occupancy_dirty := true
 
