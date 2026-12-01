@@ -126,8 +126,9 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 
 func seed_starter_access() -> void:
 	road_levels.clear()
-	# Seed the complete two-row starter connector first, then build each tile
-	# against the finished neighbor graph so no tile keeps a stale end-cap mesh.
+	# Keep both logical lane rows for routing, service access and incident
+	# detours. The second row is a graph-only lane: the renderer combines the
+	# pair into one 7.4 m carriageway instead of drawing overlapping asphalt.
 	for x in range(-23, 2):
 		for z in [-1, 0]:
 			roads[Vector2i(x, z)] = null
@@ -194,8 +195,23 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 		connections.append(DIR_LEFT)
 	return connections
 
-func get_road_tile_kind(grid_pos: Vector2i) -> String:
+func _is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
+	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= 1
+
+func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
+	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
+
+func _get_render_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	var connections := get_road_connections(grid_pos)
+	# The two logical rows are opposite lanes of one physical carriageway.
+	# Do not render their shared graph edge as a perpendicular road spur.
+	if _is_starter_access_primary_cell(grid_pos):
+		connections.erase(DIR_DOWN)
+	elif _is_starter_access_shadow_cell(grid_pos):
+		connections.erase(DIR_UP)
+	return connections
+
+func _classify_road_connections(connections: Array[Vector2i]) -> String:
 	match connections.size():
 		0, 1:
 			return TILE_END
@@ -208,8 +224,14 @@ func get_road_tile_kind(grid_pos: Vector2i) -> String:
 		_:
 			return TILE_CROSS
 
+func get_road_tile_kind(grid_pos: Vector2i) -> String:
+	return _classify_road_connections(get_road_connections(grid_pos))
+
+func _get_render_road_tile_kind(grid_pos: Vector2i) -> String:
+	return _classify_road_connections(_get_render_road_connections(grid_pos))
+
 func _get_tile_arms(grid_pos: Vector2i) -> Array[Vector2i]:
-	var connections := get_road_connections(grid_pos)
+	var connections := _get_render_road_connections(grid_pos)
 	if connections.is_empty():
 		return [DIR_UP, DIR_DOWN]
 	if connections.size() == 1:
@@ -455,8 +477,16 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	if DisplayServer.get_name() == "headless":
 		return Node3D.new()
 
+	# The shadow row remains in the logical road graph, but has no duplicate
+	# asphalt mesh. Its vehicles use the single visible 7.4 m carriageway.
+	if _is_starter_access_shadow_cell(grid_pos):
+		var hidden_lane := MeshInstance3D.new()
+		hidden_lane.mesh = ArrayMesh.new()
+		hidden_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return hidden_lane
+
 	var arms := _get_tile_arms(grid_pos)
-	var tile_kind := get_road_tile_kind(grid_pos)
+	var tile_kind := _get_render_road_tile_kind(grid_pos)
 	var road_level := get_road_level(grid_pos)
 	# The permanent motorway Gateway is a two-lane, 7.4 m throat. Keep its
 	# asphalt width consistent with GatewayConnector instead of pinching it
@@ -598,7 +628,13 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			surface_tool.add_vertex(point)
 
 func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
-	if tile_kind != TILE_CROSS:
+	if tile_kind == TILE_STRAIGHT:
+		# A straight tile has two opposite arms. Build its lane markings once
+		# along the canonical axis; iterating both arms used to stack sparse,
+		# offset dashes at the tile ends instead of a regular center divider.
+		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
+		_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
+	elif tile_kind != TILE_CROSS:
 		for direction in arms:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
 	if tile_kind == TILE_CROSS:
@@ -659,24 +695,31 @@ func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direc
 
 func _lane_divider_offsets(level: int) -> Array[float]:
 	match clampi(level, 1, 4):
+		1:
+			return [0.0]
 		2:
 			return [0.28]
 		3:
 			return [0.28, 0.52]
 		4:
 			return [0.28, 0.52, 0.70]
-	return []
+	return [0.0]
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
 	var offsets: Array[float] = _lane_divider_offsets(road_level)
 	for offset: float in offsets:
-		for side in [-1.0, 1.0]:
-			var side_sign: float = float(side)
-			var center: Vector3 = _direction_to_world(direction) * 0.62 + _direction_to_world(lateral) * (offset * side_sign)
-			center.y = 0.091
-			var dash_size: Vector3 = Vector3(0.28, 0.006, 0.035) if direction.x != 0 else Vector3(0.035, 0.006, 0.28)
-			_append_top_quad(surface_tool, grid_pos, center, dash_size)
+		# Level 1 is a two-way road: one dashed center divider. Wider
+		# upgrades receive paired lane dividers. Two evenly spaced dash
+		# segments are emitted per 2 m tile so the line remains visible and
+		# continuous-looking at every camera zoom without a solid stripe.
+		var side_signs: Array[float] = [1.0] if is_zero_approx(offset) else [-1.0, 1.0]
+		for side_sign: float in side_signs:
+			for along_distance in [-0.5, 0.5]:
+				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
+				center.y = 0.091
+				var dash_size: Vector3 = Vector3(0.56, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.56)
+				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)

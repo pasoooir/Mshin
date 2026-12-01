@@ -26,6 +26,8 @@ func _initialize() -> void:
 	_expect(road_source.contains("const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [3.7, 3.7, 3.7, 3.7]"), "Every city road level must retain the same 7.4 m asphalt width.")
 	_expect(road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [0.12, 0.12, 0.12, 0.12]"), "Every city road level must retain the same sidewalk width.")
 	_expect(road_source.contains("maxf(GRID_HALF, road_half_width)"), "Road width must not pinch at perpendicular junctions.")
+	_expect(road_source.contains("func _is_starter_access_shadow_cell(") and road_source.contains("hidden_lane.mesh = ArrayMesh.new()"), "The paired starter lane graph must render as one physical asphalt carriageway.")
+	_expect(road_source.contains("func _get_render_road_connections("), "Starter lane-pair adjacency must not create visible perpendicular asphalt spurs.")
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
 	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
 
