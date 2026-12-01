@@ -1,4 +1,5 @@
 name: Godot City BuildIt Validation
+# Keep PR validation and browser acceptance in sync with gameplay/visual smoke contracts.
 
 on:
   push:
