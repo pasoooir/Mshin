@@ -7,7 +7,7 @@ signal road_mode_changed(active: bool)
 
 const GRID_SIZE: float = 2.0
 const GRID_HALF: float = GRID_SIZE * 0.5
-const ROAD_COST: int = 50
+const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
 # No outer sidewalk/curb extension: the complete city-road footprint must never exceed the motorway throat.
@@ -263,8 +263,6 @@ func get_road_placement_error(grid_pos: Vector2i) -> String:
 		return "Road must connect to the active highway network."
 	if not BuildManager.is_cell_free(grid_pos, Vector2i.ONE, true):
 		return "This tile is occupied by a building."
-	if not EconomyManager.can_afford(ROAD_COST):
-		return "Not enough Simoleons. Each road tile costs 50."
 	return ""
 
 func get_road_path_placement_error(path: Array[Vector2i]) -> String:
@@ -294,9 +292,6 @@ func get_road_path_placement_error(path: Array[Vector2i]) -> String:
 		if not touches_network:
 			return "The route must start at the connected highway road network."
 		simulated[cell] = true
-	var total_cost := simulated.size() * ROAD_COST
-	if not EconomyManager.can_afford(total_cost):
-		return "Not enough Simoleons. Route costs %d (%d per tile)." % [total_cost, ROAD_COST]
 	return ""
 
 func place_road_path(path: Array[Vector2i]) -> bool:
@@ -309,9 +304,6 @@ func place_road_path(path: Array[Vector2i]) -> bool:
 		if not seen.has(cell):
 			seen[cell] = true
 			unique_cells.append(cell)
-	var total_cost := unique_cells.size() * ROAD_COST
-	if not EconomyManager.spend_simoleons(total_cost, {"source":"road_construction", "tile_count":unique_cells.size()}):
-		return false
 	for cell in unique_cells:
 		roads[cell] = null
 	invalidate_road_connectivity_cache()
@@ -323,8 +315,6 @@ func place_road_path(path: Array[Vector2i]) -> bool:
 
 func place_road(grid_pos: Vector2i) -> bool:
 	if get_road_placement_error(grid_pos) != "":
-		return false
-	if not EconomyManager.spend_simoleons(ROAD_COST):
 		return false
 	roads[grid_pos] = null
 	invalidate_road_connectivity_cache()

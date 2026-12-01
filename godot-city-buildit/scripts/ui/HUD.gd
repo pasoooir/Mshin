@@ -1143,7 +1143,7 @@ func _show_submenu(category: String) -> void:
 	_clear_catalog_cards()
 	_update_context_header(category)
 	if category == "road":
-		_add_submenu_button("road_build", "Build Road", "road_build", "50 / tile", false, "road")
+		_add_submenu_button("road_build", "Build Road", "road_build", "Free", false, "road")
 		_add_submenu_button("road_upgrade", "Upgrade Road", "road_upgrade", "4 lanes Lv 9 · 6 lanes Lv 15 · Avenue Lv 20", false, "road")
 		_add_submenu_button("bulldoze_road", "Bulldoze Road", "road_bulldoze", "Remove road", false, "road")
 	elif category == "services":
@@ -1668,7 +1668,7 @@ func _on_submenu_option(category: String, option_id: String) -> void:
 			var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 			if road_system:
 				road_system.set_road_mode(true)
-				status_label.text = "Road mode. Drag from a connected road to preview a route; release to confirm (50 Simoleons per tile). Width: 7.4 m."
+				status_label.text = "Road mode. Drag from a connected road to preview a route; release to confirm (free road construction). Width: 7.4 m."
 			else:
 				status_label.text = "Road system is unavailable."
 		elif option_id == "road_upgrade":
@@ -2132,7 +2132,7 @@ func _on_roads_pressed() -> void:
 	var road_system = get_tree().current_scene.get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.set_road_mode(true)
-		status_label.text = "Road mode — drag from a connected road, review the route and confirm (50 per tile; 7.4 m wide)"
+		status_label.text = "Road mode — drag from a connected road, review the route and confirm for free (7.4 m wide)"
 
 func open_construction_cancel_panel(building: Building) -> void:
 	if not is_instance_valid(building) or building.status != "constructing":

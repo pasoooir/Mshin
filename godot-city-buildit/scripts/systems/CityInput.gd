@@ -523,7 +523,7 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var error: String = road_system.get_road_path_placement_error(candidate)
 	if error.is_empty():
 		road_stroke_cells[pointer_id] = candidate
-		_set_status("Preview: 1 road tile · 50 Simoleons. Release to review.")
+		_set_status("Preview: 1 free road tile. Release to review.")
 	else:
 		_set_status(error)
 
@@ -555,7 +555,7 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 			route.append(cell)
 		road_stroke_last_cell[pointer_id] = cell
 	road_stroke_cells[pointer_id] = route
-	_set_status("Preview: %d road tiles · %d Simoleons. Release to review." % [route.size(), route.size() * 50])
+	_set_status("Preview: %d free road tiles. Release to review." % route.size())
 
 func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
 	# The road graph is cardinal; never generate diagonal-only contacts.
@@ -581,7 +581,7 @@ func _end_road_stroke(pointer_id: int) -> void:
 	if route.is_empty():
 		return
 	_pending_road_path = route
-	_road_confirmation.dialog_text = "Build %d road tiles for %d Simoleons?\nRoad width remains fixed at 7.4 m." % [route.size(), route.size() * 50]
+	_road_confirmation.dialog_text = "Build %d road tiles for free?\nRoad width remains fixed at 7.4 m." % route.size()
 	_road_confirmation.popup_centered()
 
 func _confirm_pending_road_path() -> void:
@@ -634,7 +634,7 @@ func _handle_tap(screen_position: Vector2) -> void:
 		return
 	if road_system and road_system.is_road_mode:
 		if road_system.place_road(cell):
-			_set_status("Road placed. Tap an adjacent tile to continue (50 Simoleons).")
+			_set_status("Road placed free. Tap an adjacent tile to continue.")
 		else:
 			_set_status(road_system.get_road_placement_error(cell))
 		return

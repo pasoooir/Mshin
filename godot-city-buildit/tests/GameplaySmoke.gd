@@ -2823,6 +2823,8 @@ func _test_road_painting_drag(road_system) -> void:
 	var input_node = get_node("CityInput")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	road_system.set_road_mode(true)
+	var money_before_free_route := EconomyManager.simoleons
+	EconomyManager.simoleons = 0 # Free roads must remain buildable with an empty wallet.
 	var start_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, 0)))
 	var end_screen: Vector2 = active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0)))
 	input_node._start_road_stroke(77, start_screen)
@@ -2832,6 +2834,8 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._confirm_pending_road_path()
 	road_system.set_road_mode(false)
 	_check(road_system.get_road_count() == 54, "Confirming a road route should pave every connected tile in one operation.")
+	_check(EconomyManager.simoleons == 0, "Building a connected road route with zero Simoleons must succeed without charging the player.")
+	EconomyManager.simoleons = money_before_free_route
 	for x in range(2, 6):
 		_check(road_system.has_road(Vector2i(x, 0)), "Road drag skipped connected grid tile %d." % x)
 	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
@@ -5434,8 +5438,10 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_T, "The opposite starter-road row did not resolve its T-junction topology.")
 	var topology_center := Vector2i(18, 0)
 	var money_before_topology := EconomyManager.simoleons
-	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road.")
-	_check(EconomyManager.simoleons == money_before_topology - RoadSystemScript.ROAD_COST, "Road placement must retain the existing 50-Simoleon cost.")
+	EconomyManager.simoleons = 0
+	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road with an empty wallet.")
+	_check(EconomyManager.simoleons == 0, "Single-tile road placement must be free even with zero Simoleons.")
+	EconomyManager.simoleons = money_before_topology
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "A road with one neighbor must be an End/stub.")
 	var first_revision := int(road_system.roads[topology_center].get_meta("road_revision", 0))
 	_check(road_system.place_road(Vector2i(19, 0)), "Could not extend topology test into a straight road.")
