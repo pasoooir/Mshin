@@ -49,6 +49,7 @@ func _initialize() -> void:
 	var ramp_path := "res://scripts/world/roads/HighwayRamp.gd"
 	_expect(not FileAccess.file_exists(ramp_path), "The obsolete ramp implementation must be removed.")
 
+	portal_parent.free()
 	if failures.is_empty():
 		print("[ModularHighwaySmoke] PASS")
 		quit(0)
