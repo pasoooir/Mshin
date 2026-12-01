@@ -5735,6 +5735,10 @@ func _run_gameplay_test() -> void:
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
+	var debug_road_system = get_node("World/RoadSystem")
+	for debug_cell in BuildManager.get_footprint_cells(Vector2i(-4, 3), Vector2i(2, 2)):
+		print("[RoadPlacementDebug] cell=", debug_cell, " unlocked=", LandExpansionManager.is_cell_unlocked(debug_cell), " buildable=", LandExpansionManager.is_cell_buildable(debug_cell), " road=", debug_road_system.has_road(debug_cell), " surface=", debug_road_system.is_cell_covered_by_road_surface(debug_cell))
+	print("[RoadPlacementDebug] access=", BuildManager.has_road_access(Vector2i(-4, 3), Vector2i(2, 2)), " free=", BuildManager.is_cell_free(Vector2i(-4, 3), Vector2i(2, 2), false, true))
 	_check(BuildManager.can_place_at(Vector2i(-4, 3)), "House plot beside road should be valid.")
 	_check(BuildManager.place_building(Vector2i(-4, 3)), "Could not place starter house.")
 	var construction_fixture = BuildManager.building_at_cell(Vector2i(-4, 3))
