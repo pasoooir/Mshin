@@ -127,8 +127,13 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 func seed_starter_access() -> void:
 	road_levels.clear()
 	# The starter access is one two-way carriageway, not two parallel
-	# road rows. A single row keeps the asphalt width constant end-to-end.
+	# road rows. Remove the obsolete second row from existing starter saves.
 	for x in range(-23, 2):
+		var obsolete_cell := Vector2i(x, 0)
+		var obsolete_mesh = roads.get(obsolete_cell)
+		if is_instance_valid(obsolete_mesh):
+			obsolete_mesh.queue_free()
+		roads.erase(obsolete_cell)
 		roads[Vector2i(x, -1)] = null
 	for cell in roads.keys():
 		_refresh_road_mesh(cell)
