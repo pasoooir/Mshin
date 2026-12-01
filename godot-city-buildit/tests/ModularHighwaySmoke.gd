@@ -48,23 +48,26 @@ func _initialize() -> void:
 		"Gateway entrance must provide two full 3.7 m lanes."
 	)
 
-	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, gateway_approach)
+	var exit_approach := GatewayConnectorScript.get_exit_approach()
+	var entry_approach := GatewayConnectorScript.get_entry_approach()
+	_expect(is_equal_approx(exit_approach.distance_to(entry_approach), 3.7), "The independent ramps must meet separate one-way lanes, not overlap at the same Gateway point.")
+	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, exit_approach)
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
-			is_equal_approx(ramp_points[0].x - 7.4 * 0.5, -58.7),
+			is_equal_approx(ramp_points[0].x - 3.7 * 0.5, -58.7),
 			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
-			ramp_points[ramp_points.size() - 1].is_equal_approx(gateway_approach),
+			ramp_points[ramp_points.size() - 1].is_equal_approx(exit_approach),
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
 
-	var entry_points := HighwayRampScript.get_entry_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, gateway_approach)
+	var entry_points := HighwayRampScript.get_entry_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, entry_approach)
 	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
 	if entry_points.size() == 49:
 		_expect(
-			is_equal_approx(entry_points[0].x + 7.4 * 0.5, -111.3),
+			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -111.3),
 			"The city-to-highway entry ramp must meet the westbound carriageway outer edge without a lateral gap."
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
@@ -78,7 +81,7 @@ func _initialize() -> void:
 		_expect(entry_length < 150.0, "The elevated entry must use a direct diagonal connection, not a long loop.")
 		_expect(entry_points[entry_points.size() - 2].x < entry_points[entry_points.size() - 1].x, "The entry ramp must arrive at the Gateway heading toward the city.")
 		_expect(
-			entry_points[entry_points.size() - 1].is_equal_approx(gateway_approach),
+			entry_points[entry_points.size() - 1].is_equal_approx(entry_approach),
 			"The independent entry ramp must terminate at the Gateway approach."
 		)
 		var peak_height := 0.0
@@ -96,12 +99,12 @@ func _initialize() -> void:
 
 	var ramp_widths := HighwayRampScript.get_width_profile(ramp_points)
 	_expect(
-		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 7.4),
-		"The ramp must start with the one-lane throat width."
+		ramp_widths.size() == 33 and is_equal_approx(ramp_widths[0], 3.7),
+		"Each ramp must remain a single 3.7 m lane from motorway to its own Gateway lane."
 	)
 	if ramp_widths.size() == 33:
 		_expect(
-			is_equal_approx(ramp_widths[ramp_widths.size() - 1], GatewayConnectorScript.APPROACH_WIDTH),
+			is_equal_approx(ramp_widths[ramp_widths.size() - 1], 3.7),
 			"The ramp and Gateway connector must share the same 3.7 m seam width."
 		)
 	var connector_widths := GatewayConnectorScript.get_width_profile()
