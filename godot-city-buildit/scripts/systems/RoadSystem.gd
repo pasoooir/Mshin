@@ -800,13 +800,6 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
 			_add_stop_line(white_surface_tool, grid_pos, direction)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
-		if tile_kind == TILE_T:
-			var through_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
-			for side in [-1.0, 1.0]:
-				var center: Vector3 = _direction_to_world(through_axis) * (0.72 * float(side))
-				center.y = 0.088
-				var dash_size := Vector3(0.42, 0.006, 0.045) if through_axis.x != 0 else Vector3(0.045, 0.006, 0.42)
-				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 		return
 
 	if tile_kind == TILE_CORNER:
@@ -825,15 +818,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	if main_axis == Vector2i.ZERO:
 		return
 
-	if tile_kind == TILE_T:
-		# Preserve the through-road centerline but leave a balanced open gap at the junction.
-		for side in [-1.0, 1.0]:
-			var center: Vector3 = _direction_to_world(main_axis) * (0.72 * float(side))
-			center.y = 0.088
-			var dash_size := Vector3(0.42, 0.006, 0.045) if main_axis.x != 0 else Vector3(0.045, 0.006, 0.42)
-			_append_top_quad(surface_tool, grid_pos, center, dash_size)
-	else:
-		_add_axis_dashes(surface_tool, grid_pos, main_axis, false)
+	_add_axis_dashes(surface_tool, grid_pos, main_axis, false)
 
 func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i, leave_center_gap: bool) -> void:
 	var grid_coordinate: int = grid_pos.x if axis.x != 0 else grid_pos.y
@@ -887,16 +872,16 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 	# Zebra bars run perpendicular to vehicle travel and span nearly the full
 	# 7.4 m carriageway. Four bars plus a stop line form a readable crossing.
 	for stripe_index in range(4):
-		var along_offset := 0.30 + float(stripe_index) * 0.20
+		var along_offset := 0.18 + float(stripe_index) * 0.18
 		var center := _direction_to_world(direction) * along_offset
 		center.y = 0.092
-		var stripe_size := Vector3(0.18, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.6) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.6, 0.006, 0.18)
+		var stripe_size := Vector3(0.14, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.6) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.6, 0.006, 0.14)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
 
 func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
-	var center := _direction_to_world(direction) * 0.94
+	var center := _direction_to_world(direction) * 0.92
 	center.y = 0.092
-	var line_size := Vector3(0.09, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.5) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.5, 0.006, 0.09)
+	var line_size := Vector3(0.08, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.5) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.5, 0.006, 0.08)
 	_append_top_quad(surface_tool, grid_pos, center, line_size)
 
 func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
