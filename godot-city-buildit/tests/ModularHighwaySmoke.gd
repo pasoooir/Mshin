@@ -135,8 +135,8 @@ func _initialize() -> void:
 	_expect(
 		east_outer_ranges.size() == 2
 		and is_equal_approx(east_outer_ranges[0].x, -350.0)
-		and is_equal_approx(east_outer_ranges[0].y, -132.0)
-		and is_equal_approx(east_outer_ranges[1].x, -92.0)
+		and is_equal_approx(east_outer_ranges[0].y, -20.0)
+		and is_equal_approx(east_outer_ranges[1].x, -4.0)
 		and is_equal_approx(east_outer_ranges[1].y, 350.0),
 		"Eastbound outer edge line must open exactly across the ramp departure corridor."
 	)
@@ -157,9 +157,11 @@ func _initialize() -> void:
 		"Inner motorway edge lines must remain continuous."
 	)
 	_expect(
-		is_equal_approx(HighwaySystemScript.RAMP_EXIT_STATION_Z, -112.0)
-		and is_equal_approx(HighwaySystemScript.RAMP_OPENING_HALF_LENGTH, 20.0),
-		"Both physical shoulder and edge-line openings must share the ramp station and a 40 m clear corridor."
+		is_equal_approx(HighwaySystemScript.RAMP_EXIT_STATION_Z, -12.0)
+		and is_equal_approx(HighwaySystemScript.RAMP_ENTRY_STATION_Z, -112.0)
+		and is_equal_approx(HighwaySystemScript.EXIT_OPENING_HALF_LENGTH, 8.0)
+		and is_equal_approx(HighwaySystemScript.ENTRY_OPENING_HALF_LENGTH, 20.0),
+		"Exit and entry shoulders must open at their own physical ramp stations."
 	)
 	_expect(
 		not FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd").contains("_build_guardrails(root)"),
