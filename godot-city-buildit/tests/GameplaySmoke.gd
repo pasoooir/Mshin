@@ -6332,7 +6332,7 @@ func _run_gameplay_test() -> void:
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
 	var hardware_store_placed := BuildManager.place_building(Vector2i(-12, 3), "hardware_store")
 	if not hardware_store_placed:
-		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " free=", BuildManager.is_cell_free(Vector2i(9, 1), hardware_store_size), " road_access=", BuildManager.has_road_access(Vector2i(9, 1), hardware_store_size))
+		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " can_place=", BuildManager.can_place_at(Vector2i(-12, 3), "hardware_store"), " free=", BuildManager.is_cell_free(Vector2i(-12, 3), hardware_store_size, false, true), " road_access=", BuildManager.has_road_access(Vector2i(-12, 3), hardware_store_size), " cells=", BuildManager.get_footprint_cells(Vector2i(-12, 3), hardware_store_size))
 	_check(hardware_store_placed, "Could not place Hardware Store for production acceptance.")
 	if not hardware_store_placed:
 		return
