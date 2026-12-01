@@ -33,6 +33,8 @@ func _initialize() -> void:
 	)
 
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
+	var gateway_approach := GatewayConnectorScript.get_gateway_approach()
+	_expect(is_equal_approx(gateway_approach.z, gateway_edge.z), "The highway approach must align with the city road centreline without a dogleg.")
 	_expect(
 		gateway_edge.is_equal_approx(Vector3(-46.0, 0.08, -1.0)),
 		"Gateway connector must stop at the west boundary of cell (-23,-1)."
@@ -46,7 +48,7 @@ func _initialize() -> void:
 		"Gateway entrance must provide two full 3.7 m lanes."
 	)
 
-	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, Vector3(-52.0, 0.08, -10.0))
+	var ramp_points := HighwayRampScript.get_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, gateway_approach)
 	_expect(ramp_points.size() == 33, "The Gateway ramp must use a stable sampled centreline.")
 	if ramp_points.size() == 33:
 		_expect(
@@ -81,6 +83,8 @@ func _initialize() -> void:
 		# The headless dummy renderer cannot allocate RenderingServer mesh resources.
 		# Verify the primitive construction contract here; WebGL capture tests the rendered result.
 		var ramp_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayRamp.gd")
+		_expect(ramp_source.contains("ContinuousAsphaltDeck"), "Both ramps must use one continuous, metre-textured asphalt ribbon.")
+		_expect(ramp_source.contains("RampLaneDividerDashes"), "Both ramps must render a visible two-lane divider.")
 		_expect(ramp_source.contains("BoxMesh.new()"), "The ramps must use standard Godot BoxMesh segments.")
 		_expect(ramp_source.contains("BridgeBarrier_") and ramp_source.contains("BridgePier_"), "The elevated entry ramp must define concrete barriers and support piers.")
 		_expect(ramp_source.contains("CityToHighwayEntryRampSurface"), "The entry ramp must have a separate scene root.")
