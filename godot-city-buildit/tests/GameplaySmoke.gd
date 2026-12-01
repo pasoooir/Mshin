@@ -5413,38 +5413,37 @@ func _run_gameplay_test() -> void:
 	await _test_gateway_vehicle_route(road_system)
 	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
 	var starter_road_count: int = road_system.get_road_count()
-	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
+	_check(starter_road_count == 25, "Starter highway connector should contain 25 connected free road tiles in one two-way carriageway.")
 
 	_test_road_painting_drag(road_system)
-	for x in range(6, 18):
-		_check(road_system.place_road(Vector2i(x, 0)), "Could not extend starter road with tile %d." % x)
+	for x in range(2, 18):
+		_check(road_system.place_road(Vector2i(x, -1)), "Could not extend the single starter carriageway with tile %d." % x)
 
 	# Neighbor-driven road topology and local mesh refresh regression coverage.
-	_check(road_system.get_road_tile_kind(Vector2i(0, 0)) == RoadSystemScript.TILE_T, "A three-neighbor starter-road tile was not classified as a T-junction.")
-	_check(road_system.get_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_T, "The opposite starter-road row did not resolve its T-junction topology.")
-	var topology_center := Vector2i(18, 0)
+	_check(road_system.get_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_STRAIGHT, "The single starter carriageway must remain a continuous straight two-way road.")
+	var topology_center := Vector2i(18, -1)
 	var money_before_topology := EconomyManager.simoleons
 	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road.")
 	_check(EconomyManager.simoleons == money_before_topology - RoadSystemScript.ROAD_COST, "Road placement must retain the existing 50-Simoleon cost.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "A road with one neighbor must be an End/stub.")
 	var first_revision := int(road_system.roads[topology_center].get_meta("road_revision", 0))
-	_check(road_system.place_road(Vector2i(19, 0)), "Could not extend topology test into a straight road.")
+	_check(road_system.place_road(Vector2i(19, -1)), "Could not extend topology test into a straight road.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_STRAIGHT, "Opposite neighbors must produce a Straight tile.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "Placed road mesh was not refreshed to Straight after its neighbor was added.")
 	_check(int(road_system.roads[topology_center].get_meta("road_revision", 0)) > first_revision, "Road mesh revision did not advance after neighbor placement.")
 	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "The adjacent road mesh was not refreshed after placement.")
-	_check(road_system.place_road(Vector2i(18, -1)), "Could not create topology test corner/T connection.")
+	_check(road_system.place_road(Vector2i(18, 0)), "Could not create topology test corner/T connection.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Three connected neighbors must produce a T-junction.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_T, "T-junction visual mesh was not refreshed.")
-	_check(road_system.place_road(Vector2i(18, 1)), "Could not complete topology test four-way intersection.")
+	_check(road_system.place_road(Vector2i(18, -2)), "Could not complete topology test four-way intersection.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_CROSS, "Four connected neighbors must produce a Cross intersection.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_CROSS, "Cross visual mesh was not refreshed.")
-	_check(road_system.remove_road(Vector2i(18, 1)), "Could not remove topology test cross arm.")
+	_check(road_system.remove_road(Vector2i(18, -2)), "Could not remove topology test cross arm.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Removing a cross arm must refresh the center back to T.")
-	_check(road_system.remove_road(Vector2i(19, 0)), "Could not remove topology test straight arm.")
+	_check(road_system.remove_road(Vector2i(19, -1)), "Could not remove topology test straight arm.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_CORNER, "Removing one T arm must refresh the center to Corner.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_CORNER, "Corner visual mesh was not refreshed after road removal.")
-	_check(road_system.remove_road(Vector2i(18, -1)), "Could not remove topology test corner arm.")
+	_check(road_system.remove_road(Vector2i(18, 0)), "Could not remove topology test corner arm.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "Removing the corner arm must refresh the center to End.")
 	_check(road_system.remove_road(topology_center), "Could not remove topology test center road.")
 	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_END, "Neighbor mesh was not refreshed after deleting the connecting road.")
@@ -6541,7 +6540,7 @@ func _run_gameplay_test() -> void:
 
 	# Verify the four supported road tiers, their real unlock levels and the
 	# researched upper-end per-tile upgrade costs before persisting the city.
-	var road_upgrade_cell := Vector2i(0, 0)
+	var road_upgrade_cell := Vector2i(0, -1)
 	var saved_level_before_road_test := GameManager.level
 	var saved_money_before_road_test := EconomyManager.simoleons
 	GameManager.level = 8
@@ -6567,7 +6566,7 @@ func _run_gameplay_test() -> void:
 
 	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
 	GameManager.level = 9
-	var refund_test_cell := Vector2i(18, 0)
+	var refund_test_cell := Vector2i(18, -1)
 	_check(road_system.place_road(refund_test_cell), "Could not create the isolated road tile for the upgrade-refund test.")
 	_check(road_system.upgrade_road(refund_test_cell), "Refund test road could not be upgraded to four lanes.")
 	var money_before_refund := EconomyManager.simoleons
@@ -6614,7 +6613,7 @@ func _run_gameplay_test() -> void:
 	var restored_home = _find_building("residential_1")
 	_check(road_system.get_road_count() == starter_road_count + 16, "Road network was not restored from save.")
 	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "Save/load must restore the permanent highway gateway before other road tiles.")
-	_check(road_system.get_road_level(Vector2i(0, 0)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
+	_check(road_system.get_road_level(Vector2i(0, -1)) == 4, "Save/load must preserve the upgraded Avenue road tier.")
 	_check(BuildManager.buildings.size() == 5, "All five buildings were not restored from save.")
 	_check(restored_home != null and restored_home.upgrade_stage == 2, "House upgrade stage was not restored.")
 	_check(restored_home != null and is_equal_approx(restored_home.rotation.y, PI * 0.5), "Building orientation must survive save/load.")
