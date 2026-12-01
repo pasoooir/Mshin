@@ -786,9 +786,9 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	for route_index in range(route.size()):
 		var cell: Vector2i = route[route_index]
 		# The first leg of a northbound trip (and last leg of a southbound
-	# trip) leaves the motorway for the city. The opposite leg is the
-	# independent elevated city-to-motorway entry ramp.
-	var is_entry_leg := (northbound and route_index > last_gateway_index) or (not northbound and route_index < first_gateway_index)
+		# trip) leaves the motorway for the city. The opposite leg is the
+		# independent elevated city-to-motorway entry ramp.
+		var is_entry_leg := (northbound and route_index > last_gateway_index) or (not northbound and route_index < first_gateway_index)
 		if is_entry_leg and cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
 			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x)) if northbound else inverse_lerp(-23.0, float(HIGHWAY_GRID_X), float(cell.x))
 			var connector_start := approach if northbound else GatewayConnectorScript.get_gateway_center()
