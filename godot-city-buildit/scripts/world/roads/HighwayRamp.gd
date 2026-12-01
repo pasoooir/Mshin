@@ -4,7 +4,7 @@ class_name HighwayRamp
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
 
-const RAMP_START_WIDTH := 7.4
+const RAMP_START_WIDTH := 3.7
 const CARRIAGEWAY_WIDTH := 25.9
 const CARRIAGEWAY_OFFSET := 13.35
 const ROAD_Y := 0.08
@@ -215,7 +215,7 @@ static func build(
 	highway_center_x: float,
 	gateway_approach: Vector3
 ) -> PackedVector3Array:
-	var points := get_centerline(highway_center_x, gateway_approach)
+	var points := get_centerline(highway_center_x, GatewayConnectorScript.get_exit_approach())
 	var ramp := Node3D.new()
 	ramp.name = "GatewayRampSurface"
 	parent.add_child(ramp)
@@ -229,7 +229,7 @@ static func build_entry(
 	highway_center_x: float,
 	gateway_approach: Vector3
 ) -> PackedVector3Array:
-	var points := get_entry_centerline(highway_center_x, gateway_approach)
+	var points := get_entry_centerline(highway_center_x, GatewayConnectorScript.get_entry_approach())
 	var ramp := Node3D.new()
 	ramp.name = "CityToHighwayEntryRampSurface"
 	parent.add_child(ramp)
