@@ -631,7 +631,11 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	if applied_rotation < 0:
 		applied_rotation = placement_rotation_quarters if chosen == selected_building_type else 0
 	var size: Vector2i = get_building_size(chosen, applied_rotation)
-	if not is_cell_free(grid_pos, size, allow_reserved_restore, true) or not has_road_access(grid_pos, size):
+	# Legacy-save restoration may reuse a plot inside the old highway
+	# reservation, but it must never overlap an actual logical road tile.
+	# New player placement continues to reserve the complete asphalt/curb/
+	# sidewalk surface.
+	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore) or not has_road_access(grid_pos, size):
 		return false
 	return true
 
