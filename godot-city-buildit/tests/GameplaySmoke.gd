@@ -5894,16 +5894,16 @@ func _run_gameplay_test() -> void:
 	touch_up.position = moved_screen
 	input_node._unhandled_input(touch_up)
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Touch release did not commit the valid building move.")
-	_check(BuildManager.building_at_cell(Vector2i(0, 1)) == null, "Old building footprint remained occupied after moving.")
+	_check(BuildManager.building_at_cell(Vector2i(0, 4)) == null, "Old building footprint remained occupied after moving.")
 	_check(ServiceManager.is_building_served(home), "Moving a house failed to recalculate nearby power/water coverage.")
 	# Occupied destination is red/invalid and release must restore the original footprint.
 	_check(BuildManager.begin_move(home), "Could not re-enter Move mode for invalid-placement test.")
-	_check(not BuildManager.preview_move_at(Vector2i(2, 1)), "Move preview accepted a destination occupied by the factory.")
+	_check(not BuildManager.preview_move_at(Vector2i(2, 4)), "Move preview accepted a destination occupied by the factory.")
 	_check(not BuildManager.finish_move(), "Invalid move should not commit.")
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Invalid move did not restore the previous position.")
 	# A pointer leaving the map must invalidate the last otherwise-green preview.
 	_check(BuildManager.begin_move(home), "Could not begin move for out-of-map rejection test.")
-	_check(BuildManager.preview_move_at(Vector2i(0, 1)), "Out-of-map test needs an initial valid preview.")
+	_check(BuildManager.preview_move_at(Vector2i(0, 4)), "Out-of-map test needs an initial valid preview.")
 	BuildManager.invalidate_move_preview()
 	_check(not BuildManager.finish_move(), "Move release outside the map must not commit a stale valid preview.")
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Out-of-map release did not restore the previous position.")
@@ -5929,7 +5929,7 @@ func _run_gameplay_test() -> void:
 	mouse_up.pressed = false
 	mouse_up.position = home_center_screen
 	input_node._unhandled_input(mouse_up)
-	_check(home.grid_pos == Vector2i(0, 1), "Mouse release did not commit the valid building move.")
+	_check(home.grid_pos == Vector2i(0, 4), "Mouse release did not commit the valid building move.")
 	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == 67, "Move whitelist must include all 67 supported building types.")
 	for movable_type in BuildManager.MOVABLE_BUILDING_TYPES:
 		_check(BuildManager.building_types.has(movable_type), "Move whitelist references missing building type: %s" % movable_type)
