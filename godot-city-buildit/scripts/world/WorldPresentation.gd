@@ -479,6 +479,7 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	# Buildable plots remain level and uncluttered. Outside owned plots the
 	# land reads as a stylized golf course: broad fairway ribbons, putting-green
 	# shapes, muted rough and a few soft sand-bunker forms.
+	# These palette values are mirrored by the visual smoke contract.
 	surface.set_uv(Vector2(point.x * 0.11, point.z * 0.11))
 	var coast := _coastline(point.z)
 	var broad := sin(point.x * 0.012 + point.z * 0.009) * 0.5 + cos(point.z * 0.014 - point.x * 0.011) * 0.5
