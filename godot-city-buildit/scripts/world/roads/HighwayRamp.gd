@@ -114,7 +114,7 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 				var barrier_tangent := finish - start
 				barrier_tangent.y = 0.0
 				var barrier_side := Vector3.UP.cross(barrier_tangent.normalized()).normalized()
-				var edge_offset := barrier_side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.12)
+				var edge_offset: Vector3 = barrier_side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.12)
 				_make_box_segment(
 					parent,
 					"BridgeBarrier_%02d_%s" % [index, "L" if edge_side < 0.0 else "R"],
