@@ -1005,9 +1005,38 @@ func _get_sidewalk_material() -> StandardMaterial3D:
 	if _shared_sidewalk_material != null:
 		return _shared_sidewalk_material
 	_shared_sidewalk_material = StandardMaterial3D.new()
-	_shared_sidewalk_material.albedo_color = Color(0.62, 0.63, 0.59)
-	_shared_sidewalk_material.roughness = 0.96
+	_shared_sidewalk_material.albedo_texture = _create_sidewalk_texture()
+	_shared_sidewalk_material.roughness = 0.98
+	_shared_sidewalk_material.metallic = 0.0
+	_shared_sidewalk_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return _shared_sidewalk_material
+
+
+func _create_sidewalk_texture() -> Texture2D:
+	# Locally generated, seamless stone pavers: staggered 0.5 m slabs with
+	# darker grout joints and restrained per-stone tonal variation.
+	const TEXTURE_SIZE := 256
+	const PAVER_SIZE := 32
+	const GROUT_SIZE := 2
+	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
+	for y in range(TEXTURE_SIZE):
+		var row := floori(float(y) / float(PAVER_SIZE))
+		var row_shift := PAVER_SIZE / 2 if row % 2 == 1 else 0
+		var local_y := posmod(y, PAVER_SIZE)
+		for x in range(TEXTURE_SIZE):
+			var shifted_x := posmod(x + row_shift, TEXTURE_SIZE)
+			var local_x := posmod(shifted_x, PAVER_SIZE)
+			var tile_x := floori(float(shifted_x) / float(PAVER_SIZE))
+			var tile_y := row
+			if local_x < GROUT_SIZE or local_y < GROUT_SIZE:
+				image.set_pixel(x, y, Color(0.39, 0.40, 0.37, 1.0))
+				continue
+			var stone_seed := float(posmod(tile_x * 37 + tile_y * 61, 19)) / 18.0
+			var grain := sin(float(x) * 0.31 + float(y) * 0.17) * 0.012 + cos(float(x) * 0.13 - float(y) * 0.27) * 0.009
+			var tone := (stone_seed - 0.5) * 0.045 + grain
+			image.set_pixel(x, y, Color(0.66 + tone, 0.67 + tone, 0.64 + tone, 1.0))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 func _get_curb_material() -> StandardMaterial3D:
 	if _shared_curb_material != null:
