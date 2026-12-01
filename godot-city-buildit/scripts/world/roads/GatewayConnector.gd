@@ -25,6 +25,14 @@ static func get_gateway_west_edge() -> Vector3:
 	return center
 
 
+	return Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z)
+
+
+static func get_gateway_approach() -> Vector3:
+	var edge := get_gateway_west_edge()
+	return Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z)
+
+
 static func get_width_profile() -> PackedFloat32Array:
 	return PackedFloat32Array([APPROACH_WIDTH, ROAD_WIDTH])
 
@@ -42,7 +50,7 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	var edge := get_gateway_west_edge()
 	# Join the ramp at one shared cross-section; stop exactly at the western
 	# boundary of the seeded Gateway tile. RoadSystem owns the tile itself.
-	var approach := Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z - 9.0)
+	var approach := get_gateway_approach()
 	var points := PackedVector3Array([approach, edge])
 	var widths := get_width_profile()
 	var connector := RoadContainerScript.create_segment(
