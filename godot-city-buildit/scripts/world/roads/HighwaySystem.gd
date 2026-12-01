@@ -42,9 +42,9 @@ const EDGE_LINE_OFFSET := CARRIAGEWAY_WIDTH * 0.5 - 0.35
 const DASH_LENGTH := 3.0
 const DASH_GAP := 3.0
 const RAMP_EXIT_STATION_Z := -12.0
-const RAMP_ENTRY_STATION_Z := -112.0
+const RAMP_ENTRY_STATION_Z := -12.0
 const EXIT_OPENING_HALF_LENGTH := 8.0
-const ENTRY_OPENING_HALF_LENGTH := 20.0
+const ENTRY_OPENING_HALF_LENGTH := 8.0
 
 
 static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -> Node3D:
