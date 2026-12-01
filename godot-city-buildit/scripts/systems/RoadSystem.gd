@@ -130,6 +130,12 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 	if preview_cells.is_empty():
 		return
 
+	var tools: Array[SurfaceTool] = []
+	for _surface_index in range(5):
+		var surface_tool := SurfaceTool.new()
+		surface_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools.append(surface_tool)
+
 	roads = preview_roads
 	for cell in preview_cells:
 		var preview_node := _create_road_mesh(cell)
@@ -142,16 +148,31 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 		if preview_mesh == null:
 			preview_tile.free()
 			continue
+		var tile_origin := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
+		var local_transform := Transform3D(Basis.IDENTITY, tile_origin)
 		for surface_index in range(preview_mesh.get_surface_count()):
 			var source_material := preview_mesh.surface_get_material(surface_index)
 			var material_index := _road_material_surface_index(source_material)
 			if material_index >= 0:
-				preview_mesh.surface_set_material(surface_index, _get_road_preview_material(material_index, valid))
-		preview_tile.position = Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.012, float(cell.y) * GRID_SIZE + GRID_HALF)
-		preview_tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		preview_tile.set_meta("road_preview_valid", valid)
-		_road_preview_root.add_child(preview_tile)
+				tools[material_index].append_from(preview_mesh, surface_index, local_transform)
+		preview_tile.free()
 	roads = original_roads
+
+	var combined_mesh := ArrayMesh.new()
+	for material_index in range(tools.size()):
+		if tools[material_index].get_vertex_count() == 0:
+			continue
+		var surface_index := combined_mesh.get_surface_count()
+		tools[material_index].commit(combined_mesh)
+		if combined_mesh.get_surface_count() > surface_index:
+			combined_mesh.surface_set_material(surface_index, _get_road_preview_material(material_index, valid))
+	if combined_mesh.get_surface_count() > 0:
+		var preview_instance := MeshInstance3D.new()
+		preview_instance.name = "RoadPlacementPreviewGeometry"
+		preview_instance.mesh = combined_mesh
+		preview_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		preview_instance.set_meta("road_preview_valid", valid)
+		_road_preview_root.add_child(preview_instance)
 	_add_road_preview_grid(preview_cells, valid)
 	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
 
