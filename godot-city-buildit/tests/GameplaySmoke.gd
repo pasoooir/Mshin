@@ -2836,6 +2836,29 @@ func _test_road_painting_drag(road_system) -> void:
 	EconomyManager.simoleons = money_before_free_route
 	for x in range(2, 6):
 		_check(road_system.has_road(Vector2i(x, 0)), "Road drag skipped connected grid tile %d." % x)
+
+	# Cardinal snap: a turn is ignored until the current straight segment has
+	# travelled two cells, then the route makes an exact 90-degree corner.
+	var snap_start := Vector2i(5, 0)
+	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
+	var short_segment_route: Array = input_node.road_stroke_cells.get(78, [])
+	_check(not short_segment_route.has(Vector2i(6, 1)), "A road must not turn before the minimum straight segment has been completed.")
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 3))))
+	var snapped_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
+	var expected_snap_route: Array[Vector2i] = [
+		Vector2i(6, 0), Vector2i(7, 0), Vector2i(8, 0),
+		Vector2i(8, 1), Vector2i(8, 2), Vector2i(8, 3)
+	]
+	_check(snapped_route == expected_snap_route, "Road drawing must snap to cardinal cells and create a clean 90-degree turn after the minimum straight segment. Actual route: %s" % str(snapped_route))
+	input_node._end_road_stroke(78)
+	for snapped_cell in expected_snap_route:
+		_check(road_system.has_road(snapped_cell), "The snapped L-shaped road must be committed on release at %s." % str(snapped_cell))
+	for snapped_cell in expected_snap_route:
+		road_system.remove_road(snapped_cell)
+
 	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
 
 func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: String, target_grid: Vector2i) -> void:
