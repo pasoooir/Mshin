@@ -44,6 +44,10 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
+# Cached grid cells touched by the rendered asphalt surface, not merely by the
+# logical traffic graph. Building placement and terrain scatter share this map.
+var _road_surface_occupancy: Dictionary = {}
+var _road_surface_occupancy_dirty := true
 
 static var _shared_asphalt_material: StandardMaterial3D
 static var _shared_sidewalk_material: StandardMaterial3D
@@ -142,6 +146,7 @@ func seed_starter_access() -> void:
 
 func invalidate_road_connectivity_cache() -> void:
 	_road_connectivity_dirty = true
+	_road_surface_occupancy_dirty = true
 
 func get_gateway_connected_roads() -> Dictionary:
 	if not _road_connectivity_dirty:
@@ -166,6 +171,58 @@ func get_gateway_connected_roads() -> Dictionary:
 
 func is_road_connected_to_gateway(grid_pos: Vector2i) -> bool:
 	return get_gateway_connected_roads().has(grid_pos)
+
+
+func is_cell_covered_by_road_surface(grid_pos: Vector2i) -> bool:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	return _road_surface_occupancy.has(grid_pos)
+
+
+func _rebuild_road_surface_occupancy() -> void:
+	_road_surface_occupancy.clear()
+	_road_surface_occupancy_dirty = false
+	const HALF_SEGMENT := 0.505
+	const EDGE_EPSILON := 0.001
+	for road_cell_variant in roads.keys():
+		var road_cell: Vector2i = road_cell_variant
+		# This second row is only a graph/traffic lane; it has no rendered asphalt.
+		if _is_starter_access_shadow_cell(road_cell):
+			continue
+		var arms := _get_tile_arms(road_cell)
+		if arms.is_empty():
+			continue
+		var level := get_road_level(road_cell)
+		var half_width := ROAD_HALF_WIDTH_BY_LEVEL[level - 1]
+		if road_cell == GATEWAY_ROAD_CELL:
+			half_width = MOTORWAY_CARRIAGEWAY_WIDTH * 0.5
+		var tile_center := Vector3(
+			float(road_cell.x) * GRID_SIZE + GRID_HALF,
+			0.0,
+			float(road_cell.y) * GRID_SIZE + GRID_HALF
+		)
+		for direction in arms:
+			var left_direction := Vector2i(-direction.y, direction.x)
+			var right_direction := -left_direction
+			var left_connected: bool = arms.has(left_direction)
+			var right_connected: bool = arms.has(right_direction)
+			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else half_width
+			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else half_width
+			var side_offset := (right_extent - left_extent) * 0.5
+			var arm_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * side_offset
+			var half_x := HALF_SEGMENT if direction.x != 0 else (left_extent + right_extent) * 0.5
+			var half_z := (left_extent + right_extent) * 0.5 if direction.x != 0 else HALF_SEGMENT
+			var min_x := arm_center.x - half_x
+			var max_x := arm_center.x + half_x
+			var min_z := arm_center.z - half_z
+			var max_z := arm_center.z + half_z
+			var first_x := floori((min_x + EDGE_EPSILON) / GRID_SIZE)
+			var last_x := floori((max_x - EDGE_EPSILON) / GRID_SIZE)
+			var first_z := floori((min_z + EDGE_EPSILON) / GRID_SIZE)
+			var last_z := floori((max_z - EDGE_EPSILON) / GRID_SIZE)
+			for cell_x in range(first_x, last_x + 1):
+				for cell_z in range(first_z, last_z + 1):
+					_road_surface_occupancy[Vector2i(cell_x, cell_z)] = true
 
 func clear_roads() -> void:
 	is_road_mode = false
