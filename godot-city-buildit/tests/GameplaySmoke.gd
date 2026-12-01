@@ -333,6 +333,12 @@ func _test_camera_gesture_math() -> void:
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_touch) and not CityInputScript.should_consume_blocked_world_input(blocked_touch), "HUD-owned touch events must propagate through both world handlers so each clears its own pointer state.")
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_drag) and not CityInputScript.should_consume_blocked_world_input(blocked_drag), "HUD-owned drag events must propagate through both world handlers so neither retains a stale pointer.")
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
+	# A single anchored finger selects pitch control in either pointer order.
+	var pitch_from_upper := CameraControllerScript.two_finger_pitch_delta(Vector2.ZERO, Vector2(0.0, -80.0))
+	var pitch_from_lower := CameraControllerScript.two_finger_pitch_delta(Vector2(0.0, 80.0), Vector2.ZERO)
+	_check(pitch_from_upper > 0.0 and pitch_from_lower < 0.0, "Either the upper or lower finger may stay anchored while the other changes camera pitch.")
+	_check(is_zero_approx(CameraControllerScript.two_finger_pitch_delta(Vector2(0.0, -30.0), Vector2(0.0, -30.0), false, false)), "Two fingers moving together must remain a pan gesture, not change camera pitch.")
+	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	# Pinch-out must reduce camera distance; pinch-in must increase it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
 	var zoom_in := CameraControllerScript.pinch_zoom_delta(150.0, 100.0, 0.045)
