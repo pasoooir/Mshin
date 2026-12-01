@@ -2952,14 +2952,19 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
+	# A second stable sample confirms the intentional turn; transient single-sample jitter is ignored.
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
 	var one_tile_turn_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
 	_check(one_tile_turn_route == [Vector2i(6, 0), Vector2i(6, 1)], "A 90-degree turn must be accepted after one road tile. Actual route: %s" % str(one_tile_turn_route))
 
 	# Reverse over an existing preview cell and continue into a new branch.
 	# Revisited cells move the pointer endpoint but never duplicate asphalt.
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 1))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 2))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 2))))
 	var reversed_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
 	var expected_reversed_route: Array[Vector2i] = [
