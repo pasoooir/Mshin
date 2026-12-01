@@ -111,10 +111,10 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 		if raised and minf(start.y, finish.y) > 1.2:
 			# Simple concrete edge barriers make the elevated deck legible.
 			for edge_side in [-1.0, 1.0]:
-				var tangent := finish - start
-				tangent.y = 0.0
-				var side := Vector3.UP.cross(tangent.normalized()).normalized()
-				var edge_offset := side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.12)
+				var barrier_tangent := finish - start
+				barrier_tangent.y = 0.0
+				var barrier_side := Vector3.UP.cross(barrier_tangent.normalized()).normalized()
+				var edge_offset := barrier_side * edge_side * (RAMP_START_WIDTH * 0.5 - 0.12)
 				_make_box_segment(
 					parent,
 					"BridgeBarrier_%02d_%s" % [index, "L" if edge_side < 0.0 else "R"],
@@ -136,10 +136,10 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 				var pier_mesh := BoxMesh.new()
 				pier_mesh.size = Vector3(0.42, support_height, 0.42)
 				pier.mesh = pier_mesh
-				var tangent := finish - start
-				tangent.y = 0.0
-				var side := Vector3.UP.cross(tangent.normalized()).normalized()
-				pier.position = support_point + side * pier_side * 1.0
+				var pier_tangent := finish - start
+				pier_tangent.y = 0.0
+				var pier_side_vector := Vector3.UP.cross(pier_tangent.normalized()).normalized()
+				pier.position = support_point + pier_side_vector * pier_side * 1.0
 				pier.position.y = support_height * 0.5 + 0.04
 				pier.material_override = concrete
 				pier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
