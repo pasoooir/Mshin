@@ -2950,8 +2950,8 @@ func _test_drag_gestures_do_not_place() -> void:
 
 	# Exercise all three main placement categories through the actual touch
 	# event path, not by calling BuildManager.place_building directly.
-	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-2, 4))
-	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(0, 4))
+	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-2, 3))
+	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(0, 3))
 	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(2, 4))
 
 	# A two-finger gesture must remain camera navigation and never place.
@@ -5733,13 +5733,13 @@ func _run_gameplay_test() -> void:
 	_test_drag_gestures_do_not_place()
 
 	BuildManager.select_building("residential_1")
-	_check(BuildManager.can_place_at(Vector2i(0, 4)), "House plot beside road should be valid.")
-	_check(BuildManager.place_building(Vector2i(0, 4)), "Could not place starter house.")
-	var construction_fixture = BuildManager.building_at_cell(Vector2i(0, 4))
+	_check(BuildManager.can_place_at(Vector2i(0, 3)), "House plot beside road should be valid.")
+	_check(BuildManager.place_building(Vector2i(0, 3)), "Could not place starter house.")
+	var construction_fixture = BuildManager.building_at_cell(Vector2i(0, 3))
 	_check(construction_fixture != null and construction_fixture.construction_finish_unix > int(Time.get_unix_time_from_system()), "New construction must store an authoritative finish timestamp.")
 	var indexed_house = BuildManager.building_at_cell(Vector2i(0, 4))
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
-	_check(BuildManager.building_at_cell(Vector2i(1, 5)) == indexed_house, "Building cell index did not cover the full house footprint.")
+	_check(BuildManager.building_at_cell(Vector2i(1, 4)) == indexed_house, "Building cell index did not cover the full house footprint.")
 	var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
 	var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
 	_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
@@ -5749,7 +5749,7 @@ func _run_gameplay_test() -> void:
 	_check(get_node("HUD/StatusLabel").text == "Still under construction", "Long-pressing the visible roof of a building under construction did not report construction status.")
 	input_node._begin_move_from_screen(78, footprint_test_camera.unproject_position(BuildManager.grid_to_world(Vector2i(12, 12))))
 	_check(get_node("HUD/StatusLabel").text == "No building selected. Press and hold directly on a building to move it.", "Long-pressing empty ground did not provide feedback.")
-	_check(not BuildManager.can_place_at(Vector2i(1, 4), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
+	_check(not BuildManager.can_place_at(Vector2i(1, 3), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
 
 	BuildManager.select_building("industrial_1")
 	_check(BuildManager.place_building(Vector2i(2, 4)), "Could not place factory.")
@@ -5848,7 +5848,7 @@ func _run_gameplay_test() -> void:
 	var home_center_offset := Vector3((home_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (home_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var home_center_world: Vector3 = BuildManager.grid_to_world(home.grid_pos) + home_center_offset
 	# Start on the second cell of the 2x2 footprint, not its anchor cell.
-	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(1, 5))
+	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(1, 4))
 	var move_input_screen: Vector2 = active_move_camera.unproject_position(home.global_position + Vector3(0.0, 3.5, 0.0))
 	var touch_down := InputEventScreenTouch.new()
 	touch_down.index = 0
@@ -5903,7 +5903,7 @@ func _run_gameplay_test() -> void:
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Invalid move did not restore the previous position.")
 	# A pointer leaving the map must invalidate the last otherwise-green preview.
 	_check(BuildManager.begin_move(home), "Could not begin move for out-of-map rejection test.")
-	_check(BuildManager.preview_move_at(Vector2i(0, 4)), "Out-of-map test needs an initial valid preview.")
+	_check(BuildManager.preview_move_at(Vector2i(0, 3)), "Out-of-map test needs an initial valid preview.")
 	BuildManager.invalidate_move_preview()
 	_check(not BuildManager.finish_move(), "Move release outside the map must not commit a stale valid preview.")
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Out-of-map release did not restore the previous position.")
@@ -5929,7 +5929,7 @@ func _run_gameplay_test() -> void:
 	mouse_up.pressed = false
 	mouse_up.position = home_center_screen
 	input_node._unhandled_input(mouse_up)
-	_check(home.grid_pos == Vector2i(0, 4), "Mouse release did not commit the valid building move.")
+	_check(home.grid_pos == Vector2i(0, 3), "Mouse release did not commit the valid building move.")
 	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == 67, "Move whitelist must include all 67 supported building types.")
 	for movable_type in BuildManager.MOVABLE_BUILDING_TYPES:
 		_check(BuildManager.building_types.has(movable_type), "Move whitelist references missing building type: %s" % movable_type)
