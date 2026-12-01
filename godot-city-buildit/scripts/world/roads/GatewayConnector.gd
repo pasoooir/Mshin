@@ -30,6 +30,16 @@ static func get_gateway_approach() -> Vector3:
 	return Vector3(edge.x - 6.0, ROAD_SURFACE_Y, edge.z)
 
 
+# Each one-way ramp meets its own lane of the two-way city gateway.
+# The gateway runs east-west, so the lanes are offset along world Z.
+static func get_exit_approach() -> Vector3:
+	return get_gateway_approach() + Vector3(0.0, 0.0, -1.85)
+
+
+static func get_entry_approach() -> Vector3:
+	return get_gateway_approach() + Vector3(0.0, 0.0, 1.85)
+
+
 static func get_width_profile() -> PackedFloat32Array:
 	return PackedFloat32Array([APPROACH_WIDTH, ROAD_WIDTH])
 
