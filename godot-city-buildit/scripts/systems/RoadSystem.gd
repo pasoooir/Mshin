@@ -55,6 +55,10 @@ var _gateway_connected_roads: Dictionary = {}
 # sidewalks and junction paving), not merely by the logical traffic graph.
 var _road_surface_occupancy: Dictionary = {}
 var _road_surface_occupancy_dirty := true
+var _road_preview_root: Node3D
+var _road_preview_cells: Array[Vector2i] = []
+var _road_preview_valid: bool = true
+var _road_preview_materials: Dictionary = {}
 
 static var _shared_asphalt_material: StandardMaterial3D
 static var _shared_sidewalk_material: StandardMaterial3D
@@ -63,6 +67,10 @@ static var _shared_yellow_material: StandardMaterial3D
 static var _shared_white_material: StandardMaterial3D
 
 func _ready() -> void:
+	_road_preview_root = Node3D.new()
+	_road_preview_root.name = "RoadPlacementPreview"
+	_road_preview_root.visible = false
+	add_child(_road_preview_root)
 	print("[RoadSystem] Ready")
 
 func set_road_mode(active: bool) -> void:
@@ -71,6 +79,8 @@ func set_road_mode(active: bool) -> void:
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
 		BuildManager.cancel_placement()
+	else:
+		clear_road_preview()
 
 func set_road_upgrade_mode(active: bool) -> void:
 	is_road_upgrade_mode = active
@@ -83,6 +93,117 @@ func set_road_upgrade_mode(active: bool) -> void:
 # Shared physical edge for the curb's outer face and sidewalk's inner face.
 func _pedestrian_edge_offset(road_half_width: float) -> float:
 	return road_half_width + CURB_OVERLAP
+
+func clear_road_preview() -> void:
+	_road_preview_cells.clear()
+	_road_preview_valid = true
+	if not is_instance_valid(_road_preview_root):
+		return
+	for child in _road_preview_root.get_children():
+		child.free()
+	_road_preview_root.visible = false
+
+func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
+	clear_road_preview()
+	_road_preview_valid = valid
+	for cell in path:
+		_road_preview_cells.append(cell)
+	if path.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	if not is_instance_valid(_road_preview_root):
+		return
+
+	# Build preview tiles with the exact production road-mesh generator. Use a
+	# shallow temporary road graph so turns and junctions get their final shape
+	# without mutating the real network or triggering traffic/service updates.
+	var original_roads: Dictionary = roads
+	var preview_roads: Dictionary = roads.duplicate()
+	var preview_cells: Array[Vector2i] = []
+	var seen: Dictionary = {}
+	for cell in path:
+		if seen.has(cell) or original_roads.has(cell):
+			continue
+		seen[cell] = true
+		preview_roads[cell] = null
+		preview_cells.append(cell)
+	if preview_cells.is_empty():
+		return
+
+	roads = preview_roads
+	for cell in preview_cells:
+		var preview_node := _create_road_mesh(cell)
+		if not preview_node is MeshInstance3D:
+			if is_instance_valid(preview_node):
+				preview_node.free()
+			continue
+		var preview_tile := preview_node as MeshInstance3D
+		var preview_mesh := preview_tile.mesh as ArrayMesh
+		if preview_mesh == null:
+			preview_tile.free()
+			continue
+		for surface_index in range(preview_mesh.get_surface_count()):
+			var source_material := preview_mesh.surface_get_material(surface_index)
+			var material_index := _road_material_surface_index(source_material)
+			if material_index >= 0:
+				preview_mesh.surface_set_material(surface_index, _get_road_preview_material(material_index, valid))
+		preview_tile.position = Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.012, float(cell.y) * GRID_SIZE + GRID_HALF)
+		preview_tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		preview_tile.set_meta("road_preview_valid", valid)
+		_road_preview_root.add_child(preview_tile)
+	roads = original_roads
+	_add_road_preview_grid(preview_cells, valid)
+	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
+
+func _get_road_preview_material(surface_index: int, valid: bool) -> StandardMaterial3D:
+	var key := "%d_%s" % [surface_index, "valid" if valid else "invalid"]
+	if _road_preview_materials.has(key):
+		return _road_preview_materials[key] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	match surface_index:
+		0:
+			material.albedo_color = Color(0.20, 0.82, 0.36, 0.58) if valid else Color(0.96, 0.22, 0.16, 0.62)
+		1:
+			material.albedo_color = Color(1.0, 0.82, 0.12, 0.95)
+		2:
+			material.albedo_color = Color(0.98, 0.99, 1.0, 0.92)
+		3:
+			material.albedo_color = Color(0.95, 0.78, 0.22, 0.82) if valid else Color(1.0, 0.38, 0.18, 0.85)
+		4:
+			material.albedo_color = Color(0.20, 0.78, 0.86, 0.62) if valid else Color(1.0, 0.46, 0.22, 0.68)
+	_road_preview_materials[key] = material
+	return material
+
+func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
+	var grid_tool := SurfaceTool.new()
+	grid_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const GRID_LINE_WIDTH: float = 0.025
+	for cell in cells:
+		_append_top_quad(grid_tool, cell, Vector3(0.0, 0.18, -GRID_HALF + GRID_LINE_WIDTH * 0.5), Vector3(GRID_SIZE, 0.006, GRID_LINE_WIDTH))
+		_append_top_quad(grid_tool, cell, Vector3(0.0, 0.18, GRID_HALF - GRID_LINE_WIDTH * 0.5), Vector3(GRID_SIZE, 0.006, GRID_LINE_WIDTH))
+		_append_top_quad(grid_tool, cell, Vector3(-GRID_HALF + GRID_LINE_WIDTH * 0.5, 0.18, 0.0), Vector3(GRID_LINE_WIDTH, 0.006, GRID_SIZE))
+		_append_top_quad(grid_tool, cell, Vector3(GRID_HALF - GRID_LINE_WIDTH * 0.5, 0.18, 0.0), Vector3(GRID_LINE_WIDTH, 0.006, GRID_SIZE))
+	var grid_mesh := ArrayMesh.new()
+	grid_tool.commit(grid_mesh)
+	if grid_mesh.get_surface_count() == 0:
+		return
+	var grid_material := StandardMaterial3D.new()
+	grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grid_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grid_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	grid_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	grid_material.albedo_color = Color(0.20, 0.95, 0.48, 0.96) if valid else Color(1.0, 0.20, 0.14, 0.98)
+	var grid_instance := MeshInstance3D.new()
+	grid_instance.name = "RoadPreviewGrid"
+	grid_instance.mesh = grid_mesh
+	grid_instance.material_override = grid_material
+	grid_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_road_preview_root.add_child(grid_instance)
+
 
 func get_road_level(grid_pos: Vector2i) -> int:
 	return clampi(int(road_levels.get(grid_pos, 1)), 1, 4)
@@ -269,6 +390,7 @@ func _rebuild_road_surface_occupancy() -> void:
 func clear_roads() -> void:
 	is_road_mode = false
 	is_road_upgrade_mode = false
+	clear_road_preview()
 	for road_mesh in roads.values():
 		if is_instance_valid(road_mesh):
 			road_mesh.queue_free()
