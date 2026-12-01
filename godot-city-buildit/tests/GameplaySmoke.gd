@@ -5848,7 +5848,7 @@ func _run_gameplay_test() -> void:
 	var home_center_offset := Vector3((home_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (home_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var home_center_world: Vector3 = BuildManager.grid_to_world(home.grid_pos) + home_center_offset
 	# Start on the second cell of the 2x2 footprint, not its anchor cell.
-	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(1, 2))
+	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(1, 5))
 	var move_input_screen: Vector2 = active_move_camera.unproject_position(home.global_position + Vector3(0.0, 3.5, 0.0))
 	var touch_down := InputEventScreenTouch.new()
 	touch_down.index = 0
@@ -5909,7 +5909,7 @@ func _run_gameplay_test() -> void:
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Out-of-map release did not restore the previous position.")
 	# Cancel must restore the building even after a valid preview has been shown.
 	_check(BuildManager.begin_move(home), "Could not begin move for Cancel test.")
-	_check(BuildManager.preview_move_at(Vector2i(0, 1)), "Cancel test destination should be valid.")
+	_check(BuildManager.preview_move_at(Vector2i(0, 4)), "Cancel test destination should be valid.")
 	BuildManager.cancel_move()
 	_check(not BuildManager.is_moving and home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Cancel did not restore the building to its original location.")
 	# Exercise desktop mouse long-press, drag and release to return the fixture.
