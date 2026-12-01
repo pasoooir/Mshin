@@ -20,8 +20,8 @@ func _initialize() -> void:
 
 	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 7.4), "The crossing must provide two 3.7 m lanes.")
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
-	_expect(is_equal_approx(GatewayConnectorScript.ROAD_SURFACE_Y, 0.18), "The crossing must sit at road level without a bridge deck.")
-	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.18, -1.0)), "The crossing must meet the city Gateway boundary.")
+	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
+	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
