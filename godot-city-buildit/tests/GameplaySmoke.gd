@@ -2820,6 +2820,15 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager.recalculate_from_roads()
 	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
 
+func _surface_tool_vertex_count(surface_tool: SurfaceTool) -> int:
+	# Godot 4.3 exposes generated vertex data through commit_to_arrays(),
+	# not get_vertex_count(). Each test SurfaceTool is inspected only once.
+	var arrays: Array = surface_tool.commit_to_arrays()
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+		return 0
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	return vertices.size()
+
 func _test_road_painting_drag(road_system) -> void:
 	var road_half_width := RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0]
 	var pedestrian_edge: float = road_system._pedestrian_edge_offset(road_half_width)
@@ -2849,8 +2858,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l1, white_l1, sidewalk_l1, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 1)
-	_check(yellow_l1.get_vertex_count() == 12, "A level 1 straight road must render two yellow centerline dashes.")
-	_check(white_l1.get_vertex_count() == 0, "A level 1 straight road must not stack a white divider over its yellow centerline.")
+	_check(_surface_tool_vertex_count(yellow_l1) == 12, "A level 1 straight road must render two yellow centerline dashes.")
+	_check(_surface_tool_vertex_count(white_l1) == 0, "A level 1 straight road must not stack a white divider over its yellow centerline.")
 
 	var yellow_l2 := SurfaceTool.new()
 	var white_l2 := SurfaceTool.new()
@@ -2859,8 +2868,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l2, white_l2, sidewalk_l2, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 2)
-	_check(yellow_l2.get_vertex_count() == 12, "Upgraded roads must retain the yellow opposing-traffic centerline.")
-	_check(white_l2.get_vertex_count() == 24, "Upgraded roads must add paired white lane-divider dashes without replacing the yellow centerline.")
+	_check(_surface_tool_vertex_count(yellow_l2) == 12, "Upgraded roads must retain the yellow opposing-traffic centerline.")
+	_check(_surface_tool_vertex_count(white_l2) == 24, "Upgraded roads must add paired white lane-divider dashes without replacing the yellow centerline.")
 
 	var yellow_end := SurfaceTool.new()
 	var white_end := SurfaceTool.new()
@@ -2869,7 +2878,7 @@ func _test_road_painting_drag(road_system) -> void:
 	white_end.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_end.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_end, white_end, sidewalk_end, Vector2i.ZERO, RoadSystemScript.TILE_END, straight_dirs, 1)
-	_check(yellow_end.get_vertex_count() == 12, "A terminal road tile must emit its yellow centerline only once, not duplicate opposite-arm markings.")
+	_check(_surface_tool_vertex_count(yellow_end) == 12, "A terminal road tile must emit its yellow centerline only once, not duplicate opposite-arm markings.")
 
 	var yellow_cross := SurfaceTool.new()
 	var white_cross := SurfaceTool.new()
@@ -2878,8 +2887,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_cross.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_cross.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_cross, white_cross, sidewalk_cross, Vector2i.ZERO, RoadSystemScript.TILE_CROSS, cross_dirs, 1)
-	_check(white_cross.get_vertex_count() == 120, "A four-way junction must create four zebra crossings and four stop lines.")
-	_check(sidewalk_cross.get_vertex_count() == 24, "A four-way junction must create four pedestrian corner connections.")
+	_check(_surface_tool_vertex_count(white_cross) == 120, "A four-way junction must create four zebra crossings and four stop lines.")
+	_check(_surface_tool_vertex_count(sidewalk_cross) == 24, "A four-way junction must create four pedestrian corner connections.")
 
 	var yellow_tee := SurfaceTool.new()
 	var white_tee := SurfaceTool.new()
@@ -2888,8 +2897,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_tee.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_tee.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_tee, white_tee, sidewalk_tee, Vector2i.ZERO, RoadSystemScript.TILE_T, tee_dirs, 1)
-	_check(white_tee.get_vertex_count() == 90, "A T-junction must create three zebra crossings and three stop lines.")
-	_check(sidewalk_tee.get_vertex_count() == 12, "A T-junction must connect both inner pedestrian corners.")
+	_check(_surface_tool_vertex_count(white_tee) == 90, "A T-junction must create three zebra crossings and three stop lines.")
+	_check(_surface_tool_vertex_count(sidewalk_tee) == 12, "A T-junction must connect both inner pedestrian corners.")
 
 	var input_node = get_node("CityInput")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
