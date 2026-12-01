@@ -17,8 +17,8 @@ const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
 const HIGHWAY_SPAWN_INTERVAL: float = 1.5
-const HIGHWAY_WORLD_X: float = -80.0
-const HIGHWAY_GRID_X: int = -40
+const HIGHWAY_WORLD_X: float = -85.0
+const HIGHWAY_GRID_X: int = -42
 # Cell centres cover the complete 700 m rendered motorway: z=-349 m through z=349 m.
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
@@ -769,8 +769,8 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	var lane_offset := HIGHWAY_LANE_OFFSETS[clampi(vehicle.lane_index, 0, HIGHWAY_LANE_OFFSETS.size() - 1)]
 	var gateway_edge := GatewayConnectorScript.get_gateway_west_edge()
 	var approach := Vector3(gateway_edge.x - 6.0, GatewayConnectorScript.ROAD_SURFACE_Y, gateway_edge.z - 9.0)
-	var exit_points := HighwayRampScript.get_centerline(-80.0, approach)
-	var entry_points := HighwayRampScript.get_entry_centerline(-80.0, approach)
+	var exit_points := HighwayRampScript.get_centerline(HIGHWAY_WORLD_X, approach)
+	var entry_points := HighwayRampScript.get_entry_centerline(HIGHWAY_WORLD_X, approach)
 	if exit_points.size() < 2 or entry_points.size() < 2:
 		return
 	var gateway_cell: Vector2i = GatewayConnectorScript.GATEWAY_ROAD_CELL
@@ -787,8 +787,8 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 	for route_index in range(route.size()):
 		var cell: Vector2i = route[route_index]
 		var is_entry_leg := (northbound and route_index < first_gateway_index) or (not northbound and route_index > last_gateway_index)
-		if is_entry_leg and cell.y == -1 and cell.x >= -40 and cell.x <= -23:
-			var connector_progress := inverse_lerp(-40.0, -23.0, float(cell.x)) if northbound else inverse_lerp(-23.0, -40.0, float(cell.x))
+		if is_entry_leg and cell.y == -1 and cell.x >= HIGHWAY_GRID_X and cell.x <= -23:
+			var connector_progress := inverse_lerp(float(HIGHWAY_GRID_X), -23.0, float(cell.x)) if northbound else inverse_lerp(-23.0, float(HIGHWAY_GRID_X), float(cell.x))
 			var connector_start := approach if northbound else GatewayConnectorScript.get_gateway_center()
 			var connector_end := GatewayConnectorScript.get_gateway_center() if northbound else approach
 			vehicle.world_route_centers[route_index] = connector_start.lerp(connector_end, connector_progress)
