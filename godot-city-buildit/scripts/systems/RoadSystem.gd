@@ -1016,8 +1016,8 @@ func _create_sidewalk_texture() -> Texture2D:
 	# Locally generated, seamless stone pavers: staggered 0.5 m slabs with
 	# darker grout joints and restrained per-stone tonal variation.
 	const TEXTURE_SIZE := 256
-	const PAVER_SIZE := 32
-	const GROUT_SIZE := 2
+	const PAVER_SIZE := 16
+	const GROUT_SIZE := 1
 	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
 	for y in range(TEXTURE_SIZE):
 		var row := floori(float(y) / float(PAVER_SIZE))
