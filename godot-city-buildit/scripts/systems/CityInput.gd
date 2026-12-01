@@ -19,6 +19,8 @@ var road_stroke_cells: Dictionary = {}
 var road_stroke_lookup: Dictionary = {}
 var road_stroke_direction: Dictionary = {}
 var road_stroke_run_length: Dictionary = {}
+var road_stroke_pending_direction: Dictionary = {}
+var road_stroke_pending_samples: Dictionary = {}
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
@@ -506,6 +508,8 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	road_stroke_lookup[pointer_id] = {}
 	road_stroke_direction[pointer_id] = Vector2i.ZERO
 	road_stroke_run_length[pointer_id] = 0
+	road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
+	road_stroke_pending_samples[pointer_id] = 0
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null:
 		_set_status("Tap or drag on the ground to preview a road route.")
@@ -558,15 +562,32 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var requested_direction := _cardinal_direction_from_delta(target_delta)
 	var direction: Vector2i = road_stroke_direction.get(pointer_id, Vector2i.ZERO)
 	var run_length := int(road_stroke_run_length.get(pointer_id, 0))
-	if direction == Vector2i.ZERO:
-		direction = requested_direction
-	elif requested_direction != direction:
-		# A single grid tile is a complete road segment. Do not force the
-		# player to drag an arbitrary house-width distance before turning.
-		if run_length < _minimum_road_segment_cells():
+	var pending_direction: Vector2i = road_stroke_pending_direction.get(pointer_id, Vector2i.ZERO)
+	var pending_samples := int(road_stroke_pending_samples.get(pointer_id, 0))
+
+	# Direction changes are intent, not raw pointer noise. Require two
+	# consecutive drag samples to agree before locking a new cardinal axis.
+	# The accepted turn still starts at the first crossed grid cell, so a
+	# genuine 90-degree turn remains possible after one road tile.
+	if direction == Vector2i.ZERO or requested_direction != direction:
+		if direction != Vector2i.ZERO and run_length < _minimum_road_segment_cells():
+			return
+		if pending_direction == requested_direction:
+			pending_samples += 1
+		else:
+			pending_direction = requested_direction
+			pending_samples = 1
+		road_stroke_pending_direction[pointer_id] = pending_direction
+		road_stroke_pending_samples[pointer_id] = pending_samples
+		if pending_samples < 2:
 			return
 		direction = requested_direction
 		run_length = 0
+		road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
+		road_stroke_pending_samples[pointer_id] = 0
+	else:
+		road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
+		road_stroke_pending_samples[pointer_id] = 0
 
 	var road_system = _road_system()
 	if road_system == null:
@@ -655,6 +676,8 @@ func _clear_road_stroke(pointer_id: int) -> void:
 	road_stroke_lookup.erase(pointer_id)
 	road_stroke_direction.erase(pointer_id)
 	road_stroke_run_length.erase(pointer_id)
+	road_stroke_pending_direction.erase(pointer_id)
+	road_stroke_pending_samples.erase(pointer_id)
 
 func _commit_road_path(route: Array[Vector2i]) -> void:
 	var roads = _road_system()
@@ -679,6 +702,8 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_lookup.clear()
 	road_stroke_direction.clear()
 	road_stroke_run_length.clear()
+	road_stroke_pending_direction.clear()
+	road_stroke_pending_samples.clear()
 
 func _handle_tap(screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
