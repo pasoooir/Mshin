@@ -76,7 +76,8 @@ func _initialize() -> void:
 	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
 	if entry_points.size() == 49:
 		_expect(
-			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -111.3),
+			is_equal_approx(entry_points[0].x + 3.7 * 0.5, -111.3)
+			and is_equal_approx(entry_points[0].z, -12.0),
 			"The city-to-highway entry ramp must meet the westbound carriageway outer edge without a lateral gap."
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
@@ -87,7 +88,7 @@ func _initialize() -> void:
 		var entry_length := 0.0
 		for index in range(entry_points.size() - 1):
 			entry_length += entry_points[index].distance_to(entry_points[index + 1])
-		_expect(entry_length < 150.0, "The elevated entry must use a direct diagonal connection, not a long loop.")
+		_expect(entry_length < 80.0, "The elevated entry must use a direct diagonal connection, not a long loop.")
 		_expect(entry_points[entry_points.size() - 2].x < entry_points[entry_points.size() - 1].x, "The entry ramp must arrive at the Gateway heading toward the city.")
 		_expect(
 			entry_points[entry_points.size() - 1].is_equal_approx(entry_approach),
@@ -152,8 +153,8 @@ func _initialize() -> void:
 	_expect(
 		west_outer_ranges.size() == 2
 		and is_equal_approx(west_outer_ranges[0].x, -350.0)
-		and is_equal_approx(west_outer_ranges[0].y, -132.0)
-		and is_equal_approx(west_outer_ranges[1].x, -92.0)
+		and is_equal_approx(west_outer_ranges[0].y, -20.0)
+		and is_equal_approx(west_outer_ranges[1].x, -4.0)
 		and is_equal_approx(west_outer_ranges[1].y, 350.0),
 		"Westbound outer edge line must open exactly across the independent entry ramp corridor."
 	)
@@ -166,9 +167,9 @@ func _initialize() -> void:
 	)
 	_expect(
 		is_equal_approx(HighwaySystemScript.RAMP_EXIT_STATION_Z, -12.0)
-		and is_equal_approx(HighwaySystemScript.RAMP_ENTRY_STATION_Z, -112.0)
+		and is_equal_approx(HighwaySystemScript.RAMP_ENTRY_STATION_Z, -12.0)
 		and is_equal_approx(HighwaySystemScript.EXIT_OPENING_HALF_LENGTH, 8.0)
-		and is_equal_approx(HighwaySystemScript.ENTRY_OPENING_HALF_LENGTH, 20.0),
+		and is_equal_approx(HighwaySystemScript.ENTRY_OPENING_HALF_LENGTH, 8.0),
 		"Exit and entry shoulders must open at their own physical ramp stations."
 	)
 	_expect(
