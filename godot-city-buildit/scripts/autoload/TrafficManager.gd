@@ -737,15 +737,6 @@ func build_highway_city_round_trip_route(northbound: bool) -> Array[Vector2i]:
 		route.reverse()
 	return route
 
-func _sample_highway_ramp_centerline(points: PackedVector3Array, progress: float) -> Vector3:
-	if points.is_empty():
-		return Vector3.ZERO
-	if points.size() == 1:
-		return points[0]
-	var scaled := clampf(progress, 0.0, 1.0) * float(points.size() - 1)
-	var index := mini(int(floor(scaled)), points.size() - 2)
-	return points[index].lerp(points[index + 1], scaled - float(index))
-
 func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Array[Vector2i], _northbound: bool) -> void:
 	if not is_instance_valid(vehicle) or route.size() < 2:
 		return
