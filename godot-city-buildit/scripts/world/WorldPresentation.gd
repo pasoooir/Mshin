@@ -5,6 +5,7 @@ var _expansion_preview_active := false
 var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
+const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
@@ -2199,76 +2200,10 @@ func _build_cargo_ship_visual() -> void:
 
 
 func _build_passenger_harbor() -> void:
-	var harbor := Node3D.new()
-	harbor.name = "PassengerHarbor"
-	add_child(harbor)
-
-	var deck_material := StandardMaterial3D.new()
-	deck_material.albedo_color = Color("#92734F")
-	deck_material.roughness = 0.92
-	var edge_material := StandardMaterial3D.new()
-	edge_material.albedo_color = Color("#D5C6A8")
-	edge_material.roughness = 0.86
-	var support_material := StandardMaterial3D.new()
-	support_material.albedo_color = Color("#66513D")
-	support_material.roughness = 1.0
-
-	# A compact timber pier links the beach to the deep-water side of the coast.
-	_add_harbor_box(harbor, "HarborApproach", Vector3(157.0, 0.59, -22.0), Vector3(18.0, 0.34, 6.8), deck_material)
-	_add_harbor_box(harbor, "PierDeck", Vector3(175.0, 0.66, -22.0), Vector3(18.0, 0.34, 9.0), deck_material)
-	_add_harbor_box(harbor, "PierOuterEdge", Vector3(175.0, 0.84, -26.48), Vector3(18.0, 0.10, 0.18), edge_material)
-	_add_harbor_box(harbor, "PierInnerEdge", Vector3(175.0, 0.84, -17.52), Vector3(18.0, 0.10, 0.18), edge_material)
-
-	for index in range(7):
-		var x := 167.0 + float(index) * 2.7
-		for z in [-25.6, -18.4]:
-			var pile := MeshInstance3D.new()
-			pile.name = "PierSupport_%02d_%s" % [index, str(z)]
-			var pile_mesh := CylinderMesh.new()
-			pile_mesh.top_radius = 0.16
-			pile_mesh.bottom_radius = 0.22
-			pile_mesh.height = 1.65
-			pile.mesh = pile_mesh
-			pile.position = Vector3(x, -0.10, z)
-			pile.material_override = support_material
-			harbor.add_child(pile)
-
-	# A short sloped gangway meets the ferry bow at the scheduled berth.
-	var gangway := MeshInstance3D.new()
-	gangway.name = "FerryGangway"
-	var gangway_mesh := BoxMesh.new()
-	gangway_mesh.size = Vector3(6.0, 0.16, 2.5)
-	gangway.mesh = gangway_mesh
-	gangway.position = Vector3(187.0, 0.91, -22.0)
-	gangway.rotation.z = deg_to_rad(3.0)
-	gangway.material_override = edge_material
-	harbor.add_child(gangway)
-
-	# The terminal sits on the dry side of the pier; its glazing faces the water.
-	var terminal_material := StandardMaterial3D.new()
-	terminal_material.albedo_color = Color("#E7DDC8")
-	terminal_material.roughness = 0.88
-	_add_harbor_box(harbor, "FerryTerminal", Vector3(156.8, 1.55, -22.0), Vector3(7.0, 2.7, 8.0), terminal_material)
-	var glass_material := StandardMaterial3D.new()
-	glass_material.albedo_color = Color("#5A9AAE")
-	glass_material.metallic = 0.08
-	glass_material.roughness = 0.24
-	_add_harbor_box(harbor, "TerminalWaterfrontWindows", Vector3(160.36, 1.72, -22.0), Vector3(0.08, 1.15, 5.6), glass_material)
-	var roof_material := StandardMaterial3D.new()
-	roof_material.albedo_color = Color("#B85D43")
-	roof_material.roughness = 0.9
-	_add_harbor_box(harbor, "TerminalRoof", Vector3(156.8, 2.98, -22.0), Vector3(7.5, 0.22, 8.5), roof_material)
-
-	var sign := Label3D.new()
-	sign.name = "PassengerFerrySign"
-	sign.text = "FERRY  •  TERMINAL"
-	sign.font_size = 42
-	sign.pixel_size = 0.012
-	sign.position = Vector3(160.7, 2.4, -22.0)
-	sign.rotation.y = deg_to_rad(90.0)
-	sign.modulate = Color("#F6F0E3")
-	harbor.add_child(sign)
-
+	# CoastalPier builds one continuous shore-to-sea deck, terminal plaza,
+	# protected approach, lighting, structural piles and FerryGangway.
+	# PassengerHarbor remains the stable scene root used by harbor smoke tests.
+	CoastalPierScript.build(self)
 
 func _add_harbor_box(parent: Node3D, node_name: String, box_position: Vector3, dimensions: Vector3, material: Material) -> void:
 	var instance := MeshInstance3D.new()
