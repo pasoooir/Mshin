@@ -557,9 +557,9 @@ func _coastline(z: float) -> float:
 
 
 func _build_land_expansion_markers() -> void:
-	# Render the complete purchasable land grid as one batched fill mesh and one
-	# batched outline mesh. Players can distinguish owned, immediately available,
-	# and future locked plots before opening the purchase panel.
+	# Keep a subtle ownership tint on the terrain at all times: owned land is
+	# brighter, while every unowned expansion parcel is visibly darker. The same
+	# batched mesh is reused for the optional expansion preview.
 	var available: Dictionary = {}
 	for tile in LandExpansionManager.get_available_expansion_tiles():
 		available["%d:%d" % [tile.x, tile.y]] = true
@@ -577,17 +577,20 @@ func _build_land_expansion_markers() -> void:
 			var is_owned := LandExpansionManager.is_tile_owned(tile)
 			var is_available := available.has(key) and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
 			var is_level_locked := available.has(key) and not is_available
-			var tint := Color(0.20, 0.66, 0.42, 0.075)
-			var border := Color(0.42, 0.72, 0.58, 0.30)
-			if is_available:
+			# Normal city view: owned plots stay naturally bright; locked plots
+			# receive a muted deep-green veil (never brown/black). Amber is reserved
+			# for the explicit expansion preview and only marks purchasable plots.
+			var tint := Color(0.12, 0.24, 0.17, 0.25)
+			var border := Color(0.28, 0.43, 0.32, 0.18)
+			if is_owned:
+				tint = Color(0.78, 0.96, 0.72, 0.075)
+				border = Color(0.68, 0.84, 0.60, 0.22)
+			if _expansion_preview_active and is_available:
 				tint = Color(1.0, 0.69, 0.20, 0.19)
 				border = Color(1.0, 0.76, 0.30, 0.92)
-			elif is_level_locked:
-				tint = Color(0.48, 0.34, 0.17, 0.12)
-				border = Color(0.86, 0.69, 0.43, 0.45)
-			elif not is_owned:
-				tint = Color(0.075, 0.13, 0.17, 0.115)
-				border = Color(0.72, 0.80, 0.82, 0.34)
+			elif _expansion_preview_active and is_level_locked:
+				tint = Color(0.30, 0.38, 0.25, 0.30)
+				border = Color(0.62, 0.72, 0.51, 0.42)
 
 			var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
@@ -633,7 +636,7 @@ func _build_land_expansion_markers() -> void:
 	border_instance.material_override = border_material
 	border_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker_root.add_child(border_instance)
-	marker_root.visible = _expansion_preview_active
+	marker_root.visible = true
 	add_child(marker_root)
 
 func set_expansion_preview_visible(active: bool) -> void:
