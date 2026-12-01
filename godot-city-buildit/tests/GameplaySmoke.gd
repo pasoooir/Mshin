@@ -2826,6 +2826,16 @@ func _test_road_painting_drag(road_system) -> void:
 	var curb_outer_edge := road_half_width - RoadSystemScript.CURB_WIDTH * 0.5 + RoadSystemScript.CURB_OVERLAP + RoadSystemScript.CURB_WIDTH * 0.5
 	_check(is_equal_approx(pedestrian_edge, curb_outer_edge), "The sidewalk inner edge must meet the curb outer face without a visible gap.")
 	_check(is_equal_approx(pedestrian_edge, 3.72), "The curb/sidewalk join must retain the intended 2 cm overlap beyond the asphalt edge.")
+	_check(is_equal_approx(RoadSystemScript.ROAD_SURFACE_ARM_LENGTH, 1.01), "Adjacent asphalt half-cell arms must overlap by 1 cm to avoid exposed seams.")
+	_check(is_equal_approx(RoadSystemScript.PEDESTRIAN_SURFACE_ARM_LENGTH, 1.02), "Curb and sidewalk half-cell arms must overlap by 2 cm for continuous pedestrian edges.")
+	var straight_dirs: Array[Vector2i] = [RoadSystemScript.DIR_LEFT, RoadSystemScript.DIR_RIGHT]
+	var corner_dirs: Array[Vector2i] = [RoadSystemScript.DIR_UP, RoadSystemScript.DIR_RIGHT]
+	var tee_dirs: Array[Vector2i] = [RoadSystemScript.DIR_UP, RoadSystemScript.DIR_LEFT, RoadSystemScript.DIR_RIGHT]
+	var cross_dirs: Array[Vector2i] = [RoadSystemScript.DIR_UP, RoadSystemScript.DIR_RIGHT, RoadSystemScript.DIR_DOWN, RoadSystemScript.DIR_LEFT]
+	_check(road_system._classify_road_connections(straight_dirs) == RoadSystemScript.TILE_STRAIGHT, "Two opposite connections must produce a straight road surface.")
+	_check(road_system._classify_road_connections(corner_dirs) == RoadSystemScript.TILE_CORNER, "Two perpendicular connections must produce a corner road surface.")
+	_check(road_system._classify_road_connections(tee_dirs) == RoadSystemScript.TILE_T, "Three connections must produce a T-junction road surface.")
+	_check(road_system._classify_road_connections(cross_dirs) == RoadSystemScript.TILE_CROSS, "Four connections must produce a four-way road surface.")
 	_check(is_equal_approx(RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0, 7.4), "Level 1 road asphalt must match the 7.4 m motorway carriageway width.")
 	for road_width_half in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
 		_check(is_equal_approx(road_width_half * 2.0, 7.4), "Road upgrades must never widen the carriageway beyond 7.4 m.")
