@@ -547,6 +547,20 @@ func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 		return Vector2i(1 if delta.x > 0 else -1, 0)
 	return Vector2i(0, 1 if delta.y > 0 else -1)
 
+static func resolve_road_direction_sample(current_direction: Vector2i, requested_direction: Vector2i, pending_direction: Vector2i, pending_samples: int, run_length: int, minimum_segment: int = 1) -> Dictionary:
+	if requested_direction == Vector2i.ZERO:
+		return {"accepted": false, "direction": current_direction, "pending_direction": pending_direction, "pending_samples": pending_samples}
+	if current_direction == Vector2i.ZERO:
+		return {"accepted": true, "direction": requested_direction, "pending_direction": Vector2i.ZERO, "pending_samples": 0}
+	if requested_direction == current_direction:
+		return {"accepted": true, "direction": current_direction, "pending_direction": Vector2i.ZERO, "pending_samples": 0}
+	if run_length < minimum_segment:
+		return {"accepted": false, "direction": current_direction, "pending_direction": pending_direction, "pending_samples": pending_samples}
+	var next_samples := pending_samples + 1 if pending_direction == requested_direction else 1
+	if next_samples < 2:
+		return {"accepted": false, "direction": current_direction, "pending_direction": requested_direction, "pending_samples": next_samples}
+	return {"accepted": true, "direction": requested_direction, "pending_direction": Vector2i.ZERO, "pending_samples": 0}
+
 func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null or not road_stroke_last_cell.has(pointer_id):
@@ -562,39 +576,21 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var requested_direction := _cardinal_direction_from_delta(target_delta)
 	var direction: Vector2i = road_stroke_direction.get(pointer_id, Vector2i.ZERO)
 	var run_length := int(road_stroke_run_length.get(pointer_id, 0))
-	var pending_direction: Vector2i = road_stroke_pending_direction.get(pointer_id, Vector2i.ZERO)
-	var pending_samples := int(road_stroke_pending_samples.get(pointer_id, 0))
-
-	# Direction changes are intent, not raw pointer noise. Require two
-	# consecutive drag samples to agree before locking a new cardinal axis.
-	# The accepted turn still starts at the first crossed grid cell, so a
-	# genuine 90-degree turn remains possible after one road tile.
-	if direction == Vector2i.ZERO:
-		# Establish the initial heading immediately so the first segment is
-		# never discarded while waiting for a second pointer sample.
-		direction = requested_direction
+	var direction_result := resolve_road_direction_sample(
+		direction,
+		requested_direction,
+		road_stroke_pending_direction.get(pointer_id, Vector2i.ZERO),
+		int(road_stroke_pending_samples.get(pointer_id, 0)),
+		run_length,
+		_minimum_road_segment_cells()
+	)
+	road_stroke_pending_direction[pointer_id] = direction_result.pending_direction
+	road_stroke_pending_samples[pointer_id] = direction_result.pending_samples
+	if not bool(direction_result.accepted):
+		return
+	if direction != direction_result.direction:
 		run_length = 0
-		road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
-		road_stroke_pending_samples[pointer_id] = 0
-	elif requested_direction != direction:
-		if run_length < _minimum_road_segment_cells():
-			return
-		if pending_direction == requested_direction:
-			pending_samples += 1
-		else:
-			pending_direction = requested_direction
-			pending_samples = 1
-		road_stroke_pending_direction[pointer_id] = pending_direction
-		road_stroke_pending_samples[pointer_id] = pending_samples
-		if pending_samples < 2:
-			return
-		direction = requested_direction
-		run_length = 0
-		road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
-		road_stroke_pending_samples[pointer_id] = 0
-	else:
-		road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
-		road_stroke_pending_samples[pointer_id] = 0
+	direction = direction_result.direction
 
 	var road_system = _road_system()
 	if road_system == null:
