@@ -19,7 +19,7 @@ const CITY_HALF_EXTENT := 40
 
 # Permanent seven-lane divided motorway at the city entrance (four eastbound, three westbound). Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
-const HIGHWAY_CENTER_X := -55.7
+const HIGHWAY_CENTER_X := -60.7
 const HIGHWAY_LENGTH := 700.0
 const HIGHWAY_LANE_COUNT := 7
 const HIGHWAY_MEDIAN_WIDTH := 0.8
@@ -28,13 +28,13 @@ const HIGHWAY_CONNECTOR_END_X := -16.5
 const HIGHWAY_CONNECTOR_OVERLAP := 0.18
 const HIGHWAY_EASTBOUND_WIDTH := 14.0
 const HIGHWAY_WESTBOUND_WIDTH := 11.2
-const HIGHWAY_EASTBOUND_X := -48.3
-const HIGHWAY_WESTBOUND_X := -61.7
+const HIGHWAY_EASTBOUND_X := -53.3
+const HIGHWAY_WESTBOUND_X := -66.7
 const HIGHWAY_EASTBOUND_OUTER_RAIL_OFFSET := 15.8
 const HIGHWAY_WESTBOUND_OUTER_RAIL_OFFSET := 13.4
-const HIGHWAY_LANE_CENTER_X_EASTBOUND: Array[float] = [-43.05, -46.55, -50.05, -53.55]
-const HIGHWAY_LANE_CENTER_X_WESTBOUND: Array[float] = [-65.2, -61.7, -58.2]
-const HIGHWAY_LANE_DIVIDER_X: Array[float] = [-44.8, -48.3, -51.8, -63.45, -59.95]
+const HIGHWAY_LANE_CENTER_X_EASTBOUND: Array[float] = [-48.05, -51.55, -55.05, -58.55]
+const HIGHWAY_LANE_CENTER_X_WESTBOUND: Array[float] = [-70.2, -66.7, -63.2]
+const HIGHWAY_LANE_DIVIDER_X: Array[float] = [-49.8, -53.3, -56.8, -68.45, -64.95]
 const HIGHWAY_LAMP_COUNT := 12
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
