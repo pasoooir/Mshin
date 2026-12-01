@@ -3,6 +3,7 @@ class_name HighwayRamp
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const RoadMaterialsScript = preload("res://scripts/world/roads/RoadMaterials.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 
 const RAMP_START_WIDTH := 3.7
 const CARRIAGEWAY_WIDTH := 25.9
