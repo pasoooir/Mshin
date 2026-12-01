@@ -311,6 +311,10 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 			return false
 		if road_system and road_system.has_road(cell):
 			return false
+		# A rendered road can extend beyond its logical traffic cells. Reserve
+		# every grid cell intersected by asphalt so buildings cannot sit on it.
+		if road_system and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
+			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
 			if is_instance_valid(occupied):
