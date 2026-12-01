@@ -37,11 +37,12 @@ static func get_entry_centerline(highway_center_x: float, gateway_approach: Vect
 	var start_center_x := outer_edge_x - RAMP_START_WIDTH * 0.5
 	var start := Vector3(start_center_x, RAMP_START_Y, ENTRY_RAMP_START_Z)
 	var finish := gateway_approach
-	# A direct diagonal bridge: leave the westbound carriageway at a
-	# right angle, cross the median and opposite carriageway once, then
-	# arrive tangent to the eastbound city approach. No loop or U-turn.
-	var control_a := start + Vector3(0.0, 0.0, 30.0)
-	var control_b := finish - Vector3(30.0, 0.0, 0.0)
+	# One clean crossing: keep the deck almost perpendicular to the
+	# north-south motorway. The control points lie on the same straight
+	# approach so there is no long parallel leg, loop, or U-turn.
+	var delta := finish - start
+	var control_a := start + delta / 3.0
+	var control_b := start + delta * (2.0 / 3.0)
 	var points := RoadGeometryScript.sample_cubic(start, control_a, control_b, finish, 48)
 	for index in range(points.size()):
 		var progress := float(index) / float(points.size() - 1)
@@ -121,6 +122,18 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 		var segment_length := start.distance_to(finish)
 
 		if raised and minf(start.y, finish.y) > 1.2:
+			# A continuous concrete soffit makes the bridge deck read as a
+			# real elevated structure instead of a thin dark ribbon.
+			_make_box_segment(
+				parent,
+				"BridgeDeckSoffit_%02d" % index,
+				start,
+				finish,
+				RAMP_START_WIDTH + 0.18,
+				DECK_THICKNESS,
+				concrete,
+				-0.18
+			)
 			# Continuous concrete barriers follow the same centreline as asphalt.
 			for edge_side in [-1.0, 1.0]:
 				var barrier_tangent := finish - start
