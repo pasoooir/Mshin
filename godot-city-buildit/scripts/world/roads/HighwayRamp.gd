@@ -3,7 +3,7 @@ class_name HighwayRamp
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 
-const RAMP_START_WIDTH := 3.7
+const RAMP_START_WIDTH := 7.4
 const CARRIAGEWAY_WIDTH := 25.9
 const CARRIAGEWAY_OFFSET := 13.35
 const ROAD_Y := 0.08
