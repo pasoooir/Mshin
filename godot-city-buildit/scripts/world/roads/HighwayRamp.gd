@@ -160,31 +160,8 @@ static func _build_box_road(parent: Node3D, points: PackedVector3Array, asphalt:
 
 
 static func _build_ramp_lane_markings(parent: Node3D, points: PackedVector3Array) -> void:
-	# The ramps are two-lane one-way roads: a broken centre divider and
-	# continuous white edge lines make their usable width legible.
-	var dash := BoxMesh.new()
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for index in range(0, points.size() - 1, 2):
-		var start := points[index]
-		var finish := points[index + 1]
-		var tangent := finish - start
-		tangent.y = 0.0
-		if tangent.length_squared() < 0.0001:
-			continue
-		tangent = tangent.normalized()
-		var side := Vector3.UP.cross(tangent).normalized()
-		var up := tangent.cross(side).normalized()
-		var midpoint := (start + finish) * 0.5 + up * 0.055
-		dash.size = Vector3(0.12, 0.018, start.distance_to(finish) * 0.72)
-		surface.append_from(dash, 0, Transform3D(Basis(side, up, tangent), midpoint))
-	var divider := MeshInstance3D.new()
-	divider.name = "RampLaneDividerDashes"
-	divider.mesh = surface.commit()
-	divider.material_override = RoadMaterialsScript.make_marking()
-	divider.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(divider)
-
+	# Each connector is one-way and one lane wide. Do not draw a centre
+	# divider across a single lane; only the two continuous edge lines remain.
 	var edge_material := RoadMaterialsScript.make_marking()
 	for edge_side in [-1.0, 1.0]:
 		var edge_points := PackedVector3Array()
