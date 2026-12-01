@@ -2831,7 +2831,6 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._continue_road_stroke(77, end_screen)
 	input_node._end_road_stroke(77)
 	_check(road_system.get_road_count() == 54, "Releasing a valid road drag must immediately pave every connected tile without a confirmation dialog.")
-	road_system.set_road_mode(false)
 	_check(EconomyManager.simoleons == 0, "Building a connected road route with zero Simoleons must succeed without charging the player.")
 	EconomyManager.simoleons = money_before_free_route
 	for x in range(2, 6):
@@ -2858,6 +2857,7 @@ func _test_road_painting_drag(road_system) -> void:
 		_check(road_system.has_road(snapped_cell), "The snapped L-shaped road must be committed on release at %s." % str(snapped_cell))
 	for snapped_cell in expected_snap_route:
 		road_system.remove_road(snapped_cell)
+	road_system.set_road_mode(false)
 
 	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
 
