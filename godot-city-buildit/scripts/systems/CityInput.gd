@@ -17,7 +17,6 @@ var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
 var road_stroke_cells: Dictionary = {}
-var road_stroke_pointer_cell: Dictionary = {}
 var road_stroke_direction: Dictionary = {}
 var road_stroke_run_length: Dictionary = {}
 var bulldoze_mode: bool = false
@@ -510,7 +509,6 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status("Road system is unavailable.")
 		return
 	road_stroke_last_cell[pointer_id] = cell
-	road_stroke_pointer_cell[pointer_id] = cell
 	if road_system.has_road(cell):
 		_set_status("Drag from this connected road to preview an extension.")
 		return
@@ -521,6 +519,13 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status("Preview: 1 free road tile. Release to build.")
 	else:
 		_set_status(error)
+
+func _minimum_road_segment_cells() -> int:
+	# Residential plots are the city-block unit. Derive the minimum street
+	# segment from the standard Level 1 home's real grid footprint.
+	var home_definition: Dictionary = BuildManager.building_types.get("residential_1", {})
+	var home_footprint: Vector2i = home_definition.get("size", Vector2i(2, 2))
+	return maxi(1, maxi(home_footprint.x, home_footprint.y))
 
 func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 	if delta == Vector2i.ZERO:
@@ -534,54 +539,64 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if world_position == null or not road_stroke_last_cell.has(pointer_id):
 		return
 	var target_cell: Vector2i = BuildManager.world_to_grid(world_position)
-	var pointer_cell: Vector2i = road_stroke_pointer_cell.get(pointer_id, road_stroke_last_cell[pointer_id])
-	var pointer_delta := target_cell - pointer_cell
-	if pointer_delta == Vector2i.ZERO:
+	var last_cell: Vector2i = road_stroke_last_cell[pointer_id]
+	var target_delta := target_cell - last_cell
+	if target_delta == Vector2i.ZERO:
 		return
-	road_stroke_pointer_cell[pointer_id] = target_cell
-	var requested_direction := _cardinal_direction_from_delta(pointer_delta)
+
+	# Snap against the last accepted road cell, not the previous finger event.
+	# This accumulates sub-cell/jitter movement and keeps the route cardinal.
+	var requested_direction := _cardinal_direction_from_delta(target_delta)
 	var direction: Vector2i = road_stroke_direction.get(pointer_id, Vector2i.ZERO)
 	var run_length := int(road_stroke_run_length.get(pointer_id, 0))
 	if direction == Vector2i.ZERO:
 		direction = requested_direction
 	elif requested_direction != direction:
-		# Keep the current heading until it has travelled at least two full
-		# grid cells. This prevents accidental corners from touch jitter.
-		if run_length < ROAD_SNAP_MIN_STRAIGHT_CELLS:
+		# Every straight city block must span at least one standard house width.
+		if run_length < _minimum_road_segment_cells():
 			return
 		direction = requested_direction
 		run_length = 0
-	road_stroke_direction[pointer_id] = direction
+
 	var road_system = _road_system()
 	if road_system == null:
 		return
-	var last_cell: Vector2i = road_stroke_last_cell[pointer_id]
 	var target_axis := target_cell.x if direction.x != 0 else target_cell.y
 	var last_axis := last_cell.x if direction.x != 0 else last_cell.y
-	var signed_distance := (target_axis - last_axis) * (direction.x if direction.x != 0 else direction.y)
+	var direction_axis := direction.x if direction.x != 0 else direction.y
+	var signed_distance := (target_axis - last_axis) * direction_axis
 	if signed_distance <= 0:
 		return
+
 	var route: Array[Vector2i] = []
 	for saved_cell in road_stroke_cells.get(pointer_id, []):
 		route.append(saved_cell)
+	var previous_route := route.duplicate()
 	for _step in range(signed_distance):
 		var next_cell := last_cell + direction
-		if route.has(next_cell):
-			break
-		if not road_system.has_road(next_cell):
-			var candidate := route.duplicate()
-			candidate.append(next_cell)
-			var error: String = road_system.get_road_path_placement_error(candidate)
-			if not error.is_empty():
-				_set_status(error)
-				break
+		# Moving back over the preview or existing road is allowed. It changes
+		# the active endpoint without adding duplicate paving cells.
+		if not route.has(next_cell) and not road_system.has_road(next_cell):
 			route.append(next_cell)
 		last_cell = next_cell
 		run_length += 1
+
+	# Validate once per touch event. The old implementation revalidated the
+	# entire growing route for every cell, producing quadratic work while
+	# dragging across a long street.
+	var route_changed := route != previous_route
+	if route_changed:
+		var error: String = road_system.get_road_path_placement_error(route)
+		if not error.is_empty():
+			_set_status(error)
+			return
+
+	road_stroke_direction[pointer_id] = direction
 	road_stroke_last_cell[pointer_id] = last_cell
 	road_stroke_run_length[pointer_id] = run_length
 	road_stroke_cells[pointer_id] = route
-	_set_status("Preview: %d free road tiles. Release to build." % route.size())
+	if route_changed:
+		_set_status("Preview: %d free road tiles. Release to build." % route.size())
 
 func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
 	# The road graph is cardinal; never generate diagonal-only contacts.
@@ -610,7 +625,6 @@ func _clear_road_stroke(pointer_id: int) -> void:
 	road_stroke_active.erase(pointer_id)
 	road_stroke_last_cell.erase(pointer_id)
 	road_stroke_cells.erase(pointer_id)
-	road_stroke_pointer_cell.erase(pointer_id)
 	road_stroke_direction.erase(pointer_id)
 	road_stroke_run_length.erase(pointer_id)
 
@@ -631,7 +645,6 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
 	road_stroke_cells.clear()
-	road_stroke_pointer_cell.clear()
 	road_stroke_direction.clear()
 	road_stroke_run_length.clear()
 
