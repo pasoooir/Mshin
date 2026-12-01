@@ -398,7 +398,12 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 	var second_anchor_is_still := now_msec - int(touch_last_moved_msec.get(previous_ids[1], now_msec)) >= PITCH_ANCHOR_STATIONARY_MSEC
 	var pitch_delta := two_finger_pitch_delta(first_delta, second_delta, first_anchor_is_still, second_anchor_is_still)
 	if absf(pitch_delta) > 0.001:
+		var anchor_screen: Vector2 = points[0] if first_anchor_is_still else points[1]
+		var anchor_world: Variant = _screen_to_ground(anchor_screen)
 		_apply_pitch_drag(pitch_delta)
+		# Keep the stationary finger over the same selected house/road ground point.
+		if anchor_world != null:
+			_keep_ground_point_under_screen(anchor_world, anchor_screen)
 		# Rebase all two-finger measurements so the next gesture starts cleanly.
 		_update_pinch_baseline()
 		return
