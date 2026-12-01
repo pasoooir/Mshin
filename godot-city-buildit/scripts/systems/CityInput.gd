@@ -569,8 +569,15 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	# consecutive drag samples to agree before locking a new cardinal axis.
 	# The accepted turn still starts at the first crossed grid cell, so a
 	# genuine 90-degree turn remains possible after one road tile.
-	if direction == Vector2i.ZERO or requested_direction != direction:
-		if direction != Vector2i.ZERO and run_length < _minimum_road_segment_cells():
+	if direction == Vector2i.ZERO:
+		# Establish the initial heading immediately so the first segment is
+		# never discarded while waiting for a second pointer sample.
+		direction = requested_direction
+		run_length = 0
+		road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
+		road_stroke_pending_samples[pointer_id] = 0
+	elif requested_direction != direction:
+		if run_length < _minimum_road_segment_cells():
 			return
 		if pending_direction == requested_direction:
 			pending_samples += 1
