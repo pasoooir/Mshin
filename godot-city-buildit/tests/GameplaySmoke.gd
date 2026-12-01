@@ -2921,6 +2921,8 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 	var projected_world: Variant = input_node._raycast_ground(target_screen)
 	var projected_grid := BuildManager.world_to_grid(projected_world) if projected_world is Vector3 else Vector2i(2147483647, 2147483647)
 	_check(projected_grid == target_grid, "Touch projection mismatch for %s: expected=%s actual=%s." % [type_id, target_grid, projected_grid])
+	var fixture_size: Vector2i = BuildManager.get_building_size(type_id)
+	print("[RoadPlacementDiag] type=%s grid=%s free=%s access=%s unlocked=%s buildable=%s affordable=%s bom_lock=%s" % [type_id, target_grid, BuildManager.is_cell_free(target_grid, fixture_size, false, true), BuildManager.has_road_access(target_grid, fixture_size), LandExpansionManager.is_cell_unlocked(target_grid), LandExpansionManager.is_cell_buildable(target_grid), EconomyManager.can_afford(int(BuildManager.building_types.get(type_id, {}).get("cost", 0))), BuildManager.get_construction_bom_lock_reason(type_id)])
 	_check(BuildManager.can_place_at(target_grid, type_id), "Placement fixture is invalid for %s at %s." % [type_id, target_grid])
 	var down := InputEventScreenTouch.new()
 	down.index = 0
