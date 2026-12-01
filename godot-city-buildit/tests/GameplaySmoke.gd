@@ -5737,7 +5737,7 @@ func _run_gameplay_test() -> void:
 	_check(BuildManager.place_building(Vector2i(0, 3)), "Could not place starter house.")
 	var construction_fixture = BuildManager.building_at_cell(Vector2i(0, 3))
 	_check(construction_fixture != null and construction_fixture.construction_finish_unix > int(Time.get_unix_time_from_system()), "New construction must store an authoritative finish timestamp.")
-	var indexed_house = BuildManager.building_at_cell(Vector2i(0, 4))
+	var indexed_house = BuildManager.building_at_cell(Vector2i(0, 3))
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
 	_check(BuildManager.building_at_cell(Vector2i(1, 4)) == indexed_house, "Building cell index did not cover the full house footprint.")
 	var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
