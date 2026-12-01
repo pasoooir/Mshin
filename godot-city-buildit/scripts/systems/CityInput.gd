@@ -15,12 +15,19 @@ const LONG_PRESS_SECONDS: float = 0.55
 var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
+var road_stroke_cells: Dictionary = {}
+var _pending_road_path: Array[Vector2i] = []
+var _road_confirmation: ConfirmationDialog
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
 
 func _ready() -> void:
 	_refresh_camera_reference()
+	_road_confirmation = ConfirmationDialog.new()
+	_road_confirmation.title = "Build road"
+	_road_confirmation.confirmed.connect(_confirm_pending_road_path)
+	add_child(_road_confirmation)
 
 # Camera3D.current can change after CityInput enters the scene tree (for
 # example when a city camera rig is re-created). Never raycast with a stale
@@ -45,6 +52,7 @@ func _clear_emulated_mouse_pointer() -> void:
 	pointer_last_position.erase(-1)
 	road_stroke_active.erase(-1)
 	road_stroke_last_cell.erase(-1)
+	road_stroke_cells.erase(-1)
 
 func _process(delta: float) -> void:
 	# Modal detail views own the whole pointer session. This also clears a
@@ -158,6 +166,7 @@ func take_over_camera_drag(pointer_id: int, screen_position: Vector2) -> bool:
 	placement_rotate_pointer.erase(pointer_id)
 	road_stroke_active.erase(pointer_id)
 	road_stroke_last_cell.erase(pointer_id)
+	road_stroke_cells.erase(pointer_id)
 	return true
 
 # Kept for callers that only need to query a pending building hold.
@@ -338,7 +347,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					BuildManager.cancel_move()
 					move_pointer_id = -999
 					_set_status("Move cancelled. Building returned to its original location.")
-				_end_road_stroke(event.index)
+				road_stroke_active.erase(event.index)
+				road_stroke_last_cell.erase(event.index)
+				road_stroke_cells.erase(event.index)
 				_clear_touch_pointer_state(event.index)
 				# Let CameraController observe the same cancelled release.
 				return
@@ -494,22 +505,27 @@ func _road_system():
 
 func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	road_stroke_active[pointer_id] = true
+	road_stroke_cells[pointer_id] = []
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null:
-		_set_status("Tap or drag directly on the ground to lay asphalt.")
+		_set_status("Tap or drag on the ground to preview a road route.")
 		return
 	var cell: Vector2i = BuildManager.world_to_grid(world_position)
-	road_stroke_last_cell[pointer_id] = cell
 	var road_system = _road_system()
 	if road_system == null:
 		_set_status("Road system is unavailable.")
 		return
+	road_stroke_last_cell[pointer_id] = cell
 	if road_system.has_road(cell):
-		_set_status("Drag from this road to extend the asphalt network.")
-	elif road_system.place_road(cell):
-		_set_status("Road placed. Keep dragging to pave a connected route (50 per tile).")
+		_set_status("Drag from this connected road to preview an extension.")
+		return
+	var candidate: Array[Vector2i] = [cell]
+	var error: String = road_system.get_road_path_placement_error(candidate)
+	if error.is_empty():
+		road_stroke_cells[pointer_id] = candidate
+		_set_status("Preview: 1 road tile · 50 Simoleons. Release to review.")
 	else:
-		_set_status(road_system.get_road_placement_error(cell))
+		_set_status(error)
 
 func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
@@ -522,44 +538,76 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var road_system = _road_system()
 	if road_system == null:
 		return
+	var route: Array[Vector2i] = []
+	for saved_cell in road_stroke_cells.get(pointer_id, []):
+		route.append(saved_cell)
 	for cell in _grid_line(previous, target_cell):
 		if road_system.has_road(cell):
 			road_stroke_last_cell[pointer_id] = cell
 			continue
-		if road_system.place_road(cell):
-			road_stroke_last_cell[pointer_id] = cell
-			_set_status("Paving connected road... 50 Simoleons per tile.")
-		else:
-			_set_status(road_system.get_road_placement_error(cell))
+		var candidate := route.duplicate()
+		candidate.append(cell)
+		var error: String = road_system.get_road_path_placement_error(candidate)
+		if not error.is_empty():
+			_set_status(error)
 			break
+		if not route.has(cell):
+			route.append(cell)
+		road_stroke_last_cell[pointer_id] = cell
+	road_stroke_cells[pointer_id] = route
+	_set_status("Preview: %d road tiles · %d Simoleons. Release to review." % [route.size(), route.size() * 50])
 
-func _grid_line(start: Vector2i, finish: Vector2i) -> Array[Vector2i]:
+func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
+	# The road graph is cardinal; never generate diagonal-only contacts.
 	var cells: Array[Vector2i] = []
-	var x: int = start.x
-	var y: int = start.y
-	var dx: int = absi(finish.x - start.x)
-	var dy: int = absi(finish.y - start.y)
-	var sx: int = 1 if start.x < finish.x else -1
-	var sy: int = 1 if start.y < finish.y else -1
-	var error: int = dx - dy
-	while x != finish.x or y != finish.y:
-		var doubled_error: int = error * 2
-		if doubled_error > -dy:
-			error -= dy
-			x += sx
-		if doubled_error < dx:
-			error += dx
-			y += sy
-		cells.append(Vector2i(x, y))
+	var cursor := start_cell
+	var step_x := 1 if finish_cell.x > cursor.x else -1
+	while cursor.x != finish_cell.x:
+		cursor.x += step_x
+		cells.append(cursor)
+	var step_y := 1 if finish_cell.y > cursor.y else -1
+	while cursor.y != finish_cell.y:
+		cursor.y += step_y
+		cells.append(cursor)
 	return cells
 
 func _end_road_stroke(pointer_id: int) -> void:
 	road_stroke_active.erase(pointer_id)
+	var route: Array[Vector2i] = []
+	for saved_cell in road_stroke_cells.get(pointer_id, []):
+		route.append(saved_cell)
+	road_stroke_cells.erase(pointer_id)
 	road_stroke_last_cell.erase(pointer_id)
+	if route.is_empty():
+		return
+	_pending_road_path = route
+	_road_confirmation.dialog_text = "Build %d road tiles for %d Simoleons?\nRoad width remains fixed at 7.4 m." % [route.size(), route.size() * 50]
+	_road_confirmation.popup_centered()
+
+func _confirm_pending_road_path() -> void:
+	if is_instance_valid(_road_confirmation):
+		_road_confirmation.hide()
+	var roads = _road_system()
+	if roads == null:
+		_set_status("Road system is unavailable.")
+		_pending_road_path.clear()
+		return
+	var error: String = roads.get_road_path_placement_error(_pending_road_path)
+	if not error.is_empty():
+		_set_status(error)
+	elif roads.place_road_path(_pending_road_path):
+		_set_status("Built %d connected road tiles." % _pending_road_path.size())
+	else:
+		_set_status("Road construction could not be completed.")
+	_pending_road_path.clear()
 
 func _cancel_all_road_strokes() -> void:
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
+	road_stroke_cells.clear()
+	_pending_road_path.clear()
+	if is_instance_valid(_road_confirmation):
+		_road_confirmation.hide()
 
 func _handle_tap(screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)

@@ -2815,6 +2815,11 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
 
 func _test_road_painting_drag(road_system) -> void:
+	_check(is_equal_approx(RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0, 7.4), "Level 1 road asphalt must match the 7.4 m motorway carriageway width.")
+	for road_width_half in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
+		_check(is_equal_approx(road_width_half * 2.0, 7.4), "Road upgrades must never widen the carriageway beyond 7.4 m.")
+	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
+		_check(is_equal_approx(sidewalk_width, 0.0), "Road edge details must not extend the city-road footprint beyond the motorway width.")
 	var input_node = get_node("CityInput")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	road_system.set_road_mode(true)
@@ -2823,8 +2828,10 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._start_road_stroke(77, start_screen)
 	input_node._continue_road_stroke(77, end_screen)
 	input_node._end_road_stroke(77)
+	_check(road_system.get_road_count() == 50, "A road drag must remain a preview until the player confirms it.")
+	input_node._confirm_pending_road_path()
 	road_system.set_road_mode(false)
-	_check(road_system.get_road_count() == 54, "Dragging the road tool should pave every connected tile between the start and end.")
+	_check(road_system.get_road_count() == 54, "Confirming a road route should pave every connected tile in one operation.")
 	for x in range(2, 6):
 		_check(road_system.has_road(Vector2i(x, 0)), "Road drag skipped connected grid tile %d." % x)
 	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
