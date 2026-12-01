@@ -490,7 +490,12 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	_set_status("%s demolished. City cells, population, factory slots and services were updated." % removed_name)
 
 func _road_system():
-	var scene = get_tree().current_scene
+	if not is_inside_tree():
+		return null
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var scene = tree.current_scene
 	return scene.get_node_or_null("World/RoadSystem") if scene else null
 
 func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
