@@ -18,7 +18,7 @@ static func build(parent: Node3D) -> Node3D:
 	var pile_material := _material("#60452F", 0.98)
 
 	# Landing apron overlaps the sand; the walkway continues to the ferry berth.
-	_add_box(harbor, "ShoreLandingApron", Vector3(101.5, 0.56, ROUTE_Z), Vector3(5.0, 0.30, 7.0), deck_material)
+	_add_box(harbor, "ShoreAccessRamp", Vector3(101.5, 0.56, ROUTE_Z), Vector3(5.0, 0.30, 7.0), deck_material)
 	_add_box(harbor, "PierDeck", Vector3((SHORE_START_X + PIER_END_X) * 0.5, DECK_Y, ROUTE_Z), Vector3(PIER_END_X - SHORE_START_X, 0.34, PIER_WIDTH), deck_material)
 
 	# Individual crosswise planks create the visible timber-board surface.
