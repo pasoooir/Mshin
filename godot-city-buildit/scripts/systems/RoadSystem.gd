@@ -126,11 +126,10 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 
 func seed_starter_access() -> void:
 	road_levels.clear()
-	# Seed the complete two-row starter connector first, then build each tile
-	# against the finished neighbor graph so no tile keeps a stale end-cap mesh.
+	# The starter access is one two-way carriageway, not two parallel
+	# road rows. A single row keeps the asphalt width constant end-to-end.
 	for x in range(-23, 2):
-		for z in [-1, 0]:
-			roads[Vector2i(x, z)] = null
+		roads[Vector2i(x, -1)] = null
 	for cell in roads.keys():
 		_refresh_road_mesh(cell)
 	_refresh_all_road_render_chunks()
@@ -659,20 +658,24 @@ func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direc
 
 func _lane_divider_offsets(level: int) -> Array[float]:
 	match clampi(level, 1, 4):
+		1:
+			return [0.0]
 		2:
 			return [0.28]
 		3:
 			return [0.28, 0.52]
 		4:
 			return [0.28, 0.52, 0.70]
-	return []
+	return [0.0]
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
 	var offsets: Array[float] = _lane_divider_offsets(road_level)
 	for offset: float in offsets:
-		for side in [-1.0, 1.0]:
-			var side_sign: float = float(side)
+		# Level 1 is a two-way road: draw one dashed center divider.
+		# Wider upgrades receive paired lane dividers on either side.
+		var side_signs: Array[float] = [1.0] if is_zero_approx(offset) else [-1.0, 1.0]
+		for side_sign: float in side_signs:
 			var center: Vector3 = _direction_to_world(direction) * 0.62 + _direction_to_world(lateral) * (offset * side_sign)
 			center.y = 0.091
 			var dash_size: Vector3 = Vector3(0.28, 0.006, 0.035) if direction.x != 0 else Vector3(0.035, 0.006, 0.28)
