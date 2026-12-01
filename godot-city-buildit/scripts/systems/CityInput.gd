@@ -496,7 +496,8 @@ func _road_system():
 func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	_clear_road_stroke(pointer_id)
 	road_stroke_active[pointer_id] = true
-	road_stroke_cells[pointer_id] = []
+	var empty_route: Array[Vector2i] = []
+	road_stroke_cells[pointer_id] = empty_route
 	road_stroke_lookup[pointer_id] = {}
 	road_stroke_direction[pointer_id] = Vector2i.ZERO
 	road_stroke_run_length[pointer_id] = 0
@@ -573,8 +574,8 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	# Keep the route array and membership set for the whole finger session.
 	# A drag event now examines only newly crossed cells; it never copies or
 	# searches the complete route accumulated by earlier events.
-	var route: Array[Vector2i] = road_stroke_cells.get(pointer_id, [])
-	var route_lookup: Dictionary = road_stroke_lookup.get(pointer_id, {})
+	var route: Array[Vector2i] = road_stroke_cells[pointer_id]
+	var route_lookup: Dictionary = road_stroke_lookup[pointer_id]
 	var new_cells: Array[Vector2i] = []
 	var candidate_lookup: Dictionary = route_lookup.duplicate()
 	for _step in range(signed_distance):
