@@ -60,6 +60,14 @@ func _initialize() -> void:
 			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
+			is_equal_approx(ramp_points[0].z, HighwayRampScript.EXIT_RAMP_START_Z),
+			"The highway exit must branch beside the Gateway, not 110 m down the motorway."
+		)
+		var exit_length := 0.0
+		for index in range(ramp_points.size() - 1):
+			exit_length += ramp_points[index].distance_to(ramp_points[index + 1])
+		_expect(exit_length < 20.0, "The exit slip road must be a short direct connection, not a long parallel strip.")
+		_expect(
 			ramp_points[ramp_points.size() - 1].is_equal_approx(exit_approach),
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
