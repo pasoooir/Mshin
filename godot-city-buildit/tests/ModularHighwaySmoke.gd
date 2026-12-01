@@ -82,8 +82,8 @@ func _initialize() -> void:
 		)
 		var entry_departure := entry_points[1] - entry_points[0]
 		_expect(
-			absf(entry_departure.x) < 0.1 and entry_departure.z > 0.0,
-			"The entry ramp must leave the westbound motorway perpendicular to its edge."
+			entry_departure.x > 0.0 and absf(entry_departure.z / entry_departure.x) < 0.25,
+			"The entry ramp must cross the motorway directly, without a long parallel leg."
 		)
 		var entry_length := 0.0
 		for index in range(entry_points.size() - 1):
