@@ -56,11 +56,11 @@ func _initialize() -> void:
 			"The highway-to-city ramp must begin exactly at the outer edge of the east carriageway."
 		)
 		_expect(
-			ramp_points[ramp_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
+			ramp_points[ramp_points.size() - 1].is_equal_approx(gateway_approach),
 			"The ramp must terminate at the Gateway approach cross-section."
 		)
 
-	var entry_points := HighwayRampScript.get_entry_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, Vector3(-52.0, 0.08, -10.0))
+	var entry_points := HighwayRampScript.get_entry_centerline(HighwaySystemScript.HIGHWAY_CENTER_X, gateway_approach)
 	_expect(entry_points.size() == 49, "The independent entry ramp must use a stable sampled centreline.")
 	if entry_points.size() == 49:
 		_expect(
@@ -73,7 +73,7 @@ func _initialize() -> void:
 			"The entry ramp mouth must leave the westbound motorway perpendicular to its edge before beginning the west-side loop."
 		)
 		_expect(
-			entry_points[entry_points.size() - 1].is_equal_approx(Vector3(-52.0, 0.08, -10.0)),
+			entry_points[entry_points.size() - 1].is_equal_approx(gateway_approach),
 			"The independent entry ramp must terminate at the Gateway approach."
 		)
 		var peak_height := 0.0
