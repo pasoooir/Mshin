@@ -1,104 +1,66 @@
 extends RefCounted
 
-# A continuous shore-to-berth pier aligned with the passenger ferry route.
-# Coastline at ROUTE_Z is approximately x=101 m; the deck begins on the sand
-# and reaches the existing ferry gangway at x=187 m.
+# Simple timber jetty inspired by the supplied reference image.
+# Standard Godot primitive meshes only: no custom mesh generation or plugin.
 const ROUTE_Z := -22.0
-const SHORE_START_X := 106.0
+const SHORE_START_X := 100.0
 const PIER_END_X := 187.0
-const DECK_TOP_Y := 0.83
+const DECK_Y := 0.78
+const PIER_WIDTH := 5.8
 
 static func build(parent: Node3D) -> Node3D:
 	var harbor := Node3D.new()
 	harbor.name = "PassengerHarbor"
 	parent.add_child(harbor)
+	var deck_material := _material("#A98253", 0.92)
+	var alternate_plank := _material("#B99161", 0.94)
+	var beam_material := _material("#725137", 0.96)
+	var pile_material := _material("#60452F", 0.98)
 
-	var timber := _material("#987653", 0.88)
-	var timber_light := _material("#B18C61", 0.9)
-	var trim := _material("#E4D9C3", 0.82)
-	var metal := _material("#536A70", 0.48, 0.55)
-	var piling_material := _material("#5D4938", 0.96)
-	var glass := _material("#69A9B8", 0.24, 0.08)
-	var terminal_wall := _material("#F0E8D8", 0.84)
-	var roof := _material("#315D69", 0.78)
-	var lamp_material := _material("#F6E7B8", 0.3, 0.0, true)
+	# Landing apron overlaps the sand; the walkway continues to the ferry berth.
+	_add_box(harbor, "ShoreLandingApron", Vector3(101.5, 0.56, ROUTE_Z), Vector3(5.0, 0.30, 7.0), deck_material)
+	_add_box(harbor, "PierDeck", Vector3((SHORE_START_X + PIER_END_X) * 0.5, DECK_Y, ROUTE_Z), Vector3(PIER_END_X - SHORE_START_X, 0.34, PIER_WIDTH), deck_material)
 
-	# Shore ramp overlaps the sand apron and the first pier section. There is
-	# no gap between the beach, ramp and the long deck.
-	_add_box(harbor, "ShoreAccessRamp", Vector3(102.5, 0.43, ROUTE_Z), Vector3(7.0, 0.22, 8.2), timber_light, deg_to_rad(4.5))
-	_add_box(harbor, "ShoreLandingApron", Vector3(100.2, 0.22, ROUTE_Z), Vector3(4.2, 0.18, 9.0), timber, 0.0)
+	# Individual crosswise planks create the visible timber-board surface.
+	var plank_index := 0
+	for x in range(103, 187, 2):
+		_add_box(harbor, "DeckPlank_%03d" % plank_index, Vector3(float(x), DECK_Y + 0.185, ROUTE_Z), Vector3(1.82, 0.055, PIER_WIDTH - 0.12), alternate_plank if plank_index % 3 == 0 else deck_material)
+		plank_index += 1
 
-	var deck_center := (SHORE_START_X + PIER_END_X) * 0.5
-	var deck_length := PIER_END_X - SHORE_START_X
-	_add_box(harbor, "PierDeck", Vector3(deck_center, 0.66, ROUTE_Z), Vector3(deck_length, 0.34, 7.2), timber)
-	_add_box(harbor, "PierDeckCenterInlay", Vector3(deck_center, 0.835, ROUTE_Z), Vector3(deck_length - 1.0, 0.025, 5.9), timber_light)
-
-	# A wider arrival plaza surrounds the terminal; the outer head widens into
-	# a proper ferry berth rather than ending as a narrow floating strip.
-	_add_box(harbor, "TerminalPlazaDeck", Vector3(155.5, 0.69, ROUTE_Z), Vector3(19.0, 0.36, 12.4), timber)
-	_add_box(harbor, "OuterBerthDeck", Vector3(179.0, 0.69, ROUTE_Z), Vector3(16.0, 0.36, 11.0), timber)
-	_add_box(harbor, "OuterBerthTrim", Vector3(179.0, 0.885, ROUTE_Z), Vector3(15.2, 0.035, 10.2), trim)
-
-	# Structural piles continue under the whole offshore deck.
-	var pile_index := 0
-	for x in range(108, 187, 6):
-		for z in [ROUTE_Z - 3.0, ROUTE_Z + 3.0]:
-			_add_cylinder(harbor, "PierPile_%02d" % pile_index, Vector3(float(x), -0.02, z), 0.19, 1.85, piling_material)
-			pile_index += 1
-	for x in [153.0, 159.0, 165.0, 171.0, 177.0, 183.0]:
-		for z in [ROUTE_Z - 5.0, ROUTE_Z + 5.0]:
-			_add_cylinder(harbor, "BerthPile_%02d" % pile_index, Vector3(x, -0.02, z), 0.23, 1.9, piling_material)
-			pile_index += 1
-
-	# Stainless-look guardrails protect the long approach; the terminal and
-	# berth openings remain clear for passenger flow and vessel access.
+	# Longitudinal support beams and paired timber piles below the waterline.
 	for side in [-1.0, 1.0]:
-		var rail_z := ROUTE_Z + side * 3.38
-		for x in range(110, 148, 4):
-			_add_cylinder(harbor, "RailPost_%s_%d" % [str(side), x], Vector3(float(x), 1.30, rail_z), 0.065, 0.94, metal)
-		_add_box(harbor, "UpperRail_%s" % str(side), Vector3(128.0, 1.72, rail_z), Vector3(38.0, 0.10, 0.10), trim)
-		_add_box(harbor, "LowerRail_%s" % str(side), Vector3(128.0, 1.22, rail_z), Vector3(38.0, 0.075, 0.075), metal)
-		for x in range(170, 183, 4):
-			_add_cylinder(harbor, "BerthRailPost_%s_%d" % [str(side), x], Vector3(float(x), 1.30, ROUTE_Z + side * 5.1), 0.065, 0.94, metal)
-		_add_box(harbor, "BerthUpperRail_%s" % str(side), Vector3(176.0, 1.72, ROUTE_Z + side * 5.1), Vector3(12.0, 0.10, 0.10), trim)
+		var beam_z: float = ROUTE_Z + side * 2.45
+		_add_box(harbor, "LongitudinalBeam_%s" % str(side), Vector3(144.0, 0.48, beam_z), Vector3(86.0, 0.38, 0.34), beam_material)
+	var pile_index := 0
+	for x in range(104, 188, 7):
+		for side in [-1.0, 1.0]:
+			var pile_z: float = ROUTE_Z + side * 2.48
+			_add_cylinder(harbor, "TimberPile_%02d" % pile_index, Vector3(float(x), -0.02, pile_z), 0.23, 2.25, pile_material)
+			pile_index += 1
 
-	# Warm, restrained pier lighting, batched as a handful of simple fixtures.
-	for index in range(6):
-		var x := 113.0 + float(index) * 13.0
-		var z := ROUTE_Z - 2.35
-		_add_cylinder(harbor, "PierLampPost_%02d" % index, Vector3(x, 1.72, z), 0.075, 1.85, metal)
-		_add_box(harbor, "PierLampHead_%02d" % index, Vector3(x, 2.68, z), Vector3(0.58, 0.16, 0.42), lamp_material)
+	# Simple square bollards; the sides remain open like the reference.
+	var post_index := 0
+	for x in range(105, 187, 10):
+		for side in [-1.0, 1.0]:
+			var post_z: float = ROUTE_Z + side * (PIER_WIDTH * 0.5 - 0.18)
+			_add_box(harbor, "TimberEdgePost_%02d" % post_index, Vector3(float(x), 1.42, post_z), Vector3(0.48, 1.35, 0.48), beam_material)
+			post_index += 1
 
-	# Modern, low-profile passenger terminal with a glazed sea-facing facade.
-	_add_box(harbor, "FerryTerminal", Vector3(155.5, 2.10, ROUTE_Z), Vector3(7.0, 2.5, 8.0), terminal_wall)
-	_add_box(harbor, "TerminalWaterfrontWindows", Vector3(159.08, 2.10, ROUTE_Z), Vector3(0.08, 1.55, 6.0), glass)
-	_add_box(harbor, "TerminalRoof", Vector3(155.5, 3.43, ROUTE_Z), Vector3(8.2, 0.20, 9.0), roof)
-	_add_box(harbor, "TerminalCanopy", Vector3(150.7, 1.83, ROUTE_Z), Vector3(2.4, 0.14, 8.5), trim)
-
-	var sign := Label3D.new()
-	sign.name = "PassengerFerrySign"
-	sign.text = "FERRY TERMINAL"
-	sign.font_size = 42
-	sign.pixel_size = 0.012
-	sign.position = Vector3(159.2, 3.0, ROUTE_Z)
-	sign.rotation.y = deg_to_rad(90.0)
-	sign.modulate = Color("#F6F0E3")
-	harbor.add_child(sign)
-
-	# Gangway meets the ferry bow at the existing berth coordinate.
-	_add_box(harbor, "FerryGangway", Vector3(187.0, 0.91, ROUTE_Z), Vector3(6.0, 0.16, 2.5), trim, deg_to_rad(3.0))
+	# A wider wooden landing at the outer end; no modern terminal building.
+	_add_box(harbor, "OuterBerthDeck", Vector3(181.5, DECK_Y, ROUTE_Z), Vector3(11.0, 0.36, 8.0), deck_material)
+	_add_box(harbor, "FerryGangway", Vector3(187.0, 0.98, ROUTE_Z), Vector3(5.0, 0.16, 2.4), alternate_plank, deg_to_rad(2.0))
+	# Retain a lightweight marker for passenger-stop lookup.
+	var terminal_marker := Node3D.new()
+	terminal_marker.name = "FerryTerminal"
+	terminal_marker.position = Vector3(174.0, DECK_Y, ROUTE_Z)
+	harbor.add_child(terminal_marker)
 	return harbor
 
 
-static func _material(color: String, roughness: float, metallic: float = 0.0, emissive: bool = false) -> StandardMaterial3D:
+static func _material(color: String, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(color)
 	material.roughness = roughness
-	material.metallic = metallic
-	if emissive:
-		material.emission_enabled = true
-		material.emission = Color(color)
-		material.emission_energy_multiplier = 0.55
 	return material
 
 
@@ -120,9 +82,9 @@ static func _add_cylinder(parent: Node3D, node_name: String, cylinder_position: 
 	instance.name = node_name
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
-	mesh.bottom_radius = radius * 1.18
+	mesh.bottom_radius = radius * 1.12
 	mesh.height = height
-	mesh.radial_segments = 10
+	mesh.radial_segments = 8
 	instance.mesh = mesh
 	instance.position = cylinder_position
 	instance.material_override = material
