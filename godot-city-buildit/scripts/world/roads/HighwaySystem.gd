@@ -187,7 +187,7 @@ static func _build_lane_markings(parent: Node3D) -> void:
 			line.size = Vector3(0.14, 0.018, HIGHWAY_LENGTH)
 			if edge_offset * side > 0.0:
 				for interval in [Vector2(z_min, opening_start), Vector2(opening_end, z_max)]:
-					var segment_length := interval.y - interval.x
+					var segment_length: float = interval.y - interval.x
 					line.size = Vector3(0.14, 0.018, segment_length)
 					line_surface.append_from(
 						line, 0,
