@@ -524,11 +524,11 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status(error)
 
 func _minimum_road_segment_cells() -> int:
-	# Residential plots are the city-block unit. Derive the minimum street
-	# segment from the standard Level 1 home's real grid footprint.
+	# One road segment is half the width of the standard Level 1 home.
+	# With a 2x2-cell home this is exactly one 2 m grid cell.
 	var home_definition: Dictionary = BuildManager.building_types.get("residential_1", {})
 	var home_footprint: Vector2i = home_definition.get("size", Vector2i(2, 2))
-	return maxi(1, maxi(home_footprint.x, home_footprint.y))
+	return maxi(1, int(ceil(float(maxi(home_footprint.x, home_footprint.y)) * 0.5)))
 
 func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 	if delta == Vector2i.ZERO:
