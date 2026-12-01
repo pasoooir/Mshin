@@ -1,4 +1,5 @@
 name: Mshin Playable Web
+# Keep PR validation and browser acceptance in sync with gameplay/visual smoke contracts.
 
 # Always rebuild Pages on main pushes. Path filters previously allowed the
 # documentation/README fallback to remain published after the playable site
