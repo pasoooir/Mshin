@@ -1034,29 +1034,29 @@ func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direct
 	var axis_cell: int = grid_pos.x if direction.x != 0 else grid_pos.y
 	if posmod(axis_cell, 4) != 0:
 		return
-	var lateral := Vector2i(-direction.y, direction.x)
-	for side_sign in [-1.0, 1.0]:
-		var lane_center := _direction_to_world(lateral) * (1.62 * side_sign)
-		var arrow_direction := direction if side_sign > 0.0 else -direction
-		var forward := _direction_to_world(arrow_direction)
-		var side := _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))
-		var arrow_y := 0.096
+	var lateral: Vector2i = Vector2i(-direction.y, direction.x)
+	for side_sign: float in [-1.0, 1.0]:
+		var lane_center: Vector3 = _direction_to_world(lateral) * (1.62 * side_sign)
+		var arrow_direction: Vector2i = direction if side_sign > 0.0 else -direction
+		var forward: Vector3 = _direction_to_world(arrow_direction)
+		var side: Vector3 = _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))
+		var arrow_y: float = 0.096
 		# Narrow shaft plus a broad triangular head form a clear road arrow.
-		var shaft_center := lane_center - forward * 0.10
+		var shaft_center: Vector3 = lane_center - forward * 0.10
 		shaft_center.y = arrow_y
-		var shaft_size := Vector3(0.48, 0.012, 0.11) if direction.x != 0 else Vector3(0.11, 0.012, 0.48)
+		var shaft_size: Vector3 = Vector3(0.48, 0.012, 0.11) if direction.x != 0 else Vector3(0.11, 0.012, 0.48)
 		_append_top_quad(surface_tool, grid_pos, shaft_center, shaft_size)
-		var base_center := lane_center + forward * 0.12
-		var tip := lane_center + forward * 0.52
+		var base_center: Vector3 = lane_center + forward * 0.12
+		var tip: Vector3 = lane_center + forward * 0.52
 		base_center.y = arrow_y
 		tip.y = arrow_y
-		var half_head_width := 0.25
+		var half_head_width: float = 0.25
 		var points: Array[Vector3] = [
 			base_center - side * half_head_width,
 			base_center + side * half_head_width,
 			tip
 		]
-		for point in points:
+		for point: Vector3 in points:
 			surface_tool.set_normal(Vector3.UP)
 			surface_tool.set_uv(Vector2(
 				(float(grid_pos.x) * GRID_SIZE + GRID_HALF + point.x) / ROAD_TEXTURE_WORLD_SCALE,
