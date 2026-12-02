@@ -5,19 +5,18 @@ signal road_removed(grid_pos: Vector2i)
 signal road_upgraded(grid_pos: Vector2i, new_level: int)
 signal road_mode_changed(active: bool)
 
-const GRID_SIZE: float = 2.0
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
-const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
+const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH
 # One cross-section is shared by every city road level and the Gateway.
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
-# 1.28 m clear sidewalk keeps the 7.4 m carriageway + curb + footway outer edge
-# exactly 5.0 m from the road centreline, aligned to the 2 m plot grid.
-const SIDEWALK_CLEAR_WIDTH: float = 1.28
+# Shared placement geometry preserves the main branch's 1.28 m clear sidewalk.
+const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH
 const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH]
-const CURB_WIDTH: float = 0.08
-# Keep the sidewalk's inner edge exactly flush with the outer curb face.
-const CURB_OVERLAP: float = 0.02
+const CURB_WIDTH: float = PlacementGeometry.CURB_WIDTH
+const CURB_OVERLAP: float = PlacementGeometry.CURB_OVERLAP
 # Each half-cell arm overlaps its neighbor slightly so connected road surfaces cannot expose seams.
 const ROAD_SURFACE_ARM_OVERLAP: float = 0.01
 const PEDESTRIAN_SURFACE_ARM_OVERLAP: float = 0.02
