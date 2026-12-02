@@ -59,6 +59,7 @@ var _gateway_connected_roads: Dictionary = {}
 # sidewalks and junction paving), not merely by the logical traffic graph.
 var _road_surface_occupancy: Dictionary = {}
 var _pedestrian_surface_occupancy: Dictionary = {}
+var _junction_pedestrian_occupancy: Dictionary = {}
 var _road_surface_occupancy_dirty := true
 var _road_preview_root: Node3D
 var _road_preview_cells: Array[Vector2i] = []
@@ -362,9 +363,16 @@ func is_cell_covered_by_pedestrian_surface(grid_pos: Vector2i) -> bool:
 	return _pedestrian_surface_occupancy.has(grid_pos)
 
 
+func is_cell_covered_by_junction_pedestrian_surface(grid_pos: Vector2i) -> bool:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	return _junction_pedestrian_occupancy.has(grid_pos)
+
+
 func _rebuild_road_surface_occupancy() -> void:
 	_road_surface_occupancy.clear()
 	_pedestrian_surface_occupancy.clear()
+	_junction_pedestrian_occupancy.clear()
 	_road_surface_occupancy_dirty = false
 	const HALF_SEGMENT := ROAD_SURFACE_ARM_LENGTH * 0.5
 	const EDGE_EPSILON := 0.001
@@ -436,9 +444,11 @@ func _rebuild_road_surface_occupancy() -> void:
 					var pad_half := sidewalk_width * 0.5
 					_mark_surface_rect(_road_surface_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					_mark_surface_rect(_pedestrian_surface_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
+					_mark_surface_rect(_junction_pedestrian_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					if road_tile_kind == TILE_CORNER:
 						_mark_surface_rect(_road_surface_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
 						_mark_surface_rect(_pedestrian_surface_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
+						_mark_surface_rect(_junction_pedestrian_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
 
 
 func _mark_surface_rect(occupancy: Dictionary, min_x: float, max_x: float, min_z: float, max_z: float, edge_epsilon: float) -> void:
