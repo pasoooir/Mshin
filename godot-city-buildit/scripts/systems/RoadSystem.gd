@@ -1130,13 +1130,26 @@ func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Ve
 	return 2
 
 func _add_surface(array_mesh: ArrayMesh, surface_tool: SurfaceTool, material: Material, expected_boxes: int) -> void:
-	if expected_boxes <= 0:
+	# Expected box counts describe intended geometry, not what SurfaceTool
+	# actually emitted. Empty tools must never create a mesh surface.
+	if expected_boxes <= 0 or surface_tool.get_vertex_count() < 3:
 		return
 	var arrays := surface_tool.commit_to_arrays()
-	if arrays[Mesh.ARRAY_VERTEX].is_empty():
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if vertices.size() < 3 or indices.size() < 3 or indices.size() % 3 != 0:
 		return
+	for vertex_index in indices:
+		if vertex_index < 0 or vertex_index >= vertices.size():
+			push_error("[RoadSystem] Refusing road surface with an out-of-range vertex index.")
+			return
 	var surface_index := array_mesh.get_surface_count()
 	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# Godot can reject malformed/empty surface arrays. Only assign a material
+	# after confirming that add_surface_from_arrays actually added the surface.
+	if array_mesh.get_surface_count() <= surface_index:
+		push_error("[RoadSystem] Road surface creation failed validation.")
+		return
 	array_mesh.surface_set_material(surface_index, material)
 
 func _get_asphalt_material() -> StandardMaterial3D:
