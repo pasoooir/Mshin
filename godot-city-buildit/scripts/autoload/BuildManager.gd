@@ -350,10 +350,15 @@ func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector
 	for _distance in range(max_distance):
 		if road_system.has_road(cell):
 			return road_system.is_road_connected_to_gateway(cell)
-		# The starter street has two logical lane rows for traffic, but the
-		# shadow row is the near-side access boundary. Never walk across its
-		# asphalt footprint to the far-side row when this access tile is cut.
+		# The starter street stores its two traffic lanes as separate graph
+		# rows, while only the primary row owns the rendered carriageway. When
+		# an access ray reaches the near-side shadow row from the sidewalk,
+		# resolve it to the paired primary road instead of stopping one cell
+		# before the connected network.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
+			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
+			if road_system.has_road(paired_primary_cell):
+				return road_system.is_road_connected_to_gateway(paired_primary_cell)
 			return false
 		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
 			return false
