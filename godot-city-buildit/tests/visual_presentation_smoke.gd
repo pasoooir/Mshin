@@ -137,7 +137,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Fine 2 m road-placement grid must appear only while drawing roads and follow road-mode changes")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.28, 1.28, 1.28, 1.28]") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
+	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = 1.28") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
 		push_error("[VisualPresentationSmoke] City roads must render separated 1.28 m sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
@@ -146,6 +146,30 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var road_system := RoadSystemScript.new()
+	# Check the actual shared geometry contract, not just source-code labels.
+	# Every city level and the Gateway must share a 7.4 m asphalt carriageway.
+	for road_level in range(1, 5):
+		var cross_section: Dictionary = road_system._get_road_cross_section(road_level)
+		var asphalt_width := float(cross_section["asphalt_width"])
+		var sidewalk_width := float(cross_section["sidewalk_width"])
+		var outer_extent := float(cross_section["outer_extent"])
+		if not is_equal_approx(asphalt_width, 7.4) or not is_equal_approx(sidewalk_width, 1.28) or not is_equal_approx(outer_extent, 5.0):
+			push_error("[VisualPresentationSmoke] Road cross-section must be 7.4 m asphalt + 1.28 m sidewalk with a 5.0 m outer edge")
+			road_system.free()
+			get_tree().quit(1)
+			return
+		# The outer sidewalk edge must land exactly on the first plot boundary.
+		if not is_zero_approx(fposmod(outer_extent + RoadSystemScript.GRID_HALF, RoadSystemScript.GRID_SIZE)):
+			push_error("[VisualPresentationSmoke] Sidewalk outer edge must align with the 2 m build grid without invading the next plot")
+			road_system.free()
+			get_tree().quit(1)
+			return
+	var gateway_section: Dictionary = road_system._get_road_cross_section(1, true)
+	if not is_equal_approx(float(gateway_section["asphalt_width"]), 7.4) or not is_zero_approx(float(gateway_section["sidewalk_width"])):
+		push_error("[VisualPresentationSmoke] Gateway must preserve the same 7.4 m asphalt width without a city sidewalk")
+		road_system.free()
+		get_tree().quit(1)
+		return
 	var sidewalk_texture := road_system._create_sidewalk_texture()
 	var sidewalk_image := sidewalk_texture.get_image()
 	var grout_pixel := sidewalk_image.get_pixel(0, 0)
