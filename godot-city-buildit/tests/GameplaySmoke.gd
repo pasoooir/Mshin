@@ -5882,9 +5882,14 @@ func _run_gameplay_test() -> void:
 	_check(needs_hud.find_child("ResidentialPlanStatus", true, false) is Label, "Residential plan must clearly show whether materials are missing or the home is ready.")
 	var utility_load_preview := needs_hud.find_child("ResidentialUtilityLoadSummary", true, false) as Label
 	_check(utility_load_preview != null and utility_load_preview.text.contains("UTILITY LOAD (CURRENT → AFTER)") and utility_load_preview.text.contains("remains constant"), "The selected-home upgrade plan must disclose the current per-home utility load and avoid implying an unsupported level-based increase.")
-	var home_material_tokens: Array = needs_hud.residential_overlay.find_children("ResidentialNeed_*", "Button", true, false)
-	_check(needs_hud._residential_world_orbit != null and needs_hud._residential_world_orbit.get_child_count() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "A selected home must show its required upgrade materials as real 3D hex platforms around the building.")
-	_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable projected token.")
+	var home_material_tokens: Array = []
+	if is_instance_valid(needs_hud.residential_overlay):
+		home_material_tokens = needs_hud.residential_overlay.find_children("ResidentialNeed_*", "Button", true, false)
+	else:
+		_check(false, "Selecting a residential building must create the residential overlay before material-token checks.")
+	if is_instance_valid(home):
+		_check(needs_hud._residential_world_orbit != null and needs_hud._residential_world_orbit.get_child_count() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "A selected home must show its required upgrade materials as real 3D hex platforms around the building.")
+		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable projected token.")
 	_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 	if home_material_tokens.size() > 0:
 		var home_hex := needs_hud._residential_world_orbit.get_child(0) as Node3D
