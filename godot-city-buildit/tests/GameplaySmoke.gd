@@ -2966,6 +2966,7 @@ func _test_road_painting_drag(road_system) -> void:
 	_check(shortened_commit_route == [Vector2i(6, 0)], "The committed route must match the final finger position, not the farthest preview point.")
 	input_node._end_road_stroke(79)
 	_check(road_system.has_road(Vector2i(6, 0)) and not road_system.has_road(Vector2i(7, 0)), "Only the final straight endpoint may be paved after dragging backward.");
+	_check(road_system.remove_road(Vector2i(6, 0)), "The committed straight-stroke fixture must be removed before subsequent road topology tests.")
 	road_system.set_road_mode(false)
 
 	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
