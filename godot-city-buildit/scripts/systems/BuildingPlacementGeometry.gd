@@ -3,6 +3,7 @@ extends RefCounted
 ## Road rendering, building placement and road-access validation must use this profile.
 
 const GRID_SIZE: float = 2.0
+const GRID_SNAP_EPSILON: float = 0.001
 const ASPHALT_WIDTH: float = 7.4
 const CURB_WIDTH: float = 0.08
 const CURB_OVERLAP: float = 0.02
@@ -35,7 +36,7 @@ static func footprint_center_world(anchor: Vector2i, size: Vector2i, world_y: fl
 ## Input and previews track the footprint centre, while saves/occupancy store its top-left anchor.
 static func world_to_footprint_anchor(world_position: Vector3, size: Vector2i) -> Vector2i:
 	var anchor_world := world_position - Vector3(float(size.x) * GRID_SIZE * 0.5, 0.0, float(size.y) * GRID_SIZE * 0.5)
-	return Vector2i(floori(anchor_world.x / GRID_SIZE), floori(anchor_world.z / GRID_SIZE))
+	return Vector2i(floori((anchor_world.x + GRID_SNAP_EPSILON) / GRID_SIZE), floori((anchor_world.z + GRID_SNAP_EPSILON) / GRID_SIZE))
 
 
 static func grid_cell_world_rect(cell: Vector2i) -> Rect2:
