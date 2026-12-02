@@ -5949,6 +5949,16 @@ func _run_gameplay_test() -> void:
 	var home_footprint: Vector2i = home.definition.get("size", Vector2i(2, 2))
 	var home_center_offset := Vector3((home_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (home_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var home_center_world: Vector3 = BuildManager.grid_to_world(home.grid_pos) + home_center_offset
+	# Trace the exact node state before any Node3D world-transform access. A valid
+	# Object can still be detached from the SceneTree after queue_free/remove_child.
+	print("[MoveTrace] home_id=%s inside_tree=%s queued_for_deletion=%s parent=%s registered=%s grid=%s" % [
+		str(home.get_instance_id()),
+		str(home.is_inside_tree()),
+		str(home.is_queued_for_deletion()),
+		str(home.get_parent().get_path()) if is_instance_valid(home.get_parent()) else "<no-parent>",
+		str(BuildManager.buildings.get(home.building_id) == home),
+		str(home.grid_pos)
+	])
 	# Start on the second cell of the 2x2 footprint, not its anchor cell.
 	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(-3, 3))
 	var move_input_screen: Vector2 = active_move_camera.unproject_position(home.global_position + Vector3(0.0, 3.5, 0.0))
