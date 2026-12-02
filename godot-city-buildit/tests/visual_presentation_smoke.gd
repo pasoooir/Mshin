@@ -225,7 +225,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] WorldPresentation must delegate highway construction to RoadGeometry/HighwaySystem")
 		get_tree().quit(1)
 		return
-	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH := 7.4") or not road_system_source.contains("func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:") and road_system_source.contains("var cross_section := _get_road_cross_section(road_level, is_gateway)") and road_system_source.contains("\"asphalt_width\": asphalt_width") and road_system_source.contains("\"sidewalk_width\": sidewalk_width") or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
+	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH := 7.4") or not (road_system_source.contains("func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:") and road_system_source.contains("var cross_section := _get_road_cross_section(road_level, is_gateway)") and road_system_source.contains("\"asphalt_width\": asphalt_width") and road_system_source.contains("\"sidewalk_width\": sidewalk_width")) or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
 		push_error("[VisualPresentationSmoke] Gateway must preserve its exact cell, width and explicit mesh normals")
 		get_tree().quit(1)
 		return
