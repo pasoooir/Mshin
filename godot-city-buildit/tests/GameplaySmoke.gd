@@ -3039,7 +3039,7 @@ func _test_drag_gestures_do_not_place() -> void:
 	# event path, not by calling BuildManager.place_building directly.
 	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-10, 2))
 	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(-8, 2))
-	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(-6, 3))
+	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(-6, 2))
 
 	# A two-finger gesture must remain camera navigation and never place.
 	var initial_count: int = BuildManager.buildings.size()
