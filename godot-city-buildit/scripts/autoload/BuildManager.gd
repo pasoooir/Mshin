@@ -338,7 +338,7 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 			continue
 		var probe_cell: Vector2i = probe["cell"]
 		if road_system.is_cell_covered_by_pedestrian_surface(probe_cell):
-			frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0})
+			frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
 	var cursor := 0
 	var max_distance := PlacementGeometry.max_access_cells() + 2
 	while cursor < frontier.size():
@@ -347,7 +347,8 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 		var cell: Vector2i = state["cell"]
 		var heading: Vector2i = state["heading"]
 		var distance: int = state["distance"]
-		var visit_key := "%d:%d:%d:%d" % [cell.x, cell.y, heading.x, heading.y]
+		var junction_exit: bool = bool(state.get("junction_exit", false))
+		var visit_key := "%d:%d:%d:%d:%s" % [cell.x, cell.y, heading.x, heading.y, str(junction_exit)]
 		if visited.has(visit_key):
 			continue
 		visited[visit_key] = true
@@ -371,18 +372,20 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 				var neighbour: Vector2i = cell + direction
 				var neighbour_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(neighbour)
 				if road_system.has_road(neighbour) or neighbour_is_shadow:
-					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
+					if on_junction_corner or junction_exit or direction == heading:
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
 				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
 					var neighbour_is_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(neighbour)
 					if on_junction_corner or neighbour_is_junction_corner or direction == heading:
-						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": on_junction_corner and not neighbour_is_junction_corner})
 				elif road_system.is_cell_covered_by_road_surface(neighbour):
-					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
+					if on_junction_corner or junction_exit or direction == heading:
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
 		elif heading != Vector2i.ZERO:
 			var next_cell: Vector2i = cell + heading
 			var next_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(next_cell)
 			if road_system.has_road(next_cell) or next_is_shadow or road_system.is_cell_covered_by_road_surface(next_cell):
-				frontier.append({"cell": next_cell, "heading": heading, "distance": distance + 1})
+				frontier.append({"cell": next_cell, "heading": heading, "distance": distance + 1, "junction_exit": false})
 	return false
 
 func is_building_operational(building: Node) -> bool:
