@@ -479,6 +479,11 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if is_instance_valid(building):
 			building.queue_free()
 	BuildManager.buildings.clear()
+	# Region snapshots are also restored during live region switches and tests.
+	# Clear the secondary occupancy index before rebuilding; otherwise stale
+	# references to queued old buildings block every restored footprint.
+	BuildManager.building_cells.clear()
+	BuildManager.factory_count = 0
 	road_system.clear_roads()
 	var pending_roads: Array = road_data.duplicate(true)
 	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
