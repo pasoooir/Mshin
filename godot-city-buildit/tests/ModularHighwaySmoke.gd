@@ -2,6 +2,7 @@ extends SceneTree
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
 
 var failures: Array[String] = []
@@ -23,6 +24,9 @@ func _initialize() -> void:
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
 	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
+	var marking_points := PackedVector3Array([Vector3(-2.0, 0.1, 0.0), Vector3(2.0, 0.1, 0.0)])
+	var thin_marking_widths := PackedFloat32Array([0.075, 0.075])
+	_expect(RoadGeometryScript.validate_path(marking_points, thin_marking_widths), "RoadGeometry must accept valid 75 mm painted centre-line ribbons.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_expect(road_source.contains("const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4") and road_source.contains("const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]"), "Every city road level must retain the same 7.4 m asphalt width.")
 	_expect(road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]") and road_source.contains("_pedestrian_edge_offset(side_extent) - CURB_WIDTH * 0.5") and road_source.contains("_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5") and road_source.contains("func _add_intersection_corner_sidewalks("), "City roads must have continuous 1.4 m sidewalks meeting the curb outside the fixed 7.4 m asphalt carriageway, including junction corners.")
