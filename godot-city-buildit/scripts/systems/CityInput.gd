@@ -15,6 +15,8 @@ const LONG_PRESS_SECONDS: float = 0.55
 var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
+var road_stroke_start_cell: Dictionary = {}
+var road_stroke_start_has_road: Dictionary = {}
 var road_stroke_cells: Dictionary = {}
 var road_stroke_lookup: Dictionary = {}
 var road_stroke_direction: Dictionary = {}
@@ -520,8 +522,10 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		_set_status("Road system is unavailable.")
 		return
 	road_stroke_last_cell[pointer_id] = cell
+	road_stroke_start_cell[pointer_id] = cell
+	road_stroke_start_has_road[pointer_id] = road_system.has_road(cell)
 	if road_system.has_road(cell):
-		_set_status("Drag from this connected road to preview an extension.")
+		_set_status("Drag from this connected road to preview a straight extension.")
 		return
 	var candidate: Array[Vector2i] = [cell]
 	var error: String = road_system.get_road_path_placement_error(candidate)
@@ -534,12 +538,6 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 		road_system.update_road_preview(candidate, false)
 		_set_status(error)
 
-func _minimum_road_segment_cells() -> int:
-	# One road tile is the smallest paving increment (half the width of the
-	# standard 2-cell residential frontage). Allow a turn after one tile so
-	# short driveways and compact city intersections are easy to draw.
-	return 1
-
 func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 	if delta == Vector2i.ZERO:
 		return Vector2i.ZERO
@@ -547,103 +545,64 @@ func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 		return Vector2i(1 if delta.x > 0 else -1, 0)
 	return Vector2i(0, 1 if delta.y > 0 else -1)
 
-static func resolve_road_direction_sample(current_direction: Vector2i, requested_direction: Vector2i, pending_direction: Vector2i, pending_samples: int, run_length: int, minimum_segment: int = 1) -> Dictionary:
-	if requested_direction == Vector2i.ZERO:
-		return {"accepted": false, "direction": current_direction, "pending_direction": pending_direction, "pending_samples": pending_samples}
-	if current_direction == Vector2i.ZERO:
-		return {"accepted": true, "direction": requested_direction, "pending_direction": Vector2i.ZERO, "pending_samples": 0}
-	if requested_direction == current_direction:
-		return {"accepted": true, "direction": current_direction, "pending_direction": Vector2i.ZERO, "pending_samples": 0}
-	if run_length < minimum_segment:
-		return {"accepted": false, "direction": current_direction, "pending_direction": pending_direction, "pending_samples": pending_samples}
-	var next_samples := pending_samples + 1 if pending_direction == requested_direction else 1
-	if next_samples < 2:
-		return {"accepted": false, "direction": current_direction, "pending_direction": requested_direction, "pending_samples": next_samples}
-	return {"accepted": true, "direction": requested_direction, "pending_direction": Vector2i.ZERO, "pending_samples": 0}
+static func resolve_straight_road_stroke(start_cell: Vector2i, target_cell: Vector2i, locked_direction: Vector2i) -> Dictionary:
+	var delta := target_cell - start_cell
+	var direction := locked_direction
+	if direction == Vector2i.ZERO:
+		if delta == Vector2i.ZERO:
+			return {"direction": Vector2i.ZERO, "distance": 0, "endpoint": start_cell}
+		if absi(delta.x) >= absi(delta.y):
+			direction = Vector2i(1 if delta.x > 0 else -1, 0)
+		else:
+			direction = Vector2i(0, 1 if delta.y > 0 else -1)
+	var distance := maxi(0, delta.x * direction.x + delta.y * direction.y)
+	return {"direction": direction, "distance": distance, "endpoint": start_cell + direction * distance}
 
 func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
-	if world_position == null or not road_stroke_last_cell.has(pointer_id):
+	if world_position == null or not road_stroke_start_cell.has(pointer_id):
 		return
 	var target_cell: Vector2i = BuildManager.world_to_grid(world_position)
-	var last_cell: Vector2i = road_stroke_last_cell[pointer_id]
-	var target_delta := target_cell - last_cell
-	if target_delta == Vector2i.ZERO:
-		return
-
-	# Snap against the last accepted road cell, not the previous finger event.
-	# This accumulates sub-cell/jitter movement and keeps the route cardinal.
-	var requested_direction := _cardinal_direction_from_delta(target_delta)
+	var start_cell: Vector2i = road_stroke_start_cell[pointer_id]
 	var direction: Vector2i = road_stroke_direction.get(pointer_id, Vector2i.ZERO)
-	var run_length := int(road_stroke_run_length.get(pointer_id, 0))
-	var direction_result := resolve_road_direction_sample(
-		direction,
-		requested_direction,
-		road_stroke_pending_direction.get(pointer_id, Vector2i.ZERO),
-		int(road_stroke_pending_samples.get(pointer_id, 0)),
-		run_length,
-		_minimum_road_segment_cells()
-	)
-	road_stroke_pending_direction[pointer_id] = direction_result.pending_direction
-	road_stroke_pending_samples[pointer_id] = direction_result.pending_samples
-	if not bool(direction_result.accepted):
+	var stroke_result := resolve_straight_road_stroke(start_cell, target_cell, direction)
+	direction = stroke_result.direction
+	if direction == Vector2i.ZERO:
 		return
-	if direction != direction_result.direction:
-		run_length = 0
-	direction = direction_result.direction
-
+	road_stroke_direction[pointer_id] = direction
+	var distance := int(stroke_result.distance)
 	var road_system = _road_system()
 	if road_system == null:
 		return
-	var target_axis := target_cell.x if direction.x != 0 else target_cell.y
-	var last_axis := last_cell.x if direction.x != 0 else last_cell.y
-	var direction_axis := direction.x if direction.x != 0 else direction.y
-	var signed_distance := (target_axis - last_axis) * direction_axis
-	if signed_distance <= 0:
+	var route: Array[Vector2i] = []
+	var route_lookup: Dictionary = {}
+	var starts_on_existing_road := bool(road_stroke_start_has_road.get(pointer_id, false))
+	if distance > 0:
+		if not starts_on_existing_road:
+			route.append(start_cell)
+			route_lookup[start_cell] = true
+		for step in range(1, distance + 1):
+			var cell: Vector2i = start_cell + direction * step
+			if not road_system.has_road(cell):
+				route.append(cell)
+				route_lookup[cell] = true
+	if route.is_empty():
+		road_stroke_cells[pointer_id] = route
+		road_stroke_lookup[pointer_id] = route_lookup
+		road_stroke_last_cell[pointer_id] = start_cell
+		road_system.clear_road_preview()
+		_set_status("Road preview cancelled at its starting point.")
 		return
-
-	# Keep the route array and membership set for the whole finger session.
-	# A drag event now examines only newly crossed cells; it never copies or
-	# searches the complete route accumulated by earlier events.
-	var route: Array[Vector2i] = road_stroke_cells[pointer_id]
-	var route_lookup: Dictionary = road_stroke_lookup[pointer_id]
-	var new_cells: Array[Vector2i] = []
-	var candidate_lookup: Dictionary = route_lookup.duplicate()
-	for _step in range(signed_distance):
-		var next_cell := last_cell + direction
-		# Reversing over the preview or an existing road moves the endpoint
-		# without inserting duplicate paving cells.
-		if not candidate_lookup.has(next_cell) and not road_system.has_road(next_cell):
-			new_cells.append(next_cell)
-			candidate_lookup[next_cell] = true
-		last_cell = next_cell
-		run_length += 1
-
-	# Validate only the newly crossed cells against the already accepted route.
-	# This makes total drag validation linear in the number of road tiles.
-	if not new_cells.is_empty():
-		var error: String = road_system.get_road_path_extension_error(route_lookup, new_cells)
-		if not error.is_empty():
-			var rejected_preview: Array[Vector2i] = []
-			for accepted_cell in route:
-				rejected_preview.append(accepted_cell)
-			for rejected_cell in new_cells:
-				rejected_preview.append(rejected_cell)
-			road_system.update_road_preview(rejected_preview, false)
-			_set_status(error)
-			return
-		for cell in new_cells:
-			route.append(cell)
-			route_lookup[cell] = true
-
-	road_stroke_direction[pointer_id] = direction
-	road_stroke_last_cell[pointer_id] = last_cell
-	road_stroke_run_length[pointer_id] = run_length
+	var error: String = road_system.get_road_path_placement_error(route)
 	road_stroke_cells[pointer_id] = route
 	road_stroke_lookup[pointer_id] = route_lookup
-	if not new_cells.is_empty():
-		road_system.update_road_preview(route, true)
-		_set_status("Preview: %d free road tiles. Release to build." % route.size())
+	road_stroke_last_cell[pointer_id] = stroke_result.endpoint
+	road_stroke_run_length[pointer_id] = distance
+	road_system.update_road_preview(route, error.is_empty())
+	if error.is_empty():
+		_set_status("Preview: %d straight road tiles. Release to build." % route.size())
+	else:
+		_set_status(error)
 
 func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
 	# The road graph is cardinal; never generate diagonal-only contacts.
@@ -663,8 +622,9 @@ func _end_road_stroke(pointer_id: int) -> void:
 	var route: Array[Vector2i] = []
 	for saved_cell in road_stroke_cells.get(pointer_id, []):
 		route.append(saved_cell)
+	var has_direction: bool = road_stroke_direction.get(pointer_id, Vector2i.ZERO) != Vector2i.ZERO
 	_clear_road_stroke(pointer_id)
-	if route.is_empty():
+	if route.is_empty() or not has_direction:
 		return
 	_commit_road_path(route)
 
@@ -675,6 +635,8 @@ func _clear_road_stroke(pointer_id: int) -> void:
 			roads.clear_road_preview()
 	road_stroke_active.erase(pointer_id)
 	road_stroke_last_cell.erase(pointer_id)
+	road_stroke_start_cell.erase(pointer_id)
+	road_stroke_start_has_road.erase(pointer_id)
 	road_stroke_cells.erase(pointer_id)
 	road_stroke_lookup.erase(pointer_id)
 	road_stroke_direction.erase(pointer_id)
@@ -701,6 +663,8 @@ func _cancel_all_road_strokes() -> void:
 		roads.clear_road_preview()
 	road_stroke_active.clear()
 	road_stroke_last_cell.clear()
+	road_stroke_start_cell.clear()
+	road_stroke_start_has_road.clear()
 	road_stroke_cells.clear()
 	road_stroke_lookup.clear()
 	road_stroke_direction.clear()
