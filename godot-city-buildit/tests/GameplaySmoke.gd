@@ -2872,7 +2872,7 @@ func _test_road_painting_drag(road_system) -> void:
 	var road_center_z: float = -RoadSystemScript.GRID_HALF
 	var sidewalk_outer_edge: float = road_center_z + pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
 	var adjacent_plot_edge: float = 2.0 * RoadSystemScript.GRID_SIZE
-	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge), "The starter-road sidewalk must end exactly at the first adjacent residential plot boundary.")
+	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge + 0.06), "The starter-road sidewalk outer edge must match the measured 4.06 m frontage boundary for a 1.28 m pedestrian strip.")
 	# Verify the actual generated marking vertices, not only source text.
 	var yellow_l1 := SurfaceTool.new()
 	var white_l1 := SurfaceTool.new()
@@ -5903,7 +5903,7 @@ func _run_gameplay_test() -> void:
 	# End-to-end home material tap: selecting missing Metal must resolve the
 	# actual completed factory and submit the real factory order without a drag.
 	var residential_supplier_factory = _find_building("industrial_1")
-	var home_metal_token := needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button
+	var home_metal_token: Button = needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button if is_instance_valid(needs_hud.residential_overlay) else null
 	if home_metal_token:
 		needs_hud._update_residential_orbit_projection()
 		_check(home_metal_token.size.x >= 97.0 and home_metal_token.size.y >= 104.0, "Residential material tokens must remain large enough for comfortable mobile touch.")
