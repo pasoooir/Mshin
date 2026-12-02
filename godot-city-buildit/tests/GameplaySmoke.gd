@@ -6427,10 +6427,18 @@ func _run_gameplay_test() -> void:
 	var hardware_access_path: Array[Vector2i] = []
 	for road_y in range(1, 11):
 		hardware_access_path.append(Vector2i(-15, road_y))
-	var added_hardware_access_road := false
-	if not road_system.has_road(hardware_access_path[0]):
-		added_hardware_access_road = road_system.place_road_path(hardware_access_path)
-	_check(road_system.has_road(hardware_access_path[0]) and road_system.has_road(hardware_access_path[-1]) and road_system.is_road_connected_to_gateway(hardware_access_path[-1]), "Hardware Store fixture must have a ten-cell city road connected to the Gateway.")
+	var added_hardware_access_cells: Array[Vector2i] = []
+	var hardware_access_path_ok := true
+	# Complete every missing segment in order. A pre-existing first tile must
+	# not cause the remaining nine tiles to be skipped.
+	for road_cell in hardware_access_path:
+		if road_system.has_road(road_cell):
+			continue
+		if not road_system.place_road(road_cell):
+			hardware_access_path_ok = false
+			break
+		added_hardware_access_cells.append(road_cell)
+	_check(hardware_access_path_ok and road_system.has_road(hardware_access_path[0]) and road_system.has_road(hardware_access_path[-1]) and road_system.is_road_connected_to_gateway(hardware_access_path[-1]), "Hardware Store fixture must have a complete ten-cell city road connected to the Gateway.")
 	var previous_level := GameManager.level
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
@@ -6483,11 +6491,10 @@ func _run_gameplay_test() -> void:
 	_check(hardware_component.get_slot(0).is_empty() and StorageManager.get_count("hammer") == 1, "Collecting the finished Hammer must transfer it to City Storage and clear the store queue slot.")
 	BuildManager.unregister_building(hardware.building_id)
 	hardware.queue_free()
-	if added_hardware_access_road:
-		for road_index in range(hardware_access_path.size() - 1, -1, -1):
-			var road_cell: Vector2i = hardware_access_path[road_index]
-			if road_system.has_road(road_cell):
-				road_system.remove_road(road_cell)
+	for road_index in range(added_hardware_access_cells.size() - 1, -1, -1):
+		var road_cell: Vector2i = added_hardware_access_cells[road_index]
+		if road_system.has_road(road_cell):
+			road_system.remove_road(road_cell)
 	await get_tree().process_frame
 	await _test_all_store_production_panels(production_hud)
 	GameManager.level = previous_level
