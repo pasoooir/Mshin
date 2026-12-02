@@ -2944,7 +2944,7 @@ func _test_road_painting_drag(road_system) -> void:
 
 	# One touch is locked to a straight heading from its original road cell.
 	var snap_start := Vector2i(5, 0)
-	var road_count_before_cancel := road_system.get_road_count()
+	var road_count_before_cancel: int = road_system.get_road_count()
 	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 0))))
 	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 2))))
