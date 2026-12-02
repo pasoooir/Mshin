@@ -326,9 +326,10 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null or not road_system.has_method("is_cell_covered_by_pedestrian_surface"):
 		return false
-	# Seed a walkability search from every edge of the complete rotated footprint.
-	# Sidewalk cells can turn around junction corners; asphalt can only be crossed
-	# straight toward its owning road segment, never sideways across traffic lanes.
+	# Seed one walk path per edge of the complete rotated footprint. Ordinary
+	# sidewalks continue toward their frontage only; junction corner pads may
+	# turn onto the intersecting sidewalk, preventing a false route around a
+	# disconnected starter lane.
 	var frontier: Array[Dictionary] = []
 	var visited: Dictionary = {}
 	for probe_index in range(PlacementGeometry.access_probe_count(size)):
@@ -337,7 +338,7 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 			continue
 		var probe_cell: Vector2i = probe["cell"]
 		if road_system.is_cell_covered_by_pedestrian_surface(probe_cell):
-			frontier.append({"cell": probe_cell, "heading": Vector2i.ZERO, "distance": 0})
+			frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0})
 	var cursor := 0
 	var max_distance := PlacementGeometry.max_access_cells() + 2
 	while cursor < frontier.size():
@@ -365,13 +366,16 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 			continue
 		var on_sidewalk: bool = road_system.is_cell_covered_by_pedestrian_surface(cell)
 		if on_sidewalk:
+			var on_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(cell)
 			for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
 				var neighbour: Vector2i = cell + direction
 				var neighbour_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(neighbour)
 				if road_system.has_road(neighbour) or neighbour_is_shadow:
 					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
 				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
-					frontier.append({"cell": neighbour, "heading": Vector2i.ZERO, "distance": distance + 1})
+					var neighbour_is_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(neighbour)
+					if on_junction_corner or neighbour_is_junction_corner or direction == heading:
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
 				elif road_system.is_cell_covered_by_road_surface(neighbour):
 					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
 		elif heading != Vector2i.ZERO:
