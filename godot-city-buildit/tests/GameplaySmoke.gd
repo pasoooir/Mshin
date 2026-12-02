@@ -2853,6 +2853,8 @@ func _test_road_painting_drag(road_system) -> void:
 	_check(is_equal_approx(pedestrian_edge, 3.72), "The curb/sidewalk join must retain the intended 2 cm overlap beyond the asphalt edge.")
 	_check(is_equal_approx(RoadSystemScript.ROAD_SURFACE_ARM_LENGTH, 1.01), "Adjacent asphalt half-cell arms must overlap by 1 cm to avoid exposed seams.")
 	_check(is_equal_approx(RoadSystemScript.PEDESTRIAN_SURFACE_ARM_LENGTH, 1.02), "Curb and sidewalk half-cell arms must overlap by 2 cm for continuous pedestrian edges.")
+	_check(RoadSystemScript.SIDEWALK_SURFACE_CENTER_Y + 0.03 > RoadSystemScript.ROAD_SURFACE_Y + RoadSystemScript.ROAD_SURFACE_HEIGHT * 0.5, "Paver sidewalk tops must sit above the terrain and asphalt top so the stone surface cannot disappear under the ground.")
+	_check(is_equal_approx(RoadSystemScript.CENTERLINE_DASH_WIDTH, 0.12) and is_equal_approx(RoadSystemScript.CENTERLINE_DASH_LENGTH, 0.72), "Level-one centerline dashes must be wide and long enough to remain visible at normal mobile zoom.")
 	var straight_dirs: Array[Vector2i] = [RoadSystemScript.DIR_LEFT, RoadSystemScript.DIR_RIGHT]
 	var corner_dirs: Array[Vector2i] = [RoadSystemScript.DIR_UP, RoadSystemScript.DIR_RIGHT]
 	var tee_dirs: Array[Vector2i] = [RoadSystemScript.DIR_UP, RoadSystemScript.DIR_LEFT, RoadSystemScript.DIR_RIGHT]
