@@ -103,6 +103,11 @@ jobs:
           godot --headless --path godot-city-buildit --export-release "Web" "$GITHUB_WORKSPACE/site/road-showcase/index.html"
           cp /tmp/mshin-project.godot godot-city-buildit/project.godot
           test -s "$GITHUB_WORKSPACE/site/road-showcase/index.html"
+          # The boot splash is a project resource and must accompany every
+          # independently exported Godot build, not only the primary game.
+          cp godot-city-buildit/Intro.jpg "$GITHUB_WORKSPACE/site/road-showcase/Intro.jpg"
+          test -s "$GITHUB_WORKSPACE/site/road-showcase/Intro.jpg"
+          cmp Intro.jpg "$GITHUB_WORKSPACE/site/road-showcase/Intro.jpg"
           mkdir -p "$GITHUB_WORKSPACE/site/game/latest"
           cat > "$GITHUB_WORKSPACE/site/game/latest/index.html" <<EOF
           <!doctype html>
