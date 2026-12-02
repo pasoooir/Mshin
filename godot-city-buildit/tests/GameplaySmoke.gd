@@ -1,6 +1,7 @@
 extends Node3D
 
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
+const BuildingPlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 
 const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
@@ -58,6 +59,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 	traffic_test_fleet_signal_count += 1
 
 func _ready() -> void:
+	_test_building_placement_geometry_profile()
 	_test_straight_road_stroke_lock()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
@@ -69,6 +71,37 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
+
+
+func _test_building_placement_geometry_profile() -> void:
+	var geometry = BuildingPlacementGeometryScript
+	_check(is_equal_approx(geometry.GRID_SIZE, 2.0), "Building placement and roads must share the 2 m grid.")
+	_check(is_equal_approx(geometry.ASPHALT_WIDTH, 7.4), "Building clearance must use the exact 7.4 m road carriageway width.")
+	_check(is_equal_approx(geometry.CURB_WIDTH, 0.08) and is_equal_approx(geometry.CURB_OVERLAP, 0.02), "Road clearance must use the rendered curb dimensions.")
+	_check(is_equal_approx(geometry.SIDEWALK_WIDTH, 1.4), "Building clearance must use the rendered sidewalk width.")
+	_check(geometry.max_access_cells() == 4, "Road access traversal must cover the complete 5.2 m pedestrian corridor on the 2 m grid.")
+	var footprint := geometry.footprint_world_rect(Vector2i(-2, 3), Vector2i(2, 3))
+	_check(footprint.position.is_equal_approx(Vector2(-4.0, 6.0)) and footprint.size.is_equal_approx(Vector2(4.0, 6.0)), "Footprint world bounds must use the same anchor and dimensions as building occupancy.")
+	var probes := [
+		{"cell": Vector2i(-2, 2), "direction": Vector2i(0, -1)},
+		{"cell": Vector2i(-1, 2), "direction": Vector2i(0, -1)},
+		{"cell": Vector2i(-2, 6), "direction": Vector2i(0, 1)},
+		{"cell": Vector2i(-1, 6), "direction": Vector2i(0, 1)},
+		{"cell": Vector2i(-3, 3), "direction": Vector2i(-1, 0)},
+		{"cell": Vector2i(-3, 4), "direction": Vector2i(-1, 0)},
+		{"cell": Vector2i(0, 3), "direction": Vector2i(1, 0)},
+		{"cell": Vector2i(0, 4), "direction": Vector2i(1, 0)}
+	]
+	_check(geometry.access_probe_count(Vector2i(2, 3)) == probes.size(), "Every side of a rectangular building footprint must be tested for road access.")
+	for index in range(probes.size()):
+		var actual: Dictionary = geometry.access_probe(Vector2i(-2, 3), Vector2i(2, 3), index)
+		_check(actual.get("cell", Vector2i.ZERO) == probes[index].cell and actual.get("direction", Vector2i.ZERO) == probes[index].direction, "Road access probe %d must resolve the correct footprint edge." % index)
+	_check(geometry.access_probe(Vector2i.ZERO, Vector2i(2, 2), -1).is_empty() and geometry.access_probe(Vector2i.ZERO, Vector2i(2, 2), 8).is_empty(), "Out-of-range road access probes must be rejected.")
+	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_check(build_source.contains("BuildingPlacementGeometry.gd") and build_source.contains("is_footprint_clear_of_roads") and build_source.contains("access_probe("), "BuildManager must use the shared geometry profile for clearance and access.")
+	_check(road_source.contains("BuildingPlacementGeometry.gd") and road_source.contains("PlacementGeometry.ASPHALT_WIDTH") and road_source.contains("PlacementGeometry.SIDEWALK_WIDTH"), "RoadSystem must render dimensions from the same shared geometry profile.")
+
 
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
