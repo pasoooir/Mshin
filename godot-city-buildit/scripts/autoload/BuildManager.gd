@@ -357,7 +357,7 @@ func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector
 		# before the connected network.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
 			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
-			if road_system.has_road(paired_primary_cell):
+			if road_system.has_road(cell) and road_system.has_road(paired_primary_cell):
 				return road_system.is_road_connected_to_gateway(paired_primary_cell)
 			return false
 		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
