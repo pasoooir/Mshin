@@ -356,10 +356,21 @@ jobs:
           // Launch the disposable road fixture as a second real Godot WebGL build.
           const showcasePage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
           const showcaseErrors = [];
+          const showcaseConsoleErrors = [];
+          const showcaseHttpErrors = [];
           showcasePage.on('pageerror', error => { showcaseErrors.push(error.message); console.log('[road showcase pageerror]', error.message); });
-          showcasePage.on('console', message => console.log('[road showcase console:' + message.type() + '] ' + message.text()));
+          showcasePage.on('console', message => {
+            console.log('[road showcase console:' + message.type() + '] ' + message.text());
+            if (message.type() === 'error') showcaseConsoleErrors.push(message.text());
+          });
           showcasePage.on('requestfailed', request => console.log('[road showcase request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
-          showcasePage.on('response', response => { if (response.status() >= 400) console.log('[road showcase HTTP ' + response.status() + '] ' + response.url()); });
+          showcasePage.on('response', response => {
+            if (response.status() >= 400) {
+              const detail = response.status() + ' ' + response.url();
+              showcaseHttpErrors.push(detail);
+              console.log('[road showcase HTTP ' + detail + ']');
+            }
+          });
           await showcasePage.addInitScript(() => {
             const originalGetContext = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function(type, options) {
@@ -370,9 +381,13 @@ jobs:
             };
           });
           await showcasePage.goto('http://127.0.0.1:4173/road-showcase/', { waitUntil: 'domcontentloaded', timeout: 15000 });
+          const splashResponse = await showcasePage.request.get('http://127.0.0.1:4173/road-showcase/Intro.jpg', { timeout: 15000 });
+          if (!splashResponse.ok()) {
+            throw new Error('Road showcase boot splash must return HTTP 200; received ' + splashResponse.status());
+          }
           const showcaseCanvas = showcasePage.locator('canvas');
           try {
-            await showcaseCanvas.waitFor({ state: 'visible', timeout: 90000 });
+            await showcaseCanvas.waitFor({ state: 'visible', timeout: 60000 });
           } catch (error) {
             console.log('[road showcase diagnostics] URL=' + showcasePage.url());
             console.log('[road showcase diagnostics] TITLE=' + await showcasePage.title());
@@ -383,7 +398,7 @@ jobs:
           await showcasePage.waitForFunction(() => {
             const canvas = document.querySelector('canvas');
             return !!canvas && canvas.width > 0 && canvas.height > 0;
-          }, null, { timeout: 90000 });
+          }, null, { timeout: 60000 });
           // Godot print() output is not consistently forwarded to Chromium's
           // page console. Wait for the real canvas to render, then validate pixels.
           await showcasePage.waitForTimeout(8000);
@@ -405,6 +420,8 @@ jobs:
           await writeFile('artifacts/visual-acceptance/05-road-showcase.png', showcasePng);
           captures.push('05-road-showcase.png');
           console.log('[visual capture saved] artifacts/visual-acceptance/05-road-showcase.png (' + showcasePng.length + ' bytes)');
+          if (showcaseHttpErrors.length) throw new Error('Road showcase HTTP errors: ' + showcaseHttpErrors.join(' | '));
+          if (showcaseConsoleErrors.length) throw new Error('Road showcase console errors: ' + showcaseConsoleErrors.join(' | '));
           if (showcaseErrors.length) throw new Error('Road showcase browser errors: ' + showcaseErrors.join(' | '));
           await showcasePage.close();
           await touchSession.detach();
