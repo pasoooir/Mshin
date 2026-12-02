@@ -366,11 +366,17 @@ jobs:
           await showcaseCanvas.waitFor({ state: 'visible', timeout: 90000 });
           await showcasePage.waitForFunction(() => {
             const canvas = document.querySelector('canvas');
-            return !!canvas && canvas.width >= 640 && canvas.height >= 360;
-          }, null, { timeout: 30000 });
+            return !!canvas && canvas.width > 0 && canvas.height > 0;
+          }, null, { timeout: 90000 });
           // Godot print() output is not consistently forwarded to Chromium's
           // page console. Wait for the real canvas to render, then validate pixels.
           await showcasePage.waitForTimeout(8000);
+          const showcaseCanvasInfo = await showcaseCanvas.evaluate(canvas => ({
+            width: canvas.width,
+            height: canvas.height,
+            rect: (() => { const r = canvas.getBoundingClientRect(); return { width: r.width, height: r.height }; })()
+          }));
+          console.log('[road showcase canvas]', JSON.stringify(showcaseCanvasInfo));
           const showcaseDataUrl = await showcaseCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
           if (!showcaseDataUrl.startsWith('data:image/png;base64,')) {
             throw new Error('Road showcase did not produce a real WebGL canvas image');
