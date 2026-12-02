@@ -9,9 +9,12 @@ const GRID_SIZE: float = 2.0
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
+# One cross-section is shared by every city road level and the Gateway.
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
-# The 7.4 m asphalt carriageway matches the motorway; pedestrian sidewalks are separate outer surfaces.
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.28, 1.28, 1.28, 1.28]
+# 1.28 m clear sidewalk keeps the 7.4 m carriageway + curb + footway outer edge
+# exactly 5.0 m from the road centreline, aligned to the 2 m plot grid.
+const SIDEWALK_CLEAR_WIDTH: float = 1.28
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH]
 const CURB_WIDTH: float = 0.08
 # Keep the sidewalk's inner edge exactly flush with the outer curb face.
 const CURB_OVERLAP: float = 0.02
@@ -96,6 +99,22 @@ func set_road_upgrade_mode(active: bool) -> void:
 # Shared physical edge for the curb's outer face and sidewalk's inner face.
 func _pedestrian_edge_offset(road_half_width: float) -> float:
 	return road_half_width + CURB_OVERLAP
+
+
+# Canonical cross-section used by rendering, intersection paving and collision
+# occupancy. Keeping these dimensions together prevents a visible sidewalk from
+# extending beyond the cells reserved for it (or reserving cells it never covers).
+func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:
+	var level := clampi(road_level, 1, 4)
+	var asphalt_width := MOTORWAY_CARRIAGEWAY_WIDTH if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[level - 1] * 2.0
+	var asphalt_half_width := asphalt_width * 0.5
+	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[level - 1]
+	return {
+		"asphalt_width": asphalt_width,
+		"asphalt_half_width": asphalt_half_width,
+		"sidewalk_width": sidewalk_width,
+		"outer_extent": asphalt_half_width + CURB_OVERLAP + sidewalk_width
+	}
 
 func clear_road_preview() -> void:
 	_road_preview_cells.clear()
@@ -350,11 +369,10 @@ func _rebuild_road_surface_occupancy() -> void:
 		if arms.is_empty():
 			continue
 		var level := get_road_level(road_cell)
-		var half_width := ROAD_HALF_WIDTH_BY_LEVEL[level - 1]
-		var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
-		if road_cell == GATEWAY_ROAD_CELL:
-			half_width = MOTORWAY_CARRIAGEWAY_WIDTH * 0.5
-			sidewalk_width = 0.0
+		var cross_section := _get_road_cross_section(level, road_cell == GATEWAY_ROAD_CELL)
+		var half_width := float(cross_section["asphalt_half_width"])
+		var sidewalk_width := float(cross_section["sidewalk_width"])
+		var outer_extent := float(cross_section["outer_extent"])
 		var tile_center := Vector3(
 			float(road_cell.x) * GRID_SIZE + GRID_HALF,
 			0.0,
@@ -365,8 +383,8 @@ func _rebuild_road_surface_occupancy() -> void:
 			var right_direction := -left_direction
 			var left_connected: bool = arms.has(left_direction)
 			var right_connected: bool = arms.has(right_direction)
-			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else _pedestrian_edge_offset(half_width) + sidewalk_width
-			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else _pedestrian_edge_offset(half_width) + sidewalk_width
+			var left_extent: float = maxf(GRID_HALF, half_width) if left_connected else outer_extent
+			var right_extent: float = maxf(GRID_HALF, half_width) if right_connected else outer_extent
 			var side_offset := (right_extent - left_extent) * 0.5
 			var arm_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * side_offset
 			var half_x := HALF_SEGMENT if direction.x != 0 else (left_extent + right_extent) * 0.5
@@ -812,8 +830,9 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	# The permanent motorway Gateway is a two-lane, 7.4 m throat. Keep its
 	# asphalt width consistent with GatewayConnector at the tile boundary.
 	var is_gateway := grid_pos == GATEWAY_ROAD_CELL
-	var road_half_width := 3.7 if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[road_level - 1]
-	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[road_level - 1]
+	var cross_section := _get_road_cross_section(road_level, is_gateway)
+	var road_half_width := float(cross_section["asphalt_half_width"])
+	var sidewalk_width := float(cross_section["sidewalk_width"])
 	var asphalt_tool := SurfaceTool.new()
 	var marking_tool := SurfaceTool.new()
 	var white_marking_tool := SurfaceTool.new()
@@ -1102,10 +1121,11 @@ func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 	_append_top_quad(surface_tool, grid_pos, center, line_size)
 
 func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
-	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[clampi(road_level, 1, 4) - 1]
+	var cross_section := _get_road_cross_section(road_level)
+	var sidewalk_width := float(cross_section["sidewalk_width"])
 	if sidewalk_width <= 0.0:
 		return
-	var corner_offset := _pedestrian_edge_offset(MOTORWAY_CARRIAGEWAY_WIDTH * 0.5) + sidewalk_width * 0.5
+	var corner_offset := float(cross_section["outer_extent"]) - sidewalk_width * 0.5
 	var tile_kind := _classify_road_connections(arms)
 	for x_side in [-1.0, 1.0]:
 		for z_side in [-1.0, 1.0]:
