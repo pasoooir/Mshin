@@ -95,6 +95,14 @@ jobs:
           # alias. Android browsers and GitHub Pages can retain cached PCK/JS
           # assets under a stable URL; a SHA URL guarantees a new game payload
           # after every deployment.
+          # Export a disposable visual fixture using the same production Main scene,
+          # RoadSystem mesh builder and residential building placement pipeline.
+          cp godot-city-buildit/project.godot /tmp/mshin-project.godot
+          sed -i 's|run/main_scene="res://scenes/main.tscn"|run/main_scene="res://tests/road_visual_showcase.tscn"|' godot-city-buildit/project.godot
+          mkdir -p "$GITHUB_WORKSPACE/site/road-showcase"
+          godot --headless --path godot-city-buildit --export-release "Web" "$GITHUB_WORKSPACE/site/road-showcase/index.html"
+          cp /tmp/mshin-project.godot godot-city-buildit/project.godot
+          test -s "$GITHUB_WORKSPACE/site/road-showcase/index.html"
           mkdir -p "$GITHUB_WORKSPACE/site/game/latest"
           cat > "$GITHUB_WORKSPACE/site/game/latest/index.html" <<EOF
           <!doctype html>
@@ -340,6 +348,42 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
+          // Launch the disposable road fixture as a second real Godot WebGL build.
+          const showcasePage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+          const showcaseErrors = [];
+          let showcaseReady = false;
+          showcasePage.on('pageerror', error => showcaseErrors.push(error.message));
+          showcasePage.on('console', message => {
+            if (message.text().includes('[RoadVisualShowcase] READY')) showcaseReady = true;
+          });
+          await showcasePage.addInitScript(() => {
+            const originalGetContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function(type, options) {
+              if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
+                options = { ...(options || {}), preserveDrawingBuffer: true };
+              }
+              return originalGetContext.call(this, type, options);
+            };
+          });
+          await showcasePage.goto('http://127.0.0.1:4173/road-showcase/', { waitUntil: 'domcontentloaded', timeout: 15000 });
+          const showcaseCanvas = showcasePage.locator('canvas');
+          await showcaseCanvas.waitFor({ state: 'visible', timeout: 90000 });
+          await showcasePage.waitForFunction(() => {
+            const canvas = document.querySelector('canvas');
+            return !!canvas && canvas.width >= 640 && canvas.height >= 360;
+          }, null, { timeout: 30000 });
+          await showcasePage.waitForTimeout(5000);
+          const showcaseDataUrl = await showcaseCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
+          if (!showcaseDataUrl.startsWith('data:image/png;base64,') || !showcaseReady) {
+            throw new Error('Road showcase did not report READY or produce a real WebGL canvas image');
+          }
+          const showcasePng = Buffer.from(showcaseDataUrl.slice('data:image/png;base64,'.length), 'base64');
+          if (showcasePng.length < 4096) throw new Error('Road showcase screenshot is empty');
+          await writeFile('artifacts/visual-acceptance/05-road-showcase.png', showcasePng);
+          captures.push('05-road-showcase.png');
+          console.log('[visual capture saved] artifacts/visual-acceptance/05-road-showcase.png (' + showcasePng.length + ' bytes)');
+          if (showcaseErrors.length) throw new Error('Road showcase browser errors: ' + showcaseErrors.join(' | '));
+          await showcasePage.close();
           await touchSession.detach();
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
@@ -353,12 +397,12 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'production RoadSystem straight-road and residential showcase'],
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          if (captures.length !== 4) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom and highway-detail PNG captures; received ' + captures.length);
+          if (captures.length !== 5) {
+            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail and road-showcase PNG captures; received ' + captures.length);
           }
           // SwiftShader can leave Chromium's GPU utility process alive after
           // the page has closed. All assertions and PNG writes are complete at
