@@ -964,6 +964,8 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
 		if road_level > 1:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
+		else:
+			_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)
 	elif tile_kind == TILE_CORNER:
 		for direction in arms:
 			_add_arm_center_dashes(surface_tool, grid_pos, direction)
@@ -1025,6 +1027,42 @@ func _lane_divider_offsets(level: int) -> Array[float]:
 			offsets.append(0.52)
 			offsets.append(0.70)
 	return offsets
+
+func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
+	# Paint paired arrows only at intervals so the two-way road stays legible
+	# without becoming visually cluttered. Each arrow points along its own lane.
+	var axis_cell: int = grid_pos.x if direction.x != 0 else grid_pos.y
+	if posmod(axis_cell, 4) != 0:
+		return
+	var lateral := Vector2i(-direction.y, direction.x)
+	for side_sign in [-1.0, 1.0]:
+		var lane_center := _direction_to_world(lateral) * (1.62 * side_sign)
+		var arrow_direction := direction if side_sign > 0.0 else -direction
+		var forward := _direction_to_world(arrow_direction)
+		var side := _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))
+		var arrow_y := 0.096
+		# Narrow shaft plus a broad triangular head form a clear road arrow.
+		var shaft_center := lane_center - forward * 0.10
+		shaft_center.y = arrow_y
+		var shaft_size := Vector3(0.48, 0.012, 0.11) if direction.x != 0 else Vector3(0.11, 0.012, 0.48)
+		_append_top_quad(surface_tool, grid_pos, shaft_center, shaft_size)
+		var base_center := lane_center + forward * 0.12
+		var tip := lane_center + forward * 0.52
+		base_center.y = arrow_y
+		tip.y = arrow_y
+		var half_head_width := 0.25
+		var points: Array[Vector3] = [
+			base_center - side * half_head_width,
+			base_center + side * half_head_width,
+			tip
+		]
+		for point in points:
+			surface_tool.set_normal(Vector3.UP)
+			surface_tool.set_uv(Vector2(
+				(float(grid_pos.x) * GRID_SIZE + GRID_HALF + point.x) / ROAD_TEXTURE_WORLD_SCALE,
+				(float(grid_pos.y) * GRID_SIZE + GRID_HALF + point.z) / ROAD_TEXTURE_WORLD_SCALE
+			))
+			surface_tool.add_vertex(point)
 
 func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i, road_level: int) -> void:
 	var lateral := Vector2i(-direction.y, direction.x)
