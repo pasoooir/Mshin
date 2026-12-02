@@ -24,6 +24,9 @@ const ROAD_UPGRADE_COSTS_PER_TILE: Array[int] = [300, 1200, 1500]
 const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
 const ROAD_SURFACE_Y: float = 0.04
 const ROAD_SURFACE_HEIGHT: float = 0.08
+const SIDEWALK_SURFACE_CENTER_Y: float = 0.105
+const CENTERLINE_DASH_LENGTH: float = 0.72
+const CENTERLINE_DASH_WIDTH: float = 0.12
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
@@ -863,7 +866,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 
 			if sidewalk_width > 0.0:
 				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5)
-				sidewalk_center.y = 0.03
+				sidewalk_center.y = SIDEWALK_SURFACE_CENTER_Y
 				var sidewalk_size := Vector3(PEDESTRIAN_SURFACE_ARM_LENGTH, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, PEDESTRIAN_SURFACE_ARM_LENGTH)
 				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 				sidewalk_boxes += 1
@@ -998,14 +1001,14 @@ func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vecto
 			continue
 		var center := _direction_to_world(axis) * local_along
 		center.y = 0.088
-		var dash_size := Vector3(0.50, 0.006, 0.045) if axis.x != 0 else Vector3(0.045, 0.006, 0.50)
+		var dash_size := Vector3(CENTERLINE_DASH_LENGTH, 0.008, CENTERLINE_DASH_WIDTH) if axis.x != 0 else Vector3(CENTERLINE_DASH_WIDTH, 0.008, CENTERLINE_DASH_LENGTH)
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	for distance in [0.43, 0.77]:
 		var center := _direction_to_world(direction) * float(distance)
 		center.y = 0.088
-		var dash_size := Vector3(0.28, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.28)
+		var dash_size := Vector3(0.42, 0.008, CENTERLINE_DASH_WIDTH) if direction.x != 0 else Vector3(CENTERLINE_DASH_WIDTH, 0.008, 0.42)
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _lane_divider_offsets(level: int) -> Array[float]:
@@ -1073,11 +1076,11 @@ func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vec
 			var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
 			# Junction corner paving joins the two pedestrian edges that meet.
 			if arms.has(horizontal_arm) and arms.has(vertical_arm):
-				var corner_center := Vector3(x_side * corner_offset, 0.035, z_side * corner_offset)
+				var corner_center := Vector3(x_side * corner_offset, SIDEWALK_SURFACE_CENTER_Y, z_side * corner_offset)
 				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 				# A 90-degree bend also needs its outer corner connection.
 				if tile_kind == TILE_CORNER:
-					var outer_center := Vector3(-x_side * corner_offset, 0.035, -z_side * corner_offset)
+					var outer_center := Vector3(-x_side * corner_offset, SIDEWALK_SURFACE_CENTER_Y, -z_side * corner_offset)
 					_append_top_quad(surface_tool, grid_pos, outer_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
