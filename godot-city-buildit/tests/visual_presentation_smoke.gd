@@ -137,8 +137,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Fine 2 m road-placement grid must appear only while drawing roads and follow road-mode changes")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
-		push_error("[VisualPresentationSmoke] City roads must render separated sidewalks and marked T/cross intersections")
+	if not road_source.contains("const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.28, 1.28, 1.28, 1.28]") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
+		push_error("[VisualPresentationSmoke] City roads must render separated 1.28 m sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
 	if not road_source.contains("const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12") or not road_source.contains("const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72") or not road_source.contains("sidewalk_center.y = 0.07") or not road_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED") or not road_source.contains("func _add_direction_arrows(") or not road_source.contains("_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)") or not road_source.contains("if posmod(axis_cell, 4) != 0"):
