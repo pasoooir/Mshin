@@ -2869,10 +2869,10 @@ func _test_road_painting_drag(road_system) -> void:
 	# The outer sidewalk edge must land exactly on the next 2 m build-grid boundary.
 	# This lets a house occupy the immediately adjacent plot without a hidden
 	# one-cell setback or any overlap with the pedestrian surface.
-	var road_center_x: float = RoadSystemScript.GRID_HALF
-	var sidewalk_outer_edge: float = road_center_x + pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
-	var adjacent_plot_edge: float = 3.0 * RoadSystemScript.GRID_SIZE
-	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge), "The sidewalk must end exactly at the adjacent residential plot boundary so houses can be placed flush beside it.")
+	var road_center_z: float = -RoadSystemScript.GRID_HALF
+	var sidewalk_outer_edge: float = road_center_z + pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
+	var adjacent_plot_edge: float = 2.0 * RoadSystemScript.GRID_SIZE
+	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge), "The starter-road sidewalk must end exactly at the first adjacent residential plot boundary.")
 	# Verify the actual generated marking vertices, not only source text.
 	var yellow_l1 := SurfaceTool.new()
 	var white_l1 := SurfaceTool.new()
@@ -5568,9 +5568,9 @@ func _run_gameplay_test() -> void:
 	# asphalt footprint is reserved for placement, including adjacent grid rows.
 	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, -3)), "The outer north edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
 	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
-	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "The outer sidewalk edge must also be reserved from building placement.")
+	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "The first plot beyond the sidewalk edge must remain buildable; the sidewalk must not reserve an extra grid cell.")
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 3)), "Land beyond the complete sidewalk corridor must remain available for buildings.")
-	_check(BuildManager.has_road_access(Vector2i(-4, 3), Vector2i(2, 2)), "A building immediately beyond the sidewalk must retain access to its connected street through the pedestrian corridor.")
+	_check(BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), "A building in the first plot immediately beyond the sidewalk must retain access to its connected street.")
 	_test_road_gateway_connectivity(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
