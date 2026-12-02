@@ -126,6 +126,53 @@ func _test_building_placement_transform_contract() -> void:
 	_check(ghost_source.contains("PlacementGeometry.footprint_center_world"), "GhostPreview must render from the same footprint-centre transform as the placed building.")
 
 
+
+func _test_building_access_on_both_frontages(road_system: Node) -> void:
+	var cases := [
+		{"label": "north 2x2", "anchor": Vector2i(-4, -5), "size": Vector2i(2, 2)},
+		{"label": "south 2x2", "anchor": Vector2i(-4, 2), "size": Vector2i(2, 2)},
+		{"label": "north 2x3", "anchor": Vector2i(-8, -6), "size": Vector2i(2, 3)},
+		{"label": "south 2x3", "anchor": Vector2i(-8, 2), "size": Vector2i(2, 3)}
+	]
+	for fixture: Dictionary in cases:
+		var anchor: Vector2i = fixture["anchor"]
+		var size: Vector2i = fixture["size"]
+		_check(BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, anchor, size, true), "The %s building footprint must not overlap asphalt, curb or sidewalk." % fixture["label"])
+		_check(BuildManager.has_road_access(anchor, size), "The %s building must find a connected road through its frontage sidewalk." % fixture["label"])
+	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, -4), Vector2i(2, 2), true), "A footprint overlapping the north sidewalk must be rejected.")
+	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, 1), Vector2i(2, 2), true), "A footprint overlapping the south sidewalk must be rejected.")
+
+
+func _test_building_placement_save_restore() -> void:
+	var snapshot: Dictionary = SaveManager.capture_region_snapshot()
+	var saved_buildings: Array = snapshot.get("buildings", [])
+	var saved_roads: Array = snapshot.get("roads", [])
+	var residential_record: Dictionary = {}
+	for record: Dictionary in saved_buildings:
+		if str(record.get("type", "")) == "residential_1":
+			residential_record = record
+			break
+	_check(not snapshot.is_empty() and not saved_roads.is_empty(), "Building placement save/restore fixture must capture the live road graph and city snapshot.")
+	_check(not residential_record.is_empty(), "Building placement save/restore fixture must include a residential building.")
+	if residential_record.is_empty():
+		return
+	var grid_data: Array = residential_record.get("grid", [])
+	_check(grid_data.size() == 2, "Saved residential placement must include its two-dimensional grid anchor.")
+	if grid_data.size() != 2:
+		return
+	var anchor := Vector2i(int(grid_data[0]), int(grid_data[1]))
+	var rotation_quarters := posmod(int(residential_record.get("rotation_quarters", 0)), 4)
+	var size := BuildManager.get_building_size("residential_1", rotation_quarters)
+	_check(SaveManager.load_region_snapshot(snapshot), "The city snapshot must restore buildings and roads after a placement round trip.")
+	var restored = BuildManager.building_at_cell(anchor)
+	_check(restored != null and restored.building_type == "residential_1", "Restored residential building must retain its saved anchor and type.")
+	if restored != null:
+		_check(restored.grid_pos == anchor, "Restored residential building must keep the exact saved grid anchor.")
+		_check(restored.global_position.distance_to(BuildingPlacementGeometryScript.footprint_center_world(anchor, size)) < 0.01, "Restored building mesh must return to the same shared footprint centre.")
+		for cell in BuildManager.get_footprint_cells(anchor, size):
+			_check(BuildManager.building_at_cell(cell) == restored, "Restored building footprint index must cover cell %s." % str(cell))
+		_check(BuildManager.has_road_access(anchor, size), "Restored residential building must retain connected sidewalk access to the Gateway.")
+
 func _test_residential_reward_contract() -> void:
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
 	_check(bool(stage_one.get("available", false)) and int(stage_one.get("target_stage", 0)) == 2, "A Level 1 residential reward preview must target Level 2.")
@@ -5620,6 +5667,7 @@ func _run_gameplay_test() -> void:
 		_finish()
 		return
 	road_system.seed_starter_access()
+	_test_building_access_on_both_frontages(road_system)
 	# The visible starter carriageway is 7.4 m wide, while its traffic graph
 	# intentionally uses only two logical rows. Verify the complete rendered
 	# asphalt footprint is reserved for placement, including adjacent grid rows.
@@ -5657,9 +5705,14 @@ func _run_gameplay_test() -> void:
 	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "The adjacent road mesh was not refreshed after placement.")
 	_check(road_system.place_road(Vector2i(18, -1)), "Could not create topology test corner/T connection.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Three connected neighbors must produce a T-junction.")
+	_check(road_system.is_cell_covered_by_pedestrian_surface(Vector2i(20, -2)), "T-junction corner must contain a real walkable sidewalk cell.")
+	_check(BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(20, -4), Vector2i(2, 2), true), "The first plot outside the T-junction corner sidewalk must remain clear.")
+	_check(BuildManager.has_road_access(Vector2i(20, -4), Vector2i(2, 2)), "A building beside a T-junction must reach its connected road through the corner sidewalk path.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_T, "T-junction visual mesh was not refreshed.")
 	_check(road_system.place_road(Vector2i(18, 1)), "Could not complete topology test four-way intersection.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_CROSS, "Four connected neighbors must produce a Cross intersection.")
+	_check(road_system.is_cell_covered_by_pedestrian_surface(Vector2i(20, -2)), "Four-way intersection must preserve its walkable corner paving.")
+	_check(BuildManager.has_road_access(Vector2i(20, -4), Vector2i(2, 2)), "A building beside a four-way intersection must retain access through its connected sidewalk corner.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_CROSS, "Cross visual mesh was not refreshed.")
 	_check(road_system.remove_road(Vector2i(18, 1)), "Could not remove topology test cross arm.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Removing a cross arm must refresh the center back to T.")
@@ -7002,6 +7055,7 @@ func _run_gameplay_test() -> void:
 
 	_test_performance_monitor_aggregation()
 	_test_world_presentation_mobile_shadow_budget()
+	_test_building_placement_save_restore()
 
 	if failures.is_empty():
 		print("[GameplaySmoke] PASS: road network, footprint collision, road access, touch drag safety, fire hazard coverage/smoke timers, construction, production, collection, crafting, utilities, upgrade, population, save and load.")
