@@ -5989,6 +5989,15 @@ func _run_gameplay_test() -> void:
 	input_node._process(input_node.LONG_PRESS_SECONDS + 0.01)
 	_check(BuildManager.is_moving and BuildManager.moving_building == home, "Long press on a completed residential building with small mobile touch jitter did not enter Move mode while placement was active.")
 	_check(not BuildManager.is_placing, "Starting a building move did not exit the active placement palette.")
+	# Find a genuinely buildable roadside destination instead of assuming
+	# an arbitrary distant grid cell has road access.
+	var valid_move_candidates: Array[Vector2i] = []
+	for candidate_y in range(-4, 13):
+		for candidate_x in range(-18, 19):
+			var candidate_cell := Vector2i(candidate_x, candidate_y)
+			if BuildManager.is_cell_free(candidate_cell, Vector2i(2, 2), false, true) and BuildManager.has_road_access(candidate_cell, Vector2i(2, 2)):
+				valid_move_candidates.append(candidate_cell)
+	print("[MoveTrace] valid_roadside_candidates=%s" % [str(valid_move_candidates.slice(0, 30))])
 	var moved_to := Vector2i(8, 4)
 	var moved_footprint: Vector2i = home.definition.get("size", Vector2i(2, 2))
 	var moved_center_offset := Vector3((moved_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (moved_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
