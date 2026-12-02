@@ -1,5 +1,7 @@
 extends Node3D
 
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+
 var ghost_mesh: MeshInstance3D
 var coverage_preview_root: Node3D
 var coverage_disc: MeshInstance3D
@@ -66,7 +68,7 @@ func show_at(world_pos: Vector3, size: Vector2i = Vector2i(2, 2), valid: bool = 
 	if not is_instance_valid(ghost_mesh):
 		return
 	visible = true
-	global_position = world_pos + Vector3((size.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.95, (size.y - 1) * BuildManager.GRID_SIZE * 0.5)
+	global_position = PlacementGeometry.footprint_center_world(BuildManager.world_to_grid(world_pos), size, 0.95)
 	rotation.y = rotation_y
 	var box := ghost_mesh.mesh as BoxMesh
 	box.size = Vector3(size.x * BuildManager.GRID_SIZE * 0.88, 1.8, size.y * BuildManager.GRID_SIZE * 0.88)
