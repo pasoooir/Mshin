@@ -2872,7 +2872,7 @@ func _test_road_painting_drag(road_system) -> void:
 	var road_center_z: float = -RoadSystemScript.GRID_HALF
 	var sidewalk_outer_edge: float = road_center_z + pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
 	var adjacent_plot_edge: float = 2.0 * RoadSystemScript.GRID_SIZE
-	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge + 0.06), "The starter-road sidewalk outer edge must match the measured 4.06 m frontage boundary for a 1.28 m pedestrian strip.")
+	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge), "The 3.72 m pedestrian edge plus 1.28 m sidewalk must meet the 4.0 m first build-grid boundary exactly.")
 	# Verify the actual generated marking vertices, not only source text.
 	var yellow_l1 := SurfaceTool.new()
 	var white_l1 := SurfaceTool.new()
@@ -3037,8 +3037,8 @@ func _test_drag_gestures_do_not_place() -> void:
 
 	# Exercise all three main placement categories through the actual touch
 	# event path, not by calling BuildManager.place_building directly.
-	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-10, 3))
-	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(-8, 3))
+	_simulate_building_drag(input_node, active_camera, "residential_1", Vector2i(-10, 2))
+	_simulate_building_drag(input_node, active_camera, "building_supplies", Vector2i(-8, 2))
 	_simulate_building_drag(input_node, active_camera, "industrial_1", Vector2i(-6, 3))
 
 	# A two-finger gesture must remain camera navigation and never place.
@@ -5743,7 +5743,7 @@ func _run_gameplay_test() -> void:
 		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove a road tile.")
 		input_node.set_bulldoze_mode(false)
 		# General building demolition requires a second tap and unregisters the whole footprint.
-		var demo_cell := Vector2i(12, 3)
+		var demo_cell := Vector2i(12, 2)
 		_check(BuildManager.place_building(demo_cell, "residential_villa", 1, "completed"), "Could not create test building for demolition.")
 		var demo_building = BuildManager.building_at_cell(demo_cell)
 		var population_before_demo := GameManager.population
@@ -5760,7 +5760,7 @@ func _run_gameplay_test() -> void:
 		input_node.set_bulldoze_mode(false)
 		# Factory removal must release its factory slot as well as its occupied cells.
 		var factories_before_demo := BuildManager.factory_count
-		var factory_demo_cell := Vector2i(14, 3)
+		var factory_demo_cell := Vector2i(14, 2)
 		_check(BuildManager.place_building(factory_demo_cell, "industrial_1", 1, "completed"), "Could not create test factory for demolition.")
 		var factory_demo = BuildManager.building_at_cell(factory_demo_cell)
 		_check(BuildManager.factory_count == factories_before_demo + 1, "Test factory did not reserve a factory slot.")
@@ -5822,17 +5822,17 @@ func _run_gameplay_test() -> void:
 
 	BuildManager.select_building("residential_1")
 	var debug_road_system = get_node("World/RoadSystem")
-	for debug_cell in BuildManager.get_footprint_cells(Vector2i(-4, 3), Vector2i(2, 2)):
+	for debug_cell in BuildManager.get_footprint_cells(Vector2i(-4, 2), Vector2i(2, 2)):
 		print("[RoadPlacementDebug] cell=", debug_cell, " unlocked=", LandExpansionManager.is_cell_unlocked(debug_cell), " buildable=", LandExpansionManager.is_cell_buildable(debug_cell), " road=", debug_road_system.has_road(debug_cell), " surface=", debug_road_system.is_cell_covered_by_road_surface(debug_cell))
-	print("[RoadPlacementDebug] access=", BuildManager.has_road_access(Vector2i(-4, 3), Vector2i(2, 2)), " free=", BuildManager.is_cell_free(Vector2i(-4, 3), Vector2i(2, 2), false, true))
-	_check(BuildManager.can_place_at(Vector2i(-4, 3)), "House plot beside road should be valid.")
-	_check(BuildManager.place_building(Vector2i(-4, 3)), "Could not place starter house.")
-	var construction_fixture = BuildManager.building_at_cell(Vector2i(-4, 3))
+	print("[RoadPlacementDebug] access=", BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), " free=", BuildManager.is_cell_free(Vector2i(-4, 2), Vector2i(2, 2), false, true))
+	_check(BuildManager.can_place_at(Vector2i(-4, 2)), "House plot beside road should be valid.")
+	_check(BuildManager.place_building(Vector2i(-4, 2)), "Could not place starter house.")
+	var construction_fixture = BuildManager.building_at_cell(Vector2i(-4, 2))
 	_check(construction_fixture != null and construction_fixture.construction_finish_unix > int(Time.get_unix_time_from_system()), "New construction must store an authoritative finish timestamp.")
-	var indexed_house = BuildManager.building_at_cell(Vector2i(-4, 3))
+	var indexed_house = BuildManager.building_at_cell(Vector2i(-4, 2))
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
 	if indexed_house != null:
-		_check(BuildManager.building_at_cell(Vector2i(-3, 4)) == indexed_house, "Building cell index did not cover the full house footprint.")
+		_check(BuildManager.building_at_cell(Vector2i(-3, 3)) == indexed_house, "Building cell index did not cover the full house footprint.")
 		var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
 		var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
 		_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
@@ -5842,21 +5842,21 @@ func _run_gameplay_test() -> void:
 		_check(get_node("HUD/StatusLabel").text == "Still under construction", "Long-pressing the visible roof of a building under construction did not report construction status.")
 		input_node._begin_move_from_screen(78, footprint_test_camera.unproject_position(BuildManager.grid_to_world(Vector2i(12, 12))))
 		_check(get_node("HUD/StatusLabel").text == "No building selected. Press and hold directly on a building to move it.", "Long-pressing empty ground did not provide feedback.")
-	_check(not BuildManager.can_place_at(Vector2i(-3, 3), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
+	_check(not BuildManager.can_place_at(Vector2i(-3, 2), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
 
 	BuildManager.select_building("industrial_1")
-	_check(BuildManager.place_building(Vector2i(-2, 3)), "Could not place factory.")
+	_check(BuildManager.place_building(Vector2i(-2, 2)), "Could not place factory.")
 	BuildManager.select_building("building_supplies")
-	_check(BuildManager.place_building(Vector2i(-8, 3)), "Could not place Building Supplies shop.")
+	_check(BuildManager.place_building(Vector2i(-8, 2)), "Could not place Building Supplies shop.")
 	BuildManager.select_building("power_wind")
 	var money_before_starter_utilities := EconomyManager.simoleons
 	StorageManager.items = {}
-	_check(BuildManager.can_place_at(Vector2i(-10, 3), "power_wind"), "Starter wind power must be placeable at Level 1 without a material inventory prerequisite.")
-	_check(BuildManager.place_building(Vector2i(-10, 3), "power_wind"), "Could not place starter wind power using its Simoleon cost alone.")
+	_check(BuildManager.can_place_at(Vector2i(-10, 2), "power_wind"), "Starter wind power must be placeable at Level 1 without a material inventory prerequisite.")
+	_check(BuildManager.place_building(Vector2i(-10, 2), "power_wind"), "Could not place starter wind power using its Simoleon cost alone.")
 	_check(EconomyManager.simoleons == money_before_starter_utilities - int(BuildManager.building_types["power_wind"].get("cost", 0)) and StorageManager.items.is_empty(), "Starter wind power must charge its catalog cost without consuming unavailable materials.")
 	BuildManager.select_building("water_tower")
-	_check(BuildManager.can_place_at(Vector2i(-11, 3), "water_tower"), "Starter water tower must be placeable at Level 1 without a material inventory prerequisite.")
-	_check(BuildManager.place_building(Vector2i(-11, 3), "water_tower"), "Could not place starter water tower using its Simoleon cost alone.")
+	_check(BuildManager.can_place_at(Vector2i(-11, 2), "water_tower"), "Starter water tower must be placeable at Level 1 without a material inventory prerequisite.")
+	_check(BuildManager.place_building(Vector2i(-11, 2), "water_tower"), "Could not place starter water tower using its Simoleon cost alone.")
 	_check(StorageManager.items.is_empty(), "Starter water tower must not consume material inventory.")
 	EconomyManager.simoleons = money_before_starter_utilities
 
@@ -5928,7 +5928,8 @@ func _run_gameplay_test() -> void:
 	_check(ServiceManager.total_power >= 12 and ServiceManager.total_water >= 12, "Power/water capacity was not registered.")
 	_check(home != null and ServiceManager.is_building_served(home), "House was not served by nearby power and water.")
 	var saved_power_service_ids: Dictionary = ServiceManager.power_served_ids.duplicate()
-	ServiceManager.power_served_ids.erase(home.building_id)
+	if is_instance_valid(home):
+		ServiceManager.power_served_ids.erase(home.building_id)
 	var service_warning_snapshot: Dictionary = HappinessManager.get_city_service_warnings()
 	_check(int(service_warning_snapshot.get("counts", {}).get("power", 0)) >= 1, "Persistent city service warnings must count completed homes missing available power coverage.")
 	_check(str(service_warning_snapshot.get("summary", "")).contains("power"), "Persistent city service warnings must explain the missing service.")
@@ -5946,7 +5947,7 @@ func _run_gameplay_test() -> void:
 	var home_center_offset := Vector3((home_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (home_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var home_center_world: Vector3 = BuildManager.grid_to_world(home.grid_pos) + home_center_offset
 	# Start on the second cell of the 2x2 footprint, not its anchor cell.
-	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(-3, 4))
+	var non_anchor_cell_world: Vector3 = BuildManager.grid_to_world(Vector2i(-3, 3))
 	var move_input_screen: Vector2 = active_move_camera.unproject_position(home.global_position + Vector3(0.0, 3.5, 0.0))
 	var touch_down := InputEventScreenTouch.new()
 	touch_down.index = 0
@@ -5992,22 +5993,22 @@ func _run_gameplay_test() -> void:
 	touch_up.position = moved_screen
 	input_node._unhandled_input(touch_up)
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Touch release did not commit the valid building move.")
-	_check(BuildManager.building_at_cell(Vector2i(-4, 3)) == null, "Old building footprint remained occupied after moving.")
+	_check(BuildManager.building_at_cell(Vector2i(-4, 2)) == null, "Old building footprint remained occupied after moving.")
 	_check(ServiceManager.is_building_served(home), "Moving a house failed to recalculate nearby power/water coverage.")
 	# Occupied destination is red/invalid and release must restore the original footprint.
 	_check(BuildManager.begin_move(home), "Could not re-enter Move mode for invalid-placement test.")
-	_check(not BuildManager.preview_move_at(Vector2i(-2, 3)), "Move preview accepted a destination occupied by the factory.")
+	_check(not BuildManager.preview_move_at(Vector2i(-2, 2)), "Move preview accepted a destination occupied by the factory.")
 	_check(not BuildManager.finish_move(), "Invalid move should not commit.")
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Invalid move did not restore the previous position.")
 	# A pointer leaving the map must invalidate the last otherwise-green preview.
 	_check(BuildManager.begin_move(home), "Could not begin move for out-of-map rejection test.")
-	_check(BuildManager.preview_move_at(Vector2i(-4, 3)), "Out-of-map test needs an initial valid preview.")
+	_check(BuildManager.preview_move_at(Vector2i(-4, 2)), "Out-of-map test needs an initial valid preview.")
 	BuildManager.invalidate_move_preview()
 	_check(not BuildManager.finish_move(), "Move release outside the map must not commit a stale valid preview.")
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Out-of-map release did not restore the previous position.")
 	# Cancel must restore the building even after a valid preview has been shown.
 	_check(BuildManager.begin_move(home), "Could not begin move for Cancel test.")
-	_check(BuildManager.preview_move_at(Vector2i(-4, 3)), "Cancel test destination should be valid.")
+	_check(BuildManager.preview_move_at(Vector2i(-4, 2)), "Cancel test destination should be valid.")
 	BuildManager.cancel_move()
 	_check(not BuildManager.is_moving and home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Cancel did not restore the building to its original location.")
 	# Exercise desktop mouse long-press, drag and release to return the fixture.
@@ -6027,7 +6028,7 @@ func _run_gameplay_test() -> void:
 	mouse_up.pressed = false
 	mouse_up.position = home_center_screen
 	input_node._unhandled_input(mouse_up)
-	_check(home.grid_pos == Vector2i(-4, 3), "Mouse release did not commit the valid building move.")
+	_check(home.grid_pos == Vector2i(-4, 2), "Mouse release did not commit the valid building move.")
 	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == 67, "Move whitelist must include all 67 supported building types.")
 	for movable_type in BuildManager.MOVABLE_BUILDING_TYPES:
 		_check(BuildManager.building_types.has(movable_type), "Move whitelist references missing building type: %s" % movable_type)
