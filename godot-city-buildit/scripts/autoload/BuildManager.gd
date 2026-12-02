@@ -6,7 +6,8 @@ signal construction_started(building_id: String)
 signal construction_finished(building_id: String)
 signal placement_mode_changed(active: bool)
 
-const GRID_SIZE: float = 2.0
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const WORLD_HALF_CELLS: int = 40
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
 const BUILDING_MODEL_REGISTRY := {
@@ -309,17 +310,15 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 				return false
 		elif not LandExpansionManager.is_cell_buildable(cell):
 			return false
-		if road_system and road_system.has_road(cell):
-			return false
-		# A rendered street corridor extends beyond its logical traffic cells.
-		# Reserve asphalt, curb, sidewalk and junction paving from buildings.
-		if reserve_road_surface and road_system and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
-			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
 			if is_instance_valid(occupied):
 				return false
 			building_cells.erase(cell)
+	# Road occupancy is checked once against the same physical profile used
+	# by the road renderer. This keeps placement and move validation identical.
+	if not PlacementGeometry.is_footprint_clear_of_roads(road_system, grid_pos, size, reserve_road_surface):
+		return false
 	return true
 
 func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
@@ -327,21 +326,16 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null:
 		return false
-	# The physical 7.4 m carriageway plus curb and sidewalk spans multiple
-	# 2 m build cells. Buildings touch the outside edge of that pedestrian
-	# corridor, not the logical traffic tile itself, so resolve access through
-	# contiguous reserved road-surface cells to the nearest connected road.
-	var sidewalk_width: float = float(road_system.SIDEWALK_WIDTH_BY_LEVEL[0])
-	var max_access_cells := int(ceil((3.7 + 0.08 + sidewalk_width) / GRID_SIZE)) + 1
-	for x in range(size.x):
-		if _has_connected_road_through_surface(anchor + Vector2i(x, -1), Vector2i(0, -1), max_access_cells, road_system):
-			return true
-		if _has_connected_road_through_surface(anchor + Vector2i(x, size.y), Vector2i(0, 1), max_access_cells, road_system):
-			return true
-	for y in range(size.y):
-		if _has_connected_road_through_surface(anchor + Vector2i(-1, y), Vector2i(-1, 0), max_access_cells, road_system):
-			return true
-		if _has_connected_road_through_surface(anchor + Vector2i(size.x, y), Vector2i(1, 0), max_access_cells, road_system):
+	# Probe every side of the actual rotated footprint. The shared geometry
+	# profile determines both the side cells and maximum sidewalk traversal.
+	var max_access_cells := PlacementGeometry.max_access_cells()
+	for probe_index in range(PlacementGeometry.access_probe_count(size)):
+		var probe: Dictionary = PlacementGeometry.access_probe(anchor, size, probe_index)
+		if probe.is_empty():
+			continue
+		var probe_cell: Vector2i = probe["cell"]
+		var probe_direction: Vector2i = probe["direction"]
+		if _has_connected_road_through_surface(probe_cell, probe_direction, max_access_cells, road_system):
 			return true
 	return false
 
