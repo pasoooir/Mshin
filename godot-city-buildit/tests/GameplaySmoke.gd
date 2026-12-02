@@ -6462,10 +6462,21 @@ func _run_gameplay_test() -> void:
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	var hardware_store_anchor := Vector2i(-14, 10)
-	var hardware_store_placed := BuildManager.place_building(hardware_store_anchor, "hardware_store")
+	# Place on the first buildable grid footprint immediately beyond the east sidewalk edge.
+	# The road corridor reserves the complete rendered asphalt/curb/sidewalk footprint;
+	# a fixed anchor inside that corridor would make the fixture invalid by construction.
+	var hardware_store_anchor := Vector2i.ZERO
+	for candidate_x in range(-11, -3):
+		for candidate_y in range(1, 10):
+			var candidate := Vector2i(candidate_x, candidate_y)
+			if BuildManager.can_place_at(candidate, "hardware_store", 0):
+				hardware_store_anchor = candidate
+				break
+		if hardware_store_anchor != Vector2i.ZERO:
+			break
+	var hardware_store_placed := hardware_store_anchor != Vector2i.ZERO and BuildManager.place_building(hardware_store_anchor, "hardware_store")
 	if not hardware_store_placed:
-		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " can_place=", BuildManager.can_place_at(hardware_store_anchor, "hardware_store"), " free=", BuildManager.is_cell_free(hardware_store_anchor, hardware_store_size, false, true), " road_access=", BuildManager.has_road_access(hardware_store_anchor, hardware_store_size), " cells=", BuildManager.get_footprint_cells(hardware_store_anchor, hardware_store_size))
+		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " candidate=", hardware_store_anchor, " footprint=", BuildManager.get_footprint_cells(hardware_store_anchor, hardware_store_size), " road_access=", BuildManager.has_road_access(hardware_store_anchor, hardware_store_size))
 	_check(hardware_store_placed, "Could not place Hardware Store for production acceptance.")
 	if not hardware_store_placed:
 		return
