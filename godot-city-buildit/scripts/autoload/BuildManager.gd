@@ -651,6 +651,16 @@ func can_move_to(grid_pos: Vector2i) -> bool:
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
 	return is_cell_free(grid_pos, size, false, true) and has_road_access(grid_pos, size)
 
+func _clear_building_footprint_cells(building: Building) -> void:
+	if not is_instance_valid(building):
+		return
+	# Clear by node ownership rather than a recalculated footprint. This also
+	# repairs stale cells left by a previous footprint/rotation definition.
+	for cell_variant in building_cells.keys().duplicate():
+		if building_cells.get(cell_variant) == building:
+			building_cells.erase(cell_variant)
+
+
 func begin_move(building: Variant) -> bool:
 	if is_moving or not is_instance_valid(building) or not (building is Building):
 		return false
@@ -661,9 +671,7 @@ func begin_move(building: Variant) -> bool:
 		return false
 	moving_building = target_building
 	moving_original_grid = target_building.grid_pos
-	for cell in get_footprint_cells(target_building.grid_pos, target_building.definition.get("size", Vector2i(2, 2))):
-		if building_cells.get(cell) == target_building:
-			building_cells.erase(cell)
+	_clear_building_footprint_cells(target_building)
 	is_moving = true
 	moving_preview_valid = false
 	target_building.set_move_preview(true, false)
@@ -695,6 +703,7 @@ func finish_move() -> bool:
 	if not moving_preview_valid or not can_move_to(target):
 		cancel_move()
 		return false
+	_clear_building_footprint_cells(building)
 	building.grid_pos = target
 	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	for cell in get_footprint_cells(target, size):
@@ -715,6 +724,7 @@ func cancel_move() -> void:
 		return
 	var building := moving_building
 	if is_instance_valid(building):
+		_clear_building_footprint_cells(building)
 		building.grid_pos = moving_original_grid
 		var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 		for cell in get_footprint_cells(moving_original_grid, size):
