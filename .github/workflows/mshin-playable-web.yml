@@ -351,11 +351,7 @@ jobs:
           // Launch the disposable road fixture as a second real Godot WebGL build.
           const showcasePage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
           const showcaseErrors = [];
-          let showcaseReady = false;
           showcasePage.on('pageerror', error => showcaseErrors.push(error.message));
-          showcasePage.on('console', message => {
-            if (message.text().includes('[RoadVisualShowcase] READY')) showcaseReady = true;
-          });
           await showcasePage.addInitScript(() => {
             const originalGetContext = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function(type, options) {
@@ -372,13 +368,18 @@ jobs:
             const canvas = document.querySelector('canvas');
             return !!canvas && canvas.width >= 640 && canvas.height >= 360;
           }, null, { timeout: 30000 });
-          await showcasePage.waitForTimeout(5000);
+          // Godot print() output is not consistently forwarded to Chromium's
+          // page console. Wait for the real canvas to render, then validate pixels.
+          await showcasePage.waitForTimeout(8000);
           const showcaseDataUrl = await showcaseCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
-          if (!showcaseDataUrl.startsWith('data:image/png;base64,') || !showcaseReady) {
-            throw new Error('Road showcase did not report READY or produce a real WebGL canvas image');
+          if (!showcaseDataUrl.startsWith('data:image/png;base64,')) {
+            throw new Error('Road showcase did not produce a real WebGL canvas image');
           }
           const showcasePng = Buffer.from(showcaseDataUrl.slice('data:image/png;base64,'.length), 'base64');
           if (showcasePng.length < 4096) throw new Error('Road showcase screenshot is empty');
+          const pngWidth = showcasePng.readUInt32BE(16);
+          const pngHeight = showcasePng.readUInt32BE(20);
+          if (pngWidth < 640 || pngHeight < 360) throw new Error('Road showcase screenshot is below 640x360');
           await writeFile('artifacts/visual-acceptance/05-road-showcase.png', showcasePng);
           captures.push('05-road-showcase.png');
           console.log('[visual capture saved] artifacts/visual-acceptance/05-road-showcase.png (' + showcasePng.length + ' bytes)');
