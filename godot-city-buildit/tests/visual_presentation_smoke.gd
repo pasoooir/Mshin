@@ -1,6 +1,7 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 
 
 func _ready() -> void:
@@ -140,6 +141,27 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] City roads must render separated sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
+	if not road_source.contains("const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12") or not road_source.contains("const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72") or not road_source.contains("sidewalk_center.y = 0.07") or not road_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED"):
+		push_error("[VisualPresentationSmoke] Two-way road center markings must be readable and stone sidewalks must sit visibly above the terrain with lighting-independent contrast")
+		get_tree().quit(1)
+		return
+	var road_system := RoadSystemScript.new()
+	var sidewalk_texture := road_system._create_sidewalk_texture()
+	var sidewalk_image := sidewalk_texture.get_image()
+	var grout_pixel := sidewalk_image.get_pixel(0, 0)
+	var paver_pixel := sidewalk_image.get_pixel(2, 2)
+	if paver_pixel.get_luminance() - grout_pixel.get_luminance() < 0.25:
+		push_error("[VisualPresentationSmoke] Sidewalk pavers need enough contrast against the grout to remain recognizable at mobile zoom")
+		road_system.free()
+		get_tree().quit(1)
+		return
+	var sidewalk_material := road_system._get_sidewalk_material()
+	if sidewalk_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		push_error("[VisualPresentationSmoke] Sidewalk stone colour must not be washed out by scene lighting")
+		road_system.free()
+		get_tree().quit(1)
+		return
+	road_system.free()
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	if not tutorial_source.contains("_build_coach_toggle_button()") or not tutorial_source.contains("_dismissed = true") or not tutorial_source.contains("_panel.hide()") or not tutorial_source.contains("func _toggle_guide_panel()"):
 		push_error("[VisualPresentationSmoke] City Coach must not obscure the opening city view and must remain accessible from a compact toggle")
