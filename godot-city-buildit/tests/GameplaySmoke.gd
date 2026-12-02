@@ -90,8 +90,10 @@ func _test_building_placement_geometry_profile() -> void:
 		{"cell": Vector2i(-1, 6), "direction": Vector2i(0, 1)},
 		{"cell": Vector2i(-3, 3), "direction": Vector2i(-1, 0)},
 		{"cell": Vector2i(-3, 4), "direction": Vector2i(-1, 0)},
+		{"cell": Vector2i(-3, 5), "direction": Vector2i(-1, 0)},
 		{"cell": Vector2i(0, 3), "direction": Vector2i(1, 0)},
-		{"cell": Vector2i(0, 4), "direction": Vector2i(1, 0)}
+		{"cell": Vector2i(0, 4), "direction": Vector2i(1, 0)},
+		{"cell": Vector2i(0, 5), "direction": Vector2i(1, 0)}
 	]
 	_check(geometry.access_probe_count(Vector2i(2, 3)) == probes.size(), "Every side of a rectangular building footprint must be tested for road access.")
 	for index in range(probes.size()):
