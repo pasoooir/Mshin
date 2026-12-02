@@ -577,10 +577,7 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var route: Array[Vector2i] = []
 	var route_lookup: Dictionary = {}
 	var starts_on_existing_road := bool(road_stroke_start_has_road.get(pointer_id, false))
-	if not starts_on_existing_road and distance == 0:
-		route.append(start_cell)
-		route_lookup[start_cell] = true
-	elif distance > 0:
+	if distance > 0:
 		if not starts_on_existing_road:
 			route.append(start_cell)
 			route_lookup[start_cell] = true
