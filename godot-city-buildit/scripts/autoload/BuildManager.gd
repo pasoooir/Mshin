@@ -348,18 +348,15 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
 	var cell := start_cell
 	for _distance in range(max_distance):
-		if road_system.has_road(cell):
-			return road_system.is_road_connected_to_gateway(cell)
-		# The starter street stores its two traffic lanes as separate graph
-		# rows, while only the primary row owns the rendered carriageway. When
-		# an access ray reaches the near-side shadow row from the sidewalk,
-		# resolve it to the paired primary road instead of stopping one cell
-		# before the connected network.
+		# The starter connector has a graph-only near-side row (y = 0) paired
+		# with its rendered carriageway row (y = -1). Resolve this special
+		# topology BEFORE the generic has_road() case; otherwise the shadow
+		# row is accepted as a road and the paired primary lane is never tested.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
 			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
-			if road_system.has_road(cell) and road_system.has_road(paired_primary_cell):
-				return road_system.is_road_connected_to_gateway(paired_primary_cell)
-			return false
+			return road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell)
+		if road_system.has_road(cell):
+			return road_system.is_road_connected_to_gateway(cell)
 		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
 			return false
 		cell += direction
