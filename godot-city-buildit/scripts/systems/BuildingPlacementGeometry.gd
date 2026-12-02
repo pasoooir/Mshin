@@ -24,6 +24,20 @@ static func footprint_world_rect(anchor: Vector2i, size: Vector2i) -> Rect2:
 		Vector2(float(size.x) * GRID_SIZE, float(size.y) * GRID_SIZE)
 	)
 
+## World-space centre of a footprint; y is supplied by the caller for ground/ghost/move height.
+static func footprint_center_world(anchor: Vector2i, size: Vector2i, world_y: float = 0.0) -> Vector3:
+	return Vector3(
+		(float(anchor.x) + float(size.x) * 0.5) * GRID_SIZE,
+		world_y,
+		(float(anchor.y) + float(size.y) * 0.5) * GRID_SIZE
+	)
+
+## Input and previews track the footprint centre, while saves/occupancy store its top-left anchor.
+static func world_to_footprint_anchor(world_position: Vector3, size: Vector2i) -> Vector2i:
+	var anchor_world := world_position - Vector3(float(size.x) * GRID_SIZE * 0.5, 0.0, float(size.y) * GRID_SIZE * 0.5)
+	return Vector2i(floori(anchor_world.x / GRID_SIZE), floori(anchor_world.z / GRID_SIZE))
+
+
 static func grid_cell_world_rect(cell: Vector2i) -> Rect2:
 	return footprint_world_rect(cell, Vector2i.ONE)
 
