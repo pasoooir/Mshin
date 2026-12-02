@@ -141,7 +141,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] City roads must render separated sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12") or not road_source.contains("const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72") or not road_source.contains("sidewalk_center.y = 0.07") or not road_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED"):
+	if not road_source.contains("const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12") or not road_source.contains("const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72") or not road_source.contains("sidewalk_center.y = 0.07") or not road_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED") or not road_source.contains("func _add_direction_arrows(") or not road_source.contains("_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)") or not road_source.contains("if posmod(axis_cell, 4) != 0"):
 		push_error("[VisualPresentationSmoke] Two-way road center markings must be readable and stone sidewalks must sit visibly above the terrain with lighting-independent contrast")
 		get_tree().quit(1)
 		return

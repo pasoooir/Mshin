@@ -2875,7 +2875,7 @@ func _test_road_painting_drag(road_system) -> void:
 	sidewalk_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l1, white_l1, sidewalk_l1, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 1)
 	_check(_surface_tool_vertex_count(yellow_l1) == 12, "A level 1 straight road must render two yellow centerline dashes.")
-	_check(_surface_tool_vertex_count(white_l1) == 0, "A level 1 straight road must not stack a white divider over its yellow centerline.")
+	_check(_surface_tool_vertex_count(white_l1) == 18, "A level 1 straight road must render two opposing white direction arrows without adding a white center divider.")
 
 	var yellow_l2 := SurfaceTool.new()
 	var white_l2 := SurfaceTool.new()
