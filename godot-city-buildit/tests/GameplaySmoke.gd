@@ -2865,7 +2865,14 @@ func _test_road_painting_drag(road_system) -> void:
 	for road_width_half in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
 		_check(is_equal_approx(road_width_half * 2.0, 7.4), "Road upgrades must never widen the carriageway beyond 7.4 m.")
 	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
-		_check(is_equal_approx(sidewalk_width, 1.4), "Every city-road level must add a 1.4 m sidewalk on each side of the fixed 7.4 m asphalt carriageway.")
+		_check(is_equal_approx(sidewalk_width, 1.28), "Every city-road level must add a 1.28 m clear sidewalk on each side of the fixed 7.4 m asphalt carriageway.")
+	# The outer sidewalk edge must land exactly on the next 2 m build-grid boundary.
+	# This lets a house occupy the immediately adjacent plot without a hidden
+	# one-cell setback or any overlap with the pedestrian surface.
+	var road_center_x: float = RoadSystemScript.GRID_HALF
+	var sidewalk_outer_edge: float = road_center_x + pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
+	var adjacent_plot_edge: float = 3.0 * RoadSystemScript.GRID_SIZE
+	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge), "The sidewalk must end exactly at the adjacent residential plot boundary so houses can be placed flush beside it.")
 	# Verify the actual generated marking vertices, not only source text.
 	var yellow_l1 := SurfaceTool.new()
 	var white_l1 := SurfaceTool.new()
