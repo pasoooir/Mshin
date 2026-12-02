@@ -736,6 +736,7 @@ func cancel_move() -> void:
 	if not is_moving:
 		return
 	var building := moving_building
+	print("[MoveTrace] cancel_enter original=%s building_valid=%s" % [str(moving_original_grid), str(is_instance_valid(building))])
 	if is_instance_valid(building):
 		_clear_building_footprint_cells(building)
 		building.grid_pos = moving_original_grid
@@ -745,6 +746,7 @@ func cancel_move() -> void:
 		building.global_position = grid_to_world(moving_original_grid) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
 		if building.has_method("set_move_preview"):
 			building.set_move_preview(false, true)
+		print("[MoveTrace] cancel_restored grid=%s indexed=%s world=%s" % [str(building.grid_pos), str(building_cells.get(moving_original_grid) == building), str(building.global_position)])
 	moving_building = null
 	is_moving = false
 	moving_preview_valid = false
