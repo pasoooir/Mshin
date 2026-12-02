@@ -58,7 +58,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 	traffic_test_fleet_signal_count += 1
 
 func _ready() -> void:
-	_test_road_direction_hysteresis()
+	_test_straight_road_stroke_lock()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -327,20 +327,20 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		probe.queue_free()
 		await get_tree().process_frame
 
-func _test_road_direction_hysteresis() -> void:
-	var right := Vector2i.RIGHT
-	var down := Vector2i.DOWN
-	var initial := CityInputScript.resolve_road_direction_sample(Vector2i.ZERO, right, Vector2i.ZERO, 0, 0)
-	_check(bool(initial.accepted) and initial.direction == right, "Road drawing must lock its first cardinal heading immediately.")
-	var first_jitter := CityInputScript.resolve_road_direction_sample(right, down, Vector2i.ZERO, 0, 1)
-	_check(not bool(first_jitter.accepted) and first_jitter.direction == right and first_jitter.pending_samples == 1, "A single perpendicular sample must not bend a road.")
-	var second_jitter := CityInputScript.resolve_road_direction_sample(right, right, down, 1, 1)
-	_check(bool(second_jitter.accepted) and second_jitter.direction == right and second_jitter.pending_samples == 0, "A transient perpendicular sample must be discarded when the finger resumes its locked heading.")
-	var first_turn := CityInputScript.resolve_road_direction_sample(right, down, Vector2i.ZERO, 0, 1)
-	var confirmed_turn := CityInputScript.resolve_road_direction_sample(right, down, first_turn.pending_direction, first_turn.pending_samples, 1)
-	_check(not bool(first_turn.accepted) and bool(confirmed_turn.accepted) and confirmed_turn.direction == down, "A genuine 90-degree turn must be accepted after two consecutive samples and one road tile.")
-	var early_turn := CityInputScript.resolve_road_direction_sample(right, down, Vector2i.ZERO, 0, 0)
-	_check(not bool(early_turn.accepted), "A turn must not occur before the minimum one-tile road segment.");
+func _test_straight_road_stroke_lock() -> void:
+	var start := Vector2i(10, 10)
+	var east := CityInputScript.resolve_straight_road_stroke(start, Vector2i(14, 10), Vector2i.ZERO)
+	_check(east.direction == Vector2i.RIGHT and int(east.distance) == 4 and east.endpoint == Vector2i(14, 10), "The first drag must lock one cardinal direction from the original start point.")
+	var lateral_jitter := CityInputScript.resolve_straight_road_stroke(start, Vector2i(14, 13), east.direction)
+	_check(lateral_jitter.direction == Vector2i.RIGHT and int(lateral_jitter.distance) == 4 and lateral_jitter.endpoint == Vector2i(14, 10), "Perpendicular finger jitter must not bend or shift a locked straight road.")
+	var backward := CityInputScript.resolve_straight_road_stroke(start, Vector2i(12, 12), east.direction)
+	_check(backward.direction == Vector2i.RIGHT and int(backward.distance) == 2 and backward.endpoint == Vector2i(12, 10), "Moving the finger back toward the origin must shorten the straight road.")
+	var returned_home := CityInputScript.resolve_straight_road_stroke(start, start, east.direction)
+	_check(int(returned_home.distance) == 0 and returned_home.endpoint == start, "Returning to the exact origin must reduce the road preview to zero.")
+	var reverse_past_origin := CityInputScript.resolve_straight_road_stroke(start, Vector2i(8, 10), east.direction)
+	_check(int(reverse_past_origin.distance) == 0 and reverse_past_origin.endpoint == start, "Crossing behind the origin must not reverse the locked road direction.")
+	var fresh_stroke := CityInputScript.resolve_straight_road_stroke(Vector2i(14, 10), Vector2i(14, 14), Vector2i.ZERO)
+	_check(fresh_stroke.direction == Vector2i.DOWN and int(fresh_stroke.distance) == 4, "A new touch must be able to start a separate road in a new direction.")
 
 func _test_camera_gesture_math() -> void:
 	var blocked_touch := InputEventScreenTouch.new()
@@ -2942,49 +2942,30 @@ func _test_road_painting_drag(road_system) -> void:
 	for x in range(2, 6):
 		_check(road_system.has_road(Vector2i(x, 0)), "Road drag skipped connected grid tile %d." % x)
 
-	# One road tile is the smallest placement increment: half the width
-	# of the standard two-cell residential frontage. A right-angle turn must
-	# be accepted immediately after that single tile.
-	_check(input_node._minimum_road_segment_cells() == 1, "Road drawing must allow a turn after one half-frontage grid tile.")
-	_check(is_equal_approx(float(input_node._minimum_road_segment_cells()) * BuildManager.GRID_SIZE * 2.0, float(BuildManager.GRID_SIZE) * 2.0), "The minimum road segment must remain one grid tile, not a full residential frontage.")
-
+	# One touch is locked to a straight heading from its original road cell.
 	var snap_start := Vector2i(5, 0)
+	var road_count_before_cancel := road_system.get_road_count()
 	input_node._start_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
-	# A second stable sample confirms the intentional turn; transient single-sample jitter is ignored.
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
-	var one_tile_turn_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
-	_check(one_tile_turn_route == [Vector2i(6, 0), Vector2i(6, 1)], "A 90-degree turn must be accepted after one road tile. Actual route: %s" % str(one_tile_turn_route))
-
-	# Reverse over an existing preview cell and continue into a new branch.
-	# Revisited cells move the pointer endpoint but never duplicate asphalt.
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 1))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 1))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 1))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 1))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 2))))
-	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(7, 2))))
-	var reversed_route: Array = input_node.road_stroke_cells.get(78, []).duplicate()
-	var expected_reversed_route: Array[Vector2i] = [
-		Vector2i(6, 0), Vector2i(6, 1), Vector2i(5, 1),
-		Vector2i(7, 1), Vector2i(7, 2)
-	]
-	_check(reversed_route == expected_reversed_route, "One-tile turns and reverse-over-preview drawing must preserve a connected, duplicate-free route. Actual route: %s" % str(reversed_route))
-	_check(input_node.road_stroke_lookup.get(78, {}).size() == reversed_route.size(), "The road stroke membership index must stay synchronized with the accepted route.")
-	var incremental_extension: Array[Vector2i] = [Vector2i(7, 3)]
-	_check(road_system.get_road_path_extension_error(input_node.road_stroke_lookup.get(78, {}), incremental_extension).is_empty(), "Incremental validation must accept a new cell connected to the accepted route without rescanning/rebuilding the route array.")
-
-	var refresh_before: Dictionary = {}
-	for snapped_cell in reversed_route:
-		refresh_before[snapped_cell] = int(road_system.road_refresh_counts.get(snapped_cell, 0))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 0))))
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 2))))
+	var straight_preview: Array = input_node.road_stroke_cells.get(78, []).duplicate()
+	_check(straight_preview == [Vector2i(6, 0), Vector2i(7, 0), Vector2i(8, 0)], "A perpendicular drag during one touch must leave the road straight along its original heading.")
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 2))))
+	var shortened_preview: Array = input_node.road_stroke_cells.get(78, []).duplicate()
+	_check(shortened_preview == [Vector2i(6, 0)], "Dragging back toward the origin must remove the overshot preview cells.")
+	input_node._continue_road_stroke(78, active_camera.unproject_position(BuildManager.grid_to_world(snap_start)))
+	_check(input_node.road_stroke_cells.get(78, []).is_empty(), "Returning the finger to the origin must clear the entire road preview.")
 	input_node._end_road_stroke(78)
-	for snapped_cell in reversed_route:
-		_check(road_system.has_road(snapped_cell), "The snapped and reversed road route must be committed on release at %s." % str(snapped_cell))
-		_check(int(road_system.road_refresh_counts.get(snapped_cell, 0)) - int(refresh_before[snapped_cell]) == 1, "Batch road placement must refresh each affected road tile only once.")
-	for snapped_cell in reversed_route:
-		road_system.remove_road(snapped_cell)
+	_check(road_system.get_road_count() == road_count_before_cancel, "Releasing at the origin must cancel without creating any road tile.")
+
+	# A fresh stroke commits only the shortened final preview.
+	input_node._start_road_stroke(79, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0))))
+	input_node._continue_road_stroke(79, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(8, 0))))
+	input_node._continue_road_stroke(79, active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(6, 0))))
+	var shortened_commit_route: Array = input_node.road_stroke_cells.get(79, []).duplicate()
+	_check(shortened_commit_route == [Vector2i(6, 0)], "The committed route must match the final finger position, not the farthest preview point.")
+	input_node._end_road_stroke(79)
+	_check(road_system.has_road(Vector2i(6, 0)) and not road_system.has_road(Vector2i(7, 0)), "Only the final straight endpoint may be paved after dragging backward.");
 	road_system.set_road_mode(false)
 
 	_check(road_system.get_road_placement_error(Vector2i(20, 20)) != "", "Disconnected road placement should explain why it is blocked.")
