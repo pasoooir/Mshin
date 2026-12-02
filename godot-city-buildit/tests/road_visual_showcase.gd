@@ -21,10 +21,11 @@ func _restore_city() -> void:
 	road_system.invalidate_road_connectivity_cache()
 	road_system.call("_refresh_all_road_render_chunks")
 
-	# Use the normal player placement rules: land ownership, road-surface clearance,
-	# Gateway-connected access, level and construction requirements.
+	# Place homes on the north sidewalk frontage. The opposite frontage is separated
+	# from this one-way starter access corridor by its graph-only shadow lane.
+	# Use normal player placement rules: land ownership, surface clearance and access.
 	var placed_houses := 0
-	for house_cell in [Vector2i(-6, 3), Vector2i(3, 3), Vector2i(-2, 3)]:
+	for house_cell in [Vector2i(-6, -4), Vector2i(3, -4), Vector2i(-2, -4)]:
 		if BuildManager.place_building(house_cell, "residential_1", 1, "complete", -1, false):
 			placed_houses += 1
 		else:
