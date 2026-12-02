@@ -331,7 +331,8 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	# 2 m build cells. Buildings touch the outside edge of that pedestrian
 	# corridor, not the logical traffic tile itself, so resolve access through
 	# contiguous reserved road-surface cells to the nearest connected road.
-	var max_access_cells := int(ceil((3.7 + 0.08 + 1.4) / GRID_SIZE)) + 1
+	var sidewalk_width: float = float(road_system.SIDEWALK_WIDTH_BY_LEVEL[0])
+	var max_access_cells := int(ceil((3.7 + 0.08 + sidewalk_width) / GRID_SIZE)) + 1
 	for x in range(size.x):
 		if _has_connected_road_through_surface(anchor + Vector2i(x, -1), Vector2i(0, -1), max_access_cells, road_system):
 			return true
