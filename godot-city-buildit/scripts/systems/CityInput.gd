@@ -622,7 +622,7 @@ func _end_road_stroke(pointer_id: int) -> void:
 	var route: Array[Vector2i] = []
 	for saved_cell in road_stroke_cells.get(pointer_id, []):
 		route.append(saved_cell)
-	var has_direction := road_stroke_direction.get(pointer_id, Vector2i.ZERO) != Vector2i.ZERO
+	var has_direction: bool = road_stroke_direction.get(pointer_id, Vector2i.ZERO) != Vector2i.ZERO
 	_clear_road_stroke(pointer_id)
 	if route.is_empty() or not has_direction:
 		return
