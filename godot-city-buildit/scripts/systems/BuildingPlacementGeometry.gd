@@ -6,7 +6,7 @@ const GRID_SIZE: float = 2.0
 const ASPHALT_WIDTH: float = 7.4
 const CURB_WIDTH: float = 0.08
 const CURB_OVERLAP: float = 0.02
-const SIDEWALK_WIDTH: float = 1.4
+const SIDEWALK_WIDTH: float = 1.28
 const ASPHALT_HALF_WIDTH: float = ASPHALT_WIDTH * 0.5
 
 static func pedestrian_edge_offset() -> float:
