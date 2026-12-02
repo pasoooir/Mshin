@@ -5831,16 +5831,17 @@ func _run_gameplay_test() -> void:
 	_check(construction_fixture != null and construction_fixture.construction_finish_unix > int(Time.get_unix_time_from_system()), "New construction must store an authoritative finish timestamp.")
 	var indexed_house = BuildManager.building_at_cell(Vector2i(-4, 3))
 	_check(indexed_house != null and indexed_house.building_type == "residential_1", "Building cell index did not resolve the placed house.")
-	_check(BuildManager.building_at_cell(Vector2i(-3, 4)) == indexed_house, "Building cell index did not cover the full house footprint.")
-	var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
-	var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
-	_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
-	# Normal taps resolve the visible building volume before the ground cell.
-	_check(input_node._visible_building_for_tap(construction_roof_screen) == indexed_house, "A normal facade/roof tap must resolve the visible building instead of the ground cell behind it.")
-	input_node._begin_move_from_screen(77, construction_roof_screen)
-	_check(get_node("HUD/StatusLabel").text == "Still under construction", "Long-pressing the visible roof of a building under construction did not report construction status.")
-	input_node._begin_move_from_screen(78, footprint_test_camera.unproject_position(BuildManager.grid_to_world(Vector2i(12, 12))))
-	_check(get_node("HUD/StatusLabel").text == "No building selected. Press and hold directly on a building to move it.", "Long-pressing empty ground did not provide feedback.")
+	if indexed_house != null:
+		_check(BuildManager.building_at_cell(Vector2i(-3, 4)) == indexed_house, "Building cell index did not cover the full house footprint.")
+		var footprint_test_camera: Camera3D = get_viewport().get_camera_3d()
+		var construction_roof_screen := footprint_test_camera.unproject_position(indexed_house.global_position + Vector3(0.0, 3.4, 0.0))
+		_check(input_node._building_at_screen(construction_roof_screen) == indexed_house, "Oblique-camera ray hit on the house roof did not resolve the building volume.")
+		# Normal taps resolve the visible building volume before the ground cell.
+		_check(input_node._visible_building_for_tap(construction_roof_screen) == indexed_house, "A normal facade/roof tap must resolve the visible building instead of the ground cell behind it.")
+		input_node._begin_move_from_screen(77, construction_roof_screen)
+		_check(get_node("HUD/StatusLabel").text == "Still under construction", "Long-pressing the visible roof of a building under construction did not report construction status.")
+		input_node._begin_move_from_screen(78, footprint_test_camera.unproject_position(BuildManager.grid_to_world(Vector2i(12, 12))))
+		_check(get_node("HUD/StatusLabel").text == "No building selected. Press and hold directly on a building to move it.", "Long-pressing empty ground did not provide feedback.")
 	_check(not BuildManager.can_place_at(Vector2i(-3, 3), "residential_1"), "Overlapping house footprint was incorrectly accepted.")
 
 	BuildManager.select_building("industrial_1")
