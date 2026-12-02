@@ -6462,18 +6462,17 @@ func _run_gameplay_test() -> void:
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	# Place on the first buildable grid footprint immediately beyond the east sidewalk edge.
-	# The road corridor reserves the complete rendered asphalt/curb/sidewalk footprint;
-	# a fixed anchor inside that corridor would make the fixture invalid by construction.
-	var hardware_store_anchor := Vector2i.ZERO
-	for candidate_x in range(-11, -3):
-		for candidate_y in range(1, 10):
-			var candidate := Vector2i(candidate_x, candidate_y)
-			if BuildManager.can_place_at(candidate, "hardware_store", 0):
-				hardware_store_anchor = candidate
-				break
-		if hardware_store_anchor != Vector2i.ZERO:
-			break
+	# The road at x=-15 has a 7.4 m carriageway and 1.28 m sidewalks.
+	# Its outer sidewalk edge lands exactly on the x=-12 plot boundary:
+	# x=-13 is still reserved street surface, while x=-12 is the first buildable cell.
+	# Keep this as an explicit regression so the fixture cannot drift one cell inward.
+	var sidewalk_overlap_cell := Vector2i(-13, 5)
+	var first_frontage_cell := Vector2i(-12, 5)
+	_check(road_system.is_cell_covered_by_road_surface(sidewalk_overlap_cell), "The complete sidewalk footprint must reserve the inner frontage cell.")
+	_check(not road_system.is_cell_covered_by_road_surface(first_frontage_cell), "The first plot beyond the sidewalk edge must not be reserved by road surface.")
+	var hardware_store_anchor := Vector2i(-12, 5)
+	_check(BuildManager.is_cell_free(hardware_store_anchor, hardware_store_size, false, true), "The first full building footprint beyond the sidewalk must be free.")
+	_check(BuildManager.has_road_access(hardware_store_anchor, hardware_store_size), "The first frontage plot must retain access through the sidewalk corridor to the connected road.")
 	var hardware_store_placed := hardware_store_anchor != Vector2i.ZERO and BuildManager.place_building(hardware_store_anchor, "hardware_store")
 	if not hardware_store_placed:
 		print("[HardwareStoreDebug] level=", GameManager.level, " affordable=", EconomyManager.can_afford(2500), " bom_lock=", BuildManager.get_construction_bom_lock_reason("hardware_store"), " candidate=", hardware_store_anchor, " footprint=", BuildManager.get_footprint_cells(hardware_store_anchor, hardware_store_size), " road_access=", BuildManager.has_road_access(hardware_store_anchor, hardware_store_size))
