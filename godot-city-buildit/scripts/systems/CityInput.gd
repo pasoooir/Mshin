@@ -194,8 +194,7 @@ func _move_anchor_from_world(world_position: Vector3) -> Vector2i:
 	if not BuildManager.is_moving or not is_instance_valid(BuildManager.moving_building):
 		return BuildManager.world_to_grid(world_position)
 	var footprint: Vector2i = BuildManager.moving_building.definition.get("size", Vector2i(2, 2))
-	var anchor_offset := Vector3((footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
-	return BuildManager.world_to_grid(world_position - anchor_offset)
+	return BuildManager.world_to_footprint_anchor(world_position, footprint)
 
 func _has_building_detail_modal_open() -> bool:
 	var scene := get_tree().current_scene
@@ -247,8 +246,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var ghost = get_tree().current_scene.get_node_or_null("GhostPreview") if get_tree().current_scene else null
 			if ghost and ghost.visible:
 				var previous_size: Vector2i = BuildManager.get_building_size(BuildManager.selected_building_type, posmod(BuildManager.placement_rotation_quarters - 1, 4))
-				var anchor_world: Vector3 = ghost.global_position - Vector3((previous_size.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.95, (previous_size.y - 1) * BuildManager.GRID_SIZE * 0.5)
-				var grid: Vector2i = BuildManager.world_to_grid(anchor_world)
+				var grid: Vector2i = BuildManager.world_to_footprint_anchor(ghost.global_position, previous_size)
 				ghost.show_at(BuildManager.grid_to_world(grid), BuildManager.get_selected_size(), BuildManager.can_place_at(grid, BuildManager.selected_building_type, BuildManager.placement_rotation_quarters), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
 			_set_status("Building rotated 90 degrees.")
 		get_viewport().set_input_as_handled()
@@ -706,7 +704,7 @@ func _handle_tap(screen_position: Vector2) -> void:
 			_set_status(road_system.get_road_placement_error(cell))
 		return
 	if BuildManager.is_placing:
-		var grid := BuildManager.world_to_grid(world_position)
+		var grid := BuildManager.world_to_footprint_anchor(world_position, BuildManager.get_selected_size())
 		var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 		if ghost:
 			ghost.show_at(BuildManager.grid_to_world(grid), BuildManager.get_selected_size(), BuildManager.can_place_at(grid), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
@@ -734,7 +732,7 @@ func _update_ghost(screen_position: Vector2) -> void:
 	var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 	if ghost == null or world_position == null or not BuildManager.is_placing:
 		return
-	var grid: Vector2i = BuildManager.world_to_grid(world_position)
+	var grid: Vector2i = BuildManager.world_to_footprint_anchor(world_position, BuildManager.get_selected_size())
 	ghost.show_at(BuildManager.grid_to_world(grid), BuildManager.get_selected_size(), BuildManager.can_place_at(grid), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
