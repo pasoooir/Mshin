@@ -703,12 +703,17 @@ func invalidate_move_preview() -> void:
 		moving_building.set_move_preview(true, false)
 
 func finish_move() -> bool:
+	print("[MoveTrace] finish_enter moving=%s valid=%s node_valid=%s" % [str(is_moving), str(moving_preview_valid), str(is_instance_valid(moving_building))])
 	if not is_moving or not is_instance_valid(moving_building):
+		print("[MoveTrace] finish_reject missing_session")
 		cancel_move()
 		return false
 	var building := moving_building
 	var target := world_to_grid(Vector3(building.global_position.x - (building.definition.get("size", Vector2i(2, 2)).x - 1) * GRID_SIZE * 0.5, 0.0, building.global_position.z - (building.definition.get("size", Vector2i(2, 2)).y - 1) * GRID_SIZE * 0.5))
-	if not moving_preview_valid or not can_move_to(target):
+	var can_commit_target := can_move_to(target)
+	print("[MoveTrace] finish_target=%s preview_valid=%s can_move=%s world=%s" % [str(target), str(moving_preview_valid), str(can_commit_target), str(building.global_position)])
+	if not moving_preview_valid or not can_commit_target:
+		print("[MoveTrace] finish_reject invalid_target")
 		cancel_move()
 		return false
 	_clear_building_footprint_cells(building)
