@@ -331,7 +331,8 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	# 2 m build cells. Buildings touch the outside edge of that pedestrian
 	# corridor, not the logical traffic tile itself, so resolve access through
 	# contiguous reserved road-surface cells to the nearest connected road.
-	var max_access_cells := int(ceil((3.7 + 0.08 + 1.4) / GRID_SIZE)) + 1
+	var sidewalk_width: float = float(road_system.SIDEWALK_WIDTH_BY_LEVEL[0])
+	var max_access_cells := int(ceil((3.7 + 0.08 + sidewalk_width) / GRID_SIZE)) + 1
 	for x in range(size.x):
 		if _has_connected_road_through_surface(anchor + Vector2i(x, -1), Vector2i(0, -1), max_access_cells, road_system):
 			return true
@@ -347,13 +348,18 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
 	var cell := start_cell
 	for _distance in range(max_distance):
+		if OS.is_debug_build() and start_cell.x == -4 and start_cell.y == 2:
+			var paired_debug: Vector2i = cell + Vector2i(0, -1)
+			print("[RoadAccessTrace] start=%s step=%d cell=%s dir=%s road=%s surface=%s shadow=%s paired=%s paired_connected=%s" % [start_cell, _distance, cell, direction, road_system.has_road(cell), road_system.is_cell_covered_by_road_surface(cell), road_system.is_starter_access_shadow_cell(cell), road_system.has_road(paired_debug), road_system.is_road_connected_to_gateway(paired_debug)])
+		# The starter connector has a graph-only near-side row (y = 0) paired
+		# with its rendered carriageway row (y = -1). Resolve this special
+		# topology BEFORE the generic has_road() case; otherwise the shadow
+		# row is accepted as a road and the paired primary lane is never tested.
+		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
+			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
+			return road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell)
 		if road_system.has_road(cell):
 			return road_system.is_road_connected_to_gateway(cell)
-		# The starter street has two logical lane rows for traffic, but the
-		# shadow row is the near-side access boundary. Never walk across its
-		# asphalt footprint to the far-side row when this access tile is cut.
-		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
-			return false
 		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
 			return false
 		cell += direction
@@ -645,6 +651,16 @@ func can_move_to(grid_pos: Vector2i) -> bool:
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
 	return is_cell_free(grid_pos, size, false, true) and has_road_access(grid_pos, size)
 
+func _clear_building_footprint_cells(building: Building) -> void:
+	if not is_instance_valid(building):
+		return
+	# Clear by node ownership rather than a recalculated footprint. This also
+	# repairs stale cells left by a previous footprint/rotation definition.
+	for cell_variant in building_cells.keys().duplicate():
+		if building_cells.get(cell_variant) == building:
+			building_cells.erase(cell_variant)
+
+
 func begin_move(building: Variant) -> bool:
 	if is_moving or not is_instance_valid(building) or not (building is Building):
 		return false
@@ -655,9 +671,7 @@ func begin_move(building: Variant) -> bool:
 		return false
 	moving_building = target_building
 	moving_original_grid = target_building.grid_pos
-	for cell in get_footprint_cells(target_building.grid_pos, target_building.definition.get("size", Vector2i(2, 2))):
-		if building_cells.get(cell) == target_building:
-			building_cells.erase(cell)
+	_clear_building_footprint_cells(target_building)
 	is_moving = true
 	moving_preview_valid = false
 	target_building.set_move_preview(true, false)
@@ -666,6 +680,14 @@ func begin_move(building: Variant) -> bool:
 func preview_move_at(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
+	print("[MoveTrace] preview id=%s inside_tree=%s queued=%s parent=%s from=%s target=%s" % [
+		str(moving_building.get_instance_id()),
+		str(moving_building.is_inside_tree()),
+		str(moving_building.is_queued_for_deletion()),
+		str(moving_building.get_parent().get_path()) if is_instance_valid(moving_building.get_parent()) else "<no-parent>",
+		str(moving_original_grid),
+		str(grid_pos)
+	])
 	moving_preview_valid = can_move_to(grid_pos)
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
 	moving_building.global_position = grid_to_world(grid_pos) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.55, (size.y - 1) * GRID_SIZE * 0.5)
@@ -681,14 +703,20 @@ func invalidate_move_preview() -> void:
 		moving_building.set_move_preview(true, false)
 
 func finish_move() -> bool:
+	print("[MoveTrace] finish_enter moving=%s valid=%s node_valid=%s" % [str(is_moving), str(moving_preview_valid), str(is_instance_valid(moving_building))])
 	if not is_moving or not is_instance_valid(moving_building):
+		print("[MoveTrace] finish_reject missing_session")
 		cancel_move()
 		return false
 	var building := moving_building
 	var target := world_to_grid(Vector3(building.global_position.x - (building.definition.get("size", Vector2i(2, 2)).x - 1) * GRID_SIZE * 0.5, 0.0, building.global_position.z - (building.definition.get("size", Vector2i(2, 2)).y - 1) * GRID_SIZE * 0.5))
-	if not moving_preview_valid or not can_move_to(target):
+	var can_commit_target := can_move_to(target)
+	print("[MoveTrace] finish_target=%s preview_valid=%s can_move=%s world=%s" % [str(target), str(moving_preview_valid), str(can_commit_target), str(building.global_position)])
+	if not moving_preview_valid or not can_commit_target:
+		print("[MoveTrace] finish_reject invalid_target")
 		cancel_move()
 		return false
+	_clear_building_footprint_cells(building)
 	building.grid_pos = target
 	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	for cell in get_footprint_cells(target, size):
@@ -708,7 +736,9 @@ func cancel_move() -> void:
 	if not is_moving:
 		return
 	var building := moving_building
+	print("[MoveTrace] cancel_enter original=%s building_valid=%s" % [str(moving_original_grid), str(is_instance_valid(building))])
 	if is_instance_valid(building):
+		_clear_building_footprint_cells(building)
 		building.grid_pos = moving_original_grid
 		var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 		for cell in get_footprint_cells(moving_original_grid, size):
@@ -716,6 +746,7 @@ func cancel_move() -> void:
 		building.global_position = grid_to_world(moving_original_grid) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
 		if building.has_method("set_move_preview"):
 			building.set_move_preview(false, true)
+		print("[MoveTrace] cancel_restored grid=%s indexed=%s world=%s" % [str(building.grid_pos), str(building_cells.get(moving_original_grid) == building), str(building.global_position)])
 	moving_building = null
 	is_moving = false
 	moving_preview_valid = false
