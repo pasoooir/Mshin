@@ -5,16 +5,16 @@ signal road_removed(grid_pos: Vector2i)
 signal road_upgraded(grid_pos: Vector2i, new_level: int)
 signal road_mode_changed(active: bool)
 
-const GRID_SIZE: float = 2.0
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
-const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
+const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
-# The 7.4 m asphalt carriageway matches the motorway; pedestrian sidewalks are separate outer surfaces.
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
-const CURB_WIDTH: float = 0.08
-# Keep the sidewalk's inner edge exactly flush with the outer curb face.
-const CURB_OVERLAP: float = 0.02
+# The shared placement profile defines the physical sidewalk/curb cross-section.
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [PlacementGeometry.SIDEWALK_WIDTH, PlacementGeometry.SIDEWALK_WIDTH, PlacementGeometry.SIDEWALK_WIDTH, PlacementGeometry.SIDEWALK_WIDTH]
+const CURB_WIDTH: float = PlacementGeometry.CURB_WIDTH
+const CURB_OVERLAP: float = PlacementGeometry.CURB_OVERLAP
 # Each half-cell arm overlaps its neighbor slightly so connected road surfaces cannot expose seams.
 const ROAD_SURFACE_ARM_OVERLAP: float = 0.01
 const PEDESTRIAN_SURFACE_ARM_OVERLAP: float = 0.02
