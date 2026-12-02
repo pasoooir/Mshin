@@ -25,6 +25,8 @@ const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
 const ROAD_SURFACE_Y: float = 0.04
 const ROAD_SURFACE_HEIGHT: float = 0.08
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
+const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72
+const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 
@@ -863,7 +865,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 
 			if sidewalk_width > 0.0:
 				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5)
-				sidewalk_center.y = 0.03
+				sidewalk_center.y = 0.07
 				var sidewalk_size := Vector3(PEDESTRIAN_SURFACE_ARM_LENGTH, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, PEDESTRIAN_SURFACE_ARM_LENGTH)
 				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
 				sidewalk_boxes += 1
@@ -998,14 +1000,14 @@ func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vecto
 			continue
 		var center := _direction_to_world(axis) * local_along
 		center.y = 0.088
-		var dash_size := Vector3(0.50, 0.006, 0.045) if axis.x != 0 else Vector3(0.045, 0.006, 0.50)
+		var dash_size := Vector3(ROAD_CENTERLINE_DASH_LENGTH, 0.012, ROAD_CENTERLINE_DASH_WIDTH) if axis.x != 0 else Vector3(ROAD_CENTERLINE_DASH_WIDTH, 0.012, ROAD_CENTERLINE_DASH_LENGTH)
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_arm_center_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	for distance in [0.43, 0.77]:
 		var center := _direction_to_world(direction) * float(distance)
 		center.y = 0.088
-		var dash_size := Vector3(0.28, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.28)
+		var dash_size := Vector3(0.42, 0.012, ROAD_CENTERLINE_DASH_WIDTH) if direction.x != 0 else Vector3(ROAD_CENTERLINE_DASH_WIDTH, 0.012, 0.42)
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _lane_divider_offsets(level: int) -> Array[float]:
@@ -1042,7 +1044,7 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 			for along_distance in [-0.5, 0.5]:
 				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
 				center.y = 0.091
-				var dash_size: Vector3 = Vector3(0.56, 0.006, 0.045) if direction.x != 0 else Vector3(0.045, 0.006, 0.56)
+				var dash_size: Vector3 = Vector3(0.56, 0.012, 0.10) if direction.x != 0 else Vector3(0.10, 0.012, 0.56)
 				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
@@ -1073,11 +1075,11 @@ func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vec
 			var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
 			# Junction corner paving joins the two pedestrian edges that meet.
 			if arms.has(horizontal_arm) and arms.has(vertical_arm):
-				var corner_center := Vector3(x_side * corner_offset, 0.035, z_side * corner_offset)
+				var corner_center := Vector3(x_side * corner_offset, 0.07, z_side * corner_offset)
 				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 				# A 90-degree bend also needs its outer corner connection.
 				if tile_kind == TILE_CORNER:
-					var outer_center := Vector3(-x_side * corner_offset, 0.035, -z_side * corner_offset)
+					var outer_center := Vector3(-x_side * corner_offset, 0.07, -z_side * corner_offset)
 					_append_top_quad(surface_tool, grid_pos, outer_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
@@ -1168,6 +1170,8 @@ func _get_sidewalk_material() -> StandardMaterial3D:
 		return _shared_sidewalk_material
 	_shared_sidewalk_material = StandardMaterial3D.new()
 	_shared_sidewalk_material.albedo_texture = _create_sidewalk_texture()
+	_shared_sidewalk_material.albedo_color = Color.WHITE
+	_shared_sidewalk_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shared_sidewalk_material.roughness = 0.98
 	_shared_sidewalk_material.metallic = 0.0
 	_shared_sidewalk_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -1191,12 +1195,12 @@ func _create_sidewalk_texture() -> Texture2D:
 			var tile_x := floori(float(shifted_x) / float(PAVER_SIZE))
 			var tile_y := row
 			if local_x < GROUT_SIZE or local_y < GROUT_SIZE:
-				image.set_pixel(x, y, Color(0.39, 0.40, 0.37, 1.0))
+				image.set_pixel(x, y, Color(0.28, 0.30, 0.29, 1.0))
 				continue
 			var stone_seed := float(posmod(tile_x * 37 + tile_y * 61, 19)) / 18.0
 			var grain := sin(float(x) * 0.31 + float(y) * 0.17) * 0.012 + cos(float(x) * 0.13 - float(y) * 0.27) * 0.009
-			var tone := (stone_seed - 0.5) * 0.045 + grain
-			image.set_pixel(x, y, Color(0.66 + tone, 0.67 + tone, 0.64 + tone, 1.0))
+			var tone := (stone_seed - 0.5) * 0.075 + grain
+			image.set_pixel(x, y, Color(0.72 + tone, 0.73 + tone, 0.70 + tone, 1.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
@@ -1213,7 +1217,7 @@ func _get_yellow_marking_material() -> StandardMaterial3D:
 		return _shared_yellow_material
 	_shared_yellow_material = StandardMaterial3D.new()
 	_shared_yellow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shared_yellow_material.albedo_color = Color(0.96, 0.77, 0.24, 1.0)
+	_shared_yellow_material.albedo_color = Color("#F5D34A")
 	return _shared_yellow_material
 
 func _get_white_marking_material() -> StandardMaterial3D:
