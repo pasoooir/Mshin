@@ -674,17 +674,9 @@ func begin_move(building: Variant) -> bool:
 func preview_move_at(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
-	print("[MoveTrace] preview id=%s inside_tree=%s queued=%s parent=%s from=%s target=%s" % [
-		str(moving_building.get_instance_id()),
-		str(moving_building.is_inside_tree()),
-		str(moving_building.is_queued_for_deletion()),
-		str(moving_building.get_parent().get_path()) if is_instance_valid(moving_building.get_parent()) else "<no-parent>",
-		str(moving_original_grid),
-		str(grid_pos)
-	])
 	moving_preview_valid = can_move_to(grid_pos)
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
-	moving_building.global_position = grid_to_world(grid_pos) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.55, (size.y - 1) * GRID_SIZE * 0.5)
+	moving_building.global_position = PlacementGeometry.footprint_center_world(grid_pos, size, 0.55)
 	if moving_building.has_method("set_move_preview"):
 		moving_building.set_move_preview(true, moving_preview_valid)
 	return moving_preview_valid
@@ -703,7 +695,8 @@ func finish_move() -> bool:
 		cancel_move()
 		return false
 	var building := moving_building
-	var target := world_to_grid(Vector3(building.global_position.x - (building.definition.get("size", Vector2i(2, 2)).x - 1) * GRID_SIZE * 0.5, 0.0, building.global_position.z - (building.definition.get("size", Vector2i(2, 2)).y - 1) * GRID_SIZE * 0.5))
+	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
+	var target := PlacementGeometry.world_to_footprint_anchor(building.global_position, size)
 	var can_commit_target := can_move_to(target)
 	print("[MoveTrace] finish_target=%s preview_valid=%s can_move=%s world=%s" % [str(target), str(moving_preview_valid), str(can_commit_target), str(building.global_position)])
 	if not moving_preview_valid or not can_commit_target:
@@ -712,10 +705,9 @@ func finish_move() -> bool:
 		return false
 	_clear_building_footprint_cells(building)
 	building.grid_pos = target
-	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	for cell in get_footprint_cells(target, size):
 		building_cells[cell] = building
-	building.global_position = grid_to_world(target) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
+	building.global_position = PlacementGeometry.footprint_center_world(target, size)
 	if building.has_method("set_move_preview"):
 		building.set_move_preview(false, true)
 	moving_building = null
@@ -754,7 +746,8 @@ func move_building_to(building: Node, target: Vector2i) -> bool:
 func place_building_at_world(world_pos: Vector3) -> bool:
 	if not is_placing or selected_building_type == "":
 		return false
-	return place_building(world_to_grid(world_pos))
+	var footprint := get_selected_size()
+	return place_building(PlacementGeometry.world_to_footprint_anchor(world_pos, footprint))
 
 func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
 	var chosen: String = type_id if type_id != "" else selected_building_type
@@ -802,7 +795,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	}
 	world.add_child(building_node)
 	var size: Vector2i = _definition_for_rotation(definition, applied_rotation).get("size", Vector2i(2,2))
-	building_node.global_position = grid_to_world(grid_pos) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
+	building_node.global_position = PlacementGeometry.footprint_center_world(grid_pos, size)
 	# Register the node and its complete footprint before setup() can emit
 	# construction-complete/service events. This keeps population and happiness
 	# recalculation from seeing a temporarily empty city during instant restores.
@@ -855,6 +848,12 @@ func cancel_construction(building: Building) -> bool:
 
 func world_to_grid(world_pos: Vector3) -> Vector2i:
 	return Vector2i(floori(world_pos.x / GRID_SIZE), floori(world_pos.z / GRID_SIZE))
+
+func world_to_footprint_anchor(world_pos: Vector3, footprint: Vector2i) -> Vector2i:
+	return PlacementGeometry.world_to_footprint_anchor(world_pos, footprint)
+
+func footprint_center_world(anchor: Vector2i, footprint: Vector2i, world_y: float = 0.0) -> Vector3:
+	return PlacementGeometry.footprint_center_world(anchor, footprint, world_y)
 
 func grid_to_world(grid_pos: Vector2i) -> Vector3:
 	return Vector3(grid_pos.x * GRID_SIZE + GRID_SIZE * 0.5, 0.0, grid_pos.y * GRID_SIZE + GRID_SIZE * 0.5)
