@@ -23,7 +23,7 @@ func _restore_city() -> void:
 
 	# Use the actual Level 1 residential building scene and placement pipeline.
 	var placed_houses := 0
-	for house_cell in [Vector2i(-6, 3), Vector2i(3, 3), Vector2i(-2, -4)]:
+	for house_cell in [Vector2i(-6, 3), Vector2i(3, 3), Vector2i(-2, 3)]:
 		if BuildManager.place_building(house_cell, "residential_1", 1, "complete", -1, true):
 			placed_houses += 1
 		else:
