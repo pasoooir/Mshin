@@ -680,6 +680,14 @@ func begin_move(building: Variant) -> bool:
 func preview_move_at(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
+	print("[MoveTrace] preview id=%s inside_tree=%s queued=%s parent=%s from=%s target=%s" % [
+		str(moving_building.get_instance_id()),
+		str(moving_building.is_inside_tree()),
+		str(moving_building.is_queued_for_deletion()),
+		str(moving_building.get_parent().get_path()) if is_instance_valid(moving_building.get_parent()) else "<no-parent>",
+		str(moving_original_grid),
+		str(grid_pos)
+	])
 	moving_preview_valid = can_move_to(grid_pos)
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
 	moving_building.global_position = grid_to_world(grid_pos) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.55, (size.y - 1) * GRID_SIZE * 0.5)
