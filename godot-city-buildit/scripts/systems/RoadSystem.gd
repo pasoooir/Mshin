@@ -11,7 +11,7 @@ const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = 7.4
 const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
 # The 7.4 m asphalt carriageway matches the motorway; pedestrian sidewalks are separate outer surfaces.
-const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.4, 1.4, 1.4, 1.4]
+const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [1.28, 1.28, 1.28, 1.28]
 const CURB_WIDTH: float = 0.08
 # Keep the sidewalk's inner edge exactly flush with the outer curb face.
 const CURB_OVERLAP: float = 0.02
