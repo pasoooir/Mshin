@@ -348,6 +348,9 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
 	var cell := start_cell
 	for _distance in range(max_distance):
+		if OS.is_debug_build() and start_cell.x == -4 and start_cell.y == 2:
+			var paired_debug: Vector2i = cell + Vector2i(0, -1)
+			print("[RoadAccessTrace] start=%s step=%d cell=%s dir=%s road=%s surface=%s shadow=%s paired=%s paired_connected=%s" % [start_cell, _distance, cell, direction, road_system.has_road(cell), road_system.is_cell_covered_by_road_surface(cell), road_system.is_starter_access_shadow_cell(cell), road_system.has_road(paired_debug), road_system.is_road_connected_to_gateway(paired_debug)])
 		# The starter connector has a graph-only near-side row (y = 0) paired
 		# with its rendered carriageway row (y = -1). Resolve this special
 		# topology BEFORE the generic has_road() case; otherwise the shadow
