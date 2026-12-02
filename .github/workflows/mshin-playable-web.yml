@@ -351,7 +351,10 @@ jobs:
           // Launch the disposable road fixture as a second real Godot WebGL build.
           const showcasePage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
           const showcaseErrors = [];
-          showcasePage.on('pageerror', error => showcaseErrors.push(error.message));
+          showcasePage.on('pageerror', error => { showcaseErrors.push(error.message); console.log('[road showcase pageerror]', error.message); });
+          showcasePage.on('console', message => console.log('[road showcase console:' + message.type() + '] ' + message.text()));
+          showcasePage.on('requestfailed', request => console.log('[road showcase request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+          showcasePage.on('response', response => { if (response.status() >= 400) console.log('[road showcase HTTP ' + response.status() + '] ' + response.url()); });
           await showcasePage.addInitScript(() => {
             const originalGetContext = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function(type, options) {
@@ -363,7 +366,15 @@ jobs:
           });
           await showcasePage.goto('http://127.0.0.1:4173/road-showcase/', { waitUntil: 'domcontentloaded', timeout: 15000 });
           const showcaseCanvas = showcasePage.locator('canvas');
-          await showcaseCanvas.waitFor({ state: 'visible', timeout: 90000 });
+          try {
+            await showcaseCanvas.waitFor({ state: 'visible', timeout: 90000 });
+          } catch (error) {
+            console.log('[road showcase diagnostics] URL=' + showcasePage.url());
+            console.log('[road showcase diagnostics] TITLE=' + await showcasePage.title());
+            console.log('[road showcase diagnostics] BODY=' + (await showcasePage.locator('body').innerText()).slice(0, 5000));
+            console.log('[road showcase diagnostics] HTML=' + (await showcasePage.content()).slice(0, 8000));
+            throw error;
+          }
           await showcasePage.waitForFunction(() => {
             const canvas = document.querySelector('canvas');
             return !!canvas && canvas.width > 0 && canvas.height > 0;
