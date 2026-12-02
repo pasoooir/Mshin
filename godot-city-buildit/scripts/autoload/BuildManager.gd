@@ -337,8 +337,10 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 		if probe.is_empty():
 			continue
 		var probe_cell: Vector2i = probe["cell"]
-		if road_system.is_cell_covered_by_pedestrian_surface(probe_cell):
-			frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
+		# A footprint may touch a logical road cell directly (legacy one-cell
+		# service fixtures and tight junction corners); inspect it before
+		# requiring a walkable sidewalk seed.
+		frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
 	var cursor := 0
 	var max_distance := PlacementGeometry.max_access_cells() + 2
 	while cursor < frontier.size():
