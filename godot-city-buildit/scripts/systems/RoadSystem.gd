@@ -434,17 +434,9 @@ func _rebuild_road_surface_occupancy() -> void:
 					var center_x: float = tile_center.x + x_side * corner_offset
 					var center_z: float = tile_center.z + z_side * corner_offset
 					var pad_half := sidewalk_width * 0.5
-					var pad_first_x := floori((center_x - pad_half + EDGE_EPSILON) / GRID_SIZE)
-					var pad_last_x := floori((center_x + pad_half - EDGE_EPSILON) / GRID_SIZE)
-					var pad_first_z := floori((center_z - pad_half + EDGE_EPSILON) / GRID_SIZE)
-					var pad_last_z := floori((center_z + pad_half - EDGE_EPSILON) / GRID_SIZE)
 					_mark_surface_rect(_road_surface_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					_mark_surface_rect(_pedestrian_surface_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					if road_tile_kind == TILE_CORNER:
-						var opposite_first_x := floori((tile_center.x - x_side * corner_offset - pad_half + EDGE_EPSILON) / GRID_SIZE)
-						var opposite_last_x := floori((tile_center.x - x_side * corner_offset + pad_half - EDGE_EPSILON) / GRID_SIZE)
-						var opposite_first_z := floori((tile_center.z - z_side * corner_offset - pad_half + EDGE_EPSILON) / GRID_SIZE)
-						var opposite_last_z := floori((tile_center.z - z_side * corner_offset + pad_half - EDGE_EPSILON) / GRID_SIZE)
 						_mark_surface_rect(_road_surface_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
 						_mark_surface_rect(_pedestrian_surface_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
 
