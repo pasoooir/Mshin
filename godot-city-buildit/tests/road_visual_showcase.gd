@@ -10,8 +10,10 @@ func _restore_city() -> void:
 		return
 	road_system.clear_roads()
 	var road_cells: Array[Vector2i] = []
-	for x in range(-9, 10):
-		road_cells.append(Vector2i(x, 0))
+	# The showcase road must be logically connected to the permanent Gateway.
+	# A disconnected decorative road has no valid residential road access.
+	for x in range(-23, 10):
+		road_cells.append(Vector2i(x, -1))
 	for cell in road_cells:
 		if not road_system.restore_road(cell):
 			push_error("[RoadVisualShowcase] Could not restore showcase road cell %s" % cell)
@@ -25,7 +27,8 @@ func _restore_city() -> void:
 		if BuildManager.place_building(house_cell, "residential_1", 1, "complete", -1, true):
 			placed_houses += 1
 		else:
-			push_warning("[RoadVisualShowcase] House placement skipped at %s" % house_cell)
+			push_error("[RoadVisualShowcase] Expected residential plot to be placeable at %s; road access or plot reservation is invalid" % house_cell)
+			return
 
 	var camera_rig := get_node_or_null("CameraRig")
 	var camera := get_node_or_null("CameraRig/Camera3D") as Camera3D
@@ -46,4 +49,7 @@ func _restore_city() -> void:
 	var status := get_node_or_null("HUD/StatusLabel") as Label
 	if status:
 		status.text = "ROAD VISUAL SHOWCASE  |  LEVEL 1  |  %d HOUSES" % placed_houses
+	if placed_houses != 3:
+		push_error("[RoadVisualShowcase] Expected 3 residential buildings, placed %d" % placed_houses)
+		return
 	print("[RoadVisualShowcase] READY roads=%d houses=%d" % [road_cells.size(), placed_houses])
