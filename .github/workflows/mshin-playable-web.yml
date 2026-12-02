@@ -353,6 +353,18 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
+          // Finish and close the full production game before starting a second
+          // WebGL instance. Keeping two SwiftShader scenes alive concurrently
+          // starves the fixture's renderer and can leave its canvas at 0x0.
+          if (!(await mobileCanvas.isVisible())) {
+            throw new Error('Game canvas became hidden after single- and multi-touch gestures');
+          }
+          if (errors.length) {
+            throw new Error('Browser page errors: ' + errors.join(' | '));
+          }
+          await touchSession.detach();
+          await page.close();
+
           // Launch the disposable road fixture as a second real Godot WebGL build.
           const showcasePage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
           const showcaseErrors = [];
@@ -387,21 +399,31 @@ jobs:
           }
           const showcaseCanvas = showcasePage.locator('canvas');
           try {
-            await showcaseCanvas.waitFor({ state: 'visible', timeout: 60000 });
+            await showcaseCanvas.waitFor({ state: 'visible', timeout: 120000 });
+            await showcasePage.waitForFunction(() => {
+              const canvas = document.querySelector('canvas');
+              return !!canvas && canvas.width >= 640 && canvas.height >= 360;
+            }, null, { timeout: 120000, polling: 250 });
+            // Wait for two real render frames rather than a fixed sleep. The
+            // canvas dimensions are a separate readiness gate from visibility.
+            await showcaseCanvas.evaluate(canvas => new Promise(resolve => {
+              requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }));
           } catch (error) {
+            const canvasState = await showcasePage.locator('canvas').evaluateAll(nodes => nodes.map(canvas => ({
+              width: canvas.width, height: canvas.height,
+              rect: (() => { const r = canvas.getBoundingClientRect(); return { width: r.width, height: r.height }; })()
+            }))).catch(() => []);
             console.log('[road showcase diagnostics] URL=' + showcasePage.url());
             console.log('[road showcase diagnostics] TITLE=' + await showcasePage.title());
             console.log('[road showcase diagnostics] BODY=' + (await showcasePage.locator('body').innerText()).slice(0, 5000));
+            console.log('[road showcase diagnostics] CANVASES=' + JSON.stringify(canvasState));
+            console.log('[road showcase diagnostics] PAGE ERRORS=' + showcaseErrors.join(' | '));
+            console.log('[road showcase diagnostics] CONSOLE ERRORS=' + showcaseConsoleErrors.join(' | '));
+            console.log('[road showcase diagnostics] HTTP ERRORS=' + showcaseHttpErrors.join(' | '));
             console.log('[road showcase diagnostics] HTML=' + (await showcasePage.content()).slice(0, 8000));
             throw error;
           }
-          await showcasePage.waitForFunction(() => {
-            const canvas = document.querySelector('canvas');
-            return !!canvas && canvas.width > 0 && canvas.height > 0;
-          }, null, { timeout: 60000 });
-          // Godot print() output is not consistently forwarded to Chromium's
-          // page console. Wait for the real canvas to render, then validate pixels.
-          await showcasePage.waitForTimeout(8000);
           const showcaseCanvasInfo = await showcaseCanvas.evaluate(canvas => ({
             width: canvas.width,
             height: canvas.height,
@@ -424,14 +446,6 @@ jobs:
           if (showcaseConsoleErrors.length) throw new Error('Road showcase console errors: ' + showcaseConsoleErrors.join(' | '));
           if (showcaseErrors.length) throw new Error('Road showcase browser errors: ' + showcaseErrors.join(' | '));
           await showcasePage.close();
-          await touchSession.detach();
-          await page.waitForTimeout(250);
-          if (!(await mobileCanvas.isVisible())) {
-            throw new Error('Game canvas became hidden after single- and multi-touch gestures');
-          }
-          if (errors.length) {
-            throw new Error('Browser page errors: ' + errors.join(' | '));
-          }
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
