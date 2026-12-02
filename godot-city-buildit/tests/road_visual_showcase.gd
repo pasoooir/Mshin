@@ -21,10 +21,11 @@ func _restore_city() -> void:
 	road_system.invalidate_road_connectivity_cache()
 	road_system.call("_refresh_all_road_render_chunks")
 
-	# Use the actual Level 1 residential building scene and placement pipeline.
+	# Use the normal player placement rules: land ownership, road-surface clearance,
+	# Gateway-connected access, level and construction requirements.
 	var placed_houses := 0
 	for house_cell in [Vector2i(-6, 3), Vector2i(3, 3), Vector2i(-2, 3)]:
-		if BuildManager.place_building(house_cell, "residential_1", 1, "complete", -1, true):
+		if BuildManager.place_building(house_cell, "residential_1", 1, "complete", -1, false):
 			placed_houses += 1
 		else:
 			push_error("[RoadVisualShowcase] Expected residential plot to be placeable at %s; road access or plot reservation is invalid" % house_cell)
