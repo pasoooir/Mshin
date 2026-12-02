@@ -5704,6 +5704,13 @@ func _run_gameplay_test() -> void:
 	_check(int(road_system.roads[topology_center].get_meta("road_revision", 0)) > first_revision, "Road mesh revision did not advance after neighbor placement.")
 	_check(road_system.roads[Vector2i(17, 0)].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "The adjacent road mesh was not refreshed after placement.")
 	_check(road_system.place_road(Vector2i(18, -1)), "Could not create topology test corner/T connection.")
+	var temporary_junction_gateway_link: Array[Vector2i] = []
+	for link_x in range(2, 6):
+		var link_cell := Vector2i(link_x, 0)
+		if not road_system.has_road(link_cell):
+			_check(road_system.place_road(link_cell), "Could not temporarily connect the junction fixture to the Gateway.")
+			temporary_junction_gateway_link.append(link_cell)
+	_check(road_system.is_road_connected_to_gateway(topology_center), "The T-junction access fixture must be connected to the Gateway before testing building access.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Three connected neighbors must produce a T-junction.")
 	_check(road_system.is_cell_covered_by_pedestrian_surface(Vector2i(20, -2)), "T-junction corner must contain a real walkable sidewalk cell.")
 	_check(BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(20, -4), Vector2i(2, 2), true), "The first plot outside the T-junction corner sidewalk must remain clear.")
@@ -5713,6 +5720,8 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_CROSS, "Four connected neighbors must produce a Cross intersection.")
 	_check(road_system.is_cell_covered_by_pedestrian_surface(Vector2i(20, -2)), "Four-way intersection must preserve its walkable corner paving.")
 	_check(BuildManager.has_road_access(Vector2i(20, -4), Vector2i(2, 2)), "A building beside a four-way intersection must retain access through its connected sidewalk corner.")
+	for link_index in range(temporary_junction_gateway_link.size() - 1, -1, -1):
+		_check(road_system.remove_road(temporary_junction_gateway_link[link_index]), "Could not restore the original disconnected junction fixture after access validation.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_CROSS, "Cross visual mesh was not refreshed.")
 	_check(road_system.remove_road(Vector2i(18, 1)), "Could not remove topology test cross arm.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_T, "Removing a cross arm must refresh the center back to T.")
