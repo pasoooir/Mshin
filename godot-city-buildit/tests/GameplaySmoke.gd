@@ -60,6 +60,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 
 func _ready() -> void:
 	_test_building_placement_geometry_profile()
+	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
@@ -101,6 +102,25 @@ func _test_building_placement_geometry_profile() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(build_source.contains("BuildingPlacementGeometry.gd") and build_source.contains("is_footprint_clear_of_roads") and build_source.contains("access_probe("), "BuildManager must use the shared geometry profile for clearance and access.")
 	_check(road_source.contains("BuildingPlacementGeometry.gd") and road_source.contains("PlacementGeometry.ASPHALT_WIDTH") and road_source.contains("PlacementGeometry.SIDEWALK_WIDTH"), "RoadSystem must render dimensions from the same shared geometry profile.")
+
+
+
+func _test_building_placement_transform_contract() -> void:
+	var geometry = BuildingPlacementGeometryScript
+	var anchor := Vector2i(-6, 3)
+	var footprint_sizes := [Vector2i.ONE, Vector2i(2, 2), Vector2i(3, 3), Vector2i(2, 3), Vector2i(4, 2)]
+	for size: Vector2i in footprint_sizes:
+		var center: Vector3 = geometry.footprint_center_world(anchor, size, 0.95)
+		var resolved: Vector2i = geometry.world_to_footprint_anchor(center, size)
+		_check(resolved == anchor, "Footprint centre to anchor conversion must round-trip for size %s." % str(size))
+		var bounds: Rect2 = geometry.footprint_world_rect(anchor, size)
+		_check(center.x > bounds.position.x and center.x < bounds.end.x and center.z > bounds.position.y and center.z < bounds.end.y, "Preview centre must remain inside the matching world-space footprint for size %s." % str(size))
+	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var ghost_source := FileAccess.get_file_as_string("res://scripts/systems/GhostPreview.gd")
+	_check(build_source.contains("world_to_footprint_anchor") and build_source.contains("footprint_center_world"), "BuildManager placement and move commits must use the shared footprint transforms.")
+	_check(input_source.contains("world_to_footprint_anchor(world_position, BuildManager.get_selected_size())") and input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)"), "Touch placement, ghost updates and rotation must use the same footprint anchor.")
+	_check(ghost_source.contains("PlacementGeometry.footprint_center_world"), "GhostPreview must render from the same footprint-centre transform as the placed building.")
 
 
 func _test_residential_reward_contract() -> void:
