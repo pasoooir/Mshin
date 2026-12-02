@@ -125,6 +125,10 @@ func _building_at_screen(screen_position: Vector2) -> Building:
 		if not is_instance_valid(candidate) or not (candidate is Building):
 			continue
 		var building := candidate as Building
+		# A queued-for-deletion or detached node can remain valid until the end
+		# of the frame. Never query Node3D.global_position outside the SceneTree.
+		if not building.is_inside_tree():
+			continue
 		var footprint: Vector2i = building.definition.get("size", Vector2i(2, 2))
 		var half_width := float(footprint.x) * BuildManager.GRID_SIZE * 0.5 + 0.18
 		var half_depth := float(footprint.y) * BuildManager.GRID_SIZE * 0.5 + 0.18
