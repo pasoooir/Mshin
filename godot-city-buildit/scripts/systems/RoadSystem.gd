@@ -113,7 +113,7 @@ func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dicti
 		"asphalt_width": asphalt_width,
 		"asphalt_half_width": asphalt_half_width,
 		"sidewalk_width": sidewalk_width,
-		"outer_extent": asphalt_half_width + CURB_OVERLAP + sidewalk_width
+		"outer_extent": asphalt_half_width if is_gateway else asphalt_half_width + CURB_OVERLAP + sidewalk_width
 	}
 
 func clear_road_preview() -> void:
