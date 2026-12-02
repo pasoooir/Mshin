@@ -324,39 +324,61 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	if road_system == null:
+	if road_system == null or not road_system.has_method("is_cell_covered_by_pedestrian_surface"):
 		return false
-	# Probe every side of the actual rotated footprint. The shared geometry
-	# profile determines both the side cells and maximum sidewalk traversal.
-	var max_access_cells := PlacementGeometry.max_access_cells()
+	# Seed a walkability search from every edge of the complete rotated footprint.
+	# Sidewalk cells can turn around junction corners; asphalt can only be crossed
+	# straight toward its owning road segment, never sideways across traffic lanes.
+	var frontier: Array[Dictionary] = []
+	var visited: Dictionary = {}
 	for probe_index in range(PlacementGeometry.access_probe_count(size)):
 		var probe: Dictionary = PlacementGeometry.access_probe(anchor, size, probe_index)
 		if probe.is_empty():
 			continue
 		var probe_cell: Vector2i = probe["cell"]
-		var probe_direction: Vector2i = probe["direction"]
-		if _has_connected_road_through_surface(probe_cell, probe_direction, max_access_cells, road_system):
-			return true
-	return false
-
-func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
-	var cell := start_cell
-	for _distance in range(max_distance):
-		if OS.is_debug_build() and start_cell.x == -4 and start_cell.y == 2:
-			var paired_debug: Vector2i = cell + Vector2i(0, -1)
-			print("[RoadAccessTrace] start=%s step=%d cell=%s dir=%s road=%s surface=%s shadow=%s paired=%s paired_connected=%s" % [start_cell, _distance, cell, direction, road_system.has_road(cell), road_system.is_cell_covered_by_road_surface(cell), road_system.is_starter_access_shadow_cell(cell), road_system.has_road(paired_debug), road_system.is_road_connected_to_gateway(paired_debug)])
-		# The starter connector has a graph-only near-side row (y = 0) paired
-		# with its rendered carriageway row (y = -1). Resolve this special
-		# topology BEFORE the generic has_road() case; otherwise the shadow
-		# row is accepted as a road and the paired primary lane is never tested.
+		if road_system.is_cell_covered_by_pedestrian_surface(probe_cell):
+			frontier.append({"cell": probe_cell, "heading": Vector2i.ZERO, "distance": 0})
+	var cursor := 0
+	var max_distance := PlacementGeometry.max_access_cells() + 2
+	while cursor < frontier.size():
+		var state: Dictionary = frontier[cursor]
+		cursor += 1
+		var cell: Vector2i = state["cell"]
+		var heading: Vector2i = state["heading"]
+		var distance: int = state["distance"]
+		var visit_key := "%d:%d:%d:%d" % [cell.x, cell.y, heading.x, heading.y]
+		if visited.has(visit_key):
+			continue
+		visited[visit_key] = true
+		# The starter connector's graph-only shadow row must be resolved through
+		# its rendered primary lane, not accepted as an independent road.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
 			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
-			return road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell)
+			if road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell):
+				return true
+			continue
 		if road_system.has_road(cell):
-			return road_system.is_road_connected_to_gateway(cell)
-		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
-			return false
-		cell += direction
+			if road_system.is_road_connected_to_gateway(cell):
+				return true
+			continue
+		if distance >= max_distance or not road_system.is_cell_covered_by_road_surface(cell):
+			continue
+		var on_sidewalk: bool = road_system.is_cell_covered_by_pedestrian_surface(cell)
+		if on_sidewalk:
+			for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var neighbour: Vector2i = cell + direction
+				var neighbour_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(neighbour)
+				if road_system.has_road(neighbour) or neighbour_is_shadow:
+					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
+				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
+					frontier.append({"cell": neighbour, "heading": Vector2i.ZERO, "distance": distance + 1})
+				elif road_system.is_cell_covered_by_road_surface(neighbour):
+					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1})
+		elif heading != Vector2i.ZERO:
+			var next_cell: Vector2i = cell + heading
+			var next_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(next_cell)
+			if road_system.has_road(next_cell) or next_is_shadow or road_system.is_cell_covered_by_road_surface(next_cell):
+				frontier.append({"cell": next_cell, "heading": heading, "distance": distance + 1})
 	return false
 
 func is_building_operational(building: Node) -> bool:
