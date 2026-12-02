@@ -68,9 +68,9 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	if not is_instance_valid(road_system) or not road_system.has_method("has_road"):
 		push_error("[GatewayConnector] RoadSystem reference is missing.")
 		return Vector3.ZERO
-	if not road_system.has_road(GATEWAY_ROAD_CELL):
-		push_warning("[GatewayConnector] Gateway cell is not seeded yet; crossing will meet its reserved boundary.")
-
+	# The permanent crossing is world geometry and intentionally exists
+	# before the save/bootstrap restores the logical city-road graph. Its end
+	# meets the reserved Gateway boundary, so has_road() is not a build precondition.
 	var gateway_edge := get_gateway_west_edge()
 	# A single straight, at-grade, two-way asphalt surface crosses the motorway.
 	# The motorway carriageways and their 14 lanes are not modified.
