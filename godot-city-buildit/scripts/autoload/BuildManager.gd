@@ -661,7 +661,12 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	# reservation, but it must never overlap an actual logical road tile.
 	# New player placement continues to reserve the complete asphalt/curb/
 	# sidewalk surface.
-	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore) or not has_road_access(grid_pos, size):
+	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore):
+		return false
+	# Legacy saves may contain buildings on the former highway reservation
+	# where no modern sidewalk was authored. Preserve those records on restore;
+	# new placement and moving still require a live connected pedestrian route.
+	if not allow_reserved_restore and not has_road_access(grid_pos, size):
 		return false
 	return true
 
