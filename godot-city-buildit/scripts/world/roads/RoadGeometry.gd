@@ -32,7 +32,9 @@ static func validate_path(points: PackedVector3Array, widths: PackedFloat32Array
 		var p := points[index]
 		if not is_finite(p.x) or not is_finite(p.y) or not is_finite(p.z):
 			return false
-		if widths[index] <= 0.1 or not is_finite(widths[index]):
+		# Thin road markings (for example 75 mm centre lines) are valid
+		# ribbons too; reject only zero/near-zero widths, not paint stripes.
+		if widths[index] <= 0.01 or not is_finite(widths[index]):
 			return false
 		if index > 0 and points[index - 1].distance_to(p) < 0.025:
 			return false
