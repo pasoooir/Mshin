@@ -1,4 +1,4 @@
-extends GameBootstrap
+extends "res://scripts/GameBootstrap.gd"
 
 func _restore_city() -> void:
 	# Deterministic, disposable visual fixture: never load or overwrite a player's save.
