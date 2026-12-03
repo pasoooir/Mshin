@@ -556,7 +556,11 @@ func _city_lane_change_clear(vehicle: TrafficVehicle, target_passing_lane: bool,
 	return true
 
 func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
-	if not is_instance_valid(vehicle) or not _is_city_traffic_segment(vehicle):
+	if not is_instance_valid(vehicle):
+		return
+	if not _is_city_traffic_segment(vehicle):
+		vehicle.city_overtake_active = false
+		vehicle.city_overtake_target_id = 0
 		return
 	if vehicle.city_overtake_active:
 		var passing_lane_leader := _find_city_leader(vehicle, true)
