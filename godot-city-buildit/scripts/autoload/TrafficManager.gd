@@ -516,6 +516,10 @@ func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> 
 		var route_index := segment_index + look_ahead
 		if route_index < vehicle.route.size() and is_junction_cell(vehicle.route[route_index]):
 			return false
+		if route_index + 1 < vehicle.route.size():
+			var next_direction: Vector2i = vehicle.route[route_index + 1] - vehicle.route[route_index]
+			if next_direction != vehicle.lane_direction:
+				return false
 	# The driver's right-hand passing lane must have clear space ahead and behind.
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
@@ -535,6 +539,17 @@ func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> 
 			return false
 	return true
 
+func _city_lane_change_clear(vehicle: TrafficVehicle, target_passing_lane: bool, rear_clearance: float, front_clearance: float) -> bool:
+	for other in _active_vehicles:
+		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
+			continue
+		if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != target_passing_lane:
+			continue
+		var gap := _city_longitudinal_gap(vehicle, other)
+		if gap > -rear_clearance and gap < front_clearance:
+			return false
+	return true
+
 func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
 	if not is_instance_valid(vehicle) or not _is_city_traffic_segment(vehicle):
 		return
@@ -544,7 +559,7 @@ func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
 		var passed_target := not is_instance_valid(target)
 		if is_instance_valid(target):
 			passed_target = target.lane_direction == vehicle.lane_direction and _city_longitudinal_gap(vehicle, target) <= -OVERTAKE_CLEAR_GAP
-		if passed_target and passing_lane_leader["vehicle"] == null:
+		if passed_target and passing_lane_leader["vehicle"] == null and _city_lane_change_clear(vehicle, false, 3.0, 5.0):
 			vehicle.city_overtake_active = false
 			vehicle.city_overtake_target_id = 0
 	else:
