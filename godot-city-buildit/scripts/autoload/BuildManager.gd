@@ -881,10 +881,18 @@ func place_building_at_world_origin(origin: Vector2, type_id: String = "", saved
 	var size := get_building_size(chosen, applied_rotation)
 	var grid_anchor := Vector2i(floori(origin.x / GRID_SIZE), floori(origin.y / GRID_SIZE))
 	# The legacy placement constructor still owns economy, construction and signals.
-	# The exact origin is applied immediately after construction and saved independently.
+	# Capture existing IDs so a neighboring sub-grid building sharing this coarse
+	# anchor cell cannot be mistaken for the newly created node.
+	var previous_building_ids: Dictionary = {}
+	for existing_id in buildings.keys():
+		previous_building_ids[existing_id] = true
 	if not place_building(grid_anchor, chosen, saved_stage, saved_status, applied_rotation, allow_reserved_restore, origin):
 		return false
-	var placed := building_at_cell(grid_anchor)
+	var placed: Building = null
+	for created_id in buildings.keys():
+		if not previous_building_ids.has(created_id):
+			placed = buildings[created_id] as Building
+			break
 	if placed == null or not is_instance_valid(placed):
 		return false
 	placed.world_footprint_origin = origin
