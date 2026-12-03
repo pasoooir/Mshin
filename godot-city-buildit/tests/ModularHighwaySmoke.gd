@@ -4,6 +4,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
+const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 
 var failures: Array[String] = []
 
@@ -20,6 +21,10 @@ func _initialize() -> void:
 	if full_edge.size() == 1:
 		_expect(is_equal_approx(full_edge[0].x, -350.0) and is_equal_approx(full_edge[0].y, 350.0), "Motorway edge lines must cover the full existing length.")
 
+	var short_path := PackedVector3Array([Vector3.ZERO, Vector3(1.0, 0.0, 0.0)])
+	_expect(RoadGeometryScript.validate_path(short_path, PackedFloat32Array([0.075, 0.075])), "Road ribbon validation must accept 7.5 cm markings such as Gateway center lines.")
+	_expect(RoadGeometryScript.validate_path(short_path, PackedFloat32Array([0.08, 0.08])), "Road ribbon validation must accept 8 cm curb strips.")
+	_expect(not RoadGeometryScript.validate_path(short_path, PackedFloat32Array([0.005, 0.005])), "Road ribbon validation must reject near-zero widths.")
 	_expect(is_equal_approx(PlacementGeometryScript.ASPHALT_WIDTH, 7.4), "The shared city asphalt profile must remain exactly two 3.7 m lanes.")
 	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The highway-to-city crossing must use the shared 7.4 m total road envelope.")
 	_expect(is_equal_approx(GatewayConnectorScript.APPROACH_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The approach section must not widen beyond the shared 7.4 m road envelope.")
