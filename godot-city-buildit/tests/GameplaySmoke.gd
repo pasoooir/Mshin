@@ -152,6 +152,8 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 	# This temporary one-tile city extension represents the first road the player
 	# builds. Its connected sidewalk must provide access along both frontages.
 	var added_city_road: bool = road_system.place_road(Vector2i(2, 0))
+	if not added_city_road:
+		print("[CityRoadFixtureDiag] error=", road_system.get_road_placement_error(Vector2i(2, 0)), " unlocked=", LandExpansionManager.is_cell_unlocked(Vector2i(2, 0)), " road_buildable=", LandExpansionManager.is_cell_road_buildable(Vector2i(2, 0)), " connected_neighbor=", road_system.is_road_connected_to_gateway(Vector2i(1, 0)), " existing=", road_system.has_road(Vector2i(2, 0)))
 	_check(added_city_road, "Could not create the temporary player-built city road for frontage access validation.")
 	if added_city_road:
 		for fixture: Dictionary in cases:
@@ -3732,7 +3734,10 @@ func _test_sewage_service_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
-		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
+		var service_road_added: bool = road_system.place_road(Vector2i(2, 0))
+		if not service_road_added:
+			print("[ServiceRoadFixtureDiag] error=", road_system.get_road_placement_error(Vector2i(2, 0)), " unlocked=", LandExpansionManager.is_cell_unlocked(Vector2i(2, 0)), " road_buildable=", LandExpansionManager.is_cell_road_buildable(Vector2i(2, 0)), " connected_neighbor=", road_system.is_road_connected_to_gateway(Vector2i(1, 0)), " existing=", road_system.has_road(Vector2i(2, 0)))
+		_check(service_road_added, "Service fixture must add a player-built road connected to the Gateway.")
 
 	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("sewage_medium_home", 2, Vector2i(1, 1))
