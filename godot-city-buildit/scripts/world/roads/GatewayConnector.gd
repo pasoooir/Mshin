@@ -15,8 +15,12 @@ const CROSSING_START_X := -120.0
 const HIGHWAY_WEST_EDGE_X := -113.0
 const HIGHWAY_EAST_EDGE_X := -57.0
 const HIGHWAY_APPROACH_X := -85.0
-const EDGE_OFFSET := ROAD_WIDTH * 0.5 - 0.16
-const EDGE_BAND_WIDTH := 0.22
+const VEHICLE_HALF_WIDTH: float = PlacementGeometryScript.VEHICLE_HALF_WIDTH
+const SIDEWALK_WIDTH: float = PlacementGeometryScript.SIDEWALK_WIDTH
+const CURB_WIDTH: float = PlacementGeometryScript.CURB_WIDTH
+const CURB_CENTER_OFFSET: float = VEHICLE_HALF_WIDTH + CURB_WIDTH * 0.5
+const SIDEWALK_CENTER_OFFSET: float = VEHICLE_HALF_WIDTH + CURB_WIDTH + SIDEWALK_WIDTH * 0.5
+const EDGE_OFFSET := VEHICLE_HALF_WIDTH - 0.12
 const EDGE_LINE_WIDTH := 0.12
 
 
@@ -45,14 +49,14 @@ static func _offset_path(source: PackedVector3Array, z_offset: float, y_offset: 
 	return result
 
 
-static func _add_edge_band(parent: Node3D, name: String, points: PackedVector3Array, z_offset: float, material: Material) -> void:
-	var band_points := _offset_path(points, z_offset, 0.012)
+static func _add_strip(parent: Node3D, name: String, points: PackedVector3Array, z_offset: float, width: float, y_offset: float, material: Material) -> void:
+	var strip_points := _offset_path(points, z_offset, y_offset)
 	var widths := PackedFloat32Array()
-	for _point in band_points:
-		widths.append(EDGE_BAND_WIDTH)
-	var band := RoadContainerScript.create_segment(name, band_points, widths, material, 8.0)
-	if band != null:
-		parent.add_child(band)
+	for _point in strip_points:
+		widths.append(width)
+	var strip := RoadContainerScript.create_segment(name, strip_points, widths, material, 8.0)
+	if strip != null:
+		parent.add_child(strip)
 
 
 static func _add_marking(parent: Node3D, name: String, points: PackedVector3Array, z_offset: float, width: float, material: Material) -> void:
@@ -88,21 +92,22 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 		return Vector3.ZERO
 	parent.add_child(crossing)
 
-	# Flush concrete edge bands give the road a clean, continuous kerbed outline
-	# without placing raised obstacles in the live motorway traffic lanes.
-	var kerb_material := StandardMaterial3D.new()
-	kerb_material.albedo_color = Color("#B8B5AC")
-	kerb_material.roughness = 0.96
-	_add_edge_band(parent, "CrossingKerbLeft", points, -EDGE_OFFSET, kerb_material)
-	_add_edge_band(parent, "CrossingKerbRight", points, EDGE_OFFSET, kerb_material)
+	# Keep the same pedestrian cross-section from the Gateway throat into the city:
+	# 5.84 m vehicle carriageway, 0.08 m curbs and 0.7 m light stone sidewalks.
+	var kerb_material: Material = road_system.call("get_shared_curb_material")
+	var sidewalk_material: Material = road_system.call("get_shared_sidewalk_material")
+	_add_strip(parent, "CrossingKerbLeft", points, -CURB_CENTER_OFFSET, CURB_WIDTH, 0.018, kerb_material)
+	_add_strip(parent, "CrossingKerbRight", points, CURB_CENTER_OFFSET, CURB_WIDTH, 0.018, kerb_material)
+	_add_strip(parent, "CrossingSidewalkLeft", points, -SIDEWALK_CENTER_OFFSET, SIDEWALK_WIDTH, 0.012, sidewalk_material)
+	_add_strip(parent, "CrossingSidewalkRight", points, SIDEWALK_CENTER_OFFSET, SIDEWALK_WIDTH, 0.012, sidewalk_material)
 
-	# Crisp white edge lines follow the same four-point height profile as asphalt.
+	# Crisp white edge lines follow the inner curb boundary.
 	var white_material := StandardMaterial3D.new()
 	white_material.albedo_color = Color("#F4F1E8")
 	white_material.roughness = 0.9
 	white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_add_marking(parent, "CrossingEdgeLineLeft", points, -EDGE_OFFSET + 0.02, EDGE_LINE_WIDTH, white_material)
-	_add_marking(parent, "CrossingEdgeLineRight", points, EDGE_OFFSET - 0.02, EDGE_LINE_WIDTH, white_material)
+	_add_marking(parent, "CrossingEdgeLineLeft", points, -EDGE_OFFSET, EDGE_LINE_WIDTH, white_material)
+	_add_marking(parent, "CrossingEdgeLineRight", points, EDGE_OFFSET, EDGE_LINE_WIDTH, white_material)
 
 	# Double yellow center line separates opposing traffic along the full connector.
 	var yellow_material := StandardMaterial3D.new()
