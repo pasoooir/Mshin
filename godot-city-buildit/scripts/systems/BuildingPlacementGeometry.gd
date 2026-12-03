@@ -49,6 +49,11 @@ static func world_to_footprint_anchor(world_position: Vector3, size: Vector2i) -
 static func grid_cell_world_rect(cell: Vector2i) -> Rect2:
 	return footprint_world_rect(cell, Vector2i.ONE)
 
+
+## Returns true only when the rectangles share positive area. Border contact is allowed.
+static func rects_overlap_area(a: Rect2, b: Rect2) -> bool:
+	return a.position.x < b.end.x and a.end.x > b.position.x and a.position.y < b.end.y and a.end.y > b.position.y
+
 static func access_probe_count(size: Vector2i) -> int:
 	return 2 * (size.x + size.y)
 
@@ -78,6 +83,13 @@ static func is_footprint_clear_of_roads(road_system: Node, anchor: Vector2i, siz
 			var cell := anchor + Vector2i(x, y)
 			if road_system.has_method("has_road") and road_system.has_road(cell):
 				return false
-			if include_pedestrian_surface and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
-				return false
+	if include_pedestrian_surface:
+		if road_system.has_method("does_footprint_overlap_road_surface"):
+			return not road_system.does_footprint_overlap_road_surface(anchor, size)
+		# Compatibility path for older road-system implementations.
+		for x in range(size.x):
+			for y in range(size.y):
+				var cell := anchor + Vector2i(x, y)
+				if road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
+					return false
 	return true
