@@ -741,13 +741,18 @@ func _grid_line(start_cell: Vector2i, finish_cell: Vector2i) -> Array[Vector2i]:
 		cells.append(cursor)
 	return cells
 
+static func should_commit_road_stroke(route: Array[Vector2i]) -> bool:
+	# A valid tap starts with one preview cell and must place it on release.
+	# A stroke that begins on an existing road remains empty until the finger
+	# moves into a new cell, so an empty route is still a safe no-op.
+	return not route.is_empty()
+
 func _end_road_stroke(pointer_id: int) -> void:
 	var route: Array[Vector2i] = []
 	for saved_cell in road_stroke_cells.get(pointer_id, []):
 		route.append(saved_cell)
-	var has_direction: bool = road_stroke_direction.get(pointer_id, Vector2i.ZERO) != Vector2i.ZERO
 	_clear_road_stroke(pointer_id)
-	if route.is_empty() or not has_direction:
+	if not should_commit_road_stroke(route):
 		return
 	_commit_road_path(route)
 
