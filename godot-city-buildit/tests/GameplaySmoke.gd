@@ -82,6 +82,11 @@ func _test_building_placement_geometry_profile() -> void:
 	_check(is_equal_approx(geometry.SIDEWALK_WIDTH, 0.7), "The integrated sidewalk must be 0.7 m wide on each side inside the 7.4 m asphalt envelope.")
 	_check(is_equal_approx(geometry.VEHICLE_CARRIAGEWAY_WIDTH, 5.84), "The remaining centered vehicle carriageway must be 5.84 m wide.")
 	_check(geometry.max_access_cells() == 3, "Road access traversal must cover the complete 3.7 m road envelope on the 2 m grid.")
+	var touching_footprint := Rect2(Vector2(0.0, 0.0), Vector2(4.0, 4.0))
+	var sidewalk_edge := Rect2(Vector2(4.0, 0.0), Vector2(0.7, 4.0))
+	var overlapping_sidewalk := Rect2(Vector2(3.99, 0.0), Vector2(0.7, 4.0))
+	_check(not geometry.rects_overlap_area(touching_footprint, sidewalk_edge), "A building may touch the sidewalk's outer edge without a placement gap.")
+	_check(geometry.rects_overlap_area(touching_footprint, overlapping_sidewalk), "A building must still be rejected when its footprint enters the sidewalk surface.")
 	var footprint: Rect2 = geometry.footprint_world_rect(Vector2i(-2, 3), Vector2i(2, 3))
 	_check(footprint.position.is_equal_approx(Vector2(-4.0, 6.0)) and footprint.size.is_equal_approx(Vector2(4.0, 6.0)), "Footprint world bounds must use the same anchor and dimensions as building occupancy.")
 	var probes := [
@@ -105,6 +110,7 @@ func _test_building_placement_geometry_profile() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(build_source.contains("BuildingPlacementGeometry.gd") and build_source.contains("is_footprint_clear_of_roads") and build_source.contains("access_probe("), "BuildManager must use the shared geometry profile for clearance and access.")
 	_check(road_source.contains("BuildingPlacementGeometry.gd") and road_source.contains("PlacementGeometry.ASPHALT_WIDTH") and road_source.contains("PlacementGeometry.SIDEWALK_WIDTH"), "RoadSystem must render dimensions from the same shared geometry profile.")
+	_check(road_source.contains("does_footprint_overlap_road_surface") and road_source.contains("_road_surface_rects"), "RoadSystem must validate building placement against exact road-surface bounds, not whole occupied grid cells.")
 
 
 
