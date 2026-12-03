@@ -56,9 +56,11 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Simulate a player's finger drag from an existing Gateway-connected tile.
-	var start_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, 0)))
-	var end_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0)))
+	# Continue the actual rendered Gateway carriageway along its primary row.
+	# Row y=0 is the logical shadow lane, not the physical road surface; using it
+	# here creates artificial T-junctions against every seeded y=-1 tile.
+	var start_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, -1)))
+	var end_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, -1)))
 	city_input._start_road_stroke(701, start_screen)
 	city_input._continue_road_stroke(701, end_screen)
 	await get_tree().process_frame
@@ -91,7 +93,7 @@ func _run() -> void:
 		await get_tree().process_frame
 
 	for x in range(2, 6):
-		if not road_system.has_road(Vector2i(x, 0)):
+		if not road_system.has_road(Vector2i(x, -1)):
 			push_error("[RoadVisualSmoke] Player release failed to commit connected road tile x=%d." % x)
 			await _finish(1, scene, road_system)
 			return
