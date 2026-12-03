@@ -2666,7 +2666,9 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(not TrafficManager._can_overtake_on_right(follower, leader), "An approaching vehicle in the opposing direction must block the passing manoeuvre.")
 	TrafficManager._active_vehicles.erase(oncoming_probe)
 	oncoming_probe.queue_free()
+	follower.city_overtake_target_id = 0
 	leader.route_distance = 9.5
+	leader.global_position = Vector3(1.5, 0.0, 0.0)
 	follower.congestion_release_active = true
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must never bypass its stopped leader, even if its release flag is set.")
 	leader.congestion_release_active = true
