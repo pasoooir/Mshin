@@ -22,7 +22,7 @@ const CITY_HALF_EXTENT := 40
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := HighwaySystemScript.HIGHWAY_CENTER_X
-const HIGHWAY_LAMP_COUNT := 12
+const HIGHWAY_LAMP_COUNT := 0
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
 const ENVIRONMENT_SMALL_DETAIL_END := 145.0
