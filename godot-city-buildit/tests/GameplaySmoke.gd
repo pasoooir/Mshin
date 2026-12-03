@@ -458,6 +458,10 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		await get_tree().process_frame
 
 func _test_straight_road_stroke_lock() -> void:
+	var one_tile_tap: Array[Vector2i] = [Vector2i(11, 10)]
+	var empty_stroke: Array[Vector2i] = []
+	_check(CityInputScript.should_commit_road_stroke(one_tile_tap), "A valid one-tile road tap must commit when the pointer is released without a drag.")
+	_check(not CityInputScript.should_commit_road_stroke(empty_stroke), "A touch that starts on an existing road without extending it must not place a duplicate tile.")
 	var start := Vector2i(10, 10)
 	var east := CityInputScript.resolve_straight_road_stroke(start, Vector2i(14, 10), Vector2i.ZERO)
 	_check(east.direction == Vector2i.RIGHT and int(east.distance) == 4 and east.endpoint == Vector2i(14, 10), "The first drag must lock one cardinal direction from the original start point.")
