@@ -161,9 +161,9 @@ func _ready() -> void:
 			road_system.free()
 			get_tree().quit(1)
 			return
-		# The outer sidewalk edge must land exactly on the first plot boundary.
-		if not is_zero_approx(fposmod(outer_extent + RoadSystemScript.GRID_HALF, RoadSystemScript.GRID_SIZE)):
-			push_error("[VisualPresentationSmoke] Sidewalk outer edge must align with the 2 m build grid without invading the next plot")
+		# The complete pedestrian strip must fit within the asphalt's 3.7 m half-width.
+		if outer_extent > PlacementGeometryScript.ASPHALT_HALF_WIDTH + 0.0001:
+			push_error("[VisualPresentationSmoke] Sidewalk or curb extends beyond the fixed asphalt envelope")
 			road_system.free()
 			get_tree().quit(1)
 			return
@@ -183,6 +183,13 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var sidewalk_material := road_system._get_sidewalk_material()
+	var asphalt_image := road_system._create_asphalt_textures()[0].get_image()
+	var asphalt_pixel := asphalt_image.get_pixel(128, 128)
+	if paver_pixel.get_luminance() <= asphalt_pixel.get_luminance() + 0.12:
+		push_error("[VisualPresentationSmoke] Sidewalk stone must be visibly but subtly lighter than the asphalt")
+		road_system.free()
+		get_tree().quit(1)
+		return
 	if sidewalk_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 		push_error("[VisualPresentationSmoke] Sidewalk stone colour must not be washed out by scene lighting")
 		road_system.free()
