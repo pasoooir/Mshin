@@ -2,12 +2,13 @@ extends RefCounted
 class_name GatewayConnector
 
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
+const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const RoadContainerScript = preload("res://scripts/world/roads/RoadContainer.gd")
 
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 const GRID_SIZE := 2.0
-const APPROACH_WIDTH := 7.4
-const ROAD_WIDTH := 7.4
+const APPROACH_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH
+const ROAD_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH
 const ROAD_SURFACE_Y := 0.08
 const HIGHWAY_SURFACE_Y := 0.16
 const CROSSING_START_X := -120.0

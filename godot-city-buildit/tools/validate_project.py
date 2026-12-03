@@ -1066,13 +1066,20 @@ for contract in [
 ]:
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
+placement_geometry_source = (ROOT / "scripts/systems/BuildingPlacementGeometry.gd").read_text(encoding="utf-8")
 for contract in [
     "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
-    "const ROAD_WIDTH := 7.4",
+    "const PlacementGeometryScript = preload(\"res://scripts/systems/BuildingPlacementGeometry.gd\")",
+    "const ROAD_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH",
+    "const APPROACH_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH",
     "get_gateway_west_edge()",
 ]:
     if contract not in gateway_source:
         errors.append(f"Gateway connector contract is missing: {contract}")
+if "const ASPHALT_WIDTH: float = 7.4" not in placement_geometry_source:
+    errors.append("Shared city asphalt width must remain exactly 7.4 m (two 3.7 m lanes)")
+if "static func asphalt_width_for_road_level(_road_level: int) -> float:" not in placement_geometry_source or "var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)" not in road_system_source:
+    errors.append("Every player-built city road level must use the shared fixed two-car asphalt width")
 if "func get_shared_asphalt_material()" not in road_system_source or 'road_system.call("get_shared_asphalt_material")' not in highway_system_source:
     errors.append("Highway and Gateway must reuse the exact RoadSystem asphalt material")
 if "connections.append(DIR_LEFT)" not in road_system_source:

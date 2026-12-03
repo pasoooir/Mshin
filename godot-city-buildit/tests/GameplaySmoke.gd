@@ -2949,7 +2949,7 @@ func _surface_tool_vertex_count(surface_tool: SurfaceTool) -> int:
 	return vertices.size()
 
 func _test_road_painting_drag(road_system) -> void:
-	var road_half_width := RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0]
+	var road_half_width: float = BuildingPlacementGeometryScript.ASPHALT_HALF_WIDTH
 	var pedestrian_edge: float = road_system._pedestrian_edge_offset(road_half_width)
 	var curb_outer_edge := road_half_width - RoadSystemScript.CURB_WIDTH * 0.5 + RoadSystemScript.CURB_OVERLAP + RoadSystemScript.CURB_WIDTH * 0.5
 	_check(is_equal_approx(pedestrian_edge, curb_outer_edge), "The sidewalk inner edge must meet the curb outer face without a visible gap.")
@@ -2964,9 +2964,10 @@ func _test_road_painting_drag(road_system) -> void:
 	_check(road_system._classify_road_connections(corner_dirs) == RoadSystemScript.TILE_CORNER, "Two perpendicular connections must produce a corner road surface.")
 	_check(road_system._classify_road_connections(tee_dirs) == RoadSystemScript.TILE_T, "Three connections must produce a T-junction road surface.")
 	_check(road_system._classify_road_connections(cross_dirs) == RoadSystemScript.TILE_CROSS, "Four connections must produce a four-way road surface.")
-	_check(is_equal_approx(RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL[0] * 2.0, 7.4), "Level 1 road asphalt must match the 7.4 m motorway carriageway width.")
-	for road_width_half in RoadSystemScript.ROAD_HALF_WIDTH_BY_LEVEL:
-		_check(is_equal_approx(road_width_half * 2.0, 7.4), "Road upgrades must never widen the carriageway beyond 7.4 m.")
+	_check(is_equal_approx(BuildingPlacementGeometryScript.ASPHALT_WIDTH, 7.4), "Level 1 road asphalt must match the 7.4 m motorway carriageway width.")
+	for road_level in range(1, 5):
+		var road_width: float = BuildingPlacementGeometryScript.asphalt_width_for_road_level(road_level)
+		_check(is_equal_approx(road_width, BuildingPlacementGeometryScript.ASPHALT_WIDTH), "Road upgrades must never widen the carriageway beyond 7.4 m.")
 	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
 		_check(is_equal_approx(sidewalk_width, 1.28), "Every city-road level must add a 1.28 m clear sidewalk on each side of the fixed 7.4 m asphalt carriageway.")
 	# The outer sidewalk edge must land exactly on the next 2 m build-grid boundary.

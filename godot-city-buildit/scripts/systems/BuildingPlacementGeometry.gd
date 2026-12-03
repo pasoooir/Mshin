@@ -10,6 +10,11 @@ const CURB_OVERLAP: float = 0.02
 const SIDEWALK_WIDTH: float = 1.28
 const ASPHALT_HALF_WIDTH: float = ASPHALT_WIDTH * 0.5
 
+static func asphalt_width_for_road_level(_road_level: int) -> float:
+	# City-road upgrades change traffic capacity/markings, never the physical carriageway width.
+	return ASPHALT_WIDTH
+
+
 static func pedestrian_edge_offset() -> float:
 	return ASPHALT_HALF_WIDTH + CURB_OVERLAP
 
