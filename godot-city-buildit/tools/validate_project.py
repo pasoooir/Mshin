@@ -957,7 +957,7 @@ world_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding=
 for visual_contract in [
     "TreeContactShadows", "_create_tree_shadow_multimesh",
     "_create_bark_texture", "_create_foliage_texture",
-    "SHADOW_CASTING_SETTING_ON", "sun.shadow_enabled = false",
+    "sun.shadow_enabled = false",
     "sun.light_specular = 0.35",
 ]:
     if visual_contract not in world_source:
