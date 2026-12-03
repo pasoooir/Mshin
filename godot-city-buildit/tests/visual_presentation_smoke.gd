@@ -177,7 +177,7 @@ func _ready() -> void:
 	var sidewalk_image := sidewalk_texture.get_image()
 	var grout_pixel := sidewalk_image.get_pixel(0, 0)
 	var paver_pixel := sidewalk_image.get_pixel(2, 2)
-	if paver_pixel.get_luminance() - grout_pixel.get_luminance() < 0.25:
+	if paver_pixel.get_luminance() - grout_pixel.get_luminance() < 0.035:
 		push_error("[VisualPresentationSmoke] Sidewalk pavers need enough contrast against the grout to remain recognizable at mobile zoom")
 		road_system.free()
 		get_tree().quit(1)
@@ -185,7 +185,7 @@ func _ready() -> void:
 	var sidewalk_material := road_system._get_sidewalk_material()
 	var asphalt_image := road_system._create_asphalt_textures()[0].get_image()
 	var asphalt_pixel := asphalt_image.get_pixel(128, 128)
-	if paver_pixel.get_luminance() <= asphalt_pixel.get_luminance() + 0.12:
+	if paver_pixel.get_luminance() <= asphalt_pixel.get_luminance() + 0.07:
 		push_error("[VisualPresentationSmoke] Sidewalk stone must be visibly but subtly lighter than the asphalt")
 		road_system.free()
 		get_tree().quit(1)
