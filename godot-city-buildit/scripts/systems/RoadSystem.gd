@@ -1296,12 +1296,12 @@ func _create_sidewalk_texture() -> Texture2D:
 			var tile_x := floori(float(shifted_x) / float(PAVER_SIZE))
 			var tile_y := row
 			if local_x < GROUT_SIZE or local_y < GROUT_SIZE:
-				image.set_pixel(x, y, Color(0.28, 0.30, 0.29, 1.0))
+				image.set_pixel(x, y, Color(0.25, 0.27, 0.26, 1.0))
 				continue
 			var stone_seed := float(posmod(tile_x * 37 + tile_y * 61, 19)) / 18.0
 			var grain := sin(float(x) * 0.31 + float(y) * 0.17) * 0.012 + cos(float(x) * 0.13 - float(y) * 0.27) * 0.009
 			var tone := (stone_seed - 0.5) * 0.075 + grain
-			image.set_pixel(x, y, Color(0.62 + tone, 0.63 + tone, 0.60 + tone, 1.0))
+			image.set_pixel(x, y, Color(0.34 + tone, 0.35 + tone, 0.32 + tone, 1.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
