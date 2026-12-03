@@ -1302,8 +1302,8 @@ func _test_automatic_production_chain() -> void:
 		if not is_instance_valid(debug_component) or not debug_component is ProductionComponent:
 			continue
 		for debug_slot in debug_component.slots:
-			if str(debug_slot.get("auto_chain_id", "")) == nested_chain_id:
-				nested_chain_debug.append("%s:%s ready=%s started=%s finish=%d" % [debug_component.name, str(debug_slot.get("item_id", "")), str(bool(debug_slot.get("ready", false))), str(bool(debug_slot.get("auto_chain_started", false))), int(debug_slot.get("finish_unix", 0))])
+			if not debug_slot.is_empty():
+				nested_chain_debug.append("%s:%s chain=%s ready=%s started=%s queued=%s finish=%d root=%s" % [debug_component.name, str(debug_slot.get("item_id", "")), str(debug_slot.get("auto_chain_id", "")), str(bool(debug_slot.get("ready", false))), str(bool(debug_slot.get("auto_chain_started", false))), str(bool(debug_slot.get("queued", false))), int(debug_slot.get("finish_unix", 0)), str(bool(debug_slot.get("auto_chain_root", false)))])
 	var nested_chain_diagnostics := "chain=%s; active=%s; simoleons=%d; inventory metal=%d wood=%d nails=%d hammer=%d chair=%d; jobs=[%s]" % [
 		nested_chain_id,
 		str(ProductionManager.get_automatic_chain_status()),
