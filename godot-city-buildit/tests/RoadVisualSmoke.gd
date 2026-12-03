@@ -7,23 +7,27 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	var scene: Node = null
+	var road_system: Node = null
 	if DisplayServer.get_name() == "headless":
 		push_error("[RoadVisualSmoke] A real display server is required; refusing to treat headless checks as visual acceptance.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
-	var scene := MAIN_SCENE.instantiate()
+	scene = MAIN_SCENE.instantiate()
 	get_tree().root.add_child(scene)
+	# The HUD resolves its target from SceneTree.current_scene.
+	get_tree().current_scene = scene
 	for _frame in range(12):
 		await get_tree().process_frame
 
-	var road_system := scene.get_node_or_null("World/RoadSystem")
+	road_system = scene.get_node_or_null("World/RoadSystem")
 	var city_input := scene.get_node_or_null("CityInput")
 	var hud := scene.get_node_or_null("HUD")
 	var camera_rig := scene.get_node_or_null("CameraRig")
 	if road_system == null or city_input == null or hud == null or camera_rig == null:
 		push_error("[RoadVisualSmoke] Main scene is missing RoadSystem, CityInput, HUD or CameraRig.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	camera_rig.current_zoom = 38.0
@@ -43,13 +47,13 @@ func _run() -> void:
 	hud._on_submenu_option("road", "road_build")
 	if not road_system.is_road_mode:
 		push_error("[RoadVisualSmoke] The real Build Road HUD handler did not activate road mode.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	if active_camera == null:
 		push_error("[RoadVisualSmoke] No active 3D camera is available.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	# Simulate a player's finger drag from an existing Gateway-connected tile.
@@ -62,7 +66,7 @@ func _run() -> void:
 	var preview_root: Node3D = road_system.get("_road_preview_root")
 	if preview_root == null or not preview_root.visible:
 		push_error("[RoadVisualSmoke] Player drag did not produce visible road preview geometry.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	var preview_asphalt_found := false
@@ -75,11 +79,11 @@ func _run() -> void:
 					preview_asphalt_found = true
 	if not preview_asphalt_found:
 		push_error("[RoadVisualSmoke] Preview has no rendered vertex surface using the production asphalt material.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	if not await _capture("05-road-preview.png"):
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	city_input._end_road_stroke(701)
@@ -89,7 +93,7 @@ func _run() -> void:
 	for x in range(2, 6):
 		if not road_system.has_road(Vector2i(x, 0)):
 			push_error("[RoadVisualSmoke] Player release failed to commit connected road tile x=%d." % x)
-			get_tree().quit(1)
+			await _finish(1, scene, road_system)
 			return
 
 	var rendered_chunks: Dictionary = road_system.get("_road_render_chunks")
@@ -104,15 +108,29 @@ func _run() -> void:
 					committed_asphalt_found = true
 	if not committed_asphalt_found:
 		push_error("[RoadVisualSmoke] Committed road render chunk has no asphalt vertex surface using the production material.")
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	if not await _capture("06-road-committed.png"):
-		get_tree().quit(1)
+		await _finish(1, scene, road_system)
 		return
 
 	print("[RoadVisualSmoke] PASS: HUD Build Road action, player drag, visible asphalt preview, committed road graph and rendered asphalt chunk verified.")
-	get_tree().quit(0)
+	await _finish(0, scene, road_system)
+
+func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
+	if is_instance_valid(road_system):
+		road_system.set_road_mode(false)
+		road_system.clear_roads()
+	if is_instance_valid(scene):
+		scene.queue_free()
+	get_tree().current_scene = self
+	# Allow deferred node deletion and renderer RID release before shutdown.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	# Quit on a deferred call so _run() first releases its local references.
+	get_tree().call_deferred("quit", exit_code)
 
 func _capture(file_name: String) -> bool:
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
