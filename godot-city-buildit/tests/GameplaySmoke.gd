@@ -62,6 +62,7 @@ func _ready() -> void:
 	_test_building_placement_geometry_profile()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
+	_test_road_preview_asphalt_material()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -456,6 +457,16 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		hud.call("_close_production_panel")
 		probe.queue_free()
 		await get_tree().process_frame
+
+func _test_road_preview_asphalt_material() -> void:
+	var road_probe := RoadSystemScript.new()
+	var production_asphalt := road_probe.call("_get_asphalt_material") as StandardMaterial3D
+	var valid_preview := road_probe.call("_get_road_preview_material", 0, true) as StandardMaterial3D
+	var invalid_preview := road_probe.call("_get_road_preview_material", 0, false) as StandardMaterial3D
+	_check(valid_preview != null and valid_preview == production_asphalt, "Valid road placement preview must use the exact production asphalt material and texture.")
+	_check(invalid_preview != null and invalid_preview == production_asphalt, "Invalid road placement preview must retain visible asphalt; red grid feedback must communicate invalid placement.")
+	_check(production_asphalt != null and production_asphalt.albedo_texture != null and production_asphalt.normal_enabled, "Road preview asphalt must retain its textured albedo and normal detail rather than a flat translucent tint.")
+	road_probe.free()
 
 func _test_straight_road_stroke_lock() -> void:
 	var one_tile_tap: Array[Vector2i] = [Vector2i(11, 10)]
