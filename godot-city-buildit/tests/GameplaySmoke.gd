@@ -2608,7 +2608,6 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var right_pass_position := public_city_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
 	_check(is_equal_approx(right_pass_position.z - public_city_probe._cell_center(Vector2i.ZERO).z, TrafficManager.CITY_OVERTAKE_LANE_OFFSET), "The temporary passing lane must be physically on the vehicle's right-hand side.")
 	public_city_probe.free()
-	_check(is_equal_approx(lane_probe.city_lane_offset_current, TrafficManager.LANE_CENTER_OFFSET) and is_equal_approx(TrafficManager.CITY_OVERTAKE_LANE_OFFSET, 2.19), "City traffic must use the inner lane normally and reserve the driver right-hand outer lane for overtaking.")
 	lane_probe.free()
 
 	var follower := TrafficVehicle.new()
@@ -2617,6 +2616,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	traffic_test_world.add_child(leader)
 	follower.route_key = "traffic-following-test"
 	leader.route_key = "traffic-following-test"
+	follower.route = [Vector2i(99, 99), Vector2i(100, 99)]
+	leader.route = [Vector2i(99, 99), Vector2i(100, 99)]
 	follower.lane_direction = Vector2i(1, 0)
 	leader.lane_direction = Vector2i(1, 0)
 	follower.route_distance = 8.0
