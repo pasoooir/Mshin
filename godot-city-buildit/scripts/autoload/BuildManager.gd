@@ -455,8 +455,11 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
 				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
 					var neighbour_is_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(neighbour)
-					if on_junction_corner or neighbour_is_junction_corner or direction == heading:
-						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": on_junction_corner and not neighbour_is_junction_corner})
+					# Sidewalks are continuous public paths. A pedestrian may walk
+					# along the frontage as well as directly toward the carriageway;
+					# otherwise a nearby player-built extension cannot be reached
+					# from a plot beside the long Gateway approach.
+					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": on_junction_corner and not neighbour_is_junction_corner})
 				elif road_system.is_cell_covered_by_road_surface(neighbour):
 					if on_junction_corner or junction_exit or direction == heading:
 						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
