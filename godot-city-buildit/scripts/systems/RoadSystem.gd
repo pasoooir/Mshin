@@ -28,6 +28,10 @@ const ROAD_SURFACE_HEIGHT: float = 0.08
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
 const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72
 const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12
+const CITY_CENTERLINE_SOLID_WIDTH: float = 0.18
+const CITY_LANE_DIVIDER_OFFSET: float = 1.46
+const CITY_LANE_DASH_LENGTH: float = 0.62
+const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
 
@@ -1044,12 +1048,11 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		return
 
 	if tile_kind == TILE_STRAIGHT:
-		# Opposing traffic is separated by the yellow centerline. White
-		# markings are reserved for additional same-direction lane dividers.
+		# The solid white centre line divides opposing carriageways. Dashed
+		# white separators split each direction into a normal and a right-pass lane.
 		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
-		if road_level > 1:
-			_add_lane_divider_dashes(white_surface_tool, grid_pos, straight_axis, road_level)
-		else:
+		_add_city_lane_dividers(white_surface_tool, grid_pos, straight_axis)
+		if road_level == 1:
 			_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)
 	elif tile_kind == TILE_CORNER:
 		for direction in arms:
@@ -1074,8 +1077,30 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	if main_axis == Vector2i.ZERO:
 		return
 
-	# Yellow dashed centerline remains visible on straight and terminal roads.
-	_add_axis_dashes(surface_tool, grid_pos, main_axis, false)
+	# A continuous white centre line is the hard visual boundary between
+	# opposing traffic. Keep junction conflict areas clear for turn movements.
+	if tile_kind in [TILE_STRAIGHT, TILE_END]:
+		_add_solid_city_centerline(white_surface_tool, grid_pos, main_axis)
+		if tile_kind == TILE_END:
+			_add_city_lane_dividers(white_surface_tool, grid_pos, main_axis)
+
+func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
+	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
+	_append_top_quad(surface_tool, grid_pos, Vector3(0.0, 0.105, 0.0), size)
+
+func _add_city_lane_dividers(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
+	# Two dashed separators sit symmetrically inside the two directions.
+	# Their centres leave two equal-width lanes on each side of the solid median.
+	for lateral in [-CITY_LANE_DIVIDER_OFFSET, CITY_LANE_DIVIDER_OFFSET]:
+		for step in range(3):
+			var along := -0.67 + float(step) * 0.67
+			var center := _direction_to_world(axis) * along
+			if axis.x != 0:
+				center.z += lateral
+				_append_top_quad(surface_tool, grid_pos, center + Vector3(0.0, 0.103, 0.0), Vector3(CITY_LANE_DASH_LENGTH, 0.012, CITY_LANE_DASH_WIDTH))
+			else:
+				center.x += lateral
+				_append_top_quad(surface_tool, grid_pos, center + Vector3(0.0, 0.103, 0.0), Vector3(CITY_LANE_DASH_WIDTH, 0.012, CITY_LANE_DASH_LENGTH))
 
 func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i, leave_center_gap: bool) -> void:
 	var grid_coordinate: int = grid_pos.x if axis.x != 0 else grid_pos.y
