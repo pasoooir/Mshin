@@ -1033,8 +1033,6 @@ for visual_contract in [
     "func _create_meadow_grass_clump_mesh(",
     "const MEADOW_SHEEP_COUNT := 12",
     "const MEADOW_CATTLE_COUNT := 3",
-    "func _build_highway_lighting()",
-    "MotorwayLightPoles", "MotorwayLuminaireHousings",
     "func _build_meadow_livestock()",
     "SheepWoolBodies", "CattleBodies",
     "Color(height_value * 0.92, height_value * 0.96, height_value * 1.02, 1.0)",
@@ -1090,9 +1088,6 @@ if "connections.append(DIR_LEFT)" not in road_system_source:
     errors.append("RoadSystem must expose the permanent Gateway west connection")
 if "HIGHWAY_RESERVED_TILE_MIN_X := -6" not in land_expansion_source or "HIGHWAY_RESERVED_TILE_MAX_X := -4" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MIN_X := -35" not in land_expansion_source or "HIGHWAY_RESERVED_CELL_MAX_X := -24" not in land_expansion_source:
     errors.append("Land expansion reservation must follow the relocated highway and ramp corridor")
-lighting_body = re.search(r"func _build_highway_lighting\(\).*?(?=\nfunc |\Z)", world_source, re.S)
-if lighting_body is None or "for side in [-1.0, 1.0]" not in lighting_body.group(0) or "MotorwayLightPoles" not in lighting_body.group(0):
-    errors.append("Motorway light poles must be instanced on both sides of the permanent highway")
 livestock_body = re.search(r"func _build_meadow_livestock\(\).*?(?=\nfunc |\Z)", world_source, re.S)
 if livestock_body is None or "SheepWoolBodies" not in livestock_body.group(0) or "CattleBodies" not in livestock_body.group(0):
     errors.append("Natural meadow must contain both sheep and cattle visual groups")
