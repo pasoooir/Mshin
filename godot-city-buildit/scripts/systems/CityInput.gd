@@ -525,6 +525,22 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if road_system == null:
 		_set_status("Road system is unavailable.")
 		return
+	# Perspective projection can map a finger touching the wide Gateway asphalt
+	# to an adjacent grid cell. Snap the stroke origin to the nearest connected
+	# logical road cell only when the touch is physically on that road corridor.
+	if not road_system.has_road(cell):
+		var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
+		var nearest_cell := cell
+		var nearest_distance := INF
+		for connected_variant in connected_roads.keys():
+			var connected_cell: Vector2i = connected_variant
+			var road_center: Vector3 = BuildManager.grid_to_world(connected_cell)
+			var distance := Vector2(world_position.x, world_position.z).distance_to(Vector2(road_center.x, road_center.z))
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_cell = connected_cell
+		if nearest_distance <= 5.0:
+			cell = nearest_cell
 	road_stroke_last_cell[pointer_id] = cell
 	road_stroke_start_cell[pointer_id] = cell
 	road_stroke_start_has_road[pointer_id] = road_system.has_road(cell)
