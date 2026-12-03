@@ -2674,7 +2674,18 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	passing_lane_probe.global_position = follower.global_position + Vector3(4.0, 0.0, 0.0)
 	TrafficManager._active_vehicles.append(passing_lane_probe)
 	_check(not TrafficManager._can_overtake_on_right(follower, leader), "A vehicle already occupying the same-direction passing lane must block another overtake.")
+	# Simulate a vehicle entering the passing lane after this car has begun its pass.
+	follower.city_overtake_active = true
+	follower.city_overtake_abort = false
+	follower.city_overtake_target_id = leader.get_instance_id()
+	leader.global_position = Vector3(3.0, 0.0, 0.0)
+	TrafficManager._update_city_overtake_state(follower)
+	_check(follower.city_overtake_active and follower.city_overtake_abort, "A new same-direction passing-lane conflict must abort an active overtake.")
+	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "An aborted overtake must hold until the original lane is clear.")
 	TrafficManager._active_vehicles.erase(passing_lane_probe)
+	leader.global_position = Vector3(8.0, 0.0, 0.0)
+	TrafficManager._update_city_overtake_state(follower)
+	_check(not follower.city_overtake_active and not follower.city_overtake_abort, "An aborted vehicle must return to its original lane as soon as the return gap is safe.")
 	passing_lane_probe.queue_free()
 	follower.city_overtake_target_id = 0
 	leader.route_distance = 9.5
