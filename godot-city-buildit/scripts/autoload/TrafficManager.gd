@@ -510,6 +510,11 @@ func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> 
 		return false
 	if vehicle.lane_direction == Vector2i.ZERO or vehicle.city_overtake_active:
 		return false
+	if vehicle.route.is_empty() or vehicle._segment_index + 1 >= vehicle.route.size() or leader.current_speed < 0.0:
+		return false
+	var current_segment_speed := get_speed_for_segment(vehicle.route[vehicle._segment_index], vehicle.route[vehicle._segment_index + 1], vehicle.vehicle_kind)
+	if leader.current_speed >= current_segment_speed - 0.5:
+		return false
 	# Never initiate a lane change immediately before a junction or turn.
 	var segment_index := clampi(vehicle._segment_index, 0, vehicle.route.size() - 1)
 	for look_ahead in range(1, 3):
