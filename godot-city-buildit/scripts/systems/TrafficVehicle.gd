@@ -5,6 +5,7 @@ signal route_completed
 
 var route: Array[Vector2i] = []
 var speed: float = 2.0833333333
+var current_speed: float = -1.0
 var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
 var route_key: String = ""
@@ -103,10 +104,12 @@ func _process(delta: float) -> void:
 			_traffic_stop_elapsed = 0.0
 			congestion_release_active = false
 		if safe_speed <= 0.001:
+			current_speed = 0.0
 			return
 	else:
 		_traffic_stop_elapsed = 0.0
 		congestion_release_active = false
+	current_speed = safe_speed
 	var movement: float = safe_speed * delta
 	var remaining: float = segment_length * (1.0 - _segment_progress)
 	var step: float = minf(movement, remaining)
@@ -134,6 +137,7 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 	city_overtake_active = false
 	city_overtake_target_id = 0
 	city_lane_offset_current = lane_offset
+	current_speed = -1.0
 	_segment_index = 0
 	_segment_progress = 0.0
 	_initial_leg_complete = true
