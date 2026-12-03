@@ -151,7 +151,7 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 		_check(not BuildManager.has_road_access(anchor, size), "The %s plot must not have building access from the permanent Gateway connector alone." % fixture["label"])
 	# This temporary one-tile city extension represents the first road the player
 	# builds. Its connected sidewalk must provide access along both frontages.
-	var added_city_road := road_system.place_road(Vector2i(2, 0))
+	var added_city_road: bool = road_system.place_road(Vector2i(2, 0))
 	_check(added_city_road, "Could not create the temporary player-built city road for frontage access validation.")
 	if added_city_road:
 		for fixture: Dictionary in cases:
