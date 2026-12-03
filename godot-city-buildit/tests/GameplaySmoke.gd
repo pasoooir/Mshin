@@ -2653,6 +2653,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
 	leader.route_distance = 14.0
 	leader.global_position = Vector3(6.0, 0.0, 0.0)
+	leader.current_speed = 0.0
 	_check(TrafficManager._can_overtake_on_right(follower, leader), "A clear right-hand passing lane must permit a safe overtake.")
 	TrafficManager._update_city_overtake_state(follower)
 	_check(follower.city_overtake_active, "A vehicle approaching a slower leader must move into the driver's right-hand passing lane.")
