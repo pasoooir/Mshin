@@ -372,6 +372,17 @@ func does_footprint_overlap_road_surface(anchor: Vector2i, size: Vector2i) -> bo
 	return false
 
 
+## Continuous world-space collision query for sub-grid building placement.
+## Exact boundary contact is legal; positive-area penetration is not.
+func does_world_rect_overlap_road_surface(footprint: Rect2) -> bool:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	for surface_rect in _road_surface_rects:
+		if PlacementGeometry.rects_overlap_physical_area(footprint, surface_rect):
+			return true
+	return false
+
+
 ## Walkable paving only; asphalt remains reserved but is not a pedestrian path.
 func is_cell_covered_by_pedestrian_surface(grid_pos: Vector2i) -> bool:
 	if _road_surface_occupancy_dirty:
