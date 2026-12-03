@@ -471,6 +471,12 @@ func _test_straight_road_stroke_lock() -> void:
 	_check(int(reverse_past_origin.distance) == 0 and reverse_past_origin.endpoint == start, "Crossing behind the origin must not reverse the locked road direction.")
 	var fresh_stroke := CityInputScript.resolve_straight_road_stroke(Vector2i(14, 10), Vector2i(14, 14), Vector2i.ZERO)
 	_check(fresh_stroke.direction == Vector2i.DOWN and int(fresh_stroke.distance) == 4, "A new touch must be able to start a separate road in a new direction.")
+	var snapped_straight := CityInputScript.resolve_orthogonal_road_stroke(start, Vector2i(14, 11), Vector2i.RIGHT, Vector2i.ZERO)
+	_check(snapped_straight.turn_direction == Vector2i.ZERO and snapped_straight.endpoint == Vector2i(14, 10), "A one-cell lateral touch jitter must not create a road turn.")
+	var right_turn := CityInputScript.resolve_orthogonal_road_stroke(start, Vector2i(14, 12), Vector2i.RIGHT, Vector2i.ZERO)
+	_check(right_turn.turn_direction == Vector2i.DOWN and right_turn.corner == Vector2i(14, 10) and right_turn.endpoint == Vector2i(14, 12), "A deliberate two-cell perpendicular drag must create a snapped right-angle turn.")
+	var locked_turn := CityInputScript.resolve_orthogonal_road_stroke(start, Vector2i(12, 8), Vector2i.RIGHT, Vector2i.DOWN)
+	_check(locked_turn.turn_direction == Vector2i.DOWN and locked_turn.turn_distance == 0, "Once selected, a turn direction must remain locked rather than flipping from touch jitter.")
 
 func _test_camera_gesture_math() -> void:
 	var blocked_touch := InputEventScreenTouch.new()
