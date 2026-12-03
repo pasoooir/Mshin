@@ -435,12 +435,11 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 		# The starter connector's graph-only shadow row must be resolved through
 		# its rendered primary lane, not accepted as an independent road.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
-			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
-			if road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell):
-				return true
+			# The paired Gateway lane is only the permanent entrance corridor.
+			# It must never count as the player's required in-city road.
 			continue
 		if road_system.has_road(cell):
-			if road_system.is_road_connected_to_gateway(cell):
+			if road_system.is_road_connected_to_gateway(cell) and road_system.has_method("is_player_city_road_cell") and road_system.is_player_city_road_cell(cell):
 				return true
 			continue
 		if distance >= max_distance or not road_system.is_cell_covered_by_road_surface(cell):
