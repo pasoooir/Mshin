@@ -73,8 +73,10 @@ static func build(parent: Node3D, road_system: Node, asphalt: Material) -> Vecto
 	if not is_instance_valid(road_system) or not road_system.has_method("has_road"):
 		push_error("[GatewayConnector] RoadSystem reference is missing.")
 		return Vector3.ZERO
-	if not road_system.has_road(GATEWAY_ROAD_CELL):
-		push_warning("[GatewayConnector] Gateway cell is not seeded yet; crossing will meet its reserved boundary.")
+	# WorldPresentation builds the fixed highway landmark before GameBootstrap
+	# restores/creates the starter road graph. The connector deliberately ends
+	# at the reserved Gateway cell boundary, so an unseeded graph at this point
+	# is an expected startup ordering state, not a geometry failure.
 
 	var gateway_edge := get_gateway_west_edge()
 	# A single straight, at-grade, two-way asphalt surface crosses the motorway.
