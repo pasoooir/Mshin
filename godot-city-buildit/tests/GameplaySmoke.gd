@@ -79,8 +79,9 @@ func _test_building_placement_geometry_profile() -> void:
 	_check(is_equal_approx(geometry.GRID_SIZE, 2.0), "Building placement and roads must share the 2 m grid.")
 	_check(is_equal_approx(geometry.ASPHALT_WIDTH, 7.4), "Building clearance must use the exact 7.4 m road carriageway width.")
 	_check(is_equal_approx(geometry.CURB_WIDTH, 0.08) and is_equal_approx(geometry.CURB_OVERLAP, 0.02), "Road clearance must use the rendered curb dimensions.")
-	_check(is_equal_approx(geometry.SIDEWALK_WIDTH, 1.28), "Building clearance must use the main branch's rendered 1.28 m sidewalk width.")
-	_check(geometry.max_access_cells() == 4, "Road access traversal must cover the complete 5.0 m pedestrian corridor on the 2 m grid.")
+	_check(is_equal_approx(geometry.SIDEWALK_WIDTH, 0.7), "The integrated sidewalk must be 0.7 m wide on each side inside the 7.4 m asphalt envelope.")
+	_check(is_equal_approx(geometry.VEHICLE_CARRIAGEWAY_WIDTH, 5.84), "The remaining centered vehicle carriageway must be 5.84 m wide.")
+	_check(geometry.max_access_cells() == 3, "Road access traversal must cover the complete 3.7 m road envelope on the 2 m grid.")
 	var footprint: Rect2 = geometry.footprint_world_rect(Vector2i(-2, 3), Vector2i(2, 3))
 	_check(footprint.position.is_equal_approx(Vector2(-4.0, 6.0)) and footprint.size.is_equal_approx(Vector2(4.0, 6.0)), "Footprint world bounds must use the same anchor and dimensions as building occupancy.")
 	var probes := [
@@ -2949,11 +2950,11 @@ func _surface_tool_vertex_count(surface_tool: SurfaceTool) -> int:
 	return vertices.size()
 
 func _test_road_painting_drag(road_system) -> void:
-	var road_half_width: float = BuildingPlacementGeometryScript.ASPHALT_HALF_WIDTH
-	var pedestrian_edge: float = road_system._pedestrian_edge_offset(road_half_width)
-	var curb_outer_edge := road_half_width - RoadSystemScript.CURB_WIDTH * 0.5 + RoadSystemScript.CURB_OVERLAP + RoadSystemScript.CURB_WIDTH * 0.5
+	var vehicle_half_width: float = BuildingPlacementGeometryScript.VEHICLE_HALF_WIDTH
+	var pedestrian_edge: float = road_system._pedestrian_edge_offset(vehicle_half_width)
+	var curb_outer_edge := vehicle_half_width + RoadSystemScript.CURB_WIDTH
 	_check(is_equal_approx(pedestrian_edge, curb_outer_edge), "The sidewalk inner edge must meet the curb outer face without a visible gap.")
-	_check(is_equal_approx(pedestrian_edge, 3.72), "The curb/sidewalk join must retain the intended 2 cm overlap beyond the asphalt edge.")
+	_check(is_equal_approx(pedestrian_edge, 3.0), "The curb and sidewalk must begin 3.0 m from the road centerline, inside the asphalt envelope.")
 	_check(is_equal_approx(RoadSystemScript.ROAD_SURFACE_ARM_LENGTH, 1.01), "Adjacent asphalt half-cell arms must overlap by 1 cm to avoid exposed seams.")
 	_check(is_equal_approx(RoadSystemScript.PEDESTRIAN_SURFACE_ARM_LENGTH, 1.02), "Curb and sidewalk half-cell arms must overlap by 2 cm for continuous pedestrian edges.")
 	var straight_dirs: Array[Vector2i] = [RoadSystemScript.DIR_LEFT, RoadSystemScript.DIR_RIGHT]
@@ -2969,14 +2970,13 @@ func _test_road_painting_drag(road_system) -> void:
 		var road_width: float = BuildingPlacementGeometryScript.asphalt_width_for_road_level(road_level)
 		_check(is_equal_approx(road_width, BuildingPlacementGeometryScript.ASPHALT_WIDTH), "Road upgrades must never widen the carriageway beyond 7.4 m.")
 	for sidewalk_width in RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL:
-		_check(is_equal_approx(sidewalk_width, 1.28), "Every city-road level must add a 1.28 m clear sidewalk on each side of the fixed 7.4 m asphalt carriageway.")
+		_check(is_equal_approx(sidewalk_width, 0.7), "Every city-road level must add a 0.7 m sidewalk on each side inside the fixed 7.4 m asphalt envelope.")
 	# The outer sidewalk edge must land exactly on the next 2 m build-grid boundary.
 	# This lets a house occupy the immediately adjacent plot without a hidden
 	# one-cell setback or any overlap with the pedestrian surface.
 	var road_center_z: float = -RoadSystemScript.GRID_HALF
-	var sidewalk_outer_edge: float = road_center_z + pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
-	var adjacent_plot_edge: float = 2.0 * RoadSystemScript.GRID_SIZE
-	_check(is_equal_approx(sidewalk_outer_edge, adjacent_plot_edge), "The 3.72 m pedestrian edge plus 1.28 m sidewalk must meet the 4.0 m first build-grid boundary exactly.")
+	var sidewalk_outer_edge: float = pedestrian_edge + RoadSystemScript.SIDEWALK_WIDTH_BY_LEVEL[0]
+	_check(is_equal_approx(sidewalk_outer_edge, BuildingPlacementGeometryScript.ASPHALT_HALF_WIDTH), "The sidewalk outer edge must coincide with the 3.7 m asphalt edge.")
 	# Verify the actual generated marking vertices, not only source text.
 	var yellow_l1 := SurfaceTool.new()
 	var white_l1 := SurfaceTool.new()
