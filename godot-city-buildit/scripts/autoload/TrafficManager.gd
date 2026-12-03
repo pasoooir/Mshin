@@ -602,8 +602,8 @@ func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> fl
 	if not is_instance_valid(vehicle):
 		return 0.0
 	_update_city_overtake_state(vehicle)
-	# If an oncoming vehicle appears during a pass and the original lane is
-	# still occupied, hold position in the passing lane until returning is safe.
+	# If another same-direction vehicle enters the passing lane, abort the pass.
+	# Hold until the original lane has enough front/rear clearance for a safe return.
 	if vehicle.city_overtake_active and vehicle.city_overtake_abort:
 		return 0.0
 	var nearest_gap := INF
