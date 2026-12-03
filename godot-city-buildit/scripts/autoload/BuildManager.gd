@@ -718,7 +718,7 @@ func get_non_residential_upgrade_lock_reason(type_id: String, current_stage: int
 			missing.append("%s ×%d" % [str(item_id), required - available])
 	return "" if missing.is_empty() else "Missing upgrade materials: " + ", ".join(missing)
 
-func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
@@ -744,8 +744,12 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	# reservation, but it must never overlap an actual logical road tile.
 	# New player placement continues to reserve the complete asphalt/curb/
 	# sidewalk surface.
-	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore):
-		return false
+	if world_origin.x > -1e19:
+		if not is_world_footprint_clear(world_origin, size, allow_reserved_restore, not allow_reserved_restore):
+			return false
+	else:
+		if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore):
+			return false
 	# Legacy saves may contain buildings on the former highway reservation
 	# where no modern sidewalk was authored. Preserve those records on restore;
 	# new placement and moving still require a live connected pedestrian route.
@@ -878,21 +882,20 @@ func place_building_at_world_origin(origin: Vector2, type_id: String = "", saved
 	var grid_anchor := Vector2i(floori(origin.x / GRID_SIZE), floori(origin.y / GRID_SIZE))
 	# The legacy placement constructor still owns economy, construction and signals.
 	# The exact origin is applied immediately after construction and saved independently.
-	if not place_building(grid_anchor, chosen, saved_stage, saved_status, applied_rotation, allow_reserved_restore):
+	if not place_building(grid_anchor, chosen, saved_stage, saved_status, applied_rotation, allow_reserved_restore, origin):
 		return false
 	var placed := building_at_cell(grid_anchor)
 	if placed == null or not is_instance_valid(placed):
 		return false
 	placed.world_footprint_origin = origin
-	placed.global_position = Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, placed.global_position.y, origin.y + float(size.y) * GRID_SIZE * 0.5)
 	for cell in get_world_footprint_cells(origin, size):
 		building_cells[cell] = placed
 	return true
 
-func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	var applied_rotation := posmod(placement_rotation_quarters if saved_rotation_quarters < 0 else saved_rotation_quarters, 4)
-	if not can_place_at(grid_pos, chosen, applied_rotation, allow_reserved_restore):
+	if not can_place_at(grid_pos, chosen, applied_rotation, allow_reserved_restore, world_origin):
 		return false
 	var definition: Dictionary = building_types[chosen]
 	var cost: int = int(definition.get("cost", 0))
@@ -927,6 +930,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 		"id": building_id,
 		"type": chosen,
 		"grid_pos": grid_pos,
+		"world_footprint_origin": world_origin if world_origin.x > -1e19 else Vector2(float(grid_pos.x) * GRID_SIZE, float(grid_pos.y) * GRID_SIZE),
 		"definition": _definition_for_rotation(definition, applied_rotation),
 		"rotation_y": float(applied_rotation) * PI * 0.5,
 		"status": saved_status,
@@ -935,7 +939,10 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	}
 	world.add_child(building_node)
 	var size: Vector2i = _definition_for_rotation(definition, applied_rotation).get("size", Vector2i(2,2))
-	building_node.global_position = PlacementGeometry.footprint_center_world(grid_pos, size)
+	if world_origin.x > -1e19:
+		building_node.global_position = Vector3(world_origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, world_origin.y + float(size.y) * GRID_SIZE * 0.5)
+	else:
+		building_node.global_position = PlacementGeometry.footprint_center_world(grid_pos, size)
 	# Register the node and its complete footprint before setup() can emit
 	# construction-complete/service events. This keeps population and happiness
 	# recalculation from seeing a temporarily empty city during instant restores.
