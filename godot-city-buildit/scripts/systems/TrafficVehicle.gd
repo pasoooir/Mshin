@@ -11,6 +11,7 @@ var route_key: String = ""
 var lane_index: int = 0
 var lane_offset: float = 0.73
 var city_overtake_active: bool = false
+var city_overtake_target_id: int = 0
 var city_lane_offset_current: float = 0.73
 var ground_height: float = 0.05
 var lane_direction: Vector2i = Vector2i.ZERO
@@ -131,6 +132,7 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 	world_route_centers.clear()
 	world_route_lane_offsets.clear()
 	city_overtake_active = false
+	city_overtake_target_id = 0
 	city_lane_offset_current = lane_offset
 	_segment_index = 0
 	_segment_progress = 0.0
