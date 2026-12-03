@@ -482,10 +482,14 @@ func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:
 	return not on_motorway and not on_gateway_connector
 
 func _city_longitudinal_gap(vehicle: TrafficVehicle, other: TrafficVehicle) -> float:
-	if vehicle.route_key == other.route_key:
-		return other.route_distance - vehicle.route_distance
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
 	return (other.global_position - vehicle.global_position).dot(forward)
+
+func _city_lanes_match(vehicle: TrafficVehicle, other: TrafficVehicle) -> bool:
+	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	var lateral_separation := absf((other.global_position - vehicle.global_position).dot(right))
+	return lateral_separation < 0.95
 
 func _find_city_leader(vehicle: TrafficVehicle, passing_lane: bool) -> Dictionary:
 	var nearest: TrafficVehicle = null
@@ -493,7 +497,7 @@ func _find_city_leader(vehicle: TrafficVehicle, passing_lane: bool) -> Dictionar
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
 			continue
-		if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != passing_lane:
+		if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != passing_lane or not _city_lanes_match(vehicle, other):
 			continue
 		var gap := _city_longitudinal_gap(vehicle, other)
 		if gap > 0.0 and gap < nearest_gap:
@@ -561,7 +565,7 @@ func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> fl
 			continue
 		var gap := INF
 		if _is_city_traffic_segment(vehicle) and _is_city_traffic_segment(other):
-			if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != vehicle.city_overtake_active:
+			if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != vehicle.city_overtake_active or not _city_lanes_match(vehicle, other):
 				continue
 			gap = _city_longitudinal_gap(vehicle, other)
 		else:
