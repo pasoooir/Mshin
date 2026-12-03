@@ -1391,7 +1391,7 @@ func _create_sidewalk_texture() -> Texture2D:
 			var stone_seed := float(posmod(tile_x * 37 + tile_y * 61, 19)) / 18.0
 			var grain := sin(float(x) * 0.31 + float(y) * 0.17) * 0.012 + cos(float(x) * 0.13 - float(y) * 0.27) * 0.009
 			var tone := (stone_seed - 0.5) * 0.075 + grain
-			image.set_pixel(x, y, Color(0.34 + tone, 0.35 + tone, 0.32 + tone, 1.0))
+			image.set_pixel(x, y, Color(0.42 + tone, 0.43 + tone, 0.40 + tone, 1.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
