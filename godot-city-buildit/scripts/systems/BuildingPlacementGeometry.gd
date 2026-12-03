@@ -6,8 +6,10 @@ const GRID_SIZE: float = 2.0
 const GRID_SNAP_EPSILON: float = 0.001
 const ASPHALT_WIDTH: float = 7.4
 const CURB_WIDTH: float = 0.08
-const CURB_OVERLAP: float = 0.02
-const SIDEWALK_WIDTH: float = 1.28
+const CURB_OVERLAP: float = 0.02 # Visual seam tolerance only; it does not expand the 7.4 m physical envelope.
+const SIDEWALK_WIDTH: float = 0.7
+const VEHICLE_CARRIAGEWAY_WIDTH: float = ASPHALT_WIDTH - (SIDEWALK_WIDTH * 2.0) - (CURB_WIDTH * 2.0)
+const VEHICLE_HALF_WIDTH: float = VEHICLE_CARRIAGEWAY_WIDTH * 0.5
 const ASPHALT_HALF_WIDTH: float = ASPHALT_WIDTH * 0.5
 
 static func asphalt_width_for_road_level(_road_level: int) -> float:
@@ -16,7 +18,7 @@ static func asphalt_width_for_road_level(_road_level: int) -> float:
 
 
 static func pedestrian_edge_offset() -> float:
-	return ASPHALT_HALF_WIDTH + CURB_OVERLAP
+	return VEHICLE_HALF_WIDTH + CURB_WIDTH
 
 static func outer_pedestrian_edge() -> float:
 	return pedestrian_edge_offset() + SIDEWALK_WIDTH

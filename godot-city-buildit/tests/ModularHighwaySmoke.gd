@@ -21,8 +21,8 @@ func _initialize() -> void:
 		_expect(is_equal_approx(full_edge[0].x, -350.0) and is_equal_approx(full_edge[0].y, 350.0), "Motorway edge lines must cover the full existing length.")
 
 	_expect(is_equal_approx(PlacementGeometryScript.ASPHALT_WIDTH, 7.4), "The shared city asphalt profile must remain exactly two 3.7 m lanes.")
-	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The highway-to-city crossing must use the shared two-car asphalt width.")
-	_expect(is_equal_approx(GatewayConnectorScript.APPROACH_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The approach section must not widen beyond the two-car asphalt width.")
+	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The highway-to-city crossing must use the shared 7.4 m total road envelope.")
+	_expect(is_equal_approx(GatewayConnectorScript.APPROACH_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The approach section must not widen beyond the shared 7.4 m road envelope.")
 	var gateway_width_profile := GatewayConnectorScript.get_width_profile()
 	_expect(gateway_width_profile.size() == 2, "The Gateway width profile must include its approach and crossing sections.")
 	for section_width in gateway_width_profile:
@@ -33,12 +33,14 @@ func _initialize() -> void:
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
 	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	var gateway_source := FileAccess.get_file_as_string("res://scripts/world/roads/GatewayConnector.gd")
 	var placement_geometry_source := FileAccess.get_file_as_string("res://scripts/systems/BuildingPlacementGeometry.gd")
 	_expect(road_source.contains("const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH") and road_source.contains("var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)") and placement_geometry_source.contains("static func asphalt_width_for_road_level(_road_level: int) -> float:") and placement_geometry_source.contains("const ASPHALT_WIDTH: float = 7.4"), "Every city road level must use the shared 7.4 m asphalt width.")
-	_expect(road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") and placement_geometry_source.contains("const SIDEWALK_WIDTH: float = 1.28") and road_source.contains("func _get_road_cross_section(") and road_source.contains("\"outer_extent\": asphalt_half_width if is_gateway else asphalt_half_width + CURB_OVERLAP + sidewalk_width") and road_source.contains("_pedestrian_edge_offset(side_extent) - CURB_WIDTH * 0.5") and road_source.contains("_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5") and road_source.contains("var corner_offset := outer_extent - sidewalk_width * 0.5") and road_source.contains("func _add_intersection_corner_sidewalks("), "City roads must use the shared 1.28 m sidewalk and retain continuous curb and junction-corner geometry.")
+	_expect(road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") and placement_geometry_source.contains("const SIDEWALK_WIDTH: float = 0.7") and road_source.contains("func _get_road_cross_section(") and road_source.contains("\"outer_extent\": asphalt_half_width") and road_source.contains("_pedestrian_edge_offset(vehicle_half_width) - CURB_WIDTH * 0.5") and road_source.contains("_pedestrian_edge_offset(vehicle_half_width) + sidewalk_width * 0.5") and road_source.contains("var corner_offset := outer_extent - sidewalk_width * 0.5") and road_source.contains("func _add_intersection_corner_sidewalks(") and road_source.contains("var vehicle_half_width := float(cross_section[\"vehicle_half_width\"])"), "City roads must keep 0.7 m sidewalks and 0.08 m curbs inside the 7.4 m asphalt envelope, including junction corners.")
 	_expect(road_source.contains("maxf(GRID_HALF, road_half_width)"), "Road width must not pinch at perpendicular junctions.")
 	_expect(road_source.contains("func _is_starter_access_shadow_cell(") and road_source.contains("hidden_lane.mesh = ArrayMesh.new()"), "The paired starter lane graph must render as one physical asphalt carriageway.")
 	_expect(road_source.contains("func _get_render_road_connections("), "Starter lane-pair adjacency must not create visible perpendicular asphalt spurs.")
+	_expect(gateway_source.contains("CrossingSidewalkLeft") and gateway_source.contains("CrossingSidewalkRight") and gateway_source.contains("get_shared_sidewalk_material") and gateway_source.contains("get_shared_curb_material"), "Gateway approach must render the same inset sidewalks and curbs as city roads.")
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
 	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
 

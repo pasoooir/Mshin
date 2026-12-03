@@ -11,7 +11,7 @@ const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH
 # Road upgrades change capacity/markings only; the physical asphalt stays two-car width.
-# Shared placement geometry preserves the main branch's 1.28 m clear sidewalk.
+# The 7.4 m asphalt envelope contains two 0.7 m sidewalks, two 0.08 m curbs and a 5.84 m vehicle carriageway.
 const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH
 const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH]
 const CURB_WIDTH: float = PlacementGeometry.CURB_WIDTH
@@ -97,8 +97,8 @@ func set_road_upgrade_mode(active: bool) -> void:
 		clear_road_preview()
 
 # Shared physical edge for the curb's outer face and sidewalk's inner face.
-func _pedestrian_edge_offset(road_half_width: float) -> float:
-	return road_half_width + CURB_OVERLAP
+func _pedestrian_edge_offset(vehicle_half_width: float) -> float:
+	return vehicle_half_width + CURB_WIDTH
 
 
 # Canonical cross-section used by rendering, intersection paving and collision
@@ -108,12 +108,15 @@ func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dicti
 	var level := clampi(road_level, 1, 4)
 	var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)
 	var asphalt_half_width := asphalt_width * 0.5
-	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[level - 1]
+	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
 	return {
 		"asphalt_width": asphalt_width,
 		"asphalt_half_width": asphalt_half_width,
+		"vehicle_width": PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH,
+		"vehicle_half_width": PlacementGeometry.VEHICLE_HALF_WIDTH,
+		"curb_width": CURB_WIDTH,
 		"sidewalk_width": sidewalk_width,
-		"outer_extent": asphalt_half_width if is_gateway else asphalt_half_width + CURB_OVERLAP + sidewalk_width
+		"outer_extent": asphalt_half_width
 	}
 
 func clear_road_preview() -> void:
@@ -386,6 +389,7 @@ func _rebuild_road_surface_occupancy() -> void:
 		var level := get_road_level(road_cell)
 		var cross_section := _get_road_cross_section(level, road_cell == GATEWAY_ROAD_CELL)
 		var half_width := float(cross_section["asphalt_half_width"])
+		var vehicle_half_width := float(cross_section["vehicle_half_width"])
 		var sidewalk_width := float(cross_section["sidewalk_width"])
 		var outer_extent := float(cross_section["outer_extent"])
 		var tile_center := Vector3(
@@ -418,12 +422,12 @@ func _rebuild_road_surface_occupancy() -> void:
 				var pedestrian_half_length := PEDESTRIAN_SURFACE_ARM_LENGTH * 0.5
 				var pedestrian_half_width := sidewalk_width * 0.5
 				if not left_connected:
-					var left_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(left_direction) * (half_width + CURB_OVERLAP + pedestrian_half_width)
+					var left_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(left_direction) * (vehicle_half_width + CURB_WIDTH + pedestrian_half_width)
 					var left_half_x := pedestrian_half_length if direction.x != 0 else pedestrian_half_width
 					var left_half_z := pedestrian_half_width if direction.x != 0 else pedestrian_half_length
 					_mark_surface_rect(_pedestrian_surface_occupancy, left_center.x - left_half_x, left_center.x + left_half_x, left_center.z - left_half_z, left_center.z + left_half_z, EDGE_EPSILON)
 				if not right_connected:
-					var right_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * (half_width + CURB_OVERLAP + pedestrian_half_width)
+					var right_center := tile_center + _direction_to_world(direction) * 0.5 + _direction_to_world(right_direction) * (vehicle_half_width + CURB_WIDTH + pedestrian_half_width)
 					var right_half_x := pedestrian_half_length if direction.x != 0 else pedestrian_half_width
 					var right_half_z := pedestrian_half_width if direction.x != 0 else pedestrian_half_length
 					_mark_surface_rect(_pedestrian_surface_occupancy, right_center.x - right_half_x, right_center.x + right_half_x, right_center.z - right_half_z, right_center.z + right_half_z, EDGE_EPSILON)
@@ -862,6 +866,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	var is_gateway := grid_pos == GATEWAY_ROAD_CELL
 	var cross_section := _get_road_cross_section(road_level, is_gateway)
 	var road_half_width := float(cross_section["asphalt_half_width"])
+	var vehicle_half_width := float(cross_section["vehicle_half_width"])
 	var sidewalk_width := float(cross_section["sidewalk_width"])
 	var asphalt_tool := SurfaceTool.new()
 	var marking_tool := SurfaceTool.new()
@@ -902,18 +907,18 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		asphalt_boxes += 1
 
 		for side_direction in [left_direction, right_direction]:
-			if is_gateway or arms.has(side_direction):
+			if arms.has(side_direction):
 				continue
 			var side_extent: float = left_extent if side_direction == left_direction else right_extent
 			# Sink the curb 2 cm under the asphalt edge to prevent a hairline seam.
-			var curb_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) - CURB_WIDTH * 0.5)
+			var curb_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(vehicle_half_width) - CURB_WIDTH * 0.5)
 			curb_center.y = 0.09
 			var curb_size := Vector3(PEDESTRIAN_SURFACE_ARM_LENGTH, 0.14, CURB_WIDTH) if along_x else Vector3(CURB_WIDTH, 0.14, PEDESTRIAN_SURFACE_ARM_LENGTH)
 			_append_box(curb_tool, grid_pos, curb_center, curb_size)
 			curb_boxes += 1
 
 			if sidewalk_width > 0.0:
-				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(side_extent) + sidewalk_width * 0.5)
+				var sidewalk_center := arm_center_along + _direction_to_world(side_direction) * (_pedestrian_edge_offset(vehicle_half_width) + sidewalk_width * 0.5)
 				sidewalk_center.y = 0.07
 				var sidewalk_size := Vector3(PEDESTRIAN_SURFACE_ARM_LENGTH, 0.06, sidewalk_width) if along_x else Vector3(sidewalk_width, 0.06, PEDESTRIAN_SURFACE_ARM_LENGTH)
 				_append_top_quad(sidewalk_tool, grid_pos, sidewalk_center, sidewalk_size)
@@ -1141,13 +1146,15 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 		var along_offset := 0.18 + float(stripe_index) * 0.18
 		var center := _direction_to_world(direction) * along_offset
 		center.y = 0.092
-		var stripe_size := Vector3(0.14, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.6) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.6, 0.006, 0.14)
+		var vehicle_width := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH
+		var stripe_size := Vector3(0.14, 0.006, vehicle_width - 0.6) if direction.x != 0 else Vector3(vehicle_width - 0.6, 0.006, 0.14)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
 
 func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var center := _direction_to_world(direction) * 0.92
 	center.y = 0.092
-	var line_size := Vector3(0.08, 0.006, MOTORWAY_CARRIAGEWAY_WIDTH - 0.5) if direction.x != 0 else Vector3(MOTORWAY_CARRIAGEWAY_WIDTH - 0.5, 0.006, 0.08)
+	var vehicle_width := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH
+	var line_size := Vector3(0.08, 0.006, vehicle_width - 0.5) if direction.x != 0 else Vector3(vehicle_width - 0.5, 0.006, 0.08)
 	_append_top_quad(surface_tool, grid_pos, center, line_size)
 
 func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
@@ -1207,6 +1214,12 @@ func _get_asphalt_material() -> StandardMaterial3D:
 func get_shared_asphalt_material() -> StandardMaterial3D:
 	# Public material accessor for permanent highway and Gateway surfaces.
 	return _get_asphalt_material()
+
+func get_shared_sidewalk_material() -> StandardMaterial3D:
+	return _get_sidewalk_material()
+
+func get_shared_curb_material() -> StandardMaterial3D:
+	return _get_curb_material()
 
 
 func _create_asphalt_textures() -> Array[Texture2D]:
@@ -1283,12 +1296,12 @@ func _create_sidewalk_texture() -> Texture2D:
 			var tile_x := floori(float(shifted_x) / float(PAVER_SIZE))
 			var tile_y := row
 			if local_x < GROUT_SIZE or local_y < GROUT_SIZE:
-				image.set_pixel(x, y, Color(0.28, 0.30, 0.29, 1.0))
+				image.set_pixel(x, y, Color(0.25, 0.27, 0.26, 1.0))
 				continue
 			var stone_seed := float(posmod(tile_x * 37 + tile_y * 61, 19)) / 18.0
 			var grain := sin(float(x) * 0.31 + float(y) * 0.17) * 0.012 + cos(float(x) * 0.13 - float(y) * 0.27) * 0.009
 			var tone := (stone_seed - 0.5) * 0.075 + grain
-			image.set_pixel(x, y, Color(0.72 + tone, 0.73 + tone, 0.70 + tone, 1.0))
+			image.set_pixel(x, y, Color(0.34 + tone, 0.35 + tone, 0.32 + tone, 1.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
