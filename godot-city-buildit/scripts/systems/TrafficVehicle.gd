@@ -175,7 +175,10 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	var direction := Vector2(float(travel_direction.x), float(travel_direction.y)).normalized()
 	var right := Vector2(-direction.y, direction.x)
 	var center := _cell_center(cell)
-	var lateral_offset := city_lane_offset_current if vehicle_kind == "civilian" else lane_offset
+	var is_motorway_segment := vehicle_kind == "highway" and cell.x == TrafficManager.HIGHWAY_GRID_X
+	var is_gateway_connector := vehicle_kind == "highway" and cell.y == -1 and cell.x >= TrafficManager.HIGHWAY_GRID_X and cell.x <= -23
+	var uses_city_lanes := vehicle_kind == "civilian" or (vehicle_kind == "highway" and not is_motorway_segment and not is_gateway_connector)
+	var lateral_offset := city_lane_offset_current if uses_city_lanes else lane_offset
 	# On the six-lane motorway, lane_index selects one of three physical
 	# lanes on the driver's right-hand carriageway. On the city connector and
 	# city roads, vehicles merge back to the standard city lane offset.
