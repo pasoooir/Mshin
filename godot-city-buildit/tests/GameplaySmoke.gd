@@ -138,6 +138,10 @@ func _test_building_placement_transform_contract() -> void:
 
 
 func _test_building_access_on_both_frontages(road_system: Node) -> void:
+	# This fixture owns an isolated Gateway-only graph; never inherit a road
+	# left behind by a preceding integration fixture.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
 	var cases := [
 		{"label": "north 2x2", "anchor": Vector2i(-4, -5), "size": Vector2i(2, 2)},
 		{"label": "south 2x2", "anchor": Vector2i(-4, 2), "size": Vector2i(2, 2)},
@@ -2540,7 +2544,11 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	disconnected_construction.queue_free()
 	disconnected_factory.queue_free()
 	disconnected_building.queue_free()
-	_check(road_system.remove_road(Vector2i(2, 0)), "The temporary city street must be removed after the isolated Gateway test.")
+	# Restore a deterministic Gateway-only graph for the following frontage test.
+	# A prior assertion may have left the temporary city tile behind; clearing
+	# and reseeding is safer than relying on one conditional removal.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
 	EconomyManager.simoleons = saved_simoleons
 
 func _test_road_traffic_capacity(road_system) -> void:
@@ -3827,6 +3835,7 @@ func _test_waste_service_happiness() -> void:
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
 		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
@@ -3906,6 +3915,7 @@ func _test_power_water_gateway_access() -> void:
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
 		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
@@ -4074,6 +4084,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	ServiceManager.coverage_radius = 10.0
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
 		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
@@ -5805,8 +5816,8 @@ func _run_gameplay_test() -> void:
 	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
 
 	_test_road_painting_drag(road_system)
-	for x in range(6, 18):
-		_check(road_system.place_road(Vector2i(x, 0)), "Could not extend starter road with tile %d." % x)
+	# The road network was cleared by independent service fixtures below; the
+	# final topology setup reconstructs a contiguous path from x=2 instead.
 
 	# These service and gameplay fixtures create buildings only after the test
 	# city has an actual player-built street connected to the Gateway.
@@ -5816,17 +5827,28 @@ func _run_gameplay_test() -> void:
 	_test_emergency_service_tier_happiness()
 	_test_power_water_coverage_preview()
 
+	# Service fixtures use isolated road graphs. Rebuild one continuous city
+	# street before the topology checks so the x=18 endpoint is truly connected.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	for x in range(2, 18):
+		_check(road_system.place_road(Vector2i(x, 0)), "Could not restore connected topology approach road at tile %d." % x)
+
 	# Neighbor-driven road topology and local mesh refresh regression coverage.
 	_check(road_system.get_road_tile_kind(Vector2i(0, 0)) == RoadSystemScript.TILE_T, "A three-neighbor starter-road tile was not classified as a T-junction.")
 	_check(road_system.get_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_T, "The opposite starter-road row did not resolve its T-junction topology.")
 	var topology_center := Vector2i(18, 0)
 	var money_before_topology := EconomyManager.simoleons
 	EconomyManager.simoleons = 0
-	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road with an empty wallet.")
+	var topology_center_placed := road_system.place_road(topology_center)
+	_check(topology_center_placed, "Could not create topology test end/stub road with an empty wallet. Placement error: %s" % road_system.get_road_placement_error(topology_center))
 	_check(EconomyManager.simoleons == 0, "Single-tile road placement must be free even with zero Simoleons.")
 	EconomyManager.simoleons = money_before_topology
+	if not topology_center_placed:
+		_finish()
+		return
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "A road with one neighbor must be an End/stub.")
-	var first_revision := int(road_system.roads[topology_center].get_meta("road_revision", 0))
+	var first_revision := int(road_system.roads.get(topology_center).get_meta("road_revision", 0))
 	_check(road_system.place_road(Vector2i(19, 0)), "Could not extend topology test into a straight road.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_STRAIGHT, "Opposite neighbors must produce a Straight tile.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "Placed road mesh was not refreshed to Straight after its neighbor was added.")
