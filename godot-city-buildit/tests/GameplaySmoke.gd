@@ -1290,12 +1290,20 @@ func _test_automatic_production_chain() -> void:
 		for component in get_tree().get_nodes_in_group("production_components"):
 			for slot_index in range(component.slots.size()):
 				var queued: Dictionary = component.slots[slot_index]
-				if str(queued.get("auto_chain_id", "")) == nested_chain_id and int(queued.get("finish_unix", 0)) > 0 and not bool(queued.get("ready", false)):
+				# The scheduler may satisfy this root from an intermediate job
+				# reserved by another active chain. Advance every automatic job in
+				# this deterministic-time test, not only slots carrying the root ID.
+				if not str(queued.get("auto_chain_id", "")).is_empty() and int(queued.get("finish_unix", 0)) > 0 and not bool(queued.get("ready", false)):
 					queued["finish_unix"] = fast_forward_now - 1
 					component.slots[slot_index] = queued
 			component.refresh_slots()
 		ProductionManager._process_automatic_chains()
-		if not bool(ProductionManager.get_automatic_chain_status().get("active", false)):
+		var nested_chain_active := false
+		for chain_status in ProductionManager.get_automatic_chain_statuses():
+			if str(chain_status.get("chain_id", "")) == nested_chain_id:
+				nested_chain_active = true
+				break
+		if not nested_chain_active:
 			break
 	var nested_chain_debug: Array[String] = []
 	for debug_component in get_tree().get_nodes_in_group("production_components"):
