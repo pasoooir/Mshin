@@ -1,0 +1,133 @@
+extends SceneTree
+
+const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const OUTPUT_DIR := "artifacts/visual-acceptance"
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	if DisplayServer.get_name() == "headless":
+		push_error("[RoadVisualSmoke] A real display server is required; refusing to treat headless checks as visual acceptance.")
+		quit(1)
+		return
+
+	var scene := MAIN_SCENE.instantiate()
+	root.add_child(scene)
+	for _frame in range(12):
+		await process_frame
+
+	var road_system := scene.get_node_or_null("World/RoadSystem")
+	var city_input := scene.get_node_or_null("CityInput")
+	var hud := scene.get_node_or_null("HUD")
+	var camera_rig := scene.get_node_or_null("CameraRig")
+	if road_system == null or city_input == null or hud == null or camera_rig == null:
+		push_error("[RoadVisualSmoke] Main scene is missing RoadSystem, CityInput, HUD or CameraRig.")
+		quit(1)
+		return
+
+	camera_rig.current_zoom = 38.0
+	camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig.focus_zoom_target = -1.0
+	camera_rig.is_focus_animating = false
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.orbit_velocity = 0.0
+	camera_rig._update_camera_transform()
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	await process_frame
+	await process_frame
+
+	# Exercise the same HUD action used by the Build Road submenu.
+	hud._on_submenu_option("road", "road_build")
+	if not road_system.is_road_mode:
+		push_error("[RoadVisualSmoke] The real Build Road HUD handler did not activate road mode.")
+		quit(1)
+		return
+
+	var active_camera: Camera3D = root.get_viewport().get_camera_3d()
+	if active_camera == null:
+		push_error("[RoadVisualSmoke] No active 3D camera is available.")
+		quit(1)
+		return
+
+	# Simulate a player's finger drag from an existing Gateway-connected tile.
+	var start_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, 0)))
+	var end_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0)))
+	city_input._start_road_stroke(701, start_screen)
+	city_input._continue_road_stroke(701, end_screen)
+	await process_frame
+
+	var preview_root: Node3D = road_system.get("_road_preview_root")
+	if preview_root == null or not preview_root.visible:
+		push_error("[RoadVisualSmoke] Player drag did not produce visible road preview geometry.")
+		quit(1)
+		return
+
+	var preview_asphalt_found := false
+	for child in preview_root.get_children():
+		if child is MeshInstance3D and child.mesh is ArrayMesh:
+			var preview_mesh := child.mesh as ArrayMesh
+			for surface_index in range(preview_mesh.get_surface_count()):
+				var material := preview_mesh.surface_get_material(surface_index)
+				if material == road_system.get_shared_asphalt_material() and preview_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX].size() > 0:
+					preview_asphalt_found = true
+	if not preview_asphalt_found:
+		push_error("[RoadVisualSmoke] Preview has no rendered vertex surface using the production asphalt material.")
+		quit(1)
+		return
+
+	if not _capture("05-road-preview.png"):
+		quit(1)
+		return
+
+	city_input._end_road_stroke(701)
+	for _frame in range(4):
+		await process_frame
+
+	for x in range(2, 6):
+		if not road_system.has_road(Vector2i(x, 0)):
+			push_error("[RoadVisualSmoke] Player release failed to commit connected road tile x=%d." % x)
+			quit(1)
+			return
+
+	var rendered_chunks: Dictionary = road_system.get("_road_render_chunks")
+	var committed_asphalt_found := false
+	for chunk in rendered_chunks.values():
+		if not is_instance_valid(chunk) or not chunk is MeshInstance3D or chunk.mesh == null:
+			continue
+		var chunk_mesh := chunk.mesh as ArrayMesh
+		for surface_index in range(chunk_mesh.get_surface_count()):
+			if chunk_mesh.surface_get_material(surface_index) == road_system.get_shared_asphalt_material():
+				if chunk_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX].size() > 0:
+					committed_asphalt_found = true
+	if not committed_asphalt_found:
+		push_error("[RoadVisualSmoke] Committed road render chunk has no asphalt vertex surface using the production material.")
+		quit(1)
+		return
+
+	if not _capture("06-road-committed.png"):
+		quit(1)
+		return
+
+	print("[RoadVisualSmoke] PASS: HUD Build Road action, player drag, visible asphalt preview, committed road graph and rendered asphalt chunk verified.")
+	quit(0)
+
+func _capture(file_name: String) -> bool:
+	var absolute_dir := ProjectSettings.globalize_path(OUTPUT_DIR)
+	var make_dir_error := DirAccess.make_dir_recursive_absolute(absolute_dir)
+	if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
+		push_error("[RoadVisualSmoke] Cannot create visual evidence directory: %s" % error_string(make_dir_error))
+		return false
+	var image := root.get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		push_error("[RoadVisualSmoke] Viewport image is empty for %s." % file_name)
+		return false
+	var output_path := absolute_dir.path_join(file_name)
+	var save_error := image.save_png(output_path)
+	if save_error != OK:
+		push_error("[RoadVisualSmoke] Cannot save %s: %s" % [output_path, error_string(save_error)])
+		return false
+	print("[RoadVisualSmoke] Captured %s (%dx%d)." % [output_path, image.get_width(), image.get_height()])
+	return true
