@@ -25,6 +25,9 @@ static func sample_cubic(
 	return result
 
 
+const MIN_ROAD_RIBBON_WIDTH: float = 0.01
+
+
 static func validate_path(points: PackedVector3Array, widths: PackedFloat32Array) -> bool:
 	if points.size() < 2 or widths.size() != points.size():
 		return false
@@ -32,7 +35,7 @@ static func validate_path(points: PackedVector3Array, widths: PackedFloat32Array
 		var p := points[index]
 		if not is_finite(p.x) or not is_finite(p.y) or not is_finite(p.z):
 			return false
-		if widths[index] <= 0.1 or not is_finite(widths[index]):
+		if widths[index] < MIN_ROAD_RIBBON_WIDTH or not is_finite(widths[index]):
 			return false
 		if index > 0 and points[index - 1].distance_to(p) < 0.025:
 			return false
