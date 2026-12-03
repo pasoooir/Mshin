@@ -1392,6 +1392,7 @@ func _test_automatic_production_chain() -> void:
 	hardware_store.queue_free()
 	furniture_store.queue_free()
 	StorageManager.from_save_dict(previous_storage)
+	EconomyManager.simoleons = previous_simoleons
 	await get_tree().process_frame
 
 
@@ -7226,6 +7227,5 @@ func _test_store_recipe_requires_physical_inventory() -> void:
 	_check(store.start_craft("nails", 0), "The same recipe must become startable immediately after all required ingredients enter City Storage.")
 	store.queue_free()
 	StorageManager.from_save_dict(previous_storage)
-	EconomyManager.simoleons = previous_simoleons
 	GameManager.level = previous_level
 	await get_tree().process_frame
