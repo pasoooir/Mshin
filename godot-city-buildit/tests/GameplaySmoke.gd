@@ -2599,6 +2599,15 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var east_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
 	var west_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(-1, 0))
 	_check(east_lane.z > east_center.z and west_lane.z < east_center.z, "Opposing traffic must occupy opposite right-hand lanes, never drive head-on in one lane.")
+	_check(is_equal_approx(lane_probe.city_lane_offset_current, TrafficManager.LANE_CENTER_OFFSET) and is_equal_approx(TrafficManager.CITY_OVERTAKE_LANE_OFFSET, 2.19), "City traffic must use the inner lane normally and reserve the driver's right-hand outer lane for overtaking.")
+	var public_city_probe := TrafficVehicle.new()
+	public_city_probe.vehicle_kind = "highway"
+	public_city_probe.route = [Vector2i(0, 0), Vector2i(1, 0)]
+	_check(TrafficManager._is_city_traffic_segment(public_city_probe), "Highway-origin public vehicles must switch to city lane rules after entering the city street network.")
+	public_city_probe.city_lane_offset_current = TrafficManager.CITY_OVERTAKE_LANE_OFFSET
+	var right_pass_position := public_city_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
+	_check(is_equal_approx(right_pass_position.z - public_city_probe._cell_center(Vector2i.ZERO).z, TrafficManager.CITY_OVERTAKE_LANE_OFFSET), "The temporary passing lane must be physically on the vehicle's right-hand side.")
+	public_city_probe.free()
 	_check(is_equal_approx(lane_probe.city_lane_offset_current, TrafficManager.LANE_CENTER_OFFSET) and is_equal_approx(TrafficManager.CITY_OVERTAKE_LANE_OFFSET, 2.19), "City traffic must use the inner lane normally and reserve the driver right-hand outer lane for overtaking.")
 	lane_probe.free()
 
