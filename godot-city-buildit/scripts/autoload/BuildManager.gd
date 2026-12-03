@@ -420,7 +420,10 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 		# requiring a walkable sidewalk seed.
 		frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
 	var cursor := 0
-	var max_distance := PlacementGeometry.max_access_cells() + 2
+	# The sidewalk is a continuous pedestrian network. A plot beside the long
+	# Gateway approach may need to follow it to the first player-built street;
+	# limiting traversal to the road's cross-section incorrectly reports no access.
+	var max_distance := PlacementGeometry.max_access_cells() + 32
 	while cursor < frontier.size():
 		var state: Dictionary = frontier[cursor]
 		cursor += 1
