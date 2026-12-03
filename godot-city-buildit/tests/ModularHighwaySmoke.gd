@@ -34,6 +34,17 @@ func _initialize() -> void:
 		_expect(is_equal_approx(section_width, PlacementGeometryScript.ASPHALT_WIDTH), "Every Gateway section must remain exactly two-car width.")
 	for road_level in range(1, 5):
 		_expect(is_equal_approx(PlacementGeometryScript.asphalt_width_for_road_level(road_level), PlacementGeometryScript.ASPHALT_WIDTH), "Player-built road level %d must remain exactly two-car asphalt width." % road_level)
+
+	# Continuous placement geometry: exact sidewalk-edge contact is valid,
+	# while any measurable positive-area penetration is a collision.
+	var house_rect := PlacementGeometryScript.footprint_world_rect_at(Vector2(0.0, 0.0), Vector2i(2, 2))
+	var sidewalk_flush := Rect2(Vector2(4.0, 0.0), Vector2(0.7, 4.0))
+	var sidewalk_penetrated := Rect2(Vector2(3.99, 0.0), Vector2(0.7, 4.0))
+	_expect(not PlacementGeometryScript.rects_overlap_physical_area(house_rect, sidewalk_flush), "A house may touch the outer sidewalk edge with zero gap and no collision.")
+	_expect(PlacementGeometryScript.rects_overlap_physical_area(house_rect, sidewalk_penetrated), "Any positive-area intrusion into the sidewalk must be rejected.")
+	var exact_origin := PlacementGeometryScript.world_to_footprint_origin(Vector3(5.25, 0.0, 3.5), Vector2i(2, 2))
+	_expect(exact_origin.is_equal_approx(Vector2(3.25, 1.5)), "Sub-grid placement must preserve the exact world-space footprint origin.")
+
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
 	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
