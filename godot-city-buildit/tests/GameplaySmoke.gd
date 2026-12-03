@@ -2965,8 +2965,12 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var world := traffic_test_world
 	# Emergency service fixtures must satisfy the new player-built street rule.
 	# The Gateway-only connector is intentionally insufficient for buildings.
+	# Track ownership so this isolated fixture never leaks a test road into the
+	# following starter-network count or the save/load topology baseline.
+	var emergency_fixture_added_city_road := false
 	if not road_system.has_road(Vector2i(2, 0)):
-		_check(road_system.place_road(Vector2i(2, 0)), "Emergency fleet fixture must add a player-built road connected to the Gateway.")
+		emergency_fixture_added_city_road = road_system.place_road(Vector2i(2, 0))
+		_check(emergency_fixture_added_city_road, "Emergency fleet fixture must add a player-built road connected to the Gateway.")
 	# Emergency response now depends on a staffed, powered station. Give this
 	# isolated traffic test a real occupied household and connected utilities.
 	var emergency_home := FireHazardTestBuilding.new()
@@ -3060,6 +3064,9 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	emergency_power.queue_free()
 	emergency_water.queue_free()
 	await get_tree().process_frame
+	if emergency_fixture_added_city_road:
+		_check(road_system.remove_road(Vector2i(2, 0)), "Emergency fleet fixture must remove only the temporary city road it created.")
+	_check(road_system.get_road_count() == 50, "Emergency fleet fixture must restore the exact 50-tile starter Gateway connector.")
 	ServiceManager.recalculate_from_buildings()
 	TrafficManager.recalculate_from_roads()
 	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
