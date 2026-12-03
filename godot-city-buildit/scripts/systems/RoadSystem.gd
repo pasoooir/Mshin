@@ -1056,9 +1056,8 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 			_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)
 	elif tile_kind == TILE_CORNER:
 		for direction in arms:
-			_add_arm_center_dashes(surface_tool, grid_pos, direction)
-			if road_level > 1:
-				_add_lane_divider_dashes(white_surface_tool, grid_pos, direction, road_level)
+			_add_solid_centerline_arm(white_surface_tool, grid_pos, direction)
+			_add_city_lane_dividers(white_surface_tool, grid_pos, direction)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 	elif tile_kind == TILE_END and not arms.is_empty():
@@ -1087,6 +1086,12 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
 	_append_top_quad(surface_tool, grid_pos, Vector3(0.0, 0.105, 0.0), size)
+
+func _add_solid_centerline_arm(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
+	var center := _direction_to_world(direction) * 0.5
+	center.y = 0.105
+	var size := Vector3(1.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if direction.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, 1.04)
+	_append_top_quad(surface_tool, grid_pos, center, size)
 
 func _add_city_lane_dividers(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	# Two dashed separators sit symmetrically inside the two directions.
