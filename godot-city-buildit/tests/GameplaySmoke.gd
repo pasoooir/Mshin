@@ -2952,6 +2952,8 @@ func _surface_tool_vertex_count(surface_tool: SurfaceTool) -> int:
 func _test_road_painting_drag(road_system) -> void:
 	var vehicle_half_width: float = BuildingPlacementGeometryScript.VEHICLE_HALF_WIDTH
 	var pedestrian_edge: float = road_system._pedestrian_edge_offset(vehicle_half_width)
+	var road_cross_section: Dictionary = road_system._get_road_cross_section(1)
+	_check(is_equal_approx(float(road_cross_section["vehicle_width"]), 5.84) and is_equal_approx(float(road_cross_section["asphalt_width"]), 7.4) and is_equal_approx(float(road_cross_section["sidewalk_width"]), 0.7) and is_equal_approx(float(road_cross_section["outer_extent"]), 3.7), "The complete city cross-section must fit the vehicle lanes, curbs and sidewalks inside 7.4 m.")
 	var curb_outer_edge := vehicle_half_width + RoadSystemScript.CURB_WIDTH
 	_check(is_equal_approx(pedestrian_edge, curb_outer_edge), "The sidewalk inner edge must meet the curb outer face without a visible gap.")
 	_check(is_equal_approx(pedestrian_edge, 3.0), "The curb and sidewalk must begin 3.0 m from the road centerline, inside the asphalt envelope.")
