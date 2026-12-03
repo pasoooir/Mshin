@@ -656,7 +656,7 @@ static func resolve_orthogonal_road_stroke(start_cell: Vector2i, target_cell: Ve
 	var perpendicular := Vector2i(-direction.y, direction.x)
 	var perpendicular_distance := delta.x * perpendicular.x + delta.y * perpendicular.y
 	var turn_direction := locked_turn_direction
-	if turn_direction == Vector2i.ZERO and distance >= 2 and absi(perpendicular_distance) >= 1:
+	if turn_direction == Vector2i.ZERO and distance >= 2 and absi(perpendicular_distance) >= 2:
 		turn_direction = perpendicular * (1 if perpendicular_distance > 0 else -1)
 	var turn_distance := 0
 	if turn_direction != Vector2i.ZERO:
