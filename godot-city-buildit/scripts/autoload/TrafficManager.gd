@@ -533,16 +533,22 @@ func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> 
 			var same_direction_gap := _city_longitudinal_gap(vehicle, other)
 			if same_direction_gap > -4.0 and same_direction_gap < 12.0:
 				return false
-	# An approaching opposing vehicle inside the passing sight-distance cancels the pass.
-	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
-	for other in _active_vehicles:
-		if not is_instance_valid(other) or other == vehicle or other.lane_direction != -vehicle.lane_direction:
-			continue
-		var offset := other.global_position - vehicle.global_position
-		var longitudinal := offset.dot(forward)
-		if longitudinal > -2.0 and longitudinal < OVERTAKE_ONCOMING_CLEARANCE and Vector2(offset.x, offset.z).length() < OVERTAKE_ONCOMING_CLEARANCE:
-			return false
+	# The passing lane is physically inside this direction's carriageway;
+	# only same-direction vehicles occupying that lane can block the manoeuvre.
 	return true
+
+func _has_passing_lane_conflict(vehicle: TrafficVehicle) -> bool:
+	if not is_instance_valid(vehicle):
+		return true
+	for other in _active_vehicles:
+		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
+			continue
+		if other.lane_direction != vehicle.lane_direction or not other.city_overtake_active:
+			continue
+		var gap := _city_longitudinal_gap(vehicle, other)
+		if gap > -3.0 and gap < 5.0:
+			return true
+	return false
 
 func _city_lane_change_clear(vehicle: TrafficVehicle, target_passing_lane: bool, rear_clearance: float, front_clearance: float) -> bool:
 	for other in _active_vehicles:
@@ -560,29 +566,46 @@ func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
 		return
 	if not _is_city_traffic_segment(vehicle):
 		vehicle.city_overtake_active = false
+		vehicle.city_overtake_abort = false
 		vehicle.city_overtake_target_id = 0
 		return
 	if vehicle.city_overtake_active:
+		var return_lane_clear := _city_lane_change_clear(vehicle, false, 3.0, 5.0)
+		var passing_lane_conflict := _has_passing_lane_conflict(vehicle)
+		if passing_lane_conflict:
+			vehicle.city_overtake_abort = true
+		if vehicle.city_overtake_abort and return_lane_clear:
+			vehicle.city_overtake_active = false
+			vehicle.city_overtake_abort = false
+			vehicle.city_overtake_target_id = 0
+			return
 		var passing_lane_leader := _find_city_leader(vehicle, true)
 		var target := instance_from_id(vehicle.city_overtake_target_id) as TrafficVehicle
 		var passed_target := not is_instance_valid(target)
 		if is_instance_valid(target):
 			passed_target = target.lane_direction == vehicle.lane_direction and _city_longitudinal_gap(vehicle, target) <= -OVERTAKE_CLEAR_GAP
-		if passed_target and passing_lane_leader["vehicle"] == null and _city_lane_change_clear(vehicle, false, 3.0, 5.0):
+		if not vehicle.city_overtake_abort and passed_target and passing_lane_leader["vehicle"] == null and return_lane_clear:
 			vehicle.city_overtake_active = false
 			vehicle.city_overtake_target_id = 0
+			vehicle.city_overtake_abort = false
 	else:
+		vehicle.city_overtake_abort = false
 		var leader_info := _find_city_leader(vehicle, false)
 		var leader := leader_info["vehicle"] as TrafficVehicle
 		var gap := float(leader_info["gap"])
 		if is_instance_valid(leader) and gap >= OVERTAKE_START_GAP and gap <= OVERTAKE_MAX_START_GAP and _can_overtake_on_right(vehicle, leader):
 			vehicle.city_overtake_active = true
+			vehicle.city_overtake_abort = false
 			vehicle.city_overtake_target_id = leader.get_instance_id()
 
 func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> float:
 	if not is_instance_valid(vehicle):
 		return 0.0
 	_update_city_overtake_state(vehicle)
+	# If an oncoming vehicle appears during a pass and the original lane is
+	# still occupied, hold position in the passing lane until returning is safe.
+	if vehicle.city_overtake_active and vehicle.city_overtake_abort:
+		return 0.0
 	var nearest_gap := INF
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle:

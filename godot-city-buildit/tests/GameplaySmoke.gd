@@ -2664,9 +2664,18 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	oncoming_probe.lane_direction = Vector2i(-1, 0)
 	oncoming_probe.global_position = follower.global_position + Vector3(6.0, 0.0, 0.0)
 	TrafficManager._active_vehicles.append(oncoming_probe)
-	_check(not TrafficManager._can_overtake_on_right(follower, leader), "An approaching vehicle in the opposing direction must block the passing manoeuvre.")
+	_check(TrafficManager._can_overtake_on_right(follower, leader), "Opposing traffic in its physically separated carriageway must not block a same-direction passing lane.")
 	TrafficManager._active_vehicles.erase(oncoming_probe)
 	oncoming_probe.queue_free()
+	var passing_lane_probe := TrafficVehicle.new()
+	traffic_test_world.add_child(passing_lane_probe)
+	passing_lane_probe.lane_direction = follower.lane_direction
+	passing_lane_probe.city_overtake_active = true
+	passing_lane_probe.global_position = follower.global_position + Vector3(4.0, 0.0, 0.0)
+	TrafficManager._active_vehicles.append(passing_lane_probe)
+	_check(not TrafficManager._can_overtake_on_right(follower, leader), "A vehicle already occupying the same-direction passing lane must block another overtake.")
+	TrafficManager._active_vehicles.erase(passing_lane_probe)
+	passing_lane_probe.queue_free()
 	follower.city_overtake_target_id = 0
 	leader.route_distance = 9.5
 	leader.global_position = Vector3(1.5, 0.0, 0.0)
