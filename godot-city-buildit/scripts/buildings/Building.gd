@@ -9,6 +9,8 @@ signal construction_finished_signal
 @export var building_id: String = ""
 @export var building_type: String = ""
 @export var grid_pos: Vector2i = Vector2i.ZERO
+## Exact top-left footprint origin in world X/Z; legacy saves default to grid alignment.
+var world_footprint_origin: Vector2 = Vector2.INF
 
 var definition: Dictionary = {}
 var status: String = "constructing"
@@ -181,6 +183,7 @@ func setup(data: Dictionary) -> void:
 	building_id = data.get("id", "")
 	building_type = data.get("type", "")
 	grid_pos = data.get("grid_pos", Vector2i.ZERO)
+	world_footprint_origin = data.get("world_footprint_origin", Vector2(float(grid_pos.x) * BuildManager.GRID_SIZE, float(grid_pos.y) * BuildManager.GRID_SIZE))
 	rotation.y = float(data.get("rotation_y", 0.0))
 	definition = data.get("definition", {})
 	if str(definition.get("category", "")) == "residential":
