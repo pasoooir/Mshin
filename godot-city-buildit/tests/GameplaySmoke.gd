@@ -2363,7 +2363,9 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	_check(road_system.place_road(Vector2i(0, -1)), "The first bridge tile must reconnect to the gateway.")
 	_check(road_system.place_road(Vector2i(0, 0)), "The second bridge tile must reconnect the far segment.")
 	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Restoring the bridge must reconnect the far road segment.")
-	_check(BuildManager.is_building_operational(disconnected_building), "Restoring the gateway connection must reactivate the building.")
+	_check(road_system.place_road(Vector2i(2, 0)), "A player-built city road must extend the restored Gateway connector.")
+	_check(BuildManager.has_road_access(disconnected_building.grid_pos, Vector2i.ONE), "The restored city street must provide pedestrian access to the adjacent building.")
+	_check(BuildManager.is_building_operational(disconnected_building), "Restoring the gateway connection and player-built street must reactivate the building.")
 	_check(disconnected_factory.start_factory("metal", 0), "A reconnected factory must be able to resume production.")
 
 	# A running factory must freeze its deadline while the road gateway is cut,
@@ -2534,6 +2536,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	disconnected_construction.queue_free()
 	disconnected_factory.queue_free()
 	disconnected_building.queue_free()
+	_check(road_system.remove_road(Vector2i(2, 0)), "The temporary city street must be removed after the isolated Gateway test.")
 	EconomyManager.simoleons = saved_simoleons
 
 func _test_road_traffic_capacity(road_system) -> void:
@@ -3729,6 +3732,7 @@ func _test_sewage_service_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("sewage_medium_home", 2, Vector2i(1, 1))
@@ -3816,6 +3820,7 @@ func _test_waste_service_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var low_home := _create_service_test_home("waste_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("waste_medium_home", 2, Vector2i(1, 1))
@@ -3894,6 +3899,7 @@ func _test_power_water_gateway_access() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var connected_home := _create_service_test_home("utility_connected_home", 1, Vector2i(1, 1))
 	var disconnected_home := _create_service_test_home("utility_disconnected_home", 1, Vector2i(35, 35))
@@ -4061,6 +4067,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var home := _create_service_test_home("emergency_service_test_home", 1, Vector2i(1, 1))
 	home.current_population = 100
@@ -4218,6 +4225,7 @@ func _test_fire_hazard_state_machine() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var home = FireHazardTestBuilding.new()
 	add_child(home)
@@ -5778,7 +5786,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "The first plot beyond the sidewalk edge must remain buildable; the sidewalk must not reserve an extra grid cell.")
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 3)), "Land beyond the complete sidewalk corridor must remain available for buildings.")
-	_check(BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), "A building in the first plot immediately beyond the sidewalk must retain access to its connected street.")
+	_check(not BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), "The permanent Gateway entrance alone must not authorize the first building plot.")
 	_test_road_gateway_connectivity(road_system)
 	_test_building_access_on_both_frontages(road_system)
 	_test_road_traffic_capacity(road_system)
