@@ -5710,11 +5710,6 @@ func _run_gameplay_test() -> void:
 	_test_storage_and_production_chain()
 	_test_production_queue_stress()
 	_test_fire_hazard_state_machine()
-	_test_sewage_service_happiness()
-	_test_waste_service_happiness()
-	_test_power_water_gateway_access()
-	_test_emergency_service_tier_happiness()
-	_test_power_water_coverage_preview()
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
 	_test_account_profile_restore_isolation()
@@ -5796,6 +5791,14 @@ func _run_gameplay_test() -> void:
 	_test_road_painting_drag(road_system)
 	for x in range(6, 18):
 		_check(road_system.place_road(Vector2i(x, 0)), "Could not extend starter road with tile %d." % x)
+
+	# These service and gameplay fixtures create buildings only after the test
+	# city has an actual player-built street connected to the Gateway.
+	_test_sewage_service_happiness()
+	_test_waste_service_happiness()
+	_test_power_water_gateway_access()
+	_test_emergency_service_tier_happiness()
+	_test_power_water_coverage_preview()
 
 	# Neighbor-driven road topology and local mesh refresh regression coverage.
 	_check(road_system.get_road_tile_kind(Vector2i(0, 0)) == RoadSystemScript.TILE_T, "A three-neighbor starter-road tile was not classified as a T-junction.")
