@@ -9,7 +9,9 @@ var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
 var route_key: String = ""
 var lane_index: int = 0
-var lane_offset: float = 0.32
+var lane_offset: float = 0.73
+var city_overtake_active: bool = false
+var city_lane_offset_current: float = 0.73
 var ground_height: float = 0.05
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0
@@ -37,6 +39,7 @@ func _ready() -> void:
 	else:
 		global_position = _route_position(0, route[1] - route[0])
 	_initial_leg_complete = not use_initial_position
+	city_lane_offset_current = lane_offset
 	_started = true
 
 func _process(delta: float) -> void:
@@ -49,6 +52,8 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
+	var target_city_offset := TrafficManager.CITY_OVERTAKE_LANE_OFFSET if city_overtake_active else lane_offset
+	city_lane_offset_current = move_toward(city_lane_offset_current, target_city_offset, 2.4 * delta)
 	var from_cell: Vector2i = route[_segment_index]
 	var to_cell: Vector2i = route[_segment_index + 1]
 	var travel_direction: Vector2i = to_cell - from_cell
@@ -125,6 +130,8 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 	route = new_route.duplicate()
 	world_route_centers.clear()
 	world_route_lane_offsets.clear()
+	city_overtake_active = false
+	city_lane_offset_current = lane_offset
 	_segment_index = 0
 	_segment_progress = 0.0
 	_initial_leg_complete = true
@@ -168,7 +175,7 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	var direction := Vector2(float(travel_direction.x), float(travel_direction.y)).normalized()
 	var right := Vector2(-direction.y, direction.x)
 	var center := _cell_center(cell)
-	var lateral_offset := lane_offset
+	var lateral_offset := city_lane_offset_current if vehicle_kind == "civilian" else lane_offset
 	# On the six-lane motorway, lane_index selects one of three physical
 	# lanes on the driver's right-hand carriageway. On the city connector and
 	# city roads, vehicles merge back to the standard city lane offset.
