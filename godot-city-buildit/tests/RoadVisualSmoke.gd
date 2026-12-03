@@ -115,11 +115,15 @@ func _run() -> void:
 	quit(0)
 
 func _capture(file_name: String) -> bool:
-	var absolute_dir := ProjectSettings.globalize_path(OUTPUT_DIR)
+	var workspace := OS.get_environment("GITHUB_WORKSPACE")
+	if workspace.is_empty():
+		workspace = ProjectSettings.globalize_path("res://..")
+	var absolute_dir := workspace.path_join(OUTPUT_DIR)
 	var make_dir_error := DirAccess.make_dir_recursive_absolute(absolute_dir)
 	if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
 		push_error("[RoadVisualSmoke] Cannot create visual evidence directory: %s" % error_string(make_dir_error))
 		return false
+	await RenderingServer.frame_post_draw
 	var image := root.get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		push_error("[RoadVisualSmoke] Viewport image is empty for %s." % file_name)
