@@ -6,7 +6,8 @@ signal construction_started(building_id: String)
 signal construction_finished(building_id: String)
 signal placement_mode_changed(active: bool)
 
-const GRID_SIZE: float = 2.0
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const WORLD_HALF_CELLS: int = 40
 const BuildingScene = preload("res://scenes/buildings/Building.tscn")
 const BUILDING_MODEL_REGISTRY := {
@@ -309,60 +310,84 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 				return false
 		elif not LandExpansionManager.is_cell_buildable(cell):
 			return false
-		if road_system and road_system.has_road(cell):
-			return false
-		# A rendered street corridor extends beyond its logical traffic cells.
-		# Reserve asphalt, curb, sidewalk and junction paving from buildings.
-		if reserve_road_surface and road_system and road_system.has_method("is_cell_covered_by_road_surface") and road_system.is_cell_covered_by_road_surface(cell):
-			return false
 		if building_cells.has(cell):
 			var occupied = building_cells[cell]
 			if is_instance_valid(occupied):
 				return false
 			building_cells.erase(cell)
+	# Road occupancy is checked once against the same physical profile used
+	# by the road renderer. This keeps placement and move validation identical.
+	if not PlacementGeometry.is_footprint_clear_of_roads(road_system, grid_pos, size, reserve_road_surface):
+		return false
 	return true
 
 func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	if road_system == null:
+	if road_system == null or not road_system.has_method("is_cell_covered_by_pedestrian_surface"):
 		return false
-	# The physical 7.4 m carriageway plus curb and sidewalk spans multiple
-	# 2 m build cells. Buildings touch the outside edge of that pedestrian
-	# corridor, not the logical traffic tile itself, so resolve access through
-	# contiguous reserved road-surface cells to the nearest connected road.
-	var sidewalk_width: float = float(road_system.SIDEWALK_WIDTH_BY_LEVEL[0])
-	var max_access_cells := int(ceil((3.7 + 0.08 + sidewalk_width) / GRID_SIZE)) + 1
-	for x in range(size.x):
-		if _has_connected_road_through_surface(anchor + Vector2i(x, -1), Vector2i(0, -1), max_access_cells, road_system):
-			return true
-		if _has_connected_road_through_surface(anchor + Vector2i(x, size.y), Vector2i(0, 1), max_access_cells, road_system):
-			return true
-	for y in range(size.y):
-		if _has_connected_road_through_surface(anchor + Vector2i(-1, y), Vector2i(-1, 0), max_access_cells, road_system):
-			return true
-		if _has_connected_road_through_surface(anchor + Vector2i(size.x, y), Vector2i(1, 0), max_access_cells, road_system):
-			return true
-	return false
-
-func _has_connected_road_through_surface(start_cell: Vector2i, direction: Vector2i, max_distance: int, road_system) -> bool:
-	var cell := start_cell
-	for _distance in range(max_distance):
-		if OS.is_debug_build() and start_cell.x == -4 and start_cell.y == 2:
-			var paired_debug: Vector2i = cell + Vector2i(0, -1)
-			print("[RoadAccessTrace] start=%s step=%d cell=%s dir=%s road=%s surface=%s shadow=%s paired=%s paired_connected=%s" % [start_cell, _distance, cell, direction, road_system.has_road(cell), road_system.is_cell_covered_by_road_surface(cell), road_system.is_starter_access_shadow_cell(cell), road_system.has_road(paired_debug), road_system.is_road_connected_to_gateway(paired_debug)])
-		# The starter connector has a graph-only near-side row (y = 0) paired
-		# with its rendered carriageway row (y = -1). Resolve this special
-		# topology BEFORE the generic has_road() case; otherwise the shadow
-		# row is accepted as a road and the paired primary lane is never tested.
+	# Seed one walk path per edge of the complete rotated footprint. Ordinary
+	# sidewalks continue toward their frontage only; junction corner pads may
+	# turn onto the intersecting sidewalk, preventing a false route around a
+	# disconnected starter lane.
+	var frontier: Array[Dictionary] = []
+	var visited: Dictionary = {}
+	for probe_index in range(PlacementGeometry.access_probe_count(size)):
+		var probe: Dictionary = PlacementGeometry.access_probe(anchor, size, probe_index)
+		if probe.is_empty():
+			continue
+		var probe_cell: Vector2i = probe["cell"]
+		# A footprint may touch a logical road cell directly (legacy one-cell
+		# service fixtures and tight junction corners); inspect it before
+		# requiring a walkable sidewalk seed.
+		frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
+	var cursor := 0
+	var max_distance := PlacementGeometry.max_access_cells() + 2
+	while cursor < frontier.size():
+		var state: Dictionary = frontier[cursor]
+		cursor += 1
+		var cell: Vector2i = state["cell"]
+		var heading: Vector2i = state["heading"]
+		var distance: int = state["distance"]
+		var junction_exit: bool = bool(state.get("junction_exit", false))
+		var visit_key := "%d:%d:%d:%d:%s" % [cell.x, cell.y, heading.x, heading.y, str(junction_exit)]
+		if visited.has(visit_key):
+			continue
+		visited[visit_key] = true
+		# The starter connector's graph-only shadow row must be resolved through
+		# its rendered primary lane, not accepted as an independent road.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
 			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
-			return road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell)
+			if road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell):
+				return true
+			continue
 		if road_system.has_road(cell):
-			return road_system.is_road_connected_to_gateway(cell)
-		if not road_system.has_method("is_cell_covered_by_road_surface") or not road_system.is_cell_covered_by_road_surface(cell):
-			return false
-		cell += direction
+			if road_system.is_road_connected_to_gateway(cell):
+				return true
+			continue
+		if distance >= max_distance or not road_system.is_cell_covered_by_road_surface(cell):
+			continue
+		var on_sidewalk: bool = road_system.is_cell_covered_by_pedestrian_surface(cell)
+		if on_sidewalk:
+			var on_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(cell)
+			for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var neighbour: Vector2i = cell + direction
+				var neighbour_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(neighbour)
+				if road_system.has_road(neighbour) or neighbour_is_shadow:
+					if on_junction_corner or junction_exit or direction == heading:
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
+				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
+					var neighbour_is_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(neighbour)
+					if on_junction_corner or neighbour_is_junction_corner or direction == heading:
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": on_junction_corner and not neighbour_is_junction_corner})
+				elif road_system.is_cell_covered_by_road_surface(neighbour):
+					if on_junction_corner or junction_exit or direction == heading:
+						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
+		elif heading != Vector2i.ZERO:
+			var next_cell: Vector2i = cell + heading
+			var next_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(next_cell)
+			if road_system.has_road(next_cell) or next_is_shadow or road_system.is_cell_covered_by_road_surface(next_cell):
+				frontier.append({"cell": next_cell, "heading": heading, "distance": distance + 1, "junction_exit": false})
 	return false
 
 func is_building_operational(building: Node) -> bool:
@@ -641,7 +666,12 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	# reservation, but it must never overlap an actual logical road tile.
 	# New player placement continues to reserve the complete asphalt/curb/
 	# sidewalk surface.
-	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore) or not has_road_access(grid_pos, size):
+	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore):
+		return false
+	# Legacy saves may contain buildings on the former highway reservation
+	# where no modern sidewalk was authored. Preserve those records on restore;
+	# new placement and moving still require a live connected pedestrian route.
+	if not allow_reserved_restore and not has_road_access(grid_pos, size):
 		return false
 	return true
 
@@ -680,17 +710,9 @@ func begin_move(building: Variant) -> bool:
 func preview_move_at(grid_pos: Vector2i) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
-	print("[MoveTrace] preview id=%s inside_tree=%s queued=%s parent=%s from=%s target=%s" % [
-		str(moving_building.get_instance_id()),
-		str(moving_building.is_inside_tree()),
-		str(moving_building.is_queued_for_deletion()),
-		str(moving_building.get_parent().get_path()) if is_instance_valid(moving_building.get_parent()) else "<no-parent>",
-		str(moving_original_grid),
-		str(grid_pos)
-	])
 	moving_preview_valid = can_move_to(grid_pos)
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
-	moving_building.global_position = grid_to_world(grid_pos) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.55, (size.y - 1) * GRID_SIZE * 0.5)
+	moving_building.global_position = PlacementGeometry.footprint_center_world(grid_pos, size, 0.55)
 	if moving_building.has_method("set_move_preview"):
 		moving_building.set_move_preview(true, moving_preview_valid)
 	return moving_preview_valid
@@ -709,7 +731,8 @@ func finish_move() -> bool:
 		cancel_move()
 		return false
 	var building := moving_building
-	var target := world_to_grid(Vector3(building.global_position.x - (building.definition.get("size", Vector2i(2, 2)).x - 1) * GRID_SIZE * 0.5, 0.0, building.global_position.z - (building.definition.get("size", Vector2i(2, 2)).y - 1) * GRID_SIZE * 0.5))
+	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
+	var target := PlacementGeometry.world_to_footprint_anchor(building.global_position, size)
 	var can_commit_target := can_move_to(target)
 	print("[MoveTrace] finish_target=%s preview_valid=%s can_move=%s world=%s" % [str(target), str(moving_preview_valid), str(can_commit_target), str(building.global_position)])
 	if not moving_preview_valid or not can_commit_target:
@@ -718,10 +741,9 @@ func finish_move() -> bool:
 		return false
 	_clear_building_footprint_cells(building)
 	building.grid_pos = target
-	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	for cell in get_footprint_cells(target, size):
 		building_cells[cell] = building
-	building.global_position = grid_to_world(target) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
+	building.global_position = PlacementGeometry.footprint_center_world(target, size)
 	if building.has_method("set_move_preview"):
 		building.set_move_preview(false, true)
 	moving_building = null
@@ -760,7 +782,8 @@ func move_building_to(building: Node, target: Vector2i) -> bool:
 func place_building_at_world(world_pos: Vector3) -> bool:
 	if not is_placing or selected_building_type == "":
 		return false
-	return place_building(world_to_grid(world_pos))
+	var footprint := get_selected_size()
+	return place_building(PlacementGeometry.world_to_footprint_anchor(world_pos, footprint))
 
 func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
 	var chosen: String = type_id if type_id != "" else selected_building_type
@@ -808,7 +831,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	}
 	world.add_child(building_node)
 	var size: Vector2i = _definition_for_rotation(definition, applied_rotation).get("size", Vector2i(2,2))
-	building_node.global_position = grid_to_world(grid_pos) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
+	building_node.global_position = PlacementGeometry.footprint_center_world(grid_pos, size)
 	# Register the node and its complete footprint before setup() can emit
 	# construction-complete/service events. This keeps population and happiness
 	# recalculation from seeing a temporarily empty city during instant restores.
@@ -861,6 +884,12 @@ func cancel_construction(building: Building) -> bool:
 
 func world_to_grid(world_pos: Vector3) -> Vector2i:
 	return Vector2i(floori(world_pos.x / GRID_SIZE), floori(world_pos.z / GRID_SIZE))
+
+func world_to_footprint_anchor(world_pos: Vector3, footprint: Vector2i) -> Vector2i:
+	return PlacementGeometry.world_to_footprint_anchor(world_pos, footprint)
+
+func footprint_center_world(anchor: Vector2i, footprint: Vector2i, world_y: float = 0.0) -> Vector3:
+	return PlacementGeometry.footprint_center_world(anchor, footprint, world_y)
 
 func grid_to_world(grid_pos: Vector2i) -> Vector3:
 	return Vector3(grid_pos.x * GRID_SIZE + GRID_SIZE * 0.5, 0.0, grid_pos.y * GRID_SIZE + GRID_SIZE * 0.5)

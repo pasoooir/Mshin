@@ -137,7 +137,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Fine 2 m road-placement grid must appear only while drawing roads and follow road-mode changes")
 		get_tree().quit(1)
 		return
-	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = 1.28") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
+	var placement_geometry_source := FileAccess.get_file_as_string("res://scripts/systems/BuildingPlacementGeometry.gd")
+	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") or not placement_geometry_source.contains("const SIDEWALK_WIDTH: float = 1.28") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
 		push_error("[VisualPresentationSmoke] City roads must render separated 1.28 m sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
