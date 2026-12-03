@@ -533,27 +533,20 @@ func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> 
 			var same_direction_gap := _city_longitudinal_gap(vehicle, other)
 			if same_direction_gap > -4.0 and same_direction_gap < 12.0:
 				return false
-	# An approaching opposing vehicle inside the passing sight-distance cancels the pass.
-	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
-	for other in _active_vehicles:
-		if not is_instance_valid(other) or other == vehicle or other.lane_direction != -vehicle.lane_direction:
-			continue
-		var offset := other.global_position - vehicle.global_position
-		var longitudinal := offset.dot(forward)
-		if longitudinal > -2.0 and longitudinal < OVERTAKE_ONCOMING_CLEARANCE and Vector2(offset.x, offset.z).length() < OVERTAKE_ONCOMING_CLEARANCE:
-			return false
+	# The passing lane is physically inside this direction's carriageway;
+	# only same-direction vehicles occupying that lane can block the manoeuvre.
 	return true
 
-func _has_oncoming_vehicle_in_overtake_corridor(vehicle: TrafficVehicle) -> bool:
-	if not is_instance_valid(vehicle) or vehicle.lane_direction == Vector2i.ZERO:
+func _has_passing_lane_conflict(vehicle: TrafficVehicle) -> bool:
+	if not is_instance_valid(vehicle):
 		return true
-	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
 	for other in _active_vehicles:
-		if not is_instance_valid(other) or other == vehicle or other.lane_direction != -vehicle.lane_direction:
+		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
 			continue
-		var offset := other.global_position - vehicle.global_position
-		var longitudinal := offset.dot(forward)
-		if longitudinal > -2.0 and longitudinal < OVERTAKE_ONCOMING_CLEARANCE and Vector2(offset.x, offset.z).length() < OVERTAKE_ONCOMING_CLEARANCE:
+		if other.lane_direction != vehicle.lane_direction or not other.city_overtake_active:
+			continue
+		var gap := _city_longitudinal_gap(vehicle, other)
+		if gap > -3.0 and gap < 5.0:
 			return true
 	return false
 
@@ -578,8 +571,8 @@ func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
 		return
 	if vehicle.city_overtake_active:
 		var return_lane_clear := _city_lane_change_clear(vehicle, false, 3.0, 5.0)
-		var oncoming_conflict := _has_oncoming_vehicle_in_overtake_corridor(vehicle)
-		if oncoming_conflict:
+		var passing_lane_conflict := _has_passing_lane_conflict(vehicle)
+		if passing_lane_conflict:
 			vehicle.city_overtake_abort = true
 		if vehicle.city_overtake_abort and return_lane_clear:
 			vehicle.city_overtake_active = false
