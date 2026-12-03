@@ -57,6 +57,8 @@ var _gateway_connected_roads: Dictionary = {}
 # Cached grid cells touched by the rendered street surface (asphalt, curb,
 # sidewalks and junction paving), not merely by the logical traffic graph.
 var _road_surface_occupancy: Dictionary = {}
+# Exact world-space rectangles prevent a whole 2 m grid cell from being treated as blocked when only a thin edge is covered.
+var _road_surface_rects: Array[Rect2] = []
 var _pedestrian_surface_occupancy: Dictionary = {}
 var _junction_pedestrian_occupancy: Dictionary = {}
 var _road_surface_occupancy_dirty := true
@@ -358,6 +360,18 @@ func is_cell_covered_by_road_surface(grid_pos: Vector2i) -> bool:
 	return _road_surface_occupancy.has(grid_pos)
 
 
+## Uses the actual rendered road-surface bounds, not coarse grid-cell occupancy.
+## A building may touch the outside edge of a sidewalk, but may not overlap it.
+func does_footprint_overlap_road_surface(anchor: Vector2i, size: Vector2i) -> bool:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	var footprint := PlacementGeometry.footprint_world_rect(anchor, size)
+	for surface_rect in _road_surface_rects:
+		if PlacementGeometry.rects_overlap_area(footprint, surface_rect):
+			return true
+	return false
+
+
 ## Walkable paving only; asphalt remains reserved but is not a pedestrian path.
 func is_cell_covered_by_pedestrian_surface(grid_pos: Vector2i) -> bool:
 	if _road_surface_occupancy_dirty:
@@ -373,6 +387,7 @@ func is_cell_covered_by_junction_pedestrian_surface(grid_pos: Vector2i) -> bool:
 
 func _rebuild_road_surface_occupancy() -> void:
 	_road_surface_occupancy.clear()
+	_road_surface_rects.clear()
 	_pedestrian_surface_occupancy.clear()
 	_junction_pedestrian_occupancy.clear()
 	_road_surface_occupancy_dirty = false
@@ -416,7 +431,7 @@ func _rebuild_road_surface_occupancy() -> void:
 			var last_x := floori((max_x - EDGE_EPSILON) / GRID_SIZE)
 			var first_z := floori((min_z + EDGE_EPSILON) / GRID_SIZE)
 			var last_z := floori((max_z - EDGE_EPSILON) / GRID_SIZE)
-			_mark_surface_rect(_road_surface_occupancy, min_x, max_x, min_z, max_z, EDGE_EPSILON)
+			_mark_road_surface_rect(min_x, max_x, min_z, max_z, EDGE_EPSILON)
 			# Pedestrian access follows only rendered curb/sidewalk strips.
 			if sidewalk_width > 0.0:
 				var pedestrian_half_length := PEDESTRIAN_SURFACE_ARM_LENGTH * 0.5
@@ -445,13 +460,18 @@ func _rebuild_road_surface_occupancy() -> void:
 					var center_x: float = tile_center.x + x_side * corner_offset
 					var center_z: float = tile_center.z + z_side * corner_offset
 					var pad_half := sidewalk_width * 0.5
-					_mark_surface_rect(_road_surface_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
+					_mark_road_surface_rect(center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					_mark_surface_rect(_pedestrian_surface_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					_mark_surface_rect(_junction_pedestrian_occupancy, center_x - pad_half, center_x + pad_half, center_z - pad_half, center_z + pad_half, EDGE_EPSILON)
 					if road_tile_kind == TILE_CORNER:
-						_mark_surface_rect(_road_surface_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
+						_mark_road_surface_rect(tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
 						_mark_surface_rect(_pedestrian_surface_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
 						_mark_surface_rect(_junction_pedestrian_occupancy, tile_center.x - x_side * corner_offset - pad_half, tile_center.x - x_side * corner_offset + pad_half, tile_center.z - z_side * corner_offset - pad_half, tile_center.z - z_side * corner_offset + pad_half, EDGE_EPSILON)
+
+
+func _mark_road_surface_rect(min_x: float, max_x: float, min_z: float, max_z: float, edge_epsilon: float) -> void:
+	_road_surface_rects.append(Rect2(Vector2(min_x, min_z), Vector2(max_x - min_x, max_z - min_z)))
+	_mark_surface_rect(_road_surface_occupancy, min_x, max_x, min_z, max_z, edge_epsilon)
 
 
 func _mark_surface_rect(occupancy: Dictionary, min_x: float, max_x: float, min_z: float, max_z: float, edge_epsilon: float) -> void:
