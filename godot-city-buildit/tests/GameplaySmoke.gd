@@ -2333,6 +2333,8 @@ func _test_camera_touch_gesture_integration() -> void:
 
 func _test_road_gateway_connectivity(road_system) -> void:
 	var saved_simoleons := EconomyManager.simoleons
+	road_system.clear_roads()
+	road_system.seed_starter_access()
 	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "The seeded highway gateway tile must belong to the connected road network.")
 	_check(not road_system.remove_road(RoadSystemScript.GATEWAY_ROAD_CELL), "The permanent highway gateway tile must not be removable.")
 	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "The far end of the seeded starter connector must be connected to the gateway.")
@@ -3733,6 +3735,7 @@ func _test_sewage_service_happiness() -> void:
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
 		var service_road_added: bool = road_system.place_road(Vector2i(2, 0))
 		if not service_road_added:
@@ -5780,6 +5783,7 @@ func _run_gameplay_test() -> void:
 	if road_system == null:
 		_finish()
 		return
+	road_system.clear_roads()
 	road_system.seed_starter_access()
 	# The visible starter carriageway is an entrance only. First verify that it
 	# cannot authorize building placement; then the frontage fixture temporarily
