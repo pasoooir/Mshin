@@ -5840,7 +5840,7 @@ func _run_gameplay_test() -> void:
 	var topology_center := Vector2i(18, 0)
 	var money_before_topology := EconomyManager.simoleons
 	EconomyManager.simoleons = 0
-	var topology_center_placed := road_system.place_road(topology_center)
+	var topology_center_placed: bool = road_system.place_road(topology_center)
 	_check(topology_center_placed, "Could not create topology test end/stub road with an empty wallet. Placement error: %s" % road_system.get_road_placement_error(topology_center))
 	_check(EconomyManager.simoleons == 0, "Single-tile road placement must be free even with zero Simoleons.")
 	EconomyManager.simoleons = money_before_topology
