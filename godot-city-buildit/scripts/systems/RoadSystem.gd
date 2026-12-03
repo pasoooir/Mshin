@@ -1408,7 +1408,7 @@ func _get_yellow_marking_material() -> StandardMaterial3D:
 		return _shared_yellow_material
 	_shared_yellow_material = StandardMaterial3D.new()
 	_shared_yellow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shared_yellow_material.albedo_color = Color("#F5D34A")
+	_shared_yellow_material.albedo_color = Color(1.0, 0.82, 0.12, 1.0)
 	return _shared_yellow_material
 
 func _get_white_marking_material() -> StandardMaterial3D:
@@ -1416,7 +1416,7 @@ func _get_white_marking_material() -> StandardMaterial3D:
 		return _shared_white_material
 	_shared_white_material = StandardMaterial3D.new()
 	_shared_white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shared_white_material.albedo_color = Color(0.92, 0.92, 0.86, 1.0)
+	_shared_white_material.albedo_color = Color(0.98, 0.99, 1.0, 1.0)
 	return _shared_white_material
 
 func get_road_count() -> int:
