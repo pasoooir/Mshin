@@ -41,7 +41,12 @@ const JUNCTION_ALL_RED_SECONDS: float = 0.5
 const JUNCTION_MIN_GREEN_SECONDS: float = 2.0
 const JUNCTION_MAX_GREEN_SECONDS: float = 7.0
 const JUNCTION_RIGHT_OF_WAY_MAX_WAIT_SECONDS: float = 8.0
-const LANE_CENTER_OFFSET: float = 0.32
+const LANE_CENTER_OFFSET: float = 0.73
+const CITY_OVERTAKE_LANE_OFFSET: float = 2.19
+const OVERTAKE_START_GAP: float = 3.25
+const OVERTAKE_MAX_START_GAP: float = 10.0
+const OVERTAKE_CLEAR_GAP: float = 3.5
+const OVERTAKE_ONCOMING_CLEARANCE: float = 18.0
 const JUNCTION_EXIT_CLEARANCE_CELLS: int = 2
 const JUNCTION_MOVEMENT_CURVE_SAMPLES: int = 8
 const CARDINAL_DIRECTIONS: Array[Vector2i] = [
@@ -213,6 +218,8 @@ func is_frontmost_vehicle_in_lane(vehicle: TrafficVehicle) -> bool:
 		if not is_instance_valid(other) or other == vehicle:
 			continue
 		if other.route_key != vehicle.route_key or other.lane_direction != vehicle.lane_direction or _get_active_lane_index(other) != _get_active_lane_index(vehicle):
+			continue
+		if _is_city_traffic_segment(vehicle) and _is_city_traffic_segment(other) and other.city_overtake_active != vehicle.city_overtake_active:
 			continue
 		if other.route_distance - vehicle.route_distance > 0.0:
 			return false
@@ -456,27 +463,147 @@ func release_all_junction_entries(vehicle: TrafficVehicle) -> void:
 		else:
 			_junction_reservations[junction_cell] = movements
 
+func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:
+	if not is_instance_valid(vehicle):
+		return false
+	if vehicle.vehicle_kind == "civilian":
+		return true
+	if vehicle.route.is_empty():
+		return false
+	if vehicle.vehicle_kind != "highway":
+		return false
+	var index := clampi(vehicle._segment_index, 0, vehicle.route.size() - 1)
+	if index + 1 >= vehicle.route.size():
+		return false
+	var from_cell: Vector2i = vehicle.route[index]
+	var to_cell: Vector2i = vehicle.route[index + 1]
+	var on_motorway := from_cell.x == HIGHWAY_GRID_X or to_cell.x == HIGHWAY_GRID_X
+	var on_gateway_connector := from_cell.y == -1 and to_cell.y == -1 and from_cell.x >= HIGHWAY_GRID_X and from_cell.x <= -23 and to_cell.x >= HIGHWAY_GRID_X and to_cell.x <= -23
+	return not on_motorway and not on_gateway_connector
+
+func _city_longitudinal_gap(vehicle: TrafficVehicle, other: TrafficVehicle) -> float:
+	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
+	return (other.global_position - vehicle.global_position).dot(forward)
+
+func _city_lanes_match(vehicle: TrafficVehicle, other: TrafficVehicle) -> bool:
+	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	var lateral_separation := absf((other.global_position - vehicle.global_position).dot(right))
+	return lateral_separation < 0.95
+
+func _find_city_leader(vehicle: TrafficVehicle, passing_lane: bool) -> Dictionary:
+	var nearest: TrafficVehicle = null
+	var nearest_gap := INF
+	for other in _active_vehicles:
+		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
+			continue
+		if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != passing_lane or not _city_lanes_match(vehicle, other):
+			continue
+		var gap := _city_longitudinal_gap(vehicle, other)
+		if gap > 0.0 and gap < nearest_gap:
+			nearest_gap = gap
+			nearest = other
+	return {"vehicle": nearest, "gap": nearest_gap}
+
+func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> bool:
+	if not is_instance_valid(vehicle) or not is_instance_valid(leader) or not _is_city_traffic_segment(vehicle):
+		return false
+	if vehicle.lane_direction == Vector2i.ZERO or vehicle.city_overtake_active:
+		return false
+	if vehicle.route.is_empty() or vehicle._segment_index + 1 >= vehicle.route.size() or leader.current_speed < 0.0:
+		return false
+	var current_segment_speed := get_speed_for_segment(vehicle.route[vehicle._segment_index], vehicle.route[vehicle._segment_index + 1], vehicle.vehicle_kind)
+	if leader.current_speed >= current_segment_speed - 0.5:
+		return false
+	# Never initiate a lane change immediately before a junction or turn.
+	var segment_index := clampi(vehicle._segment_index, 0, vehicle.route.size() - 1)
+	for look_ahead in range(1, 3):
+		var route_index := segment_index + look_ahead
+		if route_index < vehicle.route.size() and is_junction_cell(vehicle.route[route_index]):
+			return false
+		if route_index + 1 < vehicle.route.size():
+			var next_direction: Vector2i = vehicle.route[route_index + 1] - vehicle.route[route_index]
+			if next_direction != vehicle.lane_direction:
+				return false
+	# The driver's right-hand passing lane must have clear space ahead and behind.
+	for other in _active_vehicles:
+		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
+			continue
+		if other.lane_direction == vehicle.lane_direction and other.city_overtake_active:
+			var same_direction_gap := _city_longitudinal_gap(vehicle, other)
+			if same_direction_gap > -4.0 and same_direction_gap < 12.0:
+				return false
+	# An approaching opposing vehicle inside the passing sight-distance cancels the pass.
+	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
+	for other in _active_vehicles:
+		if not is_instance_valid(other) or other == vehicle or other.lane_direction != -vehicle.lane_direction:
+			continue
+		var offset := other.global_position - vehicle.global_position
+		var longitudinal := offset.dot(forward)
+		if longitudinal > -2.0 and longitudinal < OVERTAKE_ONCOMING_CLEARANCE and Vector2(offset.x, offset.z).length() < OVERTAKE_ONCOMING_CLEARANCE:
+			return false
+	return true
+
+func _city_lane_change_clear(vehicle: TrafficVehicle, target_passing_lane: bool, rear_clearance: float, front_clearance: float) -> bool:
+	for other in _active_vehicles:
+		if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
+			continue
+		if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != target_passing_lane:
+			continue
+		var gap := _city_longitudinal_gap(vehicle, other)
+		if gap > -rear_clearance and gap < front_clearance:
+			return false
+	return true
+
+func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
+	if not is_instance_valid(vehicle):
+		return
+	if not _is_city_traffic_segment(vehicle):
+		vehicle.city_overtake_active = false
+		vehicle.city_overtake_target_id = 0
+		return
+	if vehicle.city_overtake_active:
+		var passing_lane_leader := _find_city_leader(vehicle, true)
+		var target := instance_from_id(vehicle.city_overtake_target_id) as TrafficVehicle
+		var passed_target := not is_instance_valid(target)
+		if is_instance_valid(target):
+			passed_target = target.lane_direction == vehicle.lane_direction and _city_longitudinal_gap(vehicle, target) <= -OVERTAKE_CLEAR_GAP
+		if passed_target and passing_lane_leader["vehicle"] == null and _city_lane_change_clear(vehicle, false, 3.0, 5.0):
+			vehicle.city_overtake_active = false
+			vehicle.city_overtake_target_id = 0
+	else:
+		var leader_info := _find_city_leader(vehicle, false)
+		var leader := leader_info["vehicle"] as TrafficVehicle
+		var gap := float(leader_info["gap"])
+		if is_instance_valid(leader) and gap >= OVERTAKE_START_GAP and gap <= OVERTAKE_MAX_START_GAP and _can_overtake_on_right(vehicle, leader):
+			vehicle.city_overtake_active = true
+			vehicle.city_overtake_target_id = leader.get_instance_id()
+
 func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> float:
 	if not is_instance_valid(vehicle):
 		return 0.0
+	_update_city_overtake_state(vehicle)
 	var nearest_gap := INF
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle:
 			continue
-		if other.route_key != vehicle.route_key or other.lane_direction != vehicle.lane_direction or _get_active_lane_index(other) != _get_active_lane_index(vehicle):
-			continue
-		var gap := other.route_distance - vehicle.route_distance
+		var gap := INF
+		if _is_city_traffic_segment(vehicle) and _is_city_traffic_segment(other):
+			if other.lane_direction != vehicle.lane_direction or other.city_overtake_active != vehicle.city_overtake_active or not _city_lanes_match(vehicle, other):
+				continue
+			gap = _city_longitudinal_gap(vehicle, other)
+		else:
+			if other.route_key != vehicle.route_key or other.lane_direction != vehicle.lane_direction or _get_active_lane_index(other) != _get_active_lane_index(vehicle):
+				continue
+			gap = other.route_distance - vehicle.route_distance
 		if gap > 0.0 and gap < nearest_gap:
 			nearest_gap = gap
 	if nearest_gap <= MIN_FOLLOWING_GAP:
 		return 0.0
 	if nearest_gap < SAFE_FOLLOWING_GAP:
 		return desired_speed * clampf((nearest_gap - MIN_FOLLOWING_GAP) / (SAFE_FOLLOWING_GAP - MIN_FOLLOWING_GAP), 0.0, 1.0)
-	# A frontmost vehicle that has waited four seconds may claim the blocked
-	# movement at crawl speed; following vehicles never bypass their leader.
 	if vehicle.congestion_release_active:
 		return CONGESTION_CRAWL_SPEED
-	# Also protect junctions and intersecting routes from overlapping vehicle bodies.
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y))
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle:

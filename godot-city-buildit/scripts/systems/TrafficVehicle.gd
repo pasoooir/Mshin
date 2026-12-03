@@ -5,11 +5,15 @@ signal route_completed
 
 var route: Array[Vector2i] = []
 var speed: float = 2.0833333333
+var current_speed: float = -1.0
 var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
 var route_key: String = ""
 var lane_index: int = 0
-var lane_offset: float = 0.32
+var lane_offset: float = 0.73
+var city_overtake_active: bool = false
+var city_overtake_target_id: int = 0
+var city_lane_offset_current: float = 0.73
 var ground_height: float = 0.05
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0
@@ -37,6 +41,7 @@ func _ready() -> void:
 	else:
 		global_position = _route_position(0, route[1] - route[0])
 	_initial_leg_complete = not use_initial_position
+	city_lane_offset_current = lane_offset
 	_started = true
 
 func _process(delta: float) -> void:
@@ -49,6 +54,8 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
+	var target_city_offset := TrafficManager.CITY_OVERTAKE_LANE_OFFSET if city_overtake_active else lane_offset
+	city_lane_offset_current = move_toward(city_lane_offset_current, target_city_offset, 2.4 * delta)
 	var from_cell: Vector2i = route[_segment_index]
 	var to_cell: Vector2i = route[_segment_index + 1]
 	var travel_direction: Vector2i = to_cell - from_cell
@@ -97,10 +104,12 @@ func _process(delta: float) -> void:
 			_traffic_stop_elapsed = 0.0
 			congestion_release_active = false
 		if safe_speed <= 0.001:
+			current_speed = 0.0
 			return
 	else:
 		_traffic_stop_elapsed = 0.0
 		congestion_release_active = false
+	current_speed = safe_speed
 	var movement: float = safe_speed * delta
 	var remaining: float = segment_length * (1.0 - _segment_progress)
 	var step: float = minf(movement, remaining)
@@ -125,6 +134,10 @@ func replace_route(new_route: Array[Vector2i]) -> void:
 	route = new_route.duplicate()
 	world_route_centers.clear()
 	world_route_lane_offsets.clear()
+	city_overtake_active = false
+	city_overtake_target_id = 0
+	city_lane_offset_current = lane_offset
+	current_speed = -1.0
 	_segment_index = 0
 	_segment_progress = 0.0
 	_initial_leg_complete = true
@@ -168,7 +181,10 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	var direction := Vector2(float(travel_direction.x), float(travel_direction.y)).normalized()
 	var right := Vector2(-direction.y, direction.x)
 	var center := _cell_center(cell)
-	var lateral_offset := lane_offset
+	var is_motorway_segment := vehicle_kind == "highway" and cell.x == TrafficManager.HIGHWAY_GRID_X
+	var is_gateway_connector := vehicle_kind == "highway" and cell.y == -1 and cell.x >= TrafficManager.HIGHWAY_GRID_X and cell.x <= -23
+	var uses_city_lanes := vehicle_kind == "civilian" or (vehicle_kind == "highway" and not is_motorway_segment and not is_gateway_connector)
+	var lateral_offset := city_lane_offset_current if uses_city_lanes else lane_offset
 	# On the six-lane motorway, lane_index selects one of three physical
 	# lanes on the driver's right-hand carriageway. On the city connector and
 	# city roads, vehicles merge back to the standard city lane offset.
