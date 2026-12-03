@@ -627,6 +627,21 @@ func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 # Resolve a grid-snapped route with one deliberate 90-degree turn.
 # The first axis locks after the initial movement; a perpendicular turn is
 # accepted only after a two-cell straight lead-in, filtering finger jitter.
+# Backward-compatible straight resolver retained for existing gameplay tests
+# and any callers that intentionally require a single straight segment.
+static func resolve_straight_road_stroke(start_cell: Vector2i, target_cell: Vector2i, locked_direction: Vector2i) -> Dictionary:
+	var delta := target_cell - start_cell
+	var direction := locked_direction
+	if direction == Vector2i.ZERO:
+		if delta == Vector2i.ZERO:
+			return {"direction": Vector2i.ZERO, "distance": 0, "endpoint": start_cell}
+		if absi(delta.x) >= absi(delta.y):
+			direction = Vector2i(1 if delta.x > 0 else -1, 0)
+		else:
+			direction = Vector2i(0, 1 if delta.y > 0 else -1)
+	var distance := maxi(0, delta.x * direction.x + delta.y * direction.y)
+	return {"direction": direction, "distance": distance, "endpoint": start_cell + direction * distance}
+
 static func resolve_orthogonal_road_stroke(start_cell: Vector2i, target_cell: Vector2i, locked_direction: Vector2i, locked_turn_direction: Vector2i) -> Dictionary:
 	var delta := target_cell - start_cell
 	var direction := locked_direction
