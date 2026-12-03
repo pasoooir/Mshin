@@ -190,10 +190,14 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 
 	var combined_mesh := ArrayMesh.new()
 	for material_index in range(tools.size()):
-		if tools[material_index].get_vertex_count() == 0:
+		var arrays: Array = tools[material_index].commit_to_arrays()
+		if arrays.size() <= Mesh.ARRAY_VERTEX:
+			continue
+		var vertex_data: Variant = arrays[Mesh.ARRAY_VERTEX]
+		if not vertex_data is PackedVector3Array or vertex_data.size() < 3:
 			continue
 		var surface_index := combined_mesh.get_surface_count()
-		tools[material_index].commit(combined_mesh)
+		combined_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		if combined_mesh.get_surface_count() > surface_index:
 			combined_mesh.surface_set_material(surface_index, _get_road_preview_material(material_index, valid))
 	if combined_mesh.get_surface_count() > 0:
@@ -849,10 +853,14 @@ func _rebuild_road_render_chunk(chunk_key: Vector2i) -> void:
 		_get_sidewalk_material()
 	]
 	for index in range(tools.size()):
-		if tools[index].get_vertex_count() == 0:
+		var arrays: Array = tools[index].commit_to_arrays()
+		if arrays.size() <= Mesh.ARRAY_VERTEX:
+			continue
+		var vertex_data: Variant = arrays[Mesh.ARRAY_VERTEX]
+		if not vertex_data is PackedVector3Array or vertex_data.size() < 3:
 			continue
 		var surface_index := combined_mesh.get_surface_count()
-		combined_mesh = _commit_road_surface(combined_mesh, tools[index])
+		combined_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		if combined_mesh.get_surface_count() > surface_index:
 			combined_mesh.surface_set_material(surface_index, materials[index])
 
@@ -1263,7 +1271,7 @@ func _add_surface(array_mesh: ArrayMesh, surface_tool: SurfaceTool, material: Ma
 	# The per-tile counters describe intended geometry, but the committed
 	# SurfaceTool buffer is authoritative. Never submit an empty/undersized
 	# vertex buffer to RenderingServer.
-	if expected_boxes <= 0 or surface_tool.get_vertex_count() < 3:
+	if expected_boxes <= 0:
 		return
 	var arrays: Array = surface_tool.commit_to_arrays()
 	if arrays.size() <= Mesh.ARRAY_VERTEX:
