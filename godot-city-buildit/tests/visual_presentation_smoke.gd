@@ -139,8 +139,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var placement_geometry_source := FileAccess.get_file_as_string("res://scripts/systems/BuildingPlacementGeometry.gd")
-	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") or not placement_geometry_source.contains("const SIDEWALK_WIDTH: float = 1.28") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
-		push_error("[VisualPresentationSmoke] City roads must render separated 1.28 m sidewalks and marked T/cross intersections")
+	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") or not placement_geometry_source.contains("const SIDEWALK_WIDTH: float = 0.7") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
+		push_error("[VisualPresentationSmoke] City roads must render integrated 0.7 m sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
 	if not road_source.contains("const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12") or not road_source.contains("const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72") or not road_source.contains("sidewalk_center.y = 0.07") or not road_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED") or not road_source.contains("func _add_direction_arrows(") or not road_source.contains("_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)") or not road_source.contains("if posmod(axis_cell, 4) != 0"):
@@ -149,14 +149,15 @@ func _ready() -> void:
 		return
 	var road_system := RoadSystemScript.new()
 	# Check the actual shared geometry contract, not just source-code labels.
-	# Every city level and the Gateway must share a 7.4 m asphalt carriageway.
+	# Every city level and the Gateway must share a 7.4 m total envelope with inset pedestrian strips.
 	for road_level in range(1, 5):
 		var cross_section: Dictionary = road_system._get_road_cross_section(road_level)
 		var asphalt_width := float(cross_section["asphalt_width"])
 		var sidewalk_width := float(cross_section["sidewalk_width"])
+		var vehicle_width := float(cross_section["vehicle_width"])
 		var outer_extent := float(cross_section["outer_extent"])
-		if not is_equal_approx(asphalt_width, PlacementGeometryScript.ASPHALT_WIDTH) or not is_equal_approx(sidewalk_width, 1.28) or not is_equal_approx(outer_extent, 5.0):
-			push_error("[VisualPresentationSmoke] Road cross-section must be 7.4 m asphalt + 1.28 m sidewalk with a 5.0 m outer edge")
+		if not is_equal_approx(asphalt_width, 7.4) or not is_equal_approx(vehicle_width, 5.84) or not is_equal_approx(sidewalk_width, 0.7) or not is_equal_approx(outer_extent, 3.7):
+			push_error("[VisualPresentationSmoke] Road must fit a 5.84 m vehicle carriageway, two 0.7 m sidewalks and two 0.08 m curbs inside 7.4 m total")
 			road_system.free()
 			get_tree().quit(1)
 			return
@@ -167,8 +168,8 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	var gateway_section: Dictionary = road_system._get_road_cross_section(1, true)
-	if not is_equal_approx(float(gateway_section["asphalt_width"]), PlacementGeometryScript.ASPHALT_WIDTH) or not is_zero_approx(float(gateway_section["sidewalk_width"])):
-		push_error("[VisualPresentationSmoke] Gateway must preserve the same 7.4 m asphalt width without a city sidewalk")
+	if not is_equal_approx(float(gateway_section["asphalt_width"]), PlacementGeometryScript.ASPHALT_WIDTH) or not is_equal_approx(float(gateway_section["sidewalk_width"]), 0.7) or not is_equal_approx(float(gateway_section["vehicle_width"]), 5.84):
+		push_error("[VisualPresentationSmoke] Gateway must use the same inset 0.7 m sidewalks and 5.84 m vehicle width as city roads")
 		road_system.free()
 		get_tree().quit(1)
 		return
