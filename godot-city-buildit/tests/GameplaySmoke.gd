@@ -2963,6 +2963,10 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		capped_vehicle.free()
 	GameManager.population = saved_traffic_population
 	var world := traffic_test_world
+	# Emergency service fixtures must satisfy the new player-built street rule.
+	# The Gateway-only connector is intentionally insufficient for buildings.
+	if not road_system.has_road(Vector2i(2, 0)):
+		_check(road_system.place_road(Vector2i(2, 0)), "Emergency fleet fixture must add a player-built road connected to the Gateway.")
 	# Emergency response now depends on a staffed, powered station. Give this
 	# isolated traffic test a real occupied household and connected utilities.
 	var emergency_home := FireHazardTestBuilding.new()
