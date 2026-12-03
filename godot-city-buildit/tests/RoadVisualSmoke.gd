@@ -1,19 +1,19 @@
-extends SceneTree
+extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const OUTPUT_DIR := "artifacts/visual-acceptance"
 
-func _initialize() -> void:
+func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		push_error("[RoadVisualSmoke] A real display server is required; refusing to treat headless checks as visual acceptance.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	var scene := MAIN_SCENE.instantiate()
-	root.add_child(scene)
+	get_tree().root.add_child(scene)
 	for _frame in range(12):
 		await process_frame
 
@@ -46,7 +46,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	var active_camera: Camera3D = root.get_viewport().get_camera_3d()
+	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	if active_camera == null:
 		push_error("[RoadVisualSmoke] No active 3D camera is available.")
 		quit(1)
@@ -78,7 +78,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	if not _capture("05-road-preview.png"):
+	if not await _capture("05-road-preview.png"):
 		quit(1)
 		return
 
@@ -107,7 +107,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	if not _capture("06-road-committed.png"):
+	if not await _capture("06-road-committed.png"):
 		quit(1)
 		return
 
@@ -124,7 +124,7 @@ func _capture(file_name: String) -> bool:
 		push_error("[RoadVisualSmoke] Cannot create visual evidence directory: %s" % error_string(make_dir_error))
 		return false
 	await RenderingServer.frame_post_draw
-	var image := root.get_viewport().get_texture().get_image()
+	var image := get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		push_error("[RoadVisualSmoke] Viewport image is empty for %s." % file_name)
 		return false
