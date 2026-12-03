@@ -370,6 +370,18 @@ jobs:
           ]);
           process.exit(0);
           NODE
+      - name: Render and verify a player-built asphalt road
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          command -v xvfb-run
+          mkdir -p artifacts/visual-acceptance
+          timeout 90s xvfb-run -a godot --path godot-city-buildit --script res://tests/RoadVisualSmoke.gd 2>&1 | tee /tmp/godot-road-visual.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-visual.log; then exit 1; fi
+          grep -F "[RoadVisualSmoke] PASS" /tmp/godot-road-visual.log
+          test -s artifacts/visual-acceptance/05-road-preview.png
+          test -s artifacts/visual-acceptance/06-road-committed.png
+
       - name: Upload real WebGL visual acceptance captures
         uses: actions/upload-artifact@v4
         with:
