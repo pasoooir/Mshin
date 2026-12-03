@@ -207,6 +207,11 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
 
 func _get_road_preview_material(surface_index: int, valid: bool) -> StandardMaterial3D:
+	# The preview must look like actual asphalt, not a translucent green
+	# placement overlay. Validity is communicated by the grid/status indicator;
+	# keep the production asphalt texture, normal map and opaque surface here.
+	if surface_index == 0:
+		return _get_asphalt_material()
 	var key := "%d_%s" % [surface_index, "valid" if valid else "invalid"]
 	if _road_preview_materials.has(key):
 		return _road_preview_materials[key] as StandardMaterial3D
