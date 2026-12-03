@@ -155,7 +155,7 @@ func _ready() -> void:
 		var asphalt_width := float(cross_section["asphalt_width"])
 		var sidewalk_width := float(cross_section["sidewalk_width"])
 		var outer_extent := float(cross_section["outer_extent"])
-		if not is_equal_approx(asphalt_width, 7.4) or not is_equal_approx(sidewalk_width, 1.28) or not is_equal_approx(outer_extent, 5.0):
+		if not is_equal_approx(asphalt_width, PlacementGeometryScript.ASPHALT_WIDTH) or not is_equal_approx(sidewalk_width, 1.28) or not is_equal_approx(outer_extent, 5.0):
 			push_error("[VisualPresentationSmoke] Road cross-section must be 7.4 m asphalt + 1.28 m sidewalk with a 5.0 m outer edge")
 			road_system.free()
 			get_tree().quit(1)
@@ -167,7 +167,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	var gateway_section: Dictionary = road_system._get_road_cross_section(1, true)
-	if not is_equal_approx(float(gateway_section["asphalt_width"]), 7.4) or not is_zero_approx(float(gateway_section["sidewalk_width"])):
+	if not is_equal_approx(float(gateway_section["asphalt_width"]), PlacementGeometryScript.ASPHALT_WIDTH) or not is_zero_approx(float(gateway_section["sidewalk_width"])):
 		push_error("[VisualPresentationSmoke] Gateway must preserve the same 7.4 m asphalt width without a city sidewalk")
 		road_system.free()
 		get_tree().quit(1)
@@ -227,7 +227,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] WorldPresentation must delegate highway construction to RoadGeometry/HighwaySystem")
 		get_tree().quit(1)
 		return
-	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH") or not gateway_source.contains("const APPROACH_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH") or not road_system_source.contains("const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH") or not is_equal_approx(PlacementGeometryScript.ASPHALT_WIDTH, 7.4) or not (road_system_source.contains("func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:") and road_system_source.contains("var cross_section := _get_road_cross_section(road_level, is_gateway)") and road_system_source.contains("\"asphalt_width\": asphalt_width") and road_system_source.contains("\"sidewalk_width\": sidewalk_width")) or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
+	if not gateway_source.contains("GATEWAY_ROAD_CELL := Vector2i(-23, -1)") or not gateway_source.contains("const ROAD_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH") or not gateway_source.contains("const APPROACH_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH") or not road_system_source.contains("const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH") or not road_system_source.contains("var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)") or not is_equal_approx(PlacementGeometryScript.ASPHALT_WIDTH, 7.4) or not (road_system_source.contains("func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:") and road_system_source.contains("var cross_section := _get_road_cross_section(road_level, is_gateway)") and road_system_source.contains("\"asphalt_width\": asphalt_width") and road_system_source.contains("\"sidewalk_width\": sidewalk_width")) or not road_geometry_source.contains("Mesh.ARRAY_NORMAL"):
 		push_error("[VisualPresentationSmoke] Gateway must preserve its exact cell, width and explicit mesh normals")
 		get_tree().quit(1)
 		return
