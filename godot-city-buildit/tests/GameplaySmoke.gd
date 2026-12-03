@@ -2326,6 +2326,8 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	_check(road_system.has_road(Vector2i(0, 0)), "The second logical lane row must remain available for routing and road access.")
 	_check(road_system._get_render_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_STRAIGHT, "The paired starter lanes must render as one straight carriageway, not a row of T-junction spurs.")
 	_check(road_system._is_starter_access_shadow_cell(Vector2i(0, 0)), "The second starter lane row must be marked as graph-only to prevent duplicate asphalt.")
+	_check(not road_system.is_player_city_road_cell(Vector2i(0, -1)) and not road_system.is_player_city_road_cell(Vector2i(0, 0)), "The permanent Gateway connector must not count as a player-built in-city street.")
+	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside only the permanent Gateway entrance must not satisfy the in-city road requirement.")
 
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway bridge tile must be removable for the connectivity test.")
 	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
