@@ -148,7 +148,19 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 		var anchor: Vector2i = fixture["anchor"]
 		var size: Vector2i = fixture["size"]
 		_check(BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, anchor, size, true), "The %s building footprint must not overlap asphalt, curb or sidewalk." % fixture["label"])
-		_check(BuildManager.has_road_access(anchor, size), "The %s building must find a connected road through its frontage sidewalk." % fixture["label"])
+		_check(not BuildManager.has_road_access(anchor, size), "The %s plot must not have building access from the permanent Gateway connector alone." % fixture["label"])
+	# This temporary one-tile city extension represents the first road the player
+	# builds. Its connected sidewalk must provide access along both frontages.
+	var added_city_road := road_system.place_road(Vector2i(2, 0))
+	_check(added_city_road, "Could not create the temporary player-built city road for frontage access validation.")
+	if added_city_road:
+		for fixture: Dictionary in cases:
+			var anchor: Vector2i = fixture["anchor"]
+			var size: Vector2i = fixture["size"]
+			_check(BuildManager.has_road_access(anchor, size), "The %s building must reach a player-built connected street along the continuous sidewalk." % fixture["label"])
+			var centre_probe := anchor + Vector2i(size.x / 2, size.y / 2)
+			_check(BuildManager.is_cell_free(anchor, size, false, true), "The %s building plot must remain physically clear beside the connected street." % fixture["label"])
+		_check(road_system.remove_road(Vector2i(2, 0)), "Could not remove temporary frontage access road after the access test.")
 	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, -4), Vector2i(2, 2), true), "A footprint overlapping the north sidewalk must be rejected.")
 	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, 1), Vector2i(2, 2), true), "A footprint overlapping the south sidewalk must be rejected.")
 
@@ -5762,7 +5774,9 @@ func _run_gameplay_test() -> void:
 		_finish()
 		return
 	road_system.seed_starter_access()
-	_test_building_access_on_both_frontages(road_system)
+	# The visible starter carriageway is an entrance only. First verify that it
+	# cannot authorize building placement; then the frontage fixture temporarily
+	# adds a connected player-built city street and validates both sidewalks.
 	# The visible starter carriageway is 7.4 m wide, while its traffic graph
 	# intentionally uses only two logical rows. Verify the complete rendered
 	# asphalt footprint is reserved for placement, including adjacent grid rows.
@@ -5772,6 +5786,7 @@ func _run_gameplay_test() -> void:
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 3)), "Land beyond the complete sidewalk corridor must remain available for buildings.")
 	_check(BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), "A building in the first plot immediately beyond the sidewalk must retain access to its connected street.")
 	_test_road_gateway_connectivity(road_system)
+	_test_building_access_on_both_frontages(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
 	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
@@ -6160,6 +6175,9 @@ func _run_gameplay_test() -> void:
 	# Exercise the actual touch long-press, drag and release event path while the build palette is still active.
 	BuildManager.select_building("residential_1")
 	var active_move_camera: Camera3D = get_viewport().get_camera_3d()
+	if not is_instance_valid(home) or home.definition.is_empty():
+		_check(false, "Residential placement fixture must create a valid home before touch-move interaction checks.")
+		return
 	var home_footprint: Vector2i = home.definition.get("size", Vector2i(2, 2))
 	var home_center_offset := Vector3((home_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (home_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var home_center_world: Vector3 = BuildManager.grid_to_world(home.grid_pos) + home_center_offset
