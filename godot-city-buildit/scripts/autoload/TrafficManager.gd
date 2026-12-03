@@ -219,6 +219,8 @@ func is_frontmost_vehicle_in_lane(vehicle: TrafficVehicle) -> bool:
 			continue
 		if other.route_key != vehicle.route_key or other.lane_direction != vehicle.lane_direction or _get_active_lane_index(other) != _get_active_lane_index(vehicle):
 			continue
+		if vehicle.vehicle_kind == "civilian" and other.vehicle_kind == "civilian" and other.city_overtake_active != vehicle.city_overtake_active:
+			continue
 		if other.route_distance - vehicle.route_distance > 0.0:
 			return false
 	return true
