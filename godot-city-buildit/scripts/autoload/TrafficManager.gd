@@ -536,22 +536,20 @@ func _update_city_overtake_state(vehicle: TrafficVehicle) -> void:
 		return
 	if vehicle.city_overtake_active:
 		var passing_lane_leader := _find_city_leader(vehicle, true)
-		var passed_original_leader := false
-		for other in _active_vehicles:
-			if not is_instance_valid(other) or other == vehicle or not _is_city_traffic_segment(other):
-				continue
-			if other.lane_direction == vehicle.lane_direction and not other.city_overtake_active:
-				if _city_longitudinal_gap(vehicle, other) <= -OVERTAKE_CLEAR_GAP:
-					passed_original_leader = true
-					break
-		if passed_original_leader and passing_lane_leader["vehicle"] == null:
+		var target := instance_from_id(vehicle.city_overtake_target_id) as TrafficVehicle
+		var passed_target := not is_instance_valid(target)
+		if is_instance_valid(target):
+			passed_target = target.lane_direction == vehicle.lane_direction and _city_longitudinal_gap(vehicle, target) <= -OVERTAKE_CLEAR_GAP
+		if passed_target and passing_lane_leader["vehicle"] == null:
 			vehicle.city_overtake_active = false
+			vehicle.city_overtake_target_id = 0
 	else:
 		var leader_info := _find_city_leader(vehicle, false)
 		var leader := leader_info["vehicle"] as TrafficVehicle
 		var gap := float(leader_info["gap"])
 		if is_instance_valid(leader) and gap >= OVERTAKE_START_GAP and gap <= OVERTAKE_MAX_START_GAP and _can_overtake_on_right(vehicle, leader):
 			vehicle.city_overtake_active = true
+			vehicle.city_overtake_target_id = leader.get_instance_id()
 
 func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> float:
 	if not is_instance_valid(vehicle):
