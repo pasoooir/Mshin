@@ -538,6 +538,13 @@ func is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
 	# Gateway access boundary, not a traversable sidewalk cell when its road tile is absent.
 	return _is_starter_access_shadow_cell(grid_pos)
 
+
+func is_player_city_road_cell(grid_pos: Vector2i) -> bool:
+	# The seeded Gateway connector is an entrance, not a substitute for a
+	# player-built in-city street. Only extensions beyond its reserved lanes
+	# satisfy the residential/commercial frontage requirement.
+	return roads.has(grid_pos) and not _is_starter_access_primary_cell(grid_pos) and not _is_starter_access_shadow_cell(grid_pos)
+
 func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
 	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
 
