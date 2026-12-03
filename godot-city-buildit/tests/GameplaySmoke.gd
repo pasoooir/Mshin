@@ -158,7 +158,6 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 			var anchor: Vector2i = fixture["anchor"]
 			var size: Vector2i = fixture["size"]
 			_check(BuildManager.has_road_access(anchor, size), "The %s building must reach a player-built connected street along the continuous sidewalk." % fixture["label"])
-			var centre_probe := anchor + Vector2i(size.x / 2, size.y / 2)
 			_check(BuildManager.is_cell_free(anchor, size, false, true), "The %s building plot must remain physically clear beside the connected street." % fixture["label"])
 		_check(road_system.remove_road(Vector2i(2, 0)), "Could not remove temporary frontage access road after the access test.")
 	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, -4), Vector2i(2, 2), true), "A footprint overlapping the north sidewalk must be rejected.")
