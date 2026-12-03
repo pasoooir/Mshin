@@ -1069,7 +1069,7 @@ for contract in [
 placement_geometry_source = (ROOT / "scripts/systems/BuildingPlacementGeometry.gd").read_text(encoding="utf-8")
 for contract in [
     "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
-    "const PlacementGeometryScript = preload(\\"res://scripts/systems/BuildingPlacementGeometry.gd\\")",
+    "const PlacementGeometryScript = preload(\"res://scripts/systems/BuildingPlacementGeometry.gd\")",
     "const ROAD_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH",
     "const APPROACH_WIDTH: float = PlacementGeometryScript.ASPHALT_WIDTH",
     "get_gateway_west_edge()",
