@@ -1,5 +1,7 @@
 extends Node3D
 
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+
 const TAP_SLOP: float = 14.0
 const LONG_PRESS_MOVE_SLOP: float = 36.0
 
@@ -704,11 +706,13 @@ func _handle_tap(screen_position: Vector2) -> void:
 			_set_status(road_system.get_road_placement_error(cell))
 		return
 	if BuildManager.is_placing:
-		var grid := BuildManager.world_to_footprint_anchor(world_position, BuildManager.get_selected_size())
+		var footprint := BuildManager.get_selected_size()
+		var origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
+		origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
 		var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 		if ghost:
-			ghost.show_at(BuildManager.grid_to_world(grid), BuildManager.get_selected_size(), BuildManager.can_place_at(grid), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
-		if BuildManager.place_building(grid):
+			ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
+		if BuildManager.place_building_at_world(world_position):
 			HapticsManager.pulse_for("place")
 			_set_status("Construction started. Tap another green plot to build again.")
 			if ghost:
@@ -732,8 +736,10 @@ func _update_ghost(screen_position: Vector2) -> void:
 	var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 	if ghost == null or world_position == null or not BuildManager.is_placing:
 		return
-	var grid: Vector2i = BuildManager.world_to_footprint_anchor(world_position, BuildManager.get_selected_size())
-	ghost.show_at(BuildManager.grid_to_world(grid), BuildManager.get_selected_size(), BuildManager.can_place_at(grid), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
+	var footprint := BuildManager.get_selected_size()
+	var origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
+	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
 	_refresh_camera_reference()

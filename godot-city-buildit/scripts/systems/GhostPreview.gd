@@ -76,6 +76,18 @@ func show_at(world_pos: Vector3, size: Vector2i = Vector2i(2, 2), valid: bool = 
 	_set_color(valid)
 	_update_coverage_preview(definition)
 
+func show_at_world_origin(origin: Vector2, size: Vector2i, valid: bool = true, definition: Dictionary = {}, rotation_y: float = 0.0) -> void:
+	if not is_instance_valid(ghost_mesh):
+		return
+	visible = true
+	global_position = Vector3(origin.x + float(size.x) * BuildManager.GRID_SIZE * 0.5, 0.95, origin.y + float(size.y) * BuildManager.GRID_SIZE * 0.5)
+	rotation.y = rotation_y
+	var box := ghost_mesh.mesh as BoxMesh
+	box.size = Vector3(size.x * BuildManager.GRID_SIZE, 1.8, size.y * BuildManager.GRID_SIZE)
+	is_valid = valid
+	_set_color(valid)
+	_update_coverage_preview(definition)
+
 static func get_coverage_preview_data(definition: Dictionary) -> Dictionary:
 	if int(definition.get("power", 0)) > 0:
 		return {"visible": true, "radius": ServiceManager.coverage_radius, "disc_color": Color(0.92, 0.66, 0.10, 0.16), "ring_color": Color(1.0, 0.76, 0.16, 0.96)}

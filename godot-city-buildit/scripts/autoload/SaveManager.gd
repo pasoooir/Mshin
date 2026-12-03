@@ -221,6 +221,7 @@ func capture_region_snapshot() -> Dictionary:
 		building_data.append({
 			"type": building.building_type,
 			"grid": [int(building.grid_pos.x), int(building.grid_pos.y)],
+			"world_origin": [building.world_footprint_origin.x, building.world_footprint_origin.y],
 			"rotation_quarters": posmod(roundi(building.rotation.y / (PI * 0.5)), 4),
 			"stage": int(building.upgrade_stage),
 			"status": str(building.status),
@@ -536,14 +537,26 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		var type_id := str(saved_building.get("type", ""))
 		if grid.size() != 2 or not BuildManager.building_types.has(type_id):
 			continue
-		var restored := BuildManager.place_building(
-			Vector2i(int(grid[0]), int(grid[1])),
-			type_id,
-			int(saved_building.get("stage", 1)),
-			str(saved_building.get("status", "constructing")),
-			int(saved_building.get("rotation_quarters", 0)),
-			true
-		)
+		var saved_origin: Variant = saved_building.get("world_origin", null)
+		var restored := false
+		if saved_origin is Array and saved_origin.size() == 2:
+			restored = BuildManager.place_building_at_world_origin(
+				Vector2(float(saved_origin[0]), float(saved_origin[1])),
+				type_id,
+				int(saved_building.get("stage", 1)),
+				str(saved_building.get("status", "constructing")),
+				int(saved_building.get("rotation_quarters", 0)),
+				true
+			)
+		else:
+			restored = BuildManager.place_building(
+				Vector2i(int(grid[0]), int(grid[1])),
+				type_id,
+				int(saved_building.get("stage", 1)),
+				str(saved_building.get("status", "constructing")),
+				int(saved_building.get("rotation_quarters", 0)),
+				true
+			)
 		if not restored:
 			push_error("Could not restore region building: " + type_id)
 			return false

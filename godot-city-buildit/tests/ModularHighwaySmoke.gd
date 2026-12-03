@@ -34,6 +34,17 @@ func _initialize() -> void:
 		_expect(is_equal_approx(section_width, PlacementGeometryScript.ASPHALT_WIDTH), "Every Gateway section must remain exactly two-car width.")
 	for road_level in range(1, 5):
 		_expect(is_equal_approx(PlacementGeometryScript.asphalt_width_for_road_level(road_level), PlacementGeometryScript.ASPHALT_WIDTH), "Player-built road level %d must remain exactly two-car asphalt width." % road_level)
+
+	# Continuous placement geometry: exact sidewalk-edge contact is valid,
+	# while any measurable positive-area penetration is a collision.
+	var house_rect := PlacementGeometryScript.footprint_world_rect_at(Vector2(0.0, 0.0), Vector2i(2, 2))
+	var sidewalk_flush := Rect2(Vector2(4.0, 0.0), Vector2(0.7, 4.0))
+	var sidewalk_penetrated := Rect2(Vector2(3.99, 0.0), Vector2(0.7, 4.0))
+	_expect(not PlacementGeometryScript.rects_overlap_physical_area(house_rect, sidewalk_flush), "A house may touch the outer sidewalk edge with zero gap and no collision.")
+	_expect(PlacementGeometryScript.rects_overlap_physical_area(house_rect, sidewalk_penetrated), "Any positive-area intrusion into the sidewalk must be rejected.")
+	var exact_origin := PlacementGeometryScript.world_to_footprint_origin(Vector3(5.25, 0.0, 3.5), Vector2i(2, 2))
+	_expect(exact_origin.is_equal_approx(Vector2(3.25, 1.5)), "Sub-grid placement must preserve the exact world-space footprint origin.")
+
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
 	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
@@ -46,6 +57,19 @@ func _initialize() -> void:
 	_expect(road_source.contains("func _is_starter_access_shadow_cell(") and road_source.contains("hidden_lane.mesh = ArrayMesh.new()"), "The paired starter lane graph must render as one physical asphalt carriageway.")
 	_expect(road_source.contains("func _get_render_road_connections("), "Starter lane-pair adjacency must not create visible perpendicular asphalt spurs.")
 	_expect(gateway_source.contains("CrossingSidewalkLeft") and gateway_source.contains("CrossingSidewalkRight") and gateway_source.contains("get_shared_sidewalk_material") and gateway_source.contains("get_shared_curb_material"), "Gateway approach must render the same inset sidewalks and curbs as city roads.")
+	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var ghost_preview_source := FileAccess.get_file_as_string("res://scripts/systems/GhostPreview.gd")
+	var save_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/SaveManager.gd")
+	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_expect(build_manager_source.contains("func can_place_at_world(") and build_manager_source.contains("func is_world_footprint_clear(") and build_manager_source.contains("func place_building_at_world_origin("), "Continuous placement must be validated and committed through BuildManager.")
+	_expect(build_manager_source.contains("_clear_building_footprint_cells(placed)") and build_manager_source.contains("_clear_building_footprint_cells(building)"), "Continuous footprint reservations must be replaced on placement and fully cleared on cancellation/removal.")
+	_expect(build_manager_source.contains("PlacementGeometry.rects_overlap_physical_area(footprint, candidate_rect)") and build_manager_source.contains("road_system.does_world_rect_overlap_road_surface(footprint)"), "Sub-grid placement must reject building and physical road overlap while allowing exact edge contact.")
+	_expect(city_input_source.contains("BuildManager.can_place_at_world(origin)") and city_input_source.contains("BuildManager.place_building_at_world(world_position)") and ghost_preview_source.contains("func show_at_world_origin("), "Placement preview and tap confirmation must use the same continuous world-space footprint.")
+	_expect(building_source.contains("var world_footprint_origin: Vector2") and save_manager_source.contains("\"world_origin\": [building.world_footprint_origin.x, building.world_footprint_origin.y]") and save_manager_source.contains("place_building_at_world_origin("), "Exact building placement coordinates must persist across save and restore.")
+	_expect(road_system_source.contains("func does_world_rect_overlap_road_surface(footprint: Rect2)") and road_system_source.contains("PlacementGeometry.rects_overlap_physical_area(footprint, surface_rect)"), "Road collision must query rendered world-space road bounds with edge contact tolerance.")
+
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
 	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
 

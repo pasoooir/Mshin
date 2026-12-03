@@ -296,6 +296,84 @@ func get_footprint_cells(anchor: Vector2i, size: Vector2i) -> Array[Vector2i]:
 			cells.append(anchor + Vector2i(x, y))
 	return cells
 
+
+## Grid cells physically intersected by a continuous world-space footprint.
+## The epsilon prevents an exact edge touch from reserving the neighboring cell.
+func get_world_footprint_cells(origin: Vector2, size: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var epsilon := PlacementGeometry.PLACEMENT_CONTACT_EPSILON
+	var first_x := floori(origin.x / GRID_SIZE)
+	var first_y := floori(origin.y / GRID_SIZE)
+	var last_x := floori((origin.x + float(size.x) * GRID_SIZE - epsilon) / GRID_SIZE)
+	var last_y := floori((origin.y + float(size.y) * GRID_SIZE - epsilon) / GRID_SIZE)
+	for x in range(first_x, last_x + 1):
+		for y in range(first_y, last_y + 1):
+			cells.append(Vector2i(x, y))
+	return cells
+
+
+func is_world_footprint_clear(origin: Vector2, size: Vector2i, allow_reserved_restore: bool = false, reserve_road_surface: bool = true, ignored_building: Node = null) -> bool:
+	var footprint := PlacementGeometry.footprint_world_rect_at(origin, size)
+	var world_limit := float(WORLD_HALF_CELLS) * GRID_SIZE
+	if footprint.position.x < -world_limit or footprint.position.y < -world_limit or footprint.end.x > world_limit or footprint.end.y > world_limit:
+		return false
+	for cell in get_world_footprint_cells(origin, size):
+		if allow_reserved_restore:
+			if not LandExpansionManager.is_cell_unlocked(cell):
+				return false
+		elif not LandExpansionManager.is_cell_buildable(cell):
+			return false
+	for candidate in buildings.values():
+		if not is_instance_valid(candidate) or candidate == ignored_building:
+			continue
+		var candidate_size: Vector2i = candidate.definition.get("size", Vector2i(2, 2))
+		var candidate_origin: Vector2 = candidate.world_footprint_origin
+		if not candidate_origin.is_finite():
+			candidate_origin = Vector2(float(candidate.grid_pos.x) * GRID_SIZE, float(candidate.grid_pos.y) * GRID_SIZE)
+		var candidate_rect := PlacementGeometry.footprint_world_rect_at(candidate_origin, candidate_size)
+		if PlacementGeometry.rects_overlap_physical_area(footprint, candidate_rect):
+			return false
+	var scene = get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	if reserve_road_surface and road_system != null:
+		if road_system.has_method("does_world_rect_overlap_road_surface"):
+			if road_system.does_world_rect_overlap_road_surface(footprint):
+				return false
+		else:
+			var fallback_anchor := Vector2i(floori(origin.x / GRID_SIZE), floori(origin.y / GRID_SIZE))
+			if road_system.has_method("does_footprint_overlap_road_surface") and road_system.does_footprint_overlap_road_surface(fallback_anchor, size):
+				return false
+	return true
+
+
+func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+	var chosen: String = type_id if type_id != "" else selected_building_type
+	if chosen == "" or not building_types.has(chosen):
+		return false
+	var definition: Dictionary = building_types[chosen]
+	if int(definition.get("level", 1)) > GameManager.level:
+		return false
+	if get_region_build_lock_reason(chosen) != "" or get_population_build_lock_reason(chosen) != "":
+		return false
+	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(chosen) != "":
+		return false
+	if not EconomyManager.can_afford(int(definition.get("cost", 0))):
+		return false
+	if not allow_reserved_restore and not get_construction_bom_lock_reason(chosen).is_empty():
+		return false
+	var applied_rotation := rotation_quarters
+	if applied_rotation < 0:
+		applied_rotation = placement_rotation_quarters if chosen == selected_building_type else 0
+	var size := get_building_size(chosen, applied_rotation)
+	if not is_world_footprint_clear(origin, size, allow_reserved_restore, not allow_reserved_restore):
+		return false
+	if not allow_reserved_restore:
+		var center := Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, origin.y + float(size.y) * GRID_SIZE * 0.5)
+		var access_anchor := world_to_footprint_anchor(center, size)
+		if not has_road_access(access_anchor, size):
+			return false
+	return true
+
 func is_inside_world(anchor: Vector2i, size: Vector2i = Vector2i.ONE) -> bool:
 	return anchor.x >= -WORLD_HALF_CELLS and anchor.y >= -WORLD_HALF_CELLS and anchor.x + size.x <= WORLD_HALF_CELLS and anchor.y + size.y <= WORLD_HALF_CELLS
 
@@ -640,7 +718,7 @@ func get_non_residential_upgrade_lock_reason(type_id: String, current_stage: int
 			missing.append("%s ×%d" % [str(item_id), required - available])
 	return "" if missing.is_empty() else "Missing upgrade materials: " + ", ".join(missing)
 
-func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
@@ -666,8 +744,12 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	# reservation, but it must never overlap an actual logical road tile.
 	# New player placement continues to reserve the complete asphalt/curb/
 	# sidewalk surface.
-	if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore):
-		return false
+	if world_origin.x > -1e19:
+		if not is_world_footprint_clear(world_origin, size, allow_reserved_restore, not allow_reserved_restore):
+			return false
+	else:
+		if not is_cell_free(grid_pos, size, allow_reserved_restore, not allow_reserved_restore):
+			return false
 	# Legacy saves may contain buildings on the former highway reservation
 	# where no modern sidewalk was authored. Preserve those records on restore;
 	# new placement and moving still require a live connected pedestrian route.
@@ -783,12 +865,49 @@ func place_building_at_world(world_pos: Vector3) -> bool:
 	if not is_placing or selected_building_type == "":
 		return false
 	var footprint := get_selected_size()
-	return place_building(PlacementGeometry.world_to_footprint_anchor(world_pos, footprint))
+	var origin := PlacementGeometry.world_to_footprint_origin(world_pos, footprint)
+	# Snap to 10 cm: precise enough for flush sidewalk contact without noisy touch jitter.
+	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	if not can_place_at_world(origin):
+		return false
+	return place_building_at_world_origin(origin)
 
-func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+
+func place_building_at_world_origin(origin: Vector2, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	var applied_rotation := posmod(placement_rotation_quarters if saved_rotation_quarters < 0 else saved_rotation_quarters, 4)
-	if not can_place_at(grid_pos, chosen, applied_rotation, allow_reserved_restore):
+	if not can_place_at_world(origin, chosen, applied_rotation, allow_reserved_restore):
+		return false
+	var size := get_building_size(chosen, applied_rotation)
+	var grid_anchor := Vector2i(floori(origin.x / GRID_SIZE), floori(origin.y / GRID_SIZE))
+	# The legacy placement constructor still owns economy, construction and signals.
+	# Capture existing IDs so a neighboring sub-grid building sharing this coarse
+	# anchor cell cannot be mistaken for the newly created node.
+	var previous_building_ids: Dictionary = {}
+	for existing_id in buildings.keys():
+		previous_building_ids[existing_id] = true
+	if not place_building(grid_anchor, chosen, saved_stage, saved_status, applied_rotation, allow_reserved_restore, origin):
+		return false
+	var placed: Building = null
+	for created_id in buildings.keys():
+		if not previous_building_ids.has(created_id):
+			placed = buildings[created_id] as Building
+			break
+	if placed == null or not is_instance_valid(placed):
+		return false
+	placed.world_footprint_origin = origin
+	# Replace the coarse grid reservation created by the legacy constructor.
+	# Keeping both reservations would leave phantom occupied cells after a
+	# sub-grid placement, especially when the footprint crosses a cell edge.
+	_clear_building_footprint_cells(placed)
+	for cell in get_world_footprint_cells(origin, size):
+		building_cells[cell] = placed
+	return true
+
+func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
+	var chosen: String = type_id if type_id != "" else selected_building_type
+	var applied_rotation := posmod(placement_rotation_quarters if saved_rotation_quarters < 0 else saved_rotation_quarters, 4)
+	if not can_place_at(grid_pos, chosen, applied_rotation, allow_reserved_restore, world_origin):
 		return false
 	var definition: Dictionary = building_types[chosen]
 	var cost: int = int(definition.get("cost", 0))
@@ -823,6 +942,7 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 		"id": building_id,
 		"type": chosen,
 		"grid_pos": grid_pos,
+		"world_footprint_origin": world_origin if world_origin.x > -1e19 else Vector2(float(grid_pos.x) * GRID_SIZE, float(grid_pos.y) * GRID_SIZE),
 		"definition": _definition_for_rotation(definition, applied_rotation),
 		"rotation_y": float(applied_rotation) * PI * 0.5,
 		"status": saved_status,
@@ -831,7 +951,10 @@ func place_building(grid_pos: Vector2i, type_id: String = "", saved_stage: int =
 	}
 	world.add_child(building_node)
 	var size: Vector2i = _definition_for_rotation(definition, applied_rotation).get("size", Vector2i(2,2))
-	building_node.global_position = PlacementGeometry.footprint_center_world(grid_pos, size)
+	if world_origin.x > -1e19:
+		building_node.global_position = Vector3(world_origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, world_origin.y + float(size.y) * GRID_SIZE * 0.5)
+	else:
+		building_node.global_position = PlacementGeometry.footprint_center_world(grid_pos, size)
 	# Register the node and its complete footprint before setup() can emit
 	# construction-complete/service events. This keeps population and happiness
 	# recalculation from seeing a temporarily empty city during instant restores.
@@ -867,9 +990,7 @@ func cancel_construction(building: Building) -> bool:
 	building.construction_reserved_bom.clear()
 	building.construction_reserved_cost_batches.clear()
 	building.construction_reserved_simoleons = 0
-	for cell in get_footprint_cells(building.grid_pos, building.definition.get("size", Vector2i(2, 2))):
-		if building_cells.get(cell) == building:
-			building_cells.erase(cell)
+	_clear_building_footprint_cells(building)
 	buildings.erase(building.building_id)
 	if str(building.definition.get("category", "")) == "industrial" and bool(building.definition.get("counts_toward_factory_limit", true)):
 		factory_count = maxi(0, factory_count - 1)
@@ -933,10 +1054,7 @@ func unregister_building(building_id: String) -> void:
 	var definition: Dictionary = building.definition
 	if building.has_method("set_fire_smoke"):
 		building.set_fire_smoke(false)
-	var size: Vector2i = definition.get("size", Vector2i(2, 2))
-	for cell in get_footprint_cells(building.grid_pos, size):
-		if building_cells.get(cell) == building:
-			building_cells.erase(cell)
+	_clear_building_footprint_cells(building)
 	buildings.erase(building_id)
 	if definition.get("category", "") == "industrial" and bool(definition.get("counts_toward_factory_limit", true)):
 		factory_count = maxi(0, factory_count - 1)

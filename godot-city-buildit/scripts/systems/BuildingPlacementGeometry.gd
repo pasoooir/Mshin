@@ -4,6 +4,7 @@ extends RefCounted
 
 const GRID_SIZE: float = 2.0
 const GRID_SNAP_EPSILON: float = 0.001
+const PLACEMENT_CONTACT_EPSILON: float = 0.0001
 const ASPHALT_WIDTH: float = 7.4
 const CURB_WIDTH: float = 0.08
 const CURB_OVERLAP: float = 0.02 # Visual seam tolerance only; it does not expand the 7.4 m physical envelope.
@@ -27,9 +28,24 @@ static func max_access_cells() -> int:
 	return int(ceil(outer_pedestrian_edge() / GRID_SIZE)) + 1
 
 static func footprint_world_rect(anchor: Vector2i, size: Vector2i) -> Rect2:
-	return Rect2(
+	return footprint_world_rect_at(
 		Vector2(float(anchor.x) * GRID_SIZE, float(anchor.y) * GRID_SIZE),
+		size
+	)
+
+## Continuous world-space footprint rectangle. Unlike the legacy grid overload,
+## this preserves sub-grid offsets so a building can sit flush against a sidewalk edge.
+static func footprint_world_rect_at(anchor_world: Vector2, size: Vector2i) -> Rect2:
+	return Rect2(
+		anchor_world,
 		Vector2(float(size.x) * GRID_SIZE, float(size.y) * GRID_SIZE)
+	)
+
+## Convert a world-space footprint centre into its exact top-left world-space anchor.
+static func world_to_footprint_origin(world_position: Vector3, size: Vector2i) -> Vector2:
+	return Vector2(
+		world_position.x - float(size.x) * GRID_SIZE * 0.5,
+		world_position.z - float(size.y) * GRID_SIZE * 0.5
 	)
 
 ## World-space centre of a footprint; y is supplied by the caller for ground/ghost/move height.
@@ -42,8 +58,8 @@ static func footprint_center_world(anchor: Vector2i, size: Vector2i, world_y: fl
 
 ## Input and previews track the footprint centre, while saves/occupancy store its top-left anchor.
 static func world_to_footprint_anchor(world_position: Vector3, size: Vector2i) -> Vector2i:
-	var anchor_world := world_position - Vector3(float(size.x) * GRID_SIZE * 0.5, 0.0, float(size.y) * GRID_SIZE * 0.5)
-	return Vector2i(floori((anchor_world.x + GRID_SNAP_EPSILON) / GRID_SIZE), floori((anchor_world.z + GRID_SNAP_EPSILON) / GRID_SIZE))
+	var anchor_world := world_to_footprint_origin(world_position, size)
+	return Vector2i(floori((anchor_world.x + GRID_SNAP_EPSILON) / GRID_SIZE), floori((anchor_world.y + GRID_SNAP_EPSILON) / GRID_SIZE))
 
 
 static func grid_cell_world_rect(cell: Vector2i) -> Rect2:
@@ -53,6 +69,17 @@ static func grid_cell_world_rect(cell: Vector2i) -> Rect2:
 ## Returns true only when the rectangles share positive area. Border contact is allowed.
 static func rects_overlap_area(a: Rect2, b: Rect2) -> bool:
 	return a.position.x < b.end.x and a.end.x > b.position.x and a.position.y < b.end.y and a.end.y > b.position.y
+
+## Strict positive-area overlap with a small numerical tolerance. Exact edge contact
+## and sub-0.1 mm floating-point noise do not count as a road/building collision.
+static func rects_overlap_physical_area(a: Rect2, b: Rect2) -> bool:
+	var epsilon := PLACEMENT_CONTACT_EPSILON
+	return (
+		a.position.x < b.end.x - epsilon
+		and a.end.x > b.position.x + epsilon
+		and a.position.y < b.end.y - epsilon
+		and a.end.y > b.position.y + epsilon
+	)
 
 static func access_probe_count(size: Vector2i) -> int:
 	return 2 * (size.x + size.y)
