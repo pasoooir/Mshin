@@ -10,8 +10,7 @@ const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
 const MOTORWAY_CARRIAGEWAY_WIDTH: float = PlacementGeometry.ASPHALT_WIDTH
-# One cross-section is shared by every city road level and the Gateway.
-const ROAD_HALF_WIDTH_BY_LEVEL: Array[float] = [MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5, MOTORWAY_CARRIAGEWAY_WIDTH * 0.5]
+# Road upgrades change capacity/markings only; the physical asphalt stays two-car width.
 # Shared placement geometry preserves the main branch's 1.28 m clear sidewalk.
 const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH
 const SIDEWALK_WIDTH_BY_LEVEL: Array[float] = [SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH, SIDEWALK_CLEAR_WIDTH]
@@ -107,7 +106,7 @@ func _pedestrian_edge_offset(road_half_width: float) -> float:
 # extending beyond the cells reserved for it (or reserving cells it never covers).
 func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:
 	var level := clampi(road_level, 1, 4)
-	var asphalt_width := MOTORWAY_CARRIAGEWAY_WIDTH if is_gateway else ROAD_HALF_WIDTH_BY_LEVEL[level - 1] * 2.0
+	var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)
 	var asphalt_half_width := asphalt_width * 0.5
 	var sidewalk_width := 0.0 if is_gateway else SIDEWALK_WIDTH_BY_LEVEL[level - 1]
 	return {
