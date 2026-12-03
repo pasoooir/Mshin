@@ -9,13 +9,13 @@ func _ready() -> void:
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		push_error("[RoadVisualSmoke] A real display server is required; refusing to treat headless checks as visual acceptance.")
-		get_tree().quit(1)
+		get_tree().get_tree().quit(1)
 		return
 
 	var scene := MAIN_SCENE.instantiate()
 	get_tree().root.add_child(scene)
 	for _frame in range(12):
-		await process_frame
+		await get_tree().process_frame
 
 	var road_system := scene.get_node_or_null("World/RoadSystem")
 	var city_input := scene.get_node_or_null("CityInput")
@@ -23,7 +23,7 @@ func _run() -> void:
 	var camera_rig := scene.get_node_or_null("CameraRig")
 	if road_system == null or city_input == null or hud == null or camera_rig == null:
 		push_error("[RoadVisualSmoke] Main scene is missing RoadSystem, CityInput, HUD or CameraRig.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	camera_rig.current_zoom = 38.0
@@ -36,20 +36,20 @@ func _run() -> void:
 	camera_rig._update_camera_transform()
 	road_system.clear_roads()
 	road_system.seed_starter_access()
-	await process_frame
-	await process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 	# Exercise the same HUD action used by the Build Road submenu.
 	hud._on_submenu_option("road", "road_build")
 	if not road_system.is_road_mode:
 		push_error("[RoadVisualSmoke] The real Build Road HUD handler did not activate road mode.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 	if active_camera == null:
 		push_error("[RoadVisualSmoke] No active 3D camera is available.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	# Simulate a player's finger drag from an existing Gateway-connected tile.
@@ -57,12 +57,12 @@ func _run() -> void:
 	var end_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(5, 0)))
 	city_input._start_road_stroke(701, start_screen)
 	city_input._continue_road_stroke(701, end_screen)
-	await process_frame
+	await get_tree().process_frame
 
 	var preview_root: Node3D = road_system.get("_road_preview_root")
 	if preview_root == null or not preview_root.visible:
 		push_error("[RoadVisualSmoke] Player drag did not produce visible road preview geometry.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	var preview_asphalt_found := false
@@ -75,21 +75,21 @@ func _run() -> void:
 					preview_asphalt_found = true
 	if not preview_asphalt_found:
 		push_error("[RoadVisualSmoke] Preview has no rendered vertex surface using the production asphalt material.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	if not await _capture("05-road-preview.png"):
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	city_input._end_road_stroke(701)
 	for _frame in range(4):
-		await process_frame
+		await get_tree().process_frame
 
 	for x in range(2, 6):
 		if not road_system.has_road(Vector2i(x, 0)):
 			push_error("[RoadVisualSmoke] Player release failed to commit connected road tile x=%d." % x)
-			quit(1)
+			get_tree().quit(1)
 			return
 
 	var rendered_chunks: Dictionary = road_system.get("_road_render_chunks")
@@ -104,15 +104,15 @@ func _run() -> void:
 					committed_asphalt_found = true
 	if not committed_asphalt_found:
 		push_error("[RoadVisualSmoke] Committed road render chunk has no asphalt vertex surface using the production material.")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	if not await _capture("06-road-committed.png"):
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	print("[RoadVisualSmoke] PASS: HUD Build Road action, player drag, visible asphalt preview, committed road graph and rendered asphalt chunk verified.")
-	quit(0)
+	get_tree().quit(0)
 
 func _capture(file_name: String) -> bool:
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
