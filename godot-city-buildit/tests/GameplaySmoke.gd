@@ -6582,10 +6582,9 @@ func _run_gameplay_test() -> void:
 	GameManager.level = 4
 	_grant_construction_bom_for_test("hardware_store")
 	var hardware_store_size: Vector2i = BuildManager.get_building_size("hardware_store", 0)
-	# The road at x=-15 has a 7.4 m carriageway and 1.28 m sidewalks.
-	# Its outer sidewalk edge lands exactly on the x=-12 plot boundary:
-	# x=-13 is still reserved street surface, while x=-12 is the first buildable cell.
-	# Keep this as an explicit regression so the fixture cannot drift one cell inward.
+	# The road at x=-15 keeps its full 7.4 m envelope, including the inset curbs and sidewalks.
+	# Cell x=-13 intersects the outer 3.7 m edge and remains reserved; x=-12 is the first
+	# complete buildable cell beyond the rendered street surface.
 	var sidewalk_overlap_cell := Vector2i(-13, 5)
 	var first_frontage_cell := Vector2i(-12, 5)
 	_check(road_system.is_cell_covered_by_road_surface(sidewalk_overlap_cell), "The complete sidewalk footprint must reserve the inner frontage cell.")
