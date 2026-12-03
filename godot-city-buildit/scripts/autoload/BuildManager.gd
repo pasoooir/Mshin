@@ -888,6 +888,10 @@ func place_building_at_world_origin(origin: Vector2, type_id: String = "", saved
 	if placed == null or not is_instance_valid(placed):
 		return false
 	placed.world_footprint_origin = origin
+	# Replace the coarse grid reservation created by the legacy constructor.
+	# Keeping both reservations would leave phantom occupied cells after a
+	# sub-grid placement, especially when the footprint crosses a cell edge.
+	_clear_building_footprint_cells(placed)
 	for cell in get_world_footprint_cells(origin, size):
 		building_cells[cell] = placed
 	return true
@@ -978,9 +982,7 @@ func cancel_construction(building: Building) -> bool:
 	building.construction_reserved_bom.clear()
 	building.construction_reserved_cost_batches.clear()
 	building.construction_reserved_simoleons = 0
-	for cell in get_footprint_cells(building.grid_pos, building.definition.get("size", Vector2i(2, 2))):
-		if building_cells.get(cell) == building:
-			building_cells.erase(cell)
+	_clear_building_footprint_cells(building)
 	buildings.erase(building.building_id)
 	if str(building.definition.get("category", "")) == "industrial" and bool(building.definition.get("counts_toward_factory_limit", true)):
 		factory_count = maxi(0, factory_count - 1)
@@ -1044,10 +1046,7 @@ func unregister_building(building_id: String) -> void:
 	var definition: Dictionary = building.definition
 	if building.has_method("set_fire_smoke"):
 		building.set_fire_smoke(false)
-	var size: Vector2i = definition.get("size", Vector2i(2, 2))
-	for cell in get_footprint_cells(building.grid_pos, size):
-		if building_cells.get(cell) == building:
-			building_cells.erase(cell)
+	_clear_building_footprint_cells(building)
 	buildings.erase(building_id)
 	if definition.get("category", "") == "industrial" and bool(definition.get("counts_toward_factory_limit", true)):
 		factory_count = maxi(0, factory_count - 1)
