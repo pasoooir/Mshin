@@ -1078,6 +1078,8 @@ for contract in [
         errors.append(f"Gateway connector contract is missing: {contract}")
 if "const ASPHALT_WIDTH: float = 7.4" not in placement_geometry_source:
     errors.append("Shared city asphalt width must remain exactly 7.4 m (two 3.7 m lanes)")
+if "static func asphalt_width_for_road_level(_road_level: int) -> float:" not in placement_geometry_source or "var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)" not in road_system_source:
+    errors.append("Every player-built city road level must use the shared fixed two-car asphalt width")
 if "func get_shared_asphalt_material()" not in road_system_source or 'road_system.call("get_shared_asphalt_material")' not in highway_system_source:
     errors.append("Highway and Gateway must reuse the exact RoadSystem asphalt material")
 if "connections.append(DIR_LEFT)" not in road_system_source:
