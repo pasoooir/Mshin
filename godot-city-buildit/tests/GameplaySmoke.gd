@@ -1297,7 +1297,25 @@ func _test_automatic_production_chain() -> void:
 		ProductionManager._process_automatic_chains()
 		if not bool(ProductionManager.get_automatic_chain_status().get("active", false)):
 			break
-	_check(StorageManager.get_count("chair") == 1, "Nested automatic scheduling must produce the requested final item after both store branches complete.")
+	var nested_chain_debug: Array[String] = []
+	for debug_component in get_tree().get_nodes_in_group("production_components"):
+		if not is_instance_valid(debug_component) or not debug_component is ProductionComponent:
+			continue
+		for debug_slot in debug_component.slots:
+			if not debug_slot.is_empty():
+				nested_chain_debug.append("%s:%s chain=%s ready=%s started=%s queued=%s finish=%d root=%s" % [debug_component.name, str(debug_slot.get("item_id", "")), str(debug_slot.get("auto_chain_id", "")), str(bool(debug_slot.get("ready", false))), str(bool(debug_slot.get("auto_chain_started", false))), str(bool(debug_slot.get("queued", false))), int(debug_slot.get("finish_unix", 0)), str(bool(debug_slot.get("auto_chain_root", false)))])
+	var nested_chain_diagnostics := "chain=%s; active=%s; simoleons=%d; inventory metal=%d wood=%d nails=%d hammer=%d chair=%d; jobs=[%s]" % [
+		nested_chain_id,
+		str(ProductionManager.get_automatic_chain_status()),
+		EconomyManager.simoleons,
+		StorageManager.get_count("metal"),
+		StorageManager.get_count("wood"),
+		StorageManager.get_count("nails"),
+		StorageManager.get_count("hammer"),
+		StorageManager.get_count("chair"),
+		"; ".join(nested_chain_debug)
+	]
+	_check(StorageManager.get_count("chair") == 1, "Nested automatic scheduling must produce the requested final item after both store branches complete. " + nested_chain_diagnostics)
 	var automatic_chair_cost: Dictionary = StorageManager.get_cost_basis({"chair": 1})
 	_check(bool(automatic_chair_cost.get("known", false)) and int(automatic_chair_cost.get("total_cost", -1)) == 0, "Nested multi-store AUTO CHAIN must propagate known FIFO costs through both dependency branches into Chair.")
 	_check(not bool(ProductionManager.get_automatic_chain_status().get("active", false)), "Nested multi-store dependency jobs must all release their slots when the root product is collected.")
