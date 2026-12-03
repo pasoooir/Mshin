@@ -1248,14 +1248,23 @@ func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Ve
 	return 2
 
 func _add_surface(array_mesh: ArrayMesh, surface_tool: SurfaceTool, material: Material, expected_boxes: int) -> void:
-	if expected_boxes <= 0:
+	# The per-tile counters describe intended geometry, but the committed
+	# SurfaceTool buffer is authoritative. Never submit an empty/undersized
+	# vertex buffer to RenderingServer.
+	if expected_boxes <= 0 or surface_tool.get_vertex_count() < 3:
 		return
-	var arrays := surface_tool.commit_to_arrays()
-	if arrays[Mesh.ARRAY_VERTEX].is_empty():
+	var arrays: Array = surface_tool.commit_to_arrays()
+	if arrays.size() <= Mesh.ARRAY_VERTEX:
+		return
+	var vertex_data: Variant = arrays[Mesh.ARRAY_VERTEX]
+	if not vertex_data is PackedVector3Array or vertex_data.size() < 3:
 		return
 	var surface_index := array_mesh.get_surface_count()
 	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	array_mesh.surface_set_material(surface_index, material)
+	# Godot can reject malformed surface arrays without adding a surface.
+	# Do not follow a rejected add with an out-of-range material assignment.
+	if array_mesh.get_surface_count() > surface_index:
+		array_mesh.surface_set_material(surface_index, material)
 
 func _get_asphalt_material() -> StandardMaterial3D:
 	if _shared_asphalt_material != null:
