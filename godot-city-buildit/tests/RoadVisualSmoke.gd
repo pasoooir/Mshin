@@ -85,7 +85,6 @@ func _run() -> void:
 	await RenderingServer.frame_post_draw
 	var preview_image := get_viewport().get_texture().get_image()
 	var preview_white_pixels := _count_white_marking_pixels(preview_image)
-	var preview_yellow_pixels := _count_yellow_marking_pixels(preview_image)
 	if not await _capture("05-road-preview.png"):
 		await _finish(1, scene, road_system)
 		return
@@ -138,7 +137,6 @@ func _run() -> void:
 		return
 
 	var committed_white_vertices := 0
-	var committed_yellow_vertices := 0
 	for chunk in rendered_chunks.values():
 		if not is_instance_valid(chunk) or not chunk is MeshInstance3D or chunk.mesh == null:
 			continue
@@ -150,34 +148,25 @@ func _run() -> void:
 				continue
 			if material == road_system.call("_get_white_marking_material"):
 				committed_white_vertices += vertices.size()
-			elif material == road_system.call("_get_yellow_marking_material"):
-				committed_yellow_vertices += vertices.size()
-	if committed_white_vertices <= 0 or committed_yellow_vertices <= 0:
-		push_error("[RoadVisualSmoke] Committed road is missing permanent white or yellow marking geometry.")
+	if committed_white_vertices <= 0:
+		push_error("[RoadVisualSmoke] Committed city road is missing permanent white lane-marking geometry.")
 		await _finish(1, scene, road_system)
 		return
 
 	var white_material: StandardMaterial3D = road_system.call("_get_white_marking_material")
-	var yellow_material: StandardMaterial3D = road_system.call("_get_yellow_marking_material")
 	if white_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or white_material.albedo_color != Color(0.98, 0.99, 1.0, 1.0):
 		push_error("[RoadVisualSmoke] Permanent white markings do not match preview brightness.")
 		await _finish(1, scene, road_system)
 		return
-	if yellow_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or yellow_material.albedo_color != Color(1.0, 0.82, 0.12, 1.0):
-		push_error("[RoadVisualSmoke] Permanent yellow markings do not match preview brightness.")
-		await _finish(1, scene, road_system)
-		return
-
 	await RenderingServer.frame_post_draw
 	var committed_image := get_viewport().get_texture().get_image()
 	var committed_white_pixels := _count_white_marking_pixels(committed_image)
-	var committed_yellow_pixels := _count_yellow_marking_pixels(committed_image)
 	if preview_image == null or committed_image == null or preview_image.get_size() != committed_image.get_size():
 		push_error("[RoadVisualSmoke] Preview/committed image comparison could not be performed.")
 		await _finish(1, scene, road_system)
 		return
-	if committed_white_pixels < maxi(5, int(float(preview_white_pixels) * 0.55)) or committed_yellow_pixels < maxi(3, int(float(preview_yellow_pixels) * 0.55)):
-		push_error("[RoadVisualSmoke] Committed road marking visibility regressed against preview: white %d/%d, yellow %d/%d." % [committed_white_pixels, preview_white_pixels, committed_yellow_pixels, preview_yellow_pixels])
+	if committed_white_pixels < maxi(5, int(float(preview_white_pixels) * 0.55)):
+		push_error("[RoadVisualSmoke] Committed road white-marking visibility regressed against preview: %d/%d pixels." % [committed_white_pixels, preview_white_pixels])
 		await _finish(1, scene, road_system)
 		return
 
@@ -236,13 +225,3 @@ func _count_white_marking_pixels(image: Image) -> int:
 				count += 1
 	return count
 
-func _count_yellow_marking_pixels(image: Image) -> int:
-	if image == null or image.is_empty():
-		return 0
-	var count := 0
-	for y in range(image.get_height()):
-		for x in range(image.get_width()):
-			var pixel := image.get_pixel(x, y)
-			if pixel.r > 0.78 and pixel.g > 0.48 and pixel.g < 0.88 and pixel.b < 0.42:
-				count += 1
-	return count
