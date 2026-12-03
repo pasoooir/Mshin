@@ -22,7 +22,7 @@ const CITY_HALF_EXTENT := 40
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
 const HIGHWAY_CENTER_X := HighwaySystemScript.HIGHWAY_CENTER_X
-const HIGHWAY_LAMP_COUNT := 12
+const HIGHWAY_LAMP_COUNT := 0
 const MEADOW_SHEEP_COUNT := 12
 const MEADOW_CATTLE_COUNT := 3
 const ENVIRONMENT_SMALL_DETAIL_END := 145.0
@@ -67,7 +67,6 @@ func _ready() -> void:
 	_build_land_expansion_markers()
 	_build_city_grid()
 	_build_coastal_highway()
-	_build_highway_lighting()
 	# Keep the playable city visually clear and avoid hundreds of decorative
 	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
 	# Retire the isolated timber strip; render a proper surf edge instead.
@@ -724,61 +723,6 @@ func _build_coastal_highway() -> void:
 		return
 	HighwaySystemScript.build(self, _create_asphalt_material(), _road_system_cache)
 
-
-func _build_highway_lighting() -> void:
-	# Twelve full-size motorway luminaires, batched by geometry to keep the
-	# permanent landmark inexpensive on mobile GPUs.
-	var pole_positions: Array[Vector3] = []
-	var arm_positions: Array[Vector3] = []
-	var head_positions: Array[Vector3] = []
-	var emitter_positions: Array[Vector3] = []
-	for side in [-1.0, 1.0]:
-		var pole_x: float = HIGHWAY_CENTER_X + float(side) * 14.8
-		var inward: float = -float(side)
-		for z in [-70.0, -42.0, -14.0, 14.0, 42.0, 70.0]:
-			pole_positions.append(Vector3(pole_x, 4.2, z))
-			arm_positions.append(Vector3(pole_x + inward * 1.35, 7.95, z))
-			head_positions.append(Vector3(pole_x + inward * 2.55, 7.88, z))
-			emitter_positions.append(Vector3(pole_x + inward * 2.55, 7.77, z))
-
-	var pole_mesh := CylinderMesh.new()
-	pole_mesh.top_radius = 0.075
-	pole_mesh.bottom_radius = 0.14
-	pole_mesh.height = 8.4
-	var pole_material := StandardMaterial3D.new()
-	pole_material.albedo_color = Color("#59636A")
-	pole_material.metallic = 0.72
-	pole_material.roughness = 0.42
-	var poles := _make_world_multimesh("MotorwayLightPoles", pole_mesh, pole_positions, pole_material)
-	poles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var arm_mesh := BoxMesh.new()
-	arm_mesh.size = Vector3(2.8, 0.13, 0.13)
-	var arm_material := StandardMaterial3D.new()
-	arm_material.albedo_color = Color("#69747A")
-	arm_material.metallic = 0.68
-	arm_material.roughness = 0.44
-	var arms := _make_world_multimesh("MotorwayLightArms", arm_mesh, arm_positions, arm_material)
-	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.95, 0.18, 0.52)
-	var head_material := StandardMaterial3D.new()
-	head_material.albedo_color = Color("#343D42")
-	head_material.metallic = 0.38
-	head_material.roughness = 0.5
-	var heads := _make_world_multimesh("MotorwayLuminaireHousings", head_mesh, head_positions, head_material)
-	var emitter_mesh := BoxMesh.new()
-	emitter_mesh.size = Vector3(0.70, 0.035, 0.34)
-	var emitter_material := StandardMaterial3D.new()
-	emitter_material.albedo_color = Color("#F7E9B7")
-	emitter_material.emission_enabled = true
-	emitter_material.emission = Color("#F4DFA2")
-	emitter_material.emission_energy_multiplier = 0.35
-	var emitters := _make_world_multimesh("MotorwayLuminairePanels", emitter_mesh, emitter_positions, emitter_material)
-
-	var lighting_root := Node3D.new()
-	lighting_root.name = "HighwayLighting"
-	add_child(lighting_root)
-	for component in [poles, arms, heads, emitters]:
-		lighting_root.add_child(component)
 
 
 func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material) -> MultiMeshInstance3D:
@@ -2260,7 +2204,7 @@ func _create_warm_fill_light() -> DirectionalLight3D:
 func _add_headless_test_markers() -> void:
 	# These names are part of the smoke-test scene contract; they intentionally
 	# contain no MeshInstance3D nodes and therefore allocate no render meshes.
-	for marker_name in ["NaturalTerrain", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "HighwayLighting", "PacificCoastalPromenade", "PacificPalmTrunks", "PacificPalmCrowns", "PassengerHarbor", "CargoShipVisual"]:
+	for marker_name in ["NaturalTerrain", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PacificPalmTrunks", "PacificPalmCrowns", "PassengerHarbor", "CargoShipVisual"]:
 		var marker := Node3D.new()
 		marker.name = marker_name
 		add_child(marker)
