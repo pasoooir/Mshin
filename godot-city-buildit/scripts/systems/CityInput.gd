@@ -22,6 +22,7 @@ var road_stroke_start_has_road: Dictionary = {}
 var road_stroke_cells: Dictionary = {}
 var road_stroke_lookup: Dictionary = {}
 var road_stroke_direction: Dictionary = {}
+var road_stroke_turn_direction: Dictionary = {}
 var road_stroke_run_length: Dictionary = {}
 var road_stroke_pending_direction: Dictionary = {}
 var road_stroke_pending_samples: Dictionary = {}
@@ -570,6 +571,7 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	road_stroke_cells[pointer_id] = empty_route
 	road_stroke_lookup[pointer_id] = {}
 	road_stroke_direction[pointer_id] = Vector2i.ZERO
+	road_stroke_turn_direction[pointer_id] = Vector2i.ZERO
 	road_stroke_run_length[pointer_id] = 0
 	road_stroke_pending_direction[pointer_id] = Vector2i.ZERO
 	road_stroke_pending_samples[pointer_id] = 0
@@ -622,6 +624,11 @@ func _cardinal_direction_from_delta(delta: Vector2i) -> Vector2i:
 		return Vector2i(1 if delta.x > 0 else -1, 0)
 	return Vector2i(0, 1 if delta.y > 0 else -1)
 
+# Resolve a grid-snapped route with one deliberate 90-degree turn.
+# The first axis locks after the initial movement; a perpendicular turn is
+# accepted only after a two-cell straight lead-in, filtering finger jitter.
+# Backward-compatible straight resolver retained for existing gameplay tests
+# and any callers that intentionally require a single straight segment.
 static func resolve_straight_road_stroke(start_cell: Vector2i, target_cell: Vector2i, locked_direction: Vector2i) -> Dictionary:
 	var delta := target_cell - start_cell
 	var direction := locked_direction
@@ -635,6 +642,36 @@ static func resolve_straight_road_stroke(start_cell: Vector2i, target_cell: Vect
 	var distance := maxi(0, delta.x * direction.x + delta.y * direction.y)
 	return {"direction": direction, "distance": distance, "endpoint": start_cell + direction * distance}
 
+static func resolve_orthogonal_road_stroke(start_cell: Vector2i, target_cell: Vector2i, locked_direction: Vector2i, locked_turn_direction: Vector2i) -> Dictionary:
+	var delta := target_cell - start_cell
+	var direction := locked_direction
+	if direction == Vector2i.ZERO:
+		if delta == Vector2i.ZERO:
+			return {"direction": Vector2i.ZERO, "distance": 0, "turn_direction": Vector2i.ZERO, "turn_distance": 0, "corner": start_cell, "endpoint": start_cell}
+		if absi(delta.x) >= absi(delta.y):
+			direction = Vector2i(1 if delta.x > 0 else -1, 0)
+		else:
+			direction = Vector2i(0, 1 if delta.y > 0 else -1)
+	var distance := maxi(0, delta.x * direction.x + delta.y * direction.y)
+	var perpendicular := Vector2i(-direction.y, direction.x)
+	var perpendicular_distance := delta.x * perpendicular.x + delta.y * perpendicular.y
+	var turn_direction := locked_turn_direction
+	if turn_direction == Vector2i.ZERO and distance >= 2 and absi(perpendicular_distance) >= 2:
+		turn_direction = perpendicular * (1 if perpendicular_distance > 0 else -1)
+	var turn_distance := 0
+	if turn_direction != Vector2i.ZERO:
+		turn_distance = maxi(0, delta.x * turn_direction.x + delta.y * turn_direction.y)
+	var corner := start_cell + direction * distance
+	var endpoint := corner + turn_direction * turn_distance
+	return {
+		"direction": direction,
+		"distance": distance,
+		"turn_direction": turn_direction,
+		"turn_distance": turn_distance,
+		"corner": corner,
+		"endpoint": endpoint
+	}
+
 func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
 	if world_position == null or not road_stroke_start_cell.has(pointer_id):
@@ -642,12 +679,16 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	var target_cell: Vector2i = BuildManager.world_to_grid(world_position)
 	var start_cell: Vector2i = road_stroke_start_cell[pointer_id]
 	var direction: Vector2i = road_stroke_direction.get(pointer_id, Vector2i.ZERO)
-	var stroke_result := resolve_straight_road_stroke(start_cell, target_cell, direction)
+	var turn_direction: Vector2i = road_stroke_turn_direction.get(pointer_id, Vector2i.ZERO)
+	var stroke_result := resolve_orthogonal_road_stroke(start_cell, target_cell, direction, turn_direction)
 	direction = stroke_result.direction
 	if direction == Vector2i.ZERO:
 		return
+	turn_direction = stroke_result.turn_direction
 	road_stroke_direction[pointer_id] = direction
+	road_stroke_turn_direction[pointer_id] = turn_direction
 	var distance := int(stroke_result.distance)
+	var turn_distance := int(stroke_result.turn_distance)
 	var road_system = _road_system()
 	if road_system == null:
 		return
@@ -663,6 +704,11 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 			if not road_system.has_road(cell):
 				route.append(cell)
 				route_lookup[cell] = true
+	for step in range(1, turn_distance + 1):
+		var turn_cell: Vector2i = stroke_result.corner + turn_direction * step
+		if not road_system.has_road(turn_cell):
+			route.append(turn_cell)
+			route_lookup[turn_cell] = true
 	if route.is_empty():
 		road_stroke_cells[pointer_id] = route
 		road_stroke_lookup[pointer_id] = route_lookup
@@ -674,10 +720,10 @@ func _continue_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	road_stroke_cells[pointer_id] = route
 	road_stroke_lookup[pointer_id] = route_lookup
 	road_stroke_last_cell[pointer_id] = stroke_result.endpoint
-	road_stroke_run_length[pointer_id] = distance
+	road_stroke_run_length[pointer_id] = distance + turn_distance
 	road_system.update_road_preview(route, error.is_empty())
 	if error.is_empty():
-		_set_status("Preview: %d straight road tiles. Release to build." % route.size())
+		_set_status("Preview: %d snapped road tiles%s. Release to build." % [route.size(), " with a 90-degree turn" if turn_distance > 0 else ""])
 	else:
 		_set_status(error)
 
@@ -717,6 +763,7 @@ func _clear_road_stroke(pointer_id: int) -> void:
 	road_stroke_cells.erase(pointer_id)
 	road_stroke_lookup.erase(pointer_id)
 	road_stroke_direction.erase(pointer_id)
+	road_stroke_turn_direction.erase(pointer_id)
 	road_stroke_run_length.erase(pointer_id)
 	road_stroke_pending_direction.erase(pointer_id)
 	road_stroke_pending_samples.erase(pointer_id)
@@ -745,6 +792,7 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_cells.clear()
 	road_stroke_lookup.clear()
 	road_stroke_direction.clear()
+	road_stroke_turn_direction.clear()
 	road_stroke_run_length.clear()
 	road_stroke_pending_direction.clear()
 	road_stroke_pending_samples.clear()
