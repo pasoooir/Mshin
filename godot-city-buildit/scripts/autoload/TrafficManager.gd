@@ -464,10 +464,12 @@ func release_all_junction_entries(vehicle: TrafficVehicle) -> void:
 			_junction_reservations[junction_cell] = movements
 
 func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:
-	if not is_instance_valid(vehicle) or vehicle.route.is_empty():
+	if not is_instance_valid(vehicle):
 		return false
 	if vehicle.vehicle_kind == "civilian":
 		return true
+	if vehicle.route.is_empty():
+		return false
 	if vehicle.vehicle_kind != "highway":
 		return false
 	var index := clampi(vehicle._segment_index, 0, vehicle.route.size() - 1)
