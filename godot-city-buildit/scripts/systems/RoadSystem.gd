@@ -1147,8 +1147,8 @@ func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 		var center := _direction_to_world(direction) * along_offset
 		center.y = 0.092
 		var vehicle_width := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH
-	var stripe_size := Vector3(0.14, 0.006, vehicle_width - 0.6) if direction.x != 0 else Vector3(vehicle_width - 0.6, 0.006, 0.14)
-		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
+		var stripe_size := Vector3(0.14, 0.006, vehicle_width - 0.6) if direction.x != 0 else Vector3(vehicle_width - 0.6, 0.006, 0.14)
+			_append_top_quad(surface_tool, grid_pos, center, stripe_size)
 
 func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var center := _direction_to_world(direction) * 0.92
