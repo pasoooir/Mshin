@@ -454,7 +454,8 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 				var neighbour: Vector2i = cell + direction
 				var neighbour_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(neighbour)
 				if road_system.has_road(neighbour) or neighbour_is_shadow:
-					if on_junction_corner or junction_exit or direction == heading:
+					var is_connected_player_street := road_system.has_road(neighbour) and road_system.has_method("is_player_city_road_cell") and road_system.is_player_city_road_cell(neighbour) and road_system.is_road_connected_to_gateway(neighbour)
+					if on_junction_corner or junction_exit or direction == heading or is_connected_player_street:
 						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
 				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
 					var neighbour_is_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(neighbour)
