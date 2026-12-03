@@ -1164,6 +1164,10 @@ func _test_live_production_queue_eta() -> void:
 
 func _test_automatic_production_chain() -> void:
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
+	var previous_simoleons := EconomyManager.simoleons
+	# Factory raw-material jobs charge an operating fee. Keep this scheduler
+	# regression independent of the live city balance and restore it afterward.
+	EconomyManager.simoleons = 100000
 	StorageManager.from_save_dict({"capacity": 50, "items": {}})
 	var factory := ProductionComponentScript.new()
 	factory.name = "AutomaticChainFactoryProbe"
@@ -7222,5 +7226,6 @@ func _test_store_recipe_requires_physical_inventory() -> void:
 	_check(store.start_craft("nails", 0), "The same recipe must become startable immediately after all required ingredients enter City Storage.")
 	store.queue_free()
 	StorageManager.from_save_dict(previous_storage)
+	EconomyManager.simoleons = previous_simoleons
 	GameManager.level = previous_level
 	await get_tree().process_frame
