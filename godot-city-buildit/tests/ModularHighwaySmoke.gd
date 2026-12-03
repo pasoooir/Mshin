@@ -2,6 +2,8 @@ extends SceneTree
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
 
 var failures: Array[String] = []
@@ -19,7 +21,20 @@ func _initialize() -> void:
 	if full_edge.size() == 1:
 		_expect(is_equal_approx(full_edge[0].x, -350.0) and is_equal_approx(full_edge[0].y, 350.0), "Motorway edge lines must cover the full existing length.")
 
-	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, 7.4), "The crossing must provide two 3.7 m lanes.")
+	_expect(is_equal_approx(PlacementGeometryScript.ASPHALT_WIDTH, 7.4), "The shared city asphalt profile must remain exactly two 3.7 m lanes.")
+	_expect(is_equal_approx(GatewayConnectorScript.ROAD_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The highway-to-city crossing must use the shared two-car asphalt width.")
+	_expect(is_equal_approx(GatewayConnectorScript.APPROACH_WIDTH, PlacementGeometryScript.ASPHALT_WIDTH), "The approach section must not widen beyond the two-car asphalt width.")
+	var gateway_width_profile := GatewayConnectorScript.get_width_profile()
+	_expect(gateway_width_profile.size() == 2, "The Gateway width profile must include its approach and crossing sections.")
+	for section_width in gateway_width_profile:
+		_expect(is_equal_approx(section_width, PlacementGeometryScript.ASPHALT_WIDTH), "Every Gateway section must remain exactly two-car width.")
+	var road_system := RoadSystemScript.new()
+	for road_level in range(1, 5):
+		var city_cross_section: Dictionary = road_system._get_road_cross_section(road_level)
+		_expect(is_equal_approx(float(city_cross_section["asphalt_width"]), PlacementGeometryScript.ASPHALT_WIDTH), "Player-built road level %d must remain exactly two-car asphalt width." % road_level)
+	var gateway_cross_section: Dictionary = road_system._get_road_cross_section(1, true)
+	_expect(is_equal_approx(float(gateway_cross_section["asphalt_width"]), PlacementGeometryScript.ASPHALT_WIDTH), "The city Gateway cross-section must match player-built asphalt width.")
+	road_system.free()
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
 	_expect(GatewayConnectorScript.get_gateway_west_edge().is_equal_approx(Vector3(-46.0, 0.08, -1.0)), "The crossing must meet the city Gateway boundary.")
