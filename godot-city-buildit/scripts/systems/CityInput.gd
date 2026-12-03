@@ -31,6 +31,63 @@ var pending_bulldoze_building_id: String = ""
 
 func _ready() -> void:
 	_refresh_camera_reference()
+	var road_system = _road_system()
+	if road_system != null and not road_system.road_mode_changed.is_connected(_on_road_mode_changed):
+		road_system.road_mode_changed.connect(_on_road_mode_changed)
+		if road_system.is_road_mode:
+			call_deferred("_show_idle_road_preview")
+
+func _on_road_mode_changed(active: bool) -> void:
+	if active:
+		call_deferred("_show_idle_road_preview")
+	else:
+		var road_system = _road_system()
+		if road_system != null:
+			road_system.clear_road_preview()
+
+func _show_idle_road_preview() -> void:
+	if not is_inside_tree() or not _is_road_mode():
+		return
+	_refresh_camera_reference()
+	var road_system = _road_system()
+	if camera == null or road_system == null:
+		return
+	# Immediately place a visible asphalt ghost under the centre of the view.
+	# This is only a preview: it never adds a road to the live road graph.
+	var screen_position := get_viewport().get_visible_rect().size * 0.5
+	var world_position: Variant = _raycast_ground(screen_position)
+	if world_position == null:
+		road_system.clear_road_preview()
+		_set_status("Move the camera over the city ground to preview the road.")
+		return
+	var cell: Vector2i = BuildManager.world_to_grid(world_position)
+	if road_system.has_road(cell):
+		var alternatives: Array[Vector2i] = [
+			cell + Vector2i.RIGHT,
+			cell + Vector2i.LEFT,
+			cell + Vector2i.DOWN,
+			cell + Vector2i.UP
+		]
+		var found_preview := false
+		for candidate_cell in alternatives:
+			if road_system.has_road(candidate_cell):
+				continue
+			var candidate_path: Array[Vector2i] = [candidate_cell]
+			var candidate_error: String = road_system.get_road_path_placement_error(candidate_path)
+			if candidate_error.is_empty():
+				road_system.update_road_preview(candidate_path, true)
+				found_preview = true
+				break
+		if not found_preview:
+			road_system.clear_road_preview()
+		return
+	var preview_path: Array[Vector2i] = [cell]
+	var placement_error: String = road_system.get_road_path_placement_error(preview_path)
+	road_system.update_road_preview(preview_path, placement_error.is_empty())
+	if placement_error.is_empty():
+		_set_status("Road preview ready. Drag to draw, release to build.")
+	else:
+		_set_status(placement_error)
 
 # Camera3D.current can change after CityInput enters the scene tree (for
 # example when a city camera rig is re-created). Never raycast with a stale
@@ -525,6 +582,22 @@ func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
 	if road_system == null:
 		_set_status("Road system is unavailable.")
 		return
+	# Perspective projection can map a finger touching the wide Gateway asphalt
+	# to an adjacent grid cell. Snap the stroke origin to the nearest connected
+	# logical road cell only when the touch is physically on that road corridor.
+	if not road_system.has_road(cell):
+		var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
+		var nearest_cell := cell
+		var nearest_distance := INF
+		for connected_variant in connected_roads.keys():
+			var connected_cell: Vector2i = connected_variant
+			var road_center: Vector3 = BuildManager.grid_to_world(connected_cell)
+			var distance := Vector2(world_position.x, world_position.z).distance_to(Vector2(road_center.x, road_center.z))
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_cell = connected_cell
+		if nearest_distance <= 5.0:
+			cell = nearest_cell
 	road_stroke_last_cell[pointer_id] = cell
 	road_stroke_start_cell[pointer_id] = cell
 	road_stroke_start_has_road[pointer_id] = road_system.has_road(cell)

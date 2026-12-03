@@ -420,7 +420,10 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 		# requiring a walkable sidewalk seed.
 		frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
 	var cursor := 0
-	var max_distance := PlacementGeometry.max_access_cells() + 2
+	# The sidewalk is a continuous pedestrian network. A plot beside the long
+	# Gateway approach may need to follow it to the first player-built street;
+	# limiting traversal to the road's cross-section incorrectly reports no access.
+	var max_distance := PlacementGeometry.max_access_cells() + 32
 	while cursor < frontier.size():
 		var state: Dictionary = frontier[cursor]
 		cursor += 1
@@ -435,12 +438,11 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 		# The starter connector's graph-only shadow row must be resolved through
 		# its rendered primary lane, not accepted as an independent road.
 		if road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(cell):
-			var paired_primary_cell: Vector2i = cell + Vector2i(0, -1)
-			if road_system.has_road(cell) and road_system.has_road(paired_primary_cell) and road_system.is_road_connected_to_gateway(paired_primary_cell):
-				return true
+			# The paired Gateway lane is only the permanent entrance corridor.
+			# It must never count as the player's required in-city road.
 			continue
 		if road_system.has_road(cell):
-			if road_system.is_road_connected_to_gateway(cell):
+			if road_system.is_road_connected_to_gateway(cell) and road_system.has_method("is_player_city_road_cell") and road_system.is_player_city_road_cell(cell):
 				return true
 			continue
 		if distance >= max_distance or not road_system.is_cell_covered_by_road_surface(cell):
@@ -452,12 +454,16 @@ func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
 				var neighbour: Vector2i = cell + direction
 				var neighbour_is_shadow: bool = road_system.has_method("is_starter_access_shadow_cell") and road_system.is_starter_access_shadow_cell(neighbour)
 				if road_system.has_road(neighbour) or neighbour_is_shadow:
-					if on_junction_corner or junction_exit or direction == heading:
+					var is_connected_player_street: bool = road_system.has_road(neighbour) and road_system.has_method("is_player_city_road_cell") and road_system.is_player_city_road_cell(neighbour) and road_system.is_road_connected_to_gateway(neighbour)
+					if on_junction_corner or junction_exit or direction == heading or is_connected_player_street:
 						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})
 				elif road_system.is_cell_covered_by_pedestrian_surface(neighbour):
 					var neighbour_is_junction_corner: bool = road_system.has_method("is_cell_covered_by_junction_pedestrian_surface") and road_system.is_cell_covered_by_junction_pedestrian_surface(neighbour)
-					if on_junction_corner or neighbour_is_junction_corner or direction == heading:
-						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": on_junction_corner and not neighbour_is_junction_corner})
+					# Sidewalks are continuous public paths. A pedestrian may walk
+					# along the frontage as well as directly toward the carriageway;
+					# otherwise a nearby player-built extension cannot be reached
+					# from a plot beside the long Gateway approach.
+					frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": on_junction_corner and not neighbour_is_junction_corner})
 				elif road_system.is_cell_covered_by_road_surface(neighbour):
 					if on_junction_corner or junction_exit or direction == heading:
 						frontier.append({"cell": neighbour, "heading": direction, "distance": distance + 1, "junction_exit": false})

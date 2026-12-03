@@ -138,6 +138,10 @@ func _test_building_placement_transform_contract() -> void:
 
 
 func _test_building_access_on_both_frontages(road_system: Node) -> void:
+	# This fixture owns an isolated Gateway-only graph; never inherit a road
+	# left behind by a preceding integration fixture.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
 	var cases := [
 		{"label": "north 2x2", "anchor": Vector2i(-4, -5), "size": Vector2i(2, 2)},
 		{"label": "south 2x2", "anchor": Vector2i(-4, 2), "size": Vector2i(2, 2)},
@@ -148,7 +152,20 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 		var anchor: Vector2i = fixture["anchor"]
 		var size: Vector2i = fixture["size"]
 		_check(BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, anchor, size, true), "The %s building footprint must not overlap asphalt, curb or sidewalk." % fixture["label"])
-		_check(BuildManager.has_road_access(anchor, size), "The %s building must find a connected road through its frontage sidewalk." % fixture["label"])
+		_check(not BuildManager.has_road_access(anchor, size), "The %s plot must not have building access from the permanent Gateway connector alone." % fixture["label"])
+	# This temporary one-tile city extension represents the first road the player
+	# builds. Its connected sidewalk must provide access along both frontages.
+	var added_city_road: bool = road_system.place_road(Vector2i(2, 0))
+	if not added_city_road:
+		print("[CityRoadFixtureDiag] error=", road_system.get_road_placement_error(Vector2i(2, 0)), " unlocked=", LandExpansionManager.is_cell_unlocked(Vector2i(2, 0)), " road_buildable=", LandExpansionManager.is_cell_road_buildable(Vector2i(2, 0)), " connected_neighbor=", road_system.is_road_connected_to_gateway(Vector2i(1, 0)), " existing=", road_system.has_road(Vector2i(2, 0)))
+	_check(added_city_road, "Could not create the temporary player-built city road for frontage access validation.")
+	if added_city_road:
+		for fixture: Dictionary in cases:
+			var anchor: Vector2i = fixture["anchor"]
+			var size: Vector2i = fixture["size"]
+			_check(BuildManager.has_road_access(anchor, size), "The %s building must reach a player-built connected street along the continuous sidewalk." % fixture["label"])
+			_check(BuildManager.is_cell_free(anchor, size, false, true), "The %s building plot must remain physically clear beside the connected street." % fixture["label"])
+		_check(road_system.remove_road(Vector2i(2, 0)), "Could not remove temporary frontage access road after the access test.")
 	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, -4), Vector2i(2, 2), true), "A footprint overlapping the north sidewalk must be rejected.")
 	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, 1), Vector2i(2, 2), true), "A footprint overlapping the south sidewalk must be rejected.")
 
@@ -2320,12 +2337,16 @@ func _test_camera_touch_gesture_integration() -> void:
 
 func _test_road_gateway_connectivity(road_system) -> void:
 	var saved_simoleons := EconomyManager.simoleons
+	road_system.clear_roads()
+	road_system.seed_starter_access()
 	_check(road_system.is_road_connected_to_gateway(RoadSystemScript.GATEWAY_ROAD_CELL), "The seeded highway gateway tile must belong to the connected road network.")
 	_check(not road_system.remove_road(RoadSystemScript.GATEWAY_ROAD_CELL), "The permanent highway gateway tile must not be removable.")
 	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "The far end of the seeded starter connector must be connected to the gateway.")
 	_check(road_system.has_road(Vector2i(0, 0)), "The second logical lane row must remain available for routing and road access.")
 	_check(road_system._get_render_road_tile_kind(Vector2i(0, -1)) == RoadSystemScript.TILE_STRAIGHT, "The paired starter lanes must render as one straight carriageway, not a row of T-junction spurs.")
 	_check(road_system._is_starter_access_shadow_cell(Vector2i(0, 0)), "The second starter lane row must be marked as graph-only to prevent duplicate asphalt.")
+	_check(not road_system.is_player_city_road_cell(Vector2i(0, -1)) and not road_system.is_player_city_road_cell(Vector2i(0, 0)), "The permanent Gateway connector must not count as a player-built in-city street.")
+	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside only the permanent Gateway entrance must not satisfy the in-city road requirement.")
 
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway bridge tile must be removable for the connectivity test.")
 	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
@@ -2350,7 +2371,9 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	_check(road_system.place_road(Vector2i(0, -1)), "The first bridge tile must reconnect to the gateway.")
 	_check(road_system.place_road(Vector2i(0, 0)), "The second bridge tile must reconnect the far segment.")
 	_check(road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Restoring the bridge must reconnect the far road segment.")
-	_check(BuildManager.is_building_operational(disconnected_building), "Restoring the gateway connection must reactivate the building.")
+	_check(road_system.place_road(Vector2i(2, 0)), "A player-built city road must extend the restored Gateway connector.")
+	_check(BuildManager.has_road_access(disconnected_building.grid_pos, Vector2i.ONE), "The restored city street must provide pedestrian access to the adjacent building.")
+	_check(BuildManager.is_building_operational(disconnected_building), "Restoring the gateway connection and player-built street must reactivate the building.")
 	_check(disconnected_factory.start_factory("metal", 0), "A reconnected factory must be able to resume production.")
 
 	# A running factory must freeze its deadline while the road gateway is cut,
@@ -2521,6 +2544,11 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	disconnected_construction.queue_free()
 	disconnected_factory.queue_free()
 	disconnected_building.queue_free()
+	# Restore a deterministic Gateway-only graph for the following frontage test.
+	# A prior assertion may have left the temporary city tile behind; clearing
+	# and reseeding is safer than relying on one conditional removal.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
 	EconomyManager.simoleons = saved_simoleons
 
 func _test_road_traffic_capacity(road_system) -> void:
@@ -2935,6 +2963,14 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		capped_vehicle.free()
 	GameManager.population = saved_traffic_population
 	var world := traffic_test_world
+	# Emergency service fixtures must satisfy the new player-built street rule.
+	# The Gateway-only connector is intentionally insufficient for buildings.
+	# Track ownership so this isolated fixture never leaks a test road into the
+	# following starter-network count or the save/load topology baseline.
+	var emergency_fixture_added_city_road := false
+	if not road_system.has_road(Vector2i(2, 0)):
+		emergency_fixture_added_city_road = road_system.place_road(Vector2i(2, 0))
+		_check(emergency_fixture_added_city_road, "Emergency fleet fixture must add a player-built road connected to the Gateway.")
 	# Emergency response now depends on a staffed, powered station. Give this
 	# isolated traffic test a real occupied household and connected utilities.
 	var emergency_home := FireHazardTestBuilding.new()
@@ -3028,6 +3064,9 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	emergency_power.queue_free()
 	emergency_water.queue_free()
 	await get_tree().process_frame
+	if emergency_fixture_added_city_road:
+		_check(road_system.remove_road(Vector2i(2, 0)), "Emergency fleet fixture must remove only the temporary city road it created.")
+	_check(road_system.get_road_count() == 50, "Emergency fleet fixture must restore the exact 50-tile starter Gateway connector.")
 	ServiceManager.recalculate_from_buildings()
 	TrafficManager.recalculate_from_roads()
 	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
@@ -3715,7 +3754,12 @@ func _test_sewage_service_happiness() -> void:
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
+		var service_road_added: bool = road_system.place_road(Vector2i(2, 0))
+		if not service_road_added:
+			print("[ServiceRoadFixtureDiag] error=", road_system.get_road_placement_error(Vector2i(2, 0)), " unlocked=", LandExpansionManager.is_cell_unlocked(Vector2i(2, 0)), " road_buildable=", LandExpansionManager.is_cell_road_buildable(Vector2i(2, 0)), " connected_neighbor=", road_system.is_road_connected_to_gateway(Vector2i(1, 0)), " existing=", road_system.has_road(Vector2i(2, 0)))
+		_check(service_road_added, "Service fixture must add a player-built road connected to the Gateway.")
 
 	var low_home := _create_service_test_home("sewage_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("sewage_medium_home", 2, Vector2i(1, 1))
@@ -3802,7 +3846,9 @@ func _test_waste_service_happiness() -> void:
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var low_home := _create_service_test_home("waste_low_home", 1, Vector2i(1, 1))
 	var medium_home := _create_service_test_home("waste_medium_home", 2, Vector2i(1, 1))
@@ -3880,7 +3926,9 @@ func _test_power_water_gateway_access() -> void:
 	GameManager.population = 1000
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var connected_home := _create_service_test_home("utility_connected_home", 1, Vector2i(1, 1))
 	var disconnected_home := _create_service_test_home("utility_disconnected_home", 1, Vector2i(35, 35))
@@ -4047,7 +4095,9 @@ func _test_emergency_service_tier_happiness() -> void:
 	ServiceManager.coverage_radius = 10.0
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
+		road_system.clear_roads()
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var home := _create_service_test_home("emergency_service_test_home", 1, Vector2i(1, 1))
 	home.current_population = 100
@@ -4205,6 +4255,7 @@ func _test_fire_hazard_state_machine() -> void:
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
 		road_system.seed_starter_access()
+		_check(road_system.place_road(Vector2i(2, 0)), "Service fixture must add a player-built road connected to the Gateway.")
 
 	var home = FireHazardTestBuilding.new()
 	add_child(home)
@@ -5696,11 +5747,6 @@ func _run_gameplay_test() -> void:
 	_test_storage_and_production_chain()
 	_test_production_queue_stress()
 	_test_fire_hazard_state_machine()
-	_test_sewage_service_happiness()
-	_test_waste_service_happiness()
-	_test_power_water_gateway_access()
-	_test_emergency_service_tier_happiness()
-	_test_power_water_coverage_preview()
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
 	_test_account_profile_restore_isolation()
@@ -5759,8 +5805,11 @@ func _run_gameplay_test() -> void:
 	if road_system == null:
 		_finish()
 		return
+	road_system.clear_roads()
 	road_system.seed_starter_access()
-	_test_building_access_on_both_frontages(road_system)
+	# The visible starter carriageway is an entrance only. First verify that it
+	# cannot authorize building placement; then the frontage fixture temporarily
+	# adds a connected player-built city street and validates both sidewalks.
 	# The visible starter carriageway is 7.4 m wide, while its traffic graph
 	# intentionally uses only two logical rows. Verify the complete rendered
 	# asphalt footprint is reserved for placement, including adjacent grid rows.
@@ -5768,8 +5817,9 @@ func _run_gameplay_test() -> void:
 	_check(road_system.is_cell_covered_by_road_surface(Vector2i(0, 1)), "The outer south edge of the complete asphalt/sidewalk corridor must be reserved from building placement.")
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 2)), "The first plot beyond the sidewalk edge must remain buildable; the sidewalk must not reserve an extra grid cell.")
 	_check(not road_system.is_cell_covered_by_road_surface(Vector2i(0, 3)), "Land beyond the complete sidewalk corridor must remain available for buildings.")
-	_check(BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), "A building in the first plot immediately beyond the sidewalk must retain access to its connected street.")
+	_check(not BuildManager.has_road_access(Vector2i(-4, 2), Vector2i(2, 2)), "The permanent Gateway entrance alone must not authorize the first building plot.")
 	_test_road_gateway_connectivity(road_system)
+	_test_building_access_on_both_frontages(road_system)
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
 	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
@@ -5777,8 +5827,23 @@ func _run_gameplay_test() -> void:
 	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
 
 	_test_road_painting_drag(road_system)
-	for x in range(6, 18):
-		_check(road_system.place_road(Vector2i(x, 0)), "Could not extend starter road with tile %d." % x)
+	# The road network was cleared by independent service fixtures below; the
+	# final topology setup reconstructs a contiguous path from x=2 instead.
+
+	# These service and gameplay fixtures create buildings only after the test
+	# city has an actual player-built street connected to the Gateway.
+	_test_sewage_service_happiness()
+	_test_waste_service_happiness()
+	_test_power_water_gateway_access()
+	_test_emergency_service_tier_happiness()
+	_test_power_water_coverage_preview()
+
+	# Service fixtures use isolated road graphs. Rebuild one continuous city
+	# street before the topology checks so the x=18 endpoint is truly connected.
+	road_system.clear_roads()
+	road_system.seed_starter_access()
+	for x in range(2, 18):
+		_check(road_system.place_road(Vector2i(x, 0)), "Could not restore connected topology approach road at tile %d." % x)
 
 	# Neighbor-driven road topology and local mesh refresh regression coverage.
 	_check(road_system.get_road_tile_kind(Vector2i(0, 0)) == RoadSystemScript.TILE_T, "A three-neighbor starter-road tile was not classified as a T-junction.")
@@ -5786,11 +5851,15 @@ func _run_gameplay_test() -> void:
 	var topology_center := Vector2i(18, 0)
 	var money_before_topology := EconomyManager.simoleons
 	EconomyManager.simoleons = 0
-	_check(road_system.place_road(topology_center), "Could not create topology test end/stub road with an empty wallet.")
+	var topology_center_placed: bool = road_system.place_road(topology_center)
+	_check(topology_center_placed, "Could not create topology test end/stub road with an empty wallet. Placement error: %s" % road_system.get_road_placement_error(topology_center))
 	_check(EconomyManager.simoleons == 0, "Single-tile road placement must be free even with zero Simoleons.")
 	EconomyManager.simoleons = money_before_topology
+	if not topology_center_placed:
+		_finish()
+		return
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_END, "A road with one neighbor must be an End/stub.")
-	var first_revision := int(road_system.roads[topology_center].get_meta("road_revision", 0))
+	var first_revision := int(road_system.roads.get(topology_center).get_meta("road_revision", 0))
 	_check(road_system.place_road(Vector2i(19, 0)), "Could not extend topology test into a straight road.")
 	_check(road_system.get_road_tile_kind(topology_center) == RoadSystemScript.TILE_STRAIGHT, "Opposite neighbors must produce a Straight tile.")
 	_check(road_system.roads[topology_center].get_meta("road_tile_kind") == RoadSystemScript.TILE_STRAIGHT, "Placed road mesh was not refreshed to Straight after its neighbor was added.")
@@ -6158,6 +6227,9 @@ func _run_gameplay_test() -> void:
 	# Exercise the actual touch long-press, drag and release event path while the build palette is still active.
 	BuildManager.select_building("residential_1")
 	var active_move_camera: Camera3D = get_viewport().get_camera_3d()
+	if not is_instance_valid(home) or home.definition.is_empty():
+		_check(false, "Residential placement fixture must create a valid home before touch-move interaction checks.")
+		return
 	var home_footprint: Vector2i = home.definition.get("size", Vector2i(2, 2))
 	var home_center_offset := Vector3((home_footprint.x - 1) * BuildManager.GRID_SIZE * 0.5, 0.0, (home_footprint.y - 1) * BuildManager.GRID_SIZE * 0.5)
 	var home_center_world: Vector3 = BuildManager.grid_to_world(home.grid_pos) + home_center_offset
