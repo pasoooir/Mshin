@@ -9,7 +9,7 @@ func _ready() -> void:
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		push_error("[RoadVisualSmoke] A real display server is required; refusing to treat headless checks as visual acceptance.")
-		get_tree().get_tree().quit(1)
+		get_tree().quit(1)
 		return
 
 	var scene := MAIN_SCENE.instantiate()
