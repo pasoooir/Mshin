@@ -376,7 +376,7 @@ jobs:
           set -o pipefail
           command -v xvfb-run
           mkdir -p artifacts/visual-acceptance
-          timeout 90s xvfb-run -a godot --path godot-city-buildit res://tests/road_visual_smoke.tscn 2>&1 | tee /tmp/godot-road-visual.log
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/road_visual_smoke.tscn 2>&1 | tee /tmp/godot-road-visual.log
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-visual.log; then exit 1; fi
           grep -F "[RoadVisualSmoke] PASS" /tmp/godot-road-visual.log
           test -s artifacts/visual-acceptance/05-road-preview.png
