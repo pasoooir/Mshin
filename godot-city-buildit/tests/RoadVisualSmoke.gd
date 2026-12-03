@@ -98,16 +98,38 @@ func _run() -> void:
 
 	var rendered_chunks: Dictionary = road_system.get("_road_render_chunks")
 	var committed_asphalt_found := false
+	var committed_curb_found := false
+	var committed_sidewalk_found := false
 	for chunk in rendered_chunks.values():
 		if not is_instance_valid(chunk) or not chunk is MeshInstance3D or chunk.mesh == null:
 			continue
 		var chunk_mesh := chunk.mesh as ArrayMesh
 		for surface_index in range(chunk_mesh.get_surface_count()):
-			if chunk_mesh.surface_get_material(surface_index) == road_system.get_shared_asphalt_material():
-				if chunk_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX].size() > 0:
-					committed_asphalt_found = true
+			var material := chunk_mesh.surface_get_material(surface_index)
+			var vertices: Variant = chunk_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+			if not vertices is PackedVector3Array or vertices.size() < 3:
+				continue
+			if material == road_system.get_shared_asphalt_material():
+				committed_asphalt_found = true
+			elif material == road_system.get_shared_curb_material():
+				committed_curb_found = true
+			elif material == road_system.get_shared_sidewalk_material():
+				committed_sidewalk_found = true
 	if not committed_asphalt_found:
 		push_error("[RoadVisualSmoke] Committed road render chunk has no asphalt vertex surface using the production material.")
+		await _finish(1, scene, road_system)
+		return
+	if not committed_curb_found:
+		push_error("[RoadVisualSmoke] Committed road render chunk has no curb surface using the production curb material.")
+		await _finish(1, scene, road_system)
+		return
+	if not committed_sidewalk_found:
+		push_error("[RoadVisualSmoke] Committed road render chunk has no sidewalk surface using the production sidewalk material.")
+		await _finish(1, scene, road_system)
+		return
+	var preview_root_after_commit: Node3D = road_system.get("_road_preview_root")
+	if preview_root_after_commit != null and preview_root_after_commit.visible:
+		push_error("[RoadVisualSmoke] Preview overlay remained visible after road commit and could mask the production sidewalk/curb surfaces.")
 		await _finish(1, scene, road_system)
 		return
 
