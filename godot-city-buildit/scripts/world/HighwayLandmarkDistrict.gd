@@ -28,6 +28,11 @@ static func build(parent: Node3D) -> Node3D:
 
 
 func _ready() -> void:
+	# The landmark is a purely visual showcase. Its PackedScene and placement
+	# contracts are checked by smoke tests; instantiate geometry only with a
+	# real renderer to avoid null mesh RIDs in Godot's headless dummy backend.
+	if DisplayServer.get_name() == "headless":
+		return
 	_build_forecourt()
 	_build_towers()
 	_build_billboard()
