@@ -10,6 +10,11 @@ const CLASS_MAIN := "main"
 const CLASS_ARTERIAL := "arterial"
 const CLASS_HIGHWAY := "highway"
 
+const LEGACY_TOTAL_WIDTH: float = 7.40
+const LEGACY_CARRIAGEWAY_WIDTH: float = 5.84
+const LEGACY_CURB_WIDTH: float = 0.08
+const LEGACY_SIDEWALK_WIDTH: float = 0.70
+
 const PROFILES: Dictionary = {
 	CLASS_LEGACY_LOCAL: {
 		"lane_count": 2,
