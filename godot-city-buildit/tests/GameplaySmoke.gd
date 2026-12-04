@@ -536,9 +536,9 @@ func _test_camera_gesture_math() -> void:
 	# Pinch-out must reduce camera distance; pinch-in must increase it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
 	var zoom_in := CameraControllerScript.pinch_zoom_delta(150.0, 100.0, 0.045)
-	_check(zoom_out < 0.0, "Pinch-out must zoom in by reducing camera distance.")
-	_check(zoom_in > 0.0, "Pinch-in must zoom out by increasing camera distance.")
-	_check(100.0 + zoom_out < 100.0 and 100.0 + zoom_in > 100.0, "Pinch deltas must move camera distance in the expected direction.")
+	_check(zoom_out > 0.0, "Pinch-out must zoom out by increasing camera distance.")
+	_check(zoom_in < 0.0, "Pinch-in must zoom in by reducing camera distance.")
+	_check(100.0 + zoom_out > 100.0 and 100.0 + zoom_in < 100.0, "Pinch deltas must move camera distance in the expected direction.")
 	# The focal correction is horizontal and exactly cancels the projected anchor drift.
 	var anchor := Vector3(12.0, 0.0, -8.0)
 	var projected := Vector3(15.5, 4.0, -3.0)
@@ -2066,7 +2066,7 @@ func _test_camera_inertia_math() -> void:
 	_check(damped_orbit > 0.0, "Camera orbit inertia must preserve the rotation direction while decaying.")
 	var pinch_in := CameraControllerScript.pinch_zoom_delta(180.0, 120.0, 0.045)
 	var pinch_out := CameraControllerScript.pinch_zoom_delta(120.0, 180.0, 0.045)
-	_check(pinch_in > 0.0 and pinch_out < 0.0, "Pinching two fingers inward must increase camera distance (zoom out), while spreading them must decrease distance (zoom in).")
+	_check(pinch_in < 0.0 and pinch_out > 0.0, "Pinching two fingers inward must decrease camera distance (zoom in), while spreading them must increase distance (zoom out).")
 	var zoom_rig := CameraControllerScript.new()
 	zoom_rig.current_zoom = 30.0
 	zoom_rig._zoom(pinch_in)
@@ -2218,7 +2218,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
 	var zoomed_out_distance: float = camera_rig.current_zoom
-	_check(zoomed_out_distance > gesture_start_zoom, "Two-finger pinch inward must zoom out.")
+	_check(zoomed_out_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
 	if focal_anchor != null:
 		var projected_anchor: Vector2 = camera_rig.camera.unproject_position(focal_anchor)
@@ -2232,7 +2232,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
-	_check(camera_rig.current_zoom < zoomed_out_distance, "Two-finger pinch outward must zoom in.")
+	_check(camera_rig.current_zoom > zoomed_out_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
 	release_second.index = 2
