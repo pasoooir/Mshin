@@ -2712,6 +2712,10 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	if is_instance_valid(vehicle):
 		_check(vehicle.get_node_or_null("Body") != null and vehicle.get_node_or_null("Cabin") != null, "The simulated vehicle must have visible original 3D body and cabin geometry.")
 		var start_position: Vector3 = vehicle.global_position
+		# Residential trips end at the same driveway point, not the opposite
+		# carriageway lane centre of the same grid cell.
+		vehicle.world_route_centers[vehicle.route.size() - 1] = start_position
+		vehicle.world_route_lane_offsets[vehicle.route.size() - 1] = 0.0
 		vehicle._process(0.25)
 		_check(vehicle.global_position.distance_to(start_position) > 0.1, "The simulated vehicle must advance along its road route.")
 		var completion_probe := {"completed": false, "position": Vector3.ZERO}
