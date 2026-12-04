@@ -196,6 +196,9 @@ var _catalog_selected_type := ""
 var _starter_more_actions_open := false
 
 func _ready() -> void:
+	# The saved city is restored asynchronously by GameBootstrap. Do not decide
+	# whether this is a first-entry city until SaveManager has finished loading.
+	SaveManager.load_completed.connect(_on_city_load_completed)
 	# Keep the existing gameplay signal wiring intact.
 	PlayerAccountManager.session_changed.connect(_on_settings_account_session_changed)
 	PlayerAccountManager.profile_loaded.connect(_on_settings_profile_loaded)
@@ -252,9 +255,15 @@ func _ready() -> void:
 	_build_service_warning_banner()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_apply_responsive_layout()
-	_apply_calm_first_entry_presentation()
 	_update_all()
 	status_label.text = ""
+
+
+func _on_city_load_completed(_success: bool) -> void:
+	# load_completed is emitted after SaveManager has restored the active region
+	# and recalculated its authoritative happiness. Defer one frame so the
+	# bootstrap can finish its post-load cleanup before inspecting the city.
+	call_deferred("_apply_calm_first_entry_presentation")
 
 
 func _apply_calm_first_entry_presentation() -> void:
