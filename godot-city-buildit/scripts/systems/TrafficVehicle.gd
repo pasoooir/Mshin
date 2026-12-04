@@ -37,7 +37,10 @@ var world_route_centers: Dictionary = {}
 var world_route_lane_offsets: Dictionary = {}
 
 func _ready() -> void:
-	_build_vehicle_mesh()
+	# Traffic simulation remains active in headless tests, but its visual
+	# car meshes require renderer resources that the dummy backend cannot own.
+	if DisplayServer.get_name() != "headless":
+		_build_vehicle_mesh()
 	if route.size() < 2:
 		return
 	if use_initial_position:
