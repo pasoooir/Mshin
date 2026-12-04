@@ -4508,13 +4508,32 @@ func _test_building_model_loader_contract() -> void:
 					var glb_valid := glb_file != null and glb_file.get_length() >= 20 and glb_file.get_32() == 0x46546C67 and glb_file.get_32() == 2
 					_check(glb_valid, "Local GLB must have a valid binary glTF header: " + model_path)
 				continue
-			var scene_resource := ResourceLoader.load(model_path) as PackedScene
-			_check(scene_resource != null, "Dedicated local building scene must load: " + model_path)
-			var asset_type_regex := RegEx.new()
-			asset_type_regex.compile("asset_type\\s*=\\s*\\\"([^\\\"]+)\\\"")
-			var asset_match := asset_type_regex.search(model_source)
-			var asset_type := asset_match.get_string(1) if asset_match != null else ""
-			var builder_name := "_build_" + asset_type
+			# Avoid ResourceLoader.load() for generated .tscn assets here: the
+			# dummy renderer attempts mesh-surface queries while preparing their
+			# procedural MeshInstance3D resources. File existence plus the exact
+			# exported asset_type and builder source are the headless contract.
+			_check(FileAccess.file_exists(model_path), "Dedicated local building scene file must exist: " + model_path)
+			var asset_type_marker := "asset_type = \\""
+			var asset_type_start := model_source.find(asset_type_marker)
+			var asset_type := ""
+			if asset_type_start >= 0:
+				var value_start := asset_type_start + asset_type_marker.length()
+				var value_end := model_source.find("\\"", value_start)
+				if value_end > value_start:
+					asset_type = model_source.substr(value_start, value_end - value_start)
+			var builder_name := ""
+			match asset_type:
+				"restaurant_traditional": builder_name = "_build_traditional_restaurant"
+				"fast_food": builder_name = "_build_fast_food"
+				"hardware_store": builder_name = "_build_hardware_store"
+				"farmers_market": builder_name = "_build_farmers_market"
+				"furniture_store": builder_name = "_build_furniture_store"
+				"la_glass_tower": builder_name = "_build_la_glass_tower"
+				"la_dome_tower": builder_name = "_build_la_dome_tower"
+				"la_modern_apartment": builder_name = "_build_la_modern_apartment"
+				"la_roof_garden_villa": builder_name = "_build_la_roof_garden_villa"
+				"la_office_tower": builder_name = "_build_la_office_tower"
+				"la_commercial_arcade": builder_name = "_build_la_commercial_arcade"
 			var asset_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 			var builder_marker := "func " + builder_name + "("
 			var builder_start := asset_model_source.find(builder_marker)
