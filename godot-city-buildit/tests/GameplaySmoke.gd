@@ -4503,11 +4503,15 @@ func _test_building_model_loader_contract() -> void:
 				_check(mesh_nodes.size() <= 20, "LA showcase architecture must stay within the 20-mesh per-building mobile budget: " + model_path)
 			var surfaces_found := 0
 			for mesh_node in mesh_nodes:
-				if mesh_node is MeshInstance3D and mesh_node.mesh != null:
-					surfaces_found += mesh_node.mesh.get_surface_count()
-					if model_path.ends_with(".tscn"):
-						var surface_material := mesh_node.material_override as StandardMaterial3D
-						_check(surface_material != null and surface_material.albedo_texture != null and surface_material.normal_texture != null and surface_material.roughness_texture != null and surface_material.metallic_texture != null, "Dedicated commercial meshes must use complete local PBR texture channels: " + model_path)
+				if not mesh_node is MeshInstance3D:
+					continue
+				var mesh_resource := mesh_node.mesh as Mesh
+				if mesh_resource == null:
+					continue
+				surfaces_found += mesh_resource.get_surface_count()
+				if model_path.ends_with(".tscn"):
+					var surface_material := mesh_node.material_override as StandardMaterial3D
+					_check(surface_material != null and surface_material.albedo_texture != null and surface_material.normal_texture != null and surface_material.roughness_texture != null and surface_material.metallic_texture != null, "Dedicated commercial meshes must use complete local PBR texture channels: " + model_path)
 			_check(surfaces_found > 0, "Imported building model must contain valid mesh surfaces: " + model_path)
 		if instance.get_parent() == self:
 			remove_child(instance)
