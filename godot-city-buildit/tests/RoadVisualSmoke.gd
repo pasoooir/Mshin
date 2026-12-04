@@ -50,6 +50,23 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Inspect actual ramp/tactile mesh vertices, including the slope and studs.
+	var ramp_tool := SurfaceTool.new()
+	ramp_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	road_system.call("_add_accessible_corner_ramp", ramp_tool, Vector2i.ZERO, 1.0, 1.0, 3.35, 0.70)
+	var ramp_arrays: Array = ramp_tool.commit_to_arrays()
+	var ramp_vertices: PackedVector3Array = ramp_arrays[Mesh.ARRAY_VERTEX]
+	var ramp_min_y := INF
+	var ramp_max_y := -INF
+	for vertex in ramp_vertices:
+		ramp_min_y = minf(ramp_min_y, vertex.y)
+		ramp_max_y = maxf(ramp_max_y, vertex.y)
+	# 6 ramp vertices + 6 tactile tile vertices + 16 closed studs (36 each).
+	if ramp_vertices.size() != 588 or not is_equal_approx(ramp_min_y, 0.08) or ramp_max_y < 0.113:
+		push_error("[RoadVisualSmoke] Accessible corner ramp/tactile geometry is incomplete or has invalid elevations.")
+		await _finish(1, scene, road_system)
+		return
+
 	var stop_line_tool := SurfaceTool.new()
 	stop_line_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system.call("_add_stop_line", stop_line_tool, Vector2i.ZERO, Vector2i.RIGHT)
