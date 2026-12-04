@@ -79,6 +79,11 @@ static var _shared_curb_material: StandardMaterial3D
 static var _shared_yellow_material: StandardMaterial3D
 static var _shared_white_material: StandardMaterial3D
 
+# Autoloads are optional when RoadSystem is loaded by isolated smoke tests.
+# Resolve them at runtime instead of binding their global names at parse time.
+func _get_optional_autoload(singleton_name: String) -> Node:
+	return get_node_or_null(NodePath("/root/" + singleton_name))
+
 func _ready() -> void:
 	_road_preview_root = Node3D.new()
 	_road_preview_root.name = "RoadPlacementPreview"
@@ -91,7 +96,7 @@ func set_road_mode(active: bool) -> void:
 	is_road_upgrade_mode = false
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
-		BuildManager.cancel_placement()
+		_cancel_build_placement_if_available()
 	else:
 		clear_road_preview()
 
@@ -101,8 +106,16 @@ func set_road_upgrade_mode(active: bool) -> void:
 		is_road_mode = false
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
-		BuildManager.cancel_placement()
+		_cancel_build_placement_if_available()
 		clear_road_preview()
+
+# RoadSystem is also loaded by isolated geometry/smoke tests where project
+# autoload singletons may not be registered. Resolve the optional runtime
+# service dynamically so this script has no compile-time BuildManager symbol.
+func _cancel_build_placement_if_available() -> void:
+	var build_manager := get_node_or_null("/root/BuildManager")
+	if build_manager != null and build_manager.has_method("cancel_placement"):
+		build_manager.call("cancel_placement")
 
 # Shared physical edge for the curb's outer face and sidewalk's inner face.
 func _pedestrian_edge_offset(vehicle_half_width: float) -> float:
@@ -113,18 +126,28 @@ func _pedestrian_edge_offset(vehicle_half_width: float) -> float:
 # occupancy. Keeping these dimensions together prevents a visible sidewalk from
 # extending beyond the cells reserved for it (or reserving cells it never covers).
 func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:
-	var level := clampi(road_level, 1, 4)
-	var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)
-	var asphalt_half_width := asphalt_width * 0.5
-	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
+	# Upgrade level changes capacity/markings, never physical class. Until a
+	# class-selection workflow is introduced, every city tile and Gateway
+	# resolves to the saved-city-compatible legacy profile.
+	var road_class := RoadProfiles.CLASS_LEGACY_LOCAL
+	var profile := RoadProfiles.get_profile(road_class)
+	var asphalt_width := float(profile.get("total_envelope_width", PlacementGeometry.ASPHALT_WIDTH))
+	var vehicle_width := float(profile.get("carriageway_width", PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH))
+	var curb_width := float(profile.get("curb_width", CURB_WIDTH))
+	var sidewalk_width := float(profile.get("sidewalk_width", SIDEWALK_CLEAR_WIDTH))
 	return {
+		"road_class": road_class,
+		"road_level": clampi(road_level, 1, 4),
+		"is_gateway": is_gateway,
 		"asphalt_width": asphalt_width,
-		"asphalt_half_width": asphalt_half_width,
-		"vehicle_width": PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH,
-		"vehicle_half_width": PlacementGeometry.VEHICLE_HALF_WIDTH,
-		"curb_width": CURB_WIDTH,
+		"asphalt_half_width": asphalt_width * 0.5,
+		"vehicle_width": vehicle_width,
+		"vehicle_half_width": vehicle_width * 0.5,
+		"curb_width": curb_width,
 		"sidewalk_width": sidewalk_width,
-		"outer_extent": asphalt_half_width
+		"outer_extent": asphalt_width * 0.5,
+		"lane_center_offsets": RoadProfiles.get_lane_center_offsets(road_class),
+		"driver_lane_offset": RoadProfiles.get_driver_lane_offset(road_class)
 	}
 
 func clear_road_preview() -> void:
@@ -296,10 +319,12 @@ func get_road_upgrade_error(grid_pos: Vector2i) -> String:
 	if level >= 4:
 		return "This road is already an Avenue."
 	var required_level := ROAD_UPGRADE_REQUIRED_LEVELS[level - 1]
-	if GameManager.level < required_level:
+	var game_manager := _get_optional_autoload("GameManager")
+	if game_manager == null or int(game_manager.get("level")) < required_level:
 		return "Unlocks at City Level %d." % required_level
 	var cost := get_road_upgrade_cost(grid_pos)
-	if not EconomyManager.can_afford(cost):
+	var economy_manager := _get_optional_autoload("EconomyManager")
+	if economy_manager == null or not bool(economy_manager.call("can_afford", cost)):
 		return "Not enough Simoleons. Upgrade costs %d per tile." % cost
 	return ""
 
@@ -307,7 +332,8 @@ func upgrade_road(grid_pos: Vector2i) -> bool:
 	if get_road_upgrade_error(grid_pos) != "":
 		return false
 	var cost := get_road_upgrade_cost(grid_pos)
-	if not EconomyManager.spend_simoleons(cost):
+	var economy_manager := _get_optional_autoload("EconomyManager")
+	if economy_manager == null or not bool(economy_manager.call("spend_simoleons", cost)):
 		return false
 	var new_level := get_road_level(grid_pos) + 1
 	road_levels[grid_pos] = new_level
@@ -609,15 +635,17 @@ func _has_adjacent_road(grid_pos: Vector2i) -> bool:
 func get_road_placement_error(grid_pos: Vector2i) -> String:
 	if roads.has(grid_pos):
 		return "A road already exists on this tile."
-	if not BuildManager.is_inside_world(grid_pos):
+	var build_manager := _get_optional_autoload("BuildManager")
+	if build_manager == null or not bool(build_manager.call("is_inside_world", grid_pos)):
 		return "This tile is outside the buildable city area."
-	if not LandExpansionManager.is_cell_unlocked(grid_pos):
+	var land_manager := _get_optional_autoload("LandExpansionManager")
+	if land_manager == null or not bool(land_manager.call("is_cell_unlocked", grid_pos)):
 		return "This plot is locked. Expand city land before building roads."
-	if not LandExpansionManager.is_cell_road_buildable(grid_pos):
+	if not bool(land_manager.call("is_cell_road_buildable", grid_pos)):
 		return "This tile is reserved for the permanent highway asphalt corridor."
 	if not _has_adjacent_road(grid_pos):
 		return "Road must connect to the active highway network."
-	if not BuildManager.is_cell_free(grid_pos, Vector2i.ONE, true):
+	if build_manager == null or not bool(build_manager.call("is_cell_free", grid_pos, Vector2i.ONE, true)):
 		return "This tile is occupied by a building."
 	return ""
 
@@ -637,13 +665,15 @@ func get_road_path_extension_error(existing_cells: Dictionary, extension: Array[
 			continue
 		if roads.has(cell):
 			return "The route overlaps an existing road."
-		if not BuildManager.is_inside_world(cell):
+		var build_manager := _get_optional_autoload("BuildManager")
+		if build_manager == null or not bool(build_manager.call("is_inside_world", cell)):
 			return "The route leaves the buildable city area."
-		if not LandExpansionManager.is_cell_unlocked(cell):
+		var land_manager := _get_optional_autoload("LandExpansionManager")
+		if land_manager == null or not bool(land_manager.call("is_cell_unlocked", cell)):
 			return "The route crosses locked land."
-		if not LandExpansionManager.is_cell_road_buildable(cell):
+		if not bool(land_manager.call("is_cell_road_buildable", cell)):
 			return "The route crosses the reserved highway corridor."
-		if not BuildManager.is_cell_free(cell, Vector2i.ONE, true):
+		if build_manager == null or not bool(build_manager.call("is_cell_free", cell, Vector2i.ONE, true)):
 			return "The route crosses an occupied building plot."
 		var touches_network := false
 		for direction in CARDINAL_DIRECTIONS:
@@ -706,7 +736,9 @@ func place_road(grid_pos: Vector2i) -> bool:
 func restore_road(grid_pos: Vector2i) -> bool:
 	# Save restoration bypasses new-placement restrictions (e.g. reserved asphalt),
 	# but still requires the saved tile to belong to the restored city land.
-	if not BuildManager.is_inside_world(grid_pos) or not LandExpansionManager.is_cell_unlocked(grid_pos):
+	var build_manager := _get_optional_autoload("BuildManager")
+	var land_manager := _get_optional_autoload("LandExpansionManager")
+	if build_manager == null or land_manager == null or not bool(build_manager.call("is_inside_world", grid_pos)) or not bool(land_manager.call("is_cell_unlocked", grid_pos)):
 		return false
 	if roads.has(grid_pos):
 		return true
@@ -718,7 +750,10 @@ func restore_road(grid_pos: Vector2i) -> bool:
 	return true
 
 func place_road_at_world(world_pos: Vector3) -> bool:
-	return place_road(BuildManager.world_to_grid(world_pos))
+	var build_manager := _get_optional_autoload("BuildManager")
+	if build_manager == null:
+		return false
+	return place_road(build_manager.call("world_to_grid", world_pos))
 
 func remove_road(grid_pos: Vector2i) -> bool:
 	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
@@ -726,7 +761,9 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	var level := get_road_level(grid_pos)
 	if level > 1:
 		var last_upgrade_cost := ROAD_UPGRADE_COSTS_PER_TILE[level - 2]
-		EconomyManager.add_simoleons(int(floor(float(last_upgrade_cost) * 0.5)))
+		var economy_manager := _get_optional_autoload("EconomyManager")
+		if economy_manager != null:
+			economy_manager.call("add_simoleons", int(floor(float(last_upgrade_cost) * 0.5)))
 	var road_mesh = roads[grid_pos]
 	roads.erase(grid_pos)
 	road_levels.erase(grid_pos)
@@ -746,10 +783,12 @@ func _queue_service_recalculation() -> void:
 
 func _flush_service_recalculation() -> void:
 	_service_recalc_queued = false
-	if has_node("/root/TrafficManager"):
-		TrafficManager.recalculate_from_roads()
-	if has_node("/root/ServiceManager"):
-		ServiceManager.recalculate_from_buildings()
+	var traffic_manager := _get_optional_autoload("TrafficManager")
+	if traffic_manager != null:
+		traffic_manager.call("recalculate_from_roads")
+	var service_manager := _get_optional_autoload("ServiceManager")
+	if service_manager != null:
+		service_manager.call("recalculate_from_buildings")
 
 func _refresh_road_neighborhood(grid_pos: Vector2i) -> void:
 	# Connectivity changes can alter the removed/placed tile and each of its

@@ -1093,8 +1093,8 @@ if "const SIDEWALK_WIDTH: float = RoadProfiles.LEGACY_SIDEWALK_WIDTH" not in pla
     errors.append("City road must fit 5.84 m vehicle carriageway, two 0.7 m sidewalks and two 0.08 m curbs inside 7.4 m")
 if "CrossingSidewalkLeft" not in gateway_source or "CrossingSidewalkRight" not in gateway_source or "get_shared_sidewalk_material" not in gateway_source:
     errors.append("Gateway crossing must continue the same inset sidewalk and curb cross-section as city roads")
-if "static func asphalt_width_for_road_level(_road_level: int) -> float:" not in placement_geometry_source or "var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)" not in road_system_source:
-    errors.append("Every player-built city road level must use the shared fixed two-car asphalt width")
+if "static func asphalt_width_for_road_level(_road_level: int) -> float:" not in placement_geometry_source or "var profile := RoadProfiles.get_profile(road_class)" not in road_system_source or "var asphalt_width := float(profile.get(\"total_envelope_width\", PlacementGeometry.ASPHALT_WIDTH))" not in road_system_source:
+    errors.append("Every player-built city road level must resolve its fixed two-car asphalt width through the shared road profile")
 if "func get_shared_asphalt_material()" not in road_system_source or 'road_system.call("get_shared_asphalt_material")' not in highway_system_source:
     errors.append("Highway and Gateway must reuse the exact RoadSystem asphalt material")
 if "connections.append(DIR_LEFT)" not in road_system_source:
