@@ -11,8 +11,41 @@ const LEVEL_XP_REQUIREMENTS := {
 	11: 2200, 12: 2680, 13: 3240, 14: 3900, 15: 4610,
 	16: 5430, 17: 6320, 18: 7300, 19: 8320, 20: 9400
 }
-const LEVEL_UP_SIMoleons_PER_LEVEL := 100
+const LEVEL_UP_SIMOLEONS_PER_LEVEL := 100
 const LEVEL_UP_GOLDEN_KEYS := 1
+const MAYOR_LEVEL_UNLOCKS := {
+	1: {"materials": ["metal", "nails"], "factories": 2, "other": ["roads", "residential"]},
+	2: {"materials": ["wood"], "factories": 3},
+	3: {"materials": ["planks"], "factories": 4, "other": ["parks"]},
+	4: {"materials": ["hammer"], "factories": 4, "other": ["storage_upgrade"]},
+	5: {"materials": ["plastic"], "buildings": ["city_hall", "fire_station"]},
+	6: {"materials": ["measuring_tape"], "factories": 5, "buildings": ["mayors_mansion"]},
+	7: {"materials": ["seeds"]},
+	8: {"materials": ["vegetables"]},
+	9: {"materials": ["shovel"], "other": ["4lane_road"]},
+	10: {"materials": ["chair"], "other": ["education", "transportation"]},
+	11: {"materials": ["minerals"]},
+	12: {"factories": 6},
+	13: {"materials": ["chemicals", "bricks"]},
+	14: {"materials": ["grass", "cement"]},
+	15: {"materials": ["glue", "textiles"], "other": ["6lane_road", "beach"]},
+	16: {"materials": ["paint", "table"], "buildings": ["epic_projects_department"]},
+	17: {"materials": ["sugar_spices"]},
+	18: {"materials": ["donut", "fruit"], "factories": 7},
+	19: {"materials": ["glass"]},
+	20: {"other": ["entertainment", "avenue"]},
+	23: {"materials": ["animal_feed"]},
+	24: {"factories": 8, "other": ["epic_projects"]},
+	25: {"materials": ["coconut"], "buildings": ["island_cottage", "coconut_grove"], "other": ["sunny_isles"]},
+	29: {"materials": ["electrical"]},
+	30: {"factories": 9, "materials": ["snowberry"], "buildings": ["fjord_chalet", "snowberry_farm"], "other": ["frosty_fjords"]},
+	35: {"materials": ["cactus_fruit"], "buildings": ["desert_hacienda", "cactus_farm"], "other": ["cactus_canyon"]},
+	40: {"materials": ["herbs"], "buildings": ["valley_eco_home", "herb_garden"], "other": ["green_valley"]},
+	45: {"materials": ["olives"], "buildings": ["cliffside_villa", "olive_grove"], "other": ["limestone_cliffs"]},
+	37: {"factories": 10},
+	46: {"factories": 11},
+	58: {"factories": 12}
+}
 const POPULATION_UNLOCKS := {
 	4000: "basic_factory_upgrade",
 	8000: "trade_depot",
@@ -47,6 +80,7 @@ const MSHIN_INDUSTRIAL_POLLUTION_MAX_PENALTY := 30.0
 const MSHIN_INDUSTRIAL_POLLUTION_MIN_PENALTY := 15.0
 const MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS := 8.0
 const MSHIN_SEWAGE_HAPPINESS_DELTA := 6.0
+const MSHIN_WASTE_HAPPINESS_DELTA := 6.0
 const MSHIN_WASTE_HAPPINESS_DELTA := 6.0
 const MSHIN_EMERGENCY_COVERAGE_TILES := 15.0
 const MSHIN_FIRE_COVERAGE_RADIUS := 38.0
