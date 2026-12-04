@@ -1988,7 +1988,7 @@ func _start_construction(saved_finish_unix: int = 0) -> void:
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 
 func get_construction_speedup_quote() -> Dictionary:
-	if status != "constructing" or not BuildManager.has_road_access(grid_pos, definition.get("size", Vector2i(2, 2))):
+	if status != "constructing" or not BuildManager.has_building_road_access(self):
 		return {}
 	var remaining := construction_paused_remaining_seconds if construction_paused_remaining_seconds >= 0 else maxi(0, construction_finish_unix - int(Time.get_unix_time_from_system()))
 	if remaining <= 0:
@@ -2051,8 +2051,7 @@ func update_construction_access_state(now_unix: int = -1) -> void:
 	if status != "constructing":
 		return
 	var now := now_unix if now_unix >= 0 else int(Time.get_unix_time_from_system())
-	var building_size: Vector2i = definition.get("size", Vector2i(2, 2))
-	var has_gateway_access := BuildManager.has_road_access(grid_pos, building_size)
+	var has_gateway_access := BuildManager.has_building_road_access(self)
 	if not has_gateway_access:
 		if construction_paused_remaining_seconds < 0 and construction_finish_unix > 0:
 			construction_paused_remaining_seconds = maxi(0, construction_finish_unix - now)
@@ -2631,10 +2630,9 @@ func restore_production_state(saved: Dictionary) -> void:
 	if status == "constructing":
 		construction_paused_remaining_seconds = int(saved.get("construction_paused_remaining_seconds", -1))
 		var saved_construction_finish := int(saved.get("construction_finish_unix", 0))
-		var saved_building_size: Vector2i = definition.get("size", Vector2i(2, 2))
 		if construction_paused_remaining_seconds >= 0:
 			construction_finish_unix = 0
-		elif saved_construction_finish > 0 and not BuildManager.has_road_access(grid_pos, saved_building_size):
+		elif saved_construction_finish > 0 and not BuildManager.has_building_road_access(self):
 			construction_paused_remaining_seconds = maxi(0, saved_construction_finish - int(Time.get_unix_time_from_system()))
 			construction_finish_unix = 0
 		elif saved_construction_finish > 0:

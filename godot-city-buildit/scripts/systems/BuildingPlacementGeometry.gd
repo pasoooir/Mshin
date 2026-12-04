@@ -81,6 +81,38 @@ static func rects_overlap_physical_area(a: Rect2, b: Rect2) -> bool:
 		and a.end.y > b.position.y + epsilon
 	)
 
+
+## Access probes derived from the exact world-space footprint edges.
+## Each probe is a grid cell immediately outside an edge that overlaps the
+## building frontage. This preserves fractional placement instead of rounding
+## the footprint back to a coarse grid anchor before checking pedestrian access.
+static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dictionary]:
+	var probes: Array[Dictionary] = []
+	var epsilon := PLACEMENT_CONTACT_EPSILON
+	var end_x := origin.x + float(size.x) * GRID_SIZE
+	var end_y := origin.y + float(size.y) * GRID_SIZE
+	var first_x := floori((origin.x + epsilon) / GRID_SIZE)
+	var last_x := floori((end_x - epsilon) / GRID_SIZE)
+	var first_y := floori((origin.y + epsilon) / GRID_SIZE)
+	var last_y := floori((end_y - epsilon) / GRID_SIZE)
+	# The frontage cells overlap the footprint's edge span. The adjacent
+	# sidewalk cell is one cell beyond the first/last overlapped cell; simply
+	# flooring origin - epsilon is wrong for every non-grid-aligned origin.
+	var north_y := floori((origin.y + epsilon) / GRID_SIZE) - 1
+	var south_y := floori((end_y - epsilon) / GRID_SIZE) + 1
+	var west_x := floori((origin.x + epsilon) / GRID_SIZE) - 1
+	var east_x := floori((end_x - epsilon) / GRID_SIZE) + 1
+	for x in range(first_x, last_x + 1):
+		probes.append({"cell": Vector2i(x, north_y), "heading": Vector2i.UP, "distance": 0, "junction_exit": false})
+	for x in range(first_x, last_x + 1):
+		probes.append({"cell": Vector2i(x, south_y), "heading": Vector2i.DOWN, "distance": 0, "junction_exit": false})
+	for y in range(first_y, last_y + 1):
+		probes.append({"cell": Vector2i(west_x, y), "heading": Vector2i.LEFT, "distance": 0, "junction_exit": false})
+	for y in range(first_y, last_y + 1):
+		probes.append({"cell": Vector2i(east_x, y), "heading": Vector2i.RIGHT, "distance": 0, "junction_exit": false})
+	return probes
+
+
 static func access_probe_count(size: Vector2i) -> int:
 	return 2 * (size.x + size.y)
 

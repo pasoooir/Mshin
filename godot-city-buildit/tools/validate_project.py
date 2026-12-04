@@ -619,7 +619,7 @@ for contract in [
     "BUBBLE_HIDE_SECONDS := 2.5",
     "func _select_feedback_candidates(candidates: Array[Dictionary]) -> Array[Dictionary]:",
     "_priority_offsets[priority] = (offset + count) % group.size()",
-    "BuildManager.has_road_access(grid_pos, size)",
+    "BuildManager.has_building_road_access(home)",
     "ServiceManager.power_served_ids.has(home_id)",
     "ServiceManager.water_served_ids.has(home_id)",
     "func _on_bubble_pressed(building_id: String) -> void:",

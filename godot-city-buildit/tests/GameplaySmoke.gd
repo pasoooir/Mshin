@@ -109,7 +109,7 @@ func _test_building_placement_geometry_profile() -> void:
 	_check(geometry.access_probe(Vector2i.ZERO, Vector2i(2, 2), -1).is_empty() and geometry.access_probe(Vector2i.ZERO, Vector2i(2, 2), 8).is_empty(), "Out-of-range road access probes must be rejected.")
 	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
-	_check(build_source.contains("BuildingPlacementGeometry.gd") and build_source.contains("is_footprint_clear_of_roads") and build_source.contains("access_probe("), "BuildManager must use the shared geometry profile for clearance and access.")
+	_check(build_source.contains("BuildingPlacementGeometry.gd") and build_source.contains("is_footprint_clear_of_roads") and build_source.contains("access_probes_at_world("), "BuildManager must use the shared geometry profile for clearance and world-space road access.")
 	_check(road_source.contains("BuildingPlacementGeometry.gd") and road_source.contains("PlacementGeometry.ASPHALT_WIDTH") and road_source.contains("PlacementGeometry.SIDEWALK_WIDTH"), "RoadSystem must render dimensions from the same shared geometry profile.")
 	_check(road_source.contains("does_footprint_overlap_road_surface") and road_source.contains("_road_surface_rects"), "RoadSystem must validate building placement against exact road-surface bounds, not whole occupied grid cells.")
 
