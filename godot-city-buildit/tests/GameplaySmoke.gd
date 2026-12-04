@@ -6889,7 +6889,7 @@ func _run_gameplay_test() -> void:
 	_check(marker_layer._entries.has(home_upgrade_key) and is_instance_valid(marker_button), "An eligible home must keep its hardhat marker visible without upgrade materials.")
 	_check(marker_button is TextureButton, "Residential upgrade markers must use a texture-only TextureButton, never a styled Button card.")
 	_check(marker_button is TextureButton and marker_button.texture_normal != null and marker_button.texture_hover == marker_button.texture_normal and marker_button.texture_pressed == marker_button.texture_normal, "Every marker interaction state must render only the same transparent hard-hat PNG.")
-	_check(marker_button is TextureButton and marker_button.texture_normal.resource_path.ends_with("hard_hat_marker.svg"), "The marker must use the dedicated transparent helmet-only artwork, not the legacy icon with a drop shadow.")
+	_check(marker_button is TextureButton and marker_button.texture_normal.resource_path.ends_with("hard_hat_marker.png"), "The marker must use the dedicated transparent helmet-only artwork, not the legacy icon with a drop shadow.")
 	_check(marker_button is TextureButton and marker_button.size == Vector2(42.0, 42.0), "The hard-hat marker must retain a compact invisible 42 px touch target.")
 	_check(marker_entry.get("roof_anchor", null) is Vector3, "The residential marker must cache its roof projection anchor outside the per-frame UI update.")
 	_check(marker_layer._entries.has(independent_home_key), "A second residential home at a different upgrade stage must receive its own independent hardhat marker.")
