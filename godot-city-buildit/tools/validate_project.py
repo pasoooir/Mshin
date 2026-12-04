@@ -1068,6 +1068,16 @@ for contract in [
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
 placement_geometry_source = (ROOT / "scripts/systems/BuildingPlacementGeometry.gd").read_text(encoding="utf-8")
+road_profile_source = (ROOT / "scripts/systems/RoadProfileCatalog.gd").read_text(encoding="utf-8")
+for contract in [
+    "CLASS_LEGACY_LOCAL", "CLASS_LOCAL", "CLASS_SECONDARY", "CLASS_MAIN", "CLASS_ARTERIAL", "CLASS_HIGHWAY",
+    "static func validate_profile(road_class: String) -> bool:",
+    "static func get_lane_center_offsets(road_class: String) -> PackedFloat32Array:",
+    "LEGACY_TOTAL_WIDTH: float = 7.40",
+    "LEGACY_CARRIAGEWAY_WIDTH: float = 5.84",
+]:
+    if contract not in road_profile_source:
+        errors.append(f"Central road profile catalog contract is missing: {contract}")
 for contract in [
     "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
     "const PlacementGeometryScript = preload(\"res://scripts/systems/BuildingPlacementGeometry.gd\")",
