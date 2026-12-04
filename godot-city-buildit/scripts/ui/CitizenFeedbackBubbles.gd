@@ -211,6 +211,11 @@ func _update_bubble_positions() -> void:
 			if is_instance_valid(bubble):
 				bubble.hide()
 			continue
+		# GameplaySmoke can keep temporary buildings in BuildManager while they
+		# are detached from the SceneTree. Never request their global transform.
+		if not building.is_inside_tree():
+			bubble.hide()
+			continue
 		var world_position: Vector3 = building.global_position + Vector3(0.0, 6.5 + float(building.get("upgrade_stage")) * 0.35, 0.0)
 		if camera.is_position_behind(world_position):
 			bubble.hide()
@@ -260,6 +265,8 @@ func _animate_bubble_in(bubble: Control) -> void:
 	bubble.pivot_offset = bubble.custom_minimum_size * 0.5
 	bubble.scale = Vector2(0.84, 0.84)
 	bubble.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	if DisplayServer.get_name() == "headless" or not bubble.is_inside_tree():
+		return
 	var tween := bubble.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(bubble, "modulate:a", 1.0, BUBBLE_POP_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -269,6 +276,9 @@ func _animate_bubble_out(bubble: Control) -> void:
 	if bubble.is_queued_for_deletion() or bubble.has_meta("fading_out"):
 		return
 	bubble.set_meta("fading_out", true)
+	if DisplayServer.get_name() == "headless" or not bubble.is_inside_tree():
+		bubble.queue_free()
+		return
 	var tween := bubble.create_tween()
 	tween.tween_property(bubble, "modulate:a", 0.0, BUBBLE_FADE_DURATION)
 	tween.parallel().tween_property(bubble, "scale", Vector2(0.92, 0.92), BUBBLE_FADE_DURATION)
