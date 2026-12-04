@@ -40,11 +40,21 @@ func _ready() -> void:
 		var tower_mesh_nodes := tower_model.find_children("*", "MeshInstance3D", true, false)
 		var tower_vertex_count := 0
 		for mesh_node in tower_mesh_nodes:
-			if mesh_node is MeshInstance3D and mesh_node.mesh != null:
-				for surface_index in range(mesh_node.mesh.get_surface_count()):
-					var surface_arrays: Array = mesh_node.mesh.surface_get_arrays(surface_index)
-					var vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
-					tower_vertex_count += vertices.size()
+			if not mesh_node is MeshInstance3D:
+				continue
+			# Read the resource once. Re-reading a nullable mesh property between
+			# the guard and surface access can emit renderer-level null RID errors
+			# in headless/dummy rendering backends.
+			var mesh_resource := mesh_node.mesh as Mesh
+			if mesh_resource == null:
+				push_error("[VisualPresentationSmoke] Tower contains a MeshInstance3D without a mesh: " + tower_type + " / " + str(mesh_node.get_path()))
+				get_tree().quit(1)
+				return
+			var surface_count := mesh_resource.get_surface_count()
+			for surface_index in range(surface_count):
+				var surface_arrays: Array = mesh_resource.surface_get_arrays(surface_index)
+				var vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+				tower_vertex_count += vertices.size()
 		if tower_mesh_nodes.size() > 20:
 			push_error("[VisualPresentationSmoke] Batched tower geometry exceeds the 20-mesh mobile budget for " + tower_type)
 			get_tree().quit(1)
