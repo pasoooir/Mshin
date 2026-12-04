@@ -90,11 +90,11 @@ func recalculate_city() -> void:
 		scores[home.building_id] = updated_score
 		happiness_total += updated_score
 	var average := 100.0 if homes.is_empty() else happiness_total / float(homes.size())
-	if not homes.is_empty() and average >= 80.0:
+	if not homes.is_empty() and average >= CityRules.MSHIN_HIGH_HAPPINESS_XP_THRESHOLD:
 		_high_happiness_elapsed += RECALC_INTERVAL
-		if _high_happiness_elapsed >= 60.0:
+		if _high_happiness_elapsed >= CityRules.MSHIN_HIGH_HAPPINESS_XP_INTERVAL:
 			_high_happiness_elapsed = 0.0
-			GameManager.add_experience(5)
+			GameManager.add_experience(CityRules.MSHIN_HIGH_HAPPINESS_XP_REWARD)
 	else:
 		_high_happiness_elapsed = 0.0
 	home_scores = scores
@@ -130,7 +130,7 @@ func _process_immigration() -> void:
 		_immigration_fractional_carry = 0.0
 		return
 	var average_happiness := GameManager.happiness
-	if average_happiness < 25.0:
+	if average_happiness < CityRules.MSHIN_LOW_HAPPINESS_ABANDONMENT_THRESHOLD:
 		_immigration_fractional_carry = 0.0
 		return
 	if average_happiness < IMMIGRATION_MIN_HAPPINESS or has_abandoning_house:
@@ -206,13 +206,13 @@ func _home_has_extra_service(home: Node3D) -> bool:
 	return false
 
 func _immigration_priority(home: Node3D) -> float:
-	var score := get_home_happiness(home.building_id) * 2.0
+	var score := get_home_happiness(home.building_id) * CityRules.MSHIN_IMMIGRATION_PRIORITY_HAPPINESS_WEIGHT
 	if ServiceManager.power_served_ids.has(home.building_id):
-		score += 12.0
+		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_POWER_BONUS
 	if ServiceManager.water_served_ids.has(home.building_id):
-		score += 12.0
+		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_WATER_BONUS
 	if _home_has_extra_service(home):
-		score += 10.0
+		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_EXTRA_SERVICE_BONUS
 	var nearest_service := INF
 	for candidate in BuildManager.buildings.values():
 		if not is_instance_valid(candidate) or candidate.status != "completed":
@@ -221,7 +221,7 @@ func _immigration_priority(home: Node3D) -> float:
 		if category == "service" or category == "park":
 			nearest_service = minf(nearest_service, candidate.global_position.distance_to(home.global_position))
 	if nearest_service < INF:
-		score += maxf(0.0, 20.0 - nearest_service * 0.25)
+		score += maxf(0.0, CityRules.MSHIN_IMMIGRATION_PRIORITY_NEARBY_SERVICE_BASE - nearest_service * CityRules.MSHIN_IMMIGRATION_PRIORITY_DISTANCE_FACTOR)
 	return score
 
 
@@ -281,9 +281,9 @@ func _capacity_for_home(home: Node3D) -> int:
 func _service_capacity_factor(home: Node3D) -> float:
 	var factor := 1.0
 	if _service_group_is_unlocked("power") and not ServiceManager.power_served_ids.has(home.building_id):
-		factor *= 0.65
+		factor *= CityRules.MSHIN_UNSERVED_POWER_INITIAL_POPULATION_FACTOR
 	if _service_group_is_unlocked("water") and not ServiceManager.water_served_ids.has(home.building_id):
-		factor *= 0.70
+		factor *= CityRules.MSHIN_UNSERVED_WATER_INITIAL_POPULATION_FACTOR
 	return factor
 
 func _nearby_bonus(home: Node3D, category: String, radius: float, bonus: float) -> float:
