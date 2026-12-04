@@ -2688,6 +2688,20 @@ func _test_gateway_vehicle_route(road_system) -> void:
 		var start_position: Vector3 = vehicle.global_position
 		vehicle._process(0.25)
 		_check(vehicle.global_position.distance_to(start_position) > 0.1, "The simulated vehicle must advance along its road route.")
+		var completion_probe := {"completed": false, "position": Vector3.ZERO}
+		vehicle.route_completed.connect(func() -> void:
+			completion_probe["completed"] = true
+			completion_probe["position"] = vehicle.global_position
+		)
+		for simulation_step in range(2000):
+			if bool(completion_probe["completed"]):
+				break
+			if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+				break
+			vehicle._process(0.25)
+		_check(bool(completion_probe["completed"]), "A circulating vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
+		if bool(completion_probe["completed"]):
+			_check((completion_probe["position"] as Vector3).distance_to(start_position) < 0.35, "A completed circulation route must return the vehicle to its exact starting road position.")
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	TrafficManager.vehicle_simulation_enabled = previous_enabled
@@ -5820,8 +5834,23 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 		if points.size() == 7:
 			var corner_center := PedestrianManager._cell_world_center(corner_route[1])
 			for point_index in range(1, 6):
-				var radial_distance := Vector2(points[point_index].x - corner_center.x, points[point_index].z - corner_center.z).length()
+				var radial_distance := Vector2(points[point_index].x - corner_center.x, points[point_index].z - corner_center.y).length()
 				_check(absf(radial_distance - sidewalk_offset) < 0.01, "Pedestrian corner samples must follow the sidewalk radius instead of cutting across the intersection carriageway.")
+			if side_sign > 0.0:
+				var pedestrian_probe := CityPedestrian.new()
+				pedestrian_probe.route_points = points
+				pedestrian_probe.speed = 1.0
+				add_child(pedestrian_probe)
+				var pedestrian_start := pedestrian_probe.global_position
+				pedestrian_probe._process(0.25)
+				_check(pedestrian_probe.global_position.distance_to(pedestrian_start) > 0.1, "A spawned pedestrian must visibly advance along the generated sidewalk route.")
+				for pedestrian_step in range(200):
+					if pedestrian_probe.is_queued_for_deletion():
+						break
+					pedestrian_probe._process(0.25)
+				_check(pedestrian_probe.is_queued_for_deletion(), "A pedestrian must finish its sidewalk route and be removed cleanly at the destination.")
+				if is_instance_valid(pedestrian_probe):
+					pedestrian_probe.queue_free()
 
 func _run_gameplay_test() -> void:
 	await get_tree().process_frame
