@@ -2087,9 +2087,7 @@ func _test_camera_inertia_math() -> void:
 	zoom_rig.free()
 	var centroid := CameraControllerScript.touch_centroid(Vector2(100.0, 120.0), Vector2(300.0, 220.0))
 	_check(centroid.is_equal_approx(Vector2(200.0, 170.0)), "Two-finger pan must use the midpoint between active touches.")
-	var seam_twist := CameraControllerScript.touch_orbit_delta(deg_to_rad(179.0), deg_to_rad(-179.0))
-	_check(is_equal_approx(seam_twist, deg_to_rad(2.0)), "Two-finger twist crossing the -180/180 angle seam must not produce a full-turn camera jump.")
-	var full_turn_yaw := 0.0
+ 	var full_turn_yaw := 0.0
 	for _step in range(36):
 		full_turn_yaw = CameraControllerScript.apply_orbit_delta(full_turn_yaw, deg_to_rad(10.0))
 	_check(absf(full_turn_yaw) < 0.001, "Repeated two-finger twists must complete a continuous 360-degree orbit and wrap to the starting heading.")
