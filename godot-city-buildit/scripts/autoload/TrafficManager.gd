@@ -498,6 +498,8 @@ func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:
 	return not on_motorway and not on_gateway_connector
 
 func _city_longitudinal_gap(vehicle: TrafficVehicle, other: TrafficVehicle) -> float:
+	if not is_instance_valid(vehicle) or not vehicle.is_inside_tree() or not is_instance_valid(other) or not other.is_inside_tree():
+		return INF
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
 	return (other.global_position - vehicle.global_position).dot(forward)
 
