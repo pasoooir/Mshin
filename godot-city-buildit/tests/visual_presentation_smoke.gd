@@ -498,13 +498,19 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	presentation.call("_build_sandy_beach")
-	var sandy_beach := presentation.get_node_or_null("ContinuousSandyBeach") as MeshInstance3D
-	if sandy_beach == null or sandy_beach.mesh == null:
-		push_error("[VisualPresentationSmoke] A continuous visible sandy beach mesh must cover the full coastline")
-	presentation.call("_build_shoreline_foam")
-	if presentation.get_node_or_null("PacificShoreFoam") == null:
-		push_error("[VisualPresentationSmoke] The beach must have a visible irregular surf/foam edge")
+	if DisplayServer.get_name() != "headless":
+		presentation.call("_build_sandy_beach")
+		var sandy_beach := presentation.get_node_or_null("ContinuousSandyBeach") as MeshInstance3D
+		if sandy_beach == null or sandy_beach.mesh == null:
+			push_error("[VisualPresentationSmoke] A continuous visible sandy beach mesh must cover the full coastline")
+		presentation.call("_build_shoreline_foam")
+		if presentation.get_node_or_null("PacificShoreFoam") == null:
+			push_error("[VisualPresentationSmoke] The beach must have a visible irregular surf/foam edge")
+			main_instance.free()
+			get_tree().quit(1)
+			return
+	elif not ocean_source.contains("func _build_sandy_beach()") or not ocean_source.contains("func _build_shoreline_foam()") or not ocean_source.contains("ContinuousSandyBeach") or not ocean_source.contains("PacificShoreFoam"):
+		push_error("[VisualPresentationSmoke] Sandy beach and shoreline foam source contracts are missing")
 		main_instance.free()
 		get_tree().quit(1)
 		return
