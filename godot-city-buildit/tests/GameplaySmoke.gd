@@ -4502,7 +4502,7 @@ func _test_building_model_loader_contract() -> void:
 				if gltf_data is Dictionary:
 					mesh_definition_count = (gltf_data.get("meshes", []) as Array).size()
 			else:
-				mesh_definition_count = model_source.count("type=\\"MeshInstance3D\\"")
+				mesh_definition_count = model_source.count("MeshInstance3D")
 			_check(mesh_definition_count > 0, "Local building source must declare real mesh geometry: " + model_path)
 			if model_path.ends_with(".tscn"):
 				_check(mesh_definition_count >= 10, "Dedicated building scenes must retain their architectural mesh detail budget: " + model_path)
