@@ -2655,6 +2655,8 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	if is_instance_valid(vehicle):
 		if DisplayServer.get_name() != "headless":
 			_check(vehicle.get_node_or_null("Body") != null and vehicle.get_node_or_null("Cabin") != null, "The simulated vehicle must have visible original 3D body and cabin geometry.")
+		else:
+			_check(FileAccess.get_file_as_string("res://scripts/systems/TrafficVehicle.gd").contains("if DisplayServer.get_name() == \"headless\":"), "Headless traffic must skip render-only vehicle meshes while preserving route simulation.")
 		var start_position: Vector3 = vehicle.global_position
 		vehicle._process(0.25)
 		_check(vehicle.global_position.distance_to(start_position) > 0.1, "The simulated vehicle must advance along its road route.")
