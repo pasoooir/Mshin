@@ -41,16 +41,21 @@ func _process(delta: float) -> void:
 	if Vector2(direction.x, direction.z).length_squared() > 0.0001:
 		look_at(global_position + Vector3(direction.x, 0.0, direction.z), Vector3.UP)
 	_walk_clock += delta * speed * 5.5
-	var swing := sin(_walk_clock) * 0.42
-	_left_leg.rotation.x = swing
-	_right_leg.rotation.x = -swing
-	_left_arm.rotation.x = -swing * 0.72
-	_right_arm.rotation.x = swing * 0.72
+	if is_instance_valid(_left_leg) and is_instance_valid(_right_leg) and is_instance_valid(_left_arm) and is_instance_valid(_right_arm):
+		var swing := sin(_walk_clock) * 0.42
+		_left_leg.rotation.x = swing
+		_right_leg.rotation.x = -swing
+		_left_arm.rotation.x = -swing * 0.72
+		_right_arm.rotation.x = swing * 0.72
 	if _segment_progress >= 1.0:
 		_segment_index += 1
 		_segment_progress = 0.0
 
 func _build_human_mesh() -> void:
+	# Keep pedestrian routing active without submitting visual meshes to the
+	# headless dummy renderer.
+	if DisplayServer.get_name() == "headless":
+		return
 	var clothing_palette: Array[Color] = [
 		Color("#3E78A8"), Color("#C45D4A"), Color("#5C916B"),
 		Color("#B18A45"), Color("#725C9C"), Color("#D0D3D5")
