@@ -2698,6 +2698,9 @@ func _test_gateway_vehicle_route(road_system) -> void:
 				break
 			if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
 				break
+			# Advance the same junction phase scheduler that runs in the live
+			# scene; otherwise a manually stepped vehicle can wait forever at red.
+			TrafficManager._update_junction_controllers(0.25)
 			vehicle._process(0.25)
 		_check(bool(completion_probe["completed"]), "A circulating vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
 		if bool(completion_probe["completed"]):
