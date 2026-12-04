@@ -204,6 +204,24 @@ static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2, 
 	var factor := clampf(sensitivity, 0.01, 1.0)
 	return Vector2(active_delta.x * factor, -active_delta.y * factor)
 
+static func is_radial_two_finger_motion(first_position: Vector2, second_position: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
+	# Radial movement toward/away from the other finger is a pinch, even
+	# though touch events arrive one pointer at a time and the other delta is
+	# temporarily zero. Tangential movement remains the angle gesture.
+	const FIXED_FINGER_EPSILON := 3.0
+	const MOVING_FINGER_DEADZONE := 3.5
+	var axis := second_position - first_position
+	if axis.length_squared() <= 0.0001:
+		return false
+	var active_delta := Vector2.ZERO
+	if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
+		active_delta = second_delta
+	elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
+		active_delta = first_delta
+	else:
+		return false
+	return absf(active_delta.normalized().dot(axis.normalized())) >= 0.72
+
 
 static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: float) -> float:
 	# Yaw is normalized but never clamped, so repeated twists can complete full turns.
@@ -451,7 +469,8 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		var first_delta: Vector2 = points[0] - previous_first
 		var second_delta: Vector2 = points[1] - previous_second
 		var angle_delta := two_finger_angle_delta(first_delta, second_delta)
-		if angle_delta != Vector2.ZERO:
+		var pinch_radial_motion := is_radial_two_finger_motion(points[0], points[1], first_delta, second_delta)
+		if angle_delta != Vector2.ZERO and not pinch_radial_motion:
 			# Keep either finger usable as the stationary pivot. The moving
 			# finger controls horizontal orbit and vertical camera tilt.
 			adjust_orbit(angle_delta.x)
