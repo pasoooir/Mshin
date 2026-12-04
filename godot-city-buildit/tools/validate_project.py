@@ -315,7 +315,7 @@ for contract in [
     "func _screen_to_ground(screen_position: Vector2) -> Variant:",
     "func _keep_ground_point_under_screen(",
     "func _city_input_allows_camera_drag(",
-    "var scale_factor := pow(previous_distance / current_distance, exponent)",
+    "var scale_factor := pow(current_distance / previous_distance, exponent)",
 ]:
     if contract not in camera_controller_source:
         errors.append(f"Camera ground-anchor/ownership contract is missing: {contract}")
@@ -1351,7 +1351,7 @@ for contract in [
     "static func interpolate_focus(",
     "static func screen_pan_scale(",
     "static func pinch_zoom_delta(",
-    "var scale_factor := pow(previous_distance / current_distance, exponent)",
+    "var scale_factor := pow(current_distance / previous_distance, exponent)",
     "static func touch_centroid(",
     "static func apply_orbit_delta(",
     "func _ordered_touch_positions() -> Array:",
@@ -1498,8 +1498,8 @@ for contract in [
     "func _test_camera_inertia_math()",
     "func _test_camera_touch_gesture_integration()",
     "One-finger pan must respond in all four directions.",
-    "Two-finger pinch inward must zoom out.",
-    "Two-finger pinch outward must zoom in.",
+    "Two-finger pinch inward must zoom in.",
+    "Two-finger pinch outward must zoom out.",
     "Pinch gestures must not accidentally orbit the camera.",
     "The explicit orbit control must update the yaw target.",
     "The explicit tilt control must update the pitch target.",
