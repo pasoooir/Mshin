@@ -2701,7 +2701,8 @@ func _test_gateway_vehicle_route(road_system) -> void:
 			vehicle._process(0.25)
 		_check(bool(completion_probe["completed"]), "A circulating vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
 		if bool(completion_probe["completed"]):
-			_check((completion_probe["position"] as Vector3).distance_to(start_position) < 0.35, "A completed circulation route must return the vehicle to its exact starting road position.")
+			var completed_position: Vector3 = completion_probe["position"]
+			_check(completed_position.distance_to(start_position) < 0.35, "A completed circulation route must return the vehicle to its exact starting road position.")
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	TrafficManager.vehicle_simulation_enabled = previous_enabled
