@@ -171,9 +171,6 @@ static func interpolate_focus(current: Vector3, target: Vector3, delta: float, s
 static func decay_pan_velocity(velocity: Vector2, delta: float, damping: float) -> Vector2:
 	return velocity * exp(-maxf(0.0, damping) * maxf(0.0, delta))
 
-static func decay_orbit_velocity(velocity: float, delta: float, damping: float) -> float:
-	return velocity * exp(-maxf(0.0, damping) * maxf(0.0, delta))
-
 static func screen_pan_scale(zoom: float, fov_degrees: float, viewport_height: float, sensitivity: float = 0.82) -> float:
 	if viewport_height <= 0.0:
 		return 0.0
