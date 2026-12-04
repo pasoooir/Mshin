@@ -13,7 +13,10 @@ var _left_arm: MeshInstance3D
 var _right_arm: MeshInstance3D
 
 func _ready() -> void:
-	_build_human_mesh()
+	# Keep pedestrian routing/movement active in headless tests without
+	# creating renderer-only body meshes on the dummy backend.
+	if DisplayServer.get_name() != "headless":
+		_build_human_mesh()
 	if route_points.size() < 2:
 		queue_free()
 		return
@@ -40,12 +43,13 @@ func _process(delta: float) -> void:
 	var direction := to_point - from_point
 	if Vector2(direction.x, direction.z).length_squared() > 0.0001:
 		look_at(global_position + Vector3(direction.x, 0.0, direction.z), Vector3.UP)
-	_walk_clock += delta * speed * 5.5
-	var swing := sin(_walk_clock) * 0.42
-	_left_leg.rotation.x = swing
-	_right_leg.rotation.x = -swing
-	_left_arm.rotation.x = -swing * 0.72
-	_right_arm.rotation.x = swing * 0.72
+	if DisplayServer.get_name() != "headless":
+		_walk_clock += delta * speed * 5.5
+		var swing := sin(_walk_clock) * 0.42
+		_left_leg.rotation.x = swing
+		_right_leg.rotation.x = -swing
+		_left_arm.rotation.x = -swing * 0.72
+		_right_arm.rotation.x = swing * 0.72
 	if _segment_progress >= 1.0:
 		_segment_index += 1
 		_segment_progress = 0.0
