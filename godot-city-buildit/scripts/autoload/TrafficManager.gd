@@ -16,6 +16,7 @@ const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
 const HIGHWAY_SPAWN_INTERVAL: float = 1.5
+const RESIDENTIAL_SPAWN_INTERVAL: float = 3.5
 const HIGHWAY_WORLD_X: float = -85.0
 const HIGHWAY_GRID_X: int = -42
 # Cell centres cover the complete 700 m rendered motorway: z=-349 m through z=349 m.
@@ -62,6 +63,8 @@ var congestion_ratio: float = 0.0
 var vehicle_simulation_enabled: bool = true
 
 var _highway_spawn_elapsed: float = 0.0
+var _residential_spawn_elapsed: float = 0.0
+var _residential_home_cursor: int = 0
 var _highway_lane_cursor: int = 0
 var _highway_direction_cursor: int = 0
 var _emergency_elapsed: float = 0.0
@@ -107,6 +110,11 @@ func _process(delta: float) -> void:
 		_highway_spawn_elapsed = fmod(_highway_spawn_elapsed, HIGHWAY_SPAWN_INTERVAL)
 		if _active_public_vehicle_count() < _get_public_vehicle_limit():
 			spawn_highway_vehicle_now()
+	_residential_spawn_elapsed += delta
+	if _residential_spawn_elapsed >= RESIDENTIAL_SPAWN_INTERVAL:
+		_residential_spawn_elapsed = fmod(_residential_spawn_elapsed, RESIDENTIAL_SPAWN_INTERVAL)
+		if _active_public_vehicle_count() < _get_public_vehicle_limit():
+			spawn_residential_vehicle_now()
 	_emergency_dispatch_scan_elapsed += delta
 	if _emergency_dispatch_scan_elapsed >= EMERGENCY_DISPATCH_SCAN_INTERVAL:
 		var dispatch_delta := _emergency_dispatch_scan_elapsed
@@ -829,6 +837,60 @@ func _station_exit_position(station: Node3D, road_cell: Vector2i) -> Vector3:
 	var edge_distance := minf(x_edge_distance, z_edge_distance)
 	return station.global_position + direction * (edge_distance + 0.15) + Vector3.UP * 0.05
 
+func spawn_residential_vehicle_now() -> TrafficVehicle:
+	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
+		return null
+	var world := _get_world_parent()
+	var road_system = _get_road_system()
+	if not world or not road_system:
+		return null
+	var homes: Array[Node3D] = []
+	for building_value in BuildManager.buildings.values():
+		if not is_instance_valid(building_value):
+			continue
+		var home := building_value as Node3D
+		if home == null or str(home.get("status")) != "completed":
+			continue
+		var definition: Dictionary = home.get("definition")
+		if str(definition.get("category", "")) != "residential":
+			continue
+		var home_id := str(home.get("building_id"))
+		var already_departed := false
+		for active in _active_vehicles:
+			if is_instance_valid(active) and active.origin_building_id == home_id:
+				already_departed = true
+				break
+		if not already_departed:
+			homes.append(home)
+	if homes.is_empty():
+		return null
+	homes.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return str(a.get("building_id")) < str(b.get("building_id"))
+	)
+	var home := homes[posmod(_residential_home_cursor, homes.size())]
+	_residential_home_cursor += 1
+	var start := _get_station_access_road(home)
+	if start.x == 2147483647 or not road_system.is_road_connected_to_gateway(start):
+		return null
+	var route := _build_round_trip_route_from(start)
+	if route.size() < 2:
+		return null
+	var vehicle := TrafficVehicle.new()
+	vehicle.route = route
+	vehicle.vehicle_kind = "civilian"
+	vehicle.origin_building_id = str(home.get("building_id"))
+	vehicle.lane_offset = LANE_CENTER_OFFSET
+	vehicle.speed = VEHICLE_BASE_SPEED
+	vehicle.route_key = "residential:%s:%s" % [vehicle.origin_building_id, _route_key(route)]
+	vehicle.initial_position = _station_exit_position(home, start)
+	vehicle.use_initial_position = true
+	vehicle.route_distance = -vehicle.initial_position.distance_to(vehicle._lane_position(route[0], route[1] - route[0]))
+	vehicle.world_route_centers[route.size() - 1] = vehicle.initial_position
+	vehicle.world_route_lane_offsets[route.size() - 1] = 0.0
+	vehicle.route_completed.connect(_on_vehicle_route_completed)
+	world.add_child(vehicle)
+	_active_vehicles.append(vehicle)
+	return vehicle
 func spawn_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
 		return null
@@ -1015,6 +1077,8 @@ func clear_active_vehicle() -> void:
 	_road_block_sources.clear()
 	_active_vehicle = null
 	_highway_spawn_elapsed = 0.0
+	_residential_spawn_elapsed = 0.0
+	_residential_home_cursor = 0
 	_highway_lane_cursor = 0
 	_highway_direction_cursor = 0
 	_emergency_elapsed = 0.0
