@@ -80,12 +80,15 @@ func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	var step_delta := camera_step_delta(delta)
-	if _is_road_mode() or BuildManager.is_moving:
+	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
 		orbit_velocity = 0.0
 		is_focus_animating = false
 		_refresh_processing()
 		return
+	if _is_road_mode():
+		pan_velocity = Vector2.ZERO
+		orbit_velocity = 0.0
 	if is_focus_animating:
 		global_position = interpolate_focus(global_position, focus_target, step_delta, focus_smoothing)
 		if focus_zoom_target > 0.0:
