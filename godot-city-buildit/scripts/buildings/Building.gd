@@ -1988,7 +1988,7 @@ func _start_construction(saved_finish_unix: int = 0) -> void:
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 
 func get_construction_speedup_quote() -> Dictionary:
-	if status != "constructing" or not BuildManager.has_road_access(grid_pos, definition.get("size", Vector2i(2, 2))):
+	if status != "constructing" or not BuildManager.has_building_road_access(self):
 		return {}
 	var remaining := construction_paused_remaining_seconds if construction_paused_remaining_seconds >= 0 else maxi(0, construction_finish_unix - int(Time.get_unix_time_from_system()))
 	if remaining <= 0:
