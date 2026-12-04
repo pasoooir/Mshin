@@ -522,6 +522,10 @@ func _find_city_leader(vehicle: TrafficVehicle, passing_lane: bool) -> Dictionar
 	return {"vehicle": nearest, "gap": nearest_gap}
 
 func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> bool:
+	# The active 7.4 m legacy/local cross-section has one lane per direction.
+	# Do not invent a passing lane inside that width; wider classes opt in later.
+	if not RoadProfiles.LEGACY_SUPPORTS_OVERTAKING:
+		return false
 	if not is_instance_valid(vehicle) or not is_instance_valid(leader) or not _is_city_traffic_segment(vehicle):
 		return false
 	if vehicle.lane_direction == Vector2i.ZERO or vehicle.city_overtake_active:
