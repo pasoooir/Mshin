@@ -4,7 +4,7 @@ signal sim_cash_changed(new_amount: int)
 signal keys_changed(new_amount: int)
 signal transaction_completed(type: String, amount: int)
 signal ledger_changed
-const SIMCASH_TO_SIMOLEONS_RATE := 1000
+const SIMCASH_TO_SIMOLEONS_RATE := CityRules.MSHIN_SIMCASH_TO_SIMOLEONS_RATE
 const MAX_TRANSACTION_LEDGER_ENTRIES := 300
 var transaction_ledger: Array[Dictionary] = []
 var transaction_sequence: int = 0
