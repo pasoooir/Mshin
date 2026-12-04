@@ -1295,9 +1295,10 @@ func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vec
 			if arms.has(horizontal_arm) and arms.has(vertical_arm):
 				var corner_center := Vector3(x_side * corner_offset, 0.07, z_side * corner_offset)
 				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
-				_add_accessible_corner_ramp(surface_tool, grid_pos, x_side, z_side, corner_offset, sidewalk_width)
+				if tile_kind in [TILE_CROSS, TILE_T]:
+					_add_accessible_corner_ramp(surface_tool, grid_pos, x_side, z_side, corner_offset, sidewalk_width)
 				# A 90-degree bend also needs its outer corner connection, but it
-				# is not a crossing and therefore receives no tactile warning tile.
+				# is not a crossing and therefore receives no ramp or tactile tile.
 				if tile_kind == TILE_CORNER:
 					var outer_center := Vector3(-x_side * corner_offset, 0.07, -z_side * corner_offset)
 					_append_top_quad(surface_tool, grid_pos, outer_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
