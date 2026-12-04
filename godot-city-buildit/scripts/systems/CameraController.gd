@@ -27,10 +27,8 @@ var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
-var touch_last_moved_msec: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
 var last_pinch_distance: float = 0.0
-var last_pinch_angle: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
 var orbit_velocity: float = 0.0
@@ -46,12 +44,7 @@ const MAX_TILT_DEGREES := 90.0
 
 const PAN_INERTIA_STOP_SPEED := 6.0
 const ORBIT_INERTIA_STOP_SPEED := 0.01
-const TWO_FINGER_PAN_DEADZONE := 0.8
 const PINCH_DEADZONE := 0.35
-const TWIST_DEADZONE := 0.002
-const PITCH_GESTURE_MOVE_THRESHOLD := 3.0
-const PITCH_ANCHOR_STATIONARY_MSEC := 100
-const PITCH_GESTURE_DEGREES_PER_PIXEL := 0.12
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
 const MAX_PAN_INERTIA_SPEED := 700.0
@@ -209,23 +202,9 @@ static func touch_centroid(first: Vector2, second: Vector2) -> Vector2:
 	return (first + second) * 0.5
 
 
-static func touch_orbit_delta(previous_angle: float, current_angle: float) -> float:
-	# Keep a twist crossing the -PI/PI seam as a small continuous movement.
-	return wrapf(current_angle - previous_angle, -PI, PI)
-
-
 static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: float) -> float:
 	# Yaw is normalized but never clamped, so repeated twists can complete full turns.
 	return wrapf(current_y_degrees + rad_to_deg(angle_delta_radians), -180.0, 180.0)
-
-static func two_finger_pitch_delta(first_delta: Vector2, second_delta: Vector2, first_anchor_is_still: bool = true, second_anchor_is_still: bool = true, movement_threshold: float = PITCH_GESTURE_MOVE_THRESHOLD) -> float:
-	# Either pointer may be the anchor, but it must have remained still across
-	# multiple input events; a single untouched event is not enough to infer an anchor.
-	if first_anchor_is_still and second_delta.length() >= movement_threshold and absf(second_delta.y) >= absf(second_delta.x) * 1.25:
-		return -second_delta.y * PITCH_GESTURE_DEGREES_PER_PIXEL
-	if second_anchor_is_still and first_delta.length() >= movement_threshold and absf(first_delta.y) >= absf(first_delta.x) * 1.25:
-		return -first_delta.y * PITCH_GESTURE_DEGREES_PER_PIXEL
-	return 0.0
 
 static func is_top_down_pitch(pitch_degrees: float) -> bool:
 	return pitch_degrees >= TOP_DOWN_PITCH_THRESHOLD
@@ -280,10 +259,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_instance_valid(hud) and hud.has_method("has_active_native_ui_touch") and hud.has_active_native_ui_touch():
 			# A HUD-owned finger blocks every world-camera pointer until release.
 			touch_points.clear()
-			touch_last_moved_msec.clear()
 			_multi_touch_gesture_active = false
 			last_pinch_distance = 0.0
-			last_pinch_angle = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
 			pan_velocity = Vector2.ZERO
@@ -301,8 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_points.clear()
 			_multi_touch_gesture_active = false
 			last_pinch_distance = 0.0
-			last_pinch_angle = 0.0
-			last_pinch_centroid = Vector2.ZERO
+					last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
 			is_mouse_panning = false
 			pan_velocity = Vector2.ZERO
@@ -356,7 +332,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not touch_points.is_empty():
 				_multi_touch_gesture_active = true
 			touch_points[event.index] = event.position
-			touch_last_moved_msec[event.index] = Time.get_ticks_msec()
 			if touch_points.size() == 1:
 				_last_single_touch_position = event.position
 			else:
@@ -368,7 +343,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
 			touch_points.erase(event.index)
-			touch_last_moved_msec.erase(event.index)
 			if _multi_touch_gesture_active:
 				pan_velocity = Vector2.ZERO
 				orbit_velocity = 0.0
@@ -388,8 +362,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var previous_pointer_position: Vector2 = previous_touch_points[event.index]
 		var pointer_movement: float = event.position.distance_to(previous_pointer_position)
 		touch_points[event.index] = event.position
-		if pointer_movement > 0.5:
-			touch_last_moved_msec[event.index] = Time.get_ticks_msec()
 		if touch_points.size() == 1:
 			# A deliberate drag takes ownership from CityInput's pending tap/hold.
 			# This lets the map pan when the gesture starts on a building too.
@@ -463,9 +435,7 @@ func _update_pinch_baseline() -> void:
 	var points := _ordered_touch_positions()
 	if points.size() < 2:
 		return
-	var vector: Vector2 = points[1] - points[0]
-	last_pinch_distance = vector.length()
-	last_pinch_angle = vector.angle()
+	last_pinch_distance = points[0].distance_to(points[1])
 	last_pinch_centroid = touch_centroid(points[0], points[1])
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
@@ -534,18 +504,6 @@ func _pan(screen_delta: Vector2) -> void:
 		return
 	var center := get_viewport().get_visible_rect().size * 0.5
 	_pan_between_screen_points(center, center + screen_delta)
-
-func _apply_pitch_drag(delta_degrees: float) -> void:
-	var next_pitch := clampf(camera_pitch_degrees + delta_degrees, 20.0, 90.0)
-	# Snap the final half-degree to a mathematically vertical view. This avoids
-	# an almost-vertical perspective camera and makes the top-down state exact.
-	if next_pitch >= TOP_DOWN_PITCH_THRESHOLD:
-		next_pitch = 90.0
-	camera_pitch_degrees = next_pitch
-	pan_velocity = Vector2.ZERO
-	orbit_velocity = 0.0
-	is_focus_animating = false
-	_update_camera_transform()
 
 func _zoom(amount: float) -> void:
 	current_zoom = clampf(current_zoom + amount, min_zoom, max_zoom)
