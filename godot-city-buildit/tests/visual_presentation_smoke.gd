@@ -39,6 +39,12 @@ func _ready() -> void:
 		tower_model.asset_type = tower_type
 		add_child(tower_model)
 		await get_tree().process_frame
+		if DisplayServer.get_name() == "headless":
+			# The headless backend cannot validate renderable Mesh resources.
+			# Facade loops/materials are checked from source above; live WebGL
+			# acceptance verifies the rendered architecture.
+			tower_model.queue_free()
+			continue
 		var tower_mesh_nodes := tower_model.find_children("*", "MeshInstance3D", true, false)
 		var tower_primitive_count := tower_model.get_tower_generated_primitive_count()
 		for mesh_node in tower_mesh_nodes:
