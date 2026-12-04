@@ -1,6 +1,7 @@
 extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const OUTPUT_DIR := "artifacts/visual-acceptance"
 
 func _ready() -> void:
@@ -27,6 +28,39 @@ func _run() -> void:
 	var camera_rig := scene.get_node_or_null("CameraRig")
 	if road_system == null or city_input == null or hud == null or camera_rig == null:
 		push_error("[RoadVisualSmoke] Main scene is missing RoadSystem, CityInput, HUD or CameraRig.")
+		await _finish(1, scene, road_system)
+		return
+
+	# Verify real junction marking mesh dimensions, not only source constants.
+	var crosswalk_tool := SurfaceTool.new()
+	crosswalk_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	road_system.call("_add_crosswalk", crosswalk_tool, Vector2i.ZERO, Vector2i.RIGHT)
+	var crosswalk_arrays: Array = crosswalk_tool.commit_to_arrays()
+	var crosswalk_vertices: PackedVector3Array = crosswalk_arrays[Mesh.ARRAY_VERTEX]
+	var crosswalk_min := Vector3(INF, INF, INF)
+	var crosswalk_max := Vector3(-INF, -INF, -INF)
+	for vertex in crosswalk_vertices:
+		crosswalk_min = crosswalk_min.min(vertex)
+		crosswalk_max = crosswalk_max.max(vertex)
+	var expected_crosswalk_length := RoadSystemScript.CROSSWALK_STRIPE_COUNT * RoadSystemScript.CROSSWALK_STRIPE_WIDTH + (RoadSystemScript.CROSSWALK_STRIPE_COUNT - 1) * (RoadSystemScript.CROSSWALK_STRIPE_PITCH - RoadSystemScript.CROSSWALK_STRIPE_WIDTH)
+	var expected_crosswalk_span := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH - 2.0 * RoadSystemScript.CROSSWALK_CARRIAGEWAY_MARGIN
+	if crosswalk_vertices.size() != RoadSystemScript.CROSSWALK_STRIPE_COUNT * 6 or not is_equal_approx(crosswalk_max.x - crosswalk_min.x, expected_crosswalk_length) or not is_equal_approx(crosswalk_max.z - crosswalk_min.z, expected_crosswalk_span):
+		push_error("[RoadVisualSmoke] Junction zebra crossing bars do not meet the 300 mm stripe / carriageway-span contract.")
+		await _finish(1, scene, road_system)
+		return
+
+	var stop_line_tool := SurfaceTool.new()
+	stop_line_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	road_system.call("_add_stop_line", stop_line_tool, Vector2i.ZERO, Vector2i.RIGHT)
+	var stop_line_arrays: Array = stop_line_tool.commit_to_arrays()
+	var stop_line_vertices: PackedVector3Array = stop_line_arrays[Mesh.ARRAY_VERTEX]
+	var stop_line_min := Vector3(INF, INF, INF)
+	var stop_line_max := Vector3(-INF, -INF, -INF)
+	for vertex in stop_line_vertices:
+		stop_line_min = stop_line_min.min(vertex)
+		stop_line_max = stop_line_max.max(vertex)
+	if stop_line_vertices.size() != 6 or not is_equal_approx(stop_line_max.x - stop_line_min.x, RoadSystemScript.STOP_LINE_WIDTH) or not is_equal_approx(stop_line_max.z - stop_line_min.z, expected_crosswalk_span):
+		push_error("[RoadVisualSmoke] Junction stop bar does not meet the 300 mm / matching crossing-span contract.")
 		await _finish(1, scene, road_system)
 		return
 
