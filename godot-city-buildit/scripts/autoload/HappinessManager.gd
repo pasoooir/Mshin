@@ -344,8 +344,7 @@ func get_city_service_warnings() -> Dictionary:
 			continue
 		if str(home.definition.get("category", "")) != "residential":
 			continue
-		var size: Vector2i = home.definition.get("size", Vector2i(2, 2))
-		if not BuildManager.has_road_access(home.grid_pos, size):
+		if not BuildManager.has_building_road_access(home):
 			counts["road"] += 1
 		if _service_group_is_unlocked("power") and not ServiceManager.power_served_ids.has(home.building_id):
 			counts["power"] += 1
