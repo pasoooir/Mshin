@@ -134,7 +134,7 @@ func _process_immigration() -> void:
 		_immigration_fractional_carry = 0.0
 		return
 	if average_happiness < IMMIGRATION_MIN_HAPPINESS or has_abandoning_house:
-		if _immigration_advice_elapsed >= 30.0:
+		if _immigration_advice_elapsed >= CityRules.MSHIN_IMMIGRATION_ADVICE_INTERVAL:
 			immigration_advice.emit("Citizens need better services and parks. Improve city coverage to attract more residents.")
 			_immigration_advice_elapsed = 0.0
 		return
@@ -175,11 +175,11 @@ func _process_immigration() -> void:
 		immigrants_arrived.emit(arrived, updated_population)
 
 func _immigration_happiness_factor(happiness: float) -> float:
-	if happiness >= 90.0:
+	if happiness >= CityRules.MSHIN_IMMIGRATION_EXCELLENT_HAPPINESS_THRESHOLD:
 		return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[90.0])
-	if happiness >= 80.0:
+	if happiness >= CityRules.MSHIN_IMMIGRATION_HIGH_HAPPINESS_THRESHOLD:
 		return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[80.0])
-	if happiness >= 70.0:
+	if happiness >= CityRules.MSHIN_IMMIGRATION_GOOD_HAPPINESS_THRESHOLD:
 		return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[70.0])
 	return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[60.0])
 
