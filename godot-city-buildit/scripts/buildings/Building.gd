@@ -2630,7 +2630,6 @@ func restore_production_state(saved: Dictionary) -> void:
 	if status == "constructing":
 		construction_paused_remaining_seconds = int(saved.get("construction_paused_remaining_seconds", -1))
 		var saved_construction_finish := int(saved.get("construction_finish_unix", 0))
-		var saved_building_size: Vector2i = definition.get("size", Vector2i(2, 2))
 		if construction_paused_remaining_seconds >= 0:
 			construction_finish_unix = 0
 		elif saved_construction_finish > 0 and not BuildManager.has_building_road_access(self):
