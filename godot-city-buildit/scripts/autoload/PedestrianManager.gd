@@ -3,7 +3,7 @@ extends Node
 const CityPedestrianScript = preload("res://scripts/systems/CityPedestrian.gd")
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const GRID_SIZE := 2.0
-const SIDEWALK_OFFSET := RoadProfiles.get_sidewalk_center_offset(RoadProfiles.CLASS_LEGACY_LOCAL)
+var _sidewalk_offset: float = 0.0
 const PEDESTRIAN_Y := 0.13
 const SPAWN_INTERVAL := 2.8
 const MAX_PEDESTRIANS := 12
@@ -16,6 +16,7 @@ var _active: Array[CityPedestrian] = []
 
 func _ready() -> void:
 	_rng.randomize()
+	_sidewalk_offset = RoadProfiles.get_sidewalk_center_offset(RoadProfiles.CLASS_LEGACY_LOCAL)
 
 func _process(delta: float) -> void:
 	_prune_active()
@@ -83,7 +84,7 @@ func _build_sidewalk_path(route: Array[Vector2i], side_sign: float) -> PackedVec
 		var center := _cell_world_center(route[index])
 		for sample in range(1, 6):
 			var angle := from_angle + angle_delta * float(sample) / 5.0
-			var offset := Vector2(cos(angle), sin(angle)) * SIDEWALK_OFFSET
+			var offset := Vector2(cos(angle), sin(angle)) * _sidewalk_offset
 			points.append(Vector3(center.x + offset.x, PEDESTRIAN_Y, center.z + offset.y))
 	var last_direction := Vector2(route[-1] - route[-2]).normalized()
 	var last_right := Vector2(-last_direction.y, last_direction.x)
