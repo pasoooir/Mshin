@@ -182,7 +182,7 @@ static func pinch_zoom_delta(previous_distance: float, current_distance: float, 
 	if previous_distance <= 0.001 or current_distance <= 0.001:
 		return 0.0
 	var exponent := clampf(maxf(0.0, sensitivity) * 10.0, 0.0, 2.0)
-	var scale_factor := pow(previous_distance / current_distance, exponent)
+	var scale_factor := pow(current_distance / previous_distance, exponent)
 	return maxf(0.0, camera_distance) * (scale_factor - 1.0)
 
 static func touch_centroid(first: Vector2, second: Vector2) -> Vector2:
