@@ -63,7 +63,7 @@ script = ExtResource("4_ghost")
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("2_hud")
 
-[node name="CameraTouchControls" type="Control" parent="."]
+[node name="CameraTouchControls" type="Control" parent="HUD"]
 script = ExtResource("10_camera_controls")
 
 [node name="CitizenFeedback" type="CanvasLayer" parent="."]
