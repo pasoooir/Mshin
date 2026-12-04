@@ -222,7 +222,6 @@ func _has_nearby_utility(building: Node3D, utility_key: String) -> bool:
 func _has_gateway_road_access(building: Node3D) -> bool:
 	if not is_instance_valid(building):
 		return false
-	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
 	return BuildManager.has_building_road_access(building)
 
 func is_building_served(building: Node3D) -> bool:
