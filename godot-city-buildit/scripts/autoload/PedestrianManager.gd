@@ -1,9 +1,9 @@
 extends Node
 
 const CityPedestrianScript = preload("res://scripts/systems/CityPedestrian.gd")
-const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const GRID_SIZE := 2.0
-const SIDEWALK_OFFSET := PlacementGeometry.VEHICLE_HALF_WIDTH + PlacementGeometry.CURB_WIDTH + PlacementGeometry.SIDEWALK_WIDTH * 0.5
+const SIDEWALK_OFFSET := RoadProfiles.get_sidewalk_center_offset(RoadProfiles.CLASS_LEGACY_LOCAL)
 const PEDESTRIAN_Y := 0.13
 const SPAWN_INTERVAL := 2.8
 const MAX_PEDESTRIANS := 12
