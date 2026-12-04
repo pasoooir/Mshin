@@ -7,13 +7,15 @@ var _camera_rig: Node = null
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor_left = 0.0
-	anchor_top = 1.0
+	anchor_top = 0.0
 	anchor_right = 0.0
-	anchor_bottom = 1.0
+	anchor_bottom = 0.0
 	offset_left = 12.0
-	offset_top = -58.0
+	offset_top = get_viewport_rect().size.y * 0.32
 	offset_right = 222.0
-	offset_bottom = -12.0
+	offset_bottom = offset_top + 46.0
+	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
+		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	var panel := PanelContainer.new()
 	panel.name = "CameraControlPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -34,6 +36,10 @@ func _ready() -> void:
 	_add_button(row, "＋", "Raise camera angle", Callable(self, "_tilt_up"))
 	_add_button(row, "－", "Lower camera angle", Callable(self, "_tilt_down"))
 	_add_button(row, "⌂", "Reset camera view", Callable(self, "_reset_camera"))
+
+func _on_viewport_size_changed() -> void:
+	offset_top = get_viewport_rect().size.y * 0.32
+	offset_bottom = offset_top + 46.0
 
 func _add_button(parent: HBoxContainer, caption: String, hint: String, action: Callable) -> void:
 	var button := Button.new()
