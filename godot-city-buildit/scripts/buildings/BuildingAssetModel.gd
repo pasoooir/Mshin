@@ -134,8 +134,13 @@ func _finish_tower_geometry_batch() -> void:
 	for batch_key in _tower_batch_tools.keys():
 		var tool := _tower_batch_tools[batch_key] as SurfaceTool
 		var combined_mesh := tool.commit()
-		if combined_mesh == null or combined_mesh.get_surface_count() == 0:
-			push_error("[BuildingAssetModel] Empty combined tower geometry batch: " + str(batch_key))
+		# SurfaceTool.commit() can return a Mesh object without a renderer RID
+		# under Godot's headless dummy backend. Querying its surface count then
+		# calls mesh_get_surface_count with a null RID and floods GameplaySmoke.
+		# The batch inputs are populated before commit; a null result is the only
+		# safe empty-result check that is portable across render backends.
+		if combined_mesh == null:
+			push_error("[BuildingAssetModel] Failed to commit tower geometry batch: " + str(batch_key))
 			continue
 		var instance := MeshInstance3D.new()
 		instance.name = "TowerGeometryBatch_" + str(batch_key).replace(":", "_")
