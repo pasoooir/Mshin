@@ -81,6 +81,35 @@ static func rects_overlap_physical_area(a: Rect2, b: Rect2) -> bool:
 		and a.end.y > b.position.y + epsilon
 	)
 
+
+## Access probes derived from the exact world-space footprint edges.
+## Each probe is a grid cell immediately outside an edge that overlaps the
+## building frontage. This preserves fractional placement instead of rounding
+## the footprint back to a coarse grid anchor before checking pedestrian access.
+static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dictionary]:
+	var probes: Array[Dictionary] = []
+	var epsilon := PLACEMENT_CONTACT_EPSILON
+	var end_x := origin.x + float(size.x) * GRID_SIZE
+	var end_y := origin.y + float(size.y) * GRID_SIZE
+	var first_x := floori((origin.x + epsilon) / GRID_SIZE)
+	var last_x := floori((end_x - epsilon) / GRID_SIZE)
+	var first_y := floori((origin.y + epsilon) / GRID_SIZE)
+	var last_y := floori((end_y - epsilon) / GRID_SIZE)
+	var north_y := floori((origin.y - epsilon) / GRID_SIZE)
+	var south_y := floori((end_y + epsilon) / GRID_SIZE)
+	var west_x := floori((origin.x - epsilon) / GRID_SIZE)
+	var east_x := floori((end_x + epsilon) / GRID_SIZE)
+	for x in range(first_x, last_x + 1):
+		probes.append({"cell": Vector2i(x, north_y), "direction": Vector2i.UP})
+	for x in range(first_x, last_x + 1):
+		probes.append({"cell": Vector2i(x, south_y), "direction": Vector2i.DOWN})
+	for y in range(first_y, last_y + 1):
+		probes.append({"cell": Vector2i(west_x, y), "direction": Vector2i.LEFT})
+	for y in range(first_y, last_y + 1):
+		probes.append({"cell": Vector2i(east_x, y), "direction": Vector2i.RIGHT})
+	return probes
+
+
 static func access_probe_count(size: Vector2i) -> int:
 	return 2 * (size.x + size.y)
 
