@@ -1,6 +1,8 @@
 class_name TrafficVehicle
 extends Node3D
 
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
+
 signal route_completed
 
 var route: Array[Vector2i] = []
@@ -11,11 +13,11 @@ var station_building_id: String = ""
 var origin_building_id: String = ""
 var route_key: String = ""
 var lane_index: int = 0
-var lane_offset: float = 0.73
+var lane_offset: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET
 var city_overtake_active: bool = false
 var city_overtake_abort: bool = false
 var city_overtake_target_id: int = 0
-var city_lane_offset_current: float = 0.73
+var city_lane_offset_current: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET
 var ground_height: float = 0.05
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0

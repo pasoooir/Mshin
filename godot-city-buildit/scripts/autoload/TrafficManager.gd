@@ -2,6 +2,7 @@ extends Node
 
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 
 signal traffic_changed(demand: int, capacity: int, congestion_ratio: float)
 signal fleet_changed(public_count: int, emergency_count: int)
@@ -43,8 +44,8 @@ const JUNCTION_ALL_RED_SECONDS: float = 0.5
 const JUNCTION_MIN_GREEN_SECONDS: float = 2.0
 const JUNCTION_MAX_GREEN_SECONDS: float = 7.0
 const JUNCTION_RIGHT_OF_WAY_MAX_WAIT_SECONDS: float = 8.0
-const LANE_CENTER_OFFSET: float = 0.73
-const CITY_OVERTAKE_LANE_OFFSET: float = 2.19
+const LANE_CENTER_OFFSET: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET
+const CITY_OVERTAKE_LANE_OFFSET: float = RoadProfiles.LEGACY_OVERTAKE_LANE_OFFSET
 const OVERTAKE_START_GAP: float = 3.25
 const OVERTAKE_MAX_START_GAP: float = 10.0
 const OVERTAKE_CLEAR_GAP: float = 3.5
@@ -521,6 +522,10 @@ func _find_city_leader(vehicle: TrafficVehicle, passing_lane: bool) -> Dictionar
 	return {"vehicle": nearest, "gap": nearest_gap}
 
 func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> bool:
+	# The active 7.4 m legacy/local cross-section has one lane per direction.
+	# Do not invent a passing lane inside that width; wider classes opt in later.
+	if not RoadProfiles.LEGACY_SUPPORTS_OVERTAKING:
+		return false
 	if not is_instance_valid(vehicle) or not is_instance_valid(leader) or not _is_city_traffic_segment(vehicle):
 		return false
 	if vehicle.lane_direction == Vector2i.ZERO or vehicle.city_overtake_active:

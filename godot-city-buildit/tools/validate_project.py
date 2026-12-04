@@ -1068,6 +1068,16 @@ for contract in [
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
 placement_geometry_source = (ROOT / "scripts/systems/BuildingPlacementGeometry.gd").read_text(encoding="utf-8")
+road_profile_source = (ROOT / "scripts/systems/RoadProfileCatalog.gd").read_text(encoding="utf-8")
+for contract in [
+    "CLASS_LEGACY_LOCAL", "CLASS_LOCAL", "CLASS_SECONDARY", "CLASS_MAIN", "CLASS_ARTERIAL", "CLASS_HIGHWAY",
+    "static func validate_profile(road_class: String) -> bool:",
+    "static func get_lane_center_offsets(road_class: String) -> PackedFloat32Array:",
+    "LEGACY_TOTAL_WIDTH: float = 7.40",
+    "LEGACY_CARRIAGEWAY_WIDTH: float = 5.84",
+]:
+    if contract not in road_profile_source:
+        errors.append(f"Central road profile catalog contract is missing: {contract}")
 for contract in [
     "GATEWAY_ROAD_CELL := Vector2i(-23, -1)",
     "const PlacementGeometryScript = preload(\"res://scripts/systems/BuildingPlacementGeometry.gd\")",
@@ -1077,9 +1087,9 @@ for contract in [
 ]:
     if contract not in gateway_source:
         errors.append(f"Gateway connector contract is missing: {contract}")
-if "const ASPHALT_WIDTH: float = 7.4" not in placement_geometry_source:
+if "const ASPHALT_WIDTH: float = RoadProfiles.LEGACY_TOTAL_WIDTH" not in placement_geometry_source:
     errors.append("Shared city asphalt width must remain exactly 7.4 m (two 3.7 m lanes)")
-if "const SIDEWALK_WIDTH: float = 0.7" not in placement_geometry_source or "const VEHICLE_CARRIAGEWAY_WIDTH: float = ASPHALT_WIDTH - (SIDEWALK_WIDTH * 2.0) - (CURB_WIDTH * 2.0)" not in placement_geometry_source or "const VEHICLE_HALF_WIDTH: float = VEHICLE_CARRIAGEWAY_WIDTH * 0.5" not in placement_geometry_source:
+if "const SIDEWALK_WIDTH: float = RoadProfiles.LEGACY_SIDEWALK_WIDTH" not in placement_geometry_source or "const VEHICLE_CARRIAGEWAY_WIDTH: float = RoadProfiles.LEGACY_CARRIAGEWAY_WIDTH" not in placement_geometry_source or "const VEHICLE_HALF_WIDTH: float = VEHICLE_CARRIAGEWAY_WIDTH * 0.5" not in placement_geometry_source:
     errors.append("City road must fit 5.84 m vehicle carriageway, two 0.7 m sidewalks and two 0.08 m curbs inside 7.4 m")
 if "CrossingSidewalkLeft" not in gateway_source or "CrossingSidewalkRight" not in gateway_source or "get_shared_sidewalk_material" not in gateway_source:
     errors.append("Gateway crossing must continue the same inset sidewalk and curb cross-section as city roads")
@@ -1784,8 +1794,8 @@ for contract in [
     "HIGHWAY_LANE_OFFSETS: Array[float] = [24.45, 20.75, 17.05, 13.35, 9.65, 5.95, 2.25]",
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
-    "LANE_CENTER_OFFSET: float = 0.73",
-    "CITY_OVERTAKE_LANE_OFFSET: float = 2.19",
+    "LANE_CENTER_OFFSET: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET",
+    "CITY_OVERTAKE_LANE_OFFSET: float = RoadProfiles.LEGACY_OVERTAKE_LANE_OFFSET",
     "func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:",
     "func _can_overtake_on_right(vehicle: TrafficVehicle, leader: TrafficVehicle) -> bool:",
     "func _city_lane_change_clear(vehicle: TrafficVehicle, target_passing_lane: bool, rear_clearance: float, front_clearance: float) -> bool:",
@@ -1813,7 +1823,7 @@ for contract in [
     "if junction_entry_denied:",
     "TrafficManager.release_junction_entry(self, from_cell)",
     "TrafficManager.get_speed_for_segment(from_cell, to_cell, vehicle_kind)",
-    "var lane_offset: float = 0.73",
+    "var lane_offset: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET",
     "var city_overtake_active: bool = false",
     "var current_speed: float = -1.0",
     "var ground_height: float = 0.05",

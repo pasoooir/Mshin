@@ -2,21 +2,24 @@ extends RefCounted
 ## Shared physical dimensions and placement queries for Mshin's 2 m city grid.
 ## Road rendering, building placement and road-access validation must use this profile.
 
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
+
 const GRID_SIZE: float = 2.0
 const GRID_SNAP_EPSILON: float = 0.001
 const PLACEMENT_CONTACT_EPSILON: float = 0.0001
-const ASPHALT_WIDTH: float = 7.4
-const CURB_WIDTH: float = 0.08
-const CURB_OVERLAP: float = 0.02 # Visual seam tolerance only; it does not expand the 7.4 m physical envelope.
-const SIDEWALK_WIDTH: float = 0.7
-const VEHICLE_CARRIAGEWAY_WIDTH: float = ASPHALT_WIDTH - (SIDEWALK_WIDTH * 2.0) - (CURB_WIDTH * 2.0)
+# Keep the live city envelope stable until road occupancy, building clearance and
+# Gateway geometry are migrated together. New classes are defined in RoadProfiles.
+const ASPHALT_WIDTH: float = RoadProfiles.LEGACY_TOTAL_WIDTH
+const CURB_WIDTH: float = RoadProfiles.LEGACY_CURB_WIDTH
+const CURB_OVERLAP: float = 0.02
+const SIDEWALK_WIDTH: float = RoadProfiles.LEGACY_SIDEWALK_WIDTH
+const VEHICLE_CARRIAGEWAY_WIDTH: float = RoadProfiles.LEGACY_CARRIAGEWAY_WIDTH
 const VEHICLE_HALF_WIDTH: float = VEHICLE_CARRIAGEWAY_WIDTH * 0.5
 const ASPHALT_HALF_WIDTH: float = ASPHALT_WIDTH * 0.5
 
 static func asphalt_width_for_road_level(_road_level: int) -> float:
-	# City-road upgrades change traffic capacity/markings, never the physical carriageway width.
+	# Road upgrade level is not a road classification; it never changes physical width.
 	return ASPHALT_WIDTH
-
 
 static func pedestrian_edge_offset() -> float:
 	return VEHICLE_HALF_WIDTH + CURB_WIDTH
@@ -61,10 +64,8 @@ static func world_to_footprint_anchor(world_position: Vector3, size: Vector2i) -
 	var anchor_world := world_to_footprint_origin(world_position, size)
 	return Vector2i(floori((anchor_world.x + GRID_SNAP_EPSILON) / GRID_SIZE), floori((anchor_world.y + GRID_SNAP_EPSILON) / GRID_SIZE))
 
-
 static func grid_cell_world_rect(cell: Vector2i) -> Rect2:
 	return footprint_world_rect(cell, Vector2i.ONE)
-
 
 ## Returns true only when the rectangles share positive area. Border contact is allowed.
 static func rects_overlap_area(a: Rect2, b: Rect2) -> bool:
@@ -81,7 +82,6 @@ static func rects_overlap_physical_area(a: Rect2, b: Rect2) -> bool:
 		and a.end.y > b.position.y + epsilon
 	)
 
-
 ## Access probes derived from the exact world-space footprint edges.
 ## Each probe is a grid cell immediately outside an edge that overlaps the
 ## building frontage. This preserves fractional placement instead of rounding
@@ -95,9 +95,6 @@ static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dic
 	var last_x := floori((end_x - epsilon) / GRID_SIZE)
 	var first_y := floori((origin.y + epsilon) / GRID_SIZE)
 	var last_y := floori((end_y - epsilon) / GRID_SIZE)
-	# The frontage cells overlap the footprint's edge span. The adjacent
-	# sidewalk cell is one cell beyond the first/last overlapped cell; simply
-	# flooring origin - epsilon is wrong for every non-grid-aligned origin.
 	var north_y := floori((origin.y + epsilon) / GRID_SIZE) - 1
 	var south_y := floori((end_y - epsilon) / GRID_SIZE) + 1
 	var west_x := floori((origin.x + epsilon) / GRID_SIZE) - 1
@@ -111,7 +108,6 @@ static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dic
 	for y in range(first_y, last_y + 1):
 		probes.append({"cell": Vector2i(east_x, y), "heading": Vector2i.RIGHT, "distance": 0, "junction_exit": false})
 	return probes
-
 
 static func access_probe_count(size: Vector2i) -> int:
 	return 2 * (size.x + size.y)
@@ -145,7 +141,6 @@ static func is_footprint_clear_of_roads(road_system: Node, anchor: Vector2i, siz
 	if include_pedestrian_surface:
 		if road_system.has_method("does_footprint_overlap_road_surface"):
 			return not road_system.does_footprint_overlap_road_surface(anchor, size)
-		# Compatibility path for older road-system implementations.
 		for x in range(size.x):
 			for y in range(size.y):
 				var cell := anchor + Vector2i(x, y)

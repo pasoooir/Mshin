@@ -2708,14 +2708,14 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var east_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
 	var west_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(-1, 0))
 	_check(east_lane.z > east_center.z and west_lane.z < east_center.z, "Opposing traffic must occupy opposite right-hand lanes, never drive head-on in one lane.")
-	_check(is_equal_approx(lane_probe.city_lane_offset_current, TrafficManager.LANE_CENTER_OFFSET) and is_equal_approx(TrafficManager.CITY_OVERTAKE_LANE_OFFSET, 2.19), "City traffic must use the inner lane normally and reserve the driver's right-hand outer lane for overtaking.")
+	_check(is_equal_approx(lane_probe.city_lane_offset_current, TrafficManager.LANE_CENTER_OFFSET) and is_equal_approx(TrafficManager.CITY_OVERTAKE_LANE_OFFSET, TrafficManager.LANE_CENTER_OFFSET), "Local traffic must use the single right-hand lane centre and must not create an extra passing lane.")
 	var public_city_probe := TrafficVehicle.new()
 	public_city_probe.vehicle_kind = "highway"
 	public_city_probe.route = [Vector2i(0, 0), Vector2i(1, 0)]
 	_check(TrafficManager._is_city_traffic_segment(public_city_probe), "Highway-origin public vehicles must switch to city lane rules after entering the city street network.")
 	public_city_probe.city_lane_offset_current = TrafficManager.CITY_OVERTAKE_LANE_OFFSET
 	var right_pass_position := public_city_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
-	_check(is_equal_approx(right_pass_position.z - public_city_probe._cell_center(Vector2i.ZERO).z, TrafficManager.CITY_OVERTAKE_LANE_OFFSET), "The temporary passing lane must be physically on the vehicle's right-hand side.")
+	_check(is_equal_approx(right_pass_position.z - public_city_probe._cell_center(Vector2i.ZERO).z, TrafficManager.LANE_CENTER_OFFSET), "Highway-origin traffic must merge into the same right-hand local lane as city traffic.")
 	public_city_probe.free()
 	lane_probe.free()
 
@@ -2760,43 +2760,13 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(not TrafficManager.is_frontmost_vehicle_in_lane(follower), "A vehicle with another vehicle ahead in its lane must not be treated as the frontmost stopped vehicle.")
 	_check(TrafficManager.is_frontmost_vehicle_in_lane(leader), "The leading vehicle with no vehicle ahead in its lane must be eligible for the four-second release.")
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
-	leader.route_distance = 14.0
-	leader.global_position = Vector3(6.0, 0.0, 0.0)
+	leader.route_distance = 1.0
+	leader.global_position = Vector3(0.5, 0.0, 0.0)
 	leader.current_speed = 0.0
-	_check(TrafficManager._can_overtake_on_right(follower, leader), "A clear right-hand passing lane must permit a safe overtake.")
+	_check(not TrafficManager._can_overtake_on_right(follower, leader), "A local street with one lane per direction must never permit passing within its narrow carriageway.")
 	TrafficManager._update_city_overtake_state(follower)
-	_check(follower.city_overtake_active, "A vehicle approaching a slower leader must move into the driver's right-hand passing lane.")
-	follower.city_overtake_active = false
-	var oncoming_probe := TrafficVehicle.new()
-	traffic_test_world.add_child(oncoming_probe)
-	oncoming_probe.route_key = "opposing-overtake-test"
-	oncoming_probe.lane_direction = Vector2i(-1, 0)
-	oncoming_probe.global_position = follower.global_position + Vector3(6.0, 0.0, 0.0)
-	TrafficManager._active_vehicles.append(oncoming_probe)
-	_check(TrafficManager._can_overtake_on_right(follower, leader), "Opposing traffic in its physically separated carriageway must not block a same-direction passing lane.")
-	TrafficManager._active_vehicles.erase(oncoming_probe)
-	oncoming_probe.queue_free()
-	var passing_lane_probe := TrafficVehicle.new()
-	traffic_test_world.add_child(passing_lane_probe)
-	passing_lane_probe.lane_direction = follower.lane_direction
-	passing_lane_probe.city_overtake_active = true
-	passing_lane_probe.global_position = follower.global_position + Vector3(4.0, 0.0, 0.0)
-	TrafficManager._active_vehicles.append(passing_lane_probe)
-	_check(not TrafficManager._can_overtake_on_right(follower, leader), "A vehicle already occupying the same-direction passing lane must block another overtake.")
-	# Simulate a vehicle entering the passing lane after this car has begun its pass.
-	follower.city_overtake_active = true
-	follower.city_overtake_abort = false
-	follower.city_overtake_target_id = leader.get_instance_id()
-	leader.global_position = Vector3(3.0, 0.0, 0.0)
-	TrafficManager._update_city_overtake_state(follower)
-	_check(follower.city_overtake_active and follower.city_overtake_abort, "A new same-direction passing-lane conflict must abort an active overtake.")
-	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "An aborted overtake must hold until the original lane is clear.")
-	TrafficManager._active_vehicles.erase(passing_lane_probe)
-	leader.global_position = Vector3(8.0, 0.0, 0.0)
-	TrafficManager._update_city_overtake_state(follower)
-	_check(not follower.city_overtake_active and not follower.city_overtake_abort, "An aborted vehicle must return to its original lane as soon as the return gap is safe.")
-	passing_lane_probe.queue_free()
-	follower.city_overtake_target_id = 0
+	_check(not follower.city_overtake_active, "A slower leader must be followed safely instead of triggering an unsafe local-road lane change.")
+	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A local-road follower must remain behind its stopped leader when no passing lane exists.")
 	leader.route_distance = 9.5
 	leader.global_position = Vector3(1.5, 0.0, 0.0)
 	follower.congestion_release_active = true
@@ -3166,8 +3136,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l1, white_l1, sidewalk_l1, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 1)
-	_check(_surface_tool_vertex_count(yellow_l1) == 0, "A level 1 straight road must not use a broken yellow opposing-traffic divider.")
-	_check(_surface_tool_vertex_count(white_l1) == 60, "A level 1 straight road must render a continuous wide white median, two dashed same-direction lane separators and direction arrows.")
+	_check(_surface_tool_vertex_count(yellow_l1) == 6, "A level 1 two-way street must use a continuous yellow opposing-traffic centerline.")
+	_check(_surface_tool_vertex_count(white_l1) == 18, "A level 1 local road must render white direction arrows without narrow extra lane dividers.")
 
 	var yellow_l2 := SurfaceTool.new()
 	var white_l2 := SurfaceTool.new()
@@ -3176,8 +3146,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l2, white_l2, sidewalk_l2, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 2)
-	_check(_surface_tool_vertex_count(yellow_l2) == 0, "Upgraded roads must retain the solid white opposing-traffic median.")
-	_check(_surface_tool_vertex_count(white_l2) == 42, "Upgraded roads must keep the continuous median and four-lane divider geometry.")
+	_check(_surface_tool_vertex_count(yellow_l2) == 6, "Upgraded two-way roads must retain the continuous yellow opposing-traffic centerline.")
+	_check(_surface_tool_vertex_count(white_l2) == 18, "Road upgrade level must not invent extra physical lanes inside the local-road width.")
 
 	var yellow_end := SurfaceTool.new()
 	var white_end := SurfaceTool.new()
@@ -3186,7 +3156,7 @@ func _test_road_painting_drag(road_system) -> void:
 	white_end.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_end.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_end, white_end, sidewalk_end, Vector2i.ZERO, RoadSystemScript.TILE_END, straight_dirs, 1)
-	_check(_surface_tool_vertex_count(yellow_end) == 0 and _surface_tool_vertex_count(white_end) == 42, "A terminal road tile must emit one continuous white median and both lane dividers without duplicate opposite-arm markings.")
+	_check(_surface_tool_vertex_count(yellow_end) == 6 and _surface_tool_vertex_count(white_end) == 0, "A terminal local-road tile must emit one continuous yellow centerline without fabricated lane dividers.")
 
 	var yellow_cross := SurfaceTool.new()
 	var white_cross := SurfaceTool.new()

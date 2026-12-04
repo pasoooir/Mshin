@@ -1,0 +1,36 @@
+extends SceneTree
+
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+
+func _initialize() -> void:
+	var failed := false
+	if not RoadProfiles.validate_all_profiles():
+		push_error("[RoadProfileCatalogSmoke] One or more road profiles have inconsistent widths.")
+		failed = true
+	if not is_equal_approx(PlacementGeometry.ASPHALT_WIDTH, 7.4):
+		push_error("[RoadProfileCatalogSmoke] Legacy city/Gateway envelope changed unexpectedly.")
+		failed = true
+	if not is_equal_approx(PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH, 5.84):
+		push_error("[RoadProfileCatalogSmoke] Legacy carriageway width changed unexpectedly.")
+		failed = true
+	var local_offsets := RoadProfiles.get_lane_center_offsets(RoadProfiles.CLASS_LOCAL)
+	if local_offsets.size() != 2 or not is_equal_approx(local_offsets[0], -1.46) or not is_equal_approx(local_offsets[1], 1.46):
+		push_error("[RoadProfileCatalogSmoke] Local-road lane centre offsets are invalid.")
+		failed = true
+	var legacy_offsets := RoadProfiles.get_lane_center_offsets(RoadProfiles.CLASS_LEGACY_LOCAL)
+	if legacy_offsets.size() != 2 or not is_equal_approx(legacy_offsets[0], -1.46) or not is_equal_approx(legacy_offsets[1], 1.46):
+		push_error("[RoadProfileCatalogSmoke] Active legacy street must use one centred lane per direction.")
+		failed = true
+	if RoadProfiles.LEGACY_SUPPORTS_OVERTAKING:
+		push_error("[RoadProfileCatalogSmoke] Narrow local streets must not expose a passing lane.")
+		failed = true
+	var arterial := RoadProfiles.get_profile(RoadProfiles.CLASS_ARTERIAL)
+	if int(arterial.get("lane_count", 0)) != 6 or str(arterial.get("centerline", "")) != "double_yellow":
+		push_error("[RoadProfileCatalogSmoke] Arterial profile does not describe six lanes and a double-yellow separator.")
+		failed = true
+	if failed:
+		quit(1)
+		return
+	print("[RoadProfileCatalogSmoke] PASS: class profiles, dimensional sums and legacy compatibility verified.")
+	quit(0)

@@ -6,6 +6,7 @@ signal road_upgraded(grid_pos: Vector2i, new_level: int)
 signal road_mode_changed(active: bool)
 
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
@@ -30,7 +31,7 @@ const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72
 const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12
 const ROAD_MARKING_Y: float = 0.088
 const CITY_CENTERLINE_SOLID_WIDTH: float = 0.18
-const CITY_LANE_DIVIDER_OFFSET: float = 1.46
+const CITY_LANE_DIVIDER_OFFSET: float = RoadProfiles.LEGACY_LANE_DIVIDER_OFFSET
 const CITY_LANE_DASH_LENGTH: float = 0.62
 const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
@@ -1058,9 +1059,9 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			))
 			surface_tool.add_vertex(point)
 
-func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
-	# Junction approaches receive their own zebra crossing and stop line.
-	# Do not draw lane dividers through the conflict area.
+func _add_road_markings(yellow_surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
+	# The active local street is one lane per direction. Yellow separates
+	# opposing flows; white is reserved for crosswalks, stop bars and arrows.
 	if tile_kind in [TILE_CROSS, TILE_T]:
 		for direction in arms:
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
@@ -1069,23 +1070,13 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		return
 
 	if tile_kind == TILE_STRAIGHT:
-		# The solid white centre line divides opposing carriageways. Dashed
-		# white separators split each direction into a normal and a right-pass lane.
 		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
-		_add_city_lane_dividers(white_surface_tool, grid_pos, straight_axis)
-		if road_level == 1:
-			_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)
+		_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)
 	elif tile_kind == TILE_CORNER:
 		for direction in arms:
-			_add_solid_centerline_arm(white_surface_tool, grid_pos, direction)
-			_add_city_lane_dividers(white_surface_tool, grid_pos, direction)
+			_add_solid_centerline_arm(yellow_surface_tool, grid_pos, direction)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
-	elif tile_kind == TILE_END and not arms.is_empty():
-		# An end tile exposes two render arms along one axis. Emit the white
-		# lane dividers once, not once per opposite arm.
-		if road_level > 1:
-			_add_lane_divider_dashes(white_surface_tool, grid_pos, arms[0], road_level)
 
 	var main_axis := Vector2i.ZERO
 	if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT):
@@ -1097,12 +1088,10 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	if main_axis == Vector2i.ZERO:
 		return
 
-	# A continuous white centre line is the hard visual boundary between
-	# opposing traffic. Keep junction conflict areas clear for turn movements.
+	# A continuous yellow centre line separates opposing traffic on every
+	# straight/terminal segment; intersection conflict areas remain clear.
 	if tile_kind in [TILE_STRAIGHT, TILE_END]:
-		_add_solid_city_centerline(white_surface_tool, grid_pos, main_axis)
-		if tile_kind == TILE_END:
-			_add_city_lane_dividers(white_surface_tool, grid_pos, main_axis)
+		_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
 
 func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
@@ -1172,7 +1161,7 @@ func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direct
 		return
 	var lateral: Vector2i = Vector2i(-direction.y, direction.x)
 	for side_sign: float in [-1.0, 1.0]:
-		var lane_center: Vector3 = _direction_to_world(lateral) * (1.62 * side_sign)
+		var lane_center: Vector3 = _direction_to_world(lateral) * (RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET * side_sign)
 		var arrow_direction: Vector2i = direction if side_sign > 0.0 else -direction
 		var forward: Vector3 = _direction_to_world(arrow_direction)
 		var side: Vector3 = _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))

@@ -150,18 +150,27 @@ func _run() -> void:
 	# the combined chunk can accidentally pass because the seeded Gateway road
 	# already contains white markings.
 	var committed_white_vertices := 0
+	var committed_yellow_vertices := 0
 	for x in range(2, 6):
 		var tile_instance: Node3D = road_system.call("_create_road_mesh", Vector2i(x, 0))
 		if tile_instance is MeshInstance3D and tile_instance.mesh is ArrayMesh:
 			var tile_mesh := tile_instance.mesh as ArrayMesh
 			for surface_index in range(tile_mesh.get_surface_count()):
-				if tile_mesh.surface_get_material(surface_index) == road_system.call("_get_white_marking_material"):
-					var tile_vertices: Variant = tile_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
-					if tile_vertices is PackedVector3Array:
-						committed_white_vertices += tile_vertices.size()
+				var tile_material: Material = tile_mesh.surface_get_material(surface_index)
+				var tile_vertices: Variant = tile_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+				if not tile_vertices is PackedVector3Array:
+					continue
+				if tile_material == road_system.call("_get_white_marking_material"):
+					committed_white_vertices += tile_vertices.size()
+				elif tile_material == road_system.call("_get_yellow_marking_material"):
+					committed_yellow_vertices += tile_vertices.size()
 		tile_instance.free()
 	if committed_white_vertices <= 0:
 		push_error("[RoadVisualSmoke] Newly committed player-built tiles contain no permanent white lane-marking geometry.")
+		await _finish(1, scene, road_system)
+		return
+	if committed_yellow_vertices <= 0:
+		push_error("[RoadVisualSmoke] Newly committed two-way road tiles contain no permanent yellow opposing-traffic centerline.")
 		await _finish(1, scene, road_system)
 		return
 

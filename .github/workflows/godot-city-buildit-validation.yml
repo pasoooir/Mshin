@@ -60,6 +60,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-modular-highway.log; then exit 1; fi
           grep -F "[ModularHighwaySmoke] PASS" /tmp/godot-modular-highway.log
 
+      - name: Central road profile catalog smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/RoadProfileCatalogSmoke.gd 2>&1 | tee /tmp/godot-road-profiles.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-profiles.log; then exit 1; fi
+          grep -F "[RoadProfileCatalogSmoke] PASS" /tmp/godot-road-profiles.log
+
       - name: Player account save-path isolation smoke test
         run: |
           set -o pipefail
