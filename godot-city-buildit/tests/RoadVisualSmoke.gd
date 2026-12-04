@@ -88,7 +88,6 @@ func _run() -> void:
 	camera_rig.focus_zoom_target = -1.0
 	camera_rig.is_focus_animating = false
 	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.orbit_velocity = 0.0
 	camera_rig._update_camera_transform()
 	road_system.clear_roads()
 	road_system.seed_starter_access()
