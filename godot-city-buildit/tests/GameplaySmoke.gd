@@ -5709,7 +5709,6 @@ func _test_mayor_xp_progression() -> void:
 	var previous_experience := GameManager.experience
 	var previous_simoleons := EconomyManager.simoleons
 	var previous_keys := EconomyManager.golden_keys
-	var previous_materials: Array = LevelProgression.unlocked_materials.duplicate(true)
 	var previous_commercial: Array = LevelProgression.unlocked_commercial.duplicate(true)
 	var previous_services: Array = LevelProgression.unlocked_services.duplicate(true)
 	var previous_features: Array = LevelProgression.unlocked_features.duplicate(true)
@@ -5724,6 +5723,8 @@ func _test_mayor_xp_progression() -> void:
 	GameManager.level = 4
 	GameManager.experience = 0
 	_check(GameManager.get_xp_needed() == 150, "Mayor Level 4 must require 150 XP to reach Level 5.")
+	_check(LevelProgression.is_material_unlocked("metal") and LevelProgression.is_material_unlocked("nails"), "Level 1 raw and crafted materials must unlock from their production catalog entries.")
+	_check(LevelProgression.is_material_unlocked("hammer") and not LevelProgression.is_material_unlocked("plastic"), "Material unlock checks must follow catalog levels rather than a duplicated progression list.")
 	GameManager.add_experience(149)
 	_check(GameManager.level == 4 and GameManager.experience == 149, "Mayor Level must not increase before the full next-level XP threshold is reached.")
 	GameManager.add_experience(1)
@@ -5735,7 +5736,6 @@ func _test_mayor_xp_progression() -> void:
 	GameManager.level = previous_level
 	GameManager.experience = previous_experience
 	AchievementManager.unlocked = previous_achievements
-	LevelProgression.unlocked_materials = previous_materials
 	LevelProgression.unlocked_commercial = previous_commercial
 	LevelProgression.unlocked_services = previous_services
 	LevelProgression.unlocked_features = previous_features
