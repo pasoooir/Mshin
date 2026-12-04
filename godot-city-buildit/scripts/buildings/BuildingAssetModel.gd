@@ -3,6 +3,9 @@ class_name BuildingAssetModel
 
 const SurfaceLibrary = preload("res://scripts/buildings/BuildingSurfaceLibrary.gd")
 static var _material_cache: Dictionary = {}
+var _tower_batch_active := false
+var _tower_batch_tools: Dictionary = {}
+var _tower_batch_materials: Dictionary = {}
 @export var asset_type: String = ""
 
 func _ready() -> void:
@@ -75,6 +78,11 @@ func _material(color: Color, surface: String) -> StandardMaterial3D:
 	return material
 
 func _box(size: Vector3, pos: Vector3, color: Color, surface: String = "plaster", rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	if _tower_batch_active:
+		var box_mesh := BoxMesh.new()
+		box_mesh.size = size
+		_append_tower_batch_mesh(box_mesh, pos, rot, color, surface)
+		return null
 	var node := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -86,15 +94,56 @@ func _box(size: Vector3, pos: Vector3, color: Color, surface: String = "plaster"
 	return node
 
 func _cylinder(radius: float, height: float, pos: Vector3, color: Color, surface: String = "metal") -> void:
-	var node := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
+	if _tower_batch_active:
+		_append_tower_batch_mesh(mesh, pos, Vector3.ZERO, color, surface)
+		return
+	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = _material(color, surface)
 	node.position = pos
 	add_child(node)
+
+
+func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Color, surface: String) -> void:
+	var batch_key := surface + ":" + color.to_html(false)
+	var tool: SurfaceTool
+	if _tower_batch_tools.has(batch_key):
+		tool = _tower_batch_tools[batch_key] as SurfaceTool
+	else:
+		tool = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_material(_material(color, surface))
+		_tower_batch_tools[batch_key] = tool
+		_tower_batch_materials[batch_key] = _material(color, surface)
+	var local_transform := Transform3D(Basis.from_euler(rot), pos)
+	tool.append_from(mesh, 0, local_transform)
+
+
+func _begin_tower_geometry_batch() -> void:
+	_tower_batch_tools.clear()
+	_tower_batch_materials.clear()
+	_tower_batch_active = true
+
+
+func _finish_tower_geometry_batch() -> void:
+	_tower_batch_active = false
+	for batch_key in _tower_batch_tools.keys():
+		var tool := _tower_batch_tools[batch_key] as SurfaceTool
+		var combined_mesh := tool.commit()
+		if combined_mesh == null or combined_mesh.get_surface_count() == 0:
+			push_error("[BuildingAssetModel] Empty combined tower geometry batch: " + str(batch_key))
+			continue
+		var instance := MeshInstance3D.new()
+		instance.name = "TowerGeometryBatch_" + str(batch_key).replace(":", "_")
+		instance.mesh = combined_mesh
+		instance.material_override = _tower_batch_materials[batch_key] as Material
+		add_child(instance)
+	_tower_batch_tools.clear()
+	_tower_batch_materials.clear()
 
 func _window(pos: Vector3, width: float, height: float) -> void:
 	_box(Vector3(width + 0.14, height + 0.14, 0.10), pos, Color("#D9CBB0"), "painted_metal")
@@ -179,27 +228,93 @@ func _build_furniture_store() -> void:
 
 
 # LA residential showcase pack. Each silhouette is built once at instantiation.
+# Shared visual language taken from the mandatory Mshin tower reference:
+# deep reflective blue glazing, fine dark mullions, light metal frames,
+# warm beige vertical cladding, a detailed podium and an engineered roof.
+func _build_reference_style_tower(body_height: float, floor_count: int, beige_side: int, roof_variant: int) -> void:
+	_begin_tower_geometry_batch()
+	var glass := Color("#17466F")
+	var glass_highlight := Color("#28658F")
+	var mullion := Color("#263746")
+	var frame := Color("#D7E0E3")
+	var warm_cladding := Color("#B8A18A")
+	var pale_cladding := Color("#E2E4E1")
+	var podium_y := 2.35
+	var roof_y := podium_y + body_height
+
+	# Multi-level podium and glazed lobby.
+	_box(Vector3(3.55, 0.34, 3.55), Vector3(0, 0.28, 0), Color("#AEB8BA"), "concrete")
+	_box(Vector3(3.42, 1.55, 3.42), Vector3(0, 1.20, 0), pale_cladding, "concrete")
+	_box(Vector3(3.48, 0.18, 3.48), Vector3(0, 2.04, 0), frame, "metal")
+	_box(Vector3(3.12, 0.92, 3.12), Vector3(0, 2.52, 0), glass_highlight, "glass")
+	_box(Vector3(3.58, 0.16, 3.58), Vector3(0, 2.98, 0), pale_cladding, "metal")
+	# Main tower mass.
+	_box(Vector3(2.94, body_height, 2.94), Vector3(0, podium_y + body_height * 0.5, 0), glass, "glass")
+
+	# Four continuous glazed elevations with a disciplined floor-by-floor grid.
+	var facade_offset := 1.505
+	var window_height := (body_height - 0.18) / float(floor_count)
+	for side in range(4):
+		var side_sign := 1.0 if side < 2 else -1.0
+		var facade_z := facade_offset * side_sign if side % 2 == 0 else 0.0
+		var facade_x := facade_offset * side_sign if side % 2 == 1 else 0.0
+		var panel_size := Vector3(2.82, body_height - 0.12, 0.055) if side % 2 == 0 else Vector3(0.055, body_height - 0.12, 2.82)
+		_box(panel_size, Vector3(facade_x, podium_y + body_height * 0.5, facade_z), glass_highlight, "glass")
+		for mullion_index in range(7):
+			var offset := -1.22 + float(mullion_index) * 0.407
+			var bar_size := Vector3(0.045, body_height, 0.075) if side % 2 == 0 else Vector3(0.075, body_height, 0.045)
+			var bar_pos := Vector3(offset, podium_y + body_height * 0.5, facade_z + side_sign * 0.045) if side % 2 == 0 else Vector3(facade_x + side_sign * 0.045, podium_y + body_height * 0.5, offset)
+			_box(bar_size, bar_pos, mullion, "painted_metal")
+		for floor_index in range(floor_count + 1):
+			var y := podium_y + float(floor_index) * window_height
+			var band_size := Vector3(2.90, 0.055, 0.085) if side % 2 == 0 else Vector3(0.085, 0.055, 2.90)
+			var band_pos := Vector3(0, y, facade_z + side_sign * 0.052) if side % 2 == 0 else Vector3(facade_x + side_sign * 0.052, y, 0)
+			_box(band_size, band_pos, frame, "painted_metal")
+
+	# Distinctive warm stone / champagne-metal fins, as in the supplied tower.
+	if beige_side == 0:
+		_box(Vector3(0.38, body_height + 0.28, 0.16), Vector3(0.93, podium_y + body_height * 0.5, 1.57), warm_cladding, "concrete")
+		_box(Vector3(0.24, body_height * 0.55, 0.18), Vector3(-1.18, podium_y + body_height * 0.28, 1.57), pale_cladding, "metal")
+	elif beige_side == 1:
+		_box(Vector3(0.38, body_height + 0.28, 0.16), Vector3(-0.93, podium_y + body_height * 0.5, 1.57), warm_cladding, "concrete")
+		_box(Vector3(0.24, body_height * 0.62, 0.18), Vector3(1.18, podium_y + body_height * 0.31, 1.57), pale_cladding, "metal")
+	else:
+		_box(Vector3(0.34, body_height + 0.28, 0.16), Vector3(0.0, podium_y + body_height * 0.5, 1.57), warm_cladding, "concrete")
+
+	# Deep roof parapet, mechanical housings and a visible steel roof lattice.
+	_box(Vector3(3.18, 0.18, 3.18), Vector3(0, roof_y + 0.12, 0), frame, "metal")
+	for x in [-1.48, 1.48]:
+		_box(Vector3(0.12, 0.34, 3.12), Vector3(x, roof_y + 0.28, 0), pale_cladding, "metal")
+	for z in [-1.48, 1.48]:
+		_box(Vector3(3.12, 0.34, 0.12), Vector3(0, roof_y + 0.28, z), pale_cladding, "metal")
+	for index in range(7):
+		var x := -1.22 + float(index) * 0.405
+		_box(Vector3(0.055, 0.055, 2.72), Vector3(x, roof_y + 0.43, 0), frame, "metal")
+	for index in range(5):
+		var z := -1.08 + float(index) * 0.54
+		_box(Vector3(2.72, 0.055, 0.055), Vector3(0, roof_y + 0.43, z), frame, "metal")
+	for index in range(3):
+		var mech := Vector3(0.42, 0.22, 0.38)
+		_box(mech, Vector3(-0.82 + float(index) * 0.82, roof_y + 0.25, -0.82), Color("#7D898C"), "metal")
+		_cylinder(0.075, 0.06, Vector3(-0.82 + float(index) * 0.82, roof_y + 0.39, -0.82), Color("#C7D0D0"), "metal")
+	if roof_variant == 1:
+		_box(Vector3(0.72, 0.16, 0.72), Vector3(0, roof_y + 0.62, 0), Color("#7D9AA7"), "glass")
+	elif roof_variant == 2:
+		_box(Vector3(1.15, 0.24, 0.72), Vector3(0, roof_y + 0.62, 0), Color("#6D7D84"), "metal")
+
+	# Articulated entrance canopy and cylindrical glass lobby feature.
+	_box(Vector3(1.72, 0.12, 0.72), Vector3(0, 3.08, 1.92), frame, "metal")
+	_cylinder(0.42, 0.84, Vector3(0, 3.42, 1.66), glass_highlight, "glass")
+	_finish_tower_geometry_batch()
+
+
 func _build_la_glass_tower() -> void:
-	_box(Vector3(3.0, 0.42, 3.0), Vector3(0, 0.34, 0), Color("#D8DDE0"), "concrete")
-	_box(Vector3(2.58, 9.2, 2.58), Vector3(0, 5.15, 0), Color("#75B8C7"), "glass")
-	_box(Vector3(2.76, 0.20, 2.76), Vector3(0, 0.70, 0), Color("#D9E2E3"), "metal")
-	_box(Vector3(2.82, 0.18, 2.82), Vector3(0, 9.78, 0), Color("#DCE6E8"), "metal")
-	for y in [2.15, 3.75, 5.35, 6.95, 8.55]:
-		_box(Vector3(2.68, 0.055, 2.68), Vector3(0, y, 0), Color("#D4E5E8"), "metal")
-	_box(Vector3(0.12, 8.9, 2.72), Vector3(-0.82, 5.15, 0), Color("#E4F0F0"), "metal")
-	_box(Vector3(0.12, 8.9, 2.72), Vector3(0.82, 5.15, 0), Color("#E4F0F0"), "metal")
-	_box(Vector3(2.2, 0.34, 2.2), Vector3(0, 10.02, 0), Color("#A9C7CB"), "glass")
+	_build_reference_style_tower(9.2, 12, 0, 0)
+
 
 func _build_la_dome_tower() -> void:
-	_box(Vector3(3.12, 0.5, 3.12), Vector3(0, 0.38, 0), Color("#D8D3C9"), "concrete")
-	_box(Vector3(2.7, 5.4, 2.7), Vector3(0, 3.25, 0), Color("#E7E5DD"), "plaster")
-	for y in [1.65, 2.85, 4.05, 5.25]:
-		_box(Vector3(2.78, 0.16, 2.78), Vector3(0, y, 0), Color("#C7BDAA"), "concrete")
-	_box(Vector3(2.82, 0.20, 2.82), Vector3(0, 6.05, 0), Color("#B89A6D"), "metal")
-	_sphere(1.34, Vector3(0, 7.05, 0), Color("#78AFC0"), "glass", 0.82)
-	_cylinder(0.12, 0.52, Vector3(0, 8.18, 0), Color("#D5C6A4"), "metal")
-	_box(Vector3(0.12, 4.6, 0.08), Vector3(0, 3.1, 1.39), Color("#D2C6B2"), "metal")
-	_box(Vector3(0.12, 4.6, 0.08), Vector3(0, 3.1, -1.39), Color("#D2C6B2"), "metal")
+	_build_reference_style_tower(7.8, 10, 1, 1)
+
 
 func _build_la_modern_apartment() -> void:
 	_box(Vector3(3.2, 0.42, 3.2), Vector3(0, 0.34, 0), Color("#D6D8D2"), "concrete")
@@ -228,15 +343,7 @@ func _build_la_roof_garden_villa() -> void:
 
 # Commercial and office forms use different massing, not a recolored generic shop.
 func _build_la_office_tower() -> void:
-	_box(Vector3(3.18, 0.46, 3.18), Vector3(0, 0.34, 0), Color("#B9C5C8"), "concrete")
-	_box(Vector3(2.72, 7.2, 2.72), Vector3(0, 4.15, 0), Color("#5C91A5"), "glass")
-	_box(Vector3(3.0, 0.52, 3.0), Vector3(0, 0.86, 0), Color("#D8DADD"), "concrete")
-	_box(Vector3(2.9, 0.18, 2.9), Vector3(0, 7.82, 0), Color("#D5E0E1"), "metal")
-	for y in [1.8, 3.1, 4.4, 5.7, 7.0]:
-		_box(Vector3(2.82, 0.06, 2.82), Vector3(0, y, 0), Color("#C6D7D9"), "metal")
-	_box(Vector3(1.2, 0.38, 1.2), Vector3(0, 8.1, 0), Color("#6F8790"), "metal")
-	_box(Vector3(0.10, 6.9, 2.78), Vector3(-0.88, 4.12, 0), Color("#DCE8E8"), "metal")
-	_box(Vector3(0.10, 6.9, 2.78), Vector3(0.88, 4.12, 0), Color("#DCE8E8"), "metal")
+	_build_reference_style_tower(8.5, 11, 2, 2)
 
 func _build_la_commercial_arcade() -> void:
 	_box(Vector3(3.22, 0.42, 3.22), Vector3(0, 0.32, 0), Color("#D4C9B8"), "concrete")

@@ -5,11 +5,56 @@ const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
+const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
 
 
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
+	for tower_contract in [
+		"func _build_reference_style_tower(",
+		"_begin_tower_geometry_batch()",
+		"_finish_tower_geometry_batch()",
+		"_append_tower_batch_mesh(",
+		"Color(\"#17466F\")",
+		"Color(\"#28658F\")",
+		"Color(\"#263746\")",
+		"Color(\"#B8A18A\")",
+		"for floor_index in range(floor_count + 1)",
+		"for mullion_index in range(7)",
+		"roof_y + 0.43",
+		"func _build_la_glass_tower()",
+		"func _build_la_dome_tower()",
+		"func _build_la_office_tower()"
+	]:
+		if not tower_model_source.contains(tower_contract):
+			push_error("[VisualPresentationSmoke] Reference-style tower facade contract is missing: " + tower_contract)
+			get_tree().quit(1)
+			return
+	for tower_type in ["la_glass_tower", "la_dome_tower", "la_office_tower"]:
+		var tower_model := BuildingAssetModelScript.new()
+		tower_model.asset_type = tower_type
+		add_child(tower_model)
+		await get_tree().process_frame
+		var tower_mesh_nodes := tower_model.find_children("*", "MeshInstance3D", true, false)
+		var tower_vertex_count := 0
+		for mesh_node in tower_mesh_nodes:
+			if mesh_node is MeshInstance3D and mesh_node.mesh != null:
+				for surface_index in range(mesh_node.mesh.get_surface_count()):
+					var surface_arrays: Array = mesh_node.mesh.surface_get_arrays(surface_index)
+					var vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+					tower_vertex_count += vertices.size()
+		if tower_mesh_nodes.size() > 20:
+			push_error("[VisualPresentationSmoke] Batched tower geometry exceeds the 20-mesh mobile budget for " + tower_type)
+			get_tree().quit(1)
+			return
+		if tower_vertex_count < 1000:
+			push_error("[VisualPresentationSmoke] Batched tower facade lost required architectural detail for " + tower_type)
+			get_tree().quit(1)
+			return
+		tower_model.queue_free()
+	await get_tree().process_frame
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
