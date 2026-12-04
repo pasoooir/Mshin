@@ -92,6 +92,14 @@ func _initialize() -> void:
 	_expect(traffic_source.contains("vehicle.world_route_centers[route.size() - 1] = vehicle.initial_position") and traffic_source.contains("vehicle.world_route_lane_offsets[route.size() - 1] = 0.0"), "Residential vehicles must return to the same home driveway position instead of stopping at an arbitrary road tile.")
 	var traffic_vehicle_source := FileAccess.get_file_as_string("res://scripts/systems/TrafficVehicle.gd")
 	_expect(traffic_vehicle_source.contains("civilian_palette") and traffic_vehicle_source.contains("origin_building_id"), "Residential cars must use stable, visibly varied body colours.")
+	var pedestrian_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/PedestrianManager.gd")
+	var pedestrian_actor_source := FileAccess.get_file_as_string("res://scripts/systems/CityPedestrian.gd")
+	_expect(pedestrian_manager_source.contains("get_gateway_connected_roads()") and pedestrian_manager_source.contains("SIDEWALK_OFFSET") and pedestrian_manager_source.contains("_build_sidewalk_path("), "Pedestrians must be routed from connected city streets onto dedicated sidewalk offsets.")
+	_expect(pedestrian_actor_source.contains("route_points") and pedestrian_actor_source.contains("_walk_clock") and pedestrian_actor_source.contains("look_at("), "Pedestrians must visibly walk along their sidewalk route rather than remain stationary.")
+	_expect(traffic_source.contains("func spawn_residential_vehicle_now() -> TrafficVehicle:") and traffic_source.contains("_build_round_trip_route_from(start)") and traffic_source.contains("vehicle.origin_building_id"), "Residential traffic must depart from a completed home, tour Gateway-connected streets and retain its home identity for the return leg.")
+	_expect(traffic_source.contains("vehicle.world_route_centers[route.size() - 1] = vehicle.initial_position") and traffic_source.contains("vehicle.world_route_lane_offsets[route.size() - 1] = 0.0"), "Residential vehicles must return to the same home driveway position instead of stopping at an arbitrary road tile.")
+	var traffic_vehicle_source := FileAccess.get_file_as_string("res://scripts/systems/TrafficVehicle.gd")
+	_expect(traffic_vehicle_source.contains("civilian_palette") and traffic_vehicle_source.contains("origin_building_id"), "Residential cars must use stable, visibly varied body colours.")
 
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
