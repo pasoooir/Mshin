@@ -63,6 +63,8 @@ func _process(delta: float) -> void:
 				_state = VoyageState.APPROACHING
 
 func _build_ship() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	_add_box("PassengerFerryHull", Vector3(0.0, 0.45, 0.0), Vector3(11.0, 1.05, 3.8), Color("#24495C"), Color("#102F42"))
 	_add_box("FerryWaterline", Vector3(0.0, 0.12, 0.0), Vector3(10.8, 0.22, 3.92), Color("#D7E3E4"), Color("#8BA6AB"))
 	_add_box("PassengerDeck", Vector3(-0.15, 1.05, 0.0), Vector3(9.8, 0.20, 3.5), Color("#D6D8D0"), Color("#829399"))
@@ -88,6 +90,8 @@ func _build_passengers() -> void:
 
 func _create_passenger(index: int) -> Node3D:
 	var person := Node3D.new()
+	if DisplayServer.get_name() == "headless":
+		return person
 	var body := MeshInstance3D.new()
 	var body_mesh := CapsuleMesh.new()
 	body_mesh.radius = 0.19
