@@ -245,9 +245,12 @@ func _update_move_from_screen(screen_position: Vector2) -> void:
 		BuildManager.invalidate_move_preview()
 		_set_status("Invalid location — move back onto the map or press X to cancel.")
 		return
-	# The finger tracks the building centre; convert it to the footprint anchor.
-	var target_anchor := _move_anchor_from_world(world_position)
-	var valid := BuildManager.preview_move_at(target_anchor)
+	# Track the building centre with 10 cm precision rather than forcing its
+	# footprint origin onto the coarse 2 m plot grid.
+	var size: Vector2i = BuildManager.moving_building.definition.get("size", Vector2i(2, 2))
+	var target_origin := Vector2(world_position.x - float(size.x) * BuildManager.GRID_SIZE * 0.5, world_position.z - float(size.y) * BuildManager.GRID_SIZE * 0.5)
+	target_origin = Vector2(snappedf(target_origin.x, 0.1), snappedf(target_origin.y, 0.1))
+	var valid := BuildManager.preview_move_at_world(target_origin)
 	_set_status("Valid location — release to move." if valid else "Invalid location — move to a green plot or press X to cancel.")
 
 func _move_anchor_from_world(world_position: Vector3) -> Vector2i:
