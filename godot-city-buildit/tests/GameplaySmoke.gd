@@ -3331,6 +3331,9 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 		print("[GameplaySmokeTrace] placed building mesh nodes ", type_id, " count=", placed.find_children("*", "MeshInstance3D", true, false).size())
 	_check(placed != null and placed.building_type == type_id,
 		"Drag-and-drop failed for %s at %s." % [type_id, target_grid])
+	if DisplayServer.get_name() == "headless":
+		var all_mesh_nodes := get_tree().root.find_children("*", "MeshInstance3D", true, false)
+		print("[GameplaySmokeTrace] global mesh nodes after ", type_id, " count=", all_mesh_nodes.size(), " paths=", all_mesh_nodes.map(func(node): return str(node.get_path())))
 	if placed != null:
 		BuildManager.unregister_building(placed.building_id)
 		placed.queue_free()
