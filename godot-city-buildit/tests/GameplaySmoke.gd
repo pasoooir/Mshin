@@ -1973,6 +1973,10 @@ func _test_immigration_coefficients() -> void:
 	_check(CityRules.MSHIN_HIGH_HAPPINESS_XP_THRESHOLD == 80.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_INTERVAL == 60.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_REWARD == 5, "High-happiness XP rewards must be centrally configured.")
 	_check(CityRules.MSHIN_IMMIGRATION_ADVICE_INTERVAL == 30.0 and CityRules.MSHIN_IMMIGRATION_MIN_HAPPINESS == 60.0, "Immigration advice cadence and eligibility threshold must be centrally configured.")
 	_check(CityRules.ROAD_UPGRADE_REQUIRED_LEVELS == [9, 15, 20], "Road upgrade level gates must come from the canonical CityRules table.")
+	_check(TradeManager.DEPOT_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_TRADE_DEPOT and TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_GLOBAL_TRADE_HQ and TradeManager.CARGO_SHIP_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_CARGO_SHIP, "Trade population gates must reuse the canonical CityRules thresholds.")
+	_check(StorageManager.STORAGE_UNLOCK_LEVEL == CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL, "City Storage unlock level must reuse the canonical CityRules threshold.")
+	_check(EconomyManager.SIMCASH_TO_SIMOLEONS_RATE == CityRules.MSHIN_SIMCASH_TO_SIMOLEONS_RATE, "The Mshin SimCash conversion rate must be owned by CityRules.")
+	_check(int(RegionManager.get_region_definition("sunny_isles").get("unlock_level", 0)) == CityRules.REGION_SUNNY_ISLES_UNLOCK_LEVEL and int(RegionManager.get_region_definition("limestone_cliffs").get("unlock_level", 0)) == CityRules.REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL, "Region unlock levels must reuse the canonical CityRules thresholds.")
 	_check(LevelProgression.get_xp_for_level(21) == 21 * CityRules.XP_FALLBACK_MULTIPLIER, "The post-Level-20 XP extrapolation must be explicit and centrally owned.")
 
 func _test_traffic_manager_frame_budget() -> void:
