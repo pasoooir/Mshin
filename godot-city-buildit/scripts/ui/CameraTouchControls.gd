@@ -2,8 +2,6 @@ extends Control
 ## Compact, explicit camera controls. Touch users never need a stationary-finger gesture.
 
 const BUTTON_SIZE := Vector2(38.0, 36.0)
-const PANEL_MARGIN := 5
-
 var _camera_rig: Node = null
 
 func _ready() -> void:
@@ -65,24 +63,24 @@ func _get_camera_rig() -> Node:
 func _orbit_left() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("adjust_orbit"):
-		rig.adjust_orbit(-15.0)
+		rig.call("adjust_orbit", -15.0)
 
 func _orbit_right() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("adjust_orbit"):
-		rig.adjust_orbit(15.0)
+		rig.call("adjust_orbit", 15.0)
 
 func _tilt_up() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("adjust_tilt"):
-		rig.adjust_tilt(5.0)
+		rig.call("adjust_tilt", 5.0)
 
 func _tilt_down() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("adjust_tilt"):
-		rig.adjust_tilt(-5.0)
+		rig.call("adjust_tilt", -5.0)
 
 func _reset_camera() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("reset_view"):
-		rig.reset_view()
+		rig.call("reset_view")
