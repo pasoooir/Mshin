@@ -21,10 +21,10 @@ func _ready() -> void:
 
 func _apply_level(level: int) -> void:
 	for lv in range(1, level + 1):
+		_emit_catalog_material_unlocks(lv)
 		if not unlocks.has(lv):
 			continue
 		var data = unlocks[lv]
-		_emit_catalog_material_unlocks(lv)
 		for feature in data.get("other", []) + data.get("buildings", []):
 			if feature not in unlocked_features:
 				unlocked_features.append(feature)
