@@ -2633,7 +2633,7 @@ func restore_production_state(saved: Dictionary) -> void:
 		var saved_building_size: Vector2i = definition.get("size", Vector2i(2, 2))
 		if construction_paused_remaining_seconds >= 0:
 			construction_finish_unix = 0
-		elif saved_construction_finish > 0 and not BuildManager.has_road_access(grid_pos, saved_building_size):
+		elif saved_construction_finish > 0 and not BuildManager.has_building_road_access(self):
 			construction_paused_remaining_seconds = maxi(0, saved_construction_finish - int(Time.get_unix_time_from_system()))
 			construction_finish_unix = 0
 		elif saved_construction_finish > 0:
