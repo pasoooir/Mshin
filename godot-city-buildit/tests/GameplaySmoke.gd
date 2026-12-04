@@ -5834,7 +5834,7 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 		if points.size() == 7:
 			var corner_center := PedestrianManager._cell_world_center(corner_route[1])
 			for point_index in range(1, 6):
-				var radial_distance := Vector2(points[point_index].x - corner_center.x, points[point_index].z - corner_center.y).length()
+				var radial_distance := Vector2(points[point_index].x - corner_center.x, points[point_index].z - corner_center.z).length()
 				_check(absf(radial_distance - sidewalk_offset) < 0.01, "Pedestrian corner samples must follow the sidewalk radius instead of cutting across the intersection carriageway.")
 			if side_sign > 0.0:
 				var pedestrian_probe := CityPedestrian.new()
