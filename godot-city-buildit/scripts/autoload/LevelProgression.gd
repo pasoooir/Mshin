@@ -8,7 +8,6 @@ var xp_table: Dictionary = CityRules.LEVEL_XP_REQUIREMENTS.duplicate(true)
 var unlocks: Dictionary = CityRules.MAYOR_LEVEL_UNLOCKS.duplicate(true)
 var population_unlocks: Dictionary = CityRules.POPULATION_UNLOCKS.duplicate(true)
 
-var unlocked_materials: Array = ["metal", "nails"]
 var unlocked_commercial: Array = ["building_supplies"]
 var unlocked_services: Array = ["power", "water", "government", "trade"]
 var max_factories: int = 2
@@ -25,20 +24,38 @@ func _apply_level(level: int) -> void:
 		if not unlocks.has(lv):
 			continue
 		var data = unlocks[lv]
-		for m in data.get("materials", []):
-			if m not in unlocked_materials:
-				unlocked_materials.append(m)
-				unlocked.emit("material:" + m, lv)
-		if data.has("factories") and data.factories > max_factories:
-			max_factories = data.factories
-			factory_slot_unlocked.emit(max_factories)
+		_emit_catalog_material_unlocks(lv)
 		for feature in data.get("other", []) + data.get("buildings", []):
 			if feature not in unlocked_features:
 				unlocked_features.append(feature)
 				unlocked.emit("feature:" + feature, lv)
 
+	var factory_limit := get_factory_limit_for_level(level)
+	if factory_limit > max_factories:
+		max_factories = factory_limit
+		factory_slot_unlocked.emit(max_factories)
 	_sync_commercial_unlocks(level)
 	_sync_service_unlocks(level)
+
+
+func _emit_catalog_material_unlocks(level: int) -> void:
+	# ProductionManager owns every raw/crafted item unlock level. Progression
+	# emits the notification from that catalog instead of maintaining a second
+	# material-level table in CityRules.
+	for catalog in [ProductionManager.raw_materials, ProductionManager.crafted_items]:
+		for item_id in catalog:
+			var definition: Dictionary = catalog[item_id]
+			if int(definition.get("level", 1)) != level:
+				continue
+			if not bool(definition.get("unlock_level_verified", true)):
+				continue
+			unlocked.emit("material:" + str(item_id), level)
+
+func _is_catalog_item_unlocked(definition: Dictionary) -> bool:
+	if not bool(definition.get("unlock_level_verified", true)):
+		return false
+	var required_level := int(definition.get("level", 1))
+	return required_level > 0 and GameManager.level >= required_level
 
 func _sync_commercial_unlocks(level: int) -> void:
 	# BuildManager is the single source of truth for commercial unlock levels.
@@ -76,7 +93,11 @@ func get_factory_limit_for_level(level: int) -> int:
 	return limit
 
 func is_material_unlocked(id: String) -> bool:
-	return id in unlocked_materials or (ProductionManager.raw_materials.has(id) and int(ProductionManager.raw_materials[id].get("level", 1)) <= GameManager.level)
+	if ProductionManager.raw_materials.has(id):
+		return _is_catalog_item_unlocked(ProductionManager.raw_materials[id])
+	if ProductionManager.crafted_items.has(id):
+		return _is_catalog_item_unlocked(ProductionManager.crafted_items[id])
+	return false
 
 func _get_service_group_ids() -> Array[String]:
 	var group_ids: Array[String] = []
