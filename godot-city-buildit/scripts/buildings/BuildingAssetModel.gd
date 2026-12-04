@@ -246,7 +246,7 @@ func _build_reference_style_tower(body_height: float, floor_count: int, beige_si
 	if DisplayServer.get_name() == "headless":
 		_build_headless_tower_proxy(body_height, beige_side, roof_variant)
 		return
-	_begin_tower_geometry_batch()
+	_build_reference_style_tower_live(body_height, floor_count, beige_side, roof_variant)
 
 
 func _build_headless_tower_proxy(body_height: float, beige_side: int, roof_variant: int) -> void:
@@ -268,7 +268,7 @@ func _build_headless_tower_proxy(body_height: float, beige_side: int, roof_varia
 	_box(Vector3(1.72, 0.12, 0.72), Vector3(0, 3.08, 1.92), pale_cladding, "metal")
 
 
-func _build_reference_style_tower(body_height: float, floor_count: int, beige_side: int, roof_variant: int) -> void:
+func _build_reference_style_tower_live(body_height: float, floor_count: int, beige_side: int, roof_variant: int) -> void:
 	_begin_tower_geometry_batch()
 	var glass := Color("#17466F")
 	var glass_highlight := Color("#28658F")
