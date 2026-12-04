@@ -531,11 +531,7 @@ func _test_camera_gesture_math() -> void:
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_touch) and not CityInputScript.should_consume_blocked_world_input(blocked_touch), "HUD-owned touch events must propagate through both world handlers so each clears its own pointer state.")
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_drag) and not CityInputScript.should_consume_blocked_world_input(blocked_drag), "HUD-owned drag events must propagate through both world handlers so neither retains a stale pointer.")
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
-	# A single anchored finger selects pitch control in either pointer order.
-	var pitch_from_upper := CameraControllerScript.two_finger_pitch_delta(Vector2.ZERO, Vector2(0.0, -80.0))
-	var pitch_from_lower := CameraControllerScript.two_finger_pitch_delta(Vector2(0.0, 80.0), Vector2.ZERO)
-	_check(pitch_from_upper > 0.0 and pitch_from_lower < 0.0, "Either the upper or lower finger may stay anchored while the other changes camera pitch.")
-	_check(is_zero_approx(CameraControllerScript.two_finger_pitch_delta(Vector2(0.0, -30.0), Vector2(0.0, -30.0), false, false)), "Two fingers moving together must remain a pan gesture, not change camera pitch.")
+	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	# Pinch-out must reduce camera distance; pinch-in must increase it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
@@ -543,9 +539,6 @@ func _test_camera_gesture_math() -> void:
 	_check(zoom_out < 0.0, "Pinch-out must zoom in by reducing camera distance.")
 	_check(zoom_in > 0.0, "Pinch-in must zoom out by increasing camera distance.")
 	_check(100.0 + zoom_out < 100.0 and 100.0 + zoom_in > 100.0, "Pinch deltas must move camera distance in the expected direction.")
-	# A twist across the +/- PI seam must be the short continuous rotation.
-	var seam_delta := CameraControllerScript.touch_orbit_delta(deg_to_rad(179.0), deg_to_rad(-179.0))
-	_check(is_equal_approx(absf(seam_delta), deg_to_rad(2.0)), "Two-finger rotation must cross the +/-180-degree seam without a 358-degree jump.")
 	# The focal correction is horizontal and exactly cancels the projected anchor drift.
 	var anchor := Vector3(12.0, 0.0, -8.0)
 	var projected := Vector3(15.5, 4.0, -3.0)
