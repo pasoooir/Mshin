@@ -196,6 +196,9 @@ var _catalog_selected_type := ""
 var _starter_more_actions_open := false
 
 func _ready() -> void:
+	# The saved city is restored asynchronously by GameBootstrap. Do not decide
+	# whether this is a first-entry city until SaveManager has finished loading.
+	SaveManager.load_completed.connect(_on_city_load_completed)
 	# Keep the existing gameplay signal wiring intact.
 	PlayerAccountManager.session_changed.connect(_on_settings_account_session_changed)
 	PlayerAccountManager.profile_loaded.connect(_on_settings_profile_loaded)
@@ -252,18 +255,32 @@ func _ready() -> void:
 	_build_service_warning_banner()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_apply_responsive_layout()
-	_apply_calm_first_entry_presentation()
 	_update_all()
 	status_label.text = ""
 
 
+func _on_city_load_completed(_success: bool) -> void:
+	# load_completed is emitted after SaveManager has restored the active region
+	# and recalculated its authoritative happiness. Defer one frame so the
+	# bootstrap can finish its post-load cleanup before inspecting the city.
+	call_deferred("_apply_calm_first_entry_presentation")
+
+
 func _apply_calm_first_entry_presentation() -> void:
-	# Progressive disclosure: a brand-new mayor sees the city first, not every
-	# management control at once. Existing cities retain the full HUD.
-	if not BuildManager.buildings.is_empty():
-		return
+	# This is called only after SaveManager.load_completed. A populated saved
+	# city must explicitly restore these rows in case a previous entry-state
+	# pass hid them before the save finished restoring its buildings.
 	var happiness_row := get_node_or_null("TopHUD/TopLeftStats/HappinessStatRow") as Control
 	var experience_row := get_node_or_null("TopHUD/TopLeftStats/ExperienceRow") as Control
+	if not BuildManager.buildings.is_empty():
+		if is_instance_valid(happiness_row):
+			happiness_row.show()
+		if is_instance_valid(experience_row):
+			experience_row.show()
+		var populated_left_stack := get_node_or_null("TopHUD/TopLeftStats") as Control
+		if is_instance_valid(populated_left_stack):
+			populated_left_stack.custom_minimum_size = Vector2(470.0, 170.0) * _ui_scale
+		return
 	var xp_panel := get_node_or_null("TopHUD/MayorLevelInfoPanel") as Control
 	if is_instance_valid(happiness_row):
 		happiness_row.hide()

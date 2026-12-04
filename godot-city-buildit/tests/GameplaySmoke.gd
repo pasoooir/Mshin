@@ -3353,6 +3353,33 @@ func _test_build_menu_visibility() -> void:
 	_check(hud != null, "Main scene HUD is missing.")
 	if hud == null:
 		return
+	# Reproduce the old startup race: the first-entry pass can hide the rows
+	# before a saved city's buildings have been restored. The load-completed
+	# callback must restore them once the populated city is authoritative.
+	var happiness_row := hud.get_node_or_null("TopHUD/TopLeftStats/HappinessStatRow") as Control
+	var experience_row := hud.get_node_or_null("TopHUD/TopLeftStats/ExperienceRow") as Control
+	_check(happiness_row != null and experience_row != null, "HUD must create both happiness and XP rows before city restoration completes.")
+	var happiness_was_visible := happiness_row.visible if happiness_row != null else false
+	var experience_was_visible := experience_row.visible if experience_row != null else false
+	# Ensure this regression always exercises the populated-save branch, even
+	# when the smoke-test fixture starts from a genuinely empty city.
+	var injected_city_marker := BuildManager.buildings.is_empty()
+	if injected_city_marker:
+		BuildManager.buildings["__hud_restore_visibility_fixture"] = null
+	if happiness_row != null:
+		happiness_row.hide()
+	if experience_row != null:
+		experience_row.hide()
+	hud._on_city_load_completed(true)
+	await get_tree().process_frame
+	_check(happiness_row != null and happiness_row.visible, "A restored populated city must show the happiness row after SaveManager.load_completed.")
+	_check(experience_row != null and experience_row.visible, "A restored populated city must show the XP row after SaveManager.load_completed.")
+	if injected_city_marker:
+		BuildManager.buildings.erase("__hud_restore_visibility_fixture")
+	if happiness_row != null:
+		happiness_row.visible = happiness_was_visible
+	if experience_row != null:
+		experience_row.visible = experience_was_visible
 	# The Mayor Level badge must be procedural, glossy and geometrically centered.
 	var level_badge := hud.find_child("LevelBadge", true, false) as Control
 	var level_value := hud.find_child("LevelValue", true, false) as Label
