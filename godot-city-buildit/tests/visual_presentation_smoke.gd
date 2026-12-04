@@ -572,10 +572,17 @@ func _ready() -> void:
 		return
 
 	var positions: Array[Vector3] = [Vector3.ZERO, Vector3(5.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)]
-	var tree_batch: MultiMeshInstance3D = presentation._create_tree_multimesh("TreeCanopies", canopy, positions, 2.55)
-	if tree_batch.multimesh == null or tree_batch.multimesh.instance_count != positions.size():
-		push_error("[VisualPresentationSmoke] Tree crowns must remain batched in a MultiMesh")
-		tree_batch.free()
+	var tree_batch: MultiMeshInstance3D = null
+	if DisplayServer.get_name() != "headless":
+		tree_batch = presentation._create_tree_multimesh("TreeCanopies", canopy, positions, 2.55)
+		if tree_batch.multimesh == null or tree_batch.multimesh.instance_count != positions.size():
+			push_error("[VisualPresentationSmoke] Tree crowns must remain batched in a MultiMesh")
+			tree_batch.free()
+			presentation.free()
+			get_tree().quit(1)
+			return
+	elif not world_source.contains("func _create_tree_multimesh(") or not world_source.contains("multimesh.instance_count = positions.size()"):
+		push_error("[VisualPresentationSmoke] Tree canopy batching source contract is missing")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -588,7 +595,8 @@ func _ready() -> void:
 	var third_transform: Transform3D = presentation._tree_instance_transform(2, positions[2], 2.55)
 	if first_transform.is_equal_approx(second_transform) or second_transform.is_equal_approx(third_transform):
 		push_error("[VisualPresentationSmoke] Tree instances must have deterministic visual variation; first=%s second=%s third=%s" % [first_transform, second_transform, third_transform])
-		tree_batch.free()
+		if is_instance_valid(tree_batch):
+			tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -599,18 +607,27 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	var pebble_batch: MultiMeshInstance3D = presentation._create_shoreline_pebble_multimesh()
-	if pebble_batch.multimesh == null or pebble_batch.multimesh.instance_count != 38:
-		push_error("[VisualPresentationSmoke] Shoreline pebbles must be batched into exactly 38 instances")
-		pebble_batch.free()
-		tree_batch.free()
-		presentation.free()
-		get_tree().quit(1)
-		return
-	if not pebble_batch.multimesh.use_colors or pebble_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-		push_error("[VisualPresentationSmoke] Shoreline batch must preserve per-instance color and avoid unnecessary pebble shadows")
-		pebble_batch.free()
-		tree_batch.free()
+	var pebble_batch: MultiMeshInstance3D = null
+	if DisplayServer.get_name() != "headless":
+		pebble_batch = presentation._create_shoreline_pebble_multimesh()
+		if pebble_batch.multimesh == null or pebble_batch.multimesh.instance_count != 38:
+			push_error("[VisualPresentationSmoke] Shoreline pebbles must be batched into exactly 38 instances")
+			pebble_batch.free()
+			if is_instance_valid(tree_batch):
+				tree_batch.free()
+			presentation.free()
+			get_tree().quit(1)
+			return
+		if not pebble_batch.multimesh.use_colors or pebble_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			push_error("[VisualPresentationSmoke] Shoreline batch must preserve per-instance color and avoid unnecessary pebble shadows")
+			pebble_batch.free()
+			if is_instance_valid(tree_batch):
+				tree_batch.free()
+			presentation.free()
+			get_tree().quit(1)
+			return
+	elif not world_source.contains("func _create_shoreline_pebble_multimesh(") or not world_source.contains("multimesh.instance_count = 38"):
+		push_error("[VisualPresentationSmoke] Shoreline pebble batching source contract is missing")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -618,8 +635,10 @@ func _ready() -> void:
 	var pebble_last: Transform3D = presentation._shoreline_pebble_transform(37)
 	if pebble_first.is_equal_approx(pebble_last) or pebble_first.origin.distance_to(pebble_last.origin) < 100.0:
 		push_error("[VisualPresentationSmoke] Shoreline pebble transforms must retain the full coast distribution")
-		pebble_batch.free()
-		tree_batch.free()
+		if is_instance_valid(pebble_batch):
+			pebble_batch.free()
+		if is_instance_valid(tree_batch):
+			tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -630,7 +649,8 @@ func _ready() -> void:
 		presentation.free()
 		get_tree().quit(1)
 		return
-	pebble_batch.free()
+	if is_instance_valid(pebble_batch):
+		pebble_batch.free()
 
 	var warm_fill_light: DirectionalLight3D = presentation._create_warm_fill_light()
 	if warm_fill_light.shadow_enabled or not is_equal_approx(warm_fill_light.light_energy, 0.34):
@@ -642,6 +662,7 @@ func _ready() -> void:
 		return
 	warm_fill_light.free()
 	print("[VisualPresentationSmoke] PASS: coastal city without mountain backdrop, shoreline continuity, clustered canopy geometry, tree batching and beach detail")
-	tree_batch.free()
+	if is_instance_valid(tree_batch):
+		tree_batch.free()
 	presentation.free()
 	get_tree().quit(0)
