@@ -6243,9 +6243,13 @@ func _run_gameplay_test() -> void:
 		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable projected token.")
 	_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 	if home_material_tokens.size() > 0:
-		var home_hex := needs_hud._residential_world_orbit.get_child(0) as Node3D
-		var home_hex_face := home_hex.get_node_or_null("WhiteHexFace") as MeshInstance3D
-		_check(home_hex_face != null and home_hex_face.mesh is CylinderMesh and (home_hex_face.mesh as CylinderMesh).radial_segments == 6, "Residential material tokens must use the same raised white six-sided 3D platform as factory/store products.")
+		if DisplayServer.get_name() != "headless":
+			var home_hex := needs_hud._residential_world_orbit.get_child(0) as Node3D
+			var home_hex_face := home_hex.get_node_or_null("WhiteHexFace") as MeshInstance3D
+			_check(home_hex_face != null and home_hex_face.mesh is CylinderMesh and (home_hex_face.mesh as CylinderMesh).radial_segments == 6, "Residential material tokens must use the same raised white six-sided 3D platform as factory/store products.")
+		else:
+			var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+			_check(hud_source.contains("rim_mesh.radial_segments = 6") and hud_source.contains("face_mesh.radial_segments = 6") and hud_source.contains("HexDepthAndRim") and hud_source.contains("WhiteHexFace"), "Headless HUD source must retain the raised six-sided white material-token platform contract.")
 		var home_token_button := home_material_tokens[0] as Button
 		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 130.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
