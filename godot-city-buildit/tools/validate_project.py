@@ -1823,7 +1823,7 @@ for contract in [
     "if junction_entry_denied:",
     "TrafficManager.release_junction_entry(self, from_cell)",
     "TrafficManager.get_speed_for_segment(from_cell, to_cell, vehicle_kind)",
-    "var lane_offset: float = 0.73",
+    "var lane_offset: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET",
     "var city_overtake_active: bool = false",
     "var current_speed: float = -1.0",
     "var ground_height: float = 0.05",
