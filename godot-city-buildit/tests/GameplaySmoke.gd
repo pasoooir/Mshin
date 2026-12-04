@@ -1965,6 +1965,13 @@ func _test_immigration_coefficients() -> void:
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, false, false), 0.7), "Single-utility immigration factor must be 0.7.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, false), 1.0), "Dual-utility immigration factor must be 1.0.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, true), 1.15), "Full-service immigration factor must be 1.15.")
+	_check(CityRules.MAX_MAYOR_LEVEL == 60, "Mayor Level cap must be owned by the canonical CityRules table.")
+	_check(CityRules.POPULATION_UNLOCKS[8000] == "trade_depot" and CityRules.POPULATION_UNLOCKS[10000] == "global_trade_hq", "Population milestones must come from the canonical CityRules table.")
+	_check(CityRules.RESIDENTIAL_POPULATION_BY_STAGE[6] == 1836, "Residential capacity targets must come from the canonical CityRules table.")
+	_check(CityRules.HOME_UTILITY_UNLOCK_LEVEL == 2 and CityRules.SEWAGE_UNLOCK_LEVEL == 8 and CityRules.WASTE_UNLOCK_LEVEL == 14, "Household utility phases must be defined centrally.")
+	_check(CityRules.MSHIN_WORKFORCE_SHARE == 0.45 and CityRules.MSHIN_IMMIGRATION_RATE == 0.12, "Mshin workforce and immigration balancing assumptions must be explicit central rules.")
+	_check(CityRules.ROAD_UPGRADE_REQUIRED_LEVELS == [9, 15, 20], "Road upgrade level gates must come from the canonical CityRules table.")
+	_check(LevelProgression.get_xp_for_level(21) == 21 * CityRules.XP_FALLBACK_MULTIPLIER, "The post-Level-20 XP extrapolation must be explicit and centrally owned.")
 
 func _test_traffic_manager_frame_budget() -> void:
 	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
