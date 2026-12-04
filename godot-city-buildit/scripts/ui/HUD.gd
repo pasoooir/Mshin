@@ -5975,6 +5975,12 @@ func _close_settings_panel() -> void:
 		close_tween.tween_property(closing_panel, "modulate:a", 0.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		if is_instance_valid(closing_backdrop):
 			close_tween.tween_property(closing_backdrop, "color:a", 0.0, 0.12)
+		# A replacement modal or scene teardown may free the overlay before
+		# these parallel tracks start. Kill the tween before its targets exit.
+		closing_overlay.tree_exiting.connect(func() -> void:
+			if close_tween.is_valid() and close_tween.is_running():
+				close_tween.kill()
+		, CONNECT_ONE_SHOT)
 		close_tween.finished.connect(closing_overlay.queue_free)
 	else:
 		closing_overlay.queue_free()
@@ -6984,6 +6990,10 @@ func _show_change_city_name() -> void:
 	modal_layer.modulate.a = 0.0
 	var entrance := create_tween()
 	entrance.tween_property(modal_layer, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	modal_layer.tree_exiting.connect(func() -> void:
+		if entrance.is_valid() and entrance.is_running():
+			entrance.kill()
+	, CONNECT_ONE_SHOT)
 	# Focus synchronously inside the button's user-gesture event. Deferring
 	# focus can lose the browser's mobile virtual-keyboard activation context.
 	input.grab_focus()
