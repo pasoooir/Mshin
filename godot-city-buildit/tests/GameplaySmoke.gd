@@ -7548,9 +7548,18 @@ func _finish(exit_code: int = 0) -> void:
 
 func _test_world_presentation_mobile_shadow_budget() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_world_presentation_mobile_shadow_budget")
-	# Exercise the actual procedural batches in headless CI; the main scene
-	# intentionally uses lightweight marker nodes in that environment.
 	var previous_quality := GraphicsSettingsManager.quality
+	if DisplayServer.get_name() == "headless":
+		# Mesh and MultiMesh RIDs are unavailable on the dummy renderer. Keep
+		# the authored shadow/LOD contract under test here; real batch geometry
+		# and visual acceptance remain in visual_presentation_smoke.gd.
+		var presentation_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+		var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
+		_check(presentation_source.contains("func _build_tree_belts(") and presentation_source.contains("func _build_grass_detail("), "World presentation must retain its dedicated tree-belt and grass-detail builders.")
+		_check(foliage_source.contains("TreeCanopies_") and foliage_source.contains("TreeTrunks") and foliage_source.contains("TreeContactShadows"), "Foliage batches must retain separate canopy, trunk and contact-shadow layers.")
+		_check(foliage_source.contains("SHADOW_CASTING_SETTING_OFF") and foliage_source.contains("visibility_range_end"), "Foliage LOD must preserve its authored mobile shadow and visibility budgets.")
+		GraphicsSettingsManager.quality = previous_quality
+		return
 	# This probe verifies the authored foliage/shadow budget, so run it against
 	# the Balanced preset explicitly; the game itself now correctly boots Low.
 	GraphicsSettingsManager.quality = "balanced"
