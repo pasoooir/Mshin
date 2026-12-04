@@ -86,7 +86,7 @@ jobs:
           set -o pipefail
           timeout 60s godot --headless --path godot-city-buildit --script res://tests/notification_preferences_smoke.gd 2>&1 | tee /tmp/godot-notification-preferences.log
           if grep -q "SCRIPT ERROR" /tmp/godot-notification-preferences.log; then exit 1; fi
-          if grep -E 'ERROR: Parameter "m" is null\\.|WARNING: Target object freed before starting, aborting Tweener\\.' /tmp/godot-notification-preferences.log; then exit 1; fi
+          if grep -E 'ERROR: Parameter "m" is null[.]|WARNING: Target object freed before starting, aborting Tweener[.]' /tmp/godot-notification-preferences.log; then exit 1; fi
           grep -F "[NotificationPreferencesSmoke] PASS" /tmp/godot-notification-preferences.log
 
       - name: End-to-end gameplay integration test
