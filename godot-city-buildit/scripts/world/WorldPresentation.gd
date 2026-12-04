@@ -10,6 +10,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
+const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -67,6 +68,7 @@ func _ready() -> void:
 	_build_land_expansion_markers()
 	_build_city_grid()
 	_build_coastal_highway()
+	_build_highway_landmark_district()
 	# Keep the playable city visually clear and avoid hundreds of decorative
 	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
 	# Retire the isolated timber strip; render a proper surf edge instead.
@@ -714,6 +716,12 @@ func _is_build_overlay_active() -> bool:
 	if not is_instance_valid(_road_system_cache):
 		return false
 	return bool(_road_system_cache.get("is_road_mode")) or bool(_road_system_cache.get("is_road_upgrade_mode"))
+
+
+func _build_highway_landmark_district() -> void:
+	# Reuse the locally authored LA showcase tower archetypes and build a
+	# permanent 3D landmark campus outside the motorway safety envelope.
+	HighwayLandmarkDistrictScript.build(self)
 
 
 func _build_coastal_highway() -> void:
@@ -2204,7 +2212,7 @@ func _create_warm_fill_light() -> DirectionalLight3D:
 func _add_headless_test_markers() -> void:
 	# These names are part of the smoke-test scene contract; they intentionally
 	# contain no MeshInstance3D nodes and therefore allocate no render meshes.
-	for marker_name in ["NaturalTerrain", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PacificPalmTrunks", "PacificPalmCrowns", "PassengerHarbor", "CargoShipVisual"]:
+	for marker_name in ["NaturalTerrain", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PacificPalmTrunks", "PacificPalmCrowns", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
 		var marker := Node3D.new()
 		marker.name = marker_name
 		add_child(marker)
