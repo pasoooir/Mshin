@@ -1332,7 +1332,7 @@ func _add_accessible_corner_ramp(surface_tool: SurfaceTool, grid_pos: Vector2i, 
 		for column in range(TACTILE_STUD_GRID):
 			var stud_center := Vector3(
 				tactile_center.x + (float(column) - float(TACTILE_STUD_GRID - 1) * 0.5) * stud_spacing,
-				0.105,
+				0.095,
 				tactile_center.z + (float(row) - float(TACTILE_STUD_GRID - 1) * 0.5) * stud_spacing
 			)
 			_append_box(surface_tool, grid_pos, stud_center, Vector3(0.045, 0.018, 0.045))
