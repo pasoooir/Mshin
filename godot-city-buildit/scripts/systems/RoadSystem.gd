@@ -91,7 +91,7 @@ func set_road_mode(active: bool) -> void:
 	is_road_upgrade_mode = false
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
-		BuildManager.cancel_placement()
+		_cancel_build_placement_if_available()
 	else:
 		clear_road_preview()
 
@@ -101,8 +101,16 @@ func set_road_upgrade_mode(active: bool) -> void:
 		is_road_mode = false
 	road_mode_changed.emit(is_road_mode or is_road_upgrade_mode)
 	if active:
-		BuildManager.cancel_placement()
+		_cancel_build_placement_if_available()
 		clear_road_preview()
+
+# RoadSystem is also loaded by isolated geometry/smoke tests where project
+# autoload singletons may not be registered. Resolve the optional runtime
+# service dynamically so this script has no compile-time BuildManager symbol.
+func _cancel_build_placement_if_available() -> void:
+	var build_manager := get_node_or_null("/root/BuildManager")
+	if build_manager != null and build_manager.has_method("cancel_placement"):
+		build_manager.call("cancel_placement")
 
 # Shared physical edge for the curb's outer face and sidewalk's inner face.
 func _pedestrian_edge_offset(vehicle_half_width: float) -> float:
