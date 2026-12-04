@@ -270,8 +270,8 @@ func set_move_preview(active: bool, valid: bool) -> void:
 			_move_highlight_root.name = "MoveHighlight"
 			add_child(_move_highlight_root)
 			var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
-			var width := float(footprint.x) * 1.7 + 0.28
-			var depth := float(footprint.y) * 1.7 + 0.28
+			var width := float(footprint.x) * BuildManager.GRID_SIZE
+			var depth := float(footprint.y) * BuildManager.GRID_SIZE
 			var material := StandardMaterial3D.new()
 			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
