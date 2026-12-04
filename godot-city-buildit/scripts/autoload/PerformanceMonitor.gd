@@ -79,7 +79,7 @@ func _capture_camera_metrics() -> void:
 	if not is_instance_valid(scene):
 		return
 	var camera_rig := scene.get_node_or_null("CameraRig")
-	if not is_instance_valid(camera_rig):
+	if not is_instance_valid(camera_rig) or not camera_rig.is_inside_tree():
 		return
 	var camera_position: Vector3 = camera_rig.global_position
 	if _camera_has_previous_position:
