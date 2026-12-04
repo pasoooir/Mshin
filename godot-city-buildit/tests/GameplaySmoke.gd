@@ -3180,7 +3180,7 @@ func _test_road_painting_drag(road_system) -> void:
 		# structurally here; RoadVisualSmoke validates generated vertex counts
 		# and junction geometry with a real renderer.
 		var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
-		_check(road_source.contains("func _add_road_markings(") and road_source.contains("func _add_crosswalk(") and road_source.contains("func _add_sidewalk_corner("), "Road marking, zebra crossing and pedestrian-corner builders must remain present.")
+		_check(road_source.contains("func _add_road_markings(") and road_source.contains("func _add_crosswalk(") and road_source.contains("func _add_intersection_corner_sidewalks("), "Road marking, zebra crossing and pedestrian-corner builders must remain present.")
 		_check(road_source.contains("func _get_yellow_marking_material(") and road_source.contains("func _get_white_marking_material("), "Road marking material pipeline must retain separate yellow and white surfaces.")
 	else:
 		var yellow_l1 := SurfaceTool.new()
@@ -3340,8 +3340,9 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 	_check(placed != null and placed.building_type == type_id,
 		"Drag-and-drop failed for %s at %s." % [type_id, target_grid])
 	if DisplayServer.get_name() == "headless":
-		var all_mesh_nodes := get_tree().root.find_children("*", "MeshInstance3D", true, false)
-		print("[GameplaySmokeTrace] global mesh nodes after ", type_id, " count=", all_mesh_nodes.size(), " paths=", all_mesh_nodes.map(func(node): return str(node.get_path())))
+		for visual_type in ["MeshInstance3D", "MultiMeshInstance3D", "Sprite3D", "Label3D"]:
+			var visual_nodes := get_tree().root.find_children("*", visual_type, true, false)
+			print("[GameplaySmokeTrace] global ", visual_type, " after ", type_id, " count=", visual_nodes.size(), " paths=", visual_nodes.map(func(node): return str(node.get_path())))
 	if placed != null:
 		BuildManager.unregister_building(placed.building_id)
 		placed.queue_free()
