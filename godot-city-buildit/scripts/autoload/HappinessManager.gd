@@ -70,14 +70,9 @@ func recalculate_city() -> void:
 			building.current_population = clampi(building.current_population, 0, capacity)
 			building.set_meta("immigration_population_initialized", true)
 			household_population_changed.emit(building.building_id, building.current_population)
-		if score < LOW_HAPPINESS_ABANDONMENT_THRESHOLD:
-			var elapsed := float(low_happiness_time.get(building.building_id, 0.0)) + RECALC_INTERVAL
-			low_happiness_time[building.building_id] = elapsed
-			if elapsed >= ABANDONMENT_GRACE_SECONDS:
-				building.current_population = maxi(0, int(building.current_population) - 1)
-				household_population_changed.emit(building.building_id, building.current_population)
-		else:
-			low_happiness_time.erase(building.building_id)
+		if _should_abandon_one_resident(building.building_id, score, int(building.current_population)):
+			building.current_population = maxi(0, int(building.current_population) - 1)
+			household_population_changed.emit(building.building_id, building.current_population)
 		building.current_population = clampi(int(building.current_population), 0, capacity)
 		population_total += int(building.current_population)
 
@@ -103,6 +98,21 @@ func recalculate_city() -> void:
 	happiness_recalculated.emit(average, home_scores)
 
  
+
+## Returns true once per grace interval while a home remains critically unhappy.
+## The timer resets after one resident leaves; it must not remove a resident
+## every five-second happiness refresh after the initial 90-second grace period.
+func _should_abandon_one_resident(building_id: String, happiness: float, current_population: int) -> bool:
+	if happiness >= LOW_HAPPINESS_ABANDONMENT_THRESHOLD or current_population <= 0:
+		low_happiness_time.erase(building_id)
+		return false
+	var elapsed := float(low_happiness_time.get(building_id, 0.0)) + RECALC_INTERVAL
+	if elapsed >= ABANDONMENT_GRACE_SECONDS:
+		low_happiness_time[building_id] = 0.0
+		return true
+	low_happiness_time[building_id] = elapsed
+	return false
+
 func _process_immigration() -> void:
 	var homes: Array = []
 	var total_capacity := 0
