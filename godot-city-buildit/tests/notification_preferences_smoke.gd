@@ -11,7 +11,6 @@ func _initialize() -> void:
 func _tap_control(control: Control) -> void:
 	if not is_instance_valid(control) or not control.is_inside_tree():
 		return
-	print("[NotificationPreferencesSmoke] TAP_BEGIN:%s" % control.name)
 	var ancestor := control.get_parent()
 	while ancestor != null:
 		if ancestor is ScrollContainer:
@@ -33,7 +32,6 @@ func _tap_control(control: Control) -> void:
 	release.pressed = false
 	viewport.push_input(release, true)
 	await process_frame
-	print("[NotificationPreferencesSmoke] TAP_END:%s" % control.name)
 
 func _run() -> void:
 	# Keep this UI smoke fully offline: account/profile state is simulated below.
@@ -45,7 +43,6 @@ func _run() -> void:
 		quit(1)
 		return
 
-	print("[NotificationPreferencesSmoke] DisplayServer=%s Renderer=%s" % [DisplayServer.get_name(), RenderingServer.get_video_adapter_name()])
 	var scene_resource := load("res://scenes/main.tscn") as PackedScene
 	if scene_resource == null:
 		push_error("[NotificationPreferencesSmoke] Main scene could not be loaded.")
@@ -605,11 +602,10 @@ func _run() -> void:
 	var scene_to_release := current_scene
 	if is_instance_valid(scene_to_release):
 		var mesh_nodes := scene_to_release.find_children("*", "MeshInstance3D", true, false)
-		print("[NotificationPreferencesSmoke] SCENE_RELEASE_BEGIN mesh_nodes=%d" % mesh_nodes.size())
-		for mesh_node in mesh_nodes:
-			var mesh_instance := mesh_node as MeshInstance3D
-			if is_instance_valid(mesh_instance) and is_instance_valid(mesh_instance.mesh):
-				print("[NotificationPreferencesSmoke] MESH_NODE path=%s type=%s rid_valid=%s" % [str(mesh_instance.get_path()), mesh_instance.mesh.get_class(), str(mesh_instance.mesh.get_rid().is_valid())])
+		if DisplayServer.get_name() == "headless" and not mesh_nodes.is_empty():
+			push_error("[NotificationPreferencesSmoke] Headless scene must not instantiate renderer-only MeshInstance3D visuals; found %d." % mesh_nodes.size())
+			quit(1)
+			return
 		scene_to_release.queue_free()
 		await process_frame
 		await process_frame
