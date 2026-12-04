@@ -4211,7 +4211,8 @@ func _test_emergency_service_tier_happiness() -> void:
 	}
 	for service_group in service_cases:
 		var service_case: Dictionary = service_cases[service_group]
-		var relief := float(service_case["relief"])
+		var relief := float(service_case.get("relief", -1.0))
+		_check(relief >= 0.0, "Emergency service fixture must define a non-negative happiness penalty relief: " + service_group)
 		var served_ids: Dictionary = ServiceManager.get(str(service_case["served_key"]))
 		for service_id in service_case["ids"]:
 			var facility := FireHazardTestBuilding.new()
