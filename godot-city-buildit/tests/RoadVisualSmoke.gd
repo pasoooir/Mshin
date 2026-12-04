@@ -2,6 +2,7 @@ extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const OUTPUT_DIR := "artifacts/visual-acceptance"
 
 func _ready() -> void:
