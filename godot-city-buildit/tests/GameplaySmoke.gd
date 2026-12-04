@@ -7478,7 +7478,7 @@ func _test_seeded_residential_traffic_and_pedestrian_motion() -> void:
 	var vehicle: TrafficVehicle = null
 	if frontage != Vector2i(2147483647, 2147483647):
 		TrafficManager.vehicle_simulation_enabled = true
-		vehicle = TrafficManager.spawn_residential_vehicle_now()
+		vehicle = TrafficManager.spawn_residential_vehicle_now(home_id)
 	_check(vehicle != null, "A completed residential home with connected frontage must spawn its own civilian vehicle.")
 	var returned_positions: Array[Vector3] = []
 	if vehicle != null:
