@@ -200,6 +200,9 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	return center + Vector3(right.x * lateral_offset, 0.0, right.y * lateral_offset)
 
 func _build_vehicle_mesh() -> void:
+	# Traffic simulation remains active in headless tests; vehicle meshes do not.
+	if DisplayServer.get_name() == "headless":
+		return
 	var civilian_palette: Array[Color] = [
 		Color("#D94A3A"), Color("#2878B9"), Color("#E5B83D"),
 		Color("#E9E9E4"), Color("#3F8B68"), Color("#8B5CA8"),
