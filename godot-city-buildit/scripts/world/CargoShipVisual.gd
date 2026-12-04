@@ -137,7 +137,7 @@ func _update_passenger_walkers(delta: float) -> void:
 	for index in range(_passenger_walkers.size() - 1, -1, -1):
 		var walker: Dictionary = _passenger_walkers[index]
 		var passenger := walker["node"] as Node3D
-		if not is_instance_valid(passenger):
+		if not is_instance_valid(passenger) or not passenger.is_inside_tree():
 			_passenger_walkers.remove_at(index)
 			continue
 		var target: Vector3 = walker["target"]
