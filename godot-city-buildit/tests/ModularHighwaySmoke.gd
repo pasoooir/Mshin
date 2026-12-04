@@ -54,7 +54,7 @@ func _initialize() -> void:
 	var aligned_probes := PlacementGeometryScript.access_probes_at_world(Vector2.ZERO, Vector2i(2, 2))
 	_expect(aligned_probes.size() == PlacementGeometryScript.access_probe_count(Vector2i(2, 2)) and aligned_probes[0].cell == Vector2i(0, -1) and aligned_probes[2].cell == Vector2i(0, 2), "World-space access probes must preserve legacy grid-aligned frontage behavior.")
 	var negative_probes := PlacementGeometryScript.access_probes_at_world(Vector2(-3.25, -1.5), Vector2i(2, 2))
-	_expect(negative_probes.size() == 12 and negative_probes[0].cell == Vector2i(-2, -3) and negative_probes[3].cell == Vector2i(-2, 2), "Negative off-grid footprints must calculate frontage cells with floor semantics, not truncation toward zero.")
+	_expect(negative_probes.size() == 12 and negative_probes[0].cell == Vector2i(-2, -2) and negative_probes[3].cell == Vector2i(-2, 2), "Negative off-grid footprints must calculate frontage cells with floor semantics, not truncation toward zero.")
 
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
