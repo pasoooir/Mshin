@@ -860,7 +860,7 @@ func _station_exit_position(station: Node3D, road_cell: Vector2i) -> Vector3:
 	var edge_distance := minf(x_edge_distance, z_edge_distance)
 	return footprint_center + direction * (edge_distance + 0.15) + Vector3.UP * 0.05
 
-func spawn_residential_vehicle_now() -> TrafficVehicle:
+func spawn_residential_vehicle_now(required_home_id: String = "") -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
 		return null
 	var world := _get_world_parent()
@@ -878,6 +878,10 @@ func spawn_residential_vehicle_now() -> TrafficVehicle:
 		if str(definition.get("category", "")) != "residential":
 			continue
 		var home_id := str(home.get("building_id"))
+		# Optional deterministic targeting is used by the seeded integration
+		# fixture. Normal gameplay passes no ID and retains round-robin selection.
+		if not required_home_id.is_empty() and home_id != required_home_id:
+			continue
 		var already_departed := false
 		for active in _active_vehicles:
 			if is_instance_valid(active) and active.origin_building_id == home_id:
