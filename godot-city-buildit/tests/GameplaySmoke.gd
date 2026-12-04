@@ -5791,7 +5791,7 @@ func _test_persistence_event_signal_coverage() -> void:
 func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 	# Residential traffic must use a closed route whose final road cell is the
 	# exact frontage cell from which the vehicle departed.
-	var home_access := road_system.GATEWAY_ROAD_CELL
+	var home_access: Vector2i = road_system.GATEWAY_ROAD_CELL
 	var residential_route: Array[Vector2i] = TrafficManager._build_round_trip_route_from(home_access)
 	_check(residential_route.size() >= 3, "A connected residential frontage must produce a complete outbound-and-return route.")
 	_check(residential_route.front() == home_access and residential_route.back() == home_access, "A residential vehicle must return to the exact road cell beside its originating building.")
