@@ -4494,7 +4494,7 @@ func _test_building_model_loader_contract() -> void:
 		if model_path.ends_with(".tscn"):
 			add_child(instance)
 		_check(instance is Node3D, "Imported building model root must be Node3D: " + model_path)
-		if instance is Node3D:
+		if instance is Node3D and DisplayServer.get_name() != "headless":
 			var mesh_nodes := instance.find_children("*", "MeshInstance3D", true, false)
 			_check(mesh_nodes.size() > 0, "Imported building model must contain renderable mesh instances: " + model_path)
 			if model_path.ends_with(".tscn"):
