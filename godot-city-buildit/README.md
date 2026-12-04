@@ -30,6 +30,10 @@ Main scene: `res://scenes/main.tscn`.
 
 The production queue now presents only real orders in a live, touch-friendly order panel. Empty queue placeholders are hidden; product taps place an order into the first available internal slot. Each active order shows its state, live countdown, progress, and a storage-aware Collect action. Queue capacity, production scheduling, recipe validation, and City Storage transfers remain backed by the existing gameplay systems.
 
+## City rules and progression authority
+
+The active city-rule contract is [City Rules Master Specification (FA)](docs/CITY_RULES_MASTER_SPEC_FA.md). Shared Mayor Level/XP, population unlocks, residential capacity, happiness, immigration and cross-system balance constants are owned by `scripts/autoload/CityRules.gd`; building, production, services, storage, economy and road catalogs retain their domain-specific owners. Do not add a competing rule table to UI or legacy docs.
+
 ## Godot quality and acceptance contract
 
 The mandatory engineering rules for mobile/web compatibility, rendering, input, production UI, asset pipeline, dependency selection and CI acceptance are documented in [Godot Quality & Acceptance Contract (FA)](docs/GODOT_QUALITY_AND_ACCEPTANCE_CONTRACT_FA.md). Treat this as the implementation gate for all future Godot work.
