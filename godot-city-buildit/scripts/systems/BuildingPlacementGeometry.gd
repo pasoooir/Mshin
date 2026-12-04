@@ -9,11 +9,11 @@ const GRID_SNAP_EPSILON: float = 0.001
 const PLACEMENT_CONTACT_EPSILON: float = 0.0001
 # Keep the live city envelope stable until road occupancy, building clearance and
 # Gateway geometry are migrated together. New classes are defined in RoadProfiles.
-const ASPHALT_WIDTH: float = RoadProfiles.get_total_width(RoadProfiles.CLASS_LEGACY_LOCAL)
-const CURB_WIDTH: float = float(RoadProfiles.get_profile(RoadProfiles.CLASS_LEGACY_LOCAL).get("curb_width", 0.08))
+const ASPHALT_WIDTH: float = RoadProfiles.LEGACY_TOTAL_WIDTH
+const CURB_WIDTH: float = RoadProfiles.LEGACY_CURB_WIDTH
 const CURB_OVERLAP: float = 0.02
-const SIDEWALK_WIDTH: float = RoadProfiles.get_sidewalk_width(RoadProfiles.CLASS_LEGACY_LOCAL)
-const VEHICLE_CARRIAGEWAY_WIDTH: float = RoadProfiles.get_carriageway_width(RoadProfiles.CLASS_LEGACY_LOCAL)
+const SIDEWALK_WIDTH: float = RoadProfiles.LEGACY_SIDEWALK_WIDTH
+const VEHICLE_CARRIAGEWAY_WIDTH: float = RoadProfiles.LEGACY_CARRIAGEWAY_WIDTH
 const VEHICLE_HALF_WIDTH: float = VEHICLE_CARRIAGEWAY_WIDTH * 0.5
 const ASPHALT_HALF_WIDTH: float = ASPHALT_WIDTH * 0.5
 
