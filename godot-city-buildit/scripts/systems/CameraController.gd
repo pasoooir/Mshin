@@ -14,7 +14,6 @@ extends Node3D
 @export var world_max_z: float = 240.0
 @export_range(20.0, 90.0, 1.0) var camera_pitch_degrees: float = 42.0
 @export var pan_inertia_damping: float = 8.0
-@export var orbit_inertia_damping: float = 10.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.85
 
@@ -31,7 +30,6 @@ var _multi_touch_gesture_active: bool = false
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
-var orbit_velocity: float = 0.0
 var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
 var is_focus_animating := false
@@ -43,7 +41,6 @@ const MIN_TILT_DEGREES := 20.0
 const MAX_TILT_DEGREES := 90.0
 
 const PAN_INERTIA_STOP_SPEED := 6.0
-const ORBIT_INERTIA_STOP_SPEED := 0.01
 const PINCH_DEADZONE := 0.35
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
@@ -77,13 +74,11 @@ func _process(delta: float) -> void:
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
-		orbit_velocity = 0.0
 		is_focus_animating = false
 		_refresh_processing()
 		return
 	if _is_road_mode():
 		pan_velocity = Vector2.ZERO
-		orbit_velocity = 0.0
 	if is_focus_animating:
 		global_position = interpolate_focus(global_position, focus_target, step_delta, focus_smoothing)
 		if focus_zoom_target > 0.0:
@@ -118,11 +113,6 @@ func _process(delta: float) -> void:
 		pan_velocity = decay_pan_velocity(pan_velocity, step_delta, pan_inertia_damping)
 	else:
 		pan_velocity = Vector2.ZERO
-	if absf(orbit_velocity) > ORBIT_INERTIA_STOP_SPEED:
-		_orbit_target_degrees = apply_orbit_delta(_orbit_target_degrees, orbit_velocity * step_delta)
-		orbit_velocity = decay_orbit_velocity(orbit_velocity, step_delta, orbit_inertia_damping)
-	else:
-		orbit_velocity = 0.0
 	_refresh_processing()
 
 func _refresh_processing() -> void:
@@ -135,7 +125,6 @@ func _refresh_processing() -> void:
 	set_process(
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
-		or absf(orbit_velocity) > ORBIT_INERTIA_STOP_SPEED
 		or angle_pending
 	)
 
@@ -144,7 +133,6 @@ func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
 	focus_target = Vector3(target_position.x, global_position.y, target_position.z)
 	focus_zoom_target = clampf(target_zoom, min_zoom, max_zoom) if target_zoom > 0.0 else -1.0
 	pan_velocity = Vector2.ZERO
-	orbit_velocity = 0.0
 	var position_needs_focus := global_position.distance_to(focus_target) > 0.05
 	var zoom_needs_focus := focus_zoom_target > 0.0 and absf(current_zoom - focus_zoom_target) > 0.05
 	is_focus_animating = position_needs_focus or zoom_needs_focus
@@ -214,13 +202,11 @@ static func is_top_down_pitch(pitch_degrees: float) -> bool:
 func adjust_orbit(delta_degrees: float) -> void:
 	_orbit_target_degrees = wrapf(_orbit_target_degrees + delta_degrees, -180.0, 180.0)
 	pan_velocity = Vector2.ZERO
-	orbit_velocity = 0.0
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	pan_velocity = Vector2.ZERO
-	orbit_velocity = 0.0
 	_refresh_processing()
 
 func reset_view() -> void:
@@ -229,7 +215,6 @@ func reset_view() -> void:
 	_orbit_target_degrees = -45.0
 	_tilt_target_degrees = 42.0
 	pan_velocity = Vector2.ZERO
-	orbit_velocity = 0.0
 	is_focus_animating = true
 	_refresh_processing()
 
@@ -266,7 +251,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
 			pan_velocity = Vector2.ZERO
-			orbit_velocity = 0.0
 			is_mouse_panning = false
 			_refresh_processing()
 			# Both world handlers must observe a blocked pointer to clear their own state.
@@ -284,7 +268,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_last_single_touch_position = Vector2.ZERO
 			is_mouse_panning = false
 			pan_velocity = Vector2.ZERO
-			orbit_velocity = 0.0
 			is_focus_animating = false
 			_refresh_processing()
 			if should_consume_blocked_world_input(event):
@@ -310,7 +293,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			is_mouse_panning = event.pressed and not _is_road_mode() and not _is_camera_pan_blocked()
 			if event.pressed:
 				pan_velocity = Vector2.ZERO
-				orbit_velocity = 0.0
 				is_focus_animating = false
 				last_mouse_position = event.position
 			_refresh_processing()
@@ -329,7 +311,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Every pointer-count transition takes control immediately and starts
 			# with fresh baselines; stale one-/two-finger velocities never leak.
 			pan_velocity = Vector2.ZERO
-			orbit_velocity = 0.0
 			is_focus_animating = false
 			if not touch_points.is_empty():
 				_multi_touch_gesture_active = true
@@ -347,7 +328,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_points.erase(event.index)
 			if _multi_touch_gesture_active:
 				pan_velocity = Vector2.ZERO
-				orbit_velocity = 0.0
 			_multi_touch_gesture_active = touch_points.size() >= 2
 			if touch_points.size() == 1:
 				var remaining_ids: Array = touch_points.keys()
@@ -367,7 +347,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			# This lets the map pan when the gesture starts on a building too.
 			if not _is_road_mode() and not BuildManager.is_moving and _city_input_allows_camera_drag(event.index, event.position):
 				_pan_between_screen_points(previous_single_position, event.position)
-				orbit_velocity = 0.0
 				var frame_delta := maxf(get_process_delta_time(), 1.0 / 120.0)
 				var measured_velocity: Vector2 = event.screen_velocity if event.screen_velocity.length_squared() > 0.0 else event.relative / frame_delta
 				# Smooth noisy touch-driver velocity before releasing into inertia.
@@ -390,7 +369,6 @@ func _reset_touch_session() -> void:
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
 	pan_velocity = Vector2.ZERO
-	orbit_velocity = 0.0
 	is_mouse_panning = false
 	is_focus_animating = false
 	focus_zoom_target = -1.0
@@ -458,7 +436,6 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		if focal_world != null:
 			_keep_ground_point_under_screen(focal_world, centroid)
 		pan_velocity = Vector2.ZERO
-		orbit_velocity = 0.0
 	last_pinch_distance = distance
 	last_pinch_centroid = centroid
 
