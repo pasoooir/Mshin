@@ -108,12 +108,12 @@ func _process(delta: float) -> void:
 	_highway_spawn_elapsed += delta
 	if _highway_spawn_elapsed >= HIGHWAY_SPAWN_INTERVAL:
 		_highway_spawn_elapsed = fmod(_highway_spawn_elapsed, HIGHWAY_SPAWN_INTERVAL)
-		if _active_public_vehicle_count() < _get_public_vehicle_limit():
+		if _active_highway_vehicle_count() < _get_highway_vehicle_limit() and _active_public_vehicle_count() < _get_public_vehicle_limit():
 			spawn_highway_vehicle_now()
 	_residential_spawn_elapsed += delta
 	if _residential_spawn_elapsed >= RESIDENTIAL_SPAWN_INTERVAL:
 		_residential_spawn_elapsed = fmod(_residential_spawn_elapsed, RESIDENTIAL_SPAWN_INTERVAL)
-		if _active_public_vehicle_count() < _get_public_vehicle_limit():
+		if _active_city_vehicle_count() < _get_residential_vehicle_limit() and _active_public_vehicle_count() < _get_public_vehicle_limit():
 			spawn_residential_vehicle_now()
 	_emergency_dispatch_scan_elapsed += delta
 	if _emergency_dispatch_scan_elapsed >= EMERGENCY_DISPATCH_SCAN_INTERVAL:
@@ -193,6 +193,12 @@ func _active_emergency_vehicle_count() -> int:
 		if is_instance_valid(vehicle) and vehicle.vehicle_kind in ["police", "fire"]:
 			count += 1
 	return count
+
+func _get_highway_vehicle_limit() -> int:
+	return maxi(1, floori(float(_get_public_vehicle_limit()) * 0.5))
+
+func _get_residential_vehicle_limit() -> int:
+	return maxi(1, _get_public_vehicle_limit() - _get_highway_vehicle_limit())
 
 func _get_public_vehicle_limit() -> int:
 	# A city with no residents starts with four circulating public vehicles.
