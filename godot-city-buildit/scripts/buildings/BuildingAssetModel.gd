@@ -3,6 +3,9 @@ class_name BuildingAssetModel
 
 const SurfaceLibrary = preload("res://scripts/buildings/BuildingSurfaceLibrary.gd")
 static var _material_cache: Dictionary = {}
+var _tower_batch_active := false
+var _tower_batch_tools: Dictionary = {}
+var _tower_batch_materials: Dictionary = {}
 @export var asset_type: String = ""
 
 func _ready() -> void:
@@ -75,6 +78,11 @@ func _material(color: Color, surface: String) -> StandardMaterial3D:
 	return material
 
 func _box(size: Vector3, pos: Vector3, color: Color, surface: String = "plaster", rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	if _tower_batch_active:
+		var box_mesh := BoxMesh.new()
+		box_mesh.size = size
+		_append_tower_batch_mesh(box_mesh, pos, rot, color, surface)
+		return null
 	var node := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -86,15 +94,56 @@ func _box(size: Vector3, pos: Vector3, color: Color, surface: String = "plaster"
 	return node
 
 func _cylinder(radius: float, height: float, pos: Vector3, color: Color, surface: String = "metal") -> void:
-	var node := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
+	if _tower_batch_active:
+		_append_tower_batch_mesh(mesh, pos, Vector3.ZERO, color, surface)
+		return
+	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = _material(color, surface)
 	node.position = pos
 	add_child(node)
+
+
+func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Color, surface: String) -> void:
+	var batch_key := surface + ":" + color.to_html(false)
+	var tool: SurfaceTool
+	if _tower_batch_tools.has(batch_key):
+		tool = _tower_batch_tools[batch_key] as SurfaceTool
+	else:
+		tool = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_material(_material(color, surface))
+		_tower_batch_tools[batch_key] = tool
+		_tower_batch_materials[batch_key] = _material(color, surface)
+	var local_transform := Transform3D(Basis.from_euler(rot), pos)
+	tool.append_from(mesh, 0, local_transform)
+
+
+func _begin_tower_geometry_batch() -> void:
+	_tower_batch_tools.clear()
+	_tower_batch_materials.clear()
+	_tower_batch_active = true
+
+
+func _finish_tower_geometry_batch() -> void:
+	_tower_batch_active = false
+	for batch_key in _tower_batch_tools.keys():
+		var tool := _tower_batch_tools[batch_key] as SurfaceTool
+		var combined_mesh := tool.commit()
+		if combined_mesh == null or combined_mesh.get_surface_count() == 0:
+			push_error("[BuildingAssetModel] Empty combined tower geometry batch: " + str(batch_key))
+			continue
+		var instance := MeshInstance3D.new()
+		instance.name = "TowerGeometryBatch_" + str(batch_key).replace(":", "_")
+		instance.mesh = combined_mesh
+		instance.material_override = _tower_batch_materials[batch_key] as Material
+		add_child(instance)
+	_tower_batch_tools.clear()
+	_tower_batch_materials.clear()
 
 func _window(pos: Vector3, width: float, height: float) -> void:
 	_box(Vector3(width + 0.14, height + 0.14, 0.10), pos, Color("#D9CBB0"), "painted_metal")
@@ -183,6 +232,7 @@ func _build_furniture_store() -> void:
 # deep reflective blue glazing, fine dark mullions, light metal frames,
 # warm beige vertical cladding, a detailed podium and an engineered roof.
 func _build_reference_style_tower(body_height: float, floor_count: int, beige_side: int, roof_variant: int) -> void:
+	_begin_tower_geometry_batch()
 	var glass := Color("#17466F")
 	var glass_highlight := Color("#28658F")
 	var mullion := Color("#263746")
@@ -255,6 +305,7 @@ func _build_reference_style_tower(body_height: float, floor_count: int, beige_si
 	# Articulated entrance canopy and cylindrical glass lobby feature.
 	_box(Vector3(1.72, 0.12, 0.72), Vector3(0, 3.08, 1.92), frame, "metal")
 	_cylinder(0.42, 0.84, Vector3(0, 3.42, 1.66), glass_highlight, "glass")
+	_finish_tower_geometry_batch()
 
 
 func _build_la_glass_tower() -> void:
