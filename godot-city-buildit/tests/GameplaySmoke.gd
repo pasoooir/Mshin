@@ -7444,6 +7444,11 @@ func _test_seeded_residential_traffic_and_pedestrian_motion() -> void:
 	TrafficManager.vehicle_simulation_enabled = false
 	TrafficManager.clear_active_vehicle()
 	PedestrianManager.clear_active_pedestrians()
+	# queue_free() is deferred until the end of the frame. Drain that deletion
+	# queue before checking the public fleet cap or spawning the fixture car.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(TrafficManager._active_public_vehicle_count() == 0, "The traffic fixture must start with an empty public fleet after deferred cleanup.")
 
 	# The 2x2 test home sits beside the starter east-west street. Its north
 	# frontage probes resolve to the actual connected road row (z = 0).
@@ -7461,9 +7466,12 @@ func _test_seeded_residential_traffic_and_pedestrian_motion() -> void:
 	home.set("status", "completed")
 	home.set("world_footprint_origin", home_origin)
 	home.set("grid_pos", Vector2i(-3, 1))
-	home.global_position = Vector3(-2.0, 0.0, 6.0)
+	# Set local position before parenting; global_position requires an active
+	# scene-tree transform and otherwise emits !is_inside_tree() errors.
+	home.position = Vector3(-2.0, 0.0, 6.0)
 	buildings_root.add_child(home)
 	BuildManager.buildings[home_id] = home
+	_check(home.is_inside_tree(), "The fixture home must enter the live scene tree before traffic queries its transform.")
 
 	var frontage := TrafficManager._get_station_access_road(home)
 	_check(frontage != Vector2i(2147483647, 2147483647) and road_system.is_road_connected_to_gateway(frontage), "The completed fixture home must resolve a real Gateway-connected driveway frontage.")
