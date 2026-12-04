@@ -13,6 +13,10 @@ func _ready() -> void:
 	_build_asset()
 
 func _build_asset() -> void:
+	# Headless gameplay tests validate scene wiring and data contracts, not
+	# rendering. Avoid creating MeshInstance3D nodes on the dummy renderer.
+	if DisplayServer.get_name() == "headless":
+		return
 	for child in get_children():
 		child.queue_free()
 	_box(Vector3(3.38, 0.22, 3.38), Vector3(0, 0.11, 0), Color("#77766E"), "concrete")
