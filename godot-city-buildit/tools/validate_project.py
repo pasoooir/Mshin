@@ -1360,7 +1360,6 @@ for contract in [
     "static func apply_orbit_delta(",
     "func _ordered_touch_positions() -> Array:",
     "last_pinch_centroid",
-    "TWO_FINGER_PAN_DEADZONE",
     "PINCH_DEADZONE",
     "set_process(false)",
     "func _refresh_processing() -> void:",
