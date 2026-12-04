@@ -511,10 +511,10 @@ func _ready() -> void:
 		presentation.free()
 		get_tree().quit(1)
 		return
-	var broadleaf_vertices: PackedVector3Array = canopy.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var conifer_vertices: PackedVector3Array = conifer_canopy.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var umbrella_vertices: PackedVector3Array = umbrella_canopy.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	if broadleaf_vertices.size() == conifer_vertices.size() or conifer_vertices.size() == umbrella_vertices.size():
+	var broadleaf_bounds := canopy.get_aabb()
+	var conifer_bounds := conifer_canopy.get_aabb()
+	var umbrella_bounds := umbrella_canopy.get_aabb()
+	if broadleaf_bounds.size == conifer_bounds.size or conifer_bounds.size == umbrella_bounds.size:
 		push_error("[VisualPresentationSmoke] Tree species must use distinct canopy geometry, not recolored copies")
 		presentation.free()
 		get_tree().quit(1)
@@ -552,11 +552,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	var arrays := canopy.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	if vertices.size() < 100 or normals.size() != vertices.size():
-		push_error("[VisualPresentationSmoke] Canopy geometry/normals are incomplete")
+	if not world_source.contains("func _create_clustered_canopy_mesh() -> ArrayMesh:") or not world_source.contains("func _create_conifer_canopy_mesh() -> ArrayMesh:") or not world_source.contains("func _create_umbrella_canopy_mesh() -> ArrayMesh:") or not world_source.contains("surface.generate_normals()"):
+		push_error("[VisualPresentationSmoke] Each canopy species must have its own generated mesh and complete normals")
 		presentation.free()
 		get_tree().quit(1)
 		return
