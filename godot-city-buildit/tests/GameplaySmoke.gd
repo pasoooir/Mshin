@@ -2671,6 +2671,12 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	await get_tree().process_frame
 	road_system.clear_roads()
 	road_system.seed_starter_access()
+	# Extend the Gateway street with a short one-lane access spur so the test
+	# vehicle returns to a safe non-junction home-access cell.
+	var traffic_test_extension := [Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)]
+	for extension_cell in traffic_test_extension:
+		if not road_system.has_road(extension_cell):
+			_check(road_system.place_road(extension_cell), "Traffic round-trip fixture must extend the connected access road.")
 	var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
 	var route: Array[Vector2i] = TrafficManager.build_gateway_round_trip_route()
 	_check(route.size() >= 3, "A connected Gateway road network must produce an outbound-and-return vehicle route.")
@@ -2684,7 +2690,7 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	# Start the circulation on a straight residential-access road cell rather
 	# than the Gateway junction itself. A vehicle must never finish by stopping
 	# in the middle of an intersection.
-	var home_access_cell := Vector2i(2, -1)
+	var home_access_cell := Vector2i(4, 0)
 	var residential_route: Array[Vector2i] = TrafficManager._build_round_trip_route_from(home_access_cell)
 	_check(residential_route.size() >= 3 and residential_route.front() == home_access_cell and residential_route.back() == home_access_cell, "A residential access road must produce a complete round-trip route to the same home-side road cell.")
 	_check(not TrafficManager.is_junction_cell(home_access_cell), "The residential return destination must be a safe road segment, not the middle of a junction.")
@@ -2727,6 +2733,9 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	TrafficManager.vehicle_simulation_enabled = previous_enabled
+	for extension_cell in traffic_test_extension:
+		if road_system.has_road(extension_cell):
+			road_system.remove_road(extension_cell)
 	TrafficManager.recalculate_from_roads()
 
 func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
