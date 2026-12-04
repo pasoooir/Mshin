@@ -5732,6 +5732,9 @@ func _test_mayor_xp_progression() -> void:
 	_check(GameManager.get_xp_needed() == 210, "Mayor Level 5 must require 210 XP to reach Level 6.")
 	GameManager.add_experience(215)
 	_check(GameManager.level == 6 and GameManager.experience == 5, "Excess XP must carry forward after a level-up rather than being discarded.")
+	GameManager.level = 18
+	_check(LevelProgression.is_material_unlocked("donuts") and LevelProgression.is_material_unlocked("fruit_berries"), "Level 18 crafted item unlocks must use the exact ProductionManager catalog IDs.")
+	_check(not LevelProgression.is_material_unlocked("donut") and not LevelProgression.is_material_unlocked("fruit"), "Legacy mismatched Level 18 item IDs must not be treated as unlocked catalog products.")
 
 	GameManager.level = previous_level
 	GameManager.experience = previous_experience
