@@ -4518,15 +4518,16 @@ func _test_building_model_loader_contract() -> void:
 			var asset_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 			var builder_marker := "func " + builder_name + "("
 			var builder_start := asset_model_source.find(builder_marker)
+			var primitive_calls := 0
 			_check(not asset_type.is_empty() and builder_start >= 0, "Dedicated scene must map to a real procedural mesh builder: " + model_path)
 			if builder_start >= 0:
-				var next_builder := asset_model_source.find("\\nfunc ", builder_start + builder_marker.length())
+				var next_builder := asset_model_source.find("\nfunc ", builder_start + builder_marker.length())
 				var builder_end := next_builder if next_builder >= 0 else asset_model_source.length()
 				var builder_source := asset_model_source.substr(builder_start, builder_end - builder_start)
-				var primitive_calls := builder_source.count("_box(") + builder_source.count("_cylinder(") + builder_source.count("_sphere(")
+				primitive_calls = builder_source.count("_box(") + builder_source.count("_cylinder(") + builder_source.count("_sphere(")
 				if primitive_calls == 0 and builder_source.contains("_build_reference_style_tower("):
 					var tower_start := asset_model_source.find("func _build_reference_style_tower(")
-					var tower_next := asset_model_source.find("\\nfunc ", tower_start + 1)
+					var tower_next := asset_model_source.find("\nfunc ", tower_start + 1)
 					var tower_end := tower_next if tower_next >= 0 else asset_model_source.length()
 					var tower_source := asset_model_source.substr(tower_start, tower_end - tower_start)
 					primitive_calls = tower_source.count("_box(") + tower_source.count("_cylinder(") + tower_source.count("_sphere(")
