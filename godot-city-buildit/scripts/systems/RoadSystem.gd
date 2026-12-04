@@ -1309,7 +1309,10 @@ func _add_accessible_corner_ramp(surface_tool: SurfaceTool, grid_pos: Vector2i, 
 	# The separate tactile tile makes the crossing decision point legible.
 	var toward_road := Vector2(-x_side, -z_side).normalized()
 	var across := Vector2(-toward_road.y, toward_road.x)
-	var landing := Vector2(x_side * corner_offset, z_side * corner_offset)
+	# Anchor the upper end at the sidewalk's inner edge, not its centre,
+	# so the ramp reaches beyond the curb line toward the marked crossing.
+	var inner_edge := corner_offset - sidewalk_width * 0.5
+	var landing := Vector2(x_side * inner_edge, z_side * inner_edge)
 	var run := minf(CURB_RAMP_RUN, sidewalk_width)
 	var ramp_start := landing - toward_road * (run * 0.5)
 	var ramp_end := landing + toward_road * (run * 0.5)
@@ -1340,9 +1343,12 @@ func _add_accessible_corner_ramp(surface_tool: SurfaceTool, grid_pos: Vector2i, 
 func _append_sloped_quad(surface_tool: SurfaceTool, grid_pos: Vector2i, corners: Array[Vector3]) -> void:
 	if corners.size() != 4:
 		return
+	var normal := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
+	if normal.y < 0.0:
+		normal = -normal
 	for index in [0, 1, 2, 0, 2, 3]:
 		var point: Vector3 = corners[index]
-		surface_tool.set_normal(Vector3.UP)
+		surface_tool.set_normal(normal)
 		surface_tool.set_uv(Vector2(
 			(float(grid_pos.x) * GRID_SIZE + GRID_HALF + point.x) / ROAD_TEXTURE_WORLD_SCALE,
 			(float(grid_pos.y) * GRID_SIZE + GRID_HALF + point.z) / ROAD_TEXTURE_WORLD_SCALE
