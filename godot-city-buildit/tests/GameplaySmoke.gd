@@ -4202,7 +4202,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	_check(baseline_happiness <= 92.0, "Emergency happiness baseline must include missing-service penalties before facilities are added.")
 	var service_cases := {
 		"fire": {"relief": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
-		"police": {"bonus": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
+		"police": {"relief": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
 		"health": {"bonus": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
 	}
 	for service_group in service_cases:
