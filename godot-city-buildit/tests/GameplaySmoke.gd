@@ -1972,6 +1972,18 @@ func _test_immigration_coefficients() -> void:
 	_check(CityRules.MSHIN_WORKFORCE_SHARE == 0.45 and CityRules.MSHIN_IMMIGRATION_RATE == 0.12, "Mshin workforce and immigration balancing assumptions must be explicit central rules.")
 	_check(CityRules.MSHIN_HIGH_HAPPINESS_XP_THRESHOLD == 80.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_INTERVAL == 60.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_REWARD == 5, "High-happiness XP rewards must be centrally configured.")
 	_check(CityRules.MSHIN_IMMIGRATION_ADVICE_INTERVAL == 30.0 and CityRules.MSHIN_IMMIGRATION_MIN_HAPPINESS == 60.0, "Immigration advice cadence and eligibility threshold must be centrally configured.")
+	var saved_abandonment_timers: Dictionary = HappinessManager.low_happiness_time.duplicate(true)
+	HappinessManager.low_happiness_time.clear()
+	for _step in range(17):
+		_check(not HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "A resident must not leave before the full 90-second low-happiness grace period.")
+	_check(HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "One resident must leave after 90 seconds of critically low happiness.")
+	_check(is_equal_approx(float(HappinessManager.low_happiness_time.get("abandonment_contract", -1.0)), 0.0), "The abandonment timer must reset after one resident leaves.")
+	for _step in range(17):
+		_check(not HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "Abandonment must wait for another complete grace interval.")
+	_check(HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "A second resident may leave only after a second grace interval.")
+	_check(not HappinessManager._should_abandon_one_resident("abandonment_contract", 25.0, 10), "A home at the 25% threshold must not abandon residents.")
+	_check(not HappinessManager.low_happiness_time.has("abandonment_contract"), "Recovering to the threshold must clear the abandonment timer.")
+	HappinessManager.low_happiness_time = saved_abandonment_timers
 	_check(CityRules.ROAD_UPGRADE_REQUIRED_LEVELS == [9, 15, 20], "Road upgrade level gates must come from the canonical CityRules table.")
 	_check(TradeManager.DEPOT_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_TRADE_DEPOT and TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_GLOBAL_TRADE_HQ and TradeManager.CARGO_SHIP_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_CARGO_SHIP, "Trade population gates must reuse the canonical CityRules thresholds.")
 	_check(StorageManager.STORAGE_UNLOCK_LEVEL == CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL, "City Storage unlock level must reuse the canonical CityRules threshold.")
