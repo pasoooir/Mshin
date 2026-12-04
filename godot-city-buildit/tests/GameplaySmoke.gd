@@ -3166,8 +3166,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_l1.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l1, white_l1, sidewalk_l1, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 1)
-	_check(_surface_tool_vertex_count(yellow_l1) == 0, "A level 1 straight road must not use a broken yellow opposing-traffic divider.")
-	_check(_surface_tool_vertex_count(white_l1) == 60, "A level 1 straight road must render a continuous wide white median, two dashed same-direction lane separators and direction arrows.")
+	_check(_surface_tool_vertex_count(yellow_l1) == 6, "A level 1 two-way street must use a continuous yellow opposing-traffic centerline.")
+	_check(_surface_tool_vertex_count(white_l1) == 54, "A level 1 straight road must render white same-direction lane separators and direction arrows without a white opposing-flow median.")
 
 	var yellow_l2 := SurfaceTool.new()
 	var white_l2 := SurfaceTool.new()
@@ -3176,8 +3176,8 @@ func _test_road_painting_drag(road_system) -> void:
 	white_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_l2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_l2, white_l2, sidewalk_l2, Vector2i.ZERO, RoadSystemScript.TILE_STRAIGHT, straight_dirs, 2)
-	_check(_surface_tool_vertex_count(yellow_l2) == 0, "Upgraded roads must retain the solid white opposing-traffic median.")
-	_check(_surface_tool_vertex_count(white_l2) == 42, "Upgraded roads must keep the continuous median and four-lane divider geometry.")
+	_check(_surface_tool_vertex_count(yellow_l2) == 6, "Upgraded two-way roads must retain the continuous yellow opposing-traffic centerline.")
+	_check(_surface_tool_vertex_count(white_l2) == 36, "Upgraded roads must keep white same-direction lane-divider geometry separate from the yellow centerline.")
 
 	var yellow_end := SurfaceTool.new()
 	var white_end := SurfaceTool.new()
@@ -3186,7 +3186,7 @@ func _test_road_painting_drag(road_system) -> void:
 	white_end.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sidewalk_end.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_end, white_end, sidewalk_end, Vector2i.ZERO, RoadSystemScript.TILE_END, straight_dirs, 1)
-	_check(_surface_tool_vertex_count(yellow_end) == 0 and _surface_tool_vertex_count(white_end) == 42, "A terminal road tile must emit one continuous white median and both lane dividers without duplicate opposite-arm markings.")
+	_check(_surface_tool_vertex_count(yellow_end) == 6 and _surface_tool_vertex_count(white_end) == 36, "A terminal road tile must emit one continuous yellow centerline and white lane dividers without duplicate opposite-arm markings.")
 
 	var yellow_cross := SurfaceTool.new()
 	var white_cross := SurfaceTool.new()
