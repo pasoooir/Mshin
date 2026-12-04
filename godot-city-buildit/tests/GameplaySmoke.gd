@@ -4513,12 +4513,12 @@ func _test_building_model_loader_contract() -> void:
 			# procedural MeshInstance3D resources. File existence plus the exact
 			# exported asset_type and builder source are the headless contract.
 			_check(FileAccess.file_exists(model_path), "Dedicated local building scene file must exist: " + model_path)
-			var asset_type_marker := "asset_type = \\""
+			var asset_type_marker := "asset_type = \""
 			var asset_type_start := model_source.find(asset_type_marker)
 			var asset_type := ""
 			if asset_type_start >= 0:
 				var value_start := asset_type_start + asset_type_marker.length()
-				var value_end := model_source.find("\\"", value_start)
+				var value_end := model_source.find("\"", value_start)
 				if value_end > value_start:
 					asset_type = model_source.substr(value_start, value_end - value_start)
 			var builder_name := ""
