@@ -504,11 +504,11 @@ for contract in [
 if 'RegionManager="*res://scripts/autoload/RegionManager.gd"' not in project:
     errors.append("RegionManager must be registered as an autoload")
 for contract in [
-    '"id":"sunny_isles", "name":"Sunny Isles", "unlock_level":25',
-    '"id":"frosty_fjords", "name":"Frosty Fjords", "unlock_level":30',
-    '"id":"cactus_canyon", "name":"Cactus Canyon", "unlock_level":35',
-    '"id":"green_valley", "name":"Green Valley", "unlock_level":40',
-    '"id":"limestone_cliffs", "name":"Limestone Cliffs", "unlock_level":45',
+    '"id":"sunny_isles", "name":"Sunny Isles", "unlock_level":CityRules.REGION_SUNNY_ISLES_UNLOCK_LEVEL',
+    '"id":"frosty_fjords", "name":"Frosty Fjords", "unlock_level":CityRules.REGION_FROSTY_FJORDS_UNLOCK_LEVEL',
+    '"id":"cactus_canyon", "name":"Cactus Canyon", "unlock_level":CityRules.REGION_CACTUS_CANYON_UNLOCK_LEVEL',
+    '"id":"green_valley", "name":"Green Valley", "unlock_level":CityRules.REGION_GREEN_VALLEY_UNLOCK_LEVEL',
+    '"id":"limestone_cliffs", "name":"Limestone Cliffs", "unlock_level":CityRules.REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL',
     "func switch_region(region_id: String, persist_after_switch: bool = true) -> bool:",
     "func to_save_dict() -> Dictionary:",
     "func from_save_dict(data: Dictionary) -> void:",
