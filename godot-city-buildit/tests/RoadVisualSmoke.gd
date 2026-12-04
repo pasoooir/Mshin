@@ -168,8 +168,11 @@ func _run() -> void:
 	await RenderingServer.frame_post_draw
 	var committed_image := get_viewport().get_texture().get_image()
 	var committed_white_pixels := _count_white_marking_pixels(committed_image, road_pixel_polygon)
+	if not await _capture("06-road-committed-diagnostic.png"):
+		await _finish(1, scene, road_system)
+		return
 
-	print("[RoadVisualSmoke][DIAG] white pixels preview=%d committed=%d" % [preview_white_pixels, committed_white_pixels])
+	print("[RoadVisualSmoke][DIAG] white pixels preview=%d committed=%d polygon=%s" % [preview_white_pixels, committed_white_pixels, str(road_pixel_polygon)])
 	for chunk_key in rendered_chunks.keys():
 		var diagnostic_chunk: Node3D = rendered_chunks[chunk_key]
 		if not is_instance_valid(diagnostic_chunk) or not diagnostic_chunk is MeshInstance3D or diagnostic_chunk.mesh == null:
