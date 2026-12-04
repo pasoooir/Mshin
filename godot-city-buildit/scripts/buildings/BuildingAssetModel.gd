@@ -6,6 +6,7 @@ static var _material_cache: Dictionary = {}
 var _tower_batch_active := false
 var _tower_batch_tools: Dictionary = {}
 var _tower_batch_materials: Dictionary = {}
+var _tower_generated_primitive_count := 0
 @export var asset_type: String = ""
 
 func _ready() -> void:
@@ -109,6 +110,7 @@ func _cylinder(radius: float, height: float, pos: Vector3, color: Color, surface
 
 
 func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Color, surface: String) -> void:
+	_tower_generated_primitive_count += 1
 	var batch_key := surface + ":" + color.to_html(false)
 	var tool: SurfaceTool
 	if _tower_batch_tools.has(batch_key):
@@ -123,7 +125,13 @@ func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Col
 	tool.append_from(mesh, 0, local_transform)
 
 
+
+func get_tower_generated_primitive_count() -> int:
+	return _tower_generated_primitive_count
+
+
 func _begin_tower_geometry_batch() -> void:
+	_tower_generated_primitive_count = 0
 	_tower_batch_tools.clear()
 	_tower_batch_materials.clear()
 	_tower_batch_active = true
@@ -134,7 +142,7 @@ func _finish_tower_geometry_batch() -> void:
 	for batch_key in _tower_batch_tools.keys():
 		var tool := _tower_batch_tools[batch_key] as SurfaceTool
 		var combined_mesh := tool.commit()
-		if combined_mesh == null or combined_mesh.get_surface_count() == 0:
+		if combined_mesh == null:
 			push_error("[BuildingAssetModel] Empty combined tower geometry batch: " + str(batch_key))
 			continue
 		var instance := MeshInstance3D.new()
