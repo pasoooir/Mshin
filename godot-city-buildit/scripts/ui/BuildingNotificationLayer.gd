@@ -453,16 +453,31 @@ func _update_positions() -> void:
 			cursor_x += button_size.x + BUTTON_GAP
 
 func _get_roof_anchor(building: Node3D) -> Vector3:
-	var roof_y := building.global_position.y + 5.5 + float(building.get("upgrade_stage")) * 0.35
-	var mesh_root := building.get_node_or_null("MeshRoot")
-	if is_instance_valid(mesh_root):
-		for node in mesh_root.find_children("*", "MeshInstance3D", true, false):
-			var mesh_instance := node as MeshInstance3D
-			if mesh_instance.mesh == null:
-				continue
-			var bounds: AABB = mesh_instance.global_transform * mesh_instance.get_aabb()
-			roof_y = maxf(roof_y, bounds.end.y)
-	return Vector3(building.global_position.x, roof_y + 1.15, building.global_position.z)
+	if not is_instance_valid(building):
+		return Vector3.ZERO
+
+	# GameplaySmoke deliberately creates temporary buildings outside the live
+	# scene tree. global_position/global_transform are not valid until they are
+	# attached, so use the authored local origin for those test-only objects.
+	var building_origin := building.global_position if building.is_inside_tree() else building.position
+	var roof_y := building_origin.y + 5.5 + float(building.get("upgrade_stage")) * 0.35
+
+	# The dummy headless renderer does not provide mesh RIDs. Calling Mesh.get_aabb()
+	# there forwards a null RID to mesh_get_surface_count and floods CI with engine
+	# errors. Production rendering still measures the actual roof bounds.
+	if DisplayServer.get_name() != "headless" and building.is_inside_tree():
+		var mesh_root := building.get_node_or_null("MeshRoot")
+		if is_instance_valid(mesh_root):
+			for node in mesh_root.find_children("*", "MeshInstance3D", true, false):
+				var mesh_instance := node as MeshInstance3D
+				if not is_instance_valid(mesh_instance) or not mesh_instance.is_inside_tree():
+					continue
+				var mesh := mesh_instance.mesh
+				if not is_instance_valid(mesh):
+					continue
+				var bounds: AABB = mesh_instance.global_transform * mesh.get_aabb()
+				roof_y = maxf(roof_y, bounds.end.y)
+	return Vector3(building_origin.x, roof_y + 1.15, building_origin.z)
 
 func _on_product_pressed(building_id: String, item_id: String) -> void:
 	var building = BuildManager.buildings.get(building_id)
