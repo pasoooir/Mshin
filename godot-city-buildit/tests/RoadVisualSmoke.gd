@@ -168,6 +168,25 @@ func _run() -> void:
 	await RenderingServer.frame_post_draw
 	var committed_image := get_viewport().get_texture().get_image()
 	var committed_white_pixels := _count_white_marking_pixels(committed_image, road_pixel_polygon)
+
+	print("[RoadVisualSmoke][DIAG] white pixels preview=%d committed=%d" % [preview_white_pixels, committed_white_pixels])
+	for chunk_key in rendered_chunks.keys():
+		var diagnostic_chunk: Node3D = rendered_chunks[chunk_key]
+		if not is_instance_valid(diagnostic_chunk) or not diagnostic_chunk is MeshInstance3D or diagnostic_chunk.mesh == null:
+			continue
+		var diagnostic_mesh := diagnostic_chunk.mesh as ArrayMesh
+		for surface_index in range(diagnostic_mesh.get_surface_count()):
+			if diagnostic_mesh.surface_get_material(surface_index) != road_system.call("_get_white_marking_material"):
+				continue
+			var diagnostic_vertices: Variant = diagnostic_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+			if diagnostic_vertices is PackedVector3Array and not diagnostic_vertices.is_empty():
+				var min_world := Vector3(INF, INF, INF)
+				var max_world := Vector3(-INF, -INF, -INF)
+				for vertex in diagnostic_vertices:
+					var world_vertex := diagnostic_chunk.to_global(vertex)
+					min_world = min_world.min(world_vertex)
+					max_world = max_world.max(world_vertex)
+				print("[RoadVisualSmoke][DIAG] chunk=%s surface=%d vertices=%d world_min=%s world_max=%s" % [str(chunk_key), surface_index, diagnostic_vertices.size(), str(min_world), str(max_world)])
 	if preview_image == null or committed_image == null or preview_image.get_size() != committed_image.get_size():
 		push_error("[RoadVisualSmoke] Preview/committed image comparison could not be performed.")
 		await _finish(1, scene, road_system)
