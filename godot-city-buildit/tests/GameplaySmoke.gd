@@ -5786,6 +5786,42 @@ func _test_persistence_event_signal_coverage() -> void:
 		SaveManager._save_debounce_timer.start(0.75)
 
 
+
+func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
+	# Residential traffic must use a closed route whose final road cell is the
+	# exact frontage cell from which the vehicle departed.
+	var home_access := road_system.GATEWAY_ROAD_CELL
+	var residential_route: Array[Vector2i] = TrafficManager._build_round_trip_route_from(home_access)
+	_check(residential_route.size() >= 3, "A connected residential frontage must produce a complete outbound-and-return route.")
+	_check(residential_route.front() == home_access and residential_route.back() == home_access, "A residential vehicle must return to the exact road cell beside its originating building.")
+	if residential_route.size() >= 3:
+		var outbound_count := int((residential_route.size() + 1) / 2)
+		for index in range(outbound_count):
+			var reverse_index := residential_route.size() - 1 - index
+			_check(residential_route[index] == residential_route[reverse_index], "The return leg must retrace the same connected road path in reverse without changing the home destination.")
+		for cell in residential_route:
+			_check(road_system.is_road_connected_to_gateway(cell), "A residential round trip must remain on the Gateway-connected road graph.")
+
+	# Pedestrians follow a parallel sidewalk offset around a 90-degree bend.
+	# Both sides must remain outside the carriageway and at sidewalk height.
+	var corner_route: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]
+	var sidewalk_offset := float(PedestrianManager._sidewalk_offset)
+	var legacy_profile := RoadProfileCatalog.get_profile(RoadProfileCatalog.CLASS_LEGACY_LOCAL)
+	var carriageway_half := float(legacy_profile.get("carriageway_width", 0.0)) * 0.5
+	var curb_width := float(legacy_profile.get("curb_width", 0.0))
+	var sidewalk_width := float(legacy_profile.get("sidewalk_width", 0.0))
+	_check(sidewalk_offset - sidewalk_width * 0.5 > carriageway_half + curb_width - 0.001, "The pedestrian walking line must remain fully beyond the curb and vehicle carriageway.")
+	for side_sign in [-1.0, 1.0]:
+		var points: PackedVector3Array = PedestrianManager._build_sidewalk_path(corner_route, side_sign)
+		_check(points.size() == 7, "A 90-degree pedestrian turn must retain its sampled curved sidewalk transition.")
+		for point in points:
+			_check(is_equal_approx(point.y, PedestrianManager.PEDESTRIAN_Y), "Pedestrian route points must remain at the sidewalk walking elevation.")
+		if points.size() == 7:
+			var corner_center := PedestrianManager._cell_world_center(corner_route[1])
+			for point_index in range(1, 6):
+				var radial_distance := Vector2(points[point_index].x - corner_center.x, points[point_index].z - corner_center.z).length()
+				_check(absf(radial_distance - sidewalk_offset) < 0.01, "Pedestrian corner samples must follow the sidewalk radius instead of cutting across the intersection carriageway.")
+
 func _run_gameplay_test() -> void:
 	await get_tree().process_frame
 	# Assert the real entry overview, then move the test camera into a close city view
@@ -5905,6 +5941,7 @@ func _run_gameplay_test() -> void:
 	_test_road_traffic_capacity(road_system)
 	await _test_gateway_vehicle_route(road_system)
 	await _test_traffic_lane_rules_and_emergency_fleet(road_system)
+	_test_traffic_pedestrian_round_trip_contract(road_system)
 	var starter_road_count: int = road_system.get_road_count()
 	_check(starter_road_count == 50, "Starter highway connector should contain 50 connected free road tiles.")
 
