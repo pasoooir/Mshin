@@ -4630,7 +4630,7 @@ func _test_residential_six_stage_visual_growth() -> void:
 			floor_probe.upgrade_stage = stage_index
 			_check(floor_probe._get_residential_stage_floor_count(stage_index, "villa") == int(expected_headless_floors[stage_index - 1]), "Headless villa stage %d must retain its designed floor count." % stage_index)
 		var source_contract := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
-		_check(source_contract.contains("func _build_residential(") and source_contract.contains("func _create_residential_floor_slab(") and source_contract.contains("func _build_manhattan_art_deco_crown(") and source_contract.contains("ResidentialTowerCrane"), "Residential six-stage visual generator must retain floor slabs, Art Deco crown and crane geometry.")
+		_check(source_contract.contains("func _build_residential(") and source_contract.contains("func _build_residential_level_architecture(") and source_contract.contains("func _build_manhattan_art_deco_crown(") and source_contract.contains("func _create_residential_progress_frame(") and source_contract.contains("ResidentialTowerCrane"), "Residential six-stage visual generator must retain floor slabs, Art Deco crown and crane geometry.")
 		floor_probe.free()
 		return
 	# Build the same procedural residential geometry used by the fallback path,
