@@ -550,7 +550,7 @@ func _test_camera_gesture_math() -> void:
 	_check(is_equal_approx(scale_a, scale_b), "Equivalent pinch scale ratios must produce the same zoom change regardless of raw touch-pixel distances.")
 	var opening_zoom_probe := CameraControllerScript.new()
 	opening_zoom_probe.current_zoom = 84.0
-	opening_zoom_probe._zoom(CameraControllerScript.pinch_zoom_delta(100.0, 80.0, 0.045, 84.0))
+	opening_zoom_probe._zoom(CameraControllerScript.pinch_zoom_delta(100.0, 120.0, 0.045, 84.0))
 	_check(opening_zoom_probe.current_zoom > 84.0 and opening_zoom_probe.current_zoom <= opening_zoom_probe.max_zoom, "The opening city camera must retain usable pinch-zoom-out range instead of starting at its maximum distance.")
 	opening_zoom_probe.free()
 	var city_input_probe := CityInputScript.new()
