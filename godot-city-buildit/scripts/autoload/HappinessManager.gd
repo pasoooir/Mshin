@@ -248,10 +248,13 @@ func calculate_home_happiness(home: Node3D) -> float:
 	if industrial_distance < INDUSTRIAL_POLLUTION_RADIUS:
 		score -= lerpf(CityRules.MSHIN_INDUSTRIAL_POLLUTION_MAX_PENALTY, CityRules.MSHIN_INDUSTRIAL_POLLUTION_MIN_PENALTY, clampf(industrial_distance / INDUSTRIAL_POLLUTION_RADIUS, 0.0, 1.0))
 
-	if _nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS):
-		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
-	if _nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS):
-		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
+	# Essential emergency services affect the rating only after their group unlocks.
+	# Missing coverage now carries a visible penalty instead of relying on a +8 bonus
+	# that was silently clamped away whenever a home's base score was already 100.
+	if _service_group_is_unlocked(FIRE_SERVICE_GROUP) and not _nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS):
+		score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY
+	if _service_group_is_unlocked(POLICE_SERVICE_GROUP) and not _nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS):
+		score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY
 	# Sewage demand begins at City Level 8; Waste Management begins at Level 14.
 	# A served home keeps the existing +6 Mshin service bonus; an unmet demand
 	# applies the corresponding -6 shortage penalty.
