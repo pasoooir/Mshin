@@ -18,7 +18,9 @@ extends Node3D
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.85
 
-@onready var camera: Camera3D = $Camera3D
+@onready var orbit_pivot: Node3D = $OrbitPivot
+@onready var tilt_pivot: Node3D = $OrbitPivot/TiltPivot
+@onready var camera: Camera3D = $OrbitPivot/TiltPivot/Camera3D
 
 var current_zoom: float = 110.0
 var is_mouse_panning: bool = false
@@ -35,6 +37,12 @@ var orbit_velocity: float = 0.0
 var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
 var is_focus_animating := false
+var _orbit_target_degrees: float = -45.0
+var _tilt_target_degrees: float = 42.0
+
+const CAMERA_ANGLE_SMOOTHING := 12.0
+const MIN_TILT_DEGREES := 20.0
+const MAX_TILT_DEGREES := 90.0
 
 const PAN_INERTIA_STOP_SPEED := 6.0
 const ORBIT_INERTIA_STOP_SPEED := 0.01
@@ -49,7 +57,10 @@ const MAX_CAMERA_STEP := 1.0 / 10.0
 const MAX_PAN_INERTIA_SPEED := 700.0
 
 func _ready() -> void:
-	rotation_degrees = Vector3(0.0, -45.0, 0.0)
+	rotation = Vector3.ZERO
+	orbit_pivot.rotation_degrees.y = -45.0
+	_tilt_target_degrees = camera_pitch_degrees
+	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
 	# Frame the starter city behind the complete sandy shore and open Pacific.
 	# Keep the camera on the landward side and shift the target toward the coast,
 	# so city plots and the Pacific remain visible in the same wide overview.
@@ -60,6 +71,7 @@ func _ready() -> void:
 	camera.near = 0.1
 	camera.far = 4000.0
 	_update_camera_transform()
+	_ensure_camera_actions()
 	focus_target = global_position
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
@@ -94,13 +106,22 @@ func _process(delta: float) -> void:
 		return
 	if not touch_points.is_empty() or is_mouse_panning:
 		return
+	var angle_weight := 1.0 - exp(-CAMERA_ANGLE_SMOOTHING * step_delta)
+	var current_yaw := orbit_pivot.rotation_degrees.y
+	var yaw_error := wrapf(_orbit_target_degrees - current_yaw, -180.0, 180.0)
+	if absf(yaw_error) > 0.02:
+		orbit_pivot.rotation_degrees.y = current_yaw + yaw_error * angle_weight
+	var pitch_error := _tilt_target_degrees - camera_pitch_degrees
+	if absf(pitch_error) > 0.02:
+		camera_pitch_degrees = lerpf(camera_pitch_degrees, _tilt_target_degrees, angle_weight)
+		_update_camera_transform()
 	if pan_velocity.length() > PAN_INERTIA_STOP_SPEED:
 		_pan(pan_velocity * step_delta)
 		pan_velocity = decay_pan_velocity(pan_velocity, step_delta, pan_inertia_damping)
 	else:
 		pan_velocity = Vector2.ZERO
 	if absf(orbit_velocity) > ORBIT_INERTIA_STOP_SPEED:
-		rotation_degrees.y = apply_orbit_delta(rotation_degrees.y, orbit_velocity * step_delta)
+		_orbit_target_degrees = apply_orbit_delta(_orbit_target_degrees, orbit_velocity * step_delta)
 		orbit_velocity = decay_orbit_velocity(orbit_velocity, step_delta, orbit_inertia_damping)
 	else:
 		orbit_velocity = 0.0
@@ -111,6 +132,8 @@ func _refresh_processing() -> void:
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or absf(orbit_velocity) > ORBIT_INERTIA_STOP_SPEED
+		or absf(wrapf(_orbit_target_degrees - orbit_pivot.rotation_degrees.y, -180.0, 180.0)) > 0.02
+		or absf(_tilt_target_degrees - camera_pitch_degrees) > 0.02
 	)
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -199,6 +222,43 @@ static func two_finger_pitch_delta(first_delta: Vector2, second_delta: Vector2, 
 static func is_top_down_pitch(pitch_degrees: float) -> bool:
 	return pitch_degrees >= TOP_DOWN_PITCH_THRESHOLD
 
+func adjust_orbit(delta_degrees: float) -> void:
+	_orbit_target_degrees = wrapf(_orbit_target_degrees + delta_degrees, -180.0, 180.0)
+	pan_velocity = Vector2.ZERO
+	orbit_velocity = 0.0
+	_refresh_processing()
+
+func adjust_tilt(delta_degrees: float) -> void:
+	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
+	pan_velocity = Vector2.ZERO
+	orbit_velocity = 0.0
+	_refresh_processing()
+
+func reset_view() -> void:
+	focus_target = Vector3(25.0, 0.0, 0.0)
+	focus_zoom_target = 110.0
+	_orbit_target_degrees = -45.0
+	_tilt_target_degrees = 42.0
+	pan_velocity = Vector2.ZERO
+	orbit_velocity = 0.0
+	is_focus_animating = true
+	_refresh_processing()
+
+func _ensure_camera_actions() -> void:
+	var defaults := {
+		"camera_orbit_left": KEY_Q,
+		"camera_orbit_right": KEY_E,
+		"camera_tilt_up": KEY_PAGEUP,
+		"camera_tilt_down": KEY_PAGEDOWN,
+		"camera_reset": KEY_HOME
+	}
+	for action_name in defaults:
+		if not InputMap.has_action(action_name):
+			InputMap.add_action(action_name)
+			var key_event := InputEventKey.new()
+			key_event.physical_keycode = int(defaults[action_name])
+			InputMap.action_add_event(action_name, key_event)
+
 func _is_road_mode() -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
@@ -245,8 +305,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if Input.is_action_just_pressed("camera_orbit_left"):
+			adjust_orbit(-8.0)
+		elif Input.is_action_just_pressed("camera_orbit_right"):
+			adjust_orbit(8.0)
+		elif Input.is_action_just_pressed("camera_tilt_up"):
+			adjust_tilt(5.0)
+		elif Input.is_action_just_pressed("camera_tilt_down"):
+			adjust_tilt(-5.0)
+		elif Input.is_action_just_pressed("camera_reset"):
+			reset_view()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
 			is_mouse_panning = event.pressed and not _is_road_mode() and not _is_camera_pan_blocked()
 			if event.pressed:
 				pan_velocity = Vector2.ZERO
@@ -392,47 +466,21 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 	previous_ids.sort()
 	if points.size() < 2 or previous_ids.size() < 2:
 		return
-	var first_delta: Vector2 = points[0] - previous_touch_points[previous_ids[0]]
-	var second_delta: Vector2 = points[1] - previous_touch_points[previous_ids[1]]
-	var now_msec := Time.get_ticks_msec()
-	var first_anchor_is_still := now_msec - int(touch_last_moved_msec.get(previous_ids[0], now_msec)) >= PITCH_ANCHOR_STATIONARY_MSEC
-	var second_anchor_is_still := now_msec - int(touch_last_moved_msec.get(previous_ids[1], now_msec)) >= PITCH_ANCHOR_STATIONARY_MSEC
-	var pitch_delta := two_finger_pitch_delta(first_delta, second_delta, first_anchor_is_still, second_anchor_is_still)
-	if absf(pitch_delta) > 0.001:
-		var anchor_screen: Vector2 = points[0] if first_anchor_is_still else points[1]
-		var anchor_world: Variant = _screen_to_ground(anchor_screen)
-		_apply_pitch_drag(pitch_delta)
-		# Keep the stationary finger over the same selected house/road ground point.
-		if anchor_world != null:
-			_keep_ground_point_under_screen(anchor_world, anchor_screen)
-		# Rebase all two-finger measurements so the next gesture starts cleanly.
-		_update_pinch_baseline()
-		return
-	var vector: Vector2 = points[1] - points[0]
-	var distance: float = vector.length()
-	var angle: float = vector.angle()
+	var distance := points[0].distance_to(points[1])
 	var centroid := touch_centroid(points[0], points[1])
 	if last_pinch_distance > 0.0:
-		# Preserve the ground point under the previous midpoint, then re-anchor
-		# it under the new midpoint after applying pan, pinch and twist together.
+		# Two-finger interaction has one predictable meaning: pinch zoom.
+		# Preserve the world point under the midpoint while the user zooms.
 		var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
-		var centroid_delta := centroid - last_pinch_centroid
-		if centroid_delta.length() >= TWO_FINGER_PAN_DEADZONE:
-			pan_velocity = Vector2.ZERO
 		var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
 		if absf(distance_delta) >= PINCH_DEADZONE:
 			_zoom(distance_delta)
-		var angle_delta: float = touch_orbit_delta(last_pinch_angle, angle)
-		if absf(angle_delta) >= TWIST_DEADZONE:
-			rotation_degrees.y = apply_orbit_delta(rotation_degrees.y, angle_delta)
-			orbit_velocity = 0.0
 		if focal_world != null:
 			_keep_ground_point_under_screen(focal_world, centroid)
-		last_pinch_distance = distance
-		last_pinch_angle = angle
-		last_pinch_centroid = centroid
-	else:
-		_update_pinch_baseline()
+		pan_velocity = Vector2.ZERO
+		orbit_velocity = 0.0
+	last_pinch_distance = distance
+	last_pinch_centroid = centroid
 
 func _screen_to_ground(screen_position: Vector2) -> Variant:
 	if not is_instance_valid(camera):
@@ -496,20 +544,12 @@ func _zoom(amount: float) -> void:
 	_update_camera_transform()
 
 func _update_camera_transform() -> void:
-	if camera == null:
+	if not is_instance_valid(camera):
 		return
+	camera.position = Vector3(0.0, 0.0, current_zoom)
+	camera.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
 	if is_top_down_pitch(camera_pitch_degrees):
-		# Orthographic size is the visible vertical world span. Keep it tied to
-		# the existing zoom scalar so pinch/focus retain the same control range.
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
-		camera.position = Vector3(0.0, current_zoom, 0.0)
-		# A world-forward up vector avoids the look_at singularity at 90 degrees.
-		camera.look_at(global_position, Vector3(0.0, 0.0, -1.0))
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-		var pitch: float = deg_to_rad(camera_pitch_degrees)
-		camera.position = Vector3(0.0, sin(pitch) * current_zoom, cos(pitch) * current_zoom)
-		# Keep the camera basis stable in the near-vertical perspective transition.
-		var camera_up: Vector3 = Vector3(0.0, 0.0, -1.0) if camera_pitch_degrees >= 80.0 else Vector3.UP
-		camera.look_at(global_position, camera_up)
