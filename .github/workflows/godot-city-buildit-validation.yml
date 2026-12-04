@@ -95,6 +95,7 @@ jobs:
           timeout 90s godot --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
           if grep -q "SCRIPT ERROR" /tmp/godot-gameplay.log; then exit 1; fi
           if grep -Fq "ERROR: [GameplaySmoke]" /tmp/godot-gameplay.log; then exit 1; fi
+          if grep -E 'ERROR: Parameter "m" is null[.]' /tmp/godot-gameplay.log; then exit 1; fi
           grep -F "[GameplaySmoke] PASS" /tmp/godot-gameplay.log
 
       - name: City visual presentation geometry smoke test
