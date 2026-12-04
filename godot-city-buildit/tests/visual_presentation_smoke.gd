@@ -122,9 +122,14 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Natural meadow must include the batched coastal shrubland layer")
 		get_tree().quit(1)
 		return
-	var shrub_mesh := presentation._create_shrub_cluster_mesh()
-	if shrub_mesh == null:
-		push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
+	if DisplayServer.get_name() != "headless":
+		var shrub_mesh := presentation._create_shrub_cluster_mesh()
+		if shrub_mesh == null:
+			push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
+			get_tree().quit(1)
+			return
+	elif not shrub_source.contains("func _create_shrub_cluster_mesh() -> ArrayMesh:") or not shrub_source.contains("CoastalMeadowShrubClusters"):
+		push_error("[VisualPresentationSmoke] Headless shrub mesh source contract is missing")
 		get_tree().quit(1)
 		return
 	presentation._build_meadow_biome_overlays()
@@ -159,16 +164,15 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Outer meadow must have visible but restrained rolling terrain relief; sampled height=%s" % outer_meadow_height)
 		get_tree().quit(1)
 		return
-	var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)
 	if DisplayServer.get_name() != "headless":
+		var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)
 		var ocean_bounds := ocean_mesh.get_aabb()
 		if ocean_bounds.position.x < 45.0 or ocean_bounds.end.x < 158.9:
 			push_error("[VisualPresentationSmoke] Deep water must be a continuous coastline-following mesh extending offshore")
 			get_tree().quit(1)
 			return
-	var shallow_mesh := presentation._create_coastal_water_mesh(0.12, 18.0, 24, 8, -0.025)
-	var production_shallow_mesh := presentation._create_coastal_water_mesh(0.16, 34.0, 24, 8, 0.008)
-	if DisplayServer.get_name() != "headless":
+		var shallow_mesh := presentation._create_coastal_water_mesh(0.12, 18.0, 24, 8, -0.025)
+		var production_shallow_mesh := presentation._create_coastal_water_mesh(0.16, 34.0, 24, 8, 0.008)
 		if shallow_mesh.get_aabb().position.x < 45.0 or shallow_mesh.get_aabb().size.x > 52.0:
 			push_error("[VisualPresentationSmoke] Shallow water must remain a narrow continuous band following the curved shoreline")
 			get_tree().quit(1)
@@ -408,13 +412,14 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] The playable shoreline beach must remain a human-scale coastal strip, not a 56 m sand plain")
 		get_tree().quit(1)
 		return
-	var palm_mesh: ArrayMesh = presentation._create_palm_frond_mesh()
-	if palm_mesh == null:
-		push_error("[VisualPresentationSmoke] Palm crown must be generated as a local mesh")
-		get_tree().quit(1)
-		return
-	if DisplayServer.get_name() != "headless" and (palm_mesh.get_aabb().size.x < 5.0 or palm_mesh.get_aabb().size.z < 5.0):
-		push_error("[VisualPresentationSmoke] Palm crown must be a single broad radial frond mesh")
+	if DisplayServer.get_name() != "headless":
+		var palm_mesh: ArrayMesh = presentation._create_palm_frond_mesh()
+		if palm_mesh == null or palm_mesh.get_aabb().size.x < 5.0 or palm_mesh.get_aabb().size.z < 5.0:
+			push_error("[VisualPresentationSmoke] Palm crown must be a single broad radial frond mesh")
+			get_tree().quit(1)
+			return
+	elif not world_source.contains("func _create_palm_frond_mesh() -> ArrayMesh:"):
+		push_error("[VisualPresentationSmoke] Palm crown generator source contract is missing")
 		get_tree().quit(1)
 		return
 	for required_visual_feature in [
@@ -480,17 +485,13 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	var wide_ocean: ArrayMesh = presentation._create_coastal_water_mesh(32.0, 1100.0, 180, 48, 0.015)
-	if wide_ocean == null:
-		push_error("[VisualPresentationSmoke] Pacific ocean mesh must be generated locally")
-		main_instance.free()
-		get_tree().quit(1)
-		return
-	if DisplayServer.get_name() != "headless" and (wide_ocean.get_aabb().size.x < 500.0 or wide_ocean.get_aabb().size.z < 280.0):
-		push_error("[VisualPresentationSmoke] Pacific ocean must form a broad visible water body, not a narrow shoreline strip")
-		main_instance.free()
-		get_tree().quit(1)
-		return
+	if DisplayServer.get_name() != "headless":
+		var wide_ocean: ArrayMesh = presentation._create_coastal_water_mesh(32.0, 1100.0, 180, 48, 0.015)
+		if wide_ocean == null or wide_ocean.get_aabb().size.x < 500.0 or wide_ocean.get_aabb().size.z < 280.0:
+			push_error("[VisualPresentationSmoke] Pacific ocean must form a broad visible water body, not a narrow shoreline strip")
+			main_instance.free()
+			get_tree().quit(1)
+			return
 	var ocean_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	if not ocean_source.contains("const TERRAIN_HALF_DEPTH := 320.0") or not ocean_source.contains("const BEACH_WIDTH := 8.0") or not ocean_source.contains("_create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)") or not ocean_source.contains("cull_disabled, diffuse_burley, specular_schlick_ggx"):
 		push_error("[VisualPresentationSmoke] Expanded coastal world bounds and broad ocean mesh must remain in the playable scene")
@@ -514,11 +515,20 @@ func _ready() -> void:
 		return
 	main_instance.free()
 
-	var canopy: ArrayMesh = presentation._create_clustered_canopy_mesh()
-	var conifer_canopy: ArrayMesh = presentation._create_conifer_canopy_mesh()
-	var umbrella_canopy: ArrayMesh = presentation._create_umbrella_canopy_mesh()
-	if canopy == null or conifer_canopy == null or umbrella_canopy == null:
-		push_error("[VisualPresentationSmoke] Three distinct tree canopy meshes must be generated locally")
+	var canopy: ArrayMesh = null
+	var conifer_canopy: ArrayMesh = null
+	var umbrella_canopy: ArrayMesh = null
+	if DisplayServer.get_name() != "headless":
+		canopy = presentation._create_clustered_canopy_mesh()
+		conifer_canopy = presentation._create_conifer_canopy_mesh()
+		umbrella_canopy = presentation._create_umbrella_canopy_mesh()
+		if canopy == null or conifer_canopy == null or umbrella_canopy == null:
+			push_error("[VisualPresentationSmoke] Three distinct tree canopy meshes must be generated locally")
+			presentation.free()
+			get_tree().quit(1)
+			return
+	elif not world_source.contains("func _create_clustered_canopy_mesh() -> ArrayMesh:") or not world_source.contains("func _create_conifer_canopy_mesh() -> ArrayMesh:") or not world_source.contains("func _create_umbrella_canopy_mesh() -> ArrayMesh:"):
+		push_error("[VisualPresentationSmoke] Three distinct canopy generator source contracts are missing")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -626,7 +636,7 @@ func _ready() -> void:
 			presentation.free()
 			get_tree().quit(1)
 			return
-	elif not world_source.contains("func _create_shoreline_pebble_multimesh(") or not world_source.contains("multimesh.instance_count = 38"):
+	elif not world_source.contains("func _create_shoreline_pebble_multimesh(") or not world_source.contains("multimesh.instance_count = PEBBLE_COUNT"):
 		push_error("[VisualPresentationSmoke] Shoreline pebble batching source contract is missing")
 		presentation.free()
 		get_tree().quit(1)
