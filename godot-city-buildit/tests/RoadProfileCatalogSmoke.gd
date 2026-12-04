@@ -18,6 +18,12 @@ func _initialize() -> void:
 	if local_offsets.size() != 2 or not is_equal_approx(local_offsets[0], -1.46) or not is_equal_approx(local_offsets[1], 1.46):
 		push_error("[RoadProfileCatalogSmoke] Local-road lane centre offsets are invalid.")
 		failed = true
+	if not is_equal_approx(RoadProfiles.get_driver_lane_offset(RoadProfiles.CLASS_LEGACY_LOCAL), 1.46):
+		push_error("[RoadProfileCatalogSmoke] Legacy right-hand driver lane offset must match the rendered carriageway.")
+		failed = true
+	if not is_equal_approx(RoadProfiles.get_sidewalk_center_offset(RoadProfiles.CLASS_LEGACY_LOCAL), 3.35):
+		push_error("[RoadProfileCatalogSmoke] Legacy pedestrian route must follow the rendered sidewalk centre.")
+		failed = true
 	var legacy_offsets := RoadProfiles.get_lane_center_offsets(RoadProfiles.CLASS_LEGACY_LOCAL)
 	if legacy_offsets.size() != 2 or not is_equal_approx(legacy_offsets[0], -1.46) or not is_equal_approx(legacy_offsets[1], 1.46):
 		push_error("[RoadProfileCatalogSmoke] Active legacy street must use one centred lane per direction.")
