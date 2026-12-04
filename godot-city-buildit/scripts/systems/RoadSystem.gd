@@ -29,6 +29,12 @@ const ROAD_SURFACE_HEIGHT: float = 0.08
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
 const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72
 const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12
+const CROSSWALK_STRIPE_COUNT: int = 4
+const CROSSWALK_STRIPE_WIDTH: float = 0.30 # 300 mm (approximately 12 in) transverse bar width.
+const CROSSWALK_STRIPE_PITCH: float = 0.48 # 180 mm clear gap between adjacent bars.
+const CROSSWALK_CARRIAGEWAY_MARGIN: float = 0.30
+const STOP_LINE_WIDTH: float = 0.30 # 300 mm stop bar.
+const STOP_LINE_OFFSET: float = 2.10
 const ROAD_MARKING_Y: float = 0.088
 const CITY_CENTERLINE_SOLID_WIDTH: float = 0.18
 const CITY_LANE_DIVIDER_OFFSET: float = RoadProfiles.LEGACY_LANE_DIVIDER_OFFSET
@@ -1250,21 +1256,24 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
 func _add_crosswalk(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
-	# Zebra bars run perpendicular to vehicle travel and span nearly the full
-	# 7.4 m carriageway. Four bars plus a stop line form a readable crossing.
-	for stripe_index in range(4):
-		var along_offset := 0.18 + float(stripe_index) * 0.18
+	# High-visibility zebra bars: 300 mm wide with a consistent 180 mm clear
+	# gap. The four-bar band is centred within the 2 m junction approach tile.
+	for stripe_index in range(CROSSWALK_STRIPE_COUNT):
+		var along_offset := CROSSWALK_STRIPE_PITCH * (float(stripe_index) + 0.5)
 		var center := _direction_to_world(direction) * along_offset
 		center.y = 0.092
 		var vehicle_width := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH
-		var stripe_size := Vector3(0.14, 0.006, vehicle_width - 0.6) if direction.x != 0 else Vector3(vehicle_width - 0.6, 0.006, 0.14)
+		var crosswalk_span := vehicle_width - 2.0 * CROSSWALK_CARRIAGEWAY_MARGIN
+		var stripe_size := Vector3(CROSSWALK_STRIPE_WIDTH, 0.006, crosswalk_span) if direction.x != 0 else Vector3(crosswalk_span, 0.006, CROSSWALK_STRIPE_WIDTH)
 		_append_top_quad(surface_tool, grid_pos, center, stripe_size)
 
 func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
-	var center := _direction_to_world(direction) * 0.92
+	# Stop bars sit immediately upstream of the crossing on each approach.
+	var center := _direction_to_world(direction) * STOP_LINE_OFFSET
 	center.y = 0.092
 	var vehicle_width := PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH
-	var line_size := Vector3(0.08, 0.006, vehicle_width - 0.5) if direction.x != 0 else Vector3(vehicle_width - 0.5, 0.006, 0.08)
+	var stop_line_span := vehicle_width - 2.0 * CROSSWALK_CARRIAGEWAY_MARGIN
+	var line_size := Vector3(STOP_LINE_WIDTH, 0.006, stop_line_span) if direction.x != 0 else Vector3(stop_line_span, 0.006, STOP_LINE_WIDTH)
 	_append_top_quad(surface_tool, grid_pos, center, line_size)
 
 func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
