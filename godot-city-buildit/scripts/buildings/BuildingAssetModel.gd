@@ -240,7 +240,32 @@ func _build_furniture_store() -> void:
 # deep reflective blue glazing, fine dark mullions, light metal frames,
 # warm beige vertical cladding, a detailed podium and an engineered roof.
 func _build_reference_style_tower(body_height: float, floor_count: int, beige_side: int, roof_variant: int) -> void:
+	# The dummy/headless renderer has no surface RIDs for PrimitiveMesh sources.
+	# Do not call SurfaceTool.append_from there; the live renderer path below
+	# still builds the complete facade, mullion grid, roof lattice and lobby.
+	if DisplayServer.get_name() == "headless":
+		_build_headless_tower_proxy(body_height, beige_side, roof_variant)
+		return
 	_begin_tower_geometry_batch()
+
+
+func _build_headless_tower_proxy(body_height: float, beige_side: int, roof_variant: int) -> void:
+	var glass := Color("#17466F")
+	var glass_highlight := Color("#28658F")
+	var warm_cladding := Color("#B8A18A")
+	var pale_cladding := Color("#E2E4E1")
+	# Lightweight semantic stand-ins keep scene/model integration testable
+	# without invoking renderer-backed mesh-surface APIs in headless mode.
+	_box(Vector3(3.55, 1.55, 3.55), Vector3(0, 1.20, 0), pale_cladding, "concrete")
+	_box(Vector3(2.94, body_height, 2.94), Vector3(0, 2.35 + body_height * 0.5, 0), glass, "glass")
+	_box(Vector3(2.82, body_height - 0.12, 0.055), Vector3(0, 2.35 + body_height * 0.5, 1.505), glass_highlight, "glass")
+	_box(Vector3(0.055, body_height - 0.12, 2.82), Vector3(1.505, 2.35 + body_height * 0.5, 0), glass_highlight, "glass")
+	_box(Vector3(0.38, body_height + 0.28, 0.16), Vector3(0.93 if beige_side != 1 else -0.93, 2.35 + body_height * 0.5, 1.57), warm_cladding, "concrete")
+	_box(Vector3(3.12, 0.92, 3.12), Vector3(0, 2.52, 0), glass_highlight, "glass")
+	_box(Vector3(3.18, 0.18, 3.18), Vector3(0, 2.35 + body_height + 0.12, 0), pale_cladding, "metal")
+	_box(Vector3(0.72, 0.42, 0.72), Vector3(-0.82, 2.35 + body_height + 0.28, -0.82), Color("#7D898C"), "metal")
+	_box(Vector3(0.72 if roof_variant == 1 else 1.15, 0.16, 0.72), Vector3(0, 2.35 + body_height + 0.62, 0), glass_highlight, "glass")
+	_box(Vector3(1.72, 0.12, 0.72), Vector3(0, 3.08, 1.92), pale_cladding, "metal")
 	var glass := Color("#17466F")
 	var glass_highlight := Color("#28658F")
 	var mullion := Color("#263746")
