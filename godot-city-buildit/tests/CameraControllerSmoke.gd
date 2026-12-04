@@ -8,7 +8,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var rig := Node3D.new()
+	var rig: Variant = Node3D.new()
 	rig.name = "CameraRig"
 	var orbit := Node3D.new()
 	orbit.name = "OrbitPivot"
