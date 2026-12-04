@@ -267,12 +267,20 @@ func _on_city_load_completed(_success: bool) -> void:
 
 
 func _apply_calm_first_entry_presentation() -> void:
-	# Progressive disclosure: a brand-new mayor sees the city first, not every
-	# management control at once. Existing cities retain the full HUD.
-	if not BuildManager.buildings.is_empty():
-		return
+	# This is called only after SaveManager.load_completed. A populated saved
+	# city must explicitly restore these rows in case a previous entry-state
+	# pass hid them before the save finished restoring its buildings.
 	var happiness_row := get_node_or_null("TopHUD/TopLeftStats/HappinessStatRow") as Control
 	var experience_row := get_node_or_null("TopHUD/TopLeftStats/ExperienceRow") as Control
+	if not BuildManager.buildings.is_empty():
+		if is_instance_valid(happiness_row):
+			happiness_row.show()
+		if is_instance_valid(experience_row):
+			experience_row.show()
+		var populated_left_stack := get_node_or_null("TopHUD/TopLeftStats") as Control
+		if is_instance_valid(populated_left_stack):
+			populated_left_stack.custom_minimum_size = Vector2(470.0, 170.0) * _ui_scale
+		return
 	var xp_panel := get_node_or_null("TopHUD/MayorLevelInfoPanel") as Control
 	if is_instance_valid(happiness_row):
 		happiness_row.hide()
