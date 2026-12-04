@@ -53,7 +53,7 @@ func recalculate_city() -> void:
 	var population_total := 0
 	var happiness_total := 0.0
 	for building in BuildManager.buildings.values():
-		if not is_instance_valid(building) or building.status != "completed":
+		if not is_instance_valid(building) or not building.is_inside_tree() or building.status != "completed":
 			continue
 		if str(building.definition.get("category", "")) != "residential":
 			continue
@@ -223,9 +223,11 @@ func _immigration_priority(home: Node3D) -> float:
 		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_WATER_BONUS
 	if _home_has_extra_service(home):
 		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_EXTRA_SERVICE_BONUS
+	if not is_instance_valid(home) or not home.is_inside_tree():
+		return score
 	var nearest_service := INF
 	for candidate in BuildManager.buildings.values():
-		if not is_instance_valid(candidate) or candidate.status != "completed":
+		if not is_instance_valid(candidate) or not candidate.is_inside_tree() or candidate.status != "completed":
 			continue
 		var category := str(candidate.definition.get("category", ""))
 		if category == "service" or category == "park":
@@ -301,9 +303,9 @@ func _service_capacity_factor(home: Node3D) -> float:
 
 func _nearby_bonus(home: Node3D, category: String, radius: float, bonus: float) -> float:
 	for candidate in BuildManager.buildings.values():
-		if not is_instance_valid(candidate) or candidate.status != "completed":
+		if not is_instance_valid(candidate) or not candidate.is_inside_tree() or candidate.status != "completed":
 			continue
-		if str(candidate.definition.get("category", "")) == category and candidate.global_position.distance_to(home.global_position) <= radius:
+		if is_instance_valid(home) and home.is_inside_tree() and str(candidate.definition.get("category", "")) == category and candidate.global_position.distance_to(home.global_position) <= radius:
 			if category == "park":
 				# Mshin park upgrades add two happiness points per completed stage.
 				return bonus + CityRules.MSHIN_PARK_UPGRADE_BONUS_PER_STAGE * float(maxi(0, int(candidate.upgrade_stage) - 1))
@@ -317,9 +319,9 @@ func _nearby_service_group(home: Node3D, service_group: String, _radius: float) 
 
 func _nearby_service(home: Node3D, type_id: String, radius: float) -> bool:
 	for candidate in BuildManager.buildings.values():
-		if not is_instance_valid(candidate) or candidate.status != "completed":
+		if not is_instance_valid(candidate) or not candidate.is_inside_tree() or candidate.status != "completed":
 			continue
-		if candidate.building_type == type_id and candidate.global_position.distance_to(home.global_position) <= radius:
+		if is_instance_valid(home) and home.is_inside_tree() and candidate.building_type == type_id and candidate.global_position.distance_to(home.global_position) <= radius:
 			return true
 	return false
 
@@ -332,9 +334,9 @@ func _nearby_waste_service(home: Node3D, _radius: float = 0.0) -> bool:
 func _nearest_category_distance(home: Node3D, category: String) -> float:
 	var nearest := INF
 	for candidate in BuildManager.buildings.values():
-		if not is_instance_valid(candidate) or candidate.status != "completed":
+		if not is_instance_valid(candidate) or not candidate.is_inside_tree() or candidate.status != "completed":
 			continue
-		if str(candidate.definition.get("category", "")) == category:
+		if is_instance_valid(home) and home.is_inside_tree() and str(candidate.definition.get("category", "")) == category:
 			nearest = minf(nearest, candidate.global_position.distance_to(home.global_position))
 	return nearest
 

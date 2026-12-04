@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 		_elapsed = 0.0
 
 func get_feedback_for_home(home: Node3D) -> Dictionary:
-	if not is_instance_valid(home) or str(home.get("status")) != "completed":
+	if not is_instance_valid(home) or not home.is_inside_tree() or str(home.get("status")) != "completed":
 		return {}
 	var definition: Dictionary = home.get("definition")
 	if str(definition.get("category", "")) != "residential":
@@ -138,7 +138,7 @@ func _spawn_feedback_bubbles() -> void:
 		return
 	var candidates: Array[Dictionary] = []
 	for building in BuildManager.buildings.values():
-		if not is_instance_valid(building):
+		if not is_instance_valid(building) or not building.is_inside_tree():
 			continue
 		var feedback := get_feedback_for_home(building)
 		if feedback.is_empty():
@@ -207,7 +207,7 @@ func _update_bubble_positions() -> void:
 		var entry: Dictionary = _active_bubbles[index]
 		var building = entry.get("building")
 		var bubble := entry.get("control") as Control
-		if not is_instance_valid(building) or not is_instance_valid(bubble):
+		if not is_instance_valid(building) or not building.is_inside_tree() or not is_instance_valid(bubble):
 			if is_instance_valid(bubble):
 				bubble.hide()
 			continue

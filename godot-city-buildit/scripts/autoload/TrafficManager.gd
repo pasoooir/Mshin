@@ -498,6 +498,8 @@ func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:
 	return not on_motorway and not on_gateway_connector
 
 func _city_longitudinal_gap(vehicle: TrafficVehicle, other: TrafficVehicle) -> float:
+	if not is_instance_valid(vehicle) or not vehicle.is_inside_tree() or not is_instance_valid(other) or not other.is_inside_tree():
+		return INF
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
 	return (other.global_position - vehicle.global_position).dot(forward)
 
@@ -800,7 +802,7 @@ func _build_round_trip_route_from(start: Vector2i) -> Array[Vector2i]:
 	return round_trip
 func _get_station_access_road(station: Node3D) -> Vector2i:
 	var road_system = _get_road_system()
-	if not road_system or not is_instance_valid(station):
+	if not road_system or not is_instance_valid(station) or not station.is_inside_tree():
 		return Vector2i(2147483647, 2147483647)
 	var definition: Dictionary = station.get("definition")
 	var size: Vector2i = definition.get("size", Vector2i.ONE)
@@ -835,7 +837,7 @@ func _get_station_access_road(station: Node3D) -> Vector2i:
 	return best
 
 func build_station_patrol_route(station: Node3D) -> Array[Vector2i]:
-	if not is_instance_valid(station) or str(station.get("status")) != "completed":
+	if not is_instance_valid(station) or not station.is_inside_tree() or str(station.get("status")) != "completed":
 		return []
 	var definition: Dictionary = station.get("definition")
 	if str(definition.get("service_group", "")) not in ["police", "fire"]:
@@ -846,6 +848,8 @@ func build_station_patrol_route(station: Node3D) -> Array[Vector2i]:
 	return _build_round_trip_route_from(start)
 
 func _station_exit_position(station: Node3D, road_cell: Vector2i) -> Vector3:
+	if not is_instance_valid(station) or not station.is_inside_tree():
+		return Vector3.ZERO
 	var road_position := BuildManager.grid_to_world(road_cell)
 	var direction := Vector3(road_position.x - station.global_position.x, 0.0, road_position.z - station.global_position.z)
 	if direction.length_squared() < 0.001:
@@ -877,7 +881,7 @@ func spawn_residential_vehicle_now() -> TrafficVehicle:
 		if not is_instance_valid(building_value):
 			continue
 		var home := building_value as Node3D
-		if home == null or str(home.get("status")) != "completed":
+		if home == null or not home.is_inside_tree() or str(home.get("status")) != "completed":
 			continue
 		var definition: Dictionary = home.get("definition")
 		if str(definition.get("category", "")) != "residential":
@@ -1031,7 +1035,7 @@ func spawn_highway_vehicle_now() -> TrafficVehicle:
 	return vehicle
 
 func spawn_emergency_vehicle(station: Node3D) -> TrafficVehicle:
-	if not is_instance_valid(station) or _active_emergency_vehicle_count() >= MAX_EMERGENCY_VEHICLES:
+	if not is_instance_valid(station) or not station.is_inside_tree() or _active_emergency_vehicle_count() >= MAX_EMERGENCY_VEHICLES:
 		return null
 	var definition: Dictionary = station.get("definition")
 	var service_group := str(definition.get("service_group", ""))

@@ -91,7 +91,7 @@ func _sync_notifications() -> void:
 		# BuildManager normally stores Building nodes, but integration tests and
 		# migration tools may temporarily register lightweight Node3D fixtures.
 		# Ignore those instead of reading Building-only properties on them.
-		if not is_instance_valid(building) or not building is Building or str(building.status) != "completed":
+		if not is_instance_valid(building) or not building.is_inside_tree() or not building is Building or str(building.status) != "completed":
 			continue
 		var building_id := str(building.building_id)
 		if str(building.definition.get("category", "")) == "residential":
@@ -408,7 +408,7 @@ func _update_positions() -> void:
 	for entry in _entries.values():
 		var building = entry.get("building")
 		var button: Control = entry.get("button")
-		if not is_instance_valid(building) or not is_instance_valid(button):
+		if not is_instance_valid(building) or not building.is_inside_tree() or not is_instance_valid(button):
 			continue
 		var building_id := str(building.building_id)
 		if not grouped.has(building_id):

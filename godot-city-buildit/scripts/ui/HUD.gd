@@ -302,7 +302,8 @@ func _apply_calm_first_entry_presentation() -> void:
 	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
 	if is_instance_valid(residential_button):
 		residential_button.tooltip_text = "Build your first home"
-		residential_button.pressed.connect(_reveal_starter_build_categories)
+		if not residential_button.pressed.is_connected(_reveal_starter_build_categories):
+			residential_button.pressed.connect(_reveal_starter_build_categories)
 	var actions := get_node_or_null("BottomActions") as HBoxContainer
 	if is_instance_valid(actions):
 		for child in actions.get_children():
@@ -2259,7 +2260,7 @@ func _settings_font_size(base_size: float) -> int:
 
 
 func open_production_panel(building: Building) -> void:
-	if not is_instance_valid(building) or building.status != "completed":
+	if not is_instance_valid(building) or not building.is_inside_tree() or building.status != "completed":
 		return
 	var category := str(building.definition.get("category", ""))
 	if category not in ["industrial", "commercial"]:
@@ -3879,8 +3880,23 @@ func _create_production_orbit_hex(index: int, world_position: Vector3) -> Node3D
 func _create_world_hex_platform(parent: Node3D, node_name: String, world_position: Vector3) -> Node3D:
 	var root := Node3D.new()
 	root.name = node_name
-	root.global_position = world_position
 	if not is_instance_valid(parent):
+		root.position = world_position
+		return root
+	parent.add_child(root)
+	if not parent.is_inside_tree():
+		# A valid parent can still be detached during modal teardown/rebuild.
+		# Resolve the world transform only after the hierarchy enters the tree.
+		root.position = world_position
+		root.tree_entered.connect(func() -> void:
+			if is_instance_valid(root):
+				root.global_position = world_position
+		, CONNECT_ONE_SHOT)
+		return root
+	root.global_position = world_position
+	# World-space mesh platforms are presentation-only and are omitted in
+	# headless tests; their owner and layout state remain available.
+	if DisplayServer.get_name() == "headless":
 		return root
 	var rim_mesh := CylinderMesh.new()
 	rim_mesh.top_radius = 1.55
@@ -3914,7 +3930,6 @@ func _create_world_hex_platform(parent: Node3D, node_name: String, world_positio
 	face.material_override = face_material
 	face.position.y = 0.21
 	root.add_child(face)
-	parent.add_child(root)
 	return root
 
 func _update_production_orbit_projection() -> void:
@@ -4402,7 +4417,7 @@ func _close_city_needs_panel() -> void:
 	city_needs_overlay = null
 
 func open_residential_panel(building: Building) -> void:
-	if not is_instance_valid(building) or building.status != "completed":
+	if not is_instance_valid(building) or not building.is_inside_tree() or building.status != "completed":
 		return
 	if str(building.definition.get("category", "")) != "residential":
 		return

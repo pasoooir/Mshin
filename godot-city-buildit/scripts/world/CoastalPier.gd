@@ -25,6 +25,31 @@ static func build(parent: Node3D) -> Node3D:
 		harbor.name = "PassengerHarbor"
 		parent.add_child(harbor)
 
+	if DisplayServer.get_name() == "headless":
+		# Preserve named pier layout markers and passenger-test structure without
+		# creating renderable MeshInstance3D resources on the dummy renderer.
+		for marker_name in ["ShoreAccessRamp", "PierDeck", "OuterBerthDeck", "FerryGangway"]:
+			var marker := Node3D.new()
+			marker.name = marker_name
+			harbor.add_child(marker)
+		for plank_index in range(42):
+			var plank_marker := Node3D.new()
+			plank_marker.name = "DeckPlank_%03d" % plank_index
+			harbor.add_child(plank_marker)
+		for pile_index in range(24):
+			var pile_marker := Node3D.new()
+			pile_marker.name = "TimberPile_%02d" % pile_index
+			harbor.add_child(pile_marker)
+		for post_index in range(18):
+			var post_marker := Node3D.new()
+			post_marker.name = "TimberEdgePost_%02d" % post_index
+			harbor.add_child(post_marker)
+		var terminal_marker := Node3D.new()
+		terminal_marker.name = "FerryTerminal"
+		terminal_marker.position = Vector3(174.0, DECK_Y, ROUTE_Z)
+		harbor.add_child(terminal_marker)
+		return harbor
+
 	var deck_material := _material(DECK_HONEY, 0.94)
 	var alternate_plank := _material(DECK_LIGHT, 0.96)
 	var golden_plank := _material(DECK_GOLDEN, 0.95)

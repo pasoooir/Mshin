@@ -67,17 +67,25 @@ var _fire_smoke: CPUParticles3D = null
 
 @onready var mesh_root: Node3D = $MeshRoot
 @onready var scaffold_root: Node3D = $ScaffoldRoot
-@onready var hard_hat: Node3D = $HardHat
+@onready var hard_hat: Node3D = get_node_or_null("HardHat")
 @onready var production_icon: Label3D = get_node_or_null("ProductionIcon") as Label3D
 var ready_item_sprite: Sprite3D
 var action_notification_label: Label3D
 @onready var name_label: Label3D = get_node_or_null("NameLabel") as Label3D
 @onready var stage_label: Label3D = get_node_or_null("StageLabel") as Label3D
 
+func _enter_tree() -> void:
+	# Remove the hidden hard-hat visual before its MeshInstance3D child enters
+	# the dummy renderer; doing this in _ready is already too late.
+	if DisplayServer.get_name() == "headless":
+		var headless_hat := get_node_or_null("HardHat")
+		if is_instance_valid(headless_hat):
+			remove_child(headless_hat)
+			headless_hat.free()
+
+
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
-		if is_instance_valid(hard_hat):
-			hard_hat.visible = false
 		return
 	_create_visual_labels()
 	if hard_hat:
