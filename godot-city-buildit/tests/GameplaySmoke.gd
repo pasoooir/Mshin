@@ -7170,7 +7170,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1500, "Avenue upgrade must use the sourced 1500-Simoleon upper-range per-tile cost.")
 	_check(road_system.upgrade_road(road_upgrade_cell), "A six-lane road must upgrade to an Avenue at City Level 20.")
 	_check(road_system.get_road_level(road_upgrade_cell) == 4, "Avenue upgrade did not reach road tier four.")
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("already an Avenue"), "An Avenue must reject further upgrades.")
+	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("maximum capacity level"), "A maximum-capacity local street must reject further upgrades.")
 	_check(road_system.get_road_upgrade_error(RoadSystemScript.GATEWAY_ROAD_CELL).contains("Gateway"), "The permanent highway Gateway must not be upgraded.")
 
 	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
