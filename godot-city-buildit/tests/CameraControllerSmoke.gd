@@ -47,7 +47,9 @@ func _run() -> void:
 	_check(CameraControllerScript.is_cancelled_touch_release(_cancelled_release()), "cancelled touch release detection")
 	_check(CameraControllerScript.should_consume_blocked_world_input(InputEventMouseButton.new()), "blocked non-touch input consumption")
 
-	rig.get("touch_points")[42] = Vector2(12.0, 24.0)
+	var active_pointers: Dictionary = rig.get("touch_points")
+	active_pointers[42] = Vector2(12.0, 24.0)
+	rig.set("touch_points", active_pointers)
 	rig.call("_on_viewport_size_changed")
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "viewport resize clears stale touch ownership")
 
