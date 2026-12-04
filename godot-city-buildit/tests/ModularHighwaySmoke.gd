@@ -88,6 +88,10 @@ func _initialize() -> void:
 
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
 	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
+	_expect(traffic_source.contains("func spawn_residential_vehicle_now() -> TrafficVehicle:") and traffic_source.contains("_build_round_trip_route_from(start)") and traffic_source.contains("vehicle.origin_building_id"), "Residential traffic must depart from a completed home, tour Gateway-connected streets and retain its home identity for the return leg.")
+	_expect(traffic_source.contains("vehicle.world_route_centers[route.size() - 1] = vehicle.initial_position") and traffic_source.contains("vehicle.world_route_lane_offsets[route.size() - 1] = 0.0"), "Residential vehicles must return to the same home driveway position instead of stopping at an arbitrary road tile.")
+	var traffic_vehicle_source := FileAccess.get_file_as_string("res://scripts/systems/TrafficVehicle.gd")
+	_expect(traffic_vehicle_source.contains("civilian_palette") and traffic_vehicle_source.contains("origin_building_id"), "Residential cars must use stable, visibly varied body colours.")
 
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
