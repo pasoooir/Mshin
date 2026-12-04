@@ -595,5 +595,14 @@ func _run() -> void:
 		return
 
 	ProjectSettings.set_setting("mshin/account/api_base_url", _original_test_api_base)
+	# This smoke boots the full game scene and repeatedly rebuilds save-backed UI.
+	# Release the scene while the SceneTree is still processing so MeshInstance3D,
+	# HTTPRequest, Control and Tween resources exit through their normal lifecycle
+	# instead of being abandoned by an immediate SceneTree.quit().
+	var scene_to_release := current_scene
+	if is_instance_valid(scene_to_release):
+		scene_to_release.queue_free()
+		await process_frame
+		await process_frame
 	print("[NotificationPreferencesSmoke] PASS")
 	quit(0)
