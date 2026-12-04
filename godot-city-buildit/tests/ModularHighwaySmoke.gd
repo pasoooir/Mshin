@@ -88,6 +88,7 @@ func _initialize() -> void:
 
 	var traffic_source := FileAccess.get_file_as_string("res://scripts/autoload/TrafficManager.gd")
 	_expect(not traffic_source.contains("ramp_start_z") and not traffic_source.contains("transition_start_z"), "Highway traffic must not use the obsolete auxiliary ramp route.")
+	_expect(traffic_source.contains("PlacementGeometry.access_probes_at_world(footprint_origin, size)") and traffic_source.contains("footprint_center.x = origin_variant.x") and traffic_source.contains("footprint_center.z = origin_variant.y"), "Residential and service vehicles must derive driveway access and exit positions from the exact continuous building footprint, including sub-grid placements.")
 	var pedestrian_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/PedestrianManager.gd")
 	var pedestrian_actor_source := FileAccess.get_file_as_string("res://scripts/systems/CityPedestrian.gd")
 	_expect(pedestrian_manager_source.contains("get_gateway_connected_roads()") and pedestrian_manager_source.contains("SIDEWALK_OFFSET") and pedestrian_manager_source.contains("_build_sidewalk_path("), "Pedestrians must be routed from connected city streets onto dedicated sidewalk offsets.")
