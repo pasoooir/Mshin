@@ -4495,7 +4495,9 @@ func _test_building_model_loader_contract() -> void:
 	var surface_types := ["plaster", "brick", "wood", "glass", "metal", "roof", "concrete"]
 	var generated_surface_bytes: Dictionary = {}
 	for surface_type in surface_types:
+		print("[GameplaySmokeTrace] surface maps begin ", surface_type)
 		var maps: Dictionary = BuildingSurfaceLibrary.get_maps(surface_type)
+		print("[GameplaySmokeTrace] surface maps ready ", surface_type)
 		_check(maps.get("albedo") is Texture2D, "Every architectural surface must provide an albedo texture: " + surface_type)
 		_check(maps.get("normal") is Texture2D, "Every architectural surface must provide a normal map: " + surface_type)
 		_check(maps.get("roughness") is Texture2D, "Every architectural surface must provide a roughness map: " + surface_type)
@@ -4509,7 +4511,9 @@ func _test_building_model_loader_contract() -> void:
 	_check(BuildingSurfaceLibrary.surface_for_color(Color(0.30, 0.18, 0.12)) == "wood", "Timber colors must resolve to a wood surface profile.")
 	_check(generated_surface_bytes["brick"] != generated_surface_bytes["wood"] and generated_surface_bytes["glass"] != generated_surface_bytes["metal"], "Architectural surface families must use visibly distinct texture maps.")
 	var surface_probe := Building.new()
+	print("[GameplaySmokeTrace] surface material begin")
 	var glass_material := surface_probe._make_surface_material(Color(0.18, 0.37, 0.46), "glass")
+	print("[GameplaySmokeTrace] surface material ready")
 	_check(glass_material.albedo_texture != null and glass_material.normal_texture != null and glass_material.roughness_texture != null and glass_material.metallic_texture != null, "Window material must bind complete PBR texture channels.")
 	surface_probe.free()
 	_check(BuildingModelLoader.is_supported_model_path("res://assets/models/residential/villa_house.gltf"), "Local villa GLTF model paths must be accepted.")
@@ -4519,7 +4523,9 @@ func _test_building_model_loader_contract() -> void:
 	_check(not BuildingModelLoader.is_supported_model_path("res://outside/villa.glb"), "Model loading must be restricted to the local models directory.")
 	_check(not BuildingModelLoader.is_supported_model_path("res://assets/models/../outside/villa.glb"), "Model paths must reject parent-directory traversal.")
 	_check(not BuildingModelLoader.is_supported_model_path("https://example.com/villa.glb"), "Remote model URLs must not be accepted.")
+	print("[GameplaySmokeTrace] missing optional model begin")
 	_check(BuildingModelLoader.load_model_scene("res://assets/models/not-installed.glb") == null, "A missing optional model must return null so the procedural fallback can render.")
+	print("[GameplaySmokeTrace] missing optional model ready")
 	var model_paths := [
 		"res://assets/models/residential/villa_house.gltf",
 		"res://assets/models/residential/apartment_tower.gltf",
