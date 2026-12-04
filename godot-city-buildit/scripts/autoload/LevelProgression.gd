@@ -3,12 +3,7 @@ extends Node
 signal unlocked(what: String, level: int)
 signal factory_slot_unlocked(count: int)
 
-var xp_table := {
-	1: 0, 2: 30, 3: 60, 4: 100, 5: 150,
-	6: 210, 7: 280, 8: 360, 9: 450, 10: 550,
-	11: 2200, 12: 2680, 13: 3240, 14: 3900, 15: 4610,
-	16: 5430, 17: 6320, 18: 7300, 19: 8320, 20: 9400
-}
+var xp_table: Dictionary = CityRules.LEVEL_XP_REQUIREMENTS.duplicate(true)
 
 var unlocks := {
 	1: {"materials": ["metal", "nails"], "factories": 2, "other": ["roads", "residential"]},
@@ -44,23 +39,14 @@ var unlocks := {
 	58: {"factories": 12}
 }
 
-var population_unlocks := {
-	4000: "basic_factory_upgrade",
-	8000: "trade_depot",
-	10000: "global_trade_hq",
-	12000: "monster_trouble",
-	20000: "cargo_ship",
-	27000: "mass_production_factory",
-	80000: "high_tech_factory",
-	1500000: "nano_tech_factory"
-}
+var population_unlocks: Dictionary = CityRules.POPULATION_UNLOCKS.duplicate(true)
 
 var unlocked_materials: Array = ["metal", "nails"]
 var unlocked_commercial: Array = ["building_supplies"]
 var unlocked_services: Array = ["power", "water", "government", "trade"]
 var max_factories: int = 2
 
-const FACTORY_LIMITS := {1:2, 2:3, 3:4, 6:5, 12:6, 18:7, 24:8, 30:9, 37:10, 46:11, 58:12}
+const FACTORY_LIMITS := CityRules.FACTORY_LIMITS
 var unlocked_features: Array = ["roads", "residential"]
 
 func _ready() -> void:
@@ -175,7 +161,7 @@ func is_feature_unlocked(id: String) -> bool:
 	return id in unlocked_features
 
 func get_xp_for_level(level: int) -> int:
-	return xp_table.get(level, level * 500)
+	return xp_table.get(level, level * CityRules.XP_FALLBACK_MULTIPLIER)
 
 func check_population_unlocks(pop: int) -> void:
 	for threshold in population_unlocks:
