@@ -43,6 +43,7 @@ func _run() -> void:
 		quit(1)
 		return
 
+	print("[NotificationPreferencesSmoke] DisplayServer=%s Renderer=%s" % [DisplayServer.get_name(), RenderingServer.get_video_adapter_name()])
 	var scene_resource := load("res://scenes/main.tscn") as PackedScene
 	if scene_resource == null:
 		push_error("[NotificationPreferencesSmoke] Main scene could not be loaded.")
