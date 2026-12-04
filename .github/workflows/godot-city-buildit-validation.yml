@@ -53,6 +53,13 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Camera controller gesture and bounds smoke test
+        working-directory: godot-city-buildit
+        run: |
+          timeout 30s godot --headless --path . --script res://tests/CameraControllerSmoke.gd 2>&1 | tee /tmp/godot-camera-controller.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-camera-controller.log; then exit 1; fi
+          grep -F "[CameraControllerSmoke] PASS" /tmp/godot-camera-controller.log
+
       - name: Modular highway and Gateway geometry smoke test
         run: |
           set -o pipefail
