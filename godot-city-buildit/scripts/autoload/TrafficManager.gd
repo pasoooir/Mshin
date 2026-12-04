@@ -1,6 +1,7 @@
 extends Node
 
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
+const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 
 signal traffic_changed(demand: int, capacity: int, congestion_ratio: float)
 signal fleet_changed(public_count: int, emergency_count: int)
@@ -797,21 +798,32 @@ func _get_station_access_road(station: Node3D) -> Vector2i:
 	if not road_system or not is_instance_valid(station):
 		return Vector2i(2147483647, 2147483647)
 	var definition: Dictionary = station.get("definition")
-	var anchor: Vector2i = station.get("grid_pos")
 	var size: Vector2i = definition.get("size", Vector2i.ONE)
+	var origin_variant: Variant = station.get("world_footprint_origin")
+	var footprint_origin := Vector2.ZERO
+	if origin_variant is Vector2 and origin_variant.is_finite():
+		footprint_origin = origin_variant
+	else:
+		var anchor: Vector2i = station.get("grid_pos")
+		footprint_origin = Vector2(float(anchor.x) * BuildManager.GRID_SIZE, float(anchor.y) * BuildManager.GRID_SIZE)
+	# Buildings can be placed at sub-grid world coordinates. Derive frontage
+	# from the exact footprint edges, not the coarse legacy grid anchor.
 	var candidates: Array[Vector2i] = []
-	for x in range(size.x):
-		candidates.append(anchor + Vector2i(x, -1))
-		candidates.append(anchor + Vector2i(x, size.y))
-	for y in range(size.y):
-		candidates.append(anchor + Vector2i(-1, y))
-		candidates.append(anchor + Vector2i(size.x, y))
+	for probe in PlacementGeometry.access_probes_at_world(footprint_origin, size):
+		var cell: Vector2i = probe["cell"]
+		if not candidates.has(cell):
+			candidates.append(cell)
+	var footprint_center := Vector3(
+		footprint_origin.x + float(size.x) * BuildManager.GRID_SIZE * 0.5,
+		station.global_position.y,
+		footprint_origin.y + float(size.y) * BuildManager.GRID_SIZE * 0.5
+	)
 	var best := Vector2i(2147483647, 2147483647)
 	var best_distance := INF
 	for cell in candidates:
 		if not road_system.is_road_connected_to_gateway(cell):
 			continue
-		var distance := BuildManager.grid_to_world(cell).distance_squared_to(station.global_position)
+		var distance := BuildManager.grid_to_world(cell).distance_squared_to(footprint_center)
 		if distance < best_distance:
 			best_distance = distance
 			best = cell
@@ -836,12 +848,17 @@ func _station_exit_position(station: Node3D, road_cell: Vector2i) -> Vector3:
 	direction = direction.normalized()
 	var definition: Dictionary = station.get("definition")
 	var size: Vector2i = definition.get("size", Vector2i.ONE)
+	var origin_variant: Variant = station.get("world_footprint_origin")
+	var footprint_center := station.global_position
+	if origin_variant is Vector2 and origin_variant.is_finite():
+		footprint_center.x = origin_variant.x + float(size.x) * BuildManager.GRID_SIZE * 0.5
+		footprint_center.z = origin_variant.y + float(size.y) * BuildManager.GRID_SIZE * 0.5
 	var half_width := float(size.x) * BuildManager.GRID_SIZE * 0.5
 	var half_depth := float(size.y) * BuildManager.GRID_SIZE * 0.5
 	var x_edge_distance := half_width / absf(direction.x) if absf(direction.x) > 0.001 else INF
 	var z_edge_distance := half_depth / absf(direction.z) if absf(direction.z) > 0.001 else INF
 	var edge_distance := minf(x_edge_distance, z_edge_distance)
-	return station.global_position + direction * (edge_distance + 0.15) + Vector3.UP * 0.05
+	return footprint_center + direction * (edge_distance + 0.15) + Vector3.UP * 0.05
 
 func spawn_residential_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
