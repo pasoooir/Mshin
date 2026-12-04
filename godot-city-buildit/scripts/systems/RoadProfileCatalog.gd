@@ -14,6 +14,9 @@ const LEGACY_TOTAL_WIDTH: float = 7.40
 const LEGACY_CARRIAGEWAY_WIDTH: float = 5.84
 const LEGACY_CURB_WIDTH: float = 0.08
 const LEGACY_SIDEWALK_WIDTH: float = 0.70
+const LEGACY_TRAFFIC_LANE_OFFSET: float = 0.73
+const LEGACY_OVERTAKE_LANE_OFFSET: float = 2.19
+const LEGACY_LANE_DIVIDER_OFFSET: float = 1.46
 
 const PROFILES: Dictionary = {
 	CLASS_LEGACY_LOCAL: {
