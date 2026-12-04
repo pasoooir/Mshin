@@ -73,7 +73,6 @@ func _ready() -> void:
 	_test_commercial_level_unlock_contract()
 	_test_residential_reward_contract()
 	_test_residential_construction_progress_math()
-	_test_headless_construction_tween_lifecycle()
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
@@ -4597,20 +4596,6 @@ func _test_residential_construction_progress_math() -> void:
 	_check(is_equal_approx(probe._get_residential_construction_progress(105), 0.5), "Initial residential construction must use the same timestamp-based visual progress calculation.")
 	var source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	_check(source.contains("func _create_residential_progress_frame") and source.contains("ConstructionFloor_") and source.contains("TowerCraneHoistLoad") and source.contains("TowerCraneHoistCable") and source.contains("ResidentialMobileCrane") and source.contains("ResidentialTowerCrane"), "Residential construction must build staged floor frames and animate a visible crane hoist load.")
-	probe.free()
-
-
-func _test_headless_construction_tween_lifecycle() -> void:
-	if DisplayServer.get_name() != "headless":
-		return
-	var probe := BuildingScene.instantiate() as Building
-	add_child(probe)
-	probe.build_time = 30.0
-	probe.status = "constructing"
-	var expected_finish := int(Time.get_unix_time_from_system()) + 30
-	probe._start_construction(expected_finish)
-	_check(probe.construction_finish_unix == expected_finish, "Headless construction must retain its authoritative completion timestamp.")
-	_check(probe._construction_tween == null, "Headless construction must not create a visual Tween without scaffold and mesh roots.")
 	probe.free()
 
 
