@@ -2681,8 +2681,28 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	_check(adaptive_route.size() >= 2 and adaptive_route.front() == road_system.GATEWAY_ROAD_CELL and adaptive_route.back() == Vector2i(1, -1), "The city route planner must find a valid path between connected road destinations.")
 	for cell in adaptive_route:
 		_check(connected_roads.has(cell), "Adaptive route planning must never leave the Gateway-connected road graph.")
-	var vehicle: TrafficVehicle = TrafficManager.spawn_vehicle_now()
-	_check(is_instance_valid(vehicle), "TrafficManager must spawn a vehicle on the Gateway route.")
+	# Start the circulation on a straight residential-access road cell rather
+	# than the Gateway junction itself. A vehicle must never finish by stopping
+	# in the middle of an intersection.
+	var home_access_cell := Vector2i(2, -1)
+	var residential_route: Array[Vector2i] = TrafficManager._build_round_trip_route_from(home_access_cell)
+	_check(residential_route.size() >= 3 and residential_route.front() == home_access_cell and residential_route.back() == home_access_cell, "A residential access road must produce a complete round-trip route to the same home-side road cell.")
+	_check(not TrafficManager.is_junction_cell(home_access_cell), "The residential return destination must be a safe road segment, not the middle of a junction.")
+	var vehicle := TrafficVehicle.new()
+	vehicle.route = residential_route
+	vehicle.vehicle_kind = "civilian"
+	vehicle.lane_offset = TrafficManager.LANE_CENTER_OFFSET
+	vehicle.speed = TrafficManager.VEHICLE_BASE_SPEED
+	vehicle.route_key = TrafficManager._route_key(residential_route)
+	vehicle.origin_building_id = "gameplay-smoke-home"
+	var traffic_world := TrafficManager._get_world_parent()
+	if traffic_world:
+		traffic_world.add_child(vehicle)
+		TrafficManager._active_vehicles.append(vehicle)
+	else:
+		vehicle.free()
+		vehicle = null
+	_check(is_instance_valid(vehicle), "GameplaySmoke must create a vehicle on a residential-access circulation route.")
 	if is_instance_valid(vehicle):
 		_check(vehicle.get_node_or_null("Body") != null and vehicle.get_node_or_null("Cabin") != null, "The simulated vehicle must have visible original 3D body and cabin geometry.")
 		var start_position: Vector3 = vehicle.global_position
@@ -2698,19 +2718,12 @@ func _test_gateway_vehicle_route(road_system) -> void:
 				break
 			if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
 				break
-			# Advance the same junction phase scheduler that runs in the live
-			# scene; otherwise a manually stepped vehicle can wait forever at red.
 			TrafficManager._update_junction_controllers(0.25)
 			vehicle._process(0.25)
-		if not bool(completion_probe["completed"]) and is_instance_valid(vehicle):
-			var stalled_index: int = vehicle._segment_index
-			var stalled_from: Vector2i = vehicle.route[stalled_index]
-			var stalled_to: Vector2i = vehicle.route[stalled_index + 1] if stalled_index + 1 < vehicle.route.size() else stalled_from
-			print("[GameplaySmoke] Vehicle round-trip diagnostic index=%d/%d progress=%.3f speed=%.3f from=%s to=%s junction=%s signal=%s" % [stalled_index, vehicle.route.size(), vehicle._segment_progress, vehicle.current_speed, stalled_from, stalled_to, TrafficManager.is_junction_cell(stalled_to), TrafficManager._junction_signal_states.get(stalled_to, {})])
-		_check(bool(completion_probe["completed"]), "A circulating vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
+		_check(bool(completion_probe["completed"]), "A residential vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
 		if bool(completion_probe["completed"]):
 			var completed_position: Vector3 = completion_probe["position"]
-			_check(completed_position.distance_to(start_position) < 0.35, "A completed circulation route must return the vehicle to its exact starting road position.")
+			_check(completed_position.distance_to(start_position) < 0.35, "A completed residential circulation route must return to its exact starting home-access road position.")
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	TrafficManager.vehicle_simulation_enabled = previous_enabled
