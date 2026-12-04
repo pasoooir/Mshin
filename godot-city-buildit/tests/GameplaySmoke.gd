@@ -7323,6 +7323,7 @@ func _run_gameplay_test() -> void:
 	_test_performance_monitor_aggregation()
 	_test_world_presentation_mobile_shadow_budget()
 	_test_building_placement_save_restore()
+	await _test_seeded_residential_traffic_and_pedestrian_motion()
 
 	if failures.is_empty():
 		print("[GameplaySmoke] PASS: road network, footprint collision, road access, touch drag safety, fire hazard coverage/smoke timers, construction, production, collection, crafting, utilities, upgrade, population, save and load.")
@@ -7421,3 +7422,101 @@ func _test_store_recipe_requires_physical_inventory() -> void:
 	StorageManager.from_save_dict(previous_storage)
 	GameManager.level = previous_level
 	await get_tree().process_frame
+
+
+func _test_seeded_residential_traffic_and_pedestrian_motion() -> void:
+	# Runtime integration fixture: use the real starter road graph, a real
+	# Building scene node and the production Traffic/Pedestrian autoloads.
+	var scene := get_tree().current_scene
+	var world := scene.get_node_or_null("World") as Node3D if scene else null
+	var buildings_root := scene.get_node_or_null("World/Buildings") as Node3D if scene else null
+	var road_system := scene.get_node_or_null("World/RoadSystem") if scene else null
+	_check(world != null and buildings_root != null and road_system != null, "Traffic/pedestrian runtime fixture requires the live World, Buildings and RoadSystem nodes.")
+	if world == null or buildings_root == null or road_system == null:
+		return
+
+	var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
+	_check(connected_roads.size() >= 4, "The seeded traffic fixture requires at least four Gateway-connected road cells.")
+	if connected_roads.size() < 4:
+		return
+
+	var previous_simulation_enabled := TrafficManager.vehicle_simulation_enabled
+	TrafficManager.vehicle_simulation_enabled = false
+	TrafficManager.clear_active_vehicle()
+	PedestrianManager.clear_active_pedestrians()
+
+	# The 2x2 test home sits beside the starter east-west street. Its north
+	# frontage probes resolve to the actual connected road row (z = 0).
+	var home_origin := Vector2(-6.0, 2.0)
+	var home_id := "traffic_pedestrian_fixture_%d" % Time.get_ticks_msec()
+	var home := BuildingScene.instantiate() as Node3D
+	_check(home != null, "The seeded traffic fixture must instantiate the production residential Building scene.")
+	if home == null:
+		TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
+		return
+	home.name = "TrafficPedestrianFixtureHome"
+	home.set("building_id", home_id)
+	home.set("building_type", "residential_1")
+	home.set("definition", BuildManager.building_types["residential_1"].duplicate(true))
+	home.set("status", "completed")
+	home.set("world_footprint_origin", home_origin)
+	home.set("grid_pos", Vector2i(-3, 1))
+	home.global_position = Vector3(-2.0, 0.0, 6.0)
+	buildings_root.add_child(home)
+	BuildManager.buildings[home_id] = home
+
+	var frontage := TrafficManager._get_station_access_road(home)
+	_check(frontage != Vector2i(2147483647, 2147483647) and road_system.is_road_connected_to_gateway(frontage), "The completed fixture home must resolve a real Gateway-connected driveway frontage.")
+	var vehicle: TrafficVehicle = null
+	if frontage != Vector2i(2147483647, 2147483647):
+		TrafficManager.vehicle_simulation_enabled = true
+		vehicle = TrafficManager.spawn_residential_vehicle_now()
+	_check(vehicle != null, "A completed residential home with connected frontage must spawn its own civilian vehicle.")
+	var returned_positions: Array[Vector3] = []
+	if vehicle != null:
+		_check(vehicle.origin_building_id == home_id, "The spawned civilian vehicle must retain the identity of the home it departed.")
+		_check(vehicle.route.size() >= 3 and vehicle.route.front() == vehicle.route.back(), "The residential vehicle route must tour connected streets and return to its starting road cell.")
+		_check(vehicle.world_route_centers.has(vehicle.route.size() - 1) and vehicle.world_route_centers[vehicle.route.size() - 1].is_equal_approx(vehicle.initial_position), "The final route waypoint must be the exact same driveway exit position used at departure.")
+		vehicle.route_completed.connect(func(): returned_positions.append(vehicle.global_position))
+		# Suppress unrelated periodic fleet spawns while keeping junction signal
+		# updates and the vehicle's real per-frame movement active.
+		var deadline := Time.get_ticks_msec() + 25000
+		while returned_positions.is_empty() and Time.get_ticks_msec() < deadline and is_instance_valid(vehicle):
+			TrafficManager._highway_spawn_elapsed = 0.0
+			TrafficManager._residential_spawn_elapsed = 0.0
+			TrafficManager._emergency_elapsed = 0.0
+			await get_tree().process_frame
+		_check(not returned_positions.is_empty(), "The residential vehicle must complete its real-time street tour and emit route_completed.")
+		if not returned_positions.is_empty():
+			_check(returned_positions[0].distance_to(vehicle.initial_position) <= 0.05, "The vehicle must physically return to the exact driveway position of the same home.")
+
+	# Spawn a real animated pedestrian through PedestrianManager, then verify
+	# the actor is positioned on the shared sidewalk centreline and actually moves.
+	PedestrianManager._rng.seed = 20261204
+	var pedestrian: Node3D = null
+	for attempt in range(12):
+		pedestrian = PedestrianManager.spawn_pedestrian_now()
+		if pedestrian != null:
+			break
+	_check(pedestrian != null, "The connected starter streets must produce a real pedestrian with a traversable sidewalk route.")
+	if pedestrian != null:
+		var points: PackedVector3Array = pedestrian.get("route_points")
+		_check(points.size() >= 2, "The spawned pedestrian must have at least two world-space sidewalk waypoints.")
+		if points.size() >= 2:
+			var first_point := points[0]
+			var nearest_center_distance := INF
+			for cell_value in connected_roads.keys():
+				var cell: Vector2i = cell_value
+				var center := Vector3(float(cell.x) * 2.0 + 1.0, 0.13, float(cell.y) * 2.0 + 1.0)
+				nearest_center_distance = minf(nearest_center_distance, Vector2(first_point.x - center.x, first_point.z - center.z).length())
+			_check(is_equal_approx(nearest_center_distance, PedestrianManager.SIDEWALK_OFFSET), "The pedestrian's first waypoint must lie on the rendered sidewalk centreline, not on asphalt or the curb.")
+		var start_position := pedestrian.global_position
+		await get_tree().create_timer(0.6).timeout
+		_check(is_instance_valid(pedestrian) and pedestrian.global_position.distance_to(start_position) > 0.05, "The pedestrian actor must visibly advance along its sidewalk route.")
+	PedestrianManager.clear_active_pedestrians()
+	BuildManager.buildings.erase(home_id)
+	home.queue_free()
+	TrafficManager.clear_active_vehicle()
+	TrafficManager.vehicle_simulation_enabled = previous_simulation_enabled
+	await get_tree().process_frame
+	print("[TrafficPedestrianSmoke] Runtime departure/return and sidewalk walking fixture completed.")
