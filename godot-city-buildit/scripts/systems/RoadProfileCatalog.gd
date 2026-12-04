@@ -123,7 +123,7 @@ static func get_lane_center_offsets(road_class: String) -> PackedFloat32Array:
 static func validate_profile(road_class: String) -> bool:
 	if not PROFILES.has(road_class):
 		return false
-	var profile := PROFILES[road_class] as Dictionary
+	var profile: Dictionary = PROFILES[road_class]
 	var lane_count := int(profile.get("lane_count", 0))
 	var lane_width := float(profile.get("lane_width", 0.0))
 	var carriageway := float(profile.get("carriageway_width", 0.0))
