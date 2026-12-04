@@ -181,9 +181,9 @@ func get_home_utility_demand(home: Node3D, utility_key: String) -> int:
 	# Household utilities are phased in with their infrastructure unlocks.
 	if utility_key in ["power", "water"] and GameManager.level < CityRules.HOME_UTILITY_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "sewage" and GameManager.level < 8:
+	if utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "waste" and GameManager.level < 14:
+	if utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
 		return 0
 	return get_home_service_demand(home)
 
