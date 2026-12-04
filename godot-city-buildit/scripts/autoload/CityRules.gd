@@ -95,4 +95,4 @@ const MSHIN_IMMIGRATION_RATE := 0.12
 const MSHIN_IMMIGRATION_HAPPINESS_FACTORS := {90.0:1.0, 80.0:0.8, 70.0:0.55, 60.0:0.3}
 const MSHIN_IMMIGRATION_SERVICE_FACTORS := {"none":0.4, "single_utility":0.7, "dual_utility":1.0, "dual_utility_with_extra":1.15}
 
-const ROAD_UPGRADE_REQUIRED_LEVELS := [9, 15, 20]
+const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
