@@ -236,6 +236,12 @@ func _is_road_mode() -> bool:
 	return road_system != null and road_system.is_road_mode
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Road drawing owns the complete world gesture stream while construction is active.
+	# Let CityInput/RoadSystem receive every touch unchanged; never pinch/pan through a road stroke.
+	if _is_road_mode() and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		if event is InputEventScreenTouch and (not event.pressed or event.canceled):
+			_reset_touch_session()
+		return
 	# Detail overlays own the complete pointer session; never move the city behind them.
 	var scene := get_tree().current_scene
 	var hud := scene.get_node_or_null("HUD") if is_instance_valid(scene) else null
