@@ -369,9 +369,7 @@ func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters
 	if not is_world_footprint_clear(origin, size, allow_reserved_restore, not allow_reserved_restore):
 		return false
 	if not allow_reserved_restore:
-		var center := Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, origin.y + float(size.y) * GRID_SIZE * 0.5)
-		var access_anchor := world_to_footprint_anchor(center, size)
-		if not has_road_access(access_anchor, size):
+		if not has_road_access_at_world(origin, size):
 			return false
 	return true
 
@@ -401,25 +399,26 @@ func is_cell_free(grid_pos: Vector2i, size: Vector2i = Vector2i.ONE, allow_reser
 	return true
 
 func has_road_access(anchor: Vector2i, size: Vector2i) -> bool:
+	var world_origin := Vector2(float(anchor.x) * GRID_SIZE, float(anchor.y) * GRID_SIZE)
+	return has_road_access_at_world(world_origin, size)
+
+
+## Road access is evaluated from the same exact world-space footprint used by
+## collision and placement. Grid-aligned legacy callers delegate through this
+## entry point, while sub-grid placements retain their true frontage cells.
+func has_road_access_at_world(origin: Vector2, size: Vector2i) -> bool:
+	return _has_road_access_from_probes(PlacementGeometry.access_probes_at_world(origin, size))
+
+
+func _has_road_access_from_probes(probes: Array[Dictionary]) -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system == null or not road_system.has_method("is_cell_covered_by_pedestrian_surface"):
 		return false
-	# Seed one walk path per edge of the complete rotated footprint. Ordinary
-	# sidewalks continue toward their frontage only; junction corner pads may
-	# turn onto the intersecting sidewalk, preventing a false route around a
-	# disconnected starter lane.
-	var frontier: Array[Dictionary] = []
+	# Seed one walk path per edge segment of the actual footprint frontage.
+	# Fractional building offsets are preserved; no coarse grid-anchor rounding.
+	var frontier: Array[Dictionary] = probes.duplicate()
 	var visited: Dictionary = {}
-	for probe_index in range(PlacementGeometry.access_probe_count(size)):
-		var probe: Dictionary = PlacementGeometry.access_probe(anchor, size, probe_index)
-		if probe.is_empty():
-			continue
-		var probe_cell: Vector2i = probe["cell"]
-		# A footprint may touch a logical road cell directly (legacy one-cell
-		# service fixtures and tight junction corners); inspect it before
-		# requiring a walkable sidewalk seed.
-		frontier.append({"cell": probe_cell, "heading": probe["direction"], "distance": 0, "junction_exit": false})
 	var cursor := 0
 	# The sidewalk is a continuous pedestrian network. A plot beside the long
 	# Gateway approach may need to follow it to the first player-built street;
@@ -776,9 +775,7 @@ func can_move_to_world(origin: Vector2) -> bool:
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
 	if not is_world_footprint_clear(origin, size, false, true, moving_building):
 		return false
-	var center := Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, origin.y + float(size.y) * GRID_SIZE * 0.5)
-	var access_anchor := world_to_footprint_anchor(center, size)
-	return has_road_access(access_anchor, size)
+	return has_road_access_at_world(origin, size)
 
 func _clear_building_footprint_cells(building: Building) -> void:
 	if not is_instance_valid(building):
