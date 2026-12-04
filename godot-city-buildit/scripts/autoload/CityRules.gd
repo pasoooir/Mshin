@@ -32,8 +32,6 @@ const MAYOR_LEVEL_UNLOCKS := {
 	1: {"other": ["roads", "residential"]},
 	3: {"other": ["parks"]},
 	4: {"other": ["storage_upgrade"]},
-	5: {"buildings": ["city_hall", "fire_station"]},
-	6: {"buildings": ["mayors_mansion"]},
 	9: {"other": ["4lane_road"]},
 	10: {"other": ["education", "transportation"]},
 	15: {"other": ["6lane_road", "beach"]},
