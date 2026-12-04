@@ -884,6 +884,7 @@ for service_score_contract in [
     '_nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS)',
     '_nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS)',
     'score -= CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA',
+    'score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA',
 ]:
     if service_score_contract not in happiness_source:
         errors.append(f"City happiness service scoring is missing: {service_score_contract}")
@@ -1649,9 +1650,9 @@ for service_group, service_ids in {
             errors.append(f"{service_group} service tier is missing its catalog group: {service_id}")
 for contract in [
     "func _nearby_service_group(",
-    '_nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0)',
-    '_nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0)',
-    '_nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0)',
+    '_nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS)',
+    '_nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS)',
+    '_nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS)',
 ]:
     if contract not in happiness_manager_source:
         errors.append(f"Emergency service-group happiness contract is missing: {contract}")
