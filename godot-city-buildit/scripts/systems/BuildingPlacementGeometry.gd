@@ -95,10 +95,13 @@ static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dic
 	var last_x := floori((end_x - epsilon) / GRID_SIZE)
 	var first_y := floori((origin.y + epsilon) / GRID_SIZE)
 	var last_y := floori((end_y - epsilon) / GRID_SIZE)
-	var north_y := floori((origin.y - epsilon) / GRID_SIZE)
-	var south_y := floori((end_y + epsilon) / GRID_SIZE)
-	var west_x := floori((origin.x - epsilon) / GRID_SIZE)
-	var east_x := floori((end_x + epsilon) / GRID_SIZE)
+	# The frontage cells overlap the footprint's edge span. The adjacent
+	# sidewalk cell is one cell beyond the first/last overlapped cell; simply
+	# flooring origin - epsilon is wrong for every non-grid-aligned origin.
+	var north_y := floori((origin.y + epsilon) / GRID_SIZE) - 1
+	var south_y := floori((end_y - epsilon) / GRID_SIZE) + 1
+	var west_x := floori((origin.x + epsilon) / GRID_SIZE) - 1
+	var east_x := floori((end_x - epsilon) / GRID_SIZE) + 1
 	for x in range(first_x, last_x + 1):
 		probes.append({"cell": Vector2i(x, north_y), "heading": Vector2i.UP, "distance": 0, "junction_exit": false})
 	for x in range(first_x, last_x + 1):
