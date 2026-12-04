@@ -118,7 +118,7 @@ static func get_lane_center_offsets(road_class: String) -> PackedFloat32Array:
 	if lane_count <= 0 or lane_width <= 0.0:
 		return offsets
 	for lane_index in range(lane_count):
-		offsets.append(-float(lane_count - 1) * lane_width * 0.5 + (float(lane_index) + 0.5) * lane_width)
+		offsets.append(-float(lane_count) * lane_width * 0.5 + (float(lane_index) + 0.5) * lane_width)
 	return offsets
 
 static func validate_profile(road_class: String) -> bool:
