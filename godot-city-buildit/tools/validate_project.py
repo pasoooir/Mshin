@@ -427,7 +427,7 @@ for contract in [
         errors.append(f"Cargo Ship delivery contract is missing: {contract}")
 if '"cargo_port": {"name":"Cargo Port"' not in build_manager or '"population_required":20000' not in build_manager:
     errors.append("Cargo Port must be a placeable 20,000-population trade building")
-if '20000: "cargo_ship"' not in city_rules_source:
+if 'POPULATION_UNLOCK_CARGO_SHIP: "cargo_ship"' not in city_rules_source:
     errors.append("Cargo Ship 20,000 population milestone is missing")
 if "CargoShipVisualScript" not in world_presentation_source or "CargoShipVisual" not in world_presentation_source:
     errors.append("WorldPresentation must include the visible cargo ship")
@@ -547,24 +547,24 @@ for contract in [
         errors.append(f"Region snapshot regression test is missing: {contract}")
 
 regional_catalog = [
-    ("sunny_isles", "island_cottage", "coconut_grove", "coconut", 25),
-    ("frosty_fjords", "fjord_chalet", "snowberry_farm", "snowberry", 30),
-    ("cactus_canyon", "desert_hacienda", "cactus_farm", "cactus_fruit", 35),
-    ("green_valley", "valley_eco_home", "herb_garden", "herbs", 40),
-    ("limestone_cliffs", "cliffside_villa", "olive_grove", "olives", 45),
+    ("sunny_isles", "island_cottage", "coconut_grove", "coconut", 25, "REGION_SUNNY_ISLES_UNLOCK_LEVEL"),
+    ("frosty_fjords", "fjord_chalet", "snowberry_farm", "snowberry", 30, "REGION_FROSTY_FJORDS_UNLOCK_LEVEL"),
+    ("cactus_canyon", "desert_hacienda", "cactus_farm", "cactus_fruit", 35, "REGION_CACTUS_CANYON_UNLOCK_LEVEL"),
+    ("green_valley", "valley_eco_home", "herb_garden", "herbs", 40, "REGION_GREEN_VALLEY_UNLOCK_LEVEL"),
+    ("limestone_cliffs", "cliffside_villa", "olive_grove", "olives", 45, "REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL"),
 ]
 production_manager_source = (ROOT / "scripts/autoload/ProductionManager.gd").read_text(encoding="utf-8")
 level_progression_source = (ROOT / "scripts/autoload/LevelProgression.gd").read_text(encoding="utf-8")
 icons_source = (ROOT / "scripts/ui/Icons.gd").read_text(encoding="utf-8")
-for region_id, home_id, factory_id, material_id, level in regional_catalog:
+for region_id, home_id, factory_id, material_id, level, unlock_constant in regional_catalog:
     if f'"{home_id}": {{"name"' not in build_manager or f'"{factory_id}": {{"name"' not in build_manager:
         errors.append(f"Regional home/resource factory definitions are missing for {region_id}")
     if f'"{material_id}": {{"name"' not in production_manager_source:
         errors.append(f"Regional material definition is missing: {material_id}")
     if f'"{factory_id}":["{material_id}"]' not in production_manager_source:
         errors.append(f"Regional factory must produce its matching material: {factory_id}")
-    if f'{level}: {{"materials": ["{material_id}"]' not in city_rules_source:
-        if not (level == 30 and '30: {"factories": 9, "materials": ["snowberry"]' in city_rules_source):
+    if f'{unlock_constant}: {{"materials": ["{material_id}"]' not in city_rules_source:
+        if not (level == 30 and 'REGION_FROSTY_FJORDS_UNLOCK_LEVEL: {"factories": 9, "materials": ["snowberry"]' in city_rules_source):
             errors.append(f"Regional material unlock level is missing: {material_id}")
     if f'"{home_id}"' not in icons_source or f'"{factory_id}"' not in icons_source or f'"{material_id}"' not in icons_source:
         errors.append(f"Regional building/material icon identity is missing: {region_id}")
