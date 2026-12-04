@@ -3001,26 +3001,26 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	emergency_home.definition = {"category": "residential", "size": Vector2i(2, 2), "service_demand": 1}
 	emergency_home.status = "completed"
 	emergency_home.grid_pos = Vector2i(1, 1)
-	emergency_home.global_position = Vector3.ZERO
 	emergency_home.current_population = 100
-	emergency_home.set_meta("immigration_population_initialized", true)
 	world.add_child(emergency_home)
+	emergency_home.global_position = Vector3.ZERO
+	emergency_home.set_meta("immigration_population_initialized", true)
 	BuildManager.buildings[emergency_home.building_id] = emergency_home
 	var emergency_power := FireHazardTestBuilding.new()
 	emergency_power.building_id = "traffic-smoke-emergency-power"
 	emergency_power.definition = BuildManager.building_types["power_wind"]
 	emergency_power.status = "completed"
 	emergency_power.grid_pos = Vector2i(0, 1)
-	emergency_power.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
 	world.add_child(emergency_power)
+	emergency_power.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
 	BuildManager.buildings[emergency_power.building_id] = emergency_power
 	var emergency_water := FireHazardTestBuilding.new()
 	emergency_water.building_id = "traffic-smoke-emergency-water"
 	emergency_water.definition = BuildManager.building_types["water_tower"]
 	emergency_water.status = "completed"
 	emergency_water.grid_pos = Vector2i(0, 1)
-	emergency_water.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
 	world.add_child(emergency_water)
+	emergency_water.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
 	BuildManager.buildings[emergency_water.building_id] = emergency_water
 	var police_station := FireHazardTestBuilding.new()
 	police_station.building_id = "traffic-smoke-police"
@@ -3028,8 +3028,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	police_station.grid_pos = Vector2i(0, 1)
 	police_station.definition = {"service_group": "police", "size": Vector2i(2, 2)}
 	police_station.status = "completed"
-	police_station.global_position = BuildManager.grid_to_world(police_station.grid_pos) + Vector3(1.0, 0.0, 1.0)
 	world.add_child(police_station)
+	police_station.global_position = BuildManager.grid_to_world(police_station.grid_pos) + Vector3(1.0, 0.0, 1.0)
 	BuildManager.buildings[police_station.building_id] = police_station
 	ServiceManager.recalculate_from_buildings()
 	_check(BuildManager.is_building_operational(police_station), "A completed, powered and staffed police station with Gateway-connected road access must be operational.")
@@ -3057,8 +3057,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	fire_station.grid_pos = Vector2i(1, 1)
 	fire_station.definition = {"service_group": "fire", "size": Vector2i.ONE}
 	fire_station.status = "completed"
-	fire_station.global_position = BuildManager.grid_to_world(fire_station.grid_pos)
 	world.add_child(fire_station)
+	fire_station.global_position = BuildManager.grid_to_world(fire_station.grid_pos)
 	BuildManager.buildings[fire_station.building_id] = fire_station
 	ServiceManager.recalculate_from_buildings()
 	TrafficManager._update_emergency_dispatch(TrafficManager.EMERGENCY_SPAWN_INTERVAL)
