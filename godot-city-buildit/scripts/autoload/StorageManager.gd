@@ -6,7 +6,7 @@ signal capacity_changed(new_capacity: int)
 const DEFAULT_CAPACITY: int = 50
 const STORAGE_ITEM_IDS: Array[String] = ["storage_bar", "storage_lock", "storage_camera"]
 const STORAGE_ITEM_SIMCASH_PRICE := 18
-const STORAGE_UNLOCK_LEVEL := 4
+const STORAGE_UNLOCK_LEVEL := CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL
 const STORAGE_UPGRADE_GAIN := 5
 const STORAGE_MAX_CAPACITY := 1000
 var capacity: int = DEFAULT_CAPACITY
