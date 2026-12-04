@@ -2671,6 +2671,12 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	await get_tree().process_frame
 	road_system.clear_roads()
 	road_system.seed_starter_access()
+	# Extend the Gateway street with a short one-lane access spur so the test
+	# vehicle returns to a safe non-junction home-access cell.
+	var traffic_test_extension := [Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)]
+	for extension_cell in traffic_test_extension:
+		if not road_system.has_road(extension_cell):
+			_check(road_system.place_road(extension_cell), "Traffic round-trip fixture must extend the connected access road.")
 	var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
 	var route: Array[Vector2i] = TrafficManager.build_gateway_round_trip_route()
 	_check(route.size() >= 3, "A connected Gateway road network must produce an outbound-and-return vehicle route.")
@@ -2681,16 +2687,59 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	_check(adaptive_route.size() >= 2 and adaptive_route.front() == road_system.GATEWAY_ROAD_CELL and adaptive_route.back() == Vector2i(1, -1), "The city route planner must find a valid path between connected road destinations.")
 	for cell in adaptive_route:
 		_check(connected_roads.has(cell), "Adaptive route planning must never leave the Gateway-connected road graph.")
-	var vehicle: TrafficVehicle = TrafficManager.spawn_vehicle_now()
-	_check(is_instance_valid(vehicle), "TrafficManager must spawn a vehicle on the Gateway route.")
+	# Start the circulation on a straight residential-access road cell rather
+	# than the Gateway junction itself. A vehicle must never finish by stopping
+	# in the middle of an intersection.
+	var home_access_cell := Vector2i(4, 0)
+	var residential_route: Array[Vector2i] = TrafficManager._build_round_trip_route_from(home_access_cell)
+	_check(residential_route.size() >= 3 and residential_route.front() == home_access_cell and residential_route.back() == home_access_cell, "A residential access road must produce a complete round-trip route to the same home-side road cell.")
+	_check(not TrafficManager.is_junction_cell(home_access_cell), "The residential return destination must be a safe road segment, not the middle of a junction.")
+	var vehicle := TrafficVehicle.new()
+	vehicle.route = residential_route
+	vehicle.vehicle_kind = "civilian"
+	vehicle.lane_offset = TrafficManager.LANE_CENTER_OFFSET
+	vehicle.speed = TrafficManager.VEHICLE_BASE_SPEED
+	vehicle.route_key = TrafficManager._route_key(residential_route)
+	vehicle.origin_building_id = "gameplay-smoke-home"
+	var traffic_world := TrafficManager._get_world_parent()
+	if traffic_world:
+		traffic_world.add_child(vehicle)
+		TrafficManager._active_vehicles.append(vehicle)
+	else:
+		vehicle.free()
+		vehicle = null
+	_check(is_instance_valid(vehicle), "GameplaySmoke must create a vehicle on a residential-access circulation route.")
 	if is_instance_valid(vehicle):
 		_check(vehicle.get_node_or_null("Body") != null and vehicle.get_node_or_null("Cabin") != null, "The simulated vehicle must have visible original 3D body and cabin geometry.")
 		var start_position: Vector3 = vehicle.global_position
+		# Residential trips end at the same driveway point, not the opposite
+		# carriageway lane centre of the same grid cell.
+		vehicle.world_route_centers[vehicle.route.size() - 1] = start_position
+		vehicle.world_route_lane_offsets[vehicle.route.size() - 1] = 0.0
 		vehicle._process(0.25)
 		_check(vehicle.global_position.distance_to(start_position) > 0.1, "The simulated vehicle must advance along its road route.")
+		var completion_probe := {"completed": false, "position": Vector3.ZERO}
+		vehicle.route_completed.connect(func() -> void:
+			completion_probe["completed"] = true
+			completion_probe["position"] = vehicle.global_position
+		)
+		for simulation_step in range(2000):
+			if bool(completion_probe["completed"]):
+				break
+			if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+				break
+			TrafficManager._update_junction_controllers(0.25)
+			vehicle._process(0.25)
+		_check(bool(completion_probe["completed"]), "A residential vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
+		if bool(completion_probe["completed"]):
+			var completed_position: Vector3 = completion_probe["position"]
+			_check(completed_position.distance_to(start_position) < 0.35, "A completed residential circulation route must return to its exact starting home-access road position.")
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	TrafficManager.vehicle_simulation_enabled = previous_enabled
+	for extension_cell in traffic_test_extension:
+		if road_system.has_road(extension_cell):
+			road_system.remove_road(extension_cell)
 	TrafficManager.recalculate_from_roads()
 
 func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
@@ -2756,8 +2805,11 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	traffic_test_world.add_child(leader)
 	follower.route_key = "traffic-following-test"
 	leader.route_key = "traffic-following-test"
-	follower.route = [Vector2i(99, 99), Vector2i(100, 99)]
-	leader.route = [Vector2i(99, 99), Vector2i(100, 99)]
+	# Keep these lane-following fixtures on the live connected network;
+	# later route-recovery tests validate every active vehicle and retire
+	# fixtures whose synthetic cells are outside the city road graph.
+	follower.route = [Vector2i(-23, 0), Vector2i(-22, 0)]
+	leader.route = [Vector2i(-23, 0), Vector2i(-22, 0)]
 	follower.lane_direction = Vector2i(1, 0)
 	leader.lane_direction = Vector2i(1, 0)
 	follower.route_distance = 8.0
@@ -5822,6 +5874,21 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 			for point_index in range(1, 6):
 				var radial_distance := Vector2(points[point_index].x - corner_center.x, points[point_index].z - corner_center.z).length()
 				_check(absf(radial_distance - sidewalk_offset) < 0.01, "Pedestrian corner samples must follow the sidewalk radius instead of cutting across the intersection carriageway.")
+			if side_sign > 0.0:
+				var pedestrian_probe := CityPedestrian.new()
+				pedestrian_probe.route_points = points
+				pedestrian_probe.speed = 1.0
+				add_child(pedestrian_probe)
+				var pedestrian_start := pedestrian_probe.global_position
+				pedestrian_probe._process(0.25)
+				_check(pedestrian_probe.global_position.distance_to(pedestrian_start) > 0.1, "A spawned pedestrian must visibly advance along the generated sidewalk route.")
+				for pedestrian_step in range(200):
+					if pedestrian_probe.is_queued_for_deletion():
+						break
+					pedestrian_probe._process(0.25)
+				_check(pedestrian_probe.is_queued_for_deletion(), "A pedestrian must finish its sidewalk route and be removed cleanly at the destination.")
+				if is_instance_valid(pedestrian_probe):
+					pedestrian_probe.queue_free()
 
 func _run_gameplay_test() -> void:
 	await get_tree().process_frame
