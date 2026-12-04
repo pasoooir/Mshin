@@ -351,7 +351,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				var remaining_ids: Array = touch_points.keys()
 				_last_single_touch_position = touch_points[remaining_ids[0]]
 			last_pinch_distance = 0.0
-			last_pinch_angle = 0.0
 			last_pinch_centroid = Vector2.ZERO
 		_refresh_processing()
 	elif event is InputEventScreenDrag:
@@ -385,10 +384,8 @@ static func is_cancelled_touch_release(event: InputEvent) -> bool:
 
 func _reset_touch_session() -> void:
 	touch_points.clear()
-	touch_last_moved_msec.clear()
 	_multi_touch_gesture_active = false
 	last_pinch_distance = 0.0
-	last_pinch_angle = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
 	pan_velocity = Vector2.ZERO
