@@ -171,6 +171,7 @@ const CONSTRUCTION_BOM_TYPE_PROFILES := {
 var is_moving: bool = false
 var moving_building: Building = null
 var moving_original_grid: Vector2i = Vector2i.ZERO
+var moving_original_world_origin: Vector2 = Vector2.ZERO
 var moving_preview_valid: bool = false
 const MOVABLE_BUILDING_TYPES := [
 	"residential_1", "residential_villa", "residential_apartment", "residential_farm", "la_glass_tower", "la_dome_tower", "la_modern_apartment", "la_roof_garden_villa", "island_cottage", "fjord_chalet", "desert_hacienda", "valley_eco_home", "cliffside_villa",
@@ -764,10 +765,20 @@ func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: i
 	return true
 
 func can_move_to(grid_pos: Vector2i) -> bool:
+	return can_move_to_world(Vector2(float(grid_pos.x) * GRID_SIZE, float(grid_pos.y) * GRID_SIZE))
+
+## Move validation uses the same continuous world-space footprint as normal placement.
+## Exact sidewalk-edge contact is valid; positive-area overlap with asphalt/curb,
+## another building, locked land or an occupied plot remains invalid.
+func can_move_to_world(origin: Vector2) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
-	return is_cell_free(grid_pos, size, false, true) and has_road_access(grid_pos, size)
+	if not is_world_footprint_clear(origin, size, false, true, moving_building):
+		return false
+	var center := Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, origin.y + float(size.y) * GRID_SIZE * 0.5)
+	var access_anchor := world_to_footprint_anchor(center, size)
+	return has_road_access(access_anchor, size)
 
 func _clear_building_footprint_cells(building: Building) -> void:
 	if not is_instance_valid(building):
@@ -789,6 +800,7 @@ func begin_move(building: Variant) -> bool:
 		return false
 	moving_building = target_building
 	moving_original_grid = target_building.grid_pos
+	moving_original_world_origin = target_building.world_footprint_origin if target_building.world_footprint_origin.is_finite() else Vector2(float(target_building.grid_pos.x) * GRID_SIZE, float(target_building.grid_pos.y) * GRID_SIZE)
 	_clear_building_footprint_cells(target_building)
 	is_moving = true
 	moving_preview_valid = false
@@ -796,11 +808,16 @@ func begin_move(building: Variant) -> bool:
 	return true
 
 func preview_move_at(grid_pos: Vector2i) -> bool:
+	return preview_move_at_world(Vector2(float(grid_pos.x) * GRID_SIZE, float(grid_pos.y) * GRID_SIZE))
+
+func preview_move_at_world(origin: Vector2) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
-	moving_preview_valid = can_move_to(grid_pos)
+	# Touch noise is filtered to 10 cm, not rounded to the 2 m plot grid.
+	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	moving_preview_valid = can_move_to_world(origin)
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
-	moving_building.global_position = PlacementGeometry.footprint_center_world(grid_pos, size, 0.55)
+	moving_building.global_position = Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.55, origin.y + float(size.y) * GRID_SIZE * 0.5)
 	if moving_building.has_method("set_move_preview"):
 		moving_building.set_move_preview(true, moving_preview_valid)
 	return moving_preview_valid
@@ -813,25 +830,22 @@ func invalidate_move_preview() -> void:
 		moving_building.set_move_preview(true, false)
 
 func finish_move() -> bool:
-	print("[MoveTrace] finish_enter moving=%s valid=%s node_valid=%s" % [str(is_moving), str(moving_preview_valid), str(is_instance_valid(moving_building))])
 	if not is_moving or not is_instance_valid(moving_building):
-		print("[MoveTrace] finish_reject missing_session")
 		cancel_move()
 		return false
 	var building := moving_building
 	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
-	var target := PlacementGeometry.world_to_footprint_anchor(building.global_position, size)
-	var can_commit_target := can_move_to(target)
-	print("[MoveTrace] finish_target=%s preview_valid=%s can_move=%s world=%s" % [str(target), str(moving_preview_valid), str(can_commit_target), str(building.global_position)])
-	if not moving_preview_valid or not can_commit_target:
-		print("[MoveTrace] finish_reject invalid_target")
+	var origin := PlacementGeometry.world_to_footprint_origin(building.global_position, size)
+	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	if not moving_preview_valid or not can_move_to_world(origin):
 		cancel_move()
 		return false
 	_clear_building_footprint_cells(building)
-	building.grid_pos = target
-	for cell in get_footprint_cells(target, size):
+	building.world_footprint_origin = origin
+	building.grid_pos = Vector2i(floori(origin.x / GRID_SIZE), floori(origin.y / GRID_SIZE))
+	for cell in get_world_footprint_cells(origin, size):
 		building_cells[cell] = building
-	building.global_position = PlacementGeometry.footprint_center_world(target, size)
+	building.global_position = Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, origin.y + float(size.y) * GRID_SIZE * 0.5)
 	if building.has_method("set_move_preview"):
 		building.set_move_preview(false, true)
 	moving_building = null
@@ -850,10 +864,11 @@ func cancel_move() -> void:
 	if is_instance_valid(building):
 		_clear_building_footprint_cells(building)
 		building.grid_pos = moving_original_grid
+		building.world_footprint_origin = moving_original_world_origin
 		var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
-		for cell in get_footprint_cells(moving_original_grid, size):
+		for cell in get_world_footprint_cells(moving_original_world_origin, size):
 			building_cells[cell] = building
-		building.global_position = grid_to_world(moving_original_grid) + Vector3((size.x - 1) * GRID_SIZE * 0.5, 0.0, (size.y - 1) * GRID_SIZE * 0.5)
+		building.global_position = Vector3(moving_original_world_origin.x + float(size.x) * GRID_SIZE * 0.5, 0.0, moving_original_world_origin.y + float(size.y) * GRID_SIZE * 0.5)
 		if building.has_method("set_move_preview"):
 			building.set_move_preview(false, true)
 		print("[MoveTrace] cancel_restored grid=%s indexed=%s world=%s" % [str(building.grid_pos), str(building_cells.get(moving_original_grid) == building), str(building.global_position)])
