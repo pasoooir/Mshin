@@ -505,7 +505,8 @@ func is_production_building_operational(building: Node) -> bool:
 	var definition: Dictionary = building.get("definition")
 	var anchor: Vector2i = building.get("grid_pos")
 	var size: Vector2i = definition.get("size", Vector2i(2, 2))
-	if not has_road_access(anchor, size):
+	var world_origin: Vector2 = building.world_footprint_origin if building.world_footprint_origin.is_finite() else Vector2(float(anchor.x) * GRID_SIZE, float(anchor.y) * GRID_SIZE)
+	if not has_road_access_at_world(world_origin, size):
 		return false
 	# Factories and commercial production stores run on their own production
 	# loop. They require a live Gateway-connected road, but not the city's
