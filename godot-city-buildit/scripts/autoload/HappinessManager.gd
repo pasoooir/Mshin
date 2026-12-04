@@ -270,8 +270,8 @@ func calculate_home_happiness(home: Node3D) -> float:
 			score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA
 	if has_node("/root/TrafficManager"):
 		score += TrafficManager.get_happiness_penalty()
-	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS):
-		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
+	if _service_group_is_unlocked(HEALTH_SERVICE_GROUP) and not _nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS):
+		score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY
 	return clampf(score, 0.0, 100.0)
 
 func _capacity_for_home(home: Node3D) -> int:
