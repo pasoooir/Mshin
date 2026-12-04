@@ -3,7 +3,11 @@ class_name HighwayLandmarkDistrict
 ## Landmark cluster on the western verge of the existing coastal motorway.
 ## Uses the locally authored LA showcase building archetypes and local Godot meshes only.
 
-const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
+const TOWER_SCENES: Array[PackedScene] = [
+	preload("res://assets/models/residential/la_glass_tower.tscn"),
+	preload("res://assets/models/residential/la_dome_tower.tscn"),
+	preload("res://assets/models/commercial/la_office_tower.tscn")
+]
 
 const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const DISTRICT_HALF_EXTENTS := Vector2(48.0, 66.0)
@@ -67,16 +71,19 @@ func _build_forecourt() -> void:
 
 
 func _build_towers() -> void:
-	for index in range(TOWER_ASSET_TYPES.size()):
-		var tower := BuildingAssetModelScript.new()
+	for index in range(TOWER_SCENES.size()):
+		# Instantiate the project's actual reusable Godot PackedScene templates,
+		# rather than rebuilding substitute tower geometry in this district.
+		var tower := TOWER_SCENES[index].instantiate() as Node3D
+		if tower == null:
+			push_error("[HighwayLandmarkDistrict] Tower template could not be instantiated: " + str(TOWER_ASSET_TYPES[index]))
+			continue
 		tower.name = "ShowcaseTower_%02d" % (index + 1)
-		tower.asset_type = str(TOWER_ASSET_TYPES[index])
 		var scale_factor := float(TOWER_SCALES[index])
 		tower.scale = Vector3.ONE * scale_factor
 		tower.position = Vector3(-166.0 + (4.0 if index == 1 else 0.0), 0.0, float(TOWER_Z_OFFSETS[index]))
 		add_child(tower)
-		# The authored showcase meshes remain fully 3D, but their many small
-		# facade parts do not each allocate a mobile shadow caster.
+		# Keep authored 3D facade details, but avoid many mobile shadow casters.
 		_set_shadow_policy(tower)
 
 
