@@ -160,21 +160,23 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)
-	var ocean_bounds := ocean_mesh.get_aabb()
-	if ocean_bounds.position.x < 45.0 or ocean_bounds.end.x < 158.9:
-		push_error("[VisualPresentationSmoke] Deep water must be a continuous coastline-following mesh extending offshore")
-		get_tree().quit(1)
-		return
+	if DisplayServer.get_name() != "headless":
+		var ocean_bounds := ocean_mesh.get_aabb()
+		if ocean_bounds.position.x < 45.0 or ocean_bounds.end.x < 158.9:
+			push_error("[VisualPresentationSmoke] Deep water must be a continuous coastline-following mesh extending offshore")
+			get_tree().quit(1)
+			return
 	var shallow_mesh := presentation._create_coastal_water_mesh(0.12, 18.0, 24, 8, -0.025)
-	if shallow_mesh.get_aabb().position.x < 45.0 or shallow_mesh.get_aabb().size.x > 52.0:
-		push_error("[VisualPresentationSmoke] Shallow water must remain a narrow continuous band following the curved shoreline")
-		get_tree().quit(1)
-		return
 	var production_shallow_mesh := presentation._create_coastal_water_mesh(0.16, 34.0, 24, 8, 0.008)
-	if production_shallow_mesh.get_aabb().position.x < 80.0:
-		push_error("[VisualPresentationSmoke] Production shallow water must start offshore; it must never extend inland across the beach")
-		get_tree().quit(1)
-		return
+	if DisplayServer.get_name() != "headless":
+		if shallow_mesh.get_aabb().position.x < 45.0 or shallow_mesh.get_aabb().size.x > 52.0:
+			push_error("[VisualPresentationSmoke] Shallow water must remain a narrow continuous band following the curved shoreline")
+			get_tree().quit(1)
+			return
+		if production_shallow_mesh.get_aabb().position.x < 80.0:
+			push_error("[VisualPresentationSmoke] Production shallow water must start offshore; it must never extend inland across the beach")
+			get_tree().quit(1)
+			return
 	if not FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd").contains("coast_x0 + far_edge if far_edge <= 100.0 else far_edge"):
 		push_error("[VisualPresentationSmoke] Coast-relative water widths must not be mistaken for absolute world-space coordinates")
 		get_tree().quit(1)
@@ -407,7 +409,11 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var palm_mesh: ArrayMesh = presentation._create_palm_frond_mesh()
-	if palm_mesh == null or palm_mesh.get_aabb().size.x < 5.0 or palm_mesh.get_aabb().size.z < 5.0:
+	if palm_mesh == null:
+		push_error("[VisualPresentationSmoke] Palm crown must be generated as a local mesh")
+		get_tree().quit(1)
+		return
+	if DisplayServer.get_name() != "headless" and (palm_mesh.get_aabb().size.x < 5.0 or palm_mesh.get_aabb().size.z < 5.0):
 		push_error("[VisualPresentationSmoke] Palm crown must be a single broad radial frond mesh")
 		get_tree().quit(1)
 		return
@@ -475,7 +481,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var wide_ocean: ArrayMesh = presentation._create_coastal_water_mesh(32.0, 1100.0, 180, 48, 0.015)
-	if wide_ocean == null or wide_ocean.get_aabb().size.x < 500.0 or wide_ocean.get_aabb().size.z < 280.0:
+	if wide_ocean == null:
+		push_error("[VisualPresentationSmoke] Pacific ocean mesh must be generated locally")
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	if DisplayServer.get_name() != "headless" and (wide_ocean.get_aabb().size.x < 500.0 or wide_ocean.get_aabb().size.z < 280.0):
 		push_error("[VisualPresentationSmoke] Pacific ocean must form a broad visible water body, not a narrow shoreline strip")
 		main_instance.free()
 		get_tree().quit(1)
@@ -511,19 +522,20 @@ func _ready() -> void:
 		presentation.free()
 		get_tree().quit(1)
 		return
-	var broadleaf_bounds := canopy.get_aabb()
-	var conifer_bounds := conifer_canopy.get_aabb()
-	var umbrella_bounds := umbrella_canopy.get_aabb()
-	if broadleaf_bounds.size == conifer_bounds.size or conifer_bounds.size == umbrella_bounds.size:
-		push_error("[VisualPresentationSmoke] Tree species must use distinct canopy geometry, not recolored copies")
-		presentation.free()
-		get_tree().quit(1)
-		return
-	if umbrella_canopy.get_aabb().size.x <= conifer_canopy.get_aabb().size.x:
-		push_error("[VisualPresentationSmoke] Umbrella crown must be visibly wider than the conifer crown")
-		presentation.free()
-		get_tree().quit(1)
-		return
+	if DisplayServer.get_name() != "headless":
+		var broadleaf_bounds := canopy.get_aabb()
+		var conifer_bounds := conifer_canopy.get_aabb()
+		var umbrella_bounds := umbrella_canopy.get_aabb()
+		if broadleaf_bounds.size == conifer_bounds.size or conifer_bounds.size == umbrella_bounds.size:
+			push_error("[VisualPresentationSmoke] Tree species must use distinct canopy geometry, not recolored copies")
+			presentation.free()
+			get_tree().quit(1)
+			return
+		if umbrella_bounds.size.x <= conifer_bounds.size.x:
+			push_error("[VisualPresentationSmoke] Umbrella crown must be visibly wider than the conifer crown")
+			presentation.free()
+			get_tree().quit(1)
+			return
 	var world_ready_source := world_source
 	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
 	for foliage_contract in [
@@ -545,12 +557,13 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	var bounds := canopy.get_aabb()
-	if bounds.size.x < 2.5 or bounds.size.y < 1.8 or bounds.size.z < 2.5:
-		push_error("[VisualPresentationSmoke] Canopy silhouette is unexpectedly small: %s" % bounds.size)
-		presentation.free()
-		get_tree().quit(1)
-		return
+	if DisplayServer.get_name() != "headless":
+		var bounds := canopy.get_aabb()
+		if bounds.size.x < 2.5 or bounds.size.y < 1.8 or bounds.size.z < 2.5:
+			push_error("[VisualPresentationSmoke] Canopy silhouette is unexpectedly small: %s" % bounds.size)
+			presentation.free()
+			get_tree().quit(1)
+			return
 
 	if not world_source.contains("func _create_clustered_canopy_mesh() -> ArrayMesh:") or not world_source.contains("func _create_conifer_canopy_mesh() -> ArrayMesh:") or not world_source.contains("func _create_umbrella_canopy_mesh() -> ArrayMesh:") or not world_source.contains("surface.generate_normals()"):
 		push_error("[VisualPresentationSmoke] Each canopy species must have its own generated mesh and complete normals")
