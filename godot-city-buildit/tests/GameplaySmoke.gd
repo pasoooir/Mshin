@@ -66,6 +66,7 @@ func _ready() -> void:
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
+	_test_camera_motion_limits()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
@@ -532,7 +533,6 @@ func _test_camera_gesture_math() -> void:
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_drag) and not CityInputScript.should_consume_blocked_world_input(blocked_drag), "HUD-owned drag events must propagate through both world handlers so neither retains a stale pointer.")
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
-	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	# Pinch-in reduces camera distance; pinch-out increases it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
 	var zoom_in := CameraControllerScript.pinch_zoom_delta(150.0, 100.0, 0.045)
@@ -599,6 +599,50 @@ func _test_camera_gesture_math() -> void:
 	focus_loss_city_probe._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check(focus_loss_city_probe.pointer_start.is_empty() and focus_loss_city_probe.road_stroke_active.is_empty(), "Application focus loss must clear pending city touches and road strokes.")
 	focus_loss_city_probe.free()
+
+
+func _test_camera_motion_limits() -> void:
+	_check(is_equal_approx(CameraControllerScript.camera_step_delta(-0.5), 0.0), "Negative frame deltas must never move the camera.")
+	_check(is_equal_approx(CameraControllerScript.camera_step_delta(0.05), 0.05), "Normal frame deltas must remain unchanged.")
+	_check(is_equal_approx(CameraControllerScript.camera_step_delta(0.5), 0.1), "A long frame or resume spike must be capped at the documented 100 ms camera step.")
+
+	var low_velocity := Vector2(120.0, -240.0)
+	_check(CameraControllerScript.clamp_pan_velocity(low_velocity).is_equal_approx(low_velocity), "Normal pan velocity must remain unmodified.")
+	var capped_velocity := CameraControllerScript.clamp_pan_velocity(Vector2(1400.0, 0.0))
+	_check(is_equal_approx(capped_velocity.length(), 700.0), "Touch-driver velocity spikes must be capped at the configured inertial speed.")
+	_check(capped_velocity.is_equal_approx(Vector2(700.0, 0.0)), "Velocity limiting must preserve the original movement direction.")
+
+	_check(CameraControllerScript.decay_pan_velocity(Vector2(100.0, -50.0), 0.0, 8.0).is_equal_approx(Vector2(100.0, -50.0)), "Zero elapsed time must not decay camera inertia.")
+	var decayed := CameraControllerScript.decay_pan_velocity(Vector2(100.0, -50.0), 0.5, 8.0)
+	_check(decayed.length() < Vector2(100.0, -50.0).length() and decayed.normalized().is_equal_approx(Vector2(100.0, -50.0).normalized()), "Inertia damping must reduce speed without changing pan direction.")
+	_check(CameraControllerScript.interpolate_focus(Vector3.ZERO, Vector3(10.0, 0.0, 20.0), 0.0, 8.0) == Vector3.ZERO, "A zero-duration focus update must not move the camera.")
+	_check(CameraControllerScript.interpolate_focus(Vector3.ZERO, Vector3(10.0, 0.0, 20.0), 1.0, 8.0).distance_to(Vector3(10.0, 0.0, 20.0)) < 0.01, "Focus interpolation must converge smoothly toward its target.")
+
+	_check(is_zero_approx(CameraControllerScript.screen_pan_scale(80.0, 62.0, 0.0)), "A zero-height viewport must not produce an invalid pan scale.")
+	_check(CameraControllerScript.screen_pan_scale(80.0, 62.0, 800.0) > 0.0, "A valid viewport must produce a positive screen-to-world pan scale.")
+	_check(CameraControllerScript.touch_centroid(Vector2(10.0, 20.0), Vector2(30.0, 60.0)).is_equal_approx(Vector2(20.0, 40.0)), "Two-finger focal anchoring must use the true midpoint of both touches.")
+	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(0.0, 120.0, 0.045)), "A missing pinch baseline must not generate a zoom jump.")
+	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(120.0, 0.0, 0.045)), "A zero current pinch distance must not generate an invalid zoom delta.")
+	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(179.0, deg_to_rad(5.0)), -176.0), "Orbit rotation must wrap continuously across the -180/180 degree boundary.")
+
+	var camera_probe := CameraControllerScript.new()
+	camera_probe.current_zoom = 110.0
+	camera_probe._zoom(-1000.0)
+	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.min_zoom), "Zoom-in must clamp at the configured minimum camera distance.")
+	camera_probe._zoom(1000.0)
+	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.max_zoom), "Zoom-out must clamp at the configured maximum camera distance.")
+	camera_probe.set("_orbit_target_degrees", 170.0)
+	camera_probe.adjust_orbit(30.0)
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -160.0), "Repeated orbit input must wrap rather than accumulate an out-of-range yaw.")
+	camera_probe.adjust_tilt(1000.0)
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 90.0), "Tilt-up must stop at the true top-down limit.")
+	camera_probe.adjust_tilt(-1000.0)
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
+	camera_probe.reset_view()
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
+	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
+	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
+	camera_probe.free()
 
 func _test_hud_touch_session_ownership() -> void:
 	var escape := InputEventKey.new()
