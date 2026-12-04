@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://c8mainscene001"]
+[gd_scene load_steps=11 format=3 uid="uid://c8mainscene001"]
 
 [ext_resource type="Script" path="res://scripts/systems/CameraController.gd" id="1_camera"]
 [ext_resource type="Script" path="res://scripts/ui/HUD.gd" id="2_hud"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/world/WorldPresentation.gd" id="7_world"]
 [ext_resource type="Script" path="res://scripts/ui/CitizenFeedbackBubbles.gd" id="8_citizen_feedback"]
 [ext_resource type="Script" path="res://scripts/ui/TutorialGuide.gd" id="9_tutorial"]
+[ext_resource type="Script" path="res://scripts/ui/CameraTouchControls.gd" id="10_camera_controls"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("6_bootstrap")
@@ -43,11 +44,15 @@ light_color = Color(0.65, 0.78, 1, 1)
 position = Vector3(8, 0, 0)
 script = ExtResource("1_camera")
 
-[node name="Camera3D" type="Camera3D" parent="CameraRig"]
-transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 0, 30)
+[node name="OrbitPivot" type="Node3D" parent="CameraRig"]
+
+[node name="TiltPivot" type="Node3D" parent="CameraRig/OrbitPivot"]
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/OrbitPivot/TiltPivot"]
+position = Vector3(0, 0, 110)
 current = true
-fov = 46.0
-far = 720.0
+fov = 62.0
+far = 4000.0
 
 [node name="CityInput" type="Node3D" parent="."]
 script = ExtResource("3_input")
@@ -57,6 +62,9 @@ script = ExtResource("4_ghost")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("2_hud")
+
+[node name="CameraTouchControls" type="Control" parent="HUD"]
+script = ExtResource("10_camera_controls")
 
 [node name="CitizenFeedback" type="CanvasLayer" parent="."]
 script = ExtResource("8_citizen_feedback")

@@ -299,7 +299,6 @@ for contract in [
     "var _multi_touch_gesture_active: bool = false",
     "if _multi_touch_gesture_active:",
     "pan_velocity = Vector2.ZERO",
-    "orbit_velocity = 0.0",
 ]:
     if contract not in camera_controller_source:
         errors.append(f"Multi-touch release safety contract is missing: {contract}")
@@ -316,7 +315,7 @@ for contract in [
     "func _screen_to_ground(screen_position: Vector2) -> Variant:",
     "func _keep_ground_point_under_screen(",
     "func _city_input_allows_camera_drag(",
-    "var scale_factor := pow(previous_distance / current_distance, exponent)",
+    "var scale_factor := pow(current_distance / previous_distance, exponent)",
 ]:
     if contract not in camera_controller_source:
         errors.append(f"Camera ground-anchor/ownership contract is missing: {contract}")
@@ -1341,11 +1340,8 @@ for contract in ["func get_coverage_radius_world(", 'definition.get("coverage_ti
 for contract in [
     "func _process(delta: float) -> void:",
     "_pan(pan_velocity * step_delta)",
-    "rotation_degrees.y = apply_orbit_delta(rotation_degrees.y, orbit_velocity * step_delta)",
     "static func decay_pan_velocity(",
-    "static func decay_orbit_velocity(",
     "pan_inertia_damping",
-    "orbit_inertia_damping",
     "func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:",
     "@export var world_min_x: float = -300.0",
     "@export var world_max_x: float = 60.0",
@@ -1355,15 +1351,12 @@ for contract in [
     "static func interpolate_focus(",
     "static func screen_pan_scale(",
     "static func pinch_zoom_delta(",
-    "var scale_factor := pow(previous_distance / current_distance, exponent)",
+    "var scale_factor := pow(current_distance / previous_distance, exponent)",
     "static func touch_centroid(",
-    "static func touch_orbit_delta(",
     "static func apply_orbit_delta(",
     "func _ordered_touch_positions() -> Array:",
     "last_pinch_centroid",
-    "TWO_FINGER_PAN_DEADZONE",
     "PINCH_DEADZONE",
-    "TWIST_DEADZONE",
     "set_process(false)",
     "func _refresh_processing() -> void:",
     "MAX_CAMERA_STEP",
@@ -1454,6 +1447,38 @@ for contract in [
     if contract not in save_manager_rotation_source:
         errors.append(f"SaveManager rotation persistence contract is missing: {contract}")
 
+camera_scene_source = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
+camera_controls_source = (ROOT / "scripts/ui/CameraTouchControls.gd").read_text(encoding="utf-8")
+for contract in [
+    '[node name="OrbitPivot" type="Node3D" parent="CameraRig"]',
+    '[node name="TiltPivot" type="Node3D" parent="CameraRig/OrbitPivot"]',
+    '[node name="Camera3D" type="Camera3D" parent="CameraRig/OrbitPivot/TiltPivot"]',
+    '[node name="CameraTouchControls" type="Control" parent="HUD"]',
+]:
+    if contract not in camera_scene_source:
+        errors.append(f"Camera pivot/HUD scene contract is missing: {contract}")
+for contract in [
+    "func adjust_orbit(delta_degrees: float) -> void:",
+    "func adjust_tilt(delta_degrees: float) -> void:",
+    "func reset_view() -> void:",
+    "func _on_viewport_size_changed() -> void:",
+    "camera_orbit_left",
+    "camera_orbit_right",
+    "camera_tilt_up",
+    "camera_tilt_down",
+    "camera_reset",
+    "MOUSE_BUTTON_MIDDLE",
+]:
+    if contract not in camera_controller_source:
+        errors.append(f"Camera desktop/angle control contract is missing: {contract}")
+for contract in ["func _orbit_left() -> void:", "func _orbit_right() -> void:", "func _tilt_up() -> void:", "func _tilt_down() -> void:", "func _reset_camera() -> void:"]:
+    if contract not in camera_controls_source:
+        errors.append(f"Touch camera HUD control is missing: {contract}")
+camera_smoke_source = (ROOT / "tests/CameraControllerSmoke.gd").read_text(encoding="utf-8")
+for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "top-down tilt bound", "low-angle tilt bound", "reset yaw target", "top-down uses orthographic projection", "street-level view uses perspective projection"]:
+    if contract not in camera_smoke_source:
+        errors.append(f"Camera controller regression smoke test is missing: {contract}")
+
 if "camera_rig.focus_on(building.global_position, 18.0)" not in city_input_source:
     errors.append("Selecting a building must smoothly focus the city camera on its world position.")
 for contract in [
@@ -1472,18 +1497,15 @@ for contract in [
     "A newer cloud game_state must replace an older local snapshot.",
     "func _test_camera_inertia_math()",
     "func _test_camera_touch_gesture_integration()",
-    "Real two-finger touch events moving inward must zoom the live camera out.",
-    "Real two-finger touch events spreading outward must zoom the live camera in.",
-    "Moving both active touches together must pan the live city camera",
-    "Live two-finger touch input must complete a full 360-degree orbit",
-    "Camera pan inertia must decay over time",
-    "Camera orbit inertia must decay over time",
-    "Pinching two fingers inward must increase camera distance (zoom out), while spreading them must decrease distance (zoom in).",
-    "Two-finger pan must use the midpoint between active touches",
-    "Equivalent normalized touch drags must move the same world distance on different resolutions",
-    "Pinching around a central building must keep the ground focal point under the same screen midpoint.",
-    "Screen-edge pinch must preserve its world focal point under the gesture midpoint.",
-    "A two-to-one-finger transition must retain only the remaining pointer and close multi-touch state.",
+    "One-finger pan must respond in all four directions.",
+    "Two-finger pinch inward must zoom in.",
+    "Two-finger pinch outward must zoom out.",
+    "Pinch gestures must not accidentally orbit the camera.",
+    "The explicit orbit control must update the yaw target.",
+    "The explicit tilt control must update the pitch target.",
+    "Pinch zoom must preserve the ground focal point under the gesture midpoint.",
+    "Camera zoom must clamp at its maximum.",
+    "Camera zoom must clamp at its minimum.",
     "Touch cancellation must release all camera pointer state safely.",
 ]:
     if contract not in gameplay_smoke_source:

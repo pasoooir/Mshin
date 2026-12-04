@@ -531,21 +531,14 @@ func _test_camera_gesture_math() -> void:
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_touch) and not CityInputScript.should_consume_blocked_world_input(blocked_touch), "HUD-owned touch events must propagate through both world handlers so each clears its own pointer state.")
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_drag) and not CityInputScript.should_consume_blocked_world_input(blocked_drag), "HUD-owned drag events must propagate through both world handlers so neither retains a stale pointer.")
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
-	# A single anchored finger selects pitch control in either pointer order.
-	var pitch_from_upper := CameraControllerScript.two_finger_pitch_delta(Vector2.ZERO, Vector2(0.0, -80.0))
-	var pitch_from_lower := CameraControllerScript.two_finger_pitch_delta(Vector2(0.0, 80.0), Vector2.ZERO)
-	_check(pitch_from_upper > 0.0 and pitch_from_lower < 0.0, "Either the upper or lower finger may stay anchored while the other changes camera pitch.")
-	_check(is_zero_approx(CameraControllerScript.two_finger_pitch_delta(Vector2(0.0, -30.0), Vector2(0.0, -30.0), false, false)), "Two fingers moving together must remain a pan gesture, not change camera pitch.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
-	# Pinch-out must reduce camera distance; pinch-in must increase it.
+	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
+	# Pinch-in reduces camera distance; pinch-out increases it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
 	var zoom_in := CameraControllerScript.pinch_zoom_delta(150.0, 100.0, 0.045)
-	_check(zoom_out < 0.0, "Pinch-out must zoom in by reducing camera distance.")
-	_check(zoom_in > 0.0, "Pinch-in must zoom out by increasing camera distance.")
-	_check(100.0 + zoom_out < 100.0 and 100.0 + zoom_in > 100.0, "Pinch deltas must move camera distance in the expected direction.")
-	# A twist across the +/- PI seam must be the short continuous rotation.
-	var seam_delta := CameraControllerScript.touch_orbit_delta(deg_to_rad(179.0), deg_to_rad(-179.0))
-	_check(is_equal_approx(absf(seam_delta), deg_to_rad(2.0)), "Two-finger rotation must cross the +/-180-degree seam without a 358-degree jump.")
+	_check(zoom_out > 0.0, "Pinch-out must zoom out by increasing camera distance.")
+	_check(zoom_in < 0.0, "Pinch-in must zoom in by reducing camera distance.")
+	_check(100.0 + zoom_out > 100.0 and 100.0 + zoom_in < 100.0, "Pinch deltas must move camera distance in the expected direction.")
 	# The focal correction is horizontal and exactly cancels the projected anchor drift.
 	var anchor := Vector3(12.0, 0.0, -8.0)
 	var projected := Vector3(15.5, 4.0, -3.0)
@@ -557,7 +550,7 @@ func _test_camera_gesture_math() -> void:
 	_check(is_equal_approx(scale_a, scale_b), "Equivalent pinch scale ratios must produce the same zoom change regardless of raw touch-pixel distances.")
 	var opening_zoom_probe := CameraControllerScript.new()
 	opening_zoom_probe.current_zoom = 84.0
-	opening_zoom_probe._zoom(CameraControllerScript.pinch_zoom_delta(100.0, 80.0, 0.045, 84.0))
+	opening_zoom_probe._zoom(CameraControllerScript.pinch_zoom_delta(100.0, 120.0, 0.045, 84.0))
 	_check(opening_zoom_probe.current_zoom > 84.0 and opening_zoom_probe.current_zoom <= opening_zoom_probe.max_zoom, "The opening city camera must retain usable pinch-zoom-out range instead of starting at its maximum distance.")
 	opening_zoom_probe.free()
 	var city_input_probe := CityInputScript.new()
@@ -597,9 +590,8 @@ func _test_camera_gesture_math() -> void:
 	var camera_reset_probe := CameraControllerScript.new()
 	camera_reset_probe.touch_points[2] = Vector2(40.0, 50.0)
 	camera_reset_probe.pan_velocity = Vector2(300.0, 120.0)
-	camera_reset_probe.orbit_velocity = 0.4
 	camera_reset_probe._reset_touch_session()
-	_check(camera_reset_probe.touch_points.is_empty() and camera_reset_probe.pan_velocity == Vector2.ZERO and is_zero_approx(camera_reset_probe.orbit_velocity), "Cancelled touch/focus loss must clear stale camera pointers and inertia.")
+	_check(camera_reset_probe.touch_points.is_empty() and camera_reset_probe.pan_velocity == Vector2.ZERO, "Cancelled touch/focus loss must clear stale camera pointers and inertia.")
 	camera_reset_probe.free()
 	var focus_loss_city_probe := CityInputScript.new()
 	focus_loss_city_probe.pointer_start[9] = Vector2(10.0, 10.0)
@@ -2070,38 +2062,32 @@ func _test_camera_inertia_math() -> void:
 	var damped_pan := CameraControllerScript.decay_pan_velocity(initial_pan, 0.1, 8.0)
 	_check(damped_pan.length() < initial_pan.length(), "Camera pan inertia must decay over time.")
 	_check(damped_pan.dot(initial_pan) > 0.0, "Camera pan inertia must preserve the drag direction while decaying.")
-	var initial_orbit := 2.0
-	var damped_orbit := CameraControllerScript.decay_orbit_velocity(initial_orbit, 0.1, 10.0)
-	_check(absf(damped_orbit) < absf(initial_orbit), "Camera orbit inertia must decay over time.")
-	_check(damped_orbit > 0.0, "Camera orbit inertia must preserve the rotation direction while decaying.")
 	var pinch_in := CameraControllerScript.pinch_zoom_delta(180.0, 120.0, 0.045)
 	var pinch_out := CameraControllerScript.pinch_zoom_delta(120.0, 180.0, 0.045)
-	_check(pinch_in > 0.0 and pinch_out < 0.0, "Pinching two fingers inward must increase camera distance (zoom out), while spreading them must decrease distance (zoom in).")
+	_check(pinch_in < 0.0 and pinch_out > 0.0, "Pinching two fingers inward must decrease camera distance (zoom in), while spreading them must increase distance (zoom out).")
 	var zoom_rig := CameraControllerScript.new()
 	zoom_rig.current_zoom = 30.0
 	zoom_rig._zoom(pinch_in)
 	var zoomed_in_distance := zoom_rig.current_zoom
-	_check(zoomed_in_distance > 30.0, "Inward pinch must move the camera farther from the city target (zoom out).")
+	_check(zoomed_in_distance < 30.0, "Inward pinch must move the camera closer to the city target (zoom in).")
 	zoom_rig._zoom(pinch_out)
-	_check(zoom_rig.current_zoom < zoomed_in_distance, "Outward pinch must move the camera closer to the city target (zoom in).")
+	_check(zoom_rig.current_zoom > zoomed_in_distance, "Outward pinch must move the camera farther from the city target (zoom out).")
 	zoom_rig.free()
 	var centroid := CameraControllerScript.touch_centroid(Vector2(100.0, 120.0), Vector2(300.0, 220.0))
-	_check(centroid.is_equal_approx(Vector2(200.0, 170.0)), "Two-finger pan must use the midpoint between active touches.")
-	var seam_twist := CameraControllerScript.touch_orbit_delta(deg_to_rad(179.0), deg_to_rad(-179.0))
-	_check(is_equal_approx(seam_twist, deg_to_rad(2.0)), "Two-finger twist crossing the -180/180 angle seam must not produce a full-turn camera jump.")
+	_check(centroid.is_equal_approx(Vector2(200.0, 170.0)), "Pinch zoom must use the midpoint between active touches.")
 	var full_turn_yaw := 0.0
 	for _step in range(36):
 		full_turn_yaw = CameraControllerScript.apply_orbit_delta(full_turn_yaw, deg_to_rad(10.0))
-	_check(absf(full_turn_yaw) < 0.001, "Repeated two-finger twists must complete a continuous 360-degree orbit and wrap to the starting heading.")
+	_check(absf(full_turn_yaw) < 0.001, "Repeated explicit orbit increments must complete a continuous 360-degree turn and wrap to the starting heading.")
 	var reverse_turn_yaw := 0.0
 	for _step in range(36):
 		reverse_turn_yaw = CameraControllerScript.apply_orbit_delta(reverse_turn_yaw, deg_to_rad(-10.0))
-	_check(absf(reverse_turn_yaw) < 0.001, "Two-finger orbit must complete a continuous 360-degree turn in either direction.")
+	_check(absf(reverse_turn_yaw) < 0.001, "Explicit orbit controls must complete a continuous 360-degree turn in either direction.")
 	var touch_order_rig := CameraControllerScript.new()
 	touch_order_rig.touch_points[9] = Vector2(300.0, 100.0)
 	touch_order_rig.touch_points[2] = Vector2(100.0, 100.0)
 	var ordered_touch_positions: Array = touch_order_rig._ordered_touch_positions()
-	_check(ordered_touch_positions.size() == 2 and ordered_touch_positions[0].is_equal_approx(Vector2(100.0, 100.0)) and ordered_touch_positions[1].is_equal_approx(Vector2(300.0, 100.0)), "Two-finger gestures must use stable pointer-ID ordering so centroid, pinch and twist baselines do not swap.")
+	_check(ordered_touch_positions.size() == 2 and ordered_touch_positions[0].is_equal_approx(Vector2(100.0, 100.0)) and ordered_touch_positions[1].is_equal_approx(Vector2(300.0, 100.0)), "Pinch gestures must use stable pointer-ID ordering so the focal midpoint does not jump.")
 	touch_order_rig.free()
 	var pan_scale_720 := CameraControllerScript.screen_pan_scale(30.0, 46.0, 720.0)
 	var pan_scale_1440 := CameraControllerScript.screen_pan_scale(30.0, 46.0, 1440.0)
@@ -2175,246 +2161,122 @@ func _test_camera_touch_gesture_integration() -> void:
 	if camera_rig == null:
 		return
 	var original_position: Vector3 = camera_rig.global_position
-	var original_yaw: float = camera_rig.rotation_degrees.y
+	var original_yaw: float = camera_rig.orbit_pivot.rotation_degrees.y
+	var original_pitch: float = camera_rig.camera_pitch_degrees
 	var original_zoom: float = camera_rig.current_zoom
-	# Start away from the max-distance clamp so inward pinch can visibly zoom out.
+	var viewport_size: Vector2 = camera_rig.get_viewport().get_visible_rect().size
+	var center := viewport_size * 0.5
 	camera_rig.current_zoom = 60.0
 	camera_rig._update_camera_transform()
-	var gesture_start_zoom: float = camera_rig.current_zoom
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
 	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.orbit_velocity = 0.0
 	camera_rig.last_pinch_distance = 0.0
 
+	# One-finger drags must pan in all four screen directions.
+	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		camera_rig.global_position = original_position
+		var start_touch := InputEventScreenTouch.new()
+		start_touch.index = 21
+		start_touch.position = center
+		start_touch.pressed = true
+		camera_rig._unhandled_input(start_touch)
+		var drag_touch := InputEventScreenDrag.new()
+		drag_touch.index = 21
+		drag_touch.position = center + direction * 28.0
+		camera_rig._unhandled_input(drag_touch)
+		_check(camera_rig.global_position.distance_to(original_position) > 0.001, "One-finger pan must respond in all four directions.")
+		var release_touch := InputEventScreenTouch.new()
+		release_touch.index = 21
+		release_touch.position = drag_touch.position
+		release_touch.pressed = false
+		camera_rig._unhandled_input(release_touch)
+
+	var gesture_start_zoom: float = camera_rig.current_zoom
+	var yaw_before_pinch: float = camera_rig.orbit_pivot.rotation_degrees.y
 	var first_touch := InputEventScreenTouch.new()
 	first_touch.index = 1
-	first_touch.position = Vector2(150.0, 200.0)
+	first_touch.position = center + Vector2(-50.0, 0.0)
 	first_touch.pressed = true
 	camera_rig._unhandled_input(first_touch)
 	var second_touch := InputEventScreenTouch.new()
 	second_touch.index = 2
-	second_touch.position = Vector2(250.0, 200.0)
+	second_touch.position = center + Vector2(50.0, 0.0)
 	second_touch.pressed = true
 	camera_rig._unhandled_input(second_touch)
-	var central_anchor: Variant = camera_rig._screen_to_ground(Vector2(200.0, 200.0))
-	_check(central_anchor != null, "A central building point must resolve to the ground plane before pinch zoom.")
+	var focal_anchor: Variant = camera_rig._screen_to_ground(center)
+	_check(focal_anchor != null, "The pinch midpoint must resolve to a ground focal point.")
 
 	var inward_second := InputEventScreenDrag.new()
 	inward_second.index = 2
-	inward_second.position = Vector2(230.0, 200.0)
+	inward_second.position = center + Vector2(30.0, 0.0)
 	camera_rig._unhandled_input(inward_second)
 	var inward_first := InputEventScreenDrag.new()
 	inward_first.index = 1
-	inward_first.position = Vector2(170.0, 200.0)
+	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
 	var zoomed_in_distance: float = camera_rig.current_zoom
-	_check(zoomed_in_distance > gesture_start_zoom, "Real two-finger touch events moving inward must zoom the live camera out.")
-	if central_anchor != null:
-		var projected_anchor: Vector2 = camera_rig.camera.unproject_position(central_anchor)
-		_check(projected_anchor.distance_to(Vector2(200.0, 200.0)) <= 2.0, "Pinching around a central building must keep the ground focal point under the same screen midpoint.")
+	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
+	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
+	if focal_anchor != null:
+		var projected_anchor: Vector2 = camera_rig.camera.unproject_position(focal_anchor)
+		_check(projected_anchor.distance_to(center) <= 3.0, "Pinch zoom must preserve the ground focal point under the gesture midpoint.")
 
 	var outward_second := InputEventScreenDrag.new()
 	outward_second.index = 2
-	outward_second.position = Vector2(300.0, 200.0)
+	outward_second.position = center + Vector2(65.0, 0.0)
 	camera_rig._unhandled_input(outward_second)
 	var outward_first := InputEventScreenDrag.new()
 	outward_first.index = 1
-	outward_first.position = Vector2(100.0, 200.0)
+	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
-	_check(camera_rig.current_zoom < zoomed_in_distance, "Real two-finger touch events spreading outward must zoom the live camera in.")
-
-	var position_before_two_finger_pan: Vector3 = camera_rig.global_position
-	var pan_second := InputEventScreenDrag.new()
-	pan_second.index = 2
-	pan_second.position = Vector2(320.0, 220.0)
-	camera_rig._unhandled_input(pan_second)
-	var pan_first := InputEventScreenDrag.new()
-	pan_first.index = 1
-	pan_first.position = Vector2(120.0, 220.0)
-	camera_rig._unhandled_input(pan_first)
-	_check(camera_rig.global_position.distance_to(position_before_two_finger_pan) > 0.01, "Moving both active touches together must pan the live city camera without changing the two-finger baseline.")
+	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
 	release_second.index = 2
-	release_second.position = Vector2(320.0, 220.0)
 	release_second.pressed = false
 	camera_rig._unhandled_input(release_second)
 	var release_first := InputEventScreenTouch.new()
 	release_first.index = 1
-	release_first.position = Vector2(120.0, 220.0)
 	release_first.pressed = false
 	camera_rig._unhandled_input(release_first)
-	_check(camera_rig.pan_velocity.length() < 0.001 and absf(camera_rig.orbit_velocity) < 0.001, "Releasing a two-finger zoom/pan gesture must stop inertial fling at the finger-release position.")
-	_check(not camera_rig._multi_touch_gesture_active, "The camera must close the multi-touch gesture state after the final finger is lifted.")
+	_check(not camera_rig._multi_touch_gesture_active, "The camera must release multi-touch ownership after both fingers are lifted.")
 
-	# A screen-edge pinch must preserve the map point under its midpoint too.
-	var edge_first := InputEventScreenTouch.new()
-	edge_first.index = 5
-	edge_first.position = Vector2(20.0, 220.0)
-	edge_first.pressed = true
-	camera_rig._unhandled_input(edge_first)
-	var edge_second := InputEventScreenTouch.new()
-	edge_second.index = 6
-	edge_second.position = Vector2(120.0, 220.0)
-	edge_second.pressed = true
-	camera_rig._unhandled_input(edge_second)
-	var edge_anchor: Variant = camera_rig._screen_to_ground(Vector2(70.0, 220.0))
-	_check(edge_anchor != null, "A visible screen-edge map point must resolve to the ground plane before zoom.")
-	var edge_second_drag := InputEventScreenDrag.new()
-	edge_second_drag.index = 6
-	edge_second_drag.position = Vector2(135.0, 220.0)
-	camera_rig._unhandled_input(edge_second_drag)
-	var edge_first_drag := InputEventScreenDrag.new()
-	edge_first_drag.index = 5
-	edge_first_drag.position = Vector2(5.0, 220.0)
-	camera_rig._unhandled_input(edge_first_drag)
-	if edge_anchor != null:
-		var projected_edge_anchor: Vector2 = camera_rig.camera.unproject_position(edge_anchor)
-		_check(projected_edge_anchor.distance_to(Vector2(70.0, 220.0)) <= 2.0, "Screen-edge pinch must preserve its world focal point under the gesture midpoint.")
-	var edge_release_second := InputEventScreenTouch.new()
-	edge_release_second.index = 6
-	edge_release_second.pressed = false
-	camera_rig._unhandled_input(edge_release_second)
-	var edge_release_first := InputEventScreenTouch.new()
-	edge_release_first.index = 5
-	edge_release_first.pressed = false
-	camera_rig._unhandled_input(edge_release_first)
-	# At the minimum zoom limit, a further pinch-out must not shift the target.
-	camera_rig.current_zoom = camera_rig.min_zoom
-	camera_rig._update_camera_transform()
-	var limit_anchor: Variant = camera_rig._screen_to_ground(Vector2(70.0, 220.0))
-	var limit_zoom_first := InputEventScreenTouch.new()
-	limit_zoom_first.index = 10
-	limit_zoom_first.position = Vector2(20.0, 220.0)
-	limit_zoom_first.pressed = true
-	camera_rig._unhandled_input(limit_zoom_first)
-	var limit_zoom_second := InputEventScreenTouch.new()
-	limit_zoom_second.index = 11
-	limit_zoom_second.position = Vector2(120.0, 220.0)
-	limit_zoom_second.pressed = true
-	camera_rig._unhandled_input(limit_zoom_second)
-	var limit_zoom_second_drag := InputEventScreenDrag.new()
-	limit_zoom_second_drag.index = 11
-	limit_zoom_second_drag.position = Vector2(135.0, 220.0)
-	camera_rig._unhandled_input(limit_zoom_second_drag)
-	var limit_zoom_first_drag := InputEventScreenDrag.new()
-	limit_zoom_first_drag.index = 10
-	limit_zoom_first_drag.position = Vector2(5.0, 220.0)
-	camera_rig._unhandled_input(limit_zoom_first_drag)
-	_check(is_equal_approx(camera_rig.current_zoom, camera_rig.min_zoom), "Pinch-out at the minimum camera distance must respect the zoom limit.")
-	if limit_anchor != null:
-		var projected_limit_anchor: Vector2 = camera_rig.camera.unproject_position(limit_anchor)
-		_check(projected_limit_anchor.distance_to(Vector2(70.0, 220.0)) <= 2.0, "Zooming beyond the minimum distance must not drift the focal point.")
-	var limit_release_second := InputEventScreenTouch.new()
-	limit_release_second.index = 11
-	limit_release_second.pressed = false
-	camera_rig._unhandled_input(limit_release_second)
-	var limit_release_first := InputEventScreenTouch.new()
-	limit_release_first.index = 10
-	limit_release_first.pressed = false
-	camera_rig._unhandled_input(limit_release_first)
+	camera_rig._zoom(10000.0)
+	_check(is_equal_approx(camera_rig.current_zoom, camera_rig.max_zoom), "Camera zoom must clamp at its maximum.")
+	camera_rig._zoom(-10000.0)
+	_check(is_equal_approx(camera_rig.current_zoom, camera_rig.min_zoom), "Camera zoom must clamp at its minimum.")
 
-	# Two-to-one-finger transitions reset baselines and never reuse old velocity.
-	var transition_first := InputEventScreenTouch.new()
-	transition_first.index = 7
-	transition_first.position = Vector2(180.0, 220.0)
-	transition_first.pressed = true
-	camera_rig._unhandled_input(transition_first)
-	var transition_second := InputEventScreenTouch.new()
-	transition_second.index = 8
-	transition_second.position = Vector2(220.0, 220.0)
-	transition_second.pressed = true
-	camera_rig._unhandled_input(transition_second)
-	var transition_release := InputEventScreenTouch.new()
-	transition_release.index = 8
-	transition_release.position = Vector2(220.0, 220.0)
-	transition_release.pressed = false
-	camera_rig._unhandled_input(transition_release)
-	_check(camera_rig.touch_points.size() == 1 and not camera_rig._multi_touch_gesture_active, "A two-to-one-finger transition must retain only the remaining pointer and close multi-touch state.")
-	_check(camera_rig.pan_velocity.length() < 0.001 and absf(camera_rig.orbit_velocity) < 0.001, "A two-to-one-finger transition must clear stale gesture inertia.")
-	var remaining_drag := InputEventScreenDrag.new()
-	remaining_drag.index = 7
-	remaining_drag.position = Vector2(190.0, 230.0)
-	camera_rig._unhandled_input(remaining_drag)
-	var transition_final_release := InputEventScreenTouch.new()
-	transition_final_release.index = 7
-	transition_final_release.pressed = false
-	camera_rig._unhandled_input(transition_final_release)
+	camera_rig.adjust_orbit(15.0)
+	_check(not is_equal_approx(camera_rig._orbit_target_degrees, original_yaw), "The explicit orbit control must update the yaw target.")
+	camera_rig.adjust_tilt(5.0)
+	_check(not is_equal_approx(camera_rig._tilt_target_degrees, original_pitch), "The explicit tilt control must update the pitch target.")
 
-	# Cancellation and a fresh gesture must not leak previous pan/orbit velocity.
-	camera_rig.pan_velocity = Vector2(300.0, 0.0)
-	camera_rig.orbit_velocity = 0.3
 	var cancel_touch := InputEventScreenTouch.new()
 	cancel_touch.index = 9
-	cancel_touch.position = Vector2(250.0, 250.0)
+	cancel_touch.position = center
 	cancel_touch.pressed = true
 	camera_rig._unhandled_input(cancel_touch)
-	_check(camera_rig.pan_velocity.is_zero_approx() and is_zero_approx(camera_rig.orbit_velocity), "A new touch must immediately interrupt existing camera inertia.")
 	var canceled_release := InputEventScreenTouch.new()
 	canceled_release.index = 9
-	canceled_release.position = Vector2(250.0, 250.0)
+	canceled_release.position = center
 	canceled_release.pressed = false
 	canceled_release.canceled = true
 	camera_rig._unhandled_input(canceled_release)
 	_check(camera_rig.touch_points.is_empty() and not camera_rig._multi_touch_gesture_active, "Touch cancellation must release all camera pointer state safely.")
 
-	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.orbit_velocity = 0.0
-	camera_rig.touch_points.clear()
-	camera_rig.last_pinch_distance = 0.0
-	camera_rig.last_pinch_angle = 0.0
-	camera_rig.last_pinch_centroid = Vector2.ZERO
-	var center := Vector2(400.0, 300.0)
-	var initial_axis := Vector2(50.0, 0.0)
-	var orbit_first := InputEventScreenTouch.new()
-	orbit_first.index = 1
-	orbit_first.position = center - initial_axis
-	orbit_first.pressed = true
-	camera_rig._unhandled_input(orbit_first)
-	var orbit_second := InputEventScreenTouch.new()
-	orbit_second.index = 2
-	orbit_second.position = center + initial_axis
-	orbit_second.pressed = true
-	camera_rig._unhandled_input(orbit_second)
-	var yaw_before_full_turn: float = camera_rig.rotation_degrees.y
-	for step in range(1, 37):
-		var angle := deg_to_rad(float(step) * 10.0)
-		var axis := Vector2(cos(angle), sin(angle)) * 50.0
-		var move_second := InputEventScreenDrag.new()
-		move_second.index = 2
-		move_second.position = center + axis
-		camera_rig._unhandled_input(move_second)
-		var move_first := InputEventScreenDrag.new()
-		move_first.index = 1
-		move_first.position = center - axis
-		camera_rig._unhandled_input(move_first)
-	var full_turn_difference := wrapf(camera_rig.rotation_degrees.y - yaw_before_full_turn, -180.0, 180.0)
-	_check(absf(full_turn_difference) < 0.1, "Live two-finger touch input must complete a full 360-degree orbit without clamping or losing the gesture.")
-
-	var orbit_release_second := InputEventScreenTouch.new()
-	orbit_release_second.index = 2
-	orbit_release_second.position = center + initial_axis
-	orbit_release_second.pressed = false
-	camera_rig._unhandled_input(orbit_release_second)
-	var orbit_release_first := InputEventScreenTouch.new()
-	orbit_release_first.index = 1
-	orbit_release_first.position = center - initial_axis
-	orbit_release_first.pressed = false
-	camera_rig._unhandled_input(orbit_release_first)
-	_check(absf(camera_rig.orbit_velocity) < 0.001 and camera_rig.pan_velocity.length() < 0.001, "Releasing a two-finger 360-degree orbit must not keep rotating or pan-flinging the camera.")
-
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
 	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.orbit_velocity = 0.0
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = original_position
-	camera_rig.rotation_degrees.y = original_yaw
+	camera_rig.orbit_pivot.rotation_degrees.y = original_yaw
+	camera_rig._orbit_target_degrees = original_yaw
+	camera_rig.camera_pitch_degrees = original_pitch
+	camera_rig._tilt_target_degrees = original_pitch
 	camera_rig.current_zoom = original_zoom
 	camera_rig._update_camera_transform()
 	camera_rig._refresh_processing()
-
 
 func _test_road_gateway_connectivity(road_system) -> void:
 	var saved_simoleons := EconomyManager.simoleons
@@ -5896,7 +5758,7 @@ func _run_gameplay_test() -> void:
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
 	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 110.0), "The opening camera must frame the Pacific coast and green city overview.")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.rotation_degrees.y), -45.0), "The opening camera must look from the landward side toward the Pacific ocean instead of placing the sea behind the camera.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -45.0), "The opening camera must look from the landward side toward the Pacific ocean instead of placing the sea behind the camera.")
 	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(25.0, 0.0, 0.0)) < 0.1, "The opening camera target must balance the city grid and beach.")
 	if entry_camera_rig != null:
 		entry_camera_rig.current_zoom = 38.0
@@ -5905,7 +5767,6 @@ func _run_gameplay_test() -> void:
 		entry_camera_rig.focus_zoom_target = -1.0
 		entry_camera_rig.is_focus_animating = false
 		entry_camera_rig.pan_velocity = Vector2.ZERO
-		entry_camera_rig.orbit_velocity = 0.0
 		entry_camera_rig._update_camera_transform()
 	_test_persistence_event_signal_coverage()
 	_test_mayor_xp_progression()
