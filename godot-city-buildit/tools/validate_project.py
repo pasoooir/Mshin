@@ -315,7 +315,7 @@ for contract in [
     "func _screen_to_ground(screen_position: Vector2) -> Variant:",
     "func _keep_ground_point_under_screen(",
     "func _city_input_allows_camera_drag(",
-    "var scale_factor := pow(current_distance / previous_distance, exponent)",
+    "var scale_factor := pow(previous_distance / current_distance, exponent)",
 ]:
     if contract not in camera_controller_source:
         errors.append(f"Camera ground-anchor/ownership contract is missing: {contract}")
@@ -1351,7 +1351,7 @@ for contract in [
     "static func interpolate_focus(",
     "static func screen_pan_scale(",
     "static func pinch_zoom_delta(",
-    "var scale_factor := pow(current_distance / previous_distance, exponent)",
+    "var scale_factor := pow(previous_distance / current_distance, exponent)",
     "static func touch_centroid(",
     "static func apply_orbit_delta(",
     "func _ordered_touch_positions() -> Array:",
