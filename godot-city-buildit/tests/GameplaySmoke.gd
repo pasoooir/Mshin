@@ -6,6 +6,7 @@ const BuildingPlacementGeometryScript = preload("res://scripts/systems/BuildingP
 const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
+const RoadProfileCatalogScript = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
@@ -5806,7 +5807,7 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 	# Both sides must remain outside the carriageway and at sidewalk height.
 	var corner_route: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]
 	var sidewalk_offset := float(PedestrianManager._sidewalk_offset)
-	var legacy_profile := RoadProfileCatalog.get_profile(RoadProfileCatalog.CLASS_LEGACY_LOCAL)
+	var legacy_profile := RoadProfileCatalogScript.get_profile(RoadProfileCatalogScript.CLASS_LEGACY_LOCAL)
 	var carriageway_half := float(legacy_profile.get("carriageway_width", 0.0)) * 0.5
 	var curb_width := float(legacy_profile.get("curb_width", 0.0))
 	var sidewalk_width := float(legacy_profile.get("sidewalk_width", 0.0))
