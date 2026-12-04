@@ -227,7 +227,6 @@ func _immigration_priority(home: Node3D) -> float:
 
 func calculate_home_happiness(home: Node3D) -> float:
 	var score := BASE_HAPPINESS
-	var size: Vector2i = home.definition.get("size", Vector2i(2, 2))
 	if not BuildManager.has_building_road_access(home):
 		score -= 40.0
 
