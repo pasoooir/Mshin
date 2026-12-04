@@ -121,18 +121,30 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	var preview_asphalt_found := false
+	var expected_preview_materials: Array[Material] = [
+		road_system.get_shared_asphalt_material(),
+		road_system.call("_get_yellow_marking_material"),
+		road_system.call("_get_white_marking_material"),
+		road_system.get_shared_curb_material(),
+		road_system.get_shared_sidewalk_material()
+	]
+	var preview_materials_found: Array[bool] = [false, false, false, false, false]
 	for child in preview_root.get_children():
 		if child is MeshInstance3D and child.mesh is ArrayMesh:
 			var preview_mesh := child.mesh as ArrayMesh
 			for surface_index in range(preview_mesh.get_surface_count()):
 				var material := preview_mesh.surface_get_material(surface_index)
-				if material == road_system.get_shared_asphalt_material() and preview_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX].size() > 0:
-					preview_asphalt_found = true
-	if not preview_asphalt_found:
-		push_error("[RoadVisualSmoke] Preview has no rendered vertex surface using the production asphalt material.")
-		await _finish(1, scene, road_system)
-		return
+				var vertices: Variant = preview_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+				if not vertices is PackedVector3Array or vertices.is_empty():
+					continue
+				for expected_index in range(expected_preview_materials.size()):
+					if material == expected_preview_materials[expected_index]:
+						preview_materials_found[expected_index] = true
+	for material_index in range(preview_materials_found.size()):
+		if not preview_materials_found[material_index]:
+			push_error("[RoadVisualSmoke] Preview is missing production material surface index %d; preview/committed material parity failed." % material_index)
+			await _finish(1, scene, road_system)
+			return
 
 	var road_pixel_polygon := _get_road_pixel_polygon(active_camera)
 	if road_pixel_polygon.size() != 4:

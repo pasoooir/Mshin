@@ -230,7 +230,7 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 		var surface_index := combined_mesh.get_surface_count()
 		combined_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		if combined_mesh.get_surface_count() > surface_index:
-			combined_mesh.surface_set_material(surface_index, _get_road_preview_material(material_index, valid))
+			combined_mesh.surface_set_material(surface_index, _get_road_preview_material(material_index))
 	if combined_mesh.get_surface_count() > 0:
 		var preview_instance := MeshInstance3D.new()
 		preview_instance.name = "RoadPlacementPreviewGeometry"
@@ -241,34 +241,16 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 	_add_road_preview_grid(preview_cells, valid)
 	_road_preview_root.visible = not _road_preview_root.get_children().is_empty()
 
-func _get_road_preview_material(surface_index: int, valid: bool) -> StandardMaterial3D:
-	# The preview must look like actual asphalt, not a translucent green
-	# placement overlay. Validity is communicated by the grid/status indicator;
-	# keep the production asphalt texture, normal map and opaque surface here.
-	if surface_index == 0:
-		return _get_asphalt_material()
-	var key := "%d_%s" % [surface_index, "valid" if valid else "invalid"]
-	if _road_preview_materials.has(key):
-		return _road_preview_materials[key] as StandardMaterial3D
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.roughness = 1.0
+func _get_road_preview_material(surface_index: int) -> StandardMaterial3D:
+	# Preview and committed road chunks must share the exact same production
+	# materials. Validity remains visible through the separate preview grid.
 	match surface_index:
-		0:
-			material.albedo_color = Color(0.20, 0.82, 0.36, 0.58) if valid else Color(0.96, 0.22, 0.16, 0.62)
-		1:
-			material.albedo_color = Color(1.0, 0.82, 0.12, 0.95)
-		2:
-			material.albedo_color = Color(0.98, 0.99, 1.0, 0.92)
-		3:
-			material.albedo_color = Color(0.95, 0.78, 0.22, 0.82) if valid else Color(1.0, 0.38, 0.18, 0.85)
-		4:
-			material.albedo_color = Color(0.20, 0.78, 0.86, 0.62) if valid else Color(1.0, 0.46, 0.22, 0.68)
-	_road_preview_materials[key] = material
-	return material
+		0: return _get_asphalt_material()
+		1: return _get_yellow_marking_material()
+		2: return _get_white_marking_material()
+		3: return _get_curb_material()
+		4: return _get_sidewalk_material()
+		_: return _get_asphalt_material()
 
 func _add_road_preview_grid(cells: Array[Vector2i], valid: bool) -> void:
 	var grid_tool := SurfaceTool.new()
