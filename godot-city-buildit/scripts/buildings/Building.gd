@@ -2052,7 +2052,7 @@ func update_construction_access_state(now_unix: int = -1) -> void:
 		return
 	var now := now_unix if now_unix >= 0 else int(Time.get_unix_time_from_system())
 	var building_size: Vector2i = definition.get("size", Vector2i(2, 2))
-	var has_gateway_access := BuildManager.has_road_access(grid_pos, building_size)
+	var has_gateway_access := BuildManager.has_building_road_access(self)
 	if not has_gateway_access:
 		if construction_paused_remaining_seconds < 0 and construction_finish_unix > 0:
 			construction_paused_remaining_seconds = maxi(0, construction_finish_unix - now)
