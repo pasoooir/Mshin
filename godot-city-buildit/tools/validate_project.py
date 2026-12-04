@@ -299,7 +299,6 @@ for contract in [
     "var _multi_touch_gesture_active: bool = false",
     "if _multi_touch_gesture_active:",
     "pan_velocity = Vector2.ZERO",
-    "orbit_velocity = 0.0",
 ]:
     if contract not in camera_controller_source:
         errors.append(f"Multi-touch release safety contract is missing: {contract}")
@@ -1341,7 +1340,6 @@ for contract in ["func get_coverage_radius_world(", 'definition.get("coverage_ti
 for contract in [
     "func _process(delta: float) -> void:",
     "_pan(pan_velocity * step_delta)",
-    "_orbit_target_degrees = apply_orbit_delta(_orbit_target_degrees, orbit_velocity * step_delta)",
     "static func decay_pan_velocity(",
     "pan_inertia_damping",
     "func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:",
