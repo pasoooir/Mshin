@@ -4495,6 +4495,12 @@ func _test_building_model_loader_contract() -> void:
 		_check(packed_scene != null, "Required local building model must import and load: " + model_path)
 		if packed_scene == null:
 			continue
+		# Imported glTFs contain renderable MeshInstance3D hierarchies. Loading
+		# their scene instances in headless mode exercises the dummy renderer's
+		# missing mesh RIDs, not the game model contract. Validate resource load
+		# here; the real-renderer acceptance path performs instance/material checks.
+		if DisplayServer.get_name() == "headless":
+			continue
 		var instance := packed_scene.instantiate()
 		if model_path.ends_with(".tscn"):
 			add_child(instance)
