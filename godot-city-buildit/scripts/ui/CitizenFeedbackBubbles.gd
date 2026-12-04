@@ -77,8 +77,6 @@ func get_feedback_for_home(home: Node3D) -> Dictionary:
 	var definition: Dictionary = home.get("definition")
 	if str(definition.get("category", "")) != "residential":
 		return {}
-	var size: Vector2i = definition.get("size", Vector2i(2, 2))
-	var grid_pos: Vector2i = home.get("grid_pos")
 	var home_id := str(home.get("building_id"))
 	if not BuildManager.has_building_road_access(home):
 		return _feedback("road", "Road access needed", "road", 0)
