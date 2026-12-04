@@ -82,16 +82,26 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	var road_pixel_polygon := _get_road_pixel_polygon(active_camera)
+	if road_pixel_polygon.size() != 4:
+		push_error("[RoadVisualSmoke] Could not project the player-built road region for visual comparison.")
+		await _finish(1, scene, road_system)
+		return
 	await RenderingServer.frame_post_draw
 	var preview_image := get_viewport().get_texture().get_image()
-	var preview_white_pixels := _count_white_marking_pixels(preview_image)
+	var preview_white_pixels := _count_white_marking_pixels(preview_image, road_pixel_polygon)
 	if not await _capture("05-road-preview.png"):
 		await _finish(1, scene, road_system)
 		return
 
 	city_input._end_road_stroke(701)
-	for _frame in range(4):
+	# Let deferred chunk replacement, renderer synchronization and the actual
+	# committed frame complete before sampling the viewport texture.
+	for _frame in range(6):
 		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 
 	for x in range(2, 6):
 		if not road_system.has_road(Vector2i(x, 0)):
@@ -136,20 +146,22 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Inspect each newly built tile independently. Counting markings anywhere in
+	# the combined chunk can accidentally pass because the seeded Gateway road
+	# already contains white markings.
 	var committed_white_vertices := 0
-	for chunk in rendered_chunks.values():
-		if not is_instance_valid(chunk) or not chunk is MeshInstance3D or chunk.mesh == null:
-			continue
-		var chunk_mesh := chunk.mesh as ArrayMesh
-		for surface_index in range(chunk_mesh.get_surface_count()):
-			var material := chunk_mesh.surface_get_material(surface_index)
-			var vertices: Variant = chunk_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
-			if not vertices is PackedVector3Array:
-				continue
-			if material == road_system.call("_get_white_marking_material"):
-				committed_white_vertices += vertices.size()
+	for x in range(2, 6):
+		var tile_instance: Node3D = road_system.call("_create_road_mesh", Vector2i(x, 0))
+		if tile_instance is MeshInstance3D and tile_instance.mesh is ArrayMesh:
+			var tile_mesh := tile_instance.mesh as ArrayMesh
+			for surface_index in range(tile_mesh.get_surface_count()):
+				if tile_mesh.surface_get_material(surface_index) == road_system.call("_get_white_marking_material"):
+					var tile_vertices: Variant = tile_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+					if tile_vertices is PackedVector3Array:
+						committed_white_vertices += tile_vertices.size()
+		tile_instance.free()
 	if committed_white_vertices <= 0:
-		push_error("[RoadVisualSmoke] Committed city road is missing permanent white lane-marking geometry.")
+		push_error("[RoadVisualSmoke] Newly committed player-built tiles contain no permanent white lane-marking geometry.")
 		await _finish(1, scene, road_system)
 		return
 
@@ -160,7 +172,29 @@ func _run() -> void:
 		return
 	await RenderingServer.frame_post_draw
 	var committed_image := get_viewport().get_texture().get_image()
-	var committed_white_pixels := _count_white_marking_pixels(committed_image)
+	var committed_white_pixels := _count_white_marking_pixels(committed_image, road_pixel_polygon)
+	if not await _capture("06-road-committed-diagnostic.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	print("[RoadVisualSmoke][DIAG] white pixels preview=%d committed=%d polygon=%s" % [preview_white_pixels, committed_white_pixels, str(road_pixel_polygon)])
+	for chunk_key in rendered_chunks.keys():
+		var diagnostic_chunk: Node3D = rendered_chunks[chunk_key]
+		if not is_instance_valid(diagnostic_chunk) or not diagnostic_chunk is MeshInstance3D or diagnostic_chunk.mesh == null:
+			continue
+		var diagnostic_mesh := diagnostic_chunk.mesh as ArrayMesh
+		for surface_index in range(diagnostic_mesh.get_surface_count()):
+			if diagnostic_mesh.surface_get_material(surface_index) != road_system.call("_get_white_marking_material"):
+				continue
+			var diagnostic_vertices: Variant = diagnostic_mesh.surface_get_arrays(surface_index)[Mesh.ARRAY_VERTEX]
+			if diagnostic_vertices is PackedVector3Array and not diagnostic_vertices.is_empty():
+				var min_world := Vector3(INF, INF, INF)
+				var max_world := Vector3(-INF, -INF, -INF)
+				for vertex in diagnostic_vertices:
+					var world_vertex := diagnostic_chunk.to_global(vertex)
+					min_world = min_world.min(world_vertex)
+					max_world = max_world.max(world_vertex)
+				print("[RoadVisualSmoke][DIAG] chunk=%s surface=%d vertices=%d world_min=%s world_max=%s" % [str(chunk_key), surface_index, diagnostic_vertices.size(), str(min_world), str(max_world)])
 	if preview_image == null or committed_image == null or preview_image.get_size() != committed_image.get_size():
 		push_error("[RoadVisualSmoke] Preview/committed image comparison could not be performed.")
 		await _finish(1, scene, road_system)
@@ -214,12 +248,44 @@ func _capture(file_name: String) -> bool:
 	return true
 
 
-func _count_white_marking_pixels(image: Image) -> int:
-	if image == null or image.is_empty():
+func _get_road_pixel_polygon(camera: Camera3D) -> PackedVector2Array:
+	# Bound the test to the asphalt footprint of the four player-built tiles;
+	# exclude HUD labels/icons and the pre-seeded Gateway continuation.
+	var start := BuildManager.grid_to_world(Vector2i(2, 0))
+	var finish := BuildManager.grid_to_world(Vector2i(5, 0))
+	var lateral := 3.7
+	var world_corners := [
+		start + Vector3(-1.0, 0.14, -lateral),
+		finish + Vector3(1.0, 0.14, -lateral),
+		finish + Vector3(1.0, 0.14, lateral),
+		start + Vector3(-1.0, 0.14, lateral)
+	]
+	var polygon := PackedVector2Array()
+	for corner in world_corners:
+		polygon.append(camera.unproject_position(corner))
+	return polygon
+
+func _count_white_marking_pixels(image: Image, polygon: PackedVector2Array) -> int:
+	if image == null or image.is_empty() or polygon.size() != 4:
 		return 0
+	var min_x := image.get_width() - 1
+	var min_y := image.get_height() - 1
+	var max_x := 0
+	var max_y := 0
+	for point in polygon:
+		min_x = mini(min_x, floori(point.x))
+		min_y = mini(min_y, floori(point.y))
+		max_x = maxi(max_x, ceili(point.x))
+		max_y = maxi(max_y, ceili(point.y))
+	min_x = clampi(min_x, 0, image.get_width() - 1)
+	min_y = clampi(min_y, 0, image.get_height() - 1)
+	max_x = clampi(max_x, 0, image.get_width() - 1)
+	max_y = clampi(max_y, 0, image.get_height() - 1)
 	var count := 0
-	for y in range(image.get_height()):
-		for x in range(image.get_width()):
+	for y in range(min_y, max_y + 1):
+		for x in range(min_x, max_x + 1):
+			if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), polygon):
+				continue
 			var pixel := image.get_pixel(x, y)
 			if pixel.r > 0.82 and pixel.g > 0.82 and pixel.b > 0.78 and absf(pixel.r - pixel.b) < 0.16:
 				count += 1

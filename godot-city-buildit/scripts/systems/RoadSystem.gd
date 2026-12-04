@@ -28,6 +28,7 @@ const ROAD_SURFACE_HEIGHT: float = 0.08
 const ROAD_TEXTURE_WORLD_SCALE: float = 8.0
 const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72
 const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12
+const ROAD_MARKING_Y: float = 0.088
 const CITY_CENTERLINE_SOLID_WIDTH: float = 0.18
 const CITY_LANE_DIVIDER_OFFSET: float = 1.46
 const CITY_LANE_DASH_LENGTH: float = 0.62
@@ -1105,7 +1106,7 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 
 func _add_solid_city_centerline(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vector2i) -> void:
 	var size := Vector3(GRID_SIZE + 0.04, 0.014, CITY_CENTERLINE_SOLID_WIDTH) if axis.x != 0 else Vector3(CITY_CENTERLINE_SOLID_WIDTH, 0.014, GRID_SIZE + 0.04)
-	_append_top_quad(surface_tool, grid_pos, Vector3(0.0, 0.105, 0.0), size)
+	_append_top_quad(surface_tool, grid_pos, Vector3(0.0, ROAD_MARKING_Y, 0.0), size)
 
 func _add_solid_centerline_arm(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Vector2i) -> void:
 	var center := _direction_to_world(direction) * 0.5
@@ -1122,7 +1123,7 @@ func _add_city_lane_dividers(surface_tool: SurfaceTool, grid_pos: Vector2i, axis
 			var center := _direction_to_world(axis) * along
 			if axis.x != 0:
 				center.z += lateral
-				_append_top_quad(surface_tool, grid_pos, center + Vector3(0.0, 0.103, 0.0), Vector3(CITY_LANE_DASH_LENGTH, 0.012, CITY_LANE_DASH_WIDTH))
+				_append_top_quad(surface_tool, grid_pos, center + Vector3(0.0, ROAD_MARKING_Y, 0.0), Vector3(CITY_LANE_DASH_LENGTH, 0.012, CITY_LANE_DASH_WIDTH))
 			else:
 				center.x += lateral
 				_append_top_quad(surface_tool, grid_pos, center + Vector3(0.0, 0.103, 0.0), Vector3(CITY_LANE_DASH_WIDTH, 0.012, CITY_LANE_DASH_LENGTH))
@@ -1136,7 +1137,7 @@ func _add_axis_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, axis: Vecto
 		if leave_center_gap and absf(local_along) < 0.42:
 			continue
 		var center := _direction_to_world(axis) * local_along
-		center.y = 0.088
+		center.y = ROAD_MARKING_Y
 		var dash_size := Vector3(ROAD_CENTERLINE_DASH_LENGTH, 0.012, ROAD_CENTERLINE_DASH_WIDTH) if axis.x != 0 else Vector3(ROAD_CENTERLINE_DASH_WIDTH, 0.012, ROAD_CENTERLINE_DASH_LENGTH)
 		_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
@@ -1175,7 +1176,7 @@ func _add_direction_arrows(surface_tool: SurfaceTool, grid_pos: Vector2i, direct
 		var arrow_direction: Vector2i = direction if side_sign > 0.0 else -direction
 		var forward: Vector3 = _direction_to_world(arrow_direction)
 		var side: Vector3 = _direction_to_world(Vector2i(-arrow_direction.y, arrow_direction.x))
-		var arrow_y: float = 0.096
+		var arrow_y: float = ROAD_MARKING_Y
 		# Narrow shaft plus a broad triangular head form a clear road arrow.
 		var shaft_center: Vector3 = lane_center - forward * 0.10
 		shaft_center.y = arrow_y
@@ -1216,7 +1217,7 @@ func _add_lane_divider_dashes(surface_tool: SurfaceTool, grid_pos: Vector2i, dir
 		for side_sign: float in side_signs:
 			for along_distance in [-0.5, 0.5]:
 				var center: Vector3 = _direction_to_world(direction) * float(along_distance) + _direction_to_world(lateral) * (offset * side_sign)
-				center.y = 0.091
+				center.y = ROAD_MARKING_Y
 				var dash_size: Vector3 = Vector3(0.56, 0.012, 0.10) if direction.x != 0 else Vector3(0.10, 0.012, 0.56)
 				_append_top_quad(surface_tool, grid_pos, center, dash_size)
 
@@ -1409,6 +1410,8 @@ func _get_yellow_marking_material() -> StandardMaterial3D:
 	_shared_yellow_material = StandardMaterial3D.new()
 	_shared_yellow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shared_yellow_material.albedo_color = Color(1.0, 0.82, 0.12, 1.0)
+	_shared_yellow_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	_shared_yellow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _shared_yellow_material
 
 func _get_white_marking_material() -> StandardMaterial3D:
@@ -1417,6 +1420,8 @@ func _get_white_marking_material() -> StandardMaterial3D:
 	_shared_white_material = StandardMaterial3D.new()
 	_shared_white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shared_white_material.albedo_color = Color(0.98, 0.99, 1.0, 1.0)
+	_shared_white_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	_shared_white_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _shared_white_material
 
 func get_road_count() -> int:
