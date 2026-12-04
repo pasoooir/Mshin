@@ -111,6 +111,23 @@ static func get_carriageway_width(road_class: String) -> float:
 static func get_sidewalk_width(road_class: String) -> float:
 	return float(get_profile(road_class).get("sidewalk_width", 0.0))
 
+static func get_driver_lane_offset(road_class: String) -> float:
+	var profile := get_profile(road_class)
+	var lane_count := int(profile.get("lane_count", 0))
+	var lane_width := float(profile.get("lane_width", 0.0))
+	if lane_count <= 0 or lane_width <= 0.0:
+		return 0.0
+	# Right-hand traffic uses the lane nearest the right edge of its carriageway.
+	return (float(lane_count) * 0.5 - 0.5) * lane_width
+
+static func get_sidewalk_center_offset(road_class: String) -> float:
+	var profile := get_profile(road_class)
+	return (
+		float(profile.get("carriageway_width", 0.0)) * 0.5
+		+ float(profile.get("curb_width", 0.0))
+		+ float(profile.get("sidewalk_width", 0.0)) * 0.5
+	)
+
 static func get_lane_center_offsets(road_class: String) -> PackedFloat32Array:
 	var profile := get_profile(road_class)
 	var lane_count := int(profile.get("lane_count", 0))
