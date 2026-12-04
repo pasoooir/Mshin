@@ -1965,11 +1965,6 @@ func _start_construction(saved_finish_unix: int = 0) -> void:
 	if remaining <= 0:
 		_on_construction_finished()
 		return
-	# Headless gameplay tests preserve construction timestamps and state, but
-	# intentionally do not create visual roots. A Tween targeting those absent
-	# nodes is rejected by Godot when it starts and produces misleading warnings.
-	if DisplayServer.get_name() == "headless":
-		return
 	if hard_hat:
 		hard_hat.visible = true
 	if mesh_root:
