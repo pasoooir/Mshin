@@ -44,6 +44,15 @@ func _initialize() -> void:
 	_expect(PlacementGeometryScript.rects_overlap_physical_area(house_rect, sidewalk_penetrated), "Any positive-area intrusion into the sidewalk must be rejected.")
 	var exact_origin := PlacementGeometryScript.world_to_footprint_origin(Vector3(5.25, 0.0, 3.5), Vector2i(2, 2))
 	_expect(exact_origin.is_equal_approx(Vector2(3.25, 1.5)), "Sub-grid placement must preserve the exact world-space footprint origin.")
+	# A fractional footprint must seed access checks from every grid cell that
+	# actually overlaps each world-space frontage, not from its floored anchor.
+	var fractional_probes := PlacementGeometryScript.access_probes_at_world(Vector2(3.25, 1.5), Vector2i(2, 2))
+	_expect(fractional_probes.size() == 12, "A 2x2 building placed off-grid must probe all 12 frontage cells touched by its true footprint.")
+	_expect(fractional_probes[0].cell == Vector2i(1, 0) and fractional_probes[1].cell == Vector2i(2, 0) and fractional_probes[2].cell == Vector2i(3, 0), "North frontage probes must cover every world-space frontage cell.")
+	_expect(fractional_probes[3].cell == Vector2i(1, 2) and fractional_probes[4].cell == Vector2i(2, 2) and fractional_probes[5].cell == Vector2i(3, 2), "South frontage probes must cover every world-space frontage cell.")
+	_expect(fractional_probes[6].cell == Vector2i(1, 0) and fractional_probes[9].cell == Vector2i(3, 0), "West/east probes must retain the true off-grid side boundaries.")
+	var aligned_probes := PlacementGeometryScript.access_probes_at_world(Vector2.ZERO, Vector2i(2, 2))
+	_expect(aligned_probes.size() == PlacementGeometryScript.access_probe_count(Vector2i(2, 2)) and aligned_probes[0].cell == Vector2i(0, -1) and aligned_probes[2].cell == Vector2i(0, 2), "World-space access probes must preserve legacy grid-aligned frontage behavior.")
 
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
@@ -64,6 +73,7 @@ func _initialize() -> void:
 	var save_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/SaveManager.gd")
 	var road_system_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_expect(build_manager_source.contains("func can_place_at_world(") and build_manager_source.contains("func is_world_footprint_clear(") and build_manager_source.contains("func place_building_at_world_origin("), "Continuous placement must be validated and committed through BuildManager.")
+	_expect(build_manager_source.contains("func has_road_access_at_world(") and build_manager_source.contains("PlacementGeometry.access_probes_at_world(origin, size)") and build_manager_source.contains("return has_road_access_at_world(origin, size)"), "Initial placement and building moves must validate road access from the exact world-space footprint.")
 	_expect(build_manager_source.contains("_clear_building_footprint_cells(placed)") and build_manager_source.contains("_clear_building_footprint_cells(building)"), "Continuous footprint reservations must be replaced on placement and fully cleared on cancellation/removal.")
 	_expect(build_manager_source.contains("PlacementGeometry.rects_overlap_physical_area(footprint, candidate_rect)") and build_manager_source.contains("road_system.does_world_rect_overlap_road_surface(footprint)"), "Sub-grid placement must reject building and physical road overlap while allowing exact edge contact.")
 	_expect(city_input_source.contains("BuildManager.can_place_at_world(origin)") and city_input_source.contains("BuildManager.place_building_at_world(world_position)") and ghost_preview_source.contains("func show_at_world_origin("), "Placement preview and tap confirmation must use the same continuous world-space footprint.")
