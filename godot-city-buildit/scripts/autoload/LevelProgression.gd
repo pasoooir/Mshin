@@ -5,40 +5,7 @@ signal factory_slot_unlocked(count: int)
 
 var xp_table: Dictionary = CityRules.LEVEL_XP_REQUIREMENTS.duplicate(true)
 
-var unlocks := {
-	1: {"materials": ["metal", "nails"], "factories": 2, "other": ["roads", "residential"]},
-	2: {"materials": ["wood"], "factories": 3},
-	3: {"materials": ["planks"], "factories": 4, "other": ["parks"]},
-	4: {"materials": ["hammer"], "factories": 4, "other": ["storage_upgrade"]},
-	5: {"materials": ["plastic"], "buildings": ["city_hall", "fire_station"]},
-	6: {"materials": ["measuring_tape"], "factories": 5, "buildings": ["mayors_mansion"]},
-	7: {"materials": ["seeds"]},
-	8: {"materials": ["vegetables"]},
-	9: {"materials": ["shovel"], "other": ["4lane_road"]},
-	10: {"materials": ["chair"], "other": ["education", "transportation"]},
-	11: {"materials": ["minerals"]},
-	12: {"factories": 6},
-	13: {"materials": ["chemicals", "bricks"]},
-	14: {"materials": ["grass", "cement"]},
-	15: {"materials": ["glue", "textiles"], "other": ["6lane_road", "beach"]},
-	16: {"materials": ["paint", "table"], "buildings": ["epic_projects_department"]},
-	17: {"materials": ["sugar_spices"]},
-	18: {"materials": ["donut", "fruit"], "factories": 7},
-	19: {"materials": ["glass"]},
-	20: {"other": ["entertainment", "avenue"]},
-	23: {"materials": ["animal_feed"]},
-	24: {"factories": 8, "other": ["epic_projects"]},
-	25: {"materials": ["coconut"], "buildings": ["island_cottage", "coconut_grove"], "other": ["sunny_isles"]},
-	29: {"materials": ["electrical"]},
-	30: {"factories": 9, "materials": ["snowberry"], "buildings": ["fjord_chalet", "snowberry_farm"], "other": ["frosty_fjords"]},
-	35: {"materials": ["cactus_fruit"], "buildings": ["desert_hacienda", "cactus_farm"], "other": ["cactus_canyon"]},
-	40: {"materials": ["herbs"], "buildings": ["valley_eco_home", "herb_garden"], "other": ["green_valley"]},
-	45: {"materials": ["olives"], "buildings": ["cliffside_villa", "olive_grove"], "other": ["limestone_cliffs"]},
-	37: {"factories": 10},
-	46: {"factories": 11},
-	58: {"factories": 12}
-}
-
+var unlocks: Dictionary = CityRules.MAYOR_LEVEL_UNLOCKS.duplicate(true)
 var population_unlocks: Dictionary = CityRules.POPULATION_UNLOCKS.duplicate(true)
 
 var unlocked_materials: Array = ["metal", "nails"]
