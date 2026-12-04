@@ -453,6 +453,8 @@ func _update_positions() -> void:
 			cursor_x += button_size.x + BUTTON_GAP
 
 func _get_roof_anchor(building: Node3D) -> Vector3:
+	if DisplayServer.get_name() == "headless":
+		print("[NotificationTrace] headless roof anchor ", str(building.get_path()) if is_instance_valid(building) else "<freed>")
 	if not is_instance_valid(building):
 		return Vector3.ZERO
 
