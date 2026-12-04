@@ -359,7 +359,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var previous_single_position := _last_single_touch_position
 		var previous_touch_points: Dictionary = touch_points.duplicate()
 		var previous_pointer_position: Vector2 = previous_touch_points[event.index]
-		var pointer_movement: float = event.position.distance_to(previous_pointer_position)
 		touch_points[event.index] = event.position
 		if touch_points.size() == 1:
 			# A deliberate drag takes ownership from CityInput's pending tap/hold.
