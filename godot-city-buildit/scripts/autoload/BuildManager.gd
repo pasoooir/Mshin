@@ -801,7 +801,7 @@ func _clear_building_footprint_cells(building: Building) -> void:
 
 
 func begin_move(building: Variant) -> bool:
-	if is_moving or not is_instance_valid(building) or not (building is Building):
+	if is_moving or not is_instance_valid(building) or not building.is_inside_tree() or not (building is Building):
 		return false
 	var target_building: Building = building as Building
 	if not MOVABLE_BUILDING_TYPES.has(target_building.building_type):
@@ -821,7 +821,7 @@ func preview_move_at(grid_pos: Vector2i) -> bool:
 	return preview_move_at_world(Vector2(float(grid_pos.x) * GRID_SIZE, float(grid_pos.y) * GRID_SIZE))
 
 func preview_move_at_world(origin: Vector2) -> bool:
-	if not is_moving or not is_instance_valid(moving_building):
+	if not is_moving or not is_instance_valid(moving_building) or not moving_building.is_inside_tree():
 		return false
 	# Touch noise is filtered to 10 cm, not rounded to the 2 m plot grid.
 	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
@@ -840,7 +840,7 @@ func invalidate_move_preview() -> void:
 		moving_building.set_move_preview(true, false)
 
 func finish_move() -> bool:
-	if not is_moving or not is_instance_valid(moving_building):
+	if not is_moving or not is_instance_valid(moving_building) or not moving_building.is_inside_tree():
 		cancel_move()
 		return false
 	var building := moving_building
@@ -871,7 +871,7 @@ func cancel_move() -> void:
 		return
 	var building := moving_building
 	print("[MoveTrace] cancel_enter original=%s building_valid=%s" % [str(moving_original_grid), str(is_instance_valid(building))])
-	if is_instance_valid(building):
+	if is_instance_valid(building) and building.is_inside_tree():
 		_clear_building_footprint_cells(building)
 		building.grid_pos = moving_original_grid
 		building.world_footprint_origin = moving_original_world_origin
