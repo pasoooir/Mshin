@@ -460,12 +460,25 @@ func _test_all_store_production_panels(hud: Node) -> void:
 
 func _test_road_preview_asphalt_material() -> void:
 	var road_probe := RoadSystemScript.new()
-	var production_asphalt := road_probe.call("_get_asphalt_material") as StandardMaterial3D
-	var valid_preview := road_probe.call("_get_road_preview_material", 0, true) as StandardMaterial3D
-	var invalid_preview := road_probe.call("_get_road_preview_material", 0, false) as StandardMaterial3D
-	_check(valid_preview != null and valid_preview == production_asphalt, "Valid road placement preview must use the exact production asphalt material and texture.")
-	_check(invalid_preview != null and invalid_preview == production_asphalt, "Invalid road placement preview must retain visible asphalt; red grid feedback must communicate invalid placement.")
-	_check(production_asphalt != null and production_asphalt.albedo_texture != null and production_asphalt.normal_enabled, "Road preview asphalt must retain its textured albedo and normal detail rather than a flat translucent tint.")
+	var expected_materials: Array[Material] = [
+		road_probe.call("_get_asphalt_material"),
+		road_probe.call("_get_yellow_marking_material"),
+		road_probe.call("_get_white_marking_material"),
+		road_probe.call("_get_curb_material"),
+		road_probe.call("_get_sidewalk_material")
+	]
+	for surface_index in range(expected_materials.size()):
+		var preview_material := road_probe.call("_get_road_preview_material", surface_index) as Material
+		_check(
+			preview_material != null and preview_material == expected_materials[surface_index],
+			"Road preview surface %d must reuse its exact committed production material." % surface_index
+		)
+	var production_asphalt := expected_materials[0] as StandardMaterial3D
+	_check(
+		production_asphalt != null and production_asphalt.albedo_texture != null and production_asphalt.normal_enabled,
+		"Road preview asphalt must retain its textured albedo and normal detail."
+	)
+	expected_materials.clear()
 	road_probe.free()
 
 func _test_straight_road_stroke_lock() -> void:
