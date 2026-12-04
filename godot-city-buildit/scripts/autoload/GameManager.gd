@@ -35,7 +35,7 @@ func add_experience(amount: int) -> void:
 		print("[GameManager] ★ LEVEL UP → ", level)
 		if has_node("/root/LevelProgression"):
 			LevelProgression.on_level_up(level)
-		var reward := level * CityRules.LEVEL_UP_SIMoleons_PER_LEVEL
+		var reward := level * CityRules.LEVEL_UP_SIMOLEONS_PER_LEVEL
 		EconomyManager.add_simoleons(reward)
 		EconomyManager.add_keys(CityRules.LEVEL_UP_GOLDEN_KEYS)
 		level_up_rewarded.emit(level, reward, CityRules.LEVEL_UP_GOLDEN_KEYS)
