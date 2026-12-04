@@ -1966,6 +1966,10 @@ func _test_immigration_coefficients() -> void:
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, false), 1.0), "Dual-utility immigration factor must be 1.0.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, true), 1.15), "Full-service immigration factor must be 1.15.")
 	_check(CityRules.MAX_MAYOR_LEVEL == 60, "Mayor Level cap must be owned by the canonical CityRules table.")
+	for unlock_level in CityRules.MAYOR_LEVEL_UNLOCKS:
+		var unlock_data: Dictionary = CityRules.MAYOR_LEVEL_UNLOCKS[unlock_level]
+		for building_id in unlock_data.get("buildings", []):
+			_check(BuildManager.building_types.has(str(building_id)), "Mayor Level unlock references a building missing from the active catalog: " + str(building_id))
 	_check(CityRules.POPULATION_UNLOCKS[8000] == "trade_depot" and CityRules.POPULATION_UNLOCKS[10000] == "global_trade_hq", "Population milestones must come from the canonical CityRules table.")
 	_check(CityRules.RESIDENTIAL_POPULATION_BY_STAGE[6] == 1836, "Residential capacity targets must come from the canonical CityRules table.")
 	_check(CityRules.HOME_UTILITY_UNLOCK_LEVEL == 2 and CityRules.SEWAGE_UNLOCK_LEVEL == 8 and CityRules.WASTE_UNLOCK_LEVEL == 14, "Household utility phases must be defined centrally.")
