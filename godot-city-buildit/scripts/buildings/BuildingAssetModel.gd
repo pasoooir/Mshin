@@ -266,6 +266,10 @@ func _build_headless_tower_proxy(body_height: float, beige_side: int, roof_varia
 	_box(Vector3(0.72, 0.42, 0.72), Vector3(-0.82, 2.35 + body_height + 0.28, -0.82), Color("#7D898C"), "metal")
 	_box(Vector3(0.72 if roof_variant == 1 else 1.15, 0.16, 0.72), Vector3(0, 2.35 + body_height + 0.62, 0), glass_highlight, "glass")
 	_box(Vector3(1.72, 0.12, 0.72), Vector3(0, 3.08, 1.92), pale_cladding, "metal")
+
+
+func _build_reference_style_tower(body_height: float, floor_count: int, beige_side: int, roof_variant: int) -> void:
+	_begin_tower_geometry_batch()
 	var glass := Color("#17466F")
 	var glass_highlight := Color("#28658F")
 	var mullion := Color("#263746")
