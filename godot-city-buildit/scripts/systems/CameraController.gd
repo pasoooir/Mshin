@@ -65,6 +65,8 @@ func _ready() -> void:
 	camera.far = 4000.0
 	_update_camera_transform()
 	_ensure_camera_actions()
+	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
+		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	focus_target = global_position
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
@@ -397,6 +399,10 @@ func _reset_touch_session() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_reset_touch_session()
+
+func _on_viewport_size_changed() -> void:
+	# Orientation/resize invalidates screen-space gesture baselines.
+	_reset_touch_session()
 
 func _is_camera_pan_blocked() -> bool:
 	var scene := get_tree().current_scene
