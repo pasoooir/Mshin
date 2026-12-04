@@ -63,6 +63,7 @@ func _ready() -> void:
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_road_preview_asphalt_material()
+	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -457,6 +458,22 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		hud.call("_close_production_panel")
 		probe.queue_free()
 		await get_tree().process_frame
+
+func _test_road_upgrade_capacity_labels() -> void:
+	var road_probe := RoadSystemScript.new()
+	var expected_labels := [
+		"Local street",
+		"Local street · capacity I",
+		"Local street · capacity II",
+		"Local street · capacity III"
+	]
+	for level in range(1, 5):
+		_check(
+			road_probe.call("get_road_level_name", level) == expected_labels[level - 1],
+			"Road upgrade level %d must not claim a wider physical lane class before geometry and traffic routing support it." % level
+		)
+	road_probe.free()
+
 
 func _test_road_preview_asphalt_material() -> void:
 	var road_probe := RoadSystemScript.new()
