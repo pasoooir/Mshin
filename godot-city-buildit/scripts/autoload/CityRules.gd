@@ -22,6 +22,9 @@ const POPULATION_UNLOCK_MASS_PRODUCTION_FACTORY := 27000
 const POPULATION_UNLOCK_HIGH_TECH_FACTORY := 80000
 const POPULATION_UNLOCK_NANO_TECH_FACTORY := 1500000
 const STORAGE_UPGRADE_UNLOCK_LEVEL := 4
+const ROAD_4LANE_UNLOCK_LEVEL := 9
+const ROAD_6LANE_UNLOCK_LEVEL := 15
+const ROAD_AVENUE_UNLOCK_LEVEL := 20
 const MSHIN_SIMCASH_TO_SIMOLEONS_RATE := 1000
 const REGION_SUNNY_ISLES_UNLOCK_LEVEL := 25
 const REGION_FROSTY_FJORDS_UNLOCK_LEVEL := 30
@@ -31,12 +34,12 @@ const REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL := 45
 const MAYOR_LEVEL_UNLOCKS := {
 	1: {"other": ["roads", "residential"]},
 	3: {"other": ["parks"]},
-	4: {"other": ["storage_upgrade"]},
-	9: {"other": ["4lane_road"]},
+	STORAGE_UPGRADE_UNLOCK_LEVEL: {"other": ["storage_upgrade"]},
+	ROAD_4LANE_UNLOCK_LEVEL: {"other": ["4lane_road"]},
 	10: {"other": ["education", "transportation"]},
-	15: {"other": ["6lane_road", "beach"]},
+	ROAD_6LANE_UNLOCK_LEVEL: {"other": ["6lane_road", "beach"]},
 	16: {"buildings": ["epic_projects_department"]},
-	20: {"other": ["entertainment", "avenue"]},
+	ROAD_AVENUE_UNLOCK_LEVEL: {"other": ["entertainment", "avenue"]},
 	24: {"other": ["epic_projects"]},
 	REGION_SUNNY_ISLES_UNLOCK_LEVEL: {"buildings": ["island_cottage", "coconut_grove"], "other": ["sunny_isles"]},
 	REGION_FROSTY_FJORDS_UNLOCK_LEVEL: {"buildings": ["fjord_chalet", "snowberry_farm"], "other": ["frosty_fjords"]},
@@ -108,4 +111,4 @@ const MSHIN_IMMIGRATION_PRIORITY_DISTANCE_FACTOR := 0.25
 const MSHIN_IMMIGRATION_HAPPINESS_FACTORS := {90.0:1.0, 80.0:0.8, 70.0:0.55, 60.0:0.3}
 const MSHIN_IMMIGRATION_SERVICE_FACTORS := {"none":0.4, "single_utility":0.7, "dual_utility":1.0, "dual_utility_with_extra":1.15}
 
-const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [9, 15, 20]
+const ROAD_UPGRADE_REQUIRED_LEVELS: Array[int] = [ROAD_4LANE_UNLOCK_LEVEL, ROAD_6LANE_UNLOCK_LEVEL, ROAD_AVENUE_UNLOCK_LEVEL]
