@@ -445,7 +445,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var main_instance := main_scene.instantiate()
-	var city_camera := main_instance.get_node_or_null("CameraRig/Camera3D") as Camera3D
+	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
 		main_instance.free()
