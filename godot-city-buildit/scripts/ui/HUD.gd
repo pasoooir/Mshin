@@ -3883,6 +3883,15 @@ func _create_world_hex_platform(parent: Node3D, node_name: String, world_positio
 		root.position = world_position
 		return root
 	parent.add_child(root)
+	if not parent.is_inside_tree():
+		# A valid parent can still be detached during modal teardown/rebuild.
+		# Resolve the world transform only after the hierarchy enters the tree.
+		root.position = world_position
+		root.tree_entered.connect(func() -> void:
+			if is_instance_valid(root):
+				root.global_position = world_position
+		, CONNECT_ONE_SHOT)
+		return root
 	root.global_position = world_position
 	# World-space mesh platforms are presentation-only and are omitted in
 	# headless tests; their owner and layout state remain available.
