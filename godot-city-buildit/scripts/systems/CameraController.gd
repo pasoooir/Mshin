@@ -131,12 +131,17 @@ func _process(delta: float) -> void:
 	_refresh_processing()
 
 func _refresh_processing() -> void:
+	var angle_pending := false
+	if is_instance_valid(orbit_pivot):
+		angle_pending = (
+			absf(wrapf(_orbit_target_degrees - orbit_pivot.rotation_degrees.y, -180.0, 180.0)) > 0.02
+			or absf(_tilt_target_degrees - camera_pitch_degrees) > 0.02
+		)
 	set_process(
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or absf(orbit_velocity) > ORBIT_INERTIA_STOP_SPEED
-		or absf(wrapf(_orbit_target_degrees - orbit_pivot.rotation_degrees.y, -180.0, 180.0)) > 0.02
-		or absf(_tilt_target_degrees - camera_pitch_degrees) > 0.02
+		or angle_pending
 	)
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
