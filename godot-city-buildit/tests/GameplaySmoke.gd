@@ -4153,7 +4153,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	GameManager.level = 16
 	# Keep the home outside the utility providers' local radius while placing
 	# each emergency station close enough to those providers to remain powered
-	# and staffed. This leaves headroom to measure the existing +8 happiness bonus.
+	# and staffed. This keeps a measurable baseline with the 8-point missing-service penalty for each unlocked emergency group.
 	ServiceManager.coverage_radius = 10.0
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
@@ -4187,15 +4187,15 @@ func _test_emergency_service_tier_happiness() -> void:
 	BuildManager.buildings[water_provider.building_id] = water_provider
 	ServiceManager.recalculate_from_buildings()
 	var baseline_happiness := HappinessManager.calculate_home_happiness(home)
-	_check(baseline_happiness <= 92.0, "Emergency happiness test baseline must leave room for the existing +8 service bonus.")
+	_check(baseline_happiness <= 92.0, "Emergency happiness baseline must include missing-service penalties before facilities are added.")
 	var service_cases := {
-		"fire": {"bonus": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
+		"fire": {"relief": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
 		"police": {"bonus": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
 		"health": {"bonus": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
 	}
 	for service_group in service_cases:
 		var service_case: Dictionary = service_cases[service_group]
-		var bonus := float(service_case["bonus"])
+		var relief := float(service_case["relief"])
 		var served_ids: Dictionary = ServiceManager.get(str(service_case["served_key"]))
 		for service_id in service_case["ids"]:
 			var facility := FireHazardTestBuilding.new()
@@ -4222,7 +4222,7 @@ func _test_emergency_service_tier_happiness() -> void:
 			var coverage_warnings: Dictionary = HappinessManager.get_city_service_warnings().get("counts", {})
 			_check(int(coverage_warnings.get(service_group, -1)) == 1, "Emergency service warnings must count only the disconnected unserved home: " + service_id)
 			_check(not served_ids.has(disconnected_home.building_id), "Emergency service must not serve a home without Gateway road access: " + service_id)
-			_check(is_equal_approx(HappinessManager.calculate_home_happiness(home), baseline_happiness + bonus), "Every connected emergency service tier must provide its existing happiness bonus: " + service_id)
+			_check(is_equal_approx(HappinessManager.calculate_home_happiness(home), baseline_happiness + relief), "Every connected emergency service tier must remove its missing-coverage penalty: " + service_id)
 			_check(HappinessManager._home_has_extra_service(home), "Every connected emergency service tier must count as an extra service: " + service_id)
 
 			facility.status = "constructing"
