@@ -8,6 +8,7 @@ var speed: float = 2.0833333333
 var current_speed: float = -1.0
 var vehicle_kind: String = "civilian"
 var station_building_id: String = ""
+var origin_building_id: String = ""
 var route_key: String = ""
 var lane_index: int = 0
 var lane_offset: float = 0.73
@@ -197,7 +198,13 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	return center + Vector3(right.x * lateral_offset, 0.0, right.y * lateral_offset)
 
 func _build_vehicle_mesh() -> void:
-	var body_color := Color("#D94A3A")
+	var civilian_palette: Array[Color] = [
+		Color("#D94A3A"), Color("#2878B9"), Color("#E5B83D"),
+		Color("#E9E9E4"), Color("#3F8B68"), Color("#8B5CA8"),
+		Color("#D77C35"), Color("#394B5D")
+	]
+	var color_seed := origin_building_id if not origin_building_id.is_empty() else route_key
+	var body_color := civilian_palette[posmod(absi(hash(color_seed)), civilian_palette.size())]
 	var glass_color := Color("#183A4A")
 	if vehicle_kind == "police":
 		body_color = Color("#F0F2F4")
