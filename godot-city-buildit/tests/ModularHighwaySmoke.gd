@@ -48,13 +48,13 @@ func _initialize() -> void:
 	# actually overlaps each world-space frontage, not from its floored anchor.
 	var fractional_probes := PlacementGeometryScript.access_probes_at_world(Vector2(3.25, 1.5), Vector2i(2, 2))
 	_expect(fractional_probes.size() == 12, "A 2x2 building placed off-grid must probe all 12 frontage cells touched by its true footprint.")
-	_expect(fractional_probes[0].cell == Vector2i(1, 0) and fractional_probes[1].cell == Vector2i(2, 0) and fractional_probes[2].cell == Vector2i(3, 0), "North frontage probes must cover every world-space frontage cell.")
-	_expect(fractional_probes[3].cell == Vector2i(1, 2) and fractional_probes[4].cell == Vector2i(2, 2) and fractional_probes[5].cell == Vector2i(3, 2), "South frontage probes must cover every world-space frontage cell.")
-	_expect(fractional_probes[6].cell == Vector2i(1, 0) and fractional_probes[9].cell == Vector2i(3, 0), "West/east probes must retain the true off-grid side boundaries.")
+	_expect(fractional_probes[0].cell == Vector2i(1, -1) and fractional_probes[1].cell == Vector2i(2, -1) and fractional_probes[2].cell == Vector2i(3, -1), "North frontage probes must cover every world-space frontage cell.")
+	_expect(fractional_probes[3].cell == Vector2i(1, 3) and fractional_probes[4].cell == Vector2i(2, 3) and fractional_probes[5].cell == Vector2i(3, 3), "South frontage probes must cover every world-space frontage cell.")
+	_expect(fractional_probes[6].cell == Vector2i(0, 0) and fractional_probes[9].cell == Vector2i(4, 0), "West/east probes must retain the true off-grid side boundaries.")
 	var aligned_probes := PlacementGeometryScript.access_probes_at_world(Vector2.ZERO, Vector2i(2, 2))
 	_expect(aligned_probes.size() == PlacementGeometryScript.access_probe_count(Vector2i(2, 2)) and aligned_probes[0].cell == Vector2i(0, -1) and aligned_probes[2].cell == Vector2i(0, 2), "World-space access probes must preserve legacy grid-aligned frontage behavior.")
 	var negative_probes := PlacementGeometryScript.access_probes_at_world(Vector2(-3.25, -1.5), Vector2i(2, 2))
-	_expect(negative_probes.size() == 12 and negative_probes[0].cell == Vector2i(-2, -1) and negative_probes[3].cell == Vector2i(-2, 1), "Negative off-grid footprints must calculate frontage cells with floor semantics, not truncation toward zero.")
+	_expect(negative_probes.size() == 12 and negative_probes[0].cell == Vector2i(-2, -3) and negative_probes[3].cell == Vector2i(-2, 2), "Negative off-grid footprints must calculate frontage cells with floor semantics, not truncation toward zero.")
 
 	_expect(is_equal_approx(GatewayConnectorScript.CROSSING_START_X, -120.0), "The crossing must begin west of both carriageways.")
 	_expect(is_equal_approx(GatewayConnectorScript.HIGHWAY_SURFACE_Y, 0.16), "The crossing must meet the unchanged motorway surface level.")
