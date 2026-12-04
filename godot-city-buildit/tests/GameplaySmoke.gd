@@ -430,6 +430,8 @@ func _test_all_store_production_panels(hud: Node) -> void:
 			_check(false, "%s must have a definition before its production panel can be opened." % store_id)
 			continue
 		var probe = BuildingScene.instantiate()
+		if DisplayServer.get_name() == "headless":
+			print("[GameplaySmokeTrace] store probe mesh nodes before tree ", store_id, " count=", probe.find_children("*", "MeshInstance3D", true, false).size())
 		probe.name = "StorePanelProbe_%s" % store_id
 		probe.building_id = "store_panel_probe_%s" % store_id
 		probe.building_type = store_id
@@ -3325,6 +3327,8 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 	up.position = target_screen
 	input_node._unhandled_input(up)
 	var placed = BuildManager.building_at_cell(target_grid)
+	if DisplayServer.get_name() == "headless" and is_instance_valid(placed):
+		print("[GameplaySmokeTrace] placed building mesh nodes ", type_id, " count=", placed.find_children("*", "MeshInstance3D", true, false).size())
 	_check(placed != null and placed.building_type == type_id,
 		"Drag-and-drop failed for %s at %s." % [type_id, target_grid])
 	if placed != null:
