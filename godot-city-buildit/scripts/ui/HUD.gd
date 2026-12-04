@@ -302,7 +302,8 @@ func _apply_calm_first_entry_presentation() -> void:
 	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
 	if is_instance_valid(residential_button):
 		residential_button.tooltip_text = "Build your first home"
-		residential_button.pressed.connect(_reveal_starter_build_categories)
+		if not residential_button.pressed.is_connected(_reveal_starter_build_categories):
+			residential_button.pressed.connect(_reveal_starter_build_categories)
 	var actions := get_node_or_null("BottomActions") as HBoxContainer
 	if is_instance_valid(actions):
 		for child in actions.get_children():
