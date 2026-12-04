@@ -89,6 +89,18 @@
 
 این جدول فعلاً **MSHIN-BALANCE / COMMUNITY-REFERENCE تا زمان تطبیق نسخه‌ای** است. کد باید همین جدول مرکزی را اعمال کند؛ هر آستانه‌ای که منبع معتبرتر پیدا کند، همراه منبع و آزمون تغییر خواهد کرد.
 
+### 3.4 آزادسازی مناطق
+
+| منطقه | Level فعلی بازشدن | وضعیت منبع |
+|---|---:|---|
+| Sunny Isles | 25 | EA-VERIFIED برای نخستین Region |
+| Frosty Fjords | 30 | MSHIN-BALANCE تا تطبیق نسخه‌ای |
+| Cactus Canyon | 35 | MSHIN-BALANCE تا تطبیق نسخه‌ای |
+| Green Valley | 40 | MSHIN-BALANCE تا تطبیق نسخه‌ای |
+| Limestone Cliffs | 45 | MSHIN-BALANCE تا تطبیق نسخه‌ای |
+
+Level 25 برای Region نخست در راهنمای رسمی EA آمده است. آستانه‌های Regionهای بعدی فعلاً در `CityRules` تعریف شده‌اند و باید با نسخه مشخص بازی تطبیق داده شوند.
+
 ## 4. جمعیت خانه و ارتقای مسکونی
 
 ظرفیت مرحله خانه در `CityRules.RESIDENTIAL_POPULATION_BY_STAGE` یک جدول شش‌مرحله‌ای است:
