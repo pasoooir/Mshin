@@ -13,9 +13,10 @@ func _ready() -> void:
 	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
 	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for landmark_contract in [
-		"la_glass_tower",
-		"la_dome_tower",
-		"la_office_tower",
+		"preload(\"res://assets/models/residential/la_glass_tower.tscn\")",
+		"preload(\"res://assets/models/residential/la_dome_tower.tscn\")",
+		"preload(\"res://assets/models/commercial/la_office_tower.tscn\")",
+		"TOWER_SCENES[index].instantiate()",
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_"
 	]:
