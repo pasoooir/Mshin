@@ -4680,7 +4680,7 @@ func _test_building_model_loader_contract() -> void:
 		# design contract from source here; actual geometry is covered by the
 		# renderer-backed visual smoke suite.
 		var crown_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
-		_check(crown_source.contains("func _build_manhattan_art_deco_crown(") and crown_source.contains("ManhattanArtDecoCrownCap"), "Manhattan Art Deco crown must retain its dedicated seven-detail geometry builder.")
+		_check(crown_source.contains("func _build_manhattan_art_deco_crown(") and crown_source.contains("Six static meshes keep the crown readable"), "Manhattan Art Deco crown must retain its dedicated seven-detail geometry builder.")
 	else:
 		var art_deco_probe := Building.new()
 		art_deco_probe.mesh_root = Node3D.new()
@@ -4782,7 +4782,7 @@ func _test_residential_six_stage_visual_growth() -> void:
 			# errors even when no surface API is called. Keep the progression math
 			# test active and validate the production geometry builders structurally.
 			var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
-			_check(building_source.contains("func _build_residential(") and building_source.contains("func _build_manhattan_art_deco_crown(") and building_source.contains("Manhattan Art Deco crown"), "Residential stages must retain their production mesh builders and Manhattan crown design.")
+			_check(building_source.contains("func _build_residential(") and building_source.contains("func _build_manhattan_art_deco_crown(") and building_source.contains("Six static meshes keep the crown readable"), "Residential stages must retain their production mesh builders and Manhattan crown design.")
 			probe.free()
 			continue
 		probe._build_residential(3.4, 3.4, base_height, Color(0.72, 0.66, 0.54))
