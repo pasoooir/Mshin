@@ -1970,6 +1970,8 @@ func _test_immigration_coefficients() -> void:
 	_check(CityRules.RESIDENTIAL_POPULATION_BY_STAGE[6] == 1836, "Residential capacity targets must come from the canonical CityRules table.")
 	_check(CityRules.HOME_UTILITY_UNLOCK_LEVEL == 2 and CityRules.SEWAGE_UNLOCK_LEVEL == 8 and CityRules.WASTE_UNLOCK_LEVEL == 14, "Household utility phases must be defined centrally.")
 	_check(CityRules.MSHIN_WORKFORCE_SHARE == 0.45 and CityRules.MSHIN_IMMIGRATION_RATE == 0.12, "Mshin workforce and immigration balancing assumptions must be explicit central rules.")
+	_check(CityRules.MSHIN_HIGH_HAPPINESS_XP_THRESHOLD == 80.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_INTERVAL == 60.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_REWARD == 5, "High-happiness XP rewards must be centrally configured.")
+	_check(CityRules.MSHIN_IMMIGRATION_ADVICE_INTERVAL == 30.0 and CityRules.MSHIN_IMMIGRATION_MIN_HAPPINESS == 60.0, "Immigration advice cadence and eligibility threshold must be centrally configured.")
 	_check(CityRules.ROAD_UPGRADE_REQUIRED_LEVELS == [9, 15, 20], "Road upgrade level gates must come from the canonical CityRules table.")
 	_check(LevelProgression.get_xp_for_level(21) == 21 * CityRules.XP_FALLBACK_MULTIPLIER, "The post-Level-20 XP extrapolation must be explicit and centrally owned.")
 
