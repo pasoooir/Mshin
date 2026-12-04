@@ -547,7 +547,8 @@ func _update_camera_transform() -> void:
 	if not is_instance_valid(camera):
 		return
 	camera.position = Vector3(0.0, 0.0, current_zoom)
-	camera.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
+	tilt_pivot.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
+	camera.rotation = Vector3.ZERO
 	if is_top_down_pitch(camera_pitch_degrees):
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
