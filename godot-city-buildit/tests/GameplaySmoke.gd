@@ -3166,7 +3166,7 @@ func _test_road_painting_drag(road_system) -> void:
 	sidewalk_cross.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_cross, white_cross, sidewalk_cross, Vector2i.ZERO, RoadSystemScript.TILE_CROSS, cross_dirs, 1)
 	_check(_surface_tool_vertex_count(white_cross) == 120, "A four-way junction must create four zebra crossings and four stop lines.")
-	_check(_surface_tool_vertex_count(sidewalk_cross) == 24, "A four-way junction must create four pedestrian corner connections.")
+	_check(_surface_tool_vertex_count(sidewalk_cross) == 2376, "A four-way junction must create four pedestrian corners with sloped ramps and tactile warning pads.")
 
 	var yellow_tee := SurfaceTool.new()
 	var white_tee := SurfaceTool.new()
@@ -3176,7 +3176,7 @@ func _test_road_painting_drag(road_system) -> void:
 	sidewalk_tee.begin(Mesh.PRIMITIVE_TRIANGLES)
 	road_system._add_road_markings(yellow_tee, white_tee, sidewalk_tee, Vector2i.ZERO, RoadSystemScript.TILE_T, tee_dirs, 1)
 	_check(_surface_tool_vertex_count(white_tee) == 90, "A T-junction must create three zebra crossings and three stop lines.")
-	_check(_surface_tool_vertex_count(sidewalk_tee) == 12, "A T-junction must connect both inner pedestrian corners.")
+	_check(_surface_tool_vertex_count(sidewalk_tee) == 1188, "A T-junction must create both inner pedestrian corners with sloped ramps and tactile warning pads.")
 
 	var preview_test_route: Array[Vector2i] = [Vector2i(6, 6), Vector2i(7, 6)]
 	road_system.update_road_preview(preview_test_route, true)
