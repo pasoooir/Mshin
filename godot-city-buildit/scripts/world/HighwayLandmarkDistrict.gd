@@ -121,15 +121,11 @@ func _build_billboard() -> void:
 		var z := -7.3 + float(index) * 1.45
 		_add_box(self, "BillboardSkyline_%02d" % index, Vector3(0.16, height, 0.72), BILLBOARD_POSITION + Vector3(0.94, 10.1 + height * 0.5, z), skyline_material)
 	_add_box(self, "BillboardDisplayLowerBand", Vector3(0.12, 0.65, 16.7), BILLBOARD_POSITION + Vector3(0.96, 9.9, 0.0), _material(Color("#233D54"), 0.62))
-	for z in [-7.5, 7.5]:
-		var lamp := OmniLight3D.new()
-		lamp.name = "BillboardTopLamp_%s" % str(z)
-		lamp.position = BILLBOARD_POSITION + Vector3(1.1, 18.0, z)
-		lamp.light_color = Color("#D8EDFF")
-		lamp.light_energy = 0.35
-		lamp.omni_range = 5.0
-		lamp.shadow_enabled = false
-		add_child(lamp)
+	var top_light_material := _material(Color("#D8EDFF"), 0.32, 0.08)
+	top_light_material.emission_enabled = true
+	top_light_material.emission = Color("#B9DFFF")
+	top_light_material.emission_energy_multiplier = 0.7
+	_add_box(self, "BillboardTopLightBar", Vector3(0.16, 0.12, 16.8), BILLBOARD_POSITION + Vector3(0.96, 17.82, 0.0), top_light_material)
 
 
 func _build_landscaping() -> void:
