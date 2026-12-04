@@ -1,9 +1,9 @@
 extends Node3D
-## Mobile-first city camera: one-finger pan, two-finger pan/pinch/twist/pitch,
-## exact orthographic top-down mode, target-centred orbit and frame-rate-independent inertia.
+## Mobile-first city camera: one-finger pan, pinch-only two-finger zoom,
+## explicit HUD/desktop orbit and tilt, focal anchoring and frame-rate-independent inertia.
 ##
-## The rig origin is always the orbit target. Rotating this node therefore
-## moves the camera around the target instead of spinning the view in place.
+## The rig origin is the pan target. OrbitPivot and TiltPivot isolate yaw and pitch;
+## Camera3D owns only projection and distance.
 
 @export var zoom_speed: float = 0.045
 @export var min_zoom: float = 12.0
