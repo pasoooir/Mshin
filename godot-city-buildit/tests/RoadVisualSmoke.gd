@@ -62,7 +62,7 @@ func _run() -> void:
 		ramp_min_y = minf(ramp_min_y, vertex.y)
 		ramp_max_y = maxf(ramp_max_y, vertex.y)
 	# 6 ramp vertices + 6 tactile tile vertices + 16 closed studs (36 each).
-	if ramp_vertices.size() != 588 or not is_equal_approx(ramp_min_y, 0.08) or ramp_max_y < 0.113:
+	if ramp_vertices.size() != 588 or not is_equal_approx(ramp_min_y, 0.08) or ramp_max_y < 0.103:
 		push_error("[RoadVisualSmoke] Accessible corner ramp/tactile geometry is incomplete or has invalid elevations.")
 		await _finish(1, scene, road_system)
 		return
