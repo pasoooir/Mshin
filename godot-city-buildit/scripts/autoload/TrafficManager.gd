@@ -1097,7 +1097,10 @@ func _route_key(route: Array[Vector2i]) -> String:
 
 func clear_active_vehicle() -> void:
 	for vehicle in _active_vehicles:
-		if is_instance_valid(vehicle):
+		# A completed vehicle emits route_completed before queue_free(); the
+		# completion callback may leave it queued until the frame ends.
+		# Never queue the same node for deletion twice during test/world cleanup.
+		if is_instance_valid(vehicle) and not vehicle.is_queued_for_deletion():
 			vehicle.queue_free()
 	_active_vehicles.clear()
 	_junction_reservations.clear()
