@@ -98,7 +98,8 @@ static func has_class(road_class: String) -> bool:
 
 static func get_profile(road_class: String) -> Dictionary:
 	var resolved_class := road_class if PROFILES.has(road_class) else CLASS_LEGACY_LOCAL
-	return (PROFILES[resolved_class] as Dictionary).duplicate(true)
+	var profile: Dictionary = PROFILES[resolved_class]
+	return profile.duplicate(true)
 
 static func get_total_width(road_class: String) -> float:
 	return float(get_profile(road_class).get("total_envelope_width", 0.0))
