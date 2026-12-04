@@ -410,6 +410,23 @@ func has_road_access_at_world(origin: Vector2, size: Vector2i) -> bool:
 	return _has_road_access_from_probes(PlacementGeometry.access_probes_at_world(origin, size))
 
 
+## Resolve a placed building's saved continuous footprint, falling back to its
+## legacy grid position only when no valid world-space origin is available.
+func has_building_road_access(building: Node) -> bool:
+	if not is_instance_valid(building):
+		return false
+	var definition: Dictionary = building.get("definition")
+	var size: Vector2i = definition.get("size", Vector2i(2, 2))
+	var origin_variant: Variant = building.get("world_footprint_origin")
+	var origin := Vector2.ZERO
+	if origin_variant is Vector2 and origin_variant.is_finite():
+		origin = origin_variant
+	else:
+		var anchor: Vector2i = building.get("grid_pos")
+		origin = Vector2(float(anchor.x) * GRID_SIZE, float(anchor.y) * GRID_SIZE)
+	return has_road_access_at_world(origin, size)
+
+
 func _has_road_access_from_probes(probes: Array[Dictionary]) -> bool:
 	var scene = get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
@@ -478,9 +495,7 @@ func is_building_operational(building: Node) -> bool:
 	if not is_instance_valid(building) or str(building.get("status")) != "completed":
 		return false
 	var definition: Dictionary = building.get("definition")
-	var anchor: Vector2i = building.get("grid_pos")
-	var size: Vector2i = definition.get("size", Vector2i(2, 2))
-	if not has_road_access(anchor, size):
+	if not has_building_road_access(building):
 		return false
 	# Production buildings need their catalog-defined local power and water
 	# service as well as a Gateway-connected road. Homes retain their existing
