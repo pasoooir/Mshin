@@ -100,6 +100,33 @@ static func access_probe(anchor: Vector2i, size: Vector2i, probe_index: int) -> 
 	index -= size.y
 	return {"cell": anchor + Vector2i(size.x, index), "direction": Vector2i(1, 0)}
 
+## Access seeds immediately outside the exact continuous footprint edges.
+## A seed cell may partially share a grid cell with the building, but the road
+## surface itself must remain outside the footprint (checked independently).
+static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dictionary]:
+	var probes: Array[Dictionary] = []
+	if size.x <= 0 or size.y <= 0:
+		return probes
+	var footprint := footprint_world_rect_at(origin, size)
+	var epsilon := PLACEMENT_CONTACT_EPSILON
+	var first_x := floori((footprint.position.x + epsilon) / GRID_SIZE)
+	var last_x := floori((footprint.end.x - epsilon) / GRID_SIZE)
+	var first_y := floori((footprint.position.y + epsilon) / GRID_SIZE)
+	var last_y := floori((footprint.end.y - epsilon) / GRID_SIZE)
+	var north_y := floori((footprint.position.y - epsilon) / GRID_SIZE)
+	var south_y := floori((footprint.end.y - epsilon) / GRID_SIZE)
+	var west_x := floori((footprint.position.x - epsilon) / GRID_SIZE)
+	var east_x := floori((footprint.end.x - epsilon) / GRID_SIZE)
+	for x in range(first_x, last_x + 1):
+		probes.append({"cell": Vector2i(x, north_y), "direction": Vector2i(0, -1)})
+	for x in range(first_x, last_x + 1):
+		probes.append({"cell": Vector2i(x, south_y), "direction": Vector2i(0, 1)})
+	for y in range(first_y, last_y + 1):
+		probes.append({"cell": Vector2i(west_x, y), "direction": Vector2i(-1, 0)})
+	for y in range(first_y, last_y + 1):
+		probes.append({"cell": Vector2i(east_x, y), "direction": Vector2i(1, 0)})
+	return probes
+
 ## One authoritative reservation check for every cell occupied by a building.
 ## Legacy restore may ignore pedestrian paving reservations, but never logical roads.
 static func is_footprint_clear_of_roads(road_system: Node, anchor: Vector2i, size: Vector2i, include_pedestrian_surface: bool = true) -> bool:
