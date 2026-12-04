@@ -284,11 +284,14 @@ func get_road_level(grid_pos: Vector2i) -> int:
 	return clampi(int(road_levels.get(grid_pos, 1)), 1, 4)
 
 func get_road_level_name(level: int) -> String:
+	# Capacity upgrades do not change the physical cross-section. Until a
+	# clearance-checked road-class conversion exists, never label them as
+	# additional traffic lanes or a wider avenue.
 	match clampi(level, 1, 4):
-		1: return "2-lane road"
-		2: return "4-lane road"
-		3: return "6-lane road"
-		_: return "Avenue"
+		1: return "Local street"
+		2: return "Local street · capacity I"
+		3: return "Local street · capacity II"
+		_: return "Local street · capacity III"
 
 func get_road_upgrade_cost(grid_pos: Vector2i) -> int:
 	if not roads.has(grid_pos):
@@ -305,7 +308,7 @@ func get_road_upgrade_error(grid_pos: Vector2i) -> String:
 		return "Road must be connected to the highway Gateway before upgrading."
 	var level := get_road_level(grid_pos)
 	if level >= 4:
-		return "This road is already an Avenue."
+		return "This road is already at maximum capacity level."
 	var required_level := ROAD_UPGRADE_REQUIRED_LEVELS[level - 1]
 	var game_manager := _get_optional_autoload("GameManager")
 	if game_manager == null or int(game_manager.get("level")) < required_level:

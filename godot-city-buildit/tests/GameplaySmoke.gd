@@ -63,6 +63,7 @@ func _ready() -> void:
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_road_preview_asphalt_material()
+	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -457,6 +458,22 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		hud.call("_close_production_panel")
 		probe.queue_free()
 		await get_tree().process_frame
+
+func _test_road_upgrade_capacity_labels() -> void:
+	var road_probe := RoadSystemScript.new()
+	var expected_labels := [
+		"Local street",
+		"Local street · capacity I",
+		"Local street · capacity II",
+		"Local street · capacity III"
+	]
+	for level in range(1, 5):
+		_check(
+			road_probe.call("get_road_level_name", level) == expected_labels[level - 1],
+			"Road upgrade level %d must not claim a wider physical lane class before geometry and traffic routing support it." % level
+		)
+	road_probe.free()
+
 
 func _test_road_preview_asphalt_material() -> void:
 	var road_probe := RoadSystemScript.new()
@@ -7153,7 +7170,7 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_upgrade_cost(road_upgrade_cell) == 1500, "Avenue upgrade must use the sourced 1500-Simoleon upper-range per-tile cost.")
 	_check(road_system.upgrade_road(road_upgrade_cell), "A six-lane road must upgrade to an Avenue at City Level 20.")
 	_check(road_system.get_road_level(road_upgrade_cell) == 4, "Avenue upgrade did not reach road tier four.")
-	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("already an Avenue"), "An Avenue must reject further upgrades.")
+	_check(road_system.get_road_upgrade_error(road_upgrade_cell).contains("maximum capacity level"), "A maximum-capacity local street must reject further upgrades.")
 	_check(road_system.get_road_upgrade_error(RoadSystemScript.GATEWAY_ROAD_CELL).contains("Gateway"), "The permanent highway Gateway must not be upgraded.")
 
 	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
