@@ -885,6 +885,7 @@ for service_score_contract in [
     '_nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS)',
     'score -= CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA',
     'score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA',
+    'score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY',
 ]:
     if service_score_contract not in happiness_source:
         errors.append(f"City happiness service scoring is missing: {service_score_contract}")
