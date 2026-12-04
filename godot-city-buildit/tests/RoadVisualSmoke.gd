@@ -95,8 +95,13 @@ func _run() -> void:
 		return
 
 	city_input._end_road_stroke(701)
-	for _frame in range(4):
+	# Let deferred chunk replacement, renderer synchronization and the actual
+	# committed frame complete before sampling the viewport texture.
+	for _frame in range(6):
 		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 
 	for x in range(2, 6):
 		if not road_system.has_road(Vector2i(x, 0)):
