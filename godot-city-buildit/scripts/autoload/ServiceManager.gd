@@ -37,7 +37,7 @@ var served_police_homes: int = 0
 var demand_health_homes: int = 0
 var served_health_homes: int = 0
 
-const DEFAULT_EMERGENCY_COVERAGE_TILES := 15.0
+const DEFAULT_EMERGENCY_COVERAGE_TILES := CityRules.MSHIN_EMERGENCY_COVERAGE_TILES
 
 # Mshin operating profiles: commercial and industrial production draw
 # power, water, sewage, waste and workforce. Sewage/waste are gated only after
@@ -60,7 +60,7 @@ const EMERGENCY_SERVICE_OPERATING_PROFILES := {
 }
 # Mshin design assumption: 45% of residents are available for city employment.
 # This is a transparent balancing parameter, not an EA-published demographic.
-const WORKFORCE_SHARE := 0.45
+const WORKFORCE_SHARE := CityRules.MSHIN_WORKFORCE_SHARE
 
 func get_building_service_capacity(building: Node3D, capacity_key: String) -> int:
 	if not is_instance_valid(building):
@@ -73,7 +73,7 @@ func get_building_service_capacity(building: Node3D, capacity_key: String) -> in
 		return base_capacity
 	# Mshin-only service-building upgrade effect: +10% capacity per completed
 	# non-residential stage. This is a balance rule, not an EA value.
-	return maxi(base_capacity, roundi(float(base_capacity) * (1.0 + 0.10 * float(stage - 1))))
+	return maxi(base_capacity, roundi(float(base_capacity) * (1.0 + CityRules.MSHIN_SERVICE_UPGRADE_CAPACITY_PER_STAGE * float(stage - 1))))
 
 func get_building_operating_profile(building: Node3D) -> Dictionary:
 	if not is_instance_valid(building):
@@ -91,9 +91,9 @@ func get_building_utility_demand(building: Node3D, utility_key: String) -> int:
 	# Sewage and solid-waste systems unlock later in the mayor progression.
 	# Before those systems are available, early-game production is not silently
 	# hard-locked by infrastructure the player cannot yet build.
-	if utility_key == "sewage" and GameManager.level < 8:
+	if utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "waste" and GameManager.level < 14:
+	if utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
 		return 0
 	var override_key := "operating_%s_demand" % utility_key
 	if definition.has(override_key):
@@ -179,11 +179,11 @@ func get_home_utility_demand(home: Node3D, utility_key: String) -> int:
 	if not is_instance_valid(home):
 		return 0
 	# Household utilities are phased in with their infrastructure unlocks.
-	if utility_key in ["power", "water"] and GameManager.level < 2:
+	if utility_key in ["power", "water"] and GameManager.level < CityRules.HOME_UTILITY_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "sewage" and GameManager.level < 8:
+	if utility_key == "sewage" and GameManager.level < CityRules.SEWAGE_UNLOCK_LEVEL:
 		return 0
-	if utility_key == "waste" and GameManager.level < 14:
+	if utility_key == "waste" and GameManager.level < CityRules.WASTE_UNLOCK_LEVEL:
 		return 0
 	return get_home_service_demand(home)
 

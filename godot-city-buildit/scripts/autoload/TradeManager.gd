@@ -4,9 +4,9 @@ signal trade_completed(item_id: String, amount: int, earned: int)
 signal order_completed(reward: int)
 signal trade_state_changed
 
-const DEPOT_UNLOCK_POPULATION := 8000
-const GLOBAL_TRADE_UNLOCK_POPULATION := 10000
-const CARGO_SHIP_UNLOCK_POPULATION := 20000
+const DEPOT_UNLOCK_POPULATION := CityRules.POPULATION_UNLOCK_TRADE_DEPOT
+const GLOBAL_TRADE_UNLOCK_POPULATION := CityRules.POPULATION_UNLOCK_GLOBAL_TRADE_HQ
+const CARGO_SHIP_UNLOCK_POPULATION := CityRules.POPULATION_UNLOCK_CARGO_SHIP
 const SHIP_RETURN_SECONDS := 180.0
 const SHIP_CRATE_COUNT := 3
 const MAX_SELL_SLOTS := 4

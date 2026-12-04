@@ -1,5 +1,7 @@
 # Mshin — Complete Dependency & Prerequisite System Specification
 
+> **Current authority:** This is an architectural snapshot dated 2026-11-14. Current city-rule ownership, progression thresholds, happiness and service phases are governed by [CITY_RULES_MASTER_SPEC_FA.md](../CITY_RULES_MASTER_SPEC_FA.md). If this historical specification conflicts with the current implementation or master rules, do not treat this document as the active runtime contract.
+
 **Snapshot:** 2026-11-14  
 **Scope:** every manufactured item, raw factory output, building, construction stage, residential upgrade, service, regional chain, trade transaction and unlock gate.  
 **Purpose:** make the whole city economy explainable, auditable and impossible to bypass accidentally.

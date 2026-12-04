@@ -325,6 +325,7 @@ traffic_manager_source = (ROOT / "scripts/autoload/TrafficManager.gd").read_text
 traffic_vehicle_source = (ROOT / "scripts/systems/TrafficVehicle.gd").read_text(encoding="utf-8")
 road_system_source = (ROOT / "scripts/systems/RoadSystem.gd").read_text(encoding="utf-8")
 happiness_manager_source = (ROOT / "scripts/autoload/HappinessManager.gd").read_text(encoding="utf-8")
+city_rules_source = (ROOT / "scripts/autoload/CityRules.gd").read_text(encoding="utf-8")
 gameplay_smoke_source = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
 notification_preferences_smoke_source = (ROOT / "tests/notification_preferences_smoke.gd").read_text(encoding="utf-8")
 haptics_manager_source = (ROOT / "scripts/autoload/HapticsManager.gd").read_text(encoding="utf-8")
@@ -426,7 +427,7 @@ for contract in [
         errors.append(f"Cargo Ship delivery contract is missing: {contract}")
 if '"cargo_port": {"name":"Cargo Port"' not in build_manager or '"population_required":20000' not in build_manager:
     errors.append("Cargo Port must be a placeable 20,000-population trade building")
-if '20000: "cargo_ship"' not in (ROOT / "scripts/autoload/LevelProgression.gd").read_text(encoding="utf-8"):
+if 'POPULATION_UNLOCK_CARGO_SHIP: "cargo_ship"' not in city_rules_source:
     errors.append("Cargo Ship 20,000 population milestone is missing")
 if "CargoShipVisualScript" not in world_presentation_source or "CargoShipVisual" not in world_presentation_source:
     errors.append("WorldPresentation must include the visible cargo ship")
@@ -449,9 +450,9 @@ for contract in [
         errors.append(f"Epic Project manager contract is missing: {contract}")
 if '"epic_projects_department": {"name":"Department of Epic Projects"' not in build_manager:
     errors.append("Department of Epic Projects building definition is missing")
-if '16: {"materials": ["paint", "table"], "buildings": ["epic_projects_department"]}' not in (ROOT / "scripts/autoload/LevelProgression.gd").read_text(encoding="utf-8"):
+if '16: {"buildings": ["epic_projects_department"]}' not in city_rules_source:
     errors.append("Department of Epic Projects must unlock at Level 16")
-if '24: {"factories": 8, "other": ["epic_projects"]}' not in (ROOT / "scripts/autoload/LevelProgression.gd").read_text(encoding="utf-8"):
+if '24: {"other": ["epic_projects"]}' not in city_rules_source:
     errors.append("Epic Projects must unlock at Level 24")
 if "func set_epic_tier(tier: int) -> void:" not in (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8"):
     errors.append("Building must persist and render its Epic tier")
@@ -503,11 +504,11 @@ for contract in [
 if 'RegionManager="*res://scripts/autoload/RegionManager.gd"' not in project:
     errors.append("RegionManager must be registered as an autoload")
 for contract in [
-    '"id":"sunny_isles", "name":"Sunny Isles", "unlock_level":25',
-    '"id":"frosty_fjords", "name":"Frosty Fjords", "unlock_level":30',
-    '"id":"cactus_canyon", "name":"Cactus Canyon", "unlock_level":35',
-    '"id":"green_valley", "name":"Green Valley", "unlock_level":40',
-    '"id":"limestone_cliffs", "name":"Limestone Cliffs", "unlock_level":45',
+    '"id":"sunny_isles", "name":"Sunny Isles", "unlock_level":CityRules.REGION_SUNNY_ISLES_UNLOCK_LEVEL',
+    '"id":"frosty_fjords", "name":"Frosty Fjords", "unlock_level":CityRules.REGION_FROSTY_FJORDS_UNLOCK_LEVEL',
+    '"id":"cactus_canyon", "name":"Cactus Canyon", "unlock_level":CityRules.REGION_CACTUS_CANYON_UNLOCK_LEVEL',
+    '"id":"green_valley", "name":"Green Valley", "unlock_level":CityRules.REGION_GREEN_VALLEY_UNLOCK_LEVEL',
+    '"id":"limestone_cliffs", "name":"Limestone Cliffs", "unlock_level":CityRules.REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL',
     "func switch_region(region_id: String, persist_after_switch: bool = true) -> bool:",
     "func to_save_dict() -> Dictionary:",
     "func from_save_dict(data: Dictionary) -> void:",
@@ -562,9 +563,9 @@ for region_id, home_id, factory_id, material_id, level in regional_catalog:
         errors.append(f"Regional material definition is missing: {material_id}")
     if f'"{factory_id}":["{material_id}"]' not in production_manager_source:
         errors.append(f"Regional factory must produce its matching material: {factory_id}")
-    if f'{level}: {{"materials": ["{material_id}"]' not in level_progression_source:
-        if not (level == 30 and '30: {"factories": 9, "materials": ["snowberry"]' in level_progression_source):
-            errors.append(f"Regional material unlock level is missing: {material_id}")
+    material_level_match = re.search(r'"' + re.escape(material_id) + r'": \{"name"[^\n]*"level":' + str(level) + r'[,}]', production_manager_source)
+    if material_level_match is None:
+        errors.append(f"Regional material unlock level is missing from the production catalog: {material_id}")
     if f'"{home_id}"' not in icons_source or f'"{factory_id}"' not in icons_source or f'"{material_id}"' not in icons_source:
         errors.append(f"Regional building/material icon identity is missing: {region_id}")
 for contract in [
@@ -879,10 +880,12 @@ if '_check_upgrade_ready()' in re.search(r'func _process\(delta: float\) -> void
 # Emergency/municipal service coverage must continue to affect city happiness.
 happiness_source = (ROOT / "scripts/autoload/HappinessManager.gd").read_text(encoding="utf-8")
 for service_score_contract in [
-    '_nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0)',
-    '_nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0)',
-    '_nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0)',
-    'score -= 6.0',
+    '_nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS)',
+    '_nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS)',
+    '_nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS)',
+    'score -= CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA',
+    'score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA',
+    'score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY',
 ]:
     if service_score_contract not in happiness_source:
         errors.append(f"City happiness service scoring is missing: {service_score_contract}")
@@ -1592,7 +1595,7 @@ if '"sewage_pipe":' in build_manager or '"sewage_pipe"' in hud or '"sewage_pipe"
 for contract in [
     "func _nearby_sewage_service(home: Node3D",
     "ServiceManager.sewage_served_ids.has(home.building_id)",
-    "GameManager.level >= 8",
+    "GameManager.level >= CityRules.SEWAGE_UNLOCK_LEVEL",
 ]:
     if contract not in happiness_manager_source:
         errors.append(f"Sewage city-wide service contract is missing: {contract}")
@@ -1648,9 +1651,9 @@ for service_group, service_ids in {
             errors.append(f"{service_group} service tier is missing its catalog group: {service_id}")
 for contract in [
     "func _nearby_service_group(",
-    '_nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0)',
-    '_nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0)',
-    '_nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0)',
+    '_nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS)',
+    '_nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS)',
+    '_nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS)',
 ]:
     if contract not in happiness_manager_source:
         errors.append(f"Emergency service-group happiness contract is missing: {contract}")
@@ -1942,7 +1945,7 @@ if '"waste_omega":' in build_manager:
 for contract in [
     "func _nearby_waste_service(home: Node3D",
     "ServiceManager.waste_served_ids.has(home.building_id)",
-    "GameManager.level >= 14",
+    "GameManager.level >= CityRules.WASTE_UNLOCK_LEVEL",
 ]:
     if contract not in happiness_manager_source:
         errors.append(f"Waste city-wide service contract is missing: {contract}")

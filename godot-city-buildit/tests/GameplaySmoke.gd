@@ -1965,6 +1965,35 @@ func _test_immigration_coefficients() -> void:
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, false, false), 0.7), "Single-utility immigration factor must be 0.7.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, false), 1.0), "Dual-utility immigration factor must be 1.0.")
 	_check(is_equal_approx(HappinessManager._immigration_service_factor(true, true, true), 1.15), "Full-service immigration factor must be 1.15.")
+	_check(CityRules.MAX_MAYOR_LEVEL == 60, "Mayor Level cap must be owned by the canonical CityRules table.")
+	for unlock_level in CityRules.MAYOR_LEVEL_UNLOCKS:
+		var unlock_data: Dictionary = CityRules.MAYOR_LEVEL_UNLOCKS[unlock_level]
+		for building_id in unlock_data.get("buildings", []):
+			_check(BuildManager.building_types.has(str(building_id)), "Mayor Level unlock references a building missing from the active catalog: " + str(building_id))
+	_check(CityRules.POPULATION_UNLOCKS[8000] == "trade_depot" and CityRules.POPULATION_UNLOCKS[10000] == "global_trade_hq", "Population milestones must come from the canonical CityRules table.")
+	_check(CityRules.RESIDENTIAL_POPULATION_BY_STAGE[6] == 1836, "Residential capacity targets must come from the canonical CityRules table.")
+	_check(CityRules.HOME_UTILITY_UNLOCK_LEVEL == 2 and CityRules.SEWAGE_UNLOCK_LEVEL == 8 and CityRules.WASTE_UNLOCK_LEVEL == 14, "Household utility phases must be defined centrally.")
+	_check(CityRules.MSHIN_WORKFORCE_SHARE == 0.45 and CityRules.MSHIN_IMMIGRATION_RATE == 0.12, "Mshin workforce and immigration balancing assumptions must be explicit central rules.")
+	_check(CityRules.MSHIN_HIGH_HAPPINESS_XP_THRESHOLD == 80.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_INTERVAL == 60.0 and CityRules.MSHIN_HIGH_HAPPINESS_XP_REWARD == 5, "High-happiness XP rewards must be centrally configured.")
+	_check(CityRules.MSHIN_IMMIGRATION_ADVICE_INTERVAL == 30.0 and CityRules.MSHIN_IMMIGRATION_MIN_HAPPINESS == 60.0, "Immigration advice cadence and eligibility threshold must be centrally configured.")
+	var saved_abandonment_timers: Dictionary = HappinessManager.low_happiness_time.duplicate(true)
+	HappinessManager.low_happiness_time.clear()
+	for _step in range(17):
+		_check(not HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "A resident must not leave before the full 90-second low-happiness grace period.")
+	_check(HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "One resident must leave after 90 seconds of critically low happiness.")
+	_check(is_equal_approx(float(HappinessManager.low_happiness_time.get("abandonment_contract", -1.0)), 0.0), "The abandonment timer must reset after one resident leaves.")
+	for _step in range(17):
+		_check(not HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "Abandonment must wait for another complete grace interval.")
+	_check(HappinessManager._should_abandon_one_resident("abandonment_contract", 24.0, 10), "A second resident may leave only after a second grace interval.")
+	_check(not HappinessManager._should_abandon_one_resident("abandonment_contract", 25.0, 10), "A home at the 25% threshold must not abandon residents.")
+	_check(not HappinessManager.low_happiness_time.has("abandonment_contract"), "Recovering to the threshold must clear the abandonment timer.")
+	HappinessManager.low_happiness_time = saved_abandonment_timers
+	_check(CityRules.ROAD_UPGRADE_REQUIRED_LEVELS == [9, 15, 20], "Road upgrade level gates must come from the canonical CityRules table.")
+	_check(TradeManager.DEPOT_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_TRADE_DEPOT and TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_GLOBAL_TRADE_HQ and TradeManager.CARGO_SHIP_UNLOCK_POPULATION == CityRules.POPULATION_UNLOCK_CARGO_SHIP, "Trade population gates must reuse the canonical CityRules thresholds.")
+	_check(StorageManager.STORAGE_UNLOCK_LEVEL == CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL, "City Storage unlock level must reuse the canonical CityRules threshold.")
+	_check(EconomyManager.SIMCASH_TO_SIMOLEONS_RATE == CityRules.MSHIN_SIMCASH_TO_SIMOLEONS_RATE, "The Mshin SimCash conversion rate must be owned by CityRules.")
+	_check(int(RegionManager.get_region_definition("sunny_isles").get("unlock_level", 0)) == CityRules.REGION_SUNNY_ISLES_UNLOCK_LEVEL and int(RegionManager.get_region_definition("limestone_cliffs").get("unlock_level", 0)) == CityRules.REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL, "Region unlock levels must reuse the canonical CityRules thresholds.")
+	_check(LevelProgression.get_xp_for_level(21) == 21 * CityRules.XP_FALLBACK_MULTIPLIER, "The post-Level-20 XP extrapolation must be explicit and centrally owned.")
 
 func _test_traffic_manager_frame_budget() -> void:
 	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
@@ -4140,7 +4169,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	GameManager.level = 16
 	# Keep the home outside the utility providers' local radius while placing
 	# each emergency station close enough to those providers to remain powered
-	# and staffed. This leaves headroom to measure the existing +8 happiness bonus.
+	# and staffed. This keeps a measurable baseline with the 8-point missing-service penalty for each unlocked emergency group.
 	ServiceManager.coverage_radius = 10.0
 	var road_system = get_node_or_null("World/RoadSystem")
 	if road_system:
@@ -4174,15 +4203,16 @@ func _test_emergency_service_tier_happiness() -> void:
 	BuildManager.buildings[water_provider.building_id] = water_provider
 	ServiceManager.recalculate_from_buildings()
 	var baseline_happiness := HappinessManager.calculate_home_happiness(home)
-	_check(baseline_happiness <= 92.0, "Emergency happiness test baseline must leave room for the existing +8 service bonus.")
+	_check(baseline_happiness <= 92.0, "Emergency happiness baseline must include missing-service penalties before facilities are added.")
 	var service_cases := {
-		"fire": {"bonus": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
-		"police": {"bonus": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
-		"health": {"bonus": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
+		"fire": {"relief": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
+		"police": {"relief": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
+		"health": {"relief": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
 	}
 	for service_group in service_cases:
 		var service_case: Dictionary = service_cases[service_group]
-		var bonus := float(service_case["bonus"])
+		var relief := float(service_case.get("relief", -1.0))
+		_check(relief >= 0.0, "Emergency service fixture must define a non-negative happiness penalty relief: " + service_group)
 		var served_ids: Dictionary = ServiceManager.get(str(service_case["served_key"]))
 		for service_id in service_case["ids"]:
 			var facility := FireHazardTestBuilding.new()
@@ -4209,7 +4239,7 @@ func _test_emergency_service_tier_happiness() -> void:
 			var coverage_warnings: Dictionary = HappinessManager.get_city_service_warnings().get("counts", {})
 			_check(int(coverage_warnings.get(service_group, -1)) == 1, "Emergency service warnings must count only the disconnected unserved home: " + service_id)
 			_check(not served_ids.has(disconnected_home.building_id), "Emergency service must not serve a home without Gateway road access: " + service_id)
-			_check(is_equal_approx(HappinessManager.calculate_home_happiness(home), baseline_happiness + bonus), "Every connected emergency service tier must provide its existing happiness bonus: " + service_id)
+			_check(is_equal_approx(HappinessManager.calculate_home_happiness(home), baseline_happiness + relief), "Every connected emergency service tier must remove its missing-coverage penalty: " + service_id)
 			_check(HappinessManager._home_has_extra_service(home), "Every connected emergency service tier must count as an extra service: " + service_id)
 
 			facility.status = "constructing"
@@ -5684,7 +5714,6 @@ func _test_mayor_xp_progression() -> void:
 	var previous_experience := GameManager.experience
 	var previous_simoleons := EconomyManager.simoleons
 	var previous_keys := EconomyManager.golden_keys
-	var previous_materials: Array = LevelProgression.unlocked_materials.duplicate(true)
 	var previous_commercial: Array = LevelProgression.unlocked_commercial.duplicate(true)
 	var previous_services: Array = LevelProgression.unlocked_services.duplicate(true)
 	var previous_features: Array = LevelProgression.unlocked_features.duplicate(true)
@@ -5699,6 +5728,8 @@ func _test_mayor_xp_progression() -> void:
 	GameManager.level = 4
 	GameManager.experience = 0
 	_check(GameManager.get_xp_needed() == 150, "Mayor Level 4 must require 150 XP to reach Level 5.")
+	_check(LevelProgression.is_material_unlocked("metal") and LevelProgression.is_material_unlocked("nails"), "Level 1 raw and crafted materials must unlock from their production catalog entries.")
+	_check(LevelProgression.is_material_unlocked("hammer") and not LevelProgression.is_material_unlocked("plastic"), "Material unlock checks must follow catalog levels rather than a duplicated progression list.")
 	GameManager.add_experience(149)
 	_check(GameManager.level == 4 and GameManager.experience == 149, "Mayor Level must not increase before the full next-level XP threshold is reached.")
 	GameManager.add_experience(1)
@@ -5706,11 +5737,13 @@ func _test_mayor_xp_progression() -> void:
 	_check(GameManager.get_xp_needed() == 210, "Mayor Level 5 must require 210 XP to reach Level 6.")
 	GameManager.add_experience(215)
 	_check(GameManager.level == 6 and GameManager.experience == 5, "Excess XP must carry forward after a level-up rather than being discarded.")
+	GameManager.level = 18
+	_check(LevelProgression.is_material_unlocked("donuts") and LevelProgression.is_material_unlocked("fruit_berries"), "Level 18 crafted item unlocks must use the exact ProductionManager catalog IDs.")
+	_check(not LevelProgression.is_material_unlocked("donut") and not LevelProgression.is_material_unlocked("fruit"), "Legacy mismatched Level 18 item IDs must not be treated as unlocked catalog products.")
 
 	GameManager.level = previous_level
 	GameManager.experience = previous_experience
 	AchievementManager.unlocked = previous_achievements
-	LevelProgression.unlocked_materials = previous_materials
 	LevelProgression.unlocked_commercial = previous_commercial
 	LevelProgression.unlocked_services = previous_services
 	LevelProgression.unlocked_features = previous_features

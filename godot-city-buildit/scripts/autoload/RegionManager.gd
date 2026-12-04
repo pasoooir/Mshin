@@ -5,11 +5,11 @@ signal region_state_changed
 
 const REGION_DEFINITIONS := [
 	{"id":"capital", "name":"Capital City", "unlock_level":1, "climate":"temperate", "description":"Your original coastal city.", "signature_material":"—", "signature_building":"—"},
-	{"id":"sunny_isles", "name":"Sunny Isles", "unlock_level":25, "climate":"tropical", "description":"Warm islands and bright coastal weather.", "signature_material":"Coconut", "signature_building":"Island Cottage"},
-	{"id":"frosty_fjords", "name":"Frosty Fjords", "unlock_level":30, "climate":"arctic", "description":"Cold fjords, snow and evergreen forests.", "signature_material":"Snowberry", "signature_building":"Fjord Chalet"},
-	{"id":"cactus_canyon", "name":"Cactus Canyon", "unlock_level":35, "climate":"desert", "description":"Dry canyons and sun-baked neighborhoods.", "signature_material":"Cactus Fruit", "signature_building":"Desert Hacienda"},
-	{"id":"green_valley", "name":"Green Valley", "unlock_level":40, "climate":"lush", "description":"A green inland valley with rich vegetation.", "signature_material":"Herbs", "signature_building":"Valley Eco Home"},
-	{"id":"limestone_cliffs", "name":"Limestone Cliffs", "unlock_level":45, "climate":"mediterranean", "description":"Rocky limestone coast and Mediterranean light.", "signature_material":"Olives", "signature_building":"Cliffside Villa"}
+	{"id":"sunny_isles", "name":"Sunny Isles", "unlock_level":CityRules.REGION_SUNNY_ISLES_UNLOCK_LEVEL, "climate":"tropical", "description":"Warm islands and bright coastal weather.", "signature_material":"Coconut", "signature_building":"Island Cottage"},
+	{"id":"frosty_fjords", "name":"Frosty Fjords", "unlock_level":CityRules.REGION_FROSTY_FJORDS_UNLOCK_LEVEL, "climate":"arctic", "description":"Cold fjords, snow and evergreen forests.", "signature_material":"Snowberry", "signature_building":"Fjord Chalet"},
+	{"id":"cactus_canyon", "name":"Cactus Canyon", "unlock_level":CityRules.REGION_CACTUS_CANYON_UNLOCK_LEVEL, "climate":"desert", "description":"Dry canyons and sun-baked neighborhoods.", "signature_material":"Cactus Fruit", "signature_building":"Desert Hacienda"},
+	{"id":"green_valley", "name":"Green Valley", "unlock_level":CityRules.REGION_GREEN_VALLEY_UNLOCK_LEVEL, "climate":"lush", "description":"A green inland valley with rich vegetation.", "signature_material":"Herbs", "signature_building":"Valley Eco Home"},
+	{"id":"limestone_cliffs", "name":"Limestone Cliffs", "unlock_level":CityRules.REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL, "climate":"mediterranean", "description":"Rocky limestone coast and Mediterranean light.", "signature_material":"Olives", "signature_building":"Cliffside Villa"}
 ]
 
 var active_region_id := "capital"

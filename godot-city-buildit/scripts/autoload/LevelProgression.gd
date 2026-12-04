@@ -3,64 +3,16 @@ extends Node
 signal unlocked(what: String, level: int)
 signal factory_slot_unlocked(count: int)
 
-var xp_table := {
-	1: 0, 2: 30, 3: 60, 4: 100, 5: 150,
-	6: 210, 7: 280, 8: 360, 9: 450, 10: 550,
-	11: 2200, 12: 2680, 13: 3240, 14: 3900, 15: 4610,
-	16: 5430, 17: 6320, 18: 7300, 19: 8320, 20: 9400
-}
+var xp_table: Dictionary = CityRules.LEVEL_XP_REQUIREMENTS.duplicate(true)
 
-var unlocks := {
-	1: {"materials": ["metal", "nails"], "factories": 2, "other": ["roads", "residential"]},
-	2: {"materials": ["wood"], "factories": 3},
-	3: {"materials": ["planks"], "factories": 4, "other": ["parks"]},
-	4: {"materials": ["hammer"], "factories": 4, "other": ["storage_upgrade"]},
-	5: {"materials": ["plastic"], "buildings": ["city_hall", "fire_station"]},
-	6: {"materials": ["measuring_tape"], "factories": 5, "buildings": ["mayors_mansion"]},
-	7: {"materials": ["seeds"]},
-	8: {"materials": ["vegetables"]},
-	9: {"materials": ["shovel"], "other": ["4lane_road"]},
-	10: {"materials": ["chair"], "other": ["education", "transportation"]},
-	11: {"materials": ["minerals"]},
-	12: {"factories": 6},
-	13: {"materials": ["chemicals", "bricks"]},
-	14: {"materials": ["grass", "cement"]},
-	15: {"materials": ["glue", "textiles"], "other": ["6lane_road", "beach"]},
-	16: {"materials": ["paint", "table"], "buildings": ["epic_projects_department"]},
-	17: {"materials": ["sugar_spices"]},
-	18: {"materials": ["donut", "fruit"], "factories": 7},
-	19: {"materials": ["glass"]},
-	20: {"other": ["entertainment", "avenue"]},
-	23: {"materials": ["animal_feed"]},
-	24: {"factories": 8, "other": ["epic_projects"]},
-	25: {"materials": ["coconut"], "buildings": ["island_cottage", "coconut_grove"], "other": ["sunny_isles"]},
-	29: {"materials": ["electrical"]},
-	30: {"factories": 9, "materials": ["snowberry"], "buildings": ["fjord_chalet", "snowberry_farm"], "other": ["frosty_fjords"]},
-	35: {"materials": ["cactus_fruit"], "buildings": ["desert_hacienda", "cactus_farm"], "other": ["cactus_canyon"]},
-	40: {"materials": ["herbs"], "buildings": ["valley_eco_home", "herb_garden"], "other": ["green_valley"]},
-	45: {"materials": ["olives"], "buildings": ["cliffside_villa", "olive_grove"], "other": ["limestone_cliffs"]},
-	37: {"factories": 10},
-	46: {"factories": 11},
-	58: {"factories": 12}
-}
+var unlocks: Dictionary = CityRules.MAYOR_LEVEL_UNLOCKS.duplicate(true)
+var population_unlocks: Dictionary = CityRules.POPULATION_UNLOCKS.duplicate(true)
 
-var population_unlocks := {
-	4000: "basic_factory_upgrade",
-	8000: "trade_depot",
-	10000: "global_trade_hq",
-	12000: "monster_trouble",
-	20000: "cargo_ship",
-	27000: "mass_production_factory",
-	80000: "high_tech_factory",
-	1500000: "nano_tech_factory"
-}
-
-var unlocked_materials: Array = ["metal", "nails"]
 var unlocked_commercial: Array = ["building_supplies"]
 var unlocked_services: Array = ["power", "water", "government", "trade"]
 var max_factories: int = 2
 
-const FACTORY_LIMITS := {1:2, 2:3, 3:4, 6:5, 12:6, 18:7, 24:8, 30:9, 37:10, 46:11, 58:12}
+const FACTORY_LIMITS := CityRules.FACTORY_LIMITS
 var unlocked_features: Array = ["roads", "residential"]
 
 func _ready() -> void:
@@ -69,23 +21,41 @@ func _ready() -> void:
 
 func _apply_level(level: int) -> void:
 	for lv in range(1, level + 1):
+		_emit_catalog_material_unlocks(lv)
 		if not unlocks.has(lv):
 			continue
 		var data = unlocks[lv]
-		for m in data.get("materials", []):
-			if m not in unlocked_materials:
-				unlocked_materials.append(m)
-				unlocked.emit("material:" + m, lv)
-		if data.has("factories") and data.factories > max_factories:
-			max_factories = data.factories
-			factory_slot_unlocked.emit(max_factories)
 		for feature in data.get("other", []) + data.get("buildings", []):
 			if feature not in unlocked_features:
 				unlocked_features.append(feature)
 				unlocked.emit("feature:" + feature, lv)
 
+	var factory_limit := get_factory_limit_for_level(level)
+	if factory_limit > max_factories:
+		max_factories = factory_limit
+		factory_slot_unlocked.emit(max_factories)
 	_sync_commercial_unlocks(level)
 	_sync_service_unlocks(level)
+
+
+func _emit_catalog_material_unlocks(level: int) -> void:
+	# ProductionManager owns every raw/crafted item unlock level. Progression
+	# emits the notification from that catalog instead of maintaining a second
+	# material-level table in CityRules.
+	for catalog in [ProductionManager.raw_materials, ProductionManager.crafted_items]:
+		for item_id in catalog:
+			var definition: Dictionary = catalog[item_id]
+			if int(definition.get("level", 1)) != level:
+				continue
+			if not bool(definition.get("unlock_level_verified", true)):
+				continue
+			unlocked.emit("material:" + str(item_id), level)
+
+func _is_catalog_item_unlocked(definition: Dictionary) -> bool:
+	if not bool(definition.get("unlock_level_verified", true)):
+		return false
+	var required_level := int(definition.get("level", 1))
+	return required_level > 0 and GameManager.level >= required_level
 
 func _sync_commercial_unlocks(level: int) -> void:
 	# BuildManager is the single source of truth for commercial unlock levels.
@@ -123,7 +93,11 @@ func get_factory_limit_for_level(level: int) -> int:
 	return limit
 
 func is_material_unlocked(id: String) -> bool:
-	return id in unlocked_materials or (ProductionManager.raw_materials.has(id) and int(ProductionManager.raw_materials[id].get("level", 1)) <= GameManager.level)
+	if ProductionManager.raw_materials.has(id):
+		return _is_catalog_item_unlocked(ProductionManager.raw_materials[id])
+	if ProductionManager.crafted_items.has(id):
+		return _is_catalog_item_unlocked(ProductionManager.crafted_items[id])
+	return false
 
 func _get_service_group_ids() -> Array[String]:
 	var group_ids: Array[String] = []
@@ -175,7 +149,7 @@ func is_feature_unlocked(id: String) -> bool:
 	return id in unlocked_features
 
 func get_xp_for_level(level: int) -> int:
-	return xp_table.get(level, level * 500)
+	return xp_table.get(level, level * CityRules.XP_FALLBACK_MULTIPLIER)
 
 func check_population_unlocks(pop: int) -> void:
 	for threshold in population_unlocks:

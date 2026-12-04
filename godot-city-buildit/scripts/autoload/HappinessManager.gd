@@ -5,14 +5,14 @@ signal household_population_changed(building_id: String, population: int)
 signal immigrants_arrived(amount: int, city_population: int)
 signal immigration_advice(message: String)
 
-const BASE_HAPPINESS := 100.0
-const LOW_HAPPINESS_ABANDONMENT_THRESHOLD := 25.0
-const ABANDONMENT_GRACE_SECONDS := 90.0
-const RECALC_INTERVAL := 5.0
-const IMMIGRATION_INTERVAL := 10.0
-const IMMIGRATION_MIN_HAPPINESS := 60.0
-const PARK_RADIUS := 24.0
-const INDUSTRIAL_POLLUTION_RADIUS := 42.0
+const BASE_HAPPINESS := CityRules.BASE_HAPPINESS
+const LOW_HAPPINESS_ABANDONMENT_THRESHOLD := CityRules.MSHIN_LOW_HAPPINESS_ABANDONMENT_THRESHOLD
+const ABANDONMENT_GRACE_SECONDS := CityRules.MSHIN_ABANDONMENT_GRACE_SECONDS
+const RECALC_INTERVAL := CityRules.MSHIN_HAPPINESS_RECALC_INTERVAL
+const IMMIGRATION_INTERVAL := CityRules.MSHIN_IMMIGRATION_INTERVAL
+const IMMIGRATION_MIN_HAPPINESS := CityRules.MSHIN_IMMIGRATION_MIN_HAPPINESS
+const PARK_RADIUS := CityRules.MSHIN_PARK_RADIUS
+const INDUSTRIAL_POLLUTION_RADIUS := CityRules.MSHIN_INDUSTRIAL_POLLUTION_RADIUS
 const FIRE_SERVICE_GROUP := "fire"
 const POLICE_SERVICE_GROUP := "police"
 const HEALTH_SERVICE_GROUP := "health"
@@ -70,14 +70,9 @@ func recalculate_city() -> void:
 			building.current_population = clampi(building.current_population, 0, capacity)
 			building.set_meta("immigration_population_initialized", true)
 			household_population_changed.emit(building.building_id, building.current_population)
-		if score < LOW_HAPPINESS_ABANDONMENT_THRESHOLD:
-			var elapsed := float(low_happiness_time.get(building.building_id, 0.0)) + RECALC_INTERVAL
-			low_happiness_time[building.building_id] = elapsed
-			if elapsed >= ABANDONMENT_GRACE_SECONDS:
-				building.current_population = maxi(0, int(building.current_population) - 1)
-				household_population_changed.emit(building.building_id, building.current_population)
-		else:
-			low_happiness_time.erase(building.building_id)
+		if _should_abandon_one_resident(building.building_id, score, int(building.current_population)):
+			building.current_population = maxi(0, int(building.current_population) - 1)
+			household_population_changed.emit(building.building_id, building.current_population)
 		building.current_population = clampi(int(building.current_population), 0, capacity)
 		population_total += int(building.current_population)
 
@@ -90,11 +85,11 @@ func recalculate_city() -> void:
 		scores[home.building_id] = updated_score
 		happiness_total += updated_score
 	var average := 100.0 if homes.is_empty() else happiness_total / float(homes.size())
-	if not homes.is_empty() and average >= 80.0:
+	if not homes.is_empty() and average >= CityRules.MSHIN_HIGH_HAPPINESS_XP_THRESHOLD:
 		_high_happiness_elapsed += RECALC_INTERVAL
-		if _high_happiness_elapsed >= 60.0:
+		if _high_happiness_elapsed >= CityRules.MSHIN_HIGH_HAPPINESS_XP_INTERVAL:
 			_high_happiness_elapsed = 0.0
-			GameManager.add_experience(5)
+			GameManager.add_experience(CityRules.MSHIN_HIGH_HAPPINESS_XP_REWARD)
 	else:
 		_high_happiness_elapsed = 0.0
 	home_scores = scores
@@ -103,6 +98,21 @@ func recalculate_city() -> void:
 	happiness_recalculated.emit(average, home_scores)
 
  
+
+## Returns true once per grace interval while a home remains critically unhappy.
+## The timer resets after one resident leaves; it must not remove a resident
+## every five-second happiness refresh after the initial 90-second grace period.
+func _should_abandon_one_resident(building_id: String, happiness: float, current_population: int) -> bool:
+	if happiness >= LOW_HAPPINESS_ABANDONMENT_THRESHOLD or current_population <= 0:
+		low_happiness_time.erase(building_id)
+		return false
+	var elapsed := float(low_happiness_time.get(building_id, 0.0)) + RECALC_INTERVAL
+	if elapsed >= ABANDONMENT_GRACE_SECONDS:
+		low_happiness_time[building_id] = 0.0
+		return true
+	low_happiness_time[building_id] = elapsed
+	return false
+
 func _process_immigration() -> void:
 	var homes: Array = []
 	var total_capacity := 0
@@ -130,18 +140,18 @@ func _process_immigration() -> void:
 		_immigration_fractional_carry = 0.0
 		return
 	var average_happiness := GameManager.happiness
-	if average_happiness < 25.0:
+	if average_happiness < CityRules.MSHIN_LOW_HAPPINESS_ABANDONMENT_THRESHOLD:
 		_immigration_fractional_carry = 0.0
 		return
 	if average_happiness < IMMIGRATION_MIN_HAPPINESS or has_abandoning_house:
-		if _immigration_advice_elapsed >= 30.0:
+		if _immigration_advice_elapsed >= CityRules.MSHIN_IMMIGRATION_ADVICE_INTERVAL:
 			immigration_advice.emit("Citizens need better services and parks. Improve city coverage to attract more residents.")
 			_immigration_advice_elapsed = 0.0
 		return
 
 	var happiness_factor := _immigration_happiness_factor(average_happiness)
 	var service_factor := _immigration_service_factor(city_has_power, city_has_water, city_has_extra_service)
-	var attraction_rate := float(empty_capacity) * happiness_factor * service_factor * 0.12
+	var attraction_rate := float(empty_capacity) * happiness_factor * service_factor * CityRules.MSHIN_IMMIGRATION_RATE
 	_immigration_fractional_carry += attraction_rate
 	var new_people := mini(empty_capacity, int(floor(_immigration_fractional_carry)))
 	if new_people <= 0:
@@ -175,44 +185,44 @@ func _process_immigration() -> void:
 		immigrants_arrived.emit(arrived, updated_population)
 
 func _immigration_happiness_factor(happiness: float) -> float:
-	if happiness >= 90.0:
-		return 1.0
-	if happiness >= 80.0:
-		return 0.8
-	if happiness >= 70.0:
-		return 0.55
-	return 0.3
+	if happiness >= CityRules.MSHIN_IMMIGRATION_EXCELLENT_HAPPINESS_THRESHOLD:
+		return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[90.0])
+	if happiness >= CityRules.MSHIN_IMMIGRATION_HIGH_HAPPINESS_THRESHOLD:
+		return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[80.0])
+	if happiness >= CityRules.MSHIN_IMMIGRATION_GOOD_HAPPINESS_THRESHOLD:
+		return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[70.0])
+	return float(CityRules.MSHIN_IMMIGRATION_HAPPINESS_FACTORS[60.0])
 
 func _immigration_service_factor(has_power: bool, has_water: bool, has_extra: bool) -> float:
 	if has_power and has_water:
-		return 1.15 if has_extra else 1.0
+		return float(CityRules.MSHIN_IMMIGRATION_SERVICE_FACTORS["dual_utility_with_extra"] if has_extra else CityRules.MSHIN_IMMIGRATION_SERVICE_FACTORS["dual_utility"])
 	if has_power or has_water:
-		return 0.7
-	return 0.4
+		return float(CityRules.MSHIN_IMMIGRATION_SERVICE_FACTORS["single_utility"])
+	return float(CityRules.MSHIN_IMMIGRATION_SERVICE_FACTORS["none"])
 
 func _home_has_extra_service(home: Node3D) -> bool:
 	if _nearby_bonus(home, "park", PARK_RADIUS, 1.0) > 0.0:
 		return true
-	if _nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0):
+	if _nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS):
 		return true
-	if _nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0):
+	if _nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS):
 		return true
 	if _nearby_sewage_service(home):
 		return true
 	if _nearby_waste_service(home):
 		return true
-	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0):
+	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS):
 		return true
 	return false
 
 func _immigration_priority(home: Node3D) -> float:
-	var score := get_home_happiness(home.building_id) * 2.0
+	var score := get_home_happiness(home.building_id) * CityRules.MSHIN_IMMIGRATION_PRIORITY_HAPPINESS_WEIGHT
 	if ServiceManager.power_served_ids.has(home.building_id):
-		score += 12.0
+		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_POWER_BONUS
 	if ServiceManager.water_served_ids.has(home.building_id):
-		score += 12.0
+		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_WATER_BONUS
 	if _home_has_extra_service(home):
-		score += 10.0
+		score += CityRules.MSHIN_IMMIGRATION_PRIORITY_EXTRA_SERVICE_BONUS
 	var nearest_service := INF
 	for candidate in BuildManager.buildings.values():
 		if not is_instance_valid(candidate) or candidate.status != "completed":
@@ -221,54 +231,57 @@ func _immigration_priority(home: Node3D) -> float:
 		if category == "service" or category == "park":
 			nearest_service = minf(nearest_service, candidate.global_position.distance_to(home.global_position))
 	if nearest_service < INF:
-		score += maxf(0.0, 20.0 - nearest_service * 0.25)
+		score += maxf(0.0, CityRules.MSHIN_IMMIGRATION_PRIORITY_NEARBY_SERVICE_BASE - nearest_service * CityRules.MSHIN_IMMIGRATION_PRIORITY_DISTANCE_FACTOR)
 	return score
 
 
 func calculate_home_happiness(home: Node3D) -> float:
 	var score := BASE_HAPPINESS
 	if not BuildManager.has_building_road_access(home):
-		score -= 40.0
+		score -= CityRules.MSHIN_ROAD_ACCESS_HAPPINESS_PENALTY
 
 	# Match the service-warning system: once a utility is unlocked, every
 	# uncovered completed home is affected even when the city has zero
 	# operational capacity (for example, no provider or a disconnected provider).
 	if _service_group_is_unlocked("power") and not ServiceManager.power_served_ids.has(home.building_id):
-		score -= 25.0
+		score -= CityRules.MSHIN_POWER_SHORTAGE_HAPPINESS_PENALTY
 	elif ServiceManager.power_served_ids.has(home.building_id):
-		score += 15.0
+		score += CityRules.MSHIN_POWER_SERVED_HAPPINESS_BONUS
 	if _service_group_is_unlocked("water") and not ServiceManager.water_served_ids.has(home.building_id):
-		score -= 20.0
+		score -= CityRules.MSHIN_WATER_SHORTAGE_HAPPINESS_PENALTY
 	elif ServiceManager.water_served_ids.has(home.building_id):
-		score += 15.0
+		score += CityRules.MSHIN_WATER_SERVED_HAPPINESS_BONUS
 
-	var park_bonus := _nearby_bonus(home, "park", PARK_RADIUS, 15.0)
+	var park_bonus := _nearby_bonus(home, "park", PARK_RADIUS, CityRules.MSHIN_PARK_HAPPINESS_BONUS)
 	score += park_bonus
 	var industrial_distance := _nearest_category_distance(home, "industrial")
 	if industrial_distance < INDUSTRIAL_POLLUTION_RADIUS:
-		score -= lerpf(30.0, 15.0, clampf(industrial_distance / INDUSTRIAL_POLLUTION_RADIUS, 0.0, 1.0))
+		score -= lerpf(CityRules.MSHIN_INDUSTRIAL_POLLUTION_MAX_PENALTY, CityRules.MSHIN_INDUSTRIAL_POLLUTION_MIN_PENALTY, clampf(industrial_distance / INDUSTRIAL_POLLUTION_RADIUS, 0.0, 1.0))
 
-	if _nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0):
-		score += 8.0
-	if _nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0):
-		score += 8.0
+	# Essential emergency services affect the rating only after their group unlocks.
+	# Missing coverage now carries a visible penalty instead of relying on a +8 bonus
+	# that was silently clamped away whenever a home's base score was already 100.
+	if _service_group_is_unlocked(FIRE_SERVICE_GROUP) and not _nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS):
+		score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY
+	if _service_group_is_unlocked(POLICE_SERVICE_GROUP) and not _nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS):
+		score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY
 	# Sewage demand begins at City Level 8; Waste Management begins at Level 14.
 	# A served home keeps the existing +6 Mshin service bonus; an unmet demand
 	# applies the corresponding -6 shortage penalty.
-	if GameManager.level >= 8 and ServiceManager.demand_sewage > 0:
+	if GameManager.level >= CityRules.SEWAGE_UNLOCK_LEVEL and ServiceManager.demand_sewage > 0:
 		if ServiceManager.sewage_served_ids.has(home.building_id):
-			score += 6.0
+			score += CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA
 		else:
-			score -= 6.0
-	if GameManager.level >= 14 and ServiceManager.demand_waste > 0:
+			score -= CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA
+	if GameManager.level >= CityRules.WASTE_UNLOCK_LEVEL and ServiceManager.demand_waste > 0:
 		if ServiceManager.waste_served_ids.has(home.building_id):
-			score += 6.0
+			score += CityRules.MSHIN_WASTE_HAPPINESS_DELTA
 		else:
-			score -= 6.0
+			score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA
 	if has_node("/root/TrafficManager"):
 		score += TrafficManager.get_happiness_penalty()
-	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0):
-		score += 8.0
+	if _service_group_is_unlocked(HEALTH_SERVICE_GROUP) and not _nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS):
+		score -= CityRules.MSHIN_EMERGENCY_SERVICE_MISSING_PENALTY
 	return clampf(score, 0.0, 100.0)
 
 func _capacity_for_home(home: Node3D) -> int:
@@ -281,9 +294,9 @@ func _capacity_for_home(home: Node3D) -> int:
 func _service_capacity_factor(home: Node3D) -> float:
 	var factor := 1.0
 	if _service_group_is_unlocked("power") and not ServiceManager.power_served_ids.has(home.building_id):
-		factor *= 0.65
+		factor *= CityRules.MSHIN_UNSERVED_POWER_INITIAL_POPULATION_FACTOR
 	if _service_group_is_unlocked("water") and not ServiceManager.water_served_ids.has(home.building_id):
-		factor *= 0.70
+		factor *= CityRules.MSHIN_UNSERVED_WATER_INITIAL_POPULATION_FACTOR
 	return factor
 
 func _nearby_bonus(home: Node3D, category: String, radius: float, bonus: float) -> float:
@@ -293,7 +306,7 @@ func _nearby_bonus(home: Node3D, category: String, radius: float, bonus: float) 
 		if str(candidate.definition.get("category", "")) == category and candidate.global_position.distance_to(home.global_position) <= radius:
 			if category == "park":
 				# Mshin park upgrades add two happiness points per completed stage.
-				return bonus + 2.0 * float(maxi(0, int(candidate.upgrade_stage) - 1))
+				return bonus + CityRules.MSHIN_PARK_UPGRADE_BONUS_PER_STAGE * float(maxi(0, int(candidate.upgrade_stage) - 1))
 			return bonus
 	return 0.0
 
