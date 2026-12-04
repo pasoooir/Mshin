@@ -1059,9 +1059,9 @@ func _append_box(surface_tool: SurfaceTool, grid_pos: Vector2i, center: Vector3,
 			))
 			surface_tool.add_vertex(point)
 
-func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
-	# Junction approaches receive their own zebra crossing and stop line.
-	# Do not draw lane dividers through the conflict area.
+func _add_road_markings(yellow_surface_tool: SurfaceTool, white_surface_tool: SurfaceTool, sidewalk_surface_tool: SurfaceTool, grid_pos: Vector2i, tile_kind: String, arms: Array[Vector2i], road_level: int) -> void:
+	# Yellow separates opposing traffic; white is reserved for same-direction
+	# lane dividers, crosswalks, stop bars and directional arrows.
 	if tile_kind in [TILE_CROSS, TILE_T]:
 		for direction in arms:
 			_add_crosswalk(white_surface_tool, grid_pos, direction)
@@ -1070,21 +1070,17 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 		return
 
 	if tile_kind == TILE_STRAIGHT:
-		# The solid white centre line divides opposing carriageways. Dashed
-		# white separators split each direction into a normal and a right-pass lane.
 		var straight_axis := DIR_RIGHT if arms.has(DIR_LEFT) and arms.has(DIR_RIGHT) else DIR_DOWN
 		_add_city_lane_dividers(white_surface_tool, grid_pos, straight_axis)
 		if road_level == 1:
 			_add_direction_arrows(white_surface_tool, grid_pos, straight_axis)
 	elif tile_kind == TILE_CORNER:
 		for direction in arms:
-			_add_solid_centerline_arm(white_surface_tool, grid_pos, direction)
+			_add_solid_centerline_arm(yellow_surface_tool, grid_pos, direction)
 			_add_city_lane_dividers(white_surface_tool, grid_pos, direction)
 		_add_intersection_corner_sidewalks(sidewalk_surface_tool, grid_pos, arms, road_level)
 		return
 	elif tile_kind == TILE_END and not arms.is_empty():
-		# An end tile exposes two render arms along one axis. Emit the white
-		# lane dividers once, not once per opposite arm.
 		if road_level > 1:
 			_add_lane_divider_dashes(white_surface_tool, grid_pos, arms[0], road_level)
 
@@ -1098,10 +1094,10 @@ func _add_road_markings(surface_tool: SurfaceTool, white_surface_tool: SurfaceTo
 	if main_axis == Vector2i.ZERO:
 		return
 
-	# A continuous white centre line is the hard visual boundary between
-	# opposing traffic. Keep junction conflict areas clear for turn movements.
+	# A yellow centre line is the physical separator between opposing flows.
+	# Junction conflict areas remain clear for turning movements.
 	if tile_kind in [TILE_STRAIGHT, TILE_END]:
-		_add_solid_city_centerline(white_surface_tool, grid_pos, main_axis)
+		_add_solid_city_centerline(yellow_surface_tool, grid_pos, main_axis)
 		if tile_kind == TILE_END:
 			_add_city_lane_dividers(white_surface_tool, grid_pos, main_axis)
 
