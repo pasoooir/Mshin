@@ -308,38 +308,46 @@ func _create_button(data: Dictionary) -> Button:
 	var kind := str(data.kind)
 	var button := NotificationVisualScript.new() as Button
 	button.name = "BuildingNotice_%s_%s" % [str(data.building.building_id), kind]
-	button.custom_minimum_size = PRODUCT_BUTTON_SIZE
-	button.size = PRODUCT_BUTTON_SIZE
+	var is_upgrade := kind == "upgrade"
+	var button_size := Vector2(42.0, 42.0) if is_upgrade else PRODUCT_BUTTON_SIZE
+	button.custom_minimum_size = button_size
+	button.size = button_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.z_index = 40
-	var style := StyleBoxFlat.new()
-	match kind:
-		"storage_full": style.bg_color = Color("#FFE1DD")
-		"upgrade": style.bg_color = Color("#FFF0BE")
-		"needs_materials": style.bg_color = Color("#E7F0FF")
-		"idle": style.bg_color = Color("#E8F4FF")
-		_: style.bg_color = Color("#FFF7D8")
-	style.border_color = Color("#E3B83E") if kind in ["product", "upgrade"] else Color("#7898B5")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(18)
-	style.shadow_color = Color(0.02, 0.08, 0.12, 0.38)
-	style.shadow_size = 9
-	style.content_margin_left = 7
-	style.content_margin_right = 7
-	style.content_margin_top = 5
-	style.content_margin_bottom = 5
-	button.add_theme_stylebox_override("normal", style)
-	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("#FFFFFF")
-	button.add_theme_stylebox_override("hover", hover)
+	if is_upgrade:
+		# The residential upgrade cue is only a small transparent hard-hat glyph.
+		# Keep a generous invisible touch target without a card, border or shadow.
+		var transparent_style := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(state, transparent_style)
+	else:
+		var style := StyleBoxFlat.new()
+		match kind:
+			"storage_full": style.bg_color = Color("#FFE1DD")
+			"needs_materials": style.bg_color = Color("#E7F0FF")
+			"idle": style.bg_color = Color("#E8F4FF")
+			_: style.bg_color = Color("#FFF7D8")
+		style.border_color = Color("#E3B83E") if kind == "product" else Color("#7898B5")
+		style.set_border_width_all(3)
+		style.set_corner_radius_all(18)
+		style.shadow_color = Color(0.02, 0.08, 0.12, 0.38)
+		style.shadow_size = 9
+		style.content_margin_left = 7
+		style.content_margin_right = 7
+		style.content_margin_top = 5
+		style.content_margin_bottom = 5
+		button.add_theme_stylebox_override("normal", style)
+		var hover := style.duplicate() as StyleBoxFlat
+		hover.bg_color = Color("#FFFFFF")
+		button.add_theme_stylebox_override("hover", hover)
 
 	var icon: Control
 	if kind in ["product", "storage_full"]:
 		var component = data.building.production_component
 		icon = Icons.make_item_icon("raw" if component.is_factory else "crafted", str(data.item_id), Vector2(52, 52))
 	elif kind == "upgrade":
-		icon = Icons.make_icon("hard_hat", Vector2(52, 52))
+		icon = Icons.make_icon("hard_hat", Vector2(30, 30))
 	else:
 		var label := Label.new()
 		label.text = "Zzz" if kind == "idle" else "!"
@@ -349,8 +357,8 @@ func _create_button(data: Dictionary) -> Button:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		icon = label
 	icon.name = "NotificationIcon"
-	icon.size = Vector2(52, 52)
-	icon.position = Vector2(15, 10)
+	icon.size = Vector2(30, 30) if kind == "upgrade" else Vector2(52, 52)
+	icon.position = Vector2(6, 6) if kind == "upgrade" else Vector2(15, 10)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(icon)
 	if kind == "upgrade":
@@ -385,10 +393,10 @@ func _create_button(data: Dictionary) -> Button:
 func _set_upgrade_stock_check(button: Button, enabled: bool) -> void:
 	var existing := button.get_node_or_null("UpgradeStockCheck")
 	if enabled and not is_instance_valid(existing):
-		var check_icon := Icons.make_icon("check", Vector2(24, 24))
+		var check_icon := Icons.make_icon("check", Vector2(13, 13))
 		check_icon.name = "UpgradeStockCheck"
-		check_icon.position = Vector2(52, 1)
-		check_icon.size = Vector2(24, 24)
+		check_icon.position = Vector2(27, 1)
+		check_icon.size = Vector2(13, 13)
 		check_icon.modulate = Color("#35B96B")
 		button.add_child(check_icon)
 	elif not enabled and is_instance_valid(existing):
@@ -425,17 +433,22 @@ func _update_positions() -> void:
 				entry.button.hide()
 			continue
 		var screen := camera.unproject_position(anchor)
-		var columns := mini(2, entries.size())
-		var rows := int(ceil(float(entries.size()) / 2.0))
-		var total_width := columns * PRODUCT_BUTTON_SIZE.x + maxf(0, columns - 1) * BUTTON_GAP
-		var start_x := screen.x - total_width * 0.5
+		var button_sizes: Array[Vector2] = []
+		var total_width := 0.0
+		for index in range(entries.size()):
+			var entry_kind := str(entries[index].get("kind", ""))
+			var entry_size := Vector2(42.0, 42.0) if entry_kind == "upgrade" else PRODUCT_BUTTON_SIZE
+			button_sizes.append(entry_size)
+			total_width += entry_size.x
+		if entries.size() > 1:
+			total_width += float(entries.size() - 1) * BUTTON_GAP
+		var cursor_x := screen.x - total_width * 0.5
 		for index in range(entries.size()):
 			var button: Control = entries[index].button
-			var column := index % 2
-			var row := int(index / 2)
-			var x := clampf(start_x + column * (PRODUCT_BUTTON_SIZE.x + BUTTON_GAP), 6.0, maxf(6.0, viewport_size.x - PRODUCT_BUTTON_SIZE.x - 6.0))
-			var y := clampf(screen.y - PRODUCT_BUTTON_SIZE.y - 8.0 - float(rows - row - 1) * (PRODUCT_BUTTON_SIZE.y + BUTTON_GAP), 6.0, maxf(6.0, viewport_size.y - PRODUCT_BUTTON_SIZE.y - 6.0))
-			button.size = PRODUCT_BUTTON_SIZE
+			var button_size: Vector2 = button_sizes[index]
+			var x := clampf(cursor_x, 6.0, maxf(6.0, viewport_size.x - button_size.x - 6.0))
+			var y := clampf(screen.y - button_size.y - 6.0, 6.0, maxf(6.0, viewport_size.y - button_size.y - 6.0))
+			button.size = button_size
 			if button.has_method("set_anchor_position"):
 				button.call("set_anchor_position", Vector2(x, y))
 			else:
@@ -443,6 +456,7 @@ func _update_positions() -> void:
 			if button.has_method("set_lod_distance"):
 				button.call("set_lod_distance", camera.global_position.distance_to(anchor))
 			button.show()
+			cursor_x += button_size.x + BUTTON_GAP
 
 func _get_roof_anchor(building: Node3D) -> Vector3:
 	var roof_y := building.global_position.y + 5.5 + float(building.get("upgrade_stage")) * 0.35
