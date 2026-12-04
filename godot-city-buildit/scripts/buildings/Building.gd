@@ -80,8 +80,32 @@ func _ready() -> void:
 			hard_hat.visible = false
 		return
 	_create_visual_labels()
+	_create_hard_hat_visual()
 	if hard_hat:
 		hard_hat.visible = false
+
+func _create_hard_hat_visual() -> void:
+	if not is_instance_valid(hard_hat) or hard_hat.get_child_count() > 0:
+		return
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.20, 0.58, 0.92, 1.0)
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(0.7, 0.35, 0.7)
+	var body := MeshInstance3D.new()
+	body.name = "HatBody"
+	body.mesh = body_mesh
+	body.material_override = material
+	hard_hat.add_child(body)
+	var top_mesh := CylinderMesh.new()
+	top_mesh.top_radius = 0.15
+	top_mesh.bottom_radius = 0.35
+	top_mesh.height = 0.25
+	var top := MeshInstance3D.new()
+	top.name = "HatTop"
+	top.mesh = top_mesh
+	top.material_override = material
+	top.position.y = 0.25
+	hard_hat.add_child(top)
 
 func _connect_upgrade_dependency_signals() -> void:
 	# Upgrade readiness is event-driven. Do not rescan every home and every
