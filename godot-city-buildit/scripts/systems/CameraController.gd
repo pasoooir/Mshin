@@ -469,7 +469,7 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 	previous_ids.sort()
 	if points.size() < 2 or previous_ids.size() < 2:
 		return
-	var distance := points[0].distance_to(points[1])
+	var distance: float = (points[0] as Vector2).distance_to(points[1] as Vector2)
 	var centroid := touch_centroid(points[0], points[1])
 	if last_pinch_distance > 0.0:
 		# Two-finger interaction has one predictable meaning: pinch zoom.
