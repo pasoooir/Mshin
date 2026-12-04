@@ -14,6 +14,9 @@ func _ready() -> void:
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
+		"_begin_tower_geometry_batch()",
+		"_finish_tower_geometry_batch()",
+		"_append_tower_batch_mesh(",
 		"Color(\"#17466F\")",
 		"Color(\"#28658F\")",
 		"Color(\"#263746\")",
@@ -34,8 +37,20 @@ func _ready() -> void:
 		tower_model.asset_type = tower_type
 		add_child(tower_model)
 		await get_tree().process_frame
-		if tower_model.get_child_count() < 80:
-			push_error("[VisualPresentationSmoke] Tower facade detail generation is incomplete for " + tower_type)
+		var tower_mesh_nodes := tower_model.find_children("*", "MeshInstance3D", true, false)
+		var tower_vertex_count := 0
+		for mesh_node in tower_mesh_nodes:
+			if mesh_node is MeshInstance3D and mesh_node.mesh != null:
+				for surface_index in range(mesh_node.mesh.get_surface_count()):
+					var surface_arrays: Array = mesh_node.mesh.surface_get_arrays(surface_index)
+					var vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+					tower_vertex_count += vertices.size()
+		if tower_mesh_nodes.size() > 20:
+			push_error("[VisualPresentationSmoke] Batched tower geometry exceeds the 20-mesh mobile budget for " + tower_type)
+			get_tree().quit(1)
+			return
+		if tower_vertex_count < 1000:
+			push_error("[VisualPresentationSmoke] Batched tower facade lost required architectural detail for " + tower_type)
 			get_tree().quit(1)
 			return
 		tower_model.queue_free()
