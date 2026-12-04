@@ -43,7 +43,7 @@ func _process(delta: float) -> void:
 	var direction := to_point - from_point
 	if Vector2(direction.x, direction.z).length_squared() > 0.0001:
 		look_at(global_position + Vector3(direction.x, 0.0, direction.z), Vector3.UP)
-	if DisplayServer.get_name() != "headless":
+	if is_instance_valid(_left_leg) and is_instance_valid(_right_leg) and is_instance_valid(_left_arm) and is_instance_valid(_right_arm):
 		_walk_clock += delta * speed * 5.5
 		var swing := sin(_walk_clock) * 0.42
 		_left_leg.rotation.x = swing
