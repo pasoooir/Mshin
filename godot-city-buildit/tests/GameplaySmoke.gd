@@ -6912,9 +6912,9 @@ func _run_gameplay_test() -> void:
 	_check(StorageManager.remove_item("nails", 1), "Could not remove one required item to test live check-icon invalidation.")
 	await get_tree().process_frame
 	marker_entry = marker_layer._entries.get(home_upgrade_key, {})
-	marker_button = marker_entry.get("button") as Button
+	marker_button = marker_entry.get("button") as BaseButton
 	_check(home != null and home.has_residential_upgrade_path() and not home.has_residential_upgrade_materials(), "Removing one required warehouse item must immediately invalidate residential upgrade readiness.")
-	_check(marker_button != null and marker_button.find_child("UpgradeStockCheck", true, false) == null, "The green check must disappear as soon as any required warehouse item is missing.")
+	_check(marker_button != null and marker_button.find_child("UpgradeStockCheck", true, false) == null, "The texture-only hard-hat marker must remain unchanged when a required warehouse item is missing; no stock-check overlay is rendered in any inventory state.")
 	independent_entry = marker_layer._entries.get(independent_home_key, {})
 	independent_button = independent_entry.get("button") as BaseButton
 	_check(independent_button != null and independent_button.find_child("UpgradeStockCheck", true, false) == null, "Removing a required item must keep the second home independently unready.")
