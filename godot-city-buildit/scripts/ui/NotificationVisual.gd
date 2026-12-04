@@ -8,7 +8,8 @@ var _lod_scale := 1.0
 
 func _process(delta: float) -> void:
 	_phase += delta
-	position = _anchor_position + Vector2(0.0, sin(_phase * 2.0) * 2.4)
+	var bob_amplitude := 1.0 if name.ends_with("_upgrade") else 2.4
+	position = _anchor_position + Vector2(0.0, sin(_phase * 2.0) * bob_amplitude)
 
 func set_anchor_position(value: Vector2) -> void:
 	_anchor_position = value
