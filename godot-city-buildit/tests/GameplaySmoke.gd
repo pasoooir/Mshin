@@ -7477,6 +7477,7 @@ func _test_seeded_residential_traffic_and_pedestrian_motion() -> void:
 		_check(vehicle.origin_building_id == home_id, "The spawned civilian vehicle must retain the identity of the home it departed.")
 		_check(vehicle.route.size() >= 3 and vehicle.route.front() == vehicle.route.back(), "The residential vehicle route must tour connected streets and return to its starting road cell.")
 		_check(vehicle.world_route_centers.has(vehicle.route.size() - 1) and vehicle.world_route_centers[vehicle.route.size() - 1].is_equal_approx(vehicle.initial_position), "The final route waypoint must be the exact same driveway exit position used at departure.")
+		var expected_driveway_position := vehicle.initial_position
 		vehicle.route_completed.connect(func(): returned_positions.append(vehicle.global_position))
 		# Suppress unrelated periodic fleet spawns while keeping junction signal
 		# updates and the vehicle's real per-frame movement active.
@@ -7488,7 +7489,7 @@ func _test_seeded_residential_traffic_and_pedestrian_motion() -> void:
 			await get_tree().process_frame
 		_check(not returned_positions.is_empty(), "The residential vehicle must complete its real-time street tour and emit route_completed.")
 		if not returned_positions.is_empty():
-			_check(returned_positions[0].distance_to(vehicle.initial_position) <= 0.05, "The vehicle must physically return to the exact driveway position of the same home.")
+			_check(returned_positions[0].distance_to(expected_driveway_position) <= 0.05, "The vehicle must physically return to the exact driveway position of the same home.")
 
 	# Spawn a real animated pedestrian through PedestrianManager, then verify
 	# the actor is positioned on the shared sidewalk centreline and actually moves.
