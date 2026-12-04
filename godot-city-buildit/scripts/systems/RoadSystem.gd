@@ -1276,6 +1276,10 @@ func _add_stop_line(surface_tool: SurfaceTool, grid_pos: Vector2i, direction: Ve
 	var line_size := Vector3(STOP_LINE_WIDTH, 0.006, stop_line_span) if direction.x != 0 else Vector3(stop_line_span, 0.006, STOP_LINE_WIDTH)
 	_append_top_quad(surface_tool, grid_pos, center, line_size)
 
+const CURB_RAMP_RUN: float = 0.72
+const TACTILE_WARNING_TILE_SIZE: float = 0.36
+const TACTILE_STUD_GRID: int = 4
+
 func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vector2i, arms: Array[Vector2i], road_level: int) -> void:
 	var cross_section := _get_road_cross_section(road_level)
 	var sidewalk_width := float(cross_section["sidewalk_width"])
@@ -1287,14 +1291,62 @@ func _add_intersection_corner_sidewalks(surface_tool: SurfaceTool, grid_pos: Vec
 		for z_side in [-1.0, 1.0]:
 			var horizontal_arm := DIR_RIGHT if x_side > 0.0 else DIR_LEFT
 			var vertical_arm := DIR_DOWN if z_side > 0.0 else DIR_UP
-			# Junction corner paving joins the two pedestrian edges that meet.
+			# Only corners joining two connected approaches receive a ramp.
 			if arms.has(horizontal_arm) and arms.has(vertical_arm):
 				var corner_center := Vector3(x_side * corner_offset, 0.07, z_side * corner_offset)
 				_append_top_quad(surface_tool, grid_pos, corner_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
-				# A 90-degree bend also needs its outer corner connection.
+				_add_accessible_corner_ramp(surface_tool, grid_pos, x_side, z_side, corner_offset, sidewalk_width)
+				# A 90-degree bend also needs its outer corner connection, but it
+				# is not a crossing and therefore receives no tactile warning tile.
 				if tile_kind == TILE_CORNER:
 					var outer_center := Vector3(-x_side * corner_offset, 0.07, -z_side * corner_offset)
 					_append_top_quad(surface_tool, grid_pos, outer_center, Vector3(sidewalk_width, 0.06, sidewalk_width))
+
+func _add_accessible_corner_ramp(surface_tool: SurfaceTool, grid_pos: Vector2i, x_side: float, z_side: float, corner_offset: float, sidewalk_width: float) -> void:
+	# A shallow, continuous transition overlays the inner edge of the corner
+	# landing. It joins the sidewalk top (0.10 m) to the carriageway (0.08 m).
+	# The separate tactile tile makes the crossing decision point legible.
+	var toward_road := Vector2(-x_side, -z_side).normalized()
+	var across := Vector2(-toward_road.y, toward_road.x)
+	var landing := Vector2(x_side * corner_offset, z_side * corner_offset)
+	var run := minf(CURB_RAMP_RUN, sidewalk_width)
+	var ramp_start := landing - toward_road * (run * 0.5)
+	var ramp_end := landing + toward_road * (run * 0.5)
+	var half_width := sidewalk_width * 0.5
+	var start_left := ramp_start - across * half_width
+	var start_right := ramp_start + across * half_width
+	var end_left := ramp_end - across * half_width
+	var end_right := ramp_end + across * half_width
+	_append_sloped_quad(surface_tool, grid_pos, [
+		Vector3(start_left.x, 0.10, start_left.y),
+		Vector3(end_left.x, 0.08, end_left.y),
+		Vector3(end_right.x, 0.08, end_right.y),
+		Vector3(start_right.x, 0.10, start_right.y)
+	])
+	# Tactile warning surface is placed at the roadway end of the ramp.
+	var tactile_center := Vector3(ramp_end.x, 0.086, ramp_end.y)
+	_append_top_quad(surface_tool, grid_pos, tactile_center, Vector3(TACTILE_WARNING_TILE_SIZE, 0.006, TACTILE_WARNING_TILE_SIZE))
+	var stud_spacing := TACTILE_WARNING_TILE_SIZE / float(TACTILE_STUD_GRID)
+	for row in range(TACTILE_STUD_GRID):
+		for column in range(TACTILE_STUD_GRID):
+			var stud_center := Vector3(
+				tactile_center.x + (float(column) - float(TACTILE_STUD_GRID - 1) * 0.5) * stud_spacing,
+				0.105,
+				tactile_center.z + (float(row) - float(TACTILE_STUD_GRID - 1) * 0.5) * stud_spacing
+			)
+			_append_box(surface_tool, grid_pos, stud_center, Vector3(0.045, 0.018, 0.045))
+
+func _append_sloped_quad(surface_tool: SurfaceTool, grid_pos: Vector2i, corners: Array[Vector3]) -> void:
+	if corners.size() != 4:
+		return
+	for index in [0, 1, 2, 0, 2, 3]:
+		var point: Vector3 = corners[index]
+		surface_tool.set_normal(Vector3.UP)
+		surface_tool.set_uv(Vector2(
+			(float(grid_pos.x) * GRID_SIZE + GRID_HALF + point.x) / ROAD_TEXTURE_WORLD_SCALE,
+			(float(grid_pos.y) * GRID_SIZE + GRID_HALF + point.z) / ROAD_TEXTURE_WORLD_SCALE
+		))
+		surface_tool.add_vertex(point)
 
 func _count_marking_boxes(tile_kind: String, arms: Array[Vector2i], grid_pos: Vector2i) -> int:
 	if tile_kind == TILE_CROSS:
