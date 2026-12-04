@@ -1,4 +1,5 @@
 extends Node3D
+class_name HighwayLandmarkDistrict
 ## Landmark cluster on the western verge of the existing coastal motorway.
 ## Uses the locally authored LA showcase building archetypes and local Godot meshes only.
 
@@ -16,7 +17,7 @@ static func build(parent: Node3D) -> Node3D:
 	var existing := parent.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if existing != null:
 		return existing
-	var district := HighwayLandmarkDistrictScript.new()
+	var district := HighwayLandmarkDistrict.new()
 	district.name = "HighwayLandmarkDistrict"
 	parent.add_child(district)
 	return district
@@ -99,7 +100,7 @@ func _build_billboard() -> void:
 	_add_box(self, "BillboardDisplayPanel", Vector3(0.72, 8.6, 18.4), BILLBOARD_POSITION + Vector3(0.48, 13.4, 0.0), frame)
 	# The display faces the motorway (+X). It is a 3D emissive panel, not a
 	# camera-facing sprite or a flat billboard image.
-	var screen := PlaneMesh.new()
+	var screen := QuadMesh.new()
 	screen.size = Vector2(17.3, 7.5)
 	var screen_instance := MeshInstance3D.new()
 	screen_instance.name = "BillboardEmissiveDisplay"
