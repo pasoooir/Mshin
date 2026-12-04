@@ -113,18 +113,28 @@ func _pedestrian_edge_offset(vehicle_half_width: float) -> float:
 # occupancy. Keeping these dimensions together prevents a visible sidewalk from
 # extending beyond the cells reserved for it (or reserving cells it never covers).
 func _get_road_cross_section(road_level: int, is_gateway: bool = false) -> Dictionary:
-	var level := clampi(road_level, 1, 4)
-	var asphalt_width := PlacementGeometry.asphalt_width_for_road_level(level)
-	var asphalt_half_width := asphalt_width * 0.5
-	var sidewalk_width := SIDEWALK_WIDTH_BY_LEVEL[level - 1]
+	# Upgrade level changes capacity/markings, never physical class. Until a
+	# class-selection workflow is introduced, every city tile and Gateway
+	# resolves to the saved-city-compatible legacy profile.
+	var road_class := RoadProfiles.CLASS_LEGACY_LOCAL
+	var profile := RoadProfiles.get_profile(road_class)
+	var asphalt_width := float(profile.get("total_envelope_width", PlacementGeometry.ASPHALT_WIDTH))
+	var vehicle_width := float(profile.get("carriageway_width", PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH))
+	var curb_width := float(profile.get("curb_width", CURB_WIDTH))
+	var sidewalk_width := float(profile.get("sidewalk_width", SIDEWALK_CLEAR_WIDTH))
 	return {
+		"road_class": road_class,
+		"road_level": clampi(road_level, 1, 4),
+		"is_gateway": is_gateway,
 		"asphalt_width": asphalt_width,
-		"asphalt_half_width": asphalt_half_width,
-		"vehicle_width": PlacementGeometry.VEHICLE_CARRIAGEWAY_WIDTH,
-		"vehicle_half_width": PlacementGeometry.VEHICLE_HALF_WIDTH,
-		"curb_width": CURB_WIDTH,
+		"asphalt_half_width": asphalt_width * 0.5,
+		"vehicle_width": vehicle_width,
+		"vehicle_half_width": vehicle_width * 0.5,
+		"curb_width": curb_width,
 		"sidewalk_width": sidewalk_width,
-		"outer_extent": asphalt_half_width
+		"outer_extent": asphalt_width * 0.5,
+		"lane_center_offsets": RoadProfiles.get_lane_center_offsets(road_class),
+		"driver_lane_offset": RoadProfiles.get_driver_lane_offset(road_class)
 	}
 
 func clear_road_preview() -> void:
