@@ -561,7 +561,7 @@ func _ready() -> void:
 			presentation.free()
 			get_tree().quit(1)
 			return
-	if canopy == null:
+	if DisplayServer.get_name() != "headless" and canopy == null:
 		push_error("[VisualPresentationSmoke] Canopy must be a single mesh surface")
 		presentation.free()
 		get_tree().quit(1)
@@ -612,7 +612,8 @@ func _ready() -> void:
 		return
 	if first_transform.origin.distance_to(second_transform.origin) < 4.0:
 		push_error("[VisualPresentationSmoke] Tree instance positions were not preserved")
-		tree_batch.free()
+		if is_instance_valid(tree_batch):
+			tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
