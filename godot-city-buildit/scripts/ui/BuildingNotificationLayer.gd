@@ -147,9 +147,7 @@ func _sync_notifications() -> void:
 		entry["missing_text"] = data.get("missing_text", "")
 		entry["stock_ready"] = bool(data.get("stock_ready", false))
 		_entries[key] = entry
-		var button: Button = entry.button
-		if str(data.kind) == "upgrade":
-			_set_upgrade_stock_check(button, bool(data.get("stock_ready", false)))
+		var button: BaseButton = entry.button
 		match str(data.kind):
 			"product":
 				button.tooltip_text = "Tap to collect %s" % _item_name(str(data.item_id))
@@ -157,8 +155,6 @@ func _sync_notifications() -> void:
 			"storage_full":
 				button.tooltip_text = "Storage full — free space, then tap to collect"
 				button.modulate = Color(1.0, 0.72, 0.68, 1.0)
-			"upgrade":
-				button.tooltip_text = "Tap to view upgrade requirements"
 			"needs_materials":
 				button.tooltip_text = str(data.get("missing_text", "Missing materials — tap to view requirements"))
 			"idle":
@@ -304,24 +300,31 @@ static func select_notification_kinds_by_priority(kinds: Array, maximum: int = 2
 	)
 	return ordered.slice(0, mini(maximum, ordered.size()))
 
-func _create_button(data: Dictionary) -> Button:
+func _create_button(data: Dictionary) -> BaseButton:
 	var kind := str(data.kind)
-	var button := NotificationVisualScript.new() as Button
-	button.name = "BuildingNotice_%s_%s" % [str(data.building.building_id), kind]
+	var button: BaseButton
 	var is_upgrade := kind == "upgrade"
+	if is_upgrade:
+		# TextureButton has no Button StyleBox, so no theme, hover or focus state
+		# can paint a card behind the transparent hard-hat PNG.
+		var marker := TextureButton.new()
+		marker.texture_normal = load("res://assets/icons/ui/hard_hat_marker.png") as Texture2D
+		marker.texture_hover = marker.texture_normal
+		marker.texture_pressed = marker.texture_normal
+		marker.texture_disabled = marker.texture_normal
+		marker.ignore_texture_size = true
+		marker.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		button = marker
+	else:
+		button = NotificationVisualScript.new() as Button
+	button.name = "BuildingNotice_%s_%s" % [str(data.building.building_id), kind]
 	var button_size := Vector2(42.0, 42.0) if is_upgrade else PRODUCT_BUTTON_SIZE
 	button.custom_minimum_size = button_size
 	button.size = button_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.z_index = 40
-	if is_upgrade:
-		# The residential upgrade cue is only a small transparent hard-hat glyph.
-		# Keep a generous invisible touch target without a card, border or shadow.
-		var transparent_style := StyleBoxEmpty.new()
-		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-			button.add_theme_stylebox_override(state, transparent_style)
-	else:
+	if not is_upgrade:
 		var style := StyleBoxFlat.new()
 		match kind:
 			"storage_full": style.bg_color = Color("#FFE1DD")
@@ -342,27 +345,25 @@ func _create_button(data: Dictionary) -> Button:
 		hover.bg_color = Color("#FFFFFF")
 		button.add_theme_stylebox_override("hover", hover)
 
-	var icon: Control
 	if kind in ["product", "storage_full"]:
 		var component = data.building.production_component
-		icon = Icons.make_item_icon("raw" if component.is_factory else "crafted", str(data.item_id), Vector2(52, 52))
-	elif kind == "upgrade":
-		icon = Icons.make_icon("hard_hat", Vector2(30, 30))
-	else:
+		var icon := Icons.make_item_icon("raw" if component.is_factory else "crafted", str(data.item_id), Vector2(52, 52))
+		icon.name = "NotificationIcon"
+		icon.size = Vector2(52, 52)
+		icon.position = Vector2(15, 10)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(icon)
+	elif kind in ["idle", "needs_materials"]:
 		var label := Label.new()
 		label.text = "Zzz" if kind == "idle" else "!"
 		label.add_theme_font_size_override("font_size", 28)
 		label.add_theme_color_override("font_color", Color("#36516E"))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		icon = label
-	icon.name = "NotificationIcon"
-	icon.size = Vector2(30, 30) if kind == "upgrade" else Vector2(52, 52)
-	icon.position = Vector2(6, 6) if kind == "upgrade" else Vector2(15, 10)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(icon)
-	if kind == "upgrade":
-		_set_upgrade_stock_check(button, bool(data.get("stock_ready", false)))
+		label.position = Vector2(15, 10)
+		label.size = Vector2(52, 52)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(label)
 
 	if kind in ["product", "storage_full"]:
 		var count := Label.new()
@@ -382,25 +383,18 @@ func _create_button(data: Dictionary) -> Button:
 
 	match kind:
 		"product", "storage_full":
+			button.tooltip_text = "Tap to collect %s" % _item_name(str(data.item_id))
 			button.pressed.connect(_on_product_pressed.bind(str(data.building.building_id), str(data.item_id)))
 		"upgrade":
+			button.tooltip_text = "Tap to view upgrade requirements"
 			button.pressed.connect(_on_upgrade_pressed.bind(str(data.building.building_id)))
+		"needs_materials":
+			button.tooltip_text = str(data.get("missing_text", "Missing materials — tap to view requirements"))
+			button.pressed.connect(_on_building_attention_pressed.bind(str(data.building.building_id)))
 		_:
+			button.tooltip_text = "Building is idle — tap to open production"
 			button.pressed.connect(_on_building_attention_pressed.bind(str(data.building.building_id)))
 	return button
-
-
-func _set_upgrade_stock_check(button: Button, enabled: bool) -> void:
-	var existing := button.get_node_or_null("UpgradeStockCheck")
-	if enabled and not is_instance_valid(existing):
-		var check_icon := Icons.make_icon("check", Vector2(13, 13))
-		check_icon.name = "UpgradeStockCheck"
-		check_icon.position = Vector2(27, 1)
-		check_icon.size = Vector2(13, 13)
-		check_icon.modulate = Color("#35B96B")
-		button.add_child(check_icon)
-	elif not enabled and is_instance_valid(existing):
-		existing.queue_free()
 
 func _update_positions() -> void:
 	var camera := get_viewport().get_camera_3d()

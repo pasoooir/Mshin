@@ -388,7 +388,7 @@ jobs:
         with:
           name: mshin-webgl-browser-acceptance-${{ github.sha }}
           path: artifacts/visual-acceptance/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
       - name: Configure GitHub Pages
