@@ -4646,7 +4646,6 @@ func _test_building_model_loader_contract() -> void:
 		if instance.get_parent() == self:
 			remove_child(instance)
 		instance.free()
-	print("[GameplaySmokeTrace] model path validated ", model_path)
 	print("[GameplaySmokeTrace] model path loop complete")
 	_check(str(BuildManager.building_types["residential_villa"].get("model_path", "")) == model_paths[0], "Villa definitions must select the local villa model.")
 	_check(str(BuildManager.building_types["residential_apartment"].get("model_path", "")) == model_paths[1], "Apartment definitions must select the local mid-rise model.")
