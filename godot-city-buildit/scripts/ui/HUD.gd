@@ -302,7 +302,8 @@ func _apply_calm_first_entry_presentation() -> void:
 	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
 	if is_instance_valid(residential_button):
 		residential_button.tooltip_text = "Build your first home"
-		residential_button.pressed.connect(_reveal_starter_build_categories)
+		if not residential_button.pressed.is_connected(_reveal_starter_build_categories):
+			residential_button.pressed.connect(_reveal_starter_build_categories)
 	var actions := get_node_or_null("BottomActions") as HBoxContainer
 	if is_instance_valid(actions):
 		for child in actions.get_children():
@@ -3879,7 +3880,8 @@ func _create_production_orbit_hex(index: int, world_position: Vector3) -> Node3D
 func _create_world_hex_platform(parent: Node3D, node_name: String, world_position: Vector3) -> Node3D:
 	var root := Node3D.new()
 	root.name = node_name
-	root.global_position = world_position
+	# A detached Node3D has no global transform. Keep a local fallback until it is parented.
+	root.position = world_position
 	if not is_instance_valid(parent):
 		return root
 	var rim_mesh := CylinderMesh.new()
@@ -3915,6 +3917,7 @@ func _create_world_hex_platform(parent: Node3D, node_name: String, world_positio
 	face.position.y = 0.21
 	root.add_child(face)
 	parent.add_child(root)
+	root.global_position = world_position
 	return root
 
 func _update_production_orbit_projection() -> void:
