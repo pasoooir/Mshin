@@ -383,6 +383,7 @@ jobs:
           test -s artifacts/visual-acceptance/06-road-committed.png
 
       - name: Upload real WebGL visual acceptance captures
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mshin-webgl-browser-acceptance-${{ github.sha }}
