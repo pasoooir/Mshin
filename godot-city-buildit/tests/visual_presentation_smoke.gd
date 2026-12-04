@@ -139,7 +139,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var placement_geometry_source := FileAccess.get_file_as_string("res://scripts/systems/BuildingPlacementGeometry.gd")
-	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") or not placement_geometry_source.contains("const SIDEWALK_WIDTH: float = 0.7") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
+	if not road_source.contains("const SIDEWALK_CLEAR_WIDTH: float = PlacementGeometry.SIDEWALK_WIDTH") or not placement_geometry_source.contains("const SIDEWALK_WIDTH: float = RoadProfiles.LEGACY_SIDEWALK_WIDTH") or not road_source.contains("func _get_road_cross_section(") or not road_source.contains("func _add_stop_line(") or not road_source.contains("func _add_crosswalk(") or not road_source.contains("func _create_sidewalk_texture(") or not road_source.contains("const PAVER_SIZE := 16"):
 		push_error("[VisualPresentationSmoke] City roads must render integrated 0.7 m sidewalks and marked T/cross intersections")
 		get_tree().quit(1)
 		return
