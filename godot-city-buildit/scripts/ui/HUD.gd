@@ -6468,9 +6468,7 @@ func _settings_close_style(fill: Color) -> StyleBoxFlat:
 
 
 func _settings_button_hover(button: Control, hovered: bool) -> void:
-	# Pointer events are still exercised by headless UI smokes, but cosmetic
-	# hover tweens have no visual value there and can outlive rebuilt controls.
-	if DisplayServer.get_name() == "headless" or not is_instance_valid(button):
+	if not is_instance_valid(button):
 		return
 	var target := Color(1.045, 1.065, 1.08, 1.0) if hovered else Color.WHITE
 	var tween := button.create_tween()
@@ -6478,9 +6476,7 @@ func _settings_button_hover(button: Control, hovered: bool) -> void:
 
 
 func _settings_button_press(button: Control) -> void:
-	# Keep the press animation for real display backends only. Headless tests
-	# intentionally rebuild settings controls synchronously during input.
-	if DisplayServer.get_name() == "headless" or not is_instance_valid(button):
+	if not is_instance_valid(button):
 		return
 	var tween := button.create_tween()
 	tween.tween_property(button, "modulate", Color(0.88, 0.94, 0.98, 1.0), 0.055).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
