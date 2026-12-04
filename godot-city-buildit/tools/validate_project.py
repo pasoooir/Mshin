@@ -1465,6 +1465,7 @@ for contract in [
     "func adjust_orbit(delta_degrees: float) -> void:",
     "func adjust_tilt(delta_degrees: float) -> void:",
     "func reset_view() -> void:",
+    "func _on_viewport_size_changed() -> void:",
     "camera_orbit_left",
     "camera_orbit_right",
     "camera_tilt_up",
