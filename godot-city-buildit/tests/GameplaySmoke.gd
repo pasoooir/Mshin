@@ -2702,6 +2702,11 @@ func _test_gateway_vehicle_route(road_system) -> void:
 			# scene; otherwise a manually stepped vehicle can wait forever at red.
 			TrafficManager._update_junction_controllers(0.25)
 			vehicle._process(0.25)
+		if not bool(completion_probe["completed"]) and is_instance_valid(vehicle):
+			var stalled_index: int = vehicle._segment_index
+			var stalled_from: Vector2i = vehicle.route[stalled_index]
+			var stalled_to: Vector2i = vehicle.route[stalled_index + 1] if stalled_index + 1 < vehicle.route.size() else stalled_from
+			print("[GameplaySmoke] Vehicle round-trip diagnostic index=%d/%d progress=%.3f speed=%.3f from=%s to=%s junction=%s signal=%s" % [stalled_index, vehicle.route.size(), vehicle._segment_progress, vehicle.current_speed, stalled_from, stalled_to, TrafficManager.is_junction_cell(stalled_to), TrafficManager._junction_signal_states.get(stalled_to, {})])
 		_check(bool(completion_probe["completed"]), "A circulating vehicle must complete its full outbound-and-return route instead of stalling or disappearing.")
 		if bool(completion_probe["completed"]):
 			var completed_position: Vector3 = completion_probe["position"]
