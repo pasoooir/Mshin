@@ -308,7 +308,7 @@ func _create_button(data: Dictionary) -> BaseButton:
 		# TextureButton has no Button StyleBox, so no theme, hover or focus state
 		# can paint a card behind the transparent hard-hat PNG.
 		var marker := TextureButton.new()
-		marker.texture_normal = load("res://assets/icons/ui/hard_hat_marker.png") as Texture2D
+		marker.texture_normal = load("res://assets/icons/hard_hat_3d.png") as Texture2D
 		marker.texture_hover = marker.texture_normal
 		marker.texture_pressed = marker.texture_normal
 		marker.texture_disabled = marker.texture_normal
@@ -318,7 +318,7 @@ func _create_button(data: Dictionary) -> BaseButton:
 	else:
 		button = NotificationVisualScript.new() as Button
 	button.name = "BuildingNotice_%s_%s" % [str(data.building.building_id), kind]
-	var button_size := Vector2(42.0, 42.0) if is_upgrade else PRODUCT_BUTTON_SIZE
+	var button_size := Vector2(56.0, 56.0) if is_upgrade else PRODUCT_BUTTON_SIZE
 	button.custom_minimum_size = button_size
 	button.size = button_size
 	button.focus_mode = Control.FOCUS_NONE
