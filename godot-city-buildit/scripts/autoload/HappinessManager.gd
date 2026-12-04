@@ -193,15 +193,15 @@ func _immigration_service_factor(has_power: bool, has_water: bool, has_extra: bo
 func _home_has_extra_service(home: Node3D) -> bool:
 	if _nearby_bonus(home, "park", PARK_RADIUS, 1.0) > 0.0:
 		return true
-	if _nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0):
+	if _nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS):
 		return true
-	if _nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0):
+	if _nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS):
 		return true
 	if _nearby_sewage_service(home):
 		return true
 	if _nearby_waste_service(home):
 		return true
-	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0):
+	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS):
 		return true
 	return false
 
@@ -248,9 +248,9 @@ func calculate_home_happiness(home: Node3D) -> float:
 	if industrial_distance < INDUSTRIAL_POLLUTION_RADIUS:
 		score -= lerpf(CityRules.MSHIN_INDUSTRIAL_POLLUTION_MAX_PENALTY, CityRules.MSHIN_INDUSTRIAL_POLLUTION_MIN_PENALTY, clampf(industrial_distance / INDUSTRIAL_POLLUTION_RADIUS, 0.0, 1.0))
 
-	if _nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0):
+	if _nearby_service_group(home, FIRE_SERVICE_GROUP, CityRules.MSHIN_FIRE_COVERAGE_RADIUS):
 		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
-	if _nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0):
+	if _nearby_service_group(home, POLICE_SERVICE_GROUP, CityRules.MSHIN_POLICE_COVERAGE_RADIUS):
 		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
 	# Sewage demand begins at City Level 8; Waste Management begins at Level 14.
 	# A served home keeps the existing +6 Mshin service bonus; an unmet demand
@@ -267,7 +267,7 @@ func calculate_home_happiness(home: Node3D) -> float:
 			score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA
 	if has_node("/root/TrafficManager"):
 		score += TrafficManager.get_happiness_penalty()
-	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0):
+	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, CityRules.MSHIN_HEALTH_COVERAGE_RADIUS):
 		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
 	return clampf(score, 0.0, 100.0)
 
