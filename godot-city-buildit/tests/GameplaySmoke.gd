@@ -60,6 +60,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 	traffic_test_fleet_signal_count += 1
 
 func _ready() -> void:
+	print("[GameplaySmokeTrace] ENTER _ready")
 	_test_building_placement_geometry_profile()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
@@ -79,6 +80,7 @@ func _ready() -> void:
 
 
 func _test_building_placement_geometry_profile() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_building_placement_geometry_profile")
 	var geometry = BuildingPlacementGeometryScript
 	_check(is_equal_approx(geometry.GRID_SIZE, 2.0), "Building placement and roads must share the 2 m grid.")
 	_check(is_equal_approx(geometry.ASPHALT_WIDTH, 7.4), "Building clearance must use the exact 7.4 m road carriageway width.")
@@ -119,6 +121,7 @@ func _test_building_placement_geometry_profile() -> void:
 
 
 func _test_building_placement_transform_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_building_placement_transform_contract")
 	var geometry = BuildingPlacementGeometryScript
 	var anchor := Vector2i(-6, 3)
 	var footprint_sizes := [Vector2i.ONE, Vector2i(2, 2), Vector2i(3, 3), Vector2i(2, 3), Vector2i(4, 2)]
@@ -142,6 +145,7 @@ func _test_building_placement_transform_contract() -> void:
 
 
 func _test_building_access_on_both_frontages(road_system: Node) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_building_access_on_both_frontages")
 	# This fixture owns an isolated Gateway-only graph; never inherit a road
 	# left behind by a preceding integration fixture.
 	road_system.clear_roads()
@@ -175,6 +179,7 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 
 
 func _test_building_placement_save_restore() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_building_placement_save_restore")
 	var snapshot: Dictionary = SaveManager.capture_region_snapshot()
 	var saved_buildings: Array = snapshot.get("buildings", [])
 	var saved_roads: Array = snapshot.get("roads", [])
@@ -205,6 +210,7 @@ func _test_building_placement_save_restore() -> void:
 		_check(BuildManager.has_road_access(anchor, size), "Restored residential building must retain connected sidewalk access to the Gateway.")
 
 func _test_residential_reward_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_residential_reward_contract")
 	var stage_one: Dictionary = ProductionManager.get_residential_upgrade_rewards(1, 52)
 	_check(bool(stage_one.get("available", false)) and int(stage_one.get("target_stage", 0)) == 2, "A Level 1 residential reward preview must target Level 2.")
 	_check(int(stage_one.get("population_gain", -1)) == 52 and int(stage_one.get("xp", -1)) == 62 and int(stage_one.get("simoleons", -1)) == 100, "Residential Level 1→2 preview must match the shared population/XP/Simoleon reward contract.")
@@ -236,6 +242,7 @@ func _test_residential_reward_contract() -> void:
 
 
 func _test_production_store_catalog_integrity() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_production_store_catalog_integrity")
 	var expected_recipe_counts := {
 		"building_supplies": 6, "hardware_store": 6, "furniture_store": 5,
 		"farmers_market": 7, "donut_shop": 6, "home_appliances": 5,
@@ -261,6 +268,7 @@ func _test_production_store_catalog_integrity() -> void:
 	_check(ProductionManager.get_store_recipe_ids("restaurant_traditional").is_empty() and ProductionManager.get_store_recipe_ids("art_supplies").is_empty(), "Mshin custom stores must not inherit recipes from standard SCBI stores.")
 
 func _test_store_building_identity_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_store_building_identity_contract")
 	# Verify exact city building/shop ownership and source-level visual identity
 	# branches without creating renderer resources in headless CI.
 	var store_ids := [
@@ -292,6 +300,7 @@ func _test_store_building_identity_contract() -> void:
 
 
 func _test_commercial_level_unlock_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_commercial_level_unlock_contract")
 	var previous_level := GameManager.level
 	var previous_commercial_unlocks: Array = LevelProgression.unlocked_commercial.duplicate()
 	GameManager.level = 9
@@ -317,6 +326,7 @@ func _test_commercial_level_unlock_contract() -> void:
 
 
 func _test_each_store_direct_production() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_each_store_direct_production")
 	# Exercise every verified product in all 14 standard stores through the
 	# real inventory -> enqueue -> timer -> READY -> collect lifecycle.
 	# Recipe inputs and quantities are read only from ProductionManager.
@@ -405,6 +415,7 @@ func _test_each_store_direct_production() -> void:
 		hud.call("_update_service_warning_banner")
 
 func _test_all_store_production_panels(hud: Node) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_all_store_production_panels")
 	# Exercise the real HUD store workspace for every standard commercial
 	# building, not only the Hardware Store regression fixture.
 	var store_ids := [
@@ -462,6 +473,7 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		await get_tree().process_frame
 
 func _test_road_upgrade_capacity_labels() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_upgrade_capacity_labels")
 	var road_probe := RoadSystemScript.new()
 	var expected_labels := [
 		"Local street",
@@ -478,6 +490,7 @@ func _test_road_upgrade_capacity_labels() -> void:
 
 
 func _test_road_preview_asphalt_material() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_preview_asphalt_material")
 	var road_probe := RoadSystemScript.new()
 	var expected_materials: Array[Material] = [
 		road_probe.call("_get_asphalt_material"),
@@ -501,6 +514,7 @@ func _test_road_preview_asphalt_material() -> void:
 	road_probe.free()
 
 func _test_straight_road_stroke_lock() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_straight_road_stroke_lock")
 	var one_tile_tap: Array[Vector2i] = [Vector2i(11, 10)]
 	var empty_stroke: Array[Vector2i] = []
 	_check(CityInputScript.should_commit_road_stroke(one_tile_tap), "A valid one-tile road tap must commit when the pointer is released without a drag.")
@@ -526,6 +540,7 @@ func _test_straight_road_stroke_lock() -> void:
 	_check(locked_turn.turn_direction == Vector2i.DOWN and locked_turn.turn_distance == 0, "Once selected, a turn direction must remain locked rather than flipping from touch jitter.")
 
 func _test_camera_gesture_math() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_camera_gesture_math")
 	var blocked_touch := InputEventScreenTouch.new()
 	var blocked_drag := InputEventScreenDrag.new()
 	var blocked_key := InputEventKey.new()
@@ -602,6 +617,7 @@ func _test_camera_gesture_math() -> void:
 
 
 func _test_camera_motion_limits() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_camera_motion_limits")
 	_check(is_equal_approx(CameraControllerScript.camera_step_delta(-0.5), 0.0), "Negative frame deltas must never move the camera.")
 	_check(is_equal_approx(CameraControllerScript.camera_step_delta(0.05), 0.05), "Normal frame deltas must remain unchanged.")
 	_check(is_equal_approx(CameraControllerScript.camera_step_delta(0.5), 0.1), "A long frame or resume spike must be capped at the documented 100 ms camera step.")
@@ -654,6 +670,7 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.free()
 
 func _test_hud_touch_session_ownership() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_hud_touch_session_ownership")
 	var escape := InputEventKey.new()
 	escape.pressed = true
 	escape.keycode = KEY_ESCAPE
@@ -693,6 +710,7 @@ func _test_hud_touch_session_ownership() -> void:
 
 
 func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_mixed_hud_world_touch_isolation")
 	var hud := get_node_or_null("HUD")
 	_check(is_instance_valid(hud) and is_instance_valid(camera) and is_instance_valid(city_input), "Mixed HUD/world touch test requires the live HUD, camera and CityInput nodes.")
 	if not is_instance_valid(hud) or not is_instance_valid(camera) or not is_instance_valid(city_input):
@@ -823,6 +841,7 @@ func _confirm_catalog_build(hud) -> void:
 				_check(child.get_theme_stylebox(state).get_class() == "StyleBoxEmpty", "Pressing BUILD must keep every submenu item background transparent.")
 
 func _test_construction_bom_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_construction_bom_contract")
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	for type_id in BuildManager.building_types:
 		var type_key := str(type_id)
@@ -864,6 +883,7 @@ func _test_construction_bom_contract() -> void:
 	StorageManager.from_save_dict(previous_storage)
 
 func _test_non_residential_upgrade_execution() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_non_residential_upgrade_execution")
 	var wind = _find_building("power_wind")
 	_check(is_instance_valid(wind), "Non-residential upgrade smoke test requires the placed wind power building.")
 	if not is_instance_valid(wind):
@@ -925,6 +945,7 @@ func _test_non_residential_upgrade_execution() -> void:
 	EconomyManager.simoleons = previous_money
 
 func _test_construction_cancellation_ui() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_construction_cancellation_ui")
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var previous_money := EconomyManager.simoleons
 	var funded_money := maxi(previous_money, 500)
@@ -1021,6 +1042,7 @@ func _test_construction_cancellation_ui() -> void:
 
 
 func _test_residential_upgrade_cancel_ui() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_residential_upgrade_cancel_ui")
 	var home = _find_building("residential_1")
 	if not is_instance_valid(home):
 		home = _find_building("residential_villa")
@@ -1136,6 +1158,7 @@ func _tap_mouse_control(control: Control) -> void:
 
 
 func _test_building_notification_grouping() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_building_notification_grouping")
 	var component := ProductionComponentScript.new()
 	component.shop_id = "building_supplies"
 	component.slot_count = 3
@@ -1204,6 +1227,7 @@ func _test_building_notification_grouping() -> void:
 	await get_tree().process_frame
 
 func _test_live_production_queue_eta() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_live_production_queue_eta")
 	var queue_probe = ProductionComponentScript.new()
 	queue_probe.shop_id = "building_supplies"
 	queue_probe.slot_count = 3
@@ -1277,6 +1301,7 @@ func _test_live_production_queue_eta() -> void:
 	await get_tree().process_frame
 
 func _test_automatic_production_chain() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_automatic_production_chain")
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var previous_simoleons := EconomyManager.simoleons
 	# Factory raw-material jobs charge an operating fee. Keep this scheduler
@@ -1539,6 +1564,7 @@ func _test_automatic_production_chain() -> void:
 
 
 func _test_live_production_cost_propagation() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_live_production_cost_propagation")
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var previous_level := GameManager.level
 	var previous_experience := GameManager.experience
@@ -1573,6 +1599,7 @@ func _test_live_production_cost_propagation() -> void:
 	await get_tree().process_frame
 
 func _test_live_macro_economy_snapshot() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_live_macro_economy_snapshot")
 	var balance_before := EconomyManager.simoleons
 	var snapshot: Dictionary = MacroEconomySimulatorScript.simulate_live_city({
 		"horizon_seconds": 0,
@@ -1633,6 +1660,7 @@ func _test_live_macro_economy_snapshot() -> void:
 
 
 func _test_recipe_dependency_graph_validation() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_recipe_dependency_graph_validation")
 	var baseline := ProductionManager.get_recipe_validation_report()
 	_check(int(baseline.get("recipe_count", 0)) == ProductionManager.crafted_items.size(), "Recipe graph validator must inspect every crafted definition.")
 	# Catalog-only products must never shadow an enabled product or be
@@ -1698,6 +1726,7 @@ func _test_recipe_dependency_graph_validation() -> void:
 	ProductionManager._recipe_validation_report = ProductionManager.get_recipe_validation_report()
 
 func _test_storage_and_production_chain() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_storage_and_production_chain")
 	var saved_simoleons := EconomyManager.simoleons
 	# Regression coverage for newly enabled recipes. Values use the current
 	# 2024 commercial-store variant where the reference documents a variant.
@@ -1943,6 +1972,7 @@ func _test_storage_and_production_chain() -> void:
 	EconomyManager.simoleons = saved_simoleons
 
 func _test_production_queue_stress() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_production_queue_stress")
 	var saved_simoleons := EconomyManager.simoleons
 	var saved_storage: Dictionary = StorageManager.to_save_dict()
 	var saved_level := GameManager.level
@@ -2013,6 +2043,7 @@ func _test_production_queue_stress() -> void:
 	EconomyManager.simoleons = saved_simoleons
 
 func _test_wind_turbine_rotor_animation() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_wind_turbine_rotor_animation")
 	# Use the real scene so every @onready node path exists in the test fixture.
 	var test_building: Building = BuildingScene.instantiate()
 	add_child(test_building)
@@ -2033,6 +2064,7 @@ func _test_wind_turbine_rotor_animation() -> void:
 	test_building.free()
 
 func _test_immigration_coefficients() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_immigration_coefficients")
 	_check(is_equal_approx(HappinessManager._immigration_happiness_factor(60.0), 0.3), "Immigration happiness factor at 60% must be 0.3.")
 	_check(is_equal_approx(HappinessManager._immigration_happiness_factor(70.0), 0.55), "Immigration happiness factor at 70% must be 0.55.")
 	_check(is_equal_approx(HappinessManager._immigration_happiness_factor(80.0), 0.8), "Immigration happiness factor at 80% must be 0.8.")
@@ -2072,6 +2104,7 @@ func _test_immigration_coefficients() -> void:
 	_check(LevelProgression.get_xp_for_level(21) == 21 * CityRules.XP_FALLBACK_MULTIPLIER, "The post-Level-20 XP extrapolation must be explicit and centrally owned.")
 
 func _test_traffic_manager_frame_budget() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_traffic_manager_frame_budget")
 	_check(is_equal_approx(TrafficManager.JUNCTION_CONTROLLER_INTERVAL, 0.1), "Junction signal bookkeeping must run at a bounded 10 Hz cadence, not every render frame.")
 	_check(is_equal_approx(TrafficManager.VEHICLE_PRUNE_INTERVAL, 0.5), "Vehicle-list and reservation pruning must be throttled to twice per second.")
 	_check(is_equal_approx(TrafficManager.EMERGENCY_DISPATCH_SCAN_INTERVAL, 0.5), "Emergency-station scans must not traverse every building on every render frame.")
@@ -2090,6 +2123,7 @@ func _test_traffic_manager_frame_budget() -> void:
 	TrafficManager._last_emitted_emergency_count = previous_emergency
 
 func _test_camera_focus_math() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_camera_focus_math")
 	var current := Vector3(-9.0, 0.0, 2.5)
 	var target := Vector3(18.0, 0.0, -12.0)
 	var focused_step := CameraControllerScript.interpolate_focus(current, target, 0.1, 8.0)
@@ -2103,6 +2137,7 @@ func _test_camera_focus_math() -> void:
 	focus_rig.free()
 
 func _test_camera_inertia_math() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_camera_inertia_math")
 	var responsive_step := CameraControllerScript.camera_step_delta(1.0 / 20.0)
 	_check(is_equal_approx(responsive_step, 1.0 / 20.0), "Camera inertia must use the full elapsed frame time at 20 FPS instead of silently slowing down.")
 	var hitch_step := CameraControllerScript.camera_step_delta(0.25)
@@ -2150,6 +2185,7 @@ func _test_camera_inertia_math() -> void:
 	_check(is_equal_approx(normalized_pan_720, normalized_pan_1440), "Equivalent normalized touch drags must move the same world distance on different resolutions.")
 
 func _test_account_profile_restore_isolation() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_account_profile_restore_isolation")
 	_check(SaveManager.persistence_ready, "Account profile restoration must wait until the local city save system is ready.")
 	if not SaveManager.persistence_ready:
 		return
@@ -2209,6 +2245,7 @@ func _test_account_profile_restore_isolation() -> void:
 
 
 func _test_camera_touch_gesture_integration() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_camera_touch_gesture_integration")
 	var camera_rig = get_tree().current_scene.get_node_or_null("CameraRig")
 	_check(camera_rig != null, "The live city scene must expose its CameraRig for touch-input integration tests.")
 	if camera_rig == null:
@@ -2332,6 +2369,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._refresh_processing()
 
 func _test_road_gateway_connectivity(road_system) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_gateway_connectivity")
 	var saved_simoleons := EconomyManager.simoleons
 	road_system.clear_roads()
 	road_system.seed_starter_access()
@@ -2548,6 +2586,7 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	EconomyManager.simoleons = saved_simoleons
 
 func _test_road_traffic_capacity(road_system) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_traffic_capacity")
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
 	var saved_money := EconomyManager.simoleons
@@ -2580,6 +2619,7 @@ func _test_road_traffic_capacity(road_system) -> void:
 	TrafficManager.recalculate_from_roads()
 
 func _test_gateway_vehicle_route(road_system) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_gateway_vehicle_route")
 	var previous_enabled: bool = TrafficManager.vehicle_simulation_enabled
 	TrafficManager.vehicle_simulation_enabled = false
 	TrafficManager.clear_active_vehicle()
@@ -2659,6 +2699,7 @@ func _test_gateway_vehicle_route(road_system) -> void:
 	TrafficManager.recalculate_from_roads()
 
 func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_traffic_lane_rules_and_emergency_fleet")
 	var previous_simulation_enabled: bool = TrafficManager.vehicle_simulation_enabled
 	TrafficManager.vehicle_simulation_enabled = false
 	var traffic_test_world := get_node("World") as Node3D
@@ -3102,6 +3143,7 @@ func _surface_tool_vertex_count(surface_tool: SurfaceTool) -> int:
 	return vertices.size()
 
 func _test_road_painting_drag(road_system) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_painting_drag")
 	var vehicle_half_width: float = BuildingPlacementGeometryScript.VEHICLE_HALF_WIDTH
 	var pedestrian_edge: float = road_system._pedestrian_edge_offset(vehicle_half_width)
 	var road_cross_section: Dictionary = road_system._get_road_cross_section(1)
@@ -3290,6 +3332,7 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 		placed.queue_free()
 
 func _test_drag_gestures_do_not_place() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_drag_gestures_do_not_place")
 	var input_node = get_node("CityInput")
 	var active_camera: Camera3D = get_viewport().get_camera_3d()
 
@@ -3346,6 +3389,7 @@ func _node_has_label_text_containing(node: Node, expected: String) -> bool:
 	return false
 
 func _test_build_menu_visibility() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_build_menu_visibility")
 	# Allow the dynamically-created HUD containers to complete their first layout pass.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -3795,6 +3839,7 @@ func _create_service_test_home(building_id: String, service_demand: int, grid_po
 	return home
 
 func _test_sewage_service_happiness() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_sewage_service_happiness")
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
@@ -3871,6 +3916,7 @@ func _test_sewage_service_happiness() -> void:
 	ServiceManager.recalculate_from_buildings()
 
 func _test_power_water_coverage_preview() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_power_water_coverage_preview")
 	var power_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["power_wind"])
 	var water_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["water_tower"])
 	var sewage_preview: Dictionary = GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["sewage_small"])
@@ -3887,6 +3933,7 @@ func _test_power_water_coverage_preview() -> void:
 	_check(not bool(GhostPreviewScript.get_coverage_preview_data(BuildManager.building_types["factory_small"]).get("visible", false)), "Non-service buildings must not show a coverage preview.")
 
 func _test_waste_service_happiness() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_waste_service_happiness")
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
@@ -3967,6 +4014,7 @@ func _test_waste_service_happiness() -> void:
 
 
 func _test_power_water_gateway_access() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_power_water_gateway_access")
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_population := GameManager.population
@@ -4132,6 +4180,7 @@ func _test_power_water_gateway_access() -> void:
 
 
 func _test_emergency_service_tier_happiness() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_emergency_service_tier_happiness")
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_level := GameManager.level
 	var saved_simoleons := EconomyManager.simoleons
@@ -4294,6 +4343,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	ServiceManager.recalculate_from_buildings()
 
 func _test_fire_hazard_state_machine() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_fire_hazard_state_machine")
 	var saved_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var saved_timers: Dictionary = FireHazardManager.unprotected_time.duplicate()
 	var saved_smoking: Dictionary = FireHazardManager.smoking_ids.duplicate()
@@ -4411,6 +4461,7 @@ func _test_fire_hazard_state_machine() -> void:
 	FireHazardManager.on_city_changed()
 
 func _test_placement_rotation_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_placement_rotation_contract")
 	var rectangular_definition := {"size": Vector2i(2, 3)}
 	var rotated_definition: Dictionary = BuildManager._definition_for_rotation(rectangular_definition, 1)
 	_check(rotated_definition.get("size") == Vector2i(3, 2), "A quarter-turn must swap a rectangular building footprint.")
@@ -4440,6 +4491,7 @@ func _test_placement_rotation_contract() -> void:
 	BuildManager.cancel_placement()
 
 func _test_building_model_loader_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_building_model_loader_contract")
 	var surface_types := ["plaster", "brick", "wood", "glass", "metal", "roof", "concrete"]
 	var generated_surface_bytes: Dictionary = {}
 	for surface_type in surface_types:
@@ -4649,6 +4701,7 @@ func _measure_visual_mesh_max_y(root: Node3D) -> float:
 
 
 func _test_residential_construction_progress_math() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_residential_construction_progress_math")
 	var probe := Building.new()
 	probe.definition = {"category":"residential", "subtype":"villa"}
 	probe.status = "completed"
@@ -4676,6 +4729,7 @@ func _test_residential_construction_progress_math() -> void:
 
 
 func _test_residential_six_stage_visual_growth() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_residential_six_stage_visual_growth")
 	# Build the same procedural residential geometry used by the fallback path,
 	# then measure the real mesh bounds rather than trusting stage labels or source text.
 	var expected_floors := [1, 2, 3, 7, 9, 12]
@@ -4721,6 +4775,7 @@ func _test_residential_six_stage_visual_growth() -> void:
 
 
 func _test_regional_building_and_material_gates() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_regional_building_and_material_gates")
 	var previous_region := RegionManager.active_region_id
 	var previous_level := GameManager.level
 	var previous_factory_count := BuildManager.factory_count
@@ -4783,6 +4838,7 @@ func _test_regional_building_and_material_gates() -> void:
 	GameManager.level_changed.emit(GameManager.level)
 
 func _test_region_storage_save_precedence() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_region_storage_save_precedence")
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var regional_storage := {"capacity": 75, "items": {"coconut": 4, "herbs": 2}}
 	var legacy_storage := {"capacity": 50, "items": {"metal": 9}}
@@ -4794,6 +4850,7 @@ func _test_region_storage_save_precedence() -> void:
 
 
 func _test_inter_region_trade_transaction() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_inter_region_trade_transaction")
 	var previous_level := GameManager.level
 	var previous_population := GameManager.population
 	var previous_active := RegionManager.active_region_id
@@ -4836,6 +4893,7 @@ func _test_inter_region_trade_transaction() -> void:
 
 
 func _test_region_city_snapshots() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_region_city_snapshots")
 	_test_region_storage_save_precedence()
 	_test_inter_region_trade_transaction()
 	var previous_regions: Dictionary = RegionManager.to_save_dict()
@@ -4890,6 +4948,7 @@ func _test_region_city_snapshots() -> void:
 	GameManager.level_changed.emit(GameManager.level)
 
 func _test_achievements() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_achievements")
 	var previous_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var previous_achievements: Dictionary = AchievementManager.to_save_dict()
 	var previous_level := GameManager.level
@@ -4975,6 +5034,7 @@ func _test_achievements() -> void:
 		node.queue_free()
 
 func _test_epic_project_core() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_epic_project_core")
 	var previous_buildings: Dictionary = BuildManager.buildings.duplicate()
 	var previous_level := GameManager.level
 	var previous_population := GameManager.population
@@ -5051,6 +5111,7 @@ func _test_epic_project_core() -> void:
 	park.queue_free()
 
 func _test_mobile_haptics_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_mobile_haptics_contract")
 	_check(HapticsManager.get_pulse_duration_ms("place") == 18, "Successful building placement must use the short 18 ms haptic pulse.")
 	_check(HapticsManager.get_pulse_duration_ms("collect") == 26, "Successful product collection must use the 26 ms haptic pulse.")
 	_check(HapticsManager.get_pulse_duration_ms("unsupported") == 0, "Unknown haptic events must not request vibration.")
@@ -5069,6 +5130,7 @@ func _test_mobile_haptics_contract() -> void:
 	_check(not HapticsManager.pulse(0), "A zero-duration haptic request must be rejected safely on unsupported platforms.")
 
 func _test_trade_depot_and_global_market() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_trade_depot_and_global_market")
 	var previous_population := GameManager.population
 	var previous_simoleons := EconomyManager.simoleons
 	var previous_keys := EconomyManager.golden_keys
@@ -5263,6 +5325,7 @@ func _test_trade_depot_and_global_market() -> void:
 		failures.append("Gameplay smoke test could not restore the pre-test city JSON after trade persistence checks.")
 
 func _test_citizen_feedback_bubbles() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_citizen_feedback_bubbles")
 	var feedback_manager = get_node_or_null("CitizenFeedback")
 	_check(feedback_manager != null and feedback_manager.has_method("get_feedback_for_home"), "Citizen feedback bubble layer must be present in the main city scene.")
 	var home := FireHazardTestBuilding.new()
@@ -5303,6 +5366,7 @@ func _test_citizen_feedback_bubbles() -> void:
 
 
 func _test_settings_panel_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_settings_panel_contract")
 	var hud = get_node_or_null("HUD")
 	_check(hud != null, "Settings acceptance requires the main HUD.")
 	if hud == null:
@@ -5548,6 +5612,7 @@ func _test_settings_panel_contract() -> void:
 
 
 func _test_performance_benchmark_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_performance_benchmark_contract")
 	var samples: Array[float] = [1.0 / 60.0, 1.0 / 60.0, 1.0 / 30.0]
 	var summary: Dictionary = PerformanceMonitor.summarize_frame_times(samples)
 	_check(int(summary.get("frame_count", 0)) == 3, "Performance benchmark must count every sampled frame.")
@@ -5566,6 +5631,7 @@ func _test_performance_benchmark_contract() -> void:
 	_check(not PerformanceMonitor.benchmark_running, "Performance benchmark must be cancellable.")
 
 func _test_audio_manager_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_audio_manager_contract")
 	_check(AudioManager.is_audio_ready(), "AudioManager must initialize local music, ambience and all sound-effect streams.")
 	var audio_status: Dictionary = AudioManager.get_audio_status()
 	_check(bool(audio_status.get("ready", false)), "Audio status must report a ready audio service.")
@@ -5584,6 +5650,7 @@ func _test_audio_manager_contract() -> void:
 
 
 func _test_tutorial_guide_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_tutorial_guide_contract")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var level_hud := get_node_or_null("HUD")
@@ -5758,6 +5825,7 @@ func _test_tutorial_guide_contract() -> void:
 
 
 func _test_city_name_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_city_name_contract")
 	var previous_name := GameManager.city_name
 	_check(not GameManager.set_city_name("   "), "City name must reject blank input.")
 	_check(GameManager.set_city_name("New Harbor"), "City name must accept a non-empty player-entered value.")
@@ -5766,6 +5834,7 @@ func _test_city_name_contract() -> void:
 	GameManager.city_name = previous_name
 
 func _test_mayor_xp_progression() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_mayor_xp_progression")
 	var previous_level := GameManager.level
 	var previous_experience := GameManager.experience
 	var previous_simoleons := EconomyManager.simoleons
@@ -5814,6 +5883,7 @@ func _test_mayor_xp_progression() -> void:
 		GameManager.level_up_rewarded.connect(hud._on_level_up_rewarded)
 
 func _test_persistence_event_signal_coverage() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_persistence_event_signal_coverage")
 	var previous_ready := SaveManager.persistence_ready
 	var previous_loading := SaveManager.is_loading
 	var previous_pending := SaveManager._save_pending
@@ -5844,6 +5914,7 @@ func _test_persistence_event_signal_coverage() -> void:
 
 
 func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
+	print("[GameplaySmokeTrace] ENTER _test_traffic_pedestrian_round_trip_contract")
 	# Residential traffic must use a closed route whose final road cell is the
 	# exact frontage cell from which the vehicle departed.
 	var home_access: Vector2i = road_system.GATEWAY_ROAD_CELL
@@ -5894,6 +5965,7 @@ func _test_traffic_pedestrian_round_trip_contract(road_system) -> void:
 					pedestrian_probe.queue_free()
 
 func _run_gameplay_test() -> void:
+	print("[GameplaySmokeTrace] ENTER _run_gameplay_test")
 	await get_tree().process_frame
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
@@ -7446,6 +7518,7 @@ func _finish(exit_code: int = 0) -> void:
 
 
 func _test_world_presentation_mobile_shadow_budget() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_world_presentation_mobile_shadow_budget")
 	# Exercise the actual procedural batches in headless CI; the main scene
 	# intentionally uses lightweight marker nodes in that environment.
 	var previous_quality := GraphicsSettingsManager.quality
@@ -7492,6 +7565,7 @@ func _test_world_presentation_mobile_shadow_budget() -> void:
 	await get_tree().process_frame
 
 func _test_performance_monitor_aggregation() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_performance_monitor_aggregation")
 	var samples: Array[float] = [10.0, 20.0, 30.0, 40.0]
 	var summary: Dictionary = PerformanceMonitorScript.summarize_numeric_samples(samples)
 	_check(int(summary.get("sample_count", 0)) == 4, "Render metrics must count every sampled frame.")
@@ -7510,6 +7584,7 @@ func _test_performance_monitor_aggregation() -> void:
 
 
 func _test_store_recipe_requires_physical_inventory() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_store_recipe_requires_physical_inventory")
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var previous_level := GameManager.level
 	GameManager.level = 1
