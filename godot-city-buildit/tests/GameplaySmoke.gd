@@ -2760,8 +2760,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(not TrafficManager.is_frontmost_vehicle_in_lane(follower), "A vehicle with another vehicle ahead in its lane must not be treated as the frontmost stopped vehicle.")
 	_check(TrafficManager.is_frontmost_vehicle_in_lane(leader), "The leading vehicle with no vehicle ahead in its lane must be eligible for the four-second release.")
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
-	leader.route_distance = 10.0
-	leader.global_position = Vector3(2.0, 0.0, 0.0)
+	leader.route_distance = 1.0
+	leader.global_position = Vector3(0.5, 0.0, 0.0)
 	leader.current_speed = 0.0
 	_check(not TrafficManager._can_overtake_on_right(follower, leader), "A local street with one lane per direction must never permit passing within its narrow carriageway.")
 	TrafficManager._update_city_overtake_state(follower)
