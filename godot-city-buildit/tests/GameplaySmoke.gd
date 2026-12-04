@@ -4207,7 +4207,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	var service_cases := {
 		"fire": {"relief": 8.0, "served_key": "fire_served_ids", "ids": ["fire_station_small", "fire_station", "fire_station_deluxe"]},
 		"police": {"relief": 8.0, "served_key": "police_served_ids", "ids": ["police_station", "police_small", "police_basic", "police_precinct"]},
-		"health": {"bonus": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
+		"health": {"relief": 8.0, "served_key": "health_served_ids", "ids": ["clinic_small", "clinic", "hospital"]}
 	}
 	for service_group in service_cases:
 		var service_case: Dictionary = service_cases[service_group]
