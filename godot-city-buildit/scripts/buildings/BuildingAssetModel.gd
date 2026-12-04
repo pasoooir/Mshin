@@ -205,7 +205,6 @@ func _build_reference_style_tower(body_height: float, floor_count: int, beige_si
 	var facade_offset := 1.505
 	var window_height := (body_height - 0.18) / float(floor_count)
 	for side in range(4):
-		var side_rotation := 0.0 if side % 2 == 0 else PI * 0.5
 		var side_sign := 1.0 if side < 2 else -1.0
 		var facade_z := facade_offset * side_sign if side % 2 == 0 else 0.0
 		var facade_x := facade_offset * side_sign if side % 2 == 1 else 0.0
