@@ -13,6 +13,21 @@ const LEVEL_XP_REQUIREMENTS := {
 }
 const LEVEL_UP_SIMOLEONS_PER_LEVEL := 100
 const LEVEL_UP_GOLDEN_KEYS := 1
+const POPULATION_UNLOCK_BASIC_FACTORY_UPGRADE := 4000
+const POPULATION_UNLOCK_TRADE_DEPOT := 8000
+const POPULATION_UNLOCK_GLOBAL_TRADE_HQ := 10000
+const POPULATION_UNLOCK_MONSTER_TROUBLE := 12000
+const POPULATION_UNLOCK_CARGO_SHIP := 20000
+const POPULATION_UNLOCK_MASS_PRODUCTION_FACTORY := 27000
+const POPULATION_UNLOCK_HIGH_TECH_FACTORY := 80000
+const POPULATION_UNLOCK_NANO_TECH_FACTORY := 1500000
+const STORAGE_UPGRADE_UNLOCK_LEVEL := 4
+const MSHIN_SIMCASH_TO_SIMOLEONS_RATE := 1000
+const REGION_SUNNY_ISLES_UNLOCK_LEVEL := 25
+const REGION_FROSTY_FJORDS_UNLOCK_LEVEL := 30
+const REGION_CACTUS_CANYON_UNLOCK_LEVEL := 35
+const REGION_GREEN_VALLEY_UNLOCK_LEVEL := 40
+const REGION_LIMESTONE_CLIFFS_UNLOCK_LEVEL := 45
 const MAYOR_LEVEL_UNLOCKS := {
 	1: {"materials": ["metal", "nails"], "factories": 2, "other": ["roads", "residential"]},
 	2: {"materials": ["wood"], "factories": 3},
@@ -47,14 +62,14 @@ const MAYOR_LEVEL_UNLOCKS := {
 	58: {"factories": 12}
 }
 const POPULATION_UNLOCKS := {
-	4000: "basic_factory_upgrade",
-	8000: "trade_depot",
-	10000: "global_trade_hq",
-	12000: "monster_trouble",
-	20000: "cargo_ship",
-	27000: "mass_production_factory",
-	80000: "high_tech_factory",
-	1500000: "nano_tech_factory"
+	POPULATION_UNLOCK_BASIC_FACTORY_UPGRADE: "basic_factory_upgrade",
+	POPULATION_UNLOCK_TRADE_DEPOT: "trade_depot",
+	POPULATION_UNLOCK_GLOBAL_TRADE_HQ: "global_trade_hq",
+	POPULATION_UNLOCK_MONSTER_TROUBLE: "monster_trouble",
+	POPULATION_UNLOCK_CARGO_SHIP: "cargo_ship",
+	POPULATION_UNLOCK_MASS_PRODUCTION_FACTORY: "mass_production_factory",
+	POPULATION_UNLOCK_HIGH_TECH_FACTORY: "high_tech_factory",
+	POPULATION_UNLOCK_NANO_TECH_FACTORY: "nano_tech_factory"
 }
 const FACTORY_LIMITS := {1:2, 2:3, 3:4, 6:5, 12:6, 18:7, 24:8, 30:9, 37:10, 46:11, 58:12}
 
