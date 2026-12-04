@@ -475,11 +475,6 @@ func _get_roof_anchor(building: Node3D) -> Vector3:
 				var mesh := mesh_instance.mesh
 				if not is_instance_valid(mesh):
 					continue
-				# A Mesh Resource may exist without a RenderingServer RID when the
-				# dummy backend is active. get_aabb() then reaches mesh storage with
-				# a null RID even if DisplayServer reports a non-headless name.
-				if not mesh.get_rid().is_valid():
-					continue
 				var bounds: AABB = mesh_instance.global_transform * mesh.get_aabb()
 				roof_y = maxf(roof_y, bounds.end.y)
 	return Vector3(building_origin.x, roof_y + 1.15, building_origin.z)
