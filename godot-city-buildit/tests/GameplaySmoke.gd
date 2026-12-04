@@ -4545,6 +4545,7 @@ func _test_building_model_loader_contract() -> void:
 		"res://assets/models/commercial/la_commercial_arcade.tscn"
 	]
 	for model_path in model_paths:
+		print("[GameplaySmokeTrace] model path begin ", model_path)
 		if DisplayServer.get_name() == "headless":
 			# The dummy renderer cannot allocate mesh RIDs. Do not ask the glTF
 			# importer to create renderer-backed mesh resources in this process;
@@ -4612,6 +4613,7 @@ func _test_building_model_loader_contract() -> void:
 			if model_path.contains("/commercial/") and not model_path.contains("/la_"):
 				_check(primitive_calls >= 7, "Dedicated commercial builder must retain its trade-specific geometry detail: " + model_path)
 			_check(asset_model_source.contains("func _material(") and asset_model_source.contains("SurfaceLibrary.get_maps(surface)"), "Dedicated procedural assets must retain their local PBR material pipeline: " + model_path)
+			print("[GameplaySmokeTrace] model path validated ", model_path)
 			continue
 		var packed_scene := BuildingModelLoader.load_model_scene(model_path)
 		_check(packed_scene != null, "Required local building model must import and load: " + model_path)
@@ -4644,6 +4646,8 @@ func _test_building_model_loader_contract() -> void:
 		if instance.get_parent() == self:
 			remove_child(instance)
 		instance.free()
+	print("[GameplaySmokeTrace] model path validated ", model_path)
+	print("[GameplaySmokeTrace] model path loop complete")
 	_check(str(BuildManager.building_types["residential_villa"].get("model_path", "")) == model_paths[0], "Villa definitions must select the local villa model.")
 	_check(str(BuildManager.building_types["residential_apartment"].get("model_path", "")) == model_paths[1], "Apartment definitions must select the local mid-rise model.")
 	_check(not str(BuildManager.building_types["residential_apartment"].get("model_path", "")).ends_with("residential_tower_75m.gltf"), "The 75m tower must remain unwired until a compatible large footprint is implemented.")
