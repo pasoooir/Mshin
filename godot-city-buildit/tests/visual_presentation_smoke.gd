@@ -3,11 +3,40 @@ extends Node
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
 
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
+	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	for landmark_contract in [
+		"la_glass_tower",
+		"la_dome_tower",
+		"la_office_tower",
+		"BillboardEmissiveDisplay",
+		"BillboardSteelLeg_"
+	]:
+		if not landmark_source.contains(landmark_contract):
+			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
+			get_tree().quit(1)
+			return
+	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)") or not world_source_for_landmarks.contains("HighwayLandmarkDistrict"):
+		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation and headless scene contract")
+		get_tree().quit(1)
+		return
+	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
+	var billboard_east_edge := HighwayLandmarkDistrictScript.BILLBOARD_POSITION.x + 1.6
+	if billboard_east_edge >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Billboard foundation must remain outside the motorway shoulder and safety edge")
+		get_tree().quit(1)
+		return
+	if HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + 41.0 >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Landmark campus must remain on the western side of the motorway")
+		get_tree().quit(1)
+		return
 	# Every visible inland field must belong to the same expandable city domain.
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(Vector2i(-207, 0)):
 		push_error("[VisualPresentationSmoke] Western rendered land must remain expandable")
