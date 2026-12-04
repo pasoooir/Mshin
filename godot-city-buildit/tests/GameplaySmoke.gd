@@ -533,7 +533,7 @@ func _test_camera_gesture_math() -> void:
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
-	# Pinch-out must reduce camera distance; pinch-in must increase it.
+	# Pinch-in reduces camera distance; pinch-out increases it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
 	var zoom_in := CameraControllerScript.pinch_zoom_delta(150.0, 100.0, 0.045)
 	_check(zoom_out > 0.0, "Pinch-out must zoom out by increasing camera distance.")
@@ -2217,8 +2217,8 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
-	var zoomed_out_distance: float = camera_rig.current_zoom
-	_check(zoomed_out_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
+	var zoomed_in_distance: float = camera_rig.current_zoom
+	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
 	if focal_anchor != null:
 		var projected_anchor: Vector2 = camera_rig.camera.unproject_position(focal_anchor)
@@ -2232,7 +2232,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
-	_check(camera_rig.current_zoom > zoomed_out_distance, "Two-finger pinch outward must zoom out.")
+	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
 	release_second.index = 2
