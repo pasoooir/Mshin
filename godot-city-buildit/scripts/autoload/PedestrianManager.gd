@@ -96,7 +96,7 @@ func _cell_world_center(cell: Vector2i) -> Vector3:
 
 func _sidewalk_point(cell: Vector2i, right: Vector2, side_sign: float) -> Vector3:
 	var center := _cell_world_center(cell)
-	var offset := right * SIDEWALK_OFFSET * side_sign
+	var offset := right * _sidewalk_offset * side_sign
 	return Vector3(center.x + offset.x, PEDESTRIAN_Y, center.z + offset.y)
 
 func _prune_active() -> void:
