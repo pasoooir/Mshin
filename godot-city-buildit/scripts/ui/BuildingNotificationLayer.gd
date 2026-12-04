@@ -466,6 +466,9 @@ func _get_roof_anchor(building: Node3D) -> Vector3:
 	# there forwards a null RID to mesh_get_surface_count and floods CI with engine
 	# errors. Production rendering still measures the actual roof bounds.
 	if DisplayServer.get_name() != "headless" and building.is_inside_tree():
+		if not has_meta("_mesh_bounds_diagnostic_emitted"):
+			set_meta("_mesh_bounds_diagnostic_emitted", true)
+			print("[BuildingNotificationLayer] mesh bounds backend: display=%s renderer=%s" % [DisplayServer.get_name(), RenderingServer.get_video_adapter_name()])
 		var mesh_root := building.get_node_or_null("MeshRoot")
 		if is_instance_valid(mesh_root):
 			for node in mesh_root.find_children("*", "MeshInstance3D", true, false):
