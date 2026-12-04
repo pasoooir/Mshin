@@ -107,6 +107,9 @@ func _test_building_placement_geometry_profile() -> void:
 		var actual: Dictionary = geometry.access_probe(Vector2i(-2, 3), Vector2i(2, 3), index)
 		_check(actual.get("cell", Vector2i.ZERO) == probes[index].cell and actual.get("direction", Vector2i.ZERO) == probes[index].direction, "Road access probe %d must resolve the correct footprint edge." % index)
 	_check(geometry.access_probe(Vector2i.ZERO, Vector2i(2, 2), -1).is_empty() and geometry.access_probe(Vector2i.ZERO, Vector2i(2, 2), 8).is_empty(), "Out-of-range road access probes must be rejected.")
+	var world_probes: Array[Dictionary] = geometry.access_probes_at_world(Vector2(-3.9, 6.1), Vector2i(2, 2))
+	_check(world_probes.size() == 12, "A sub-grid 2x2 footprint must seed access along every grid cell touched by its four continuous edges.")
+	_check(world_probes.size() > 0 and world_probes[0].cell == Vector2i(-2, 3) and world_probes[0].direction == Vector2i(0, -1), "North road-access probes must follow the actual 10 cm-offset footprint edge, not its snapped grid anchor.")
 	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(build_source.contains("BuildingPlacementGeometry.gd") and build_source.contains("is_footprint_clear_of_roads") and build_source.contains("access_probe("), "BuildManager must use the shared geometry profile for clearance and access.")
@@ -130,6 +133,7 @@ func _test_building_placement_transform_contract() -> void:
 	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	var ghost_source := FileAccess.get_file_as_string("res://scripts/systems/GhostPreview.gd")
 	_check(build_source.contains("world_to_footprint_anchor") and build_source.contains("footprint_center_world"), "BuildManager placement and move commits must use the shared footprint transforms.")
+	_check(build_source.contains("func has_road_access_at_world(") and build_source.contains("PlacementGeometry.access_probes_at_world(origin, size)") and build_source.contains("has_road_access_at_world(origin, size)"), "Placement and Move road access must use the exact continuous world-space footprint.")
 	# Touch placement and the ghost now share one continuous world-space
 	# footprint origin. Rotation still uses the legacy grid-centre transform
 	# for existing buildings, while the placement preview uses the exact origin.
@@ -165,6 +169,8 @@ func _test_building_access_on_both_frontages(road_system: Node) -> void:
 			var anchor: Vector2i = fixture["anchor"]
 			var size: Vector2i = fixture["size"]
 			_check(BuildManager.has_road_access(anchor, size), "The %s building must reach a player-built connected street along the continuous sidewalk." % fixture["label"])
+			var offset_origin := Vector2(float(anchor.x) * BuildManager.GRID_SIZE + 0.1, float(anchor.y) * BuildManager.GRID_SIZE + 0.1)
+			_check(BuildManager.has_road_access_at_world(offset_origin, size), "The %s building must retain connected sidewalk access after a 10 cm world-space offset." % fixture["label"])
 			_check(BuildManager.is_cell_free(anchor, size, false, true), "The %s building plot must remain physically clear beside the connected street." % fixture["label"])
 		_check(road_system.remove_road(Vector2i(2, 0)), "Could not remove temporary frontage access road after the access test.")
 	_check(not BuildingPlacementGeometryScript.is_footprint_clear_of_roads(road_system, Vector2i(-4, -4), Vector2i(2, 2), true), "A footprint overlapping the north sidewalk must be rejected.")
