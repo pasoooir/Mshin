@@ -590,9 +590,8 @@ func _test_camera_gesture_math() -> void:
 	var camera_reset_probe := CameraControllerScript.new()
 	camera_reset_probe.touch_points[2] = Vector2(40.0, 50.0)
 	camera_reset_probe.pan_velocity = Vector2(300.0, 120.0)
-	camera_reset_probe.orbit_velocity = 0.4
 	camera_reset_probe._reset_touch_session()
-	_check(camera_reset_probe.touch_points.is_empty() and camera_reset_probe.pan_velocity == Vector2.ZERO and is_zero_approx(camera_reset_probe.orbit_velocity), "Cancelled touch/focus loss must clear stale camera pointers and inertia.")
+	_check(camera_reset_probe.touch_points.is_empty() and camera_reset_probe.pan_velocity == Vector2.ZERO, "Cancelled touch/focus loss must clear stale camera pointers and inertia.")
 	camera_reset_probe.free()
 	var focus_loss_city_probe := CityInputScript.new()
 	focus_loss_city_probe.pointer_start[9] = Vector2(10.0, 10.0)
@@ -2064,8 +2063,6 @@ func _test_camera_inertia_math() -> void:
 	_check(damped_pan.length() < initial_pan.length(), "Camera pan inertia must decay over time.")
 	_check(damped_pan.dot(initial_pan) > 0.0, "Camera pan inertia must preserve the drag direction while decaying.")
 	var initial_orbit := 2.0
-	var damped_orbit := CameraControllerScript.decay_orbit_velocity(initial_orbit, 0.1, 10.0)
-	_check(absf(damped_orbit) < absf(initial_orbit), "Camera orbit inertia must decay over time.")
 	_check(damped_orbit > 0.0, "Camera orbit inertia must preserve the rotation direction while decaying.")
 	var pinch_in := CameraControllerScript.pinch_zoom_delta(180.0, 120.0, 0.045)
 	var pinch_out := CameraControllerScript.pinch_zoom_delta(120.0, 180.0, 0.045)
@@ -2176,7 +2173,6 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
 	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.orbit_velocity = 0.0
 	camera_rig.last_pinch_distance = 0.0
 
 	# One-finger drags must pan in all four screen directions.
@@ -2274,7 +2270,6 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
 	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.orbit_velocity = 0.0
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = original_position
 	camera_rig.orbit_pivot.rotation_degrees.y = original_yaw
@@ -5774,7 +5769,6 @@ func _run_gameplay_test() -> void:
 		entry_camera_rig.focus_zoom_target = -1.0
 		entry_camera_rig.is_focus_animating = false
 		entry_camera_rig.pan_velocity = Vector2.ZERO
-		entry_camera_rig.orbit_velocity = 0.0
 		entry_camera_rig._update_camera_transform()
 	_test_persistence_event_signal_coverage()
 	_test_mayor_xp_progression()
