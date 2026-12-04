@@ -6,6 +6,7 @@ signal road_upgraded(grid_pos: Vector2i, new_level: int)
 signal road_mode_changed(active: bool)
 
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
 const GRID_HALF: float = GRID_SIZE * 0.5
 const ROAD_COST: int = 0 # Base road paving is free; upgrades remain paid.
@@ -30,7 +31,7 @@ const ROAD_CENTERLINE_DASH_LENGTH: float = 0.72
 const ROAD_CENTERLINE_DASH_WIDTH: float = 0.12
 const ROAD_MARKING_Y: float = 0.088
 const CITY_CENTERLINE_SOLID_WIDTH: float = 0.18
-const CITY_LANE_DIVIDER_OFFSET: float = 1.46
+const CITY_LANE_DIVIDER_OFFSET: float = RoadProfiles.LEGACY_LANE_DIVIDER_OFFSET
 const CITY_LANE_DASH_LENGTH: float = 0.62
 const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
