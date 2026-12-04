@@ -2808,8 +2808,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	# Keep these lane-following fixtures on the live connected network;
 	# later route-recovery tests validate every active vehicle and retire
 	# fixtures whose synthetic cells are outside the city road graph.
-	follower.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
-	leader.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
+	follower.route = [Vector2i(-23, 0), Vector2i(-22, 0)]
+	leader.route = [Vector2i(-23, 0), Vector2i(-22, 0)]
 	follower.lane_direction = Vector2i(1, 0)
 	leader.lane_direction = Vector2i(1, 0)
 	follower.route_distance = 8.0
