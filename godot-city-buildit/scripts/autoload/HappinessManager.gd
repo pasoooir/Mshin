@@ -240,7 +240,7 @@ func calculate_home_happiness(home: Node3D) -> float:
 	if _service_group_is_unlocked("water") and not ServiceManager.water_served_ids.has(home.building_id):
 		score -= CityRules.MSHIN_WATER_SHORTAGE_HAPPINESS_PENALTY
 	elif ServiceManager.water_served_ids.has(home.building_id):
-		score += 15.0
+		score += CityRules.MSHIN_WATER_SERVED_HAPPINESS_BONUS
 
 	var park_bonus := _nearby_bonus(home, "park", PARK_RADIUS, CityRules.MSHIN_PARK_HAPPINESS_BONUS)
 	score += park_bonus
@@ -251,24 +251,24 @@ func calculate_home_happiness(home: Node3D) -> float:
 	if _nearby_service_group(home, FIRE_SERVICE_GROUP, 38.0):
 		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
 	if _nearby_service_group(home, POLICE_SERVICE_GROUP, 38.0):
-		score += 8.0
+		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
 	# Sewage demand begins at City Level 8; Waste Management begins at Level 14.
 	# A served home keeps the existing +6 Mshin service bonus; an unmet demand
 	# applies the corresponding -6 shortage penalty.
-	if GameManager.level >= 8 and ServiceManager.demand_sewage > 0:
+	if GameManager.level >= CityRules.SEWAGE_UNLOCK_LEVEL and ServiceManager.demand_sewage > 0:
 		if ServiceManager.sewage_served_ids.has(home.building_id):
 			score += CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA
 		else:
 			score -= CityRules.MSHIN_SEWAGE_HAPPINESS_DELTA
-	if GameManager.level >= 14 and ServiceManager.demand_waste > 0:
+	if GameManager.level >= CityRules.WASTE_UNLOCK_LEVEL and ServiceManager.demand_waste > 0:
 		if ServiceManager.waste_served_ids.has(home.building_id):
-			score += 6.0
+			score += CityRules.MSHIN_WASTE_HAPPINESS_DELTA
 		else:
-			score -= 6.0
+			score -= CityRules.MSHIN_WASTE_HAPPINESS_DELTA
 	if has_node("/root/TrafficManager"):
 		score += TrafficManager.get_happiness_penalty()
 	if _nearby_service_group(home, HEALTH_SERVICE_GROUP, 42.0):
-		score += 8.0
+		score += CityRules.MSHIN_EMERGENCY_SERVICE_HAPPINESS_BONUS
 	return clampf(score, 0.0, 100.0)
 
 func _capacity_for_home(home: Node3D) -> int:
