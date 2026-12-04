@@ -76,8 +76,12 @@ var action_notification_label: Label3D
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
+		# The hard-hat mesh is hidden in normal gameplay; remove its scene
+		# instance entirely in headless tests to avoid dummy-renderer mesh RIDs.
 		if is_instance_valid(hard_hat):
-			hard_hat.visible = false
+			remove_child(hard_hat)
+			hard_hat.free()
+			hard_hat = null
 		return
 	_create_visual_labels()
 	if hard_hat:
