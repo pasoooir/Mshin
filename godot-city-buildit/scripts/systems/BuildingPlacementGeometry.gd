@@ -100,13 +100,13 @@ static func access_probes_at_world(origin: Vector2, size: Vector2i) -> Array[Dic
 	var west_x := floori((origin.x - epsilon) / GRID_SIZE)
 	var east_x := floori((end_x + epsilon) / GRID_SIZE)
 	for x in range(first_x, last_x + 1):
-		probes.append({"cell": Vector2i(x, north_y), "direction": Vector2i.UP})
+		probes.append({"cell": Vector2i(x, north_y), "heading": Vector2i.UP, "distance": 0, "junction_exit": false})
 	for x in range(first_x, last_x + 1):
-		probes.append({"cell": Vector2i(x, south_y), "direction": Vector2i.DOWN})
+		probes.append({"cell": Vector2i(x, south_y), "heading": Vector2i.DOWN, "distance": 0, "junction_exit": false})
 	for y in range(first_y, last_y + 1):
-		probes.append({"cell": Vector2i(west_x, y), "direction": Vector2i.LEFT})
+		probes.append({"cell": Vector2i(west_x, y), "heading": Vector2i.LEFT, "distance": 0, "junction_exit": false})
 	for y in range(first_y, last_y + 1):
-		probes.append({"cell": Vector2i(east_x, y), "direction": Vector2i.RIGHT})
+		probes.append({"cell": Vector2i(east_x, y), "heading": Vector2i.RIGHT, "distance": 0, "junction_exit": false})
 	return probes
 
 
