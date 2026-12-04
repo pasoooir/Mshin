@@ -4491,6 +4491,24 @@ func _test_building_model_loader_contract() -> void:
 		_check(packed_scene != null, "Required local building model must import and load: " + model_path)
 		if packed_scene == null:
 			continue
+		if DisplayServer.get_name() == "headless":
+			# Importing/attaching full MeshInstance3D scenes invokes renderer
+			# storage APIs that do not exist in Godot's dummy backend. Validate
+			# the local source assets structurally instead of instantiating them.
+			var model_source := FileAccess.get_file_as_string(model_path)
+			var mesh_definition_count := 0
+			if model_path.ends_with(".gltf"):
+				var gltf_data: Variant = JSON.parse_string(model_source)
+				if gltf_data is Dictionary:
+					mesh_definition_count = (gltf_data.get("meshes", []) as Array).size()
+			else:
+				mesh_definition_count = model_source.count("type=\\"MeshInstance3D\\"")
+			_check(mesh_definition_count > 0, "Local building source must declare real mesh geometry: " + model_path)
+			if model_path.ends_with(".tscn"):
+				_check(mesh_definition_count >= 10, "Dedicated building scenes must retain their architectural mesh detail budget: " + model_path)
+			if model_path.contains("/la_"):
+				_check(mesh_definition_count <= 20, "LA showcase architecture must stay within the 20-mesh per-building mobile budget: " + model_path)
+			continue
 		var instance := packed_scene.instantiate()
 		if model_path.ends_with(".tscn") and DisplayServer.get_name() != "headless":
 			add_child(instance)
