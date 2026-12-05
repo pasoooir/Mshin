@@ -4650,6 +4650,7 @@ func _test_emergency_service_tier_happiness() -> void:
 	_check(ServiceManager.served_fire_homes == 1 and ServiceManager.demand_fire_homes == 2, "Emergency service HUD metrics must report covered homes against all completed homes.")
 	if road_system:
 		_check(road_system.remove_road(Vector2i(1, 0)), "Emergency coverage test must be able to cut the home's only Gateway access tile.")
+		_check(road_system.is_starter_access_cell(Vector2i(1, -1)), "Cutting the parallel near-side lane must not reclassify the surviving legacy traffic row as player-built road.")
 		ServiceManager.recalculate_from_buildings()
 		_check(not BuildManager.has_road_access(home.grid_pos, Vector2i(2, 2)), "A cut near-side Gateway lane must not regain building access by crossing the asphalt to the parallel traffic-only lane.")
 		_check(not ServiceManager.fire_served_ids.has(home.building_id), "Cutting the home's Gateway road must revoke Fire coverage.")
