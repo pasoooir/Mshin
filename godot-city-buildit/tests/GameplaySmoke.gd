@@ -510,6 +510,7 @@ func _test_straight_road_bulldoze_run() -> void:
 	_check(run.size() == 4, "Bulldozing from the middle of a straight road must resolve the complete straight run up to the bend.")
 	_check(run.has(Vector2i(0, 0)) and run.has(Vector2i(0, 3)), "The straight run must include both straight endpoints before the bend.")
 	_check(not run.has(Vector2i(1, 4)) and not run.has(Vector2i(2, 4)), "A 90-degree turn and its perpendicular street must not be included in the straight-run deletion.")
+	_check(roads.get_straight_road_run(Vector2i(0, 4)).is_empty(), "A corner junction must be protected when the bulldozer selection does not identify a single straight run.")
 	_check(roads.get_straight_road_run(Vector2i(20, 20)).is_empty(), "Bulldozing empty land must not resolve a road run.")
 	roads.free()
 	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
