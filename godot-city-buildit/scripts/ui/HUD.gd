@@ -5647,7 +5647,7 @@ func _on_regional_trade_item_selected(index: int, option: OptionButton) -> void:
 func _on_regional_trade_amount_changed(value: float, source_id: String, target_id: String, item_id: String, transfer_button: Button) -> void:
 	_regional_trade_amount = maxi(1, int(value))
 	if is_instance_valid(transfer_button):
-		transfer_button.disabled = not TradeManager.can_transfer_between_regions(source_id, target_id, item_id, _regional_trade_amount)
+		transfer_button.disabled = false
 
 func _on_regional_trade_transfer_pressed(source_id: String, target_id: String, item_id: String, amount_control: SpinBox) -> void:
 	var amount := maxi(1, int(amount_control.value))
@@ -5661,16 +5661,21 @@ func _on_regional_trade_transfer_pressed(source_id: String, target_id: String, i
 			reason = "Both source and target regions must be unlocked and different."
 		elif not TradeManager.is_trade_eligible_item(item_id):
 			reason = "This item is not eligible for regional trade at the current Mayor Level."
-		elif StorageManager.get_count(item_id) < amount:
-			reason = "Source warehouse has %d units; transfer requests %d." % [StorageManager.get_count(item_id), amount]
 		else:
+			var source_snapshot := TradeManager.get_region_storage_snapshot(source_id)
+			var source_items: Dictionary = source_snapshot.get("items", {})
+			var source_count := int(source_items.get(item_id, 0))
+			if source_count < amount:
+				reason = "Source warehouse has %d units; transfer requests %d." % [source_count, amount]
+		if reason.is_empty():
 			var target_snapshot := TradeManager.get_region_storage_snapshot(target_id)
 			var target_items: Dictionary = target_snapshot.get("items", {})
 			var target_used := 0
 			for count in target_items.values():
 				target_used += maxi(0, int(count))
 			var target_free := maxi(0, int(target_snapshot.get("capacity", StorageManager.DEFAULT_CAPACITY)) - target_used)
-			reason = "Target warehouse has %d free slots; transfer requires %d." % [target_free, amount]
+			if target_free < amount:
+				reason = "Target warehouse has %d free slots; transfer requires %d." % [target_free, amount]
 		_show_unlock_advisor("Regional warehouse transfer", reason, "Resolve the listed requirement, then tap TRANSFER GOODS again.")
 		return
 	if is_instance_valid(status_label):
