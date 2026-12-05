@@ -672,8 +672,29 @@ for selected in re.findall(r'BuildManager[.]select_building[(]"([a-z0-9_]+)"[)]'
 if "commercial_1" in hud:
     errors.append("Obsolete commercial_1 reference remains in HUD")
 
+for contract in [
+    "signal building_selection_blocked(type_id: String, reason: String, next_step: String)",
+    "func get_building_selection_blocker(type_id: String) -> Dictionary",
+    "building_selection_blocked.emit(type_id",
+    "get_region_build_lock_reason(type_id)",
+    "get_population_build_lock_reason(type_id)",
+    "get_factory_build_lock_reason(type_id)",
+    "get_construction_bom_lock_reason(type_id)",
+]:
+    if contract not in build_manager:
+        errors.append(f"Universal building-selection blocker contract is missing: {contract}")
+for contract in [
+    "BuildManager.building_selection_blocked.connect(_on_building_selection_blocked)",
+    "func _on_building_selection_blocked(type_id: String, reason: String, next_step: String) -> void:",
+]:
+    if contract not in hud:
+        errors.append(f"Universal building-selection advisor callback is missing: {contract}")
+
 # Level is the only catalog unlock gate; other blockers must be explained by the advisor.
 for contract in [
+    "signal building_selection_blocked(type_id: String, reason: String, next_step: String)",
+    "func get_building_selection_blocker(type_id: String) -> Dictionary",
+    "building_selection_blocked.emit(type_id",
     "var level_locked := GameManager.level < required_level",
     "button.disabled = false",
     "var level_unlocked := GameManager.level >= required_level",
@@ -1286,6 +1307,27 @@ services_hud = hud[hud.find("const SERVICE_GROUPS"):hud.find("const SPECIALIZATI
 for group_id in ["power", "water", "sewage", "waste", "fire", "police", "health", "government", "trade"]:
     if f'"id":"{group_id}"' not in services_hud:
         errors.append(f"Services group is missing or out of order: {group_id}")
+
+service_menu_ids = set()
+for group_match in re.finditer(r'"id":"([a-z0-9_]+)", "label":"[^"]+", "buildings":\\[([^\\]]*)\\]', services_hud):
+    group_id, raw_ids = group_match.groups()
+    group_building_ids = re.findall(r'"([a-z0-9_]+)"', raw_ids)
+    if not group_building_ids:
+        errors.append(f"Service group has no selectable buildings: {group_id}")
+    for service_id in group_building_ids:
+        service_menu_ids.add(service_id)
+        definition_match = re.search(r'"' + re.escape(service_id) + r'": \\{([^\\n]+)\\}', build_manager)
+        if definition_match is None:
+            errors.append(f"Service menu references an undefined building: {service_id}")
+            continue
+        definition = definition_match.group(1)
+        if '"category":"service"' not in definition or f'"service_group":"{group_id}"' not in definition:
+            errors.append(f"Service menu/catalog group mismatch: {group_id}/{service_id}")
+catalog_service_ids = set(re.findall(r'^\\s*"([a-z0-9_]+)": \\{[^\\n]*"category":"service"', build_manager, re.M))
+for service_id in sorted(catalog_service_ids - service_menu_ids):
+    errors.append(f"Service catalog item is missing from Services menu: {service_id}")
+for service_id in sorted(service_menu_ids - catalog_service_ids):
+    errors.append(f"Services menu item is not a service catalog entry: {service_id}")
 for building_id in ["power_wind", "power_coal", "power_wind_deluxe", "power_solar", "power_oil", "power_nuclear", "water_tower", "sewage_small", "sewage_basic", "sewage_deluxe",
                     "fire_station_small", "fire_station", "fire_station_deluxe", "police_station", "police_small", "police_basic", "police_precinct", "clinic_small", "clinic", "hospital", "town_hall", "trade_depot", "global_trade_hq", "cargo_port"]:
     if f'"{building_id}": {{"name"' not in build_manager:
