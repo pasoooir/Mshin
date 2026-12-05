@@ -2012,6 +2012,9 @@ for polluting_id in ["power_coal", "power_oil", "power_nuclear"]:
 
 
 # Land ownership and livestock movement are gameplay contracts, not visual-only promises.
+city_rules_path = ROOT / "scripts/autoload/CityRules.gd"
+if not city_rules_path.is_file() or "LAND_EXPANSION_UNLOCK_LEVEL := 10" not in city_rules_path.read_text(encoding="utf-8"):
+    errors.append("Central CityRules land expansion unlock must remain Mayor Level 10")
 land_expansion_path = ROOT / "scripts/autoload/LandExpansionManager.gd"
 livestock_path = ROOT / "scripts/world/MeadowLivestock.gd"
 if not land_expansion_path.is_file() or not livestock_path.is_file():
@@ -2020,7 +2023,7 @@ else:
     land_expansion = land_expansion_path.read_text(encoding="utf-8")
     livestock = livestock_path.read_text(encoding="utf-8")
     for contract in [
-        "MIN_EXPANSION_LEVEL := 10",
+        "MIN_EXPANSION_LEVEL := CityRules.LAND_EXPANSION_UNLOCK_LEVEL",
         "TILE_CELLS := 8",
         "EXPANSION_MIN_TILE_X := -26",
         "EXPANSION_MAX_TILE_X := 5",
