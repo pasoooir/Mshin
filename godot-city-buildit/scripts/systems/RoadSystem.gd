@@ -364,11 +364,12 @@ func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	_queue_service_recalculation()
 
 func _get_starter_access_last_x() -> int:
-	# Older saves may still contain the complete 25-cell paired starter
-	# corridor. Recognize that exact legacy shape so it is not mistaken for
-	# player-built progress after the new two-cell onboarding entrance ships.
+	# Older saves may still contain the complete 25-cell primary starter
+	# corridor. Detect that legacy corridor from its primary road row alone:
+	# the parallel shadow/sidewalk row can be cut or damaged independently,
+	# and must never cause the surviving traffic lane to become player-built.
 	for x in range(-23, 2):
-		if not roads.has(Vector2i(x, -1)) or not roads.has(Vector2i(x, 0)):
+		if not roads.has(Vector2i(x, -1)):
 			return STARTER_ACCESS_LAST_X
 	return 1
 
