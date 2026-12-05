@@ -741,7 +741,7 @@ for contract in [
     "contribute.disabled = false",
     "Epic contribution requires %d units",
     "buy.disabled = false",
-    "Player Market purchase",
+    "Player market listing",
     "func _buy_player_market_listing(listing_id: String) -> void:",
     "dialog.get_ok_button().disabled = false",
     "Canceling this site returns %d materials",
