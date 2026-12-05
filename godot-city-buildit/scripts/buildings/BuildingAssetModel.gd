@@ -9,6 +9,13 @@ var _tower_batch_materials: Dictionary = {}
 @export var asset_type: String = ""
 
 func _ready() -> void:
+	# Dedicated building assets are presentation-only. In Godot's dummy
+	# renderer, creating their MeshInstance3D children allocates invalid mesh
+	# RIDs and later triggers mesh_get_surface_count errors during teardown.
+	# GameplaySmoke validates their source/builders separately in headless mode;
+	# renderer-backed visual smoke covers the actual geometry in display mode.
+	if DisplayServer.get_name() == "headless":
+		return
 	_build_asset()
 
 func _build_asset() -> void:
