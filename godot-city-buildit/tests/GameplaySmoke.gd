@@ -64,6 +64,8 @@ func _ready() -> void:
 	_test_building_placement_geometry_profile()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
+	_test_straight_road_bulldoze_run()
+	_test_first_run_road_tutorial_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -494,6 +496,38 @@ func _test_road_upgrade_capacity_labels() -> void:
 		)
 	road_probe.free()
 
+
+func _test_straight_road_bulldoze_run() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_straight_road_bulldoze_run")
+	var roads = RoadSystemScript.new()
+	# Five north/south cells approach a 90-degree bend. The bend and its
+	# east/west continuation must remain outside the selected straight run.
+	for z in range(5):
+		roads.roads[Vector2i(0, z)] = null
+	for x in range(1, 4):
+		roads.roads[Vector2i(x, 4)] = null
+	var run: Array[Vector2i] = roads.get_straight_road_run(Vector2i(0, 2))
+	_check(run.size() == 4, "Bulldozing from the middle of a straight road must resolve the complete straight run up to the bend.")
+	_check(run.has(Vector2i(0, 0)) and run.has(Vector2i(0, 3)), "The straight run must include both straight endpoints before the bend.")
+	_check(not run.has(Vector2i(1, 4)) and not run.has(Vector2i(2, 4)), "A 90-degree turn and its perpendicular street must not be included in the straight-run deletion.")
+	_check(roads.get_straight_road_run(Vector2i(0, 4)).is_empty(), "A corner junction must be protected when the bulldozer selection does not identify a single straight run.")
+	_check(roads.get_straight_road_run(Vector2i(20, 20)).is_empty(), "Bulldozing empty land must not resolve a road run.")
+	roads.free()
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_check(input_source.contains("ConfirmRoadButton") and input_source.contains("CancelRoadButton") and input_source.contains("_show_road_confirmation(route)"), "Every valid road stroke must wait for an explicit confirm or cancel decision.")
+	_check(input_source.contains("remove_straight_road_run(grid)") and road_source.contains("func get_straight_road_run("), "Road bulldozing must remove a complete straight run instead of a single tile.")
+
+func _test_first_run_road_tutorial_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_first_run_road_tutorial_contract")
+	var road_step: Dictionary = TutorialGuideScript.get_step_definition(1)
+	_check(str(road_step.get("id", "")) == "road", "First-time onboarding must guide the player through road construction before asking them to build a home.")
+	_check(str(road_step.get("target", "")) == "Tool_Road", "The first road tutorial step must point to the Roads toolbar category.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	_check(tutorial_source.contains("first_run_auto_opened") and tutorial_source.contains("_on_tutorial_road_placed"), "Road onboarding must auto-open once and advance only after a real road_placed event.")
+	_check(tutorial_source.contains("route_phase") and tutorial_source.contains("Vector2i(roundi(route_x), -1)"), "After Build Road is selected, the finger pointer must travel along the Gateway entrance asphalt.")
+	var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	_check(city_input_source.contains("ConfirmRoadButton") and city_input_source.contains("CancelRoadButton"), "Road previews must expose explicit confirmation and cancellation controls.")
 
 func _test_road_preview_asphalt_material() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_road_preview_asphalt_material")
@@ -1134,7 +1168,7 @@ func _finger_points_to_control(finger: Control, target: Control) -> bool:
 		return false
 	var finger_anchor_in_viewport := finger.get_global_transform_with_canvas().origin
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
-	var expected_pointer_center := target_anchor_in_viewport + Vector2(0.0, -42.0)
+	var expected_pointer_center := target_anchor_in_viewport + Vector2(0.0, 27.0)
 	var expected_anchor_in_viewport := expected_pointer_center - finger.size * 0.5
 	return finger_anchor_in_viewport.distance_to(expected_anchor_in_viewport) <= 8.0
 
@@ -3294,8 +3328,13 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._continue_road_stroke(77, end_screen)
 	_check(not road_system._road_preview_cells.is_empty() and road_system._road_preview_valid, "Dragging a road must show a live valid geometry preview before release.")
 	input_node._end_road_stroke(77)
-	_check(road_system._road_preview_cells.is_empty(), "Committing the road must remove the temporary preview overlay.")
-	_check(road_system.get_road_count() == 54, "Releasing a valid road drag must immediately pave every connected tile without a confirmation dialog.")
+	_check(not road_system._road_preview_cells.is_empty() and input_node.pending_road_confirmation.size() == 4, "Releasing a valid road drag must retain the complete route as an uncommitted preview.")
+	var confirm_route_button := input_node.find_child("ConfirmRoadButton", true, false) as Button
+	_check(confirm_route_button != null and is_instance_valid(input_node.road_confirmation_layer), "A released road preview must expose a visible confirmation control.")
+	if confirm_route_button != null:
+		confirm_route_button.pressed.emit()
+	_check(input_node.pending_road_confirmation.is_empty() and road_system._road_preview_cells.is_empty(), "Confirming the road must clear the pending route and temporary preview.")
+	_check(road_system.get_road_count() == 54, "Only explicit confirmation may pave every connected tile.")
 	_check(EconomyManager.simoleons == 0, "Building a connected road route with zero Simoleons must succeed without charging the player.")
 	EconomyManager.simoleons = money_before_free_route
 	for x in range(2, 6):
@@ -3325,7 +3364,11 @@ func _test_road_painting_drag(road_system) -> void:
 	var shortened_commit_route: Array = input_node.road_stroke_cells.get(79, []).duplicate()
 	_check(shortened_commit_route == [Vector2i(6, 0)], "The committed route must match the final finger position, not the farthest preview point.")
 	input_node._end_road_stroke(79)
-	_check(road_system.has_road(Vector2i(6, 0)) and not road_system.has_road(Vector2i(7, 0)), "Only the final straight endpoint may be paved after dragging backward.");
+	var shortened_confirm := input_node.find_child("ConfirmRoadButton", true, false) as Button
+	_check(shortened_confirm != null and input_node.pending_road_confirmation == [Vector2i(6, 0)], "The shortened route must remain pending until the player confirms it.")
+	if shortened_confirm != null:
+		shortened_confirm.pressed.emit()
+	_check(road_system.has_road(Vector2i(6, 0)) and not road_system.has_road(Vector2i(7, 0)), "Only the final straight endpoint may be paved after explicit confirmation.");
 	_check(road_system.remove_road(Vector2i(6, 0)), "The committed straight-stroke fixture must be removed before subsequent road topology tests.")
 	road_system.set_road_mode(false)
 
@@ -5743,13 +5786,13 @@ func _test_tutorial_guide_contract() -> void:
 			var level_card := level_effect.find_child("CenterCard", true, false) as Control
 			_check(level_effect.mouse_filter == Control.MOUSE_FILTER_IGNORE and level_card != null and level_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The visual level-up celebration must never become a full-screen input shield.")
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
-	_check(TutorialGuideScript.get_step_count() == 7, "First-session tutorial must begin with city naming, then cover the six core city-building milestones.")
+	_check(TutorialGuideScript.get_step_count() == 8, "First-session tutorial must begin with city naming, road construction, then cover the six core city-building milestones.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
 	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 230.0), "Compact landscape city coach must stay within a 380×230 logical-pixel footprint instead of covering nearly the full mobile height.")
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
 	var tablet_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(1024.0, 768.0), true)
 	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 270.0), "Tablet city coach must use the wider but shorter responsive profile.")
-	var expected_ids := ["city_name", "home", "factory", "raw", "store", "crafted", "upgrade"]
+	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade"]
 	var seen_ids: Dictionary = {}
 	for index in range(TutorialGuideScript.get_step_count()):
 		var step: Dictionary = TutorialGuideScript.get_step_definition(index)
@@ -5758,7 +5801,7 @@ func _test_tutorial_guide_contract() -> void:
 		_check(not str(step.get("title", "")).is_empty() and not str(step.get("description", "")).is_empty() and not str(step.get("hint", "")).is_empty(), "Every tutorial step must provide a title, actionable explanation and UI hint.")
 		_check(not seen_ids.has(step_id), "Tutorial milestone identifiers must be unique.")
 		seen_ids[step_id] = true
-	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(7).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
+	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(8).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
 
 	var guide := get_node_or_null("TutorialGuide")
 	_check(is_instance_valid(guide), "The main scene must include the live city coach instance.")
@@ -5863,7 +5906,7 @@ func _test_tutorial_guide_contract() -> void:
 				var saved_guide_step := int(guide.current_step)
 				var saved_guide_completed := bool(guide.completed)
 				var saved_guide_dismissed := bool(guide._dismissed)
-				guide.current_step = 1
+				guide.current_step = 2
 				guide.completed = false
 				guide._dismissed = false
 				guide._panel.show()
@@ -6358,15 +6401,23 @@ func _run_gameplay_test() -> void:
 		_check(road_system.place_road(test_road_cell), "Could not create test road tile for demolition.")
 		input_node.set_bulldoze_road_mode(true)
 		input_node._handle_bulldoze_cell(test_road_cell, road_system)
-		_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected asphalt tile.")
+		_check(not road_system.has_road(test_road_cell), "Road-only bulldozer did not remove the selected straight road run.")
 		input_node.set_bulldoze_road_mode(false)
-		# The general bulldozer must also remove road tiles without touching buildings.
+		# Road demolition now removes the complete straight run. Restore the
+		# Gateway-connected fixture before exercising the general bulldozer,
+		# otherwise the first assertion would intentionally disconnect the city.
+		for restore_x in range(2, 19):
+			_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after road-only demolition." % restore_x)
+		# The general bulldozer must apply the same complete-run behavior.
 		var general_road_cell := Vector2i(18, 0)
-		_check(road_system.place_road(general_road_cell), "Could not create test road tile for general bulldozer.")
+		_check(road_system.has_road(general_road_cell), "General bulldozer fixture must be restored and connected.")
 		input_node.set_bulldoze_mode(true)
 		input_node._handle_bulldoze_cell(general_road_cell, road_system)
-		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove a road tile.")
+		_check(not road_system.has_road(general_road_cell), "General bulldozer did not remove the selected straight road run.")
 		input_node.set_bulldoze_mode(false)
+		# Keep later building-placement tests on a valid connected street graph.
+		for restore_x in range(2, 19):
+			_check(road_system.place_road(Vector2i(restore_x, 0)), "Could not restore Gateway road fixture at x=%d after general demolition." % restore_x)
 		# General building demolition requires a second tap and unregisters the whole footprint.
 		var demo_cell := Vector2i(-6, 2)
 		_check(BuildManager.can_place_at(demo_cell, "residential_villa"), "Demolition villa fixture must use a valid Gateway-connected roadside plot.")
@@ -7441,13 +7492,19 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_upgrade_error(RoadSystemScript.GATEWAY_ROAD_CELL).contains("Gateway"), "The permanent highway Gateway must not be upgraded.")
 
 	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
+	# The road tutorial test deliberately restores the connected Gateway run at
+	# x=18 after testing whole-run demolition, so this cell is already occupied.
+	# Reuse that connected tile instead of trying to place a duplicate isolated tile.
 	GameManager.level = 9
 	var refund_test_cell := Vector2i(18, 0)
-	_check(road_system.place_road(refund_test_cell), "Could not create the isolated road tile for the upgrade-refund test.")
+	if not road_system.has_road(refund_test_cell):
+		_check(road_system.place_road(refund_test_cell), "Could not create the connected road tile for the upgrade-refund test.")
+	_check(road_system.get_road_level(refund_test_cell) == 1, "Refund-test road must start at the base road tier.")
 	_check(road_system.upgrade_road(refund_test_cell), "Refund test road could not be upgraded to four lanes.")
 	var money_before_refund := EconomyManager.simoleons
 	_check(road_system.remove_road(refund_test_cell), "Could not bulldoze the upgraded refund-test road.")
 	_check(EconomyManager.simoleons == money_before_refund + 150, "Bulldozing a four-lane road must refund 50% of its latest 300-Simoleon upgrade.")
+	_check(not road_system.has_road(refund_test_cell), "The refund test must leave its temporary road removed so the later save/load fixture retains its expected 16-tile city extension.")
 	GameManager.level = saved_level_before_road_test
 	EconomyManager.simoleons = saved_money_before_road_test
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)

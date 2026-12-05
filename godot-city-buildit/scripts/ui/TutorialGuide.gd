@@ -5,27 +5,30 @@ extends CanvasLayer
 
 class TutorialPointerVisual extends Control:
 	func _draw() -> void:
-		var arrow := PackedVector2Array([
-			Vector2(24.0, 5.0),
-			Vector2(40.0, 5.0),
-			Vector2(40.0, 28.0),
-			Vector2(55.0, 28.0),
-			Vector2(32.0, 56.0),
-			Vector2(9.0, 28.0),
-			Vector2(24.0, 28.0)
+		# A clear raised-index-finger silhouette, rather than a generic arrow.
+		var hand := PackedVector2Array([
+			Vector2(22.0, 5.0), Vector2(31.0, 5.0), Vector2(34.0, 9.0),
+			Vector2(34.0, 29.0), Vector2(39.0, 25.0), Vector2(45.0, 27.0),
+			Vector2(47.0, 32.0), Vector2(52.0, 31.0), Vector2(57.0, 35.0),
+			Vector2(56.0, 43.0), Vector2(48.0, 56.0), Vector2(21.0, 56.0),
+			Vector2(14.0, 47.0), Vector2(9.0, 39.0), Vector2(4.0, 33.0),
+			Vector2(6.0, 27.0), Vector2(12.0, 25.0), Vector2(21.0, 34.0),
+			Vector2(21.0, 9.0)
 		])
 		var shadow := PackedVector2Array()
-		for point in arrow:
+		for point in hand:
 			shadow.append(point + Vector2(2.0, 3.0))
 		draw_colored_polygon(shadow, Color(0.02, 0.08, 0.13, 0.55))
-		draw_colored_polygon(arrow, Color("#FFD36E"))
-		var outline := arrow.duplicate()
-		outline.append(arrow[0])
+		draw_colored_polygon(hand, Color("#FFD36E"))
+		var outline := hand.duplicate()
+		outline.append(hand[0])
 		draw_polyline(outline, Color("#744A16"), 2.5, true)
-		draw_line(Vector2(29.0, 10.0), Vector2(29.0, 27.0), Color("#FFF1B8"), 2.0, true)
+		draw_line(Vector2(25.0, 11.0), Vector2(25.0, 29.0), Color("#FFF1B8"), 2.0, true)
+		draw_line(Vector2(27.0, 37.0), Vector2(44.0, 37.0), Color("#FFF1B8"), 1.5, true)
 
 var save_path := "user://tutorial_progress.cfg"
 var _profile_progress_loaded := false
+var _first_run_auto_opened := false
 const STEP_DATA: Array[Dictionary] = [
 	{
 		"id": "city_name",
@@ -33,6 +36,14 @@ const STEP_DATA: Array[Dictionary] = [
 		"description": "Choose a name for your city to begin.",
 		"hint": "Enter a name, then tap SAVE CITY.",
 		"result": "YOU SHOULD SEE  Your city name is saved with your city."
+	},
+	{
+		"id": "road",
+		"target": "Tool_Road",
+		"title": "Build your first road",
+		"description": "Tap Roads, choose Build Road, then follow the moving finger from the city entrance along the asphalt. Draw the snapped road and confirm or cancel the preview.",
+		"hint": "TAP IN ORDER  Roads  →  Build Road  →  Drag from the entrance  →  Confirm",
+		"result": "YOU SHOULD SEE  A connected asphalt road added to your city after confirmation."
 	},
 	{
 		"id": "home",
@@ -86,6 +97,7 @@ const STEP_DATA: Array[Dictionary] = [
 
 var milestones: Dictionary = {
 	"city_name": false,
+	"road": false,
 	"home": false,
 	"factory": false,
 	"raw": false,
@@ -132,9 +144,17 @@ func _initialize_after_city_restore() -> void:
 		_show_completion()
 	else:
 		_refresh_guide()
-	# Keep the opening city view unobstructed. The complete coach remains one tap away.
-	_dismissed = true
-	_panel.hide()
+	# First-time onboarding is visible automatically. Players can dismiss it,
+	# but the initial road pointer must not depend on discovering the help button.
+	_dismissed = completed or _first_run_auto_opened
+	if completed or _dismissed:
+		_panel.hide()
+	else:
+		_panel.show()
+		_first_run_auto_opened = true
+		_save_progress(false)
+		_layout_guide_panel()
+		_update_finger_pointer()
 
 func _build_coach_toggle_button() -> void:
 	var coach_button := Button.new()
@@ -179,6 +199,16 @@ func _connect_gameplay_events() -> void:
 		BuildManager.building_placed.connect(_on_building_placed)
 	if not ProductionManager.item_produced.is_connected(_on_item_produced):
 		ProductionManager.item_produced.connect(_on_item_produced)
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	if road_system != null and not road_system.road_placed.is_connected(_on_tutorial_road_placed):
+		road_system.road_placed.connect(_on_tutorial_road_placed)
+
+func _on_tutorial_road_placed(_grid_position: Vector2i) -> void:
+	if current_step != 1 or bool(milestones.get("road", false)):
+		return
+	milestones["road"] = true
+	_advance_completed_steps()
 
 func _sync_existing_city_state() -> void:
 	for building in BuildManager.buildings.values():
@@ -206,6 +236,12 @@ func _sync_existing_city_state() -> void:
 			milestones["crafted"] = true
 	if not GameManager.city_name.strip_edges().is_empty():
 		milestones["city_name"] = true
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	# The seeded Gateway corridor contains exactly 50 logical lane cells.
+	# More cells indicate that this city already has a player-built road.
+	if road_system != null and road_system.roads.size() > 50:
+		milestones["road"] = true
 	_advance_completed_steps()
 
 func _on_building_placed(building_data: Dictionary) -> void:
@@ -539,7 +575,21 @@ func _update_finger_pointer() -> void:
 	var target: Control = null
 	var world_target := Vector3.ZERO
 	var has_world_target := false
-	if is_instance_valid(hud):
+	if step_id == "road":
+		if is_instance_valid(hud):
+			var road_system = get_tree().current_scene.get_node_or_null("World/RoadSystem") if get_tree().current_scene else null
+			if road_system != null and road_system.is_road_mode:
+				var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
+				var route_x := lerpf(-23.0, 1.0, route_phase)
+				world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
+				has_world_target = true
+			else:
+				var active_category := str(hud.get("active_category"))
+				if active_category == "road":
+					target = hud.find_child("road_build", true, false) as Control
+				else:
+					target = hud.find_child("Tool_Road", true, false) as Control
+	elif is_instance_valid(hud):
 		match step_id:
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
@@ -602,7 +652,7 @@ func _point_to_control(target: Control) -> void:
 	# The pointer is hosted by HUD's CanvasLayer so it uses the exact same
 	# canvas transform as the toolbar and dynamically-created catalog cards.
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
-	var pointer_center := target_anchor_in_viewport + Vector2(0.0, -42.0 + sin(_finger_elapsed * 5.0) * 4.0)
+	var pointer_center := target_anchor_in_viewport + Vector2(0.0, 27.0 + sin(_finger_elapsed * 5.0) * 4.0)
 	var pointer_origin := pointer_center - _finger_pointer.size * 0.5
 	_finger_pointer.position = _pointer_position_from_viewport(pointer_origin)
 	_finger_pointer.show()
@@ -613,7 +663,7 @@ func _point_to_world_position(world_position: Vector3) -> void:
 		_finger_pointer.hide()
 		return
 	var world_anchor_in_viewport := camera.unproject_position(world_position)
-	var pointer_center := world_anchor_in_viewport + Vector2(0.0, -42.0 + sin(_finger_elapsed * 5.0) * 4.0)
+	var pointer_center := world_anchor_in_viewport + Vector2(0.0, 27.0 + sin(_finger_elapsed * 5.0) * 4.0)
 	var pointer_origin := pointer_center - _finger_pointer.size * 0.5
 	_finger_pointer.position = _pointer_position_from_viewport(pointer_origin)
 	_finger_pointer.show()
@@ -746,6 +796,7 @@ func _load_progress() -> void:
 		return
 	current_step = clampi(int(config.get_value("tutorial", "current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(config.get_value("tutorial", "completed", false))
+	_first_run_auto_opened = bool(config.get_value("tutorial", "first_run_auto_opened", false))
 	var saved_milestones: Variant = config.get_value("tutorial", "milestones", {})
 	var has_city_name_history: bool = false
 	if saved_milestones is Dictionary:
@@ -761,17 +812,18 @@ func _load_progress() -> void:
 	elif completed:
 		current_step = STEP_DATA.size()
 
-func _save_progress() -> void:
+func _save_progress(persist_city: bool = true) -> void:
 	var config := ConfigFile.new()
 	config.set_value("tutorial", "current_step", current_step)
 	config.set_value("tutorial", "completed", completed)
+	config.set_value("tutorial", "first_run_auto_opened", _first_run_auto_opened)
 	config.set_value("tutorial", "milestones", milestones)
 	var directory := ProjectSettings.globalize_path(save_path.get_base_dir())
 	DirAccess.make_dir_recursive_absolute(directory)
 	var error := config.save(save_path)
 	if error != OK:
 		push_warning("[TutorialGuide] Could not save tutorial progress: %s" % error_string(error))
-	elif SaveManager.persistence_ready:
+	elif persist_city and SaveManager.persistence_ready:
 		SaveManager.save_game()
 
 static func get_step_count() -> int:
