@@ -158,6 +158,22 @@ func _run() -> void:
 		return
 
 	city_input._end_road_stroke(701)
+
+	# Releasing a stroke now creates a pending preview; the player must confirm
+	# it explicitly before any tile enters the live road graph.
+	if city_input.pending_road_confirmation.is_empty():
+		push_error("[RoadVisualSmoke] Road release did not retain a pending confirmation route.")
+		await _finish(1, scene, road_system)
+		return
+
+	var confirm_button := city_input.find_child("ConfirmRoadButton", true, false) as Button
+	if confirm_button == null or not is_instance_valid(confirm_button) or not confirm_button.visible or confirm_button.disabled:
+		push_error("[RoadVisualSmoke] Released road preview did not expose an enabled ConfirmRoadButton.")
+		await _finish(1, scene, road_system)
+		return
+
+	confirm_button.pressed.emit()
+
 	# Let deferred chunk replacement, renderer synchronization and the actual
 	# committed frame complete before sampling the viewport texture.
 	for _frame in range(6):
