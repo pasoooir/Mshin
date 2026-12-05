@@ -5810,6 +5810,8 @@ func _test_tutorial_guide_contract() -> void:
 		if bool(guide.get("tutorial_enabled")) and not bool(guide.get("completed")) and guide._panel.visible:
 			_check(startup_status == null or (not startup_status.visible and not startup_status.text.contains("Your city is ready.")), "Status feedback must not duplicate or overlap the active first-session city coach.")
 		_check(guide._panel.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The full-screen coach shell must ignore input so it cannot intercept the underlying HUD.")
+		var advisor_portrait := guide.find_child("AdvisorPortrait", true, false) as TextureRect
+		_check(ResourceLoader.exists("res://assets/icons/ui/advisor.png") and advisor_portrait != null and advisor_portrait.texture != null, "The live city coach must display the repository-owned advisor portrait without a remote dependency.")
 	if is_instance_valid(guide):
 		var name_input := guide.find_child("CityNameInput", true, false) as LineEdit
 		var save_name_button := guide.find_child("SaveCityNameButton", true, false) as Button
