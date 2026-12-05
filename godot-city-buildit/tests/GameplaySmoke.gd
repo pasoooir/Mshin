@@ -170,7 +170,7 @@ func _test_upgrade_tutorial_contract() -> void:
 func _test_tutorial_storage_land_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_tutorial_storage_land_contract")
 	_check(TutorialGuideScript.get_step_required_level("storage_upgrade") == CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL, "Storage tutorial must use the authoritative Mayor Level 4 storage-upgrade unlock.")
-	_check(TutorialGuideScript.get_step_required_level("land_expansion") == LandExpansionManager.MIN_EXPANSION_LEVEL, "Land tutorial must use the authoritative land-expansion level gate.")
+	_check(TutorialGuideScript.get_step_required_level("land_expansion") == CityRules.LAND_EXPANSION_UNLOCK_LEVEL, "Land tutorial must use the authoritative land-expansion level gate.")
 	_check(StorageManager.has_signal("storage_upgraded"), "StorageManager must expose a dedicated successful-upgrade event, not infer completion from generic capacity changes.")
 	_check(LandExpansionManager.has_signal("tile_expanded"), "LandExpansionManager must expose a dedicated successful-purchase event, not infer completion from save restoration.")
 	var storage_source := FileAccess.get_file_as_string("res://scripts/autoload/StorageManager.gd")
