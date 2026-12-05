@@ -3884,6 +3884,12 @@ func _create_world_hex_platform(parent: Node3D, node_name: String, world_positio
 	root.position = world_position
 	if not is_instance_valid(parent):
 		return root
+	# 3D material platforms are presentation-only. Godot 4.3's headless dummy
+	# renderer cannot allocate MeshInstance3D mesh RIDs; keep the logical orbit
+	# anchors for UI projection/tests, but do not create renderer-backed nodes.
+	if DisplayServer.get_name() == "headless":
+		parent.add_child(root)
+		return root
 	var rim_mesh := CylinderMesh.new()
 	rim_mesh.top_radius = 1.55
 	rim_mesh.bottom_radius = 1.55
