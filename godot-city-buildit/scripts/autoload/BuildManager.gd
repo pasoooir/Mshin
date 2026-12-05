@@ -261,9 +261,16 @@ func get_available_buildings(category: String = "") -> Array:
 			result.append(key)
 	return result
 
+func is_initial_road_required() -> bool:
+	var scene := get_tree().current_scene
+	var tutorial := scene.get_node_or_null("TutorialGuide") if scene else null
+	return is_instance_valid(tutorial) and tutorial.has_method("is_initial_road_required") and bool(tutorial.call("is_initial_road_required"))
+
 func get_building_selection_blocker(type_id: String) -> Dictionary:
 	if not building_types.has(type_id):
 		return {"reason": "This building is not present in the current catalog.", "next_step": "Refresh the city catalog or report this missing building definition."}
+	if is_initial_road_required():
+		return {"reason": "Build and confirm your first road from the highway entrance before placing buildings.", "next_step": "Open Roads, choose Build Road, draw a connected route, then Confirm."}
 	var definition: Dictionary = building_types[type_id]
 	var required_level := maxi(1, int(definition.get("level", 1)))
 	if GameManager.level < required_level:
@@ -367,6 +374,8 @@ func is_world_footprint_clear(origin: Vector2, size: Vector2i, allow_reserved_re
 
 
 func can_place_at_world(origin: Vector2, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+	if not allow_reserved_restore and is_initial_road_required():
+		return false
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false
@@ -757,6 +766,8 @@ func get_non_residential_upgrade_lock_reason(type_id: String, current_stage: int
 	return "" if missing.is_empty() else "Missing upgrade materials: " + ", ".join(missing)
 
 func can_place_at(grid_pos: Vector2i, type_id: String = "", rotation_quarters: int = -1, allow_reserved_restore: bool = false, world_origin: Vector2 = Vector2(-1e20, -1e20)) -> bool:
+	if not allow_reserved_restore and is_initial_road_required():
+		return false
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	if chosen == "" or not building_types.has(chosen):
 		return false

@@ -13,7 +13,7 @@ func _restore_city() -> void:
 
 	# Keep the free starter road access, but never place a sample house.
 	if road_system and road_system.roads.is_empty():
-		road_system.seed_starter_access()
+		road_system.seed_starter_access(true)
 
 	# Remove the old automatically-generated sample house from existing saves.
 	# The previous bootstrap always tried (0, 1) first on a fresh starter road.
