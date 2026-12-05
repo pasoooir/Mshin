@@ -4,6 +4,7 @@ class_name BuildingAssetModel
 const SurfaceLibrary = preload("res://scripts/buildings/BuildingSurfaceLibrary.gd")
 static var _material_cache: Dictionary = {}
 var _tower_batch_active := false
+var _tower_batch_estimated_vertex_count := 0
 var _tower_batch_tools: Dictionary = {}
 var _tower_batch_materials: Dictionary = {}
 @export var asset_type: String = ""
@@ -49,6 +50,8 @@ func _build_asset() -> void:
 			push_warning("Unknown dedicated building asset type: " + asset_type)
 
 func _sphere(radius: float, pos: Vector3, color: Color, surface: String = "glass", height_scale: float = 1.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var node := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
@@ -85,6 +88,8 @@ func _material(color: Color, surface: String) -> StandardMaterial3D:
 	return material
 
 func _box(size: Vector3, pos: Vector3, color: Color, surface: String = "plaster", rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	if DisplayServer.get_name() == "headless" and not _tower_batch_active:
+		return null
 	if _tower_batch_active:
 		var box_mesh := BoxMesh.new()
 		box_mesh.size = size
@@ -101,6 +106,8 @@ func _box(size: Vector3, pos: Vector3, color: Color, surface: String = "plaster"
 	return node
 
 func _cylinder(radius: float, height: float, pos: Vector3, color: Color, surface: String = "metal") -> void:
+	if DisplayServer.get_name() == "headless" and not _tower_batch_active:
+		return
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
@@ -116,10 +123,14 @@ func _cylinder(radius: float, height: float, pos: Vector3, color: Color, surface
 
 
 func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Color, surface: String) -> void:
-	# GameplaySmoke directly exercises some presentation builders in headless
-	# mode. SurfaceTool.append_from() queries mesh surfaces through RenderingServer,
-	# which has no mesh RID on Godot 4.3 dummy backend. Keep the builder callable
-	# but do not submit renderer geometry in a headless process.
+	# Keep a CPU-side geometry budget in headless mode. The dummy renderer has no
+	# mesh RID, so SurfaceTool.append_from() cannot be used there; count the source
+	# primitive vertices instead and leave actual batching to display-backed runs.
+	if mesh is BoxMesh:
+		_tower_batch_estimated_vertex_count += 24
+	elif mesh is CylinderMesh:
+		var cylinder := mesh as CylinderMesh
+		_tower_batch_estimated_vertex_count += (cylinder.radial_segments + 1) * 4 + 2
 	if DisplayServer.get_name() == "headless":
 		return
 	var batch_key := surface + ":" + color.to_html(false)
@@ -137,6 +148,7 @@ func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Col
 
 
 func _begin_tower_geometry_batch() -> void:
+	_tower_batch_estimated_vertex_count = 0
 	_tower_batch_tools.clear()
 	_tower_batch_materials.clear()
 	_tower_batch_active = true
@@ -166,6 +178,10 @@ func _finish_tower_geometry_batch() -> void:
 		add_child(instance)
 	_tower_batch_tools.clear()
 	_tower_batch_materials.clear()
+
+func get_tower_batch_estimated_vertex_count() -> int:
+	return _tower_batch_estimated_vertex_count
+
 
 func _window(pos: Vector3, width: float, height: float) -> void:
 	_box(Vector3(width + 0.14, height + 0.14, 0.10), pos, Color("#D9CBB0"), "painted_metal")
