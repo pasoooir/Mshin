@@ -70,7 +70,7 @@ const STEP_DATA: Array[Dictionary] = [
 		"id": "home",
 		"target": "Tool_Residential",
 		"title": "Build your first home",
-		"description": "Open Residential, choose Villa House, then tap BUILD in its information card. The finger will then point to a valid empty plot beside a road.",
+		"description": "Open Residential, choose Small House, then tap BUILD in its information card. The finger will then point to a valid empty plot beside a connected road.",
 		"hint": "TAP PATH  Residential  →  Small House  →  Empty plot",
 		"result": "YOU SHOULD SEE  A house construction site appear on the selected plot."
 	},
@@ -310,15 +310,27 @@ func _sync_existing_city_state() -> void:
 		milestones["road"] = true
 	_advance_completed_steps()
 
+static func get_building_tutorial_milestone(category: String) -> String:
+	match category:
+		"residential":
+			return "home"
+		"industrial":
+			return "factory"
+		"commercial":
+			return "store"
+		_:
+			return ""
+
+
 func _on_building_placed(building_data: Dictionary) -> void:
 	var type_id := str(building_data.get("type", ""))
 	var category := str(BuildManager.building_types.get(type_id, {}).get("category", ""))
-	if category == "residential":
-		milestones["home"] = true
-	elif category == "industrial":
-		milestones["factory"] = true
-	elif category == "commercial":
-		milestones["store"] = true
+	var milestone := get_building_tutorial_milestone(category)
+	if milestone.is_empty():
+		return
+	# BuildManager emits this signal only after a valid placement has been
+	# registered in the city; selecting a catalog card is never sufficient.
+	milestones[milestone] = true
 	_advance_completed_steps()
 
 func _on_item_produced(item_id: String, _amount: int) -> void:
@@ -727,7 +739,7 @@ func _update_finger_pointer() -> void:
 		match step_id:
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
-				var option_id := "residential_villa" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
+				var option_id := "residential_1" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
 				var info_panel := hud.get("catalog_info_panel") as Control
 				if is_instance_valid(info_panel) and info_panel.visible:
 					target = info_panel.find_child("CatalogBuildButton", true, false) as Control
