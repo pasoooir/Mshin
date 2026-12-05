@@ -2,6 +2,8 @@ extends Control
 
 const Icons = preload("res://scripts/ui/Icons.gd")
 
+signal advisor_requested(item_title: String, reason: String, next_step: String)
+
 var selected_tile := Vector2i(999, 999)
 var requirement_label: Label
 var confirm_button: Button
@@ -21,6 +23,8 @@ func open_panel() -> void:
 	_rebuild_panel()
 	show()
 	_set_world_expansion_preview(true)
+	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+		advisor_requested.emit("City Land Expansion", "Land expansion unlocks at Mayor Level %d. Your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Level %d. Expansion plots will then become claimable." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 
 func _set_world_expansion_preview(active: bool) -> void:
 	var world := get_tree().root.get_node_or_null("Main/World/WorldPresentation")
@@ -199,6 +203,8 @@ func _select_tile(tile: Vector2i) -> void:
 		status_label.text = "All requirements met. Confirm to claim this land."
 	else:
 		status_label.text = error
+		var next_step := "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL if error.begins_with("Reach Mayor Level") else ("Collect the missing expansion equipment through production/trade, then try this plot again." if error.begins_with("Missing expansion items:") else "Choose an adjacent, available plot within the buildable coastal boundary.")
+		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, next_step)
 	confirm_button.disabled = not error.is_empty()
 
 func _confirm_expansion() -> void:
@@ -206,6 +212,8 @@ func _confirm_expansion() -> void:
 		return
 	var tile := selected_tile
 	if not LandExpansionManager.expand_tile(tile):
+		var reason := LandExpansionManager.get_tile_error(tile)
+		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], reason if not reason.is_empty() else "The land transaction could not be completed.", "Check the expansion equipment and available storage, then retry.")
 		_select_tile(tile)
 		return
 	selected_tile = Vector2i(999, 999)
