@@ -3290,15 +3290,16 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 		var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level)
 		if recipe.is_empty() or str(recipe.get("store", "")) != str(component.shop_id):
 			status_label.text = "This product has no verified recipe for this store."
-		elif not lock_reason.is_empty():
-			status_label.text = lock_reason
 		else:
-			# Report concrete quantities before the broader unlock warning. This
-			# lets players understand exactly what is missing without allowing
-			# an invalid order to enter the queue.
+			# Physical inventory is the immediate blocker and must be reported
+			# before recipe unlock metadata. A locked ingredient can also be
+			# absent from storage; hiding its concrete shortage behind the
+			# generic unlock message caused the gameplay smoke failure.
 			var missing := ProductionManager.get_missing_inputs_text(item_id)
 			if not missing.is_empty():
 				status_label.text = "Missing City Storage: " + missing
+			elif not lock_reason.is_empty():
+				status_label.text = lock_reason
 			elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
 				status_label.text = "A required ingredient is not unlocked yet."
 			else:
