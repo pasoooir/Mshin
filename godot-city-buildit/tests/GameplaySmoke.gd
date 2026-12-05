@@ -160,7 +160,7 @@ func _test_upgrade_tutorial_contract() -> void:
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	_check(tutorial_source.contains('building.upgraded.connect(_on_tutorial_home_upgraded)') and tutorial_source.contains('str(building.get("building_type")) != "residential_1"'), "The tutorial must subscribe only to the exact starter home's real upgraded signal.")
-	_check(not tutorial_source.contains('get("category", "")) == "residential" and not tutorial_source.contains('int(building.get("upgrade_stage")) >= 2'), "The tutorial must not use broad residential-category polling to infer upgrade completion.")
+	_check(not tutorial_source.contains('get("category", "")) == "residential"') and not tutorial_source.contains('int(building.get("upgrade_stage")) >= 2'), "The tutorial must not use broad residential-category polling to infer upgrade completion.")
 	var stage_update := building_source.find("upgrade_stage = int(upgrade_rewards.get(\"target_stage\"")
 	var completion_event := building_source.find("upgraded.emit(upgrade_stage)", stage_update)
 	_check(stage_update >= 0 and completion_event > stage_update, "The Building.upgraded event must be emitted after the residential upgrade stage is actually advanced.")
