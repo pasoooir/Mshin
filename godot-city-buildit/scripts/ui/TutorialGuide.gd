@@ -287,6 +287,8 @@ func _connect_gameplay_events() -> void:
 		StorageManager.storage_upgraded.connect(_on_tutorial_storage_upgraded)
 	if not LandExpansionManager.tile_expanded.is_connected(_on_tutorial_tile_expanded):
 		LandExpansionManager.tile_expanded.connect(_on_tutorial_tile_expanded)
+	if not GameManager.level_changed.is_connected(_on_tutorial_level_changed):
+		GameManager.level_changed.connect(_on_tutorial_level_changed)
 	# Reconnect to the exact starter home after save restoration. Upgrade
 	# completion is signalled by Building only after the stage has really changed.
 	for building in BuildManager.buildings.values():
@@ -375,6 +377,12 @@ func _connect_home_upgrade_event(building: Node) -> void:
 		return
 	if building.has_signal("upgraded") and not building.upgraded.is_connected(_on_tutorial_home_upgraded):
 		building.upgraded.connect(_on_tutorial_home_upgraded)
+
+
+func _on_tutorial_level_changed(_new_level: int) -> void:
+	if current_step < STEP_DATA.size() and GameManager.level >= get_step_required_level(str(STEP_DATA[current_step].get("id", ""))):
+		_refresh_guide()
+		_update_finger_pointer()
 
 
 func _on_tutorial_storage_upgraded(new_capacity: int, previous_capacity: int) -> void:
