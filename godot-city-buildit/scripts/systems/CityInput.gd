@@ -45,6 +45,7 @@ func _on_road_mode_changed(active: bool) -> void:
 	if active:
 		call_deferred("_show_idle_road_preview")
 	else:
+		_cancel_pending_road()
 		var road_system = _road_system()
 		if road_system != null:
 			road_system.clear_road_preview()
@@ -572,6 +573,8 @@ func _road_system():
 	return scene.get_node_or_null("World/RoadSystem") if scene else null
 
 func _start_road_stroke(pointer_id: int, screen_position: Vector2) -> void:
+	if not pending_road_confirmation.is_empty():
+		return
 	_clear_road_stroke(pointer_id)
 	road_stroke_active[pointer_id] = true
 	var empty_route: Array[Vector2i] = []
@@ -874,6 +877,8 @@ func _commit_road_path(route: Array[Vector2i]) -> void:
 		_set_status("Road construction could not be completed.")
 
 func _cancel_all_road_strokes() -> void:
+	if not pending_road_confirmation.is_empty():
+		_cancel_pending_road()
 	var roads = _road_system()
 	if roads != null:
 		roads.clear_road_preview()
