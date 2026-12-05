@@ -145,6 +145,17 @@ func _sync_service_unlocks(level: int) -> void:
 		unlocked_services.append(group_id)
 		unlocked.emit("service:" + group_id, required_level)
 
+func get_feature_unlock_level(id: String) -> int:
+	var earliest_level := 0
+	for level_key in unlocks:
+		var data: Dictionary = unlocks[level_key]
+		if id not in data.get("other", []) and id not in data.get("buildings", []):
+			continue
+		var candidate_level := int(level_key)
+		if earliest_level == 0 or candidate_level < earliest_level:
+			earliest_level = candidate_level
+	return earliest_level
+
 func is_feature_unlocked(id: String) -> bool:
 	return id in unlocked_features
 
