@@ -6938,7 +6938,10 @@ func _run_gameplay_test() -> void:
 		await _tap_native_control(unavailable_nails_button)
 		var nails_ingredients_missing := production_hud.production_overlay.find_child("Ingredients_nails", true, false) as Label
 		_check(nails_ingredients_missing != null and nails_ingredients_missing.text.contains("Metal 0/2"), "The Nails card must disclose the exact missing City Storage ingredient and quantity.")
-		_check(production_hud.status_label.text.contains("Metal") and production_hud.status_label.text.contains("2"), "Tapping an under-stocked product must explain the exact missing ingredient.")
+		var nails_details := production_hud.production_panel.find_child("ProductionItemDetails", true, false) as PanelContainer
+		var nails_block_reason := production_hud.production_panel.find_child("ProductionBlockReason", true, false) as Label
+		_check(nails_details != null, "Tapping an under-stocked product must open its product detail capsule.")
+		_check(nails_block_reason != null and nails_block_reason.text.contains("2 Metal"), "The opened Nails detail capsule must explain the exact missing ingredient deficit: 2 Metal.")
 		_check(not production_hud._can_accept_production_drop(Vector2.ZERO, {"kind":"production_item", "item_id":"nails", "building_id":supplies.get_instance_id()}, supplies, 0), "A store order with missing City Storage ingredients must be rejected before acceptance.")
 	_check(shop_component.get_slot(0).is_empty() and StorageManager.get_count("metal") == 0, "Inspecting a blocked product must not queue an order or mutate inventory.")
 	_check(StorageManager.add_item("metal",4), "Test setup could not seed four Metal for two Nails orders.")
