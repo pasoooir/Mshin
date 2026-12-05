@@ -26,6 +26,15 @@ class TutorialPointerVisual extends Control:
 		draw_line(Vector2(25.0, 11.0), Vector2(25.0, 29.0), Color("#FFF1B8"), 2.0, true)
 		draw_line(Vector2(27.0, 37.0), Vector2(44.0, 37.0), Color("#FFF1B8"), 1.5, true)
 
+class TutorialTargetHighlight extends Control:
+	func _draw() -> void:
+		var outline := StyleBoxFlat.new()
+		outline.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+		outline.border_color = Color("#FFD36E")
+		outline.set_border_width_all(3)
+		outline.set_corner_radius_all(10)
+		draw_style_box(outline, Rect2(Vector2.ZERO, size))
+
 class TutorialBubbleTail extends Control:
 	func _draw() -> void:
 		var points := PackedVector2Array([
@@ -136,6 +145,7 @@ var _city_name_row: HBoxContainer
 var _city_name_button: Button
 var _finger_pointer: Control
 var _advisor_portrait: TextureRect
+var _target_highlight: Control
 var _bubble_tail: Control
 var _panel_tween: Tween
 var _finger_elapsed := 0.0
@@ -334,6 +344,8 @@ func _process(delta: float) -> void:
 		var tap_phase := fposmod(_finger_elapsed, 1.15)
 		var tap_scale := 0.86 if tap_phase >= 0.42 and tap_phase <= 0.58 else 1.0
 		_finger_pointer.scale = Vector2.ONE * tap_scale
+	if is_instance_valid(_target_highlight) and _target_highlight.visible:
+		_target_highlight.modulate.a = 0.76 + 0.24 * sin(_finger_elapsed * 4.0)
 	_update_finger_pointer()
 	if bool(milestones.get("home", false)) and not bool(milestones.get("upgrade", false)):
 		for building in BuildManager.buildings.values():
@@ -515,6 +527,13 @@ func _build_guide_panel() -> void:
 	_skip_button.pressed.connect(_skip_tutorial)
 	actions.add_child(_skip_button)
 
+	_target_highlight = TutorialTargetHighlight.new()
+	_target_highlight.name = "TutorialTargetHighlight"
+	_target_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_target_highlight.z_index = 210
+	_target_highlight.hide()
+	add_child(_target_highlight)
+
 	_finger_pointer = TutorialPointerVisual.new()
 	_finger_pointer.name = "ActionFingerPointer"
 	_finger_pointer.size = Vector2(64, 64)
@@ -655,6 +674,7 @@ func _submit_city_name() -> void:
 
 func _update_finger_pointer() -> void:
 	if not is_instance_valid(_finger_pointer) or _dismissed or completed:
+		_hide_target_highlight()
 		if is_instance_valid(_finger_pointer):
 			_finger_pointer.hide()
 		return
@@ -663,6 +683,7 @@ func _update_finger_pointer() -> void:
 		# The name field and SAVE CITY action are already visible and self-explanatory.
 		# Hiding the pointer here avoids covering the instruction or mobile keyboard.
 		_finger_pointer.hide()
+		_hide_target_highlight()
 		return
 
 	var hud := get_tree().current_scene.get_node_or_null("HUD") if get_tree().current_scene else null
@@ -733,16 +754,57 @@ func _update_finger_pointer() -> void:
 		_point_to_world_position(world_target)
 	else:
 		_finger_pointer.hide()
+		_hide_target_highlight()
 
 func _pointer_position_from_viewport(viewport_position: Vector2) -> Vector2:
 	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer if is_instance_valid(_finger_pointer) else null
 	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
 	return layer_transform.affine_inverse() * viewport_position
 
+static func get_target_highlight_rect(target_transform: Transform2D, target_size: Vector2, layer_transform: Transform2D, padding: float = 5.0) -> Rect2:
+	var inverse_layer := layer_transform.affine_inverse()
+	var corners := [
+		Vector2.ZERO,
+		Vector2(target_size.x, 0.0),
+		target_size,
+		Vector2(0.0, target_size.y)
+	]
+	var first_point := inverse_layer * (target_transform * corners[0])
+	var minimum := first_point
+	var maximum := first_point
+	for index in range(1, corners.size()):
+		var point: Vector2 = inverse_layer * (target_transform * corners[index])
+		minimum = minimum.min(point)
+		maximum = maximum.max(point)
+	var inset := Vector2.ONE * maxf(0.0, padding)
+	return Rect2(minimum - inset, maximum - minimum + inset * 2.0)
+
+
+func _position_target_highlight(target: Control) -> void:
+	if not is_instance_valid(_target_highlight) or not is_instance_valid(target) or not target.is_visible_in_tree():
+		if is_instance_valid(_target_highlight):
+			_target_highlight.hide()
+		return
+	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer
+	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
+	var target_rect := get_target_highlight_rect(target.get_global_transform_with_canvas(), target.size, layer_transform, 5.0)
+	_target_highlight.position = target_rect.position
+	_target_highlight.size = target_rect.size
+	_target_highlight.modulate.a = 1.0
+	_target_highlight.show()
+
+
+func _hide_target_highlight() -> void:
+	if is_instance_valid(_target_highlight):
+		_target_highlight.hide()
+
+
 func _point_to_control(target: Control) -> void:
 	if not is_instance_valid(target) or not target.is_visible_in_tree():
 		_finger_pointer.hide()
+		_hide_target_highlight()
 		return
+	_position_target_highlight(target)
 	# The pointer is hosted by HUD's CanvasLayer so it uses the exact same
 	# canvas transform as the toolbar and dynamically-created catalog cards.
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
@@ -752,6 +814,7 @@ func _point_to_control(target: Control) -> void:
 	_finger_pointer.show()
 
 func _point_to_world_position(world_position: Vector3) -> void:
+	_hide_target_highlight()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or camera.is_position_behind(world_position):
 		_finger_pointer.hide()
