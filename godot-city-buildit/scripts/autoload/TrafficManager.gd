@@ -1064,6 +1064,14 @@ func spawn_motorway_flow_vehicle_now() -> TrafficVehicle:
 	var direction_name := "northbound" if northbound else "southbound"
 	vehicle.route_key = "coastal-highway-flow-%s-lane-%d" % [direction_name, lane_index]
 	vehicle.vehicle_class = HIGHWAY_VEHICLE_CLASSES[posmod(spawn_index, HIGHWAY_VEHICLE_CLASSES.size())]
+	match vehicle.vehicle_class:
+		"semi_truck": vehicle.vehicle_length = 16.0
+		"open_truck": vehicle.vehicle_length = 8.7
+		"bus": vehicle.vehicle_length = 11.8
+		"coach": vehicle.vehicle_length = 12.8
+		"pickup": vehicle.vehicle_length = 5.35
+		"suv": vehicle.vehicle_length = 4.85
+		_: vehicle.vehicle_length = 4.45
 	var paint_palette: Array[Color] = [Color("#BFC8D2"), Color("#343B45"), Color("#1769AA"), Color("#A8202C"), Color("#E8E7E1"), Color("#111820"), Color("#176B55"), Color("#A75B2A"), Color("#73808E"), Color("#D0B46C")]
 	vehicle.paint_color = paint_palette[posmod(spawn_index * 3 + lane_index + (1 if northbound else 0), paint_palette.size())]
 	vehicle.route_completed.connect(_on_vehicle_route_completed)
