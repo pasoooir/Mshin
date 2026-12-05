@@ -123,7 +123,7 @@ func _ready() -> void:
 	for flat_offset in [0.0, 2.0, 6.0, 10.0, WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN]:
 		var sample_x := gateway_east_edge_x + float(flat_offset)
 		if not presentation._is_permanent_highway_footprint(sample_x, gateway_center.z) or absf(presentation._terrain_height(sample_x, gateway_center.z)) > 0.01:
-			push_error("[VisualPresentationSmoke] Gateway approach terrain must remain below asphalt throughout the mesh-interpolation safety margin")
+			push_error("[VisualPresentationSmoke] Gateway approach terrain must remain below asphalt throughout the mesh-interpolation safety margin: x=%s, footprint=%s, height=%s" % [sample_x, presentation._is_permanent_highway_footprint(sample_x, gateway_center.z), presentation._terrain_height(sample_x, gateway_center.z)])
 			get_tree().quit(1)
 			return
 	var beyond_gateway_flat_end := gateway_east_edge_x + WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN + 0.5
