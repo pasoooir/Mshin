@@ -350,9 +350,9 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 # the short player-extended entrance.
 func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	road_levels.clear()
-	# Keep a short five-cell (10 logical lane-cell) connector inside the city.
-	# It preserves the exact Gateway anchor and paired routing rows, but leaves
-	# the remaining approach for the player to extend during first-run onboarding.
+	# Keep only two physical tiles (four logical lane cells) inside the city.
+	# The permanent highway crossing still reaches the Gateway; the player
+	# builds the remaining in-city approach during first-run onboarding.
 	var last_starter_x := STARTER_ACCESS_LAST_X if short_for_onboarding else 1
 	for x in range(-23, last_starter_x + 1):
 		for z in [-1, 0]:
