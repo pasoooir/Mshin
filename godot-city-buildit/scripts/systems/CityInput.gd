@@ -297,6 +297,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if should_consume_blocked_world_input(event):
 			get_viewport().set_input_as_handled()
 		return
+	if not pending_road_confirmation.is_empty() and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion):
+		# Only the confirmation controls may interact while a road is awaiting approval.
+		get_viewport().set_input_as_handled()
+		return
 	if _has_building_detail_modal_open():
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
 			if is_instance_valid(detail_hud):
@@ -829,6 +833,9 @@ func _confirm_pending_road() -> void:
 		return
 	var route := pending_road_confirmation.duplicate()
 	pending_road_confirmation.clear()
+	var roads = _road_system()
+	if roads != null:
+		roads.clear_road_preview()
 	if is_instance_valid(road_confirmation_layer):
 		road_confirmation_layer.queue_free()
 	road_confirmation_layer = null
@@ -895,6 +902,8 @@ func _cancel_all_road_strokes() -> void:
 	road_stroke_pending_samples.clear()
 
 func _handle_tap(screen_position: Vector2) -> void:
+	if not pending_road_confirmation.is_empty():
+		return
 	var world_position: Variant = _raycast_ground(screen_position)
 	# Normal city inspection must test the visible building volume first.
 	# Projecting a facade tap onto the ground can land behind the building,
