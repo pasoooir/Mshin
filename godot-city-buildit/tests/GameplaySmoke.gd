@@ -151,16 +151,20 @@ func _test_home_tutorial_contract() -> void:
 
 func _test_factory_production_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_factory_production_tutorial_contract")
-	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "raw") == "raw", "The raw-material lesson must complete only after the demonstrated Metal product is collected.")
-	_check(TutorialGuideScript.get_production_tutorial_milestone("wood", "raw") == "", "Collecting Wood must not skip the specific Metal lesson.")
-	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "crafted") == "", "A raw material event must not complete the crafted-product lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "raw", "factory_small") == "raw", "The raw-material lesson must complete only after the demonstrated Metal product is collected.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("wood", "raw", "factory_small") == "", "Collecting Wood must not skip the specific Metal lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "crafted", "factory_small") == "", "A raw material event must not complete the crafted-product lesson.")
 	_check(TutorialGuideScript.get_production_tutorial_milestone("nails", "crafted", "building_supplies") == "crafted", "A collected Building Supplies product must complete the crafted-product lesson.")
 	_check(TutorialGuideScript.get_production_tutorial_milestone("hammer", "crafted", "hardware_store") == "", "A product from another store must not complete the Building Supplies lesson.")
-	_check(TutorialGuideScript.get_production_tutorial_milestone("unknown", "crafted", "") == "", "Unknown products must never complete production milestones.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("unknown", "crafted", "building_supplies") == "", "Unknown products must never complete production milestones.")
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	_check(tutorial_source.contains('var option_id := "factory_small"') and tutorial_source.contains("choose Small Factory"), "The factory guide must point to the exact Small Factory catalog entry.")
-	_check(building_source.contains("ProductionManager.item_produced.emit(collected_item, 1)") and building_source.contains("StorageManager.add_item(current_product, 1)"), "Production milestones must be driven by the real collection path after inventory insertion.")
+	_check(building_source.contains("ProductionManager.item_collected.emit(collected_item, 1, building_type)") and building_source.contains("StorageManager.add_item(current_product, 1)"), "Legacy building collection must emit the source-aware event only after inventory insertion.")
+	var component_source := FileAccess.get_file_as_string("res://scripts/production/ProductionComponent.gd")
+	var manager_source := FileAccess.get_file_as_string("res://scripts/autoload/ProductionManager.gd")
+	_check(component_source.contains("ProductionManager.item_collected.emit(item_id, 1, supplier_id)") and component_source.find("StorageManager.add_item_with_cost") < component_source.find("ProductionManager.item_collected.emit"), "Queued production collection must emit its exact factory/store source only after storage accepts the item.")
+	_check(manager_source.contains("signal item_collected(item_id: String, amount: int, supplier_id: String)"), "ProductionManager must expose a distinct source-aware collection signal; immediate craft helpers cannot impersonate a collected slot.")
 
 
 
