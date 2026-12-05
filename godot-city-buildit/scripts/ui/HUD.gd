@@ -2329,7 +2329,6 @@ func _cancel_construction_site(building: Building) -> void:
 	var refund_total := 0
 	for item_id in building.construction_reserved_bom:
 		refund_total += maxi(0, int(building.construction_reserved_bom[item_id]))
-	print("[ConstructionAdvisorTrace] free=%d refund=%d capacity=%d used=%d bom=%s" % [StorageManager.get_free(), refund_total, StorageManager.capacity, StorageManager.get_used(), str(building.construction_reserved_bom)])
 	if refund_total > StorageManager.get_free():
 		_show_unlock_advisor(str(building.definition.get("name", "Construction")), "Canceling this site returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL CONSTRUCTION again." % (refund_total - StorageManager.get_free()))
 		return
