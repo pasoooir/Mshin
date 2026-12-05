@@ -57,6 +57,7 @@ func _ready() -> void:
 		return
 	RegionManager.region_changed.connect(_on_region_changed)
 	LandExpansionManager.land_changed.connect(_on_land_expansion_changed)
+	GraphicsSettingsManager.quality_changed.connect(_on_quality_changed)
 	BuildManager.placement_mode_changed.connect(_refresh_build_grid_visibility)
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
@@ -77,6 +78,7 @@ func _ready() -> void:
 	_build_shoreline_details()
 	_build_cargo_ship_visual()
 	_build_sunlight()
+	_refresh_quality_scaled_nature()
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -169,6 +171,7 @@ func refresh_region_appearance() -> void:
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
+	_refresh_quality_scaled_nature()
 
 
 func _on_land_expansion_changed() -> void:
@@ -180,6 +183,27 @@ func _on_land_expansion_changed() -> void:
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
+	_refresh_quality_scaled_nature()
+
+
+func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
+	_refresh_quality_scaled_nature()
+
+
+func _refresh_quality_scaled_nature() -> void:
+	# Rebuild only the optional natural detail tier. Low remains genuinely empty
+	# of decorative foliage; balanced/high use batched instances outside owned land.
+	for node_name in ["TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem", "CoastalMeadowShrubClusters", "ColorfulGrassDetail"]:
+		var old_node := get_node_or_null(node_name)
+		if is_instance_valid(old_node):
+			old_node.free()
+	var preset := _quality_preset()
+	if float(preset.get("tree_density", 0.0)) > 0.0:
+		_build_tree_belts()
+	if int(preset.get("shrub_clusters", 0)) > 0:
+		_build_shrubland_detail()
+	if int(preset.get("grass_instances", 0)) > 0:
+		_build_grass_detail()
 
 
 func _build_terrain() -> void:
@@ -784,21 +808,36 @@ func _add_road_marking(position: Vector3, size: Vector3, color: Color) -> void:
 	marking.material_override = material
 	add_child(marking)
 
+func _is_natural_detail_position_allowed(x: float, z: float, coast_clearance: float = 8.0) -> bool:
+	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		return false
+	if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
+		return false
+	return x <= _coastline(z) - BEACH_WIDTH - coast_clearance
+
+
 func _build_tree_belts() -> void:
 	var positions: Array[Vector3] = []
 	for x in [-84.0, -76.0, -62.0, -48.0, -30.0, -14.0, 8.0, 26.0, 42.0]:
-		positions.append(Vector3(x, _terrain_height(x, -68.0), -68.0 + sin(x * 0.1) * 4.0))
-		positions.append(Vector3(x + 3.0, _terrain_height(x, 68.0), 68.0 + cos(x * 0.12) * 4.0))
+		var south_z := -68.0 + sin(x * 0.1) * 4.0
+		if _is_natural_detail_position_allowed(x, south_z):
+			positions.append(Vector3(x, _terrain_height(x, south_z), south_z))
+		var north_x := x + 3.0
+		var north_z := 68.0 + cos(x * 0.12) * 4.0
+		if _is_natural_detail_position_allowed(north_x, north_z):
+			positions.append(Vector3(north_x, _terrain_height(north_x, north_z), north_z))
 	for z in [-78.0, -56.0, -34.0, 28.0, 52.0, 76.0]:
-		positions.append(Vector3(-78.0 + sin(z * 0.7) * 3.0, _terrain_height(-78.0, z), z))
-		positions.append(Vector3(43.0 + sin(z * 0.08) * 2.0, _terrain_height(43.0, z), z))
+		var west_x := -78.0 + sin(z * 0.7) * 3.0
+		if _is_natural_detail_position_allowed(west_x, z):
+			positions.append(Vector3(west_x, _terrain_height(west_x, z), z))
+		var east_x := 43.0 + sin(z * 0.08) * 2.0
+		if _is_natural_detail_position_allowed(east_x, z):
+			positions.append(Vector3(east_x, _terrain_height(east_x, z), z))
 	# Extra irregular gum trees create a broken, natural edge rather than a fence-like row.
 	for index in range(20):
 		var x := -74.0 + fposmod(float(index) * 17.3, 116.0)
 		var z := -58.0 + fposmod(float(index) * 29.1, 116.0)
-		if absf(x) < 26.0 and absf(z) < 26.0:
-			continue
-		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0 or _is_city_road_footprint(x, z):
+		if not _is_natural_detail_position_allowed(x, z):
 			continue
 		positions.append(Vector3(x, _terrain_height(x, z), z))
 	# A broader landscaped urban greenbelt replaces the old sparse rural fringe.
