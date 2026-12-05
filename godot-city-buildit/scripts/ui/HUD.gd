@@ -2324,9 +2324,16 @@ func open_construction_cancel_panel(building: Building) -> void:
 
 
 func _cancel_construction_site(building: Building) -> void:
-	if not is_instance_valid(building) or not BuildManager.cancel_construction(building):
-		if is_instance_valid(status_label):
-			status_label.text = "Construction cancellation failed. Free enough City Storage space and try again."
+	if not is_instance_valid(building):
+		return
+	var refund_total := 0
+	for item_id in building.construction_reserved_bom:
+		refund_total += maxi(0, int(building.construction_reserved_bom[item_id]))
+	if refund_total > StorageManager.get_free():
+		_show_unlock_advisor(str(building.definition.get("name", "Construction")), "Canceling this site returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL CONSTRUCTION again." % (refund_total - StorageManager.get_free()))
+		return
+	if not BuildManager.cancel_construction(building):
+		_show_unlock_advisor(str(building.definition.get("name", "Construction")), "The construction cancellation transaction could not be completed.", "Check the reserved material refund and available City Storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Construction canceled. Reserved materials and Simoleons were refunded."
@@ -2376,9 +2383,16 @@ func open_building_upgrade_panel(building: Building) -> void:
 	dialog.popup_centered(Vector2i(480, 340))
 
 func _cancel_non_residential_upgrade(building: Building) -> void:
-	if not is_instance_valid(building) or not building.cancel_upgrade():
-		if is_instance_valid(status_label):
-			status_label.text = "Upgrade cancellation failed. Free enough City Storage space and try again."
+	if not is_instance_valid(building):
+		return
+	var refund_total := 0
+	for item_id in building.upgrade_reserved_bom:
+		refund_total += maxi(0, int(building.upgrade_reserved_bom[item_id]))
+	if refund_total > StorageManager.get_free():
+		_show_unlock_advisor(str(building.definition.get("name", "Building upgrade")), "Canceling this upgrade returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL UPGRADE again." % (refund_total - StorageManager.get_free()))
+		return
+	if not building.cancel_upgrade():
+		_show_unlock_advisor(str(building.definition.get("name", "Building upgrade")), "The upgrade cancellation transaction could not be completed.", "Check the reserved material refund and available City Storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Upgrade canceled. Paid materials and Simoleons were refunded."
@@ -4541,6 +4555,15 @@ func _open_city_production_order(building_id: String) -> void:
 	_close_city_needs_panel()
 	open_production_panel(building)
 
+func _open_city_need_supplier_or_explain(item: Dictionary) -> void:
+	var suppliers: Array = item.get("suppliers", [])
+	if suppliers.is_empty():
+		var item_name := str(item.get("name", item.get("item_id", "City material")))
+		_show_unlock_advisor(item_name, "No completed or registered supplier is available for this city requirement yet.", "Build the listed supplier if one exists, or treat this as a catalog implementation gap rather than a missing resource.")
+		return
+	_open_city_need_supplier(suppliers[0])
+
+
 func _open_city_need_supplier(supplier: Dictionary) -> void:
 	var building_id := str(supplier.get("building_id", ""))
 	var building = BuildManager.buildings.get(building_id) if not building_id.is_empty() else null
@@ -4564,9 +4587,23 @@ func _open_city_need_supplier(supplier: Dictionary) -> void:
 
 func _upgrade_home_from_dashboard(building_id: String) -> void:
 	var building = BuildManager.buildings.get(building_id)
-	if is_instance_valid(building) and building.try_upgrade():
+	if not is_instance_valid(building):
+		return
+	if building.try_upgrade():
 		_close_city_needs_panel()
 		open_city_needs_panel()
+		return
+	var reason := building.get_residential_upgrade_block_reason()
+	var missing: Array[String] = []
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+		var item_id := str(requirement.get("item", ""))
+		var required := int(requirement.get("amount", 0))
+		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
+		if shortfall > 0:
+			missing.append("%s ×%d" % [CityDemandManager.get_item_name(item_id), shortfall])
+	if not missing.is_empty():
+		reason = "Missing residential upgrade materials: " + ", ".join(missing)
+	_show_unlock_advisor(str(building.definition.get("name", "Home")), reason if not reason.is_empty() else "The residential upgrade could not be completed.", "Produce or collect the missing materials in City Storage, or restore the connected road, then try again.")
 
 func _close_city_needs_panel() -> void:
 	if is_instance_valid(city_needs_overlay):
@@ -4911,9 +4948,14 @@ func _upgrade_residential_from_panel(building: Building) -> void:
 func _cancel_residential_upgrade_from_panel(building: Building) -> void:
 	if not is_instance_valid(building) or _residential_building != building or not is_instance_valid(residential_overlay):
 		return
+	var refund_total := 0
+	for item_id in building.upgrade_reserved_bom:
+		refund_total += maxi(0, int(building.upgrade_reserved_bom[item_id]))
+	if refund_total > StorageManager.get_free():
+		_show_unlock_advisor(str(building.definition.get("name", "Home upgrade")), "Canceling this upgrade returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL UPGRADE again." % (refund_total - StorageManager.get_free()))
+		return
 	if not building.cancel_upgrade():
-		if is_instance_valid(status_label):
-			status_label.text = "Upgrade cancellation failed. Free enough City Storage space and try again."
+		_show_unlock_advisor(str(building.definition.get("name", "Home upgrade")), "The residential upgrade cancellation transaction could not be completed.", "Check the reserved material refund and available City Storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Residential upgrade canceled. Materials were refunded."
