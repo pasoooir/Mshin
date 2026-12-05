@@ -123,6 +123,7 @@ var _city_name_input: LineEdit
 var _city_name_row: HBoxContainer
 var _city_name_button: Button
 var _finger_pointer: Control
+var _advisor_portrait: TextureRect
 var _finger_elapsed := 0.0
 var _state_poll_elapsed := 0.0
 
@@ -307,7 +308,37 @@ func _build_guide_panel() -> void:
 
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", 10)
 	layout.add_child(header)
+
+	# The advisor uses the repository-owned portrait; no remote image or
+	# generated substitute is loaded at runtime.
+	var advisor_frame := PanelContainer.new()
+	advisor_frame.name = "AdvisorPortraitFrame"
+	advisor_frame.custom_minimum_size = Vector2(64.0, 64.0)
+	advisor_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	advisor_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var advisor_frame_style := StyleBoxFlat.new()
+	advisor_frame_style.bg_color = Color("#173B50")
+	advisor_frame_style.border_color = Color("#73C7D9")
+	advisor_frame_style.set_border_width_all(2)
+	advisor_frame_style.set_corner_radius_all(16)
+	advisor_frame_style.content_margin_left = 3
+	advisor_frame_style.content_margin_right = 3
+	advisor_frame_style.content_margin_top = 3
+	advisor_frame_style.content_margin_bottom = 3
+	advisor_frame.add_theme_stylebox_override("panel", advisor_frame_style)
+	_advisor_portrait = TextureRect.new()
+	_advisor_portrait.name = "AdvisorPortrait"
+	_advisor_portrait.texture = load("res://assets/icons/ui/advisor.png") as Texture2D
+	_advisor_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_advisor_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_advisor_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	advisor_frame.add_child(_advisor_portrait)
+	if _advisor_portrait.texture == null:
+		push_warning("[TutorialGuide] Advisor portrait could not be loaded from res://assets/icons/ui/advisor.png")
+	header.add_child(advisor_frame)
+
 	var eyebrow := Label.new()
 	eyebrow.text = "CITY COACH  •  YOUR NEXT TASK"
 	eyebrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
