@@ -756,7 +756,8 @@ for contract in ["signal advisor_requested", "advisor_requested.emit"]:
         errors.append(f"Land expansion advisor contract is missing: {contract}")
 
 for contract in [
-    "dialog.get_ok_button().disabled = requirements.is_empty()",
+    "dialog.get_ok_button().disabled = false",
+    "No verified material bill (BOM) is configured for this upgrade stage.",
     "upgrade.disabled = is_upgrading or stage >= 6",
     "epic_action.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL",
     "start.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL",
