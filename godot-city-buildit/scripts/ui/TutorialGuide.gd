@@ -152,7 +152,7 @@ func _initialize_after_city_restore() -> void:
 	else:
 		_panel.show()
 		_first_run_auto_opened = true
-		_save_progress()
+		_save_progress(false)
 		_layout_guide_panel()
 		_update_finger_pointer()
 
@@ -812,7 +812,7 @@ func _load_progress() -> void:
 	elif completed:
 		current_step = STEP_DATA.size()
 
-func _save_progress() -> void:
+func _save_progress(persist_city: bool = true) -> void:
 	var config := ConfigFile.new()
 	config.set_value("tutorial", "current_step", current_step)
 	config.set_value("tutorial", "completed", completed)
@@ -823,7 +823,7 @@ func _save_progress() -> void:
 	var error := config.save(save_path)
 	if error != OK:
 		push_warning("[TutorialGuide] Could not save tutorial progress: %s" % error_string(error))
-	elif SaveManager.persistence_ready:
+	elif persist_city and SaveManager.persistence_ready:
 		SaveManager.save_game()
 
 static func get_step_count() -> int:
