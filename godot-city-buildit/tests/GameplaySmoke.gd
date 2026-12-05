@@ -1295,15 +1295,15 @@ func _test_residential_upgrade_cancel_ui() -> void:
 	if not home.upgrade_in_progress:
 		StorageManager.from_save_dict(previous_storage)
 		return
+	var storage_after_upgrade_started: Dictionary = StorageManager.to_save_dict()
 	var hud = get_tree().current_scene.get_node_or_null("HUD")
 	_check(is_instance_valid(hud), "Residential upgrade cancellation test requires the live HUD.")
 	if not is_instance_valid(hud):
 		home.cancel_upgrade()
 		StorageManager.from_save_dict(previous_storage)
 		return
-	var refund_fill := StorageManager.get_free()
-	if refund_fill > 0:
-		_check(StorageManager.add_items({"wood": refund_fill}), "Could not fill storage to test residential cancellation refund safety.")
+	StorageManager.capacity = 1
+	StorageManager.items = {"wood": 1}
 	hud.open_residential_panel(home)
 	await get_tree().process_frame
 	var cancel_button := hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
@@ -1311,8 +1311,7 @@ func _test_residential_upgrade_cancel_ui() -> void:
 	if cancel_button:
 		await _tap_mouse_control(cancel_button)
 	_check(home.upgrade_in_progress and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "Tapping residential cancellation with full storage must explain the refund-space blocker without stopping the upgrade.")
-	if refund_fill > 0:
-		_check(StorageManager.remove_item("wood", refund_fill), "Could not free storage space for the residential refund.")
+	StorageManager.from_save_dict(storage_after_upgrade_started)
 	hud.open_residential_panel(home)
 	await get_tree().process_frame
 	cancel_button = hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
