@@ -690,6 +690,7 @@ func _test_first_run_road_tutorial_contract() -> void:
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	_check(tutorial_source.contains("first_run_auto_opened") and tutorial_source.contains("_on_tutorial_road_placed"), "Road onboarding must auto-open once and advance only after a real road_placed event.")
 	_check(tutorial_source.contains("func is_initial_road_required() -> bool") and tutorial_source.contains("is_starter_access_cell(grid_position)") and tutorial_source.contains("is_road_connected_to_gateway(grid_position)"), "Only a player-built road connected to the Gateway may unlock the first city-building actions.")
+	_check(tutorial_source.contains("_advance_completed_steps(false)") and tutorial_source.contains("func _advance_completed_steps(persist_city: bool = true) -> void:"), "First-run tutorial initialization must not write a city save before GameBootstrap restores account and preference state.")
 	var build_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	_check(build_manager_source.contains("func is_initial_road_required() -> bool") and build_manager_source.contains("Build and confirm your first road from the highway entrance"), "Building catalog selection must explain and enforce the first-road prerequisite.")
 	_check(build_manager_source.contains("if not allow_reserved_restore and is_initial_road_required()"), "New building placement must be blocked until the first road is committed, while save restoration remains supported.")
