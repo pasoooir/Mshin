@@ -2010,7 +2010,7 @@ This update implements roadmap phases 4 and 5 in the existing `TutorialGuide` an
 
 ## First-home tutorial — 2026-12-05
 
-- The home lesson now targets the actual Level 1 catalog entry `residential_1` (display label: `Small House`). The previous `residential_villa` pointer target did not match the live residential catalog ID and could leave the advisor finger without a valid target.
+- The home lesson targets the actual Level 1 catalog entry `residential_1` (display label: `Small House`). The advisor finger and GameplaySmoke touch test both resolve this same live control; the nonexistent `residential_villa` ID is explicitly rejected.
 - The player flow remains the existing HUD and BuildManager flow: open Residential, select the real Small House card, press its real BUILD action, then place the preview on a valid empty plot with connected road access.
 - The guide points to the live catalog BUILD button while the information panel is open. Once BuildManager enters placement mode, it points to a valid world-space placement target derived from the current road graph and BuildManager placement validation.
 - Home completion is mapped from the real `BuildManager.building_placed` event. That event is emitted only after the placement has passed validation, the building node has been added to the world, and the building registry has been updated. Catalog selection, opening a menu, invalid placement, or service-building placement cannot complete the home milestone.
