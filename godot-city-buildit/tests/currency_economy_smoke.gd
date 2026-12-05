@@ -630,7 +630,7 @@ func _ready() -> void:
 		failures.append("Level-locked expansion items must expose a tappable Level-requirements action.")
 	elif expansion_requirements_button:
 		expansion_requirements_button.emit_signal("pressed")
-		if not popup_controller._status.text.contains("unlocks at Mayor Level 10"):
+		if not popup_controller._status.text.contains("unlock at Mayor Level 10"):
 			failures.append("Expansion item Level-requirements tap did not show the correct Mayor Level.")
 	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
 	EconomyManager.sim_cash = 10
