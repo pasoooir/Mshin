@@ -361,7 +361,7 @@ func _add_box(node_name: String, box_size: Vector3, local_position: Vector3, mat
 	add_child(instance)
 	return instance
 
-func _add_wheel_set(half_width: float, wheel_radius: float, axles: Array, tire_material: Material, _rim_material: Material) -> void:
+func _add_wheel_set(half_width: float, wheel_radius: float, axles: Array, tire_material: Material, rim_material: Material) -> void:
 	var wheel_mesh := CylinderMesh.new()
 	wheel_mesh.top_radius = wheel_radius
 	wheel_mesh.bottom_radius = wheel_radius
@@ -369,24 +369,42 @@ func _add_wheel_set(half_width: float, wheel_radius: float, axles: Array, tire_m
 	var wheel_batch := MultiMesh.new()
 	wheel_batch.transform_format = MultiMesh.TRANSFORM_3D
 	wheel_batch.mesh = wheel_mesh
+	var rim_mesh := CylinderMesh.new()
+	rim_mesh.top_radius = wheel_radius * 0.46
+	rim_mesh.bottom_radius = wheel_radius * 0.46
+	rim_mesh.height = 0.035
+	var rim_batch := MultiMesh.new()
+	rim_batch.transform_format = MultiMesh.TRANSFORM_3D
+	rim_batch.mesh = rim_mesh
 	var wheel_transforms: Array[Transform3D] = []
+	var rim_transforms: Array[Transform3D] = []
 	for axle_value in axles:
 		var axle: Dictionary = axle_value
 		var axle_z := float(axle.get("z", 0.0))
 		var dual := bool(axle.get("dual", false))
 		for side in [-1.0, 1.0]:
-			var outer_x := float(side) * (half_width * 0.5 + 0.12)
+			var outer_x := float(side) * (half_width + 0.12)
 			var tire_count := 2 if dual else 1
 			for tire_index in range(tire_count):
 				var dual_offset := float(side) * (0.15 if tire_index == 1 else 0.0)
+				var wheel_x := outer_x + dual_offset
 				var wheel_basis := Basis(Vector3(0.0, 0.0, 1.0), PI * 0.5)
-				wheel_transforms.append(Transform3D(wheel_basis, Vector3(outer_x + dual_offset, wheel_radius, axle_z)))
+				wheel_transforms.append(Transform3D(wheel_basis, Vector3(wheel_x, wheel_radius, axle_z)))
+				rim_transforms.append(Transform3D(wheel_basis, Vector3(wheel_x + float(side) * 0.125, wheel_radius, axle_z)))
 	wheel_batch.instance_count = wheel_transforms.size()
+	rim_batch.instance_count = rim_transforms.size()
 	for index in range(wheel_transforms.size()):
 		wheel_batch.set_instance_transform(index, wheel_transforms[index])
+		rim_batch.set_instance_transform(index, rim_transforms[index])
 	var wheel_instance := MultiMeshInstance3D.new()
 	wheel_instance.name = "WheelSet"
 	wheel_instance.multimesh = wheel_batch
 	wheel_instance.material_override = tire_material
 	wheel_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wheel_instance)
+	var rim_instance := MultiMeshInstance3D.new()
+	rim_instance.name = "MetalWheelHubs"
+	rim_instance.multimesh = rim_batch
+	rim_instance.material_override = rim_material
+	rim_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rim_instance)
