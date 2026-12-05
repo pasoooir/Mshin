@@ -2341,7 +2341,7 @@ func open_building_upgrade_panel(building: Building) -> void:
 		if not lock_reason.is_empty():
 			dialog.dialog_text += "\n\n" + lock_reason
 		dialog.get_ok_button().text = "START UPGRADE"
-		dialog.get_ok_button().disabled = not lock_reason.is_empty() or requirements.is_empty()
+		dialog.get_ok_button().disabled = requirements.is_empty()
 		dialog.confirmed.connect(_start_non_residential_upgrade.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -2359,9 +2359,17 @@ func _cancel_non_residential_upgrade(building: Building) -> void:
 		open_production_panel(building)
 
 func _start_non_residential_upgrade(building: Building) -> void:
-	if not is_instance_valid(building) or not building.try_upgrade():
-		if is_instance_valid(status_label):
-			status_label.text = "Upgrade could not start. Check materials, funds and operating services."
+	if not is_instance_valid(building):
+		return
+	if not BuildManager.is_building_operational(building):
+		_show_unlock_advisor(str(building.definition.get("name", "Building")), "This building is not operational because its road access or required operating connection is missing.", "Restore the connected road and operational access, then start the upgrade again.")
+		return
+	var lock_reason := BuildManager.get_non_residential_upgrade_lock_reason(building.building_type, int(building.upgrade_stage))
+	if not lock_reason.is_empty():
+		_show_unlock_advisor(str(building.definition.get("name", "Building")), lock_reason, "Collect the missing materials or Simoleons, then select START UPGRADE again.")
+		return
+	if not building.try_upgrade():
+		_show_unlock_advisor(str(building.definition.get("name", "Building")), "The upgrade transaction could not be completed.", "Check the building status and available storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "%s upgrade to Level %d started." % [str(building.definition.get("name", "Building")), int(building.upgrade_stage) + 1]
@@ -4821,7 +4829,7 @@ func open_residential_panel(building: Building) -> void:
 	var upgrade := Button.new()
 	upgrade.name = "ResidentialUpgradeButton"
 	upgrade.text = "CONSTRUCTION IN PROGRESS" if is_upgrading else ("DELIVER MATERIALS & UPGRADE" if all_available else ("ROAD ACCESS MISSING" if upgrade_block_reason.to_lower().contains("road") else ("MATERIALS MISSING" if stage < 6 else "MAXIMUM LEVEL")))
-	upgrade.disabled = is_upgrading or stage >= 6 or not all_available
+	upgrade.disabled = is_upgrading or stage >= 6
 	upgrade.tooltip_text = "" if all_available or is_upgrading else upgrade_block_reason
 	upgrade.custom_minimum_size.y = 44 * _ui_scale
 	upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#55B96A"), Color("#A6E4A9")))
@@ -4838,7 +4846,7 @@ func open_residential_panel(building: Building) -> void:
 		else:
 			var epic_reason := EpicProjectManager.get_start_block_reason(building)
 			epic_action.text = "START EPIC PROJECT" if epic_reason.is_empty() else "EPIC PROJECT LOCKED"
-			epic_action.disabled = not epic_reason.is_empty()
+			epic_action.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL
 			epic_action.tooltip_text = epic_reason
 		epic_action.add_theme_stylebox_override("normal", _toolbar_style(Color("#B68A35"), Color("#F2D27B")))
 		epic_action.add_theme_color_override("font_color", Color("#34280B"))
@@ -4851,6 +4859,18 @@ func _upgrade_residential_from_panel(building: Building) -> void:
 		return
 	if building.try_upgrade():
 		_close_residential_panel()
+		return
+	var reason := building.get_residential_upgrade_block_reason()
+	var missing: Array[String] = []
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+		var item_id := str(requirement.get("item", ""))
+		var required := int(requirement.get("amount", 0))
+		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
+		if shortfall > 0:
+			missing.append("%s ×%d" % [CityDemandManager.get_item_name(item_id), shortfall])
+	if not missing.is_empty():
+		reason = "Missing residential upgrade materials: " + ", ".join(missing)
+	_show_unlock_advisor(str(building.definition.get("name", "Home")), reason if not reason.is_empty() else "The residential upgrade could not be completed.", "Produce or collect the missing materials in City Storage, or restore the connected road, then try again.")
 
 
 func _cancel_residential_upgrade_from_panel(building: Building) -> void:
@@ -4926,7 +4946,7 @@ func _open_epic_project_panel(building: Building) -> void:
 		var collect := Button.new()
 		collect.name = "CollectEpicTokenPart"
 		collect.text = "COLLECT TOKEN PART"
-		collect.disabled = remaining > 0
+		collect.disabled = false
 		collect.custom_minimum_size.y = 44 * _ui_scale
 		collect.pressed.connect(_collect_epic_token_part.bind(building))
 		layout.add_child(collect)
@@ -4942,7 +4962,7 @@ func _open_epic_project_panel(building: Building) -> void:
 		var start := Button.new()
 		start.name = "StartEpicProject"
 		start.text = "START 24-HOUR EPIC PROJECT"
-		start.disabled = not reason.is_empty()
+		start.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL
 		start.custom_minimum_size.y = 46 * _ui_scale
 		start.pressed.connect(_start_epic_project_from_panel.bind(building))
 		layout.add_child(start)
@@ -5019,8 +5039,14 @@ func _open_epic_project_panel(building: Building) -> void:
 		task_row.add_child(contribute)
 
 func _start_epic_project_from_panel(building: Building) -> void:
-	if is_instance_valid(building):
-		EpicProjectManager.start_project(building.building_id)
+	if not is_instance_valid(building):
+		return
+	if GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL:
+		_show_unlock_advisor("Epic Projects", "Epic Projects unlock at Mayor Level %d; your current Level is %d." % [EpicProjectManager.PROJECT_UNLOCK_LEVEL, GameManager.level], "Earn XP to reach the required Mayor Level.")
+		return
+	if not EpicProjectManager.start_project(building.building_id):
+		var reason := EpicProjectManager.get_start_block_reason(building)
+		_show_unlock_advisor("Epic Project · " + str(building.definition.get("name", "Home")), reason, "Complete the listed prerequisite, then start the Epic Project again.")
 
 func _contribute_epic_task_from_panel(task_id: String, _building: Building) -> void:
 	EpicProjectManager.contribute_to_task(task_id)
@@ -5032,8 +5058,13 @@ func _dismiss_epic_project_from_panel(_building: Building) -> void:
 	EpicProjectManager.dismiss_finished_project()
 
 func _collect_epic_token_part(building: Building) -> void:
-	if is_instance_valid(building):
-		EpicProjectManager.collect_token_part(building.building_id)
+	if not is_instance_valid(building):
+		return
+	if not EpicProjectManager.collect_token_part(building.building_id):
+		var entry: Dictionary = EpicProjectManager.epic_buildings.get(building.building_id, {})
+		var next_collect := int(entry.get("next_token_part_unix", 0))
+		var remaining := maxi(0, next_collect - int(Time.get_unix_time_from_system()))
+		_show_unlock_advisor("Epic token part", "The next token part is not ready yet. Remaining time: %s." % _format_clock_duration(remaining), "Wait for the timer to finish, then tap COLLECT TOKEN PART again.")
 
 func _on_epic_project_state_changed() -> void:
 	if is_instance_valid(epic_project_overlay) and is_instance_valid(_epic_panel_building):
