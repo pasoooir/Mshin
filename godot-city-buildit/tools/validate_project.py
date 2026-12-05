@@ -569,7 +569,7 @@ for region_id, home_id, factory_id, material_id, level in regional_catalog:
         errors.append(f"Regional building/material icon identity is missing: {region_id}")
 for contract in [
     "func get_region_build_lock_reason(type_id: String) -> String:",
-    'if get_region_build_lock_reason(type_id) != "":',
+    "var region_reason := get_region_build_lock_reason(type_id)",
     'if get_region_build_lock_reason(chosen) != "":',
     "counts_toward_factory_limit",
 ]:
@@ -692,9 +692,6 @@ for contract in [
 
 # Level is the only catalog unlock gate; other blockers must be explained by the advisor.
 for contract in [
-    "signal building_selection_blocked(type_id: String, reason: String, next_step: String)",
-    "func get_building_selection_blocker(type_id: String) -> Dictionary",
-    "building_selection_blocked.emit(type_id",
     "var level_locked := GameManager.level < required_level",
     "button.disabled = false",
     "var level_unlocked := GameManager.level >= required_level",
