@@ -362,6 +362,15 @@ func seed_starter_access() -> void:
 func is_starter_access_cell(grid_pos: Vector2i) -> bool:
 	return grid_pos.x >= -23 and grid_pos.x <= STARTER_ACCESS_LAST_X and grid_pos.y in [-1, 0]
 
+func has_player_built_roads() -> bool:
+	for cell_variant in roads.keys():
+		var cell: Vector2i = cell_variant
+		# Also recognize pre-migration saves whose original seeded connector ran
+		# all the way to x=1. Anything outside that legacy corridor is player work.
+		if cell.x < -23 or cell.x > 1 or cell.y not in [-1, 0]:
+			return true
+	return false
+
 func invalidate_road_connectivity_cache() -> void:
 	_road_connectivity_dirty = true
 	_road_surface_occupancy_dirty = true
