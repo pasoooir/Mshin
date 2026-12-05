@@ -6156,7 +6156,7 @@ func _buy_player_market_listing(listing_id: String) -> void:
 func _cancel_player_market_listing(listing_id: String) -> void:
 	var result := await PlayerMarketManager.cancel_listing(listing_id)
 	if not bool(result.get("success", false)):
-		status_label.text = "Could not cancel listing: %s" % str(result.get("reason", "unknown error"))
+		_show_unlock_advisor("Cancel player-market listing", "Could not cancel the listing: %s" % str(result.get("reason", "unknown error")), "Check your account session and market connection, then retry.")
 	else:
 		status_label.text = "Listing cancelled; reserved goods returned to your warehouse."
 	_show_trade_panel("players")
