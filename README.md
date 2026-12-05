@@ -2029,6 +2029,7 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [x] Restore these same exact milestones from existing City Storage inventory after loading, without treating unrelated stock as proof of the demonstrated action.
 - [x] Add deterministic GameplaySmoke contracts for exact building IDs, production product/supplier mapping and the real post-inventory collection signal.
 - [x] Godot 4.3 import/parse, full GameplaySmoke, Android Debug APK export/signature, WebGL export, Chromium mobile-landscape/touch verification, rendered player-built asphalt visual smoke and JS/YAML integrity passed on PR #914 head `1fd8d4cdfcdf30aa3b6005a15d78057c36880b1`: [Godot Validation run 47514152387](https://github.com/pasoooir/Mshin/actions/runs/47514152387), [Playable Web run 47514152432](https://github.com/pasoooir/Mshin/actions/runs/47514152432), [JS/YAML run 47514152415](https://github.com/pasoooir/Mshin/actions/runs/47514152415).
+- [x] Godot 4.3 import/parse, GameplaySmoke, Android APK export/signature, WebGL/Chromium and JS/YAML checks passed on final PR #914 head; see final-main evidence below.
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
 **Implementation note:** `ProductionComponent.collect()` and legacy `Building.collect_production()` add the completed product to City Storage before emitting the source-aware `ProductionManager.item_collected(item_id, amount, supplier_id)` event. The tutorial consumes only this collection event and validates the exact active lesson, product ID and owning factory/store. The legacy `item_produced` signal remains available to existing systems; immediate craft helpers cannot impersonate a collected production slot.
@@ -2043,7 +2044,7 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [x] Reconnect the event listener for the restored starter home after Save/Load, and connect newly placed starter homes through the authoritative BuildManager building registry.
 - [x] Remove the broad residential-category scan that could incorrectly mark the first-home lesson complete when an unrelated home reached stage 2.
 - [x] Add GameplaySmoke regression tests for exact building identity, stage thresholds, event subscription and event ordering after stage advancement.
-- [ ] Run exact-head Godot GameplaySmoke/import, Android APK export, WebGL/Chromium desktop+mobile checks and JS/YAML integrity.
+- [x] Exact-head Godot GameplaySmoke/import, Android APK export/signature, WebGL/Chromium desktop+mobile checks and JS/YAML integrity passed; see the recorded PR #915 runs and final-main evidence below.
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
 **Scope:** this phase hardens the existing first-home upgrade milestone and adds two sequential lessons to the same `TutorialGuide`: City Storage capacity at the authoritative Mayor Level 4 unlock, then land expansion at Mayor Level 10. The lessons use dedicated success events (`storage_upgraded` and `tile_expanded`), not generic capacity changes, panel visibility, preview selection or Save/Load restoration. Existing saves are migrated so completed older guides reopen only for genuinely unfinished new milestones.
@@ -2072,8 +2073,32 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 
 - [x] Resolve every failure from its originating condition; retain all meaningful assertions and thresholds.
 - [x] Re-run the complete CI matrix after the final code change and verify every check belongs to the exact final head SHA.
-- [ ] Verify the merge commit, GitHub Pages deployment and playable WebGL build after merge.
-- [ ] Record PRs, commits, changed files, CI run links and real visual artifacts in this README.
+- [x] Verify the merge commit, GitHub Pages deployment and playable WebGL build after merge.
+- [x] Record PRs, commits, changed files, CI run links and real visual artifacts in this README.
 - [x] Keep physical Android-device visual acceptance explicitly separate from automated APK export and Chromium mobile emulation.
 
-**Release rule:** do not mark stages 10 or 11 complete until all evidence above is attached to the final merged code; no claim of physical-device acceptance without a real device run.
+**Final merged release evidence — 2026-12-05**
+
+Final `main` SHA: `62cce5346eed6226fde16d1c921188be9f717709`.
+
+| PR | Scope | Merge commit |
+|---|---|---|
+| [#914](https://github.com/pasoooir/Mshin/pull/914) | Phase 7 — factory and production tutorials | `6e090590eaa842b0e5bc938527923dbdb0018fed` |
+| [#915](https://github.com/pasoooir/Mshin/pull/915) | Phase 8 — first-home upgrade event | `bc08dcad56656893aaab99aeef3cca9b95023278` |
+| [#916](https://github.com/pasoooir/Mshin/pull/916) | Phase 8 — Storage Level 4 and land expansion Level 10 tutorials | `35fef9cf2fa8ecba2bf0baba3b10b0d7fd39698c` |
+| [#917](https://github.com/pasoooir/Mshin/pull/917) | Phase 9 — quality-scaled coastal nature | `02a41e3d5f48d17ab2b68769b39332fc8be64ae6` |
+| [#918](https://github.com/pasoooir/Mshin/pull/918) | Phases 10–11 — transaction events, Save/Load migration and final integration | `62cce5346eed6226fde16d1c921188be9f717709` |
+
+**Final-main CI evidence**
+- [Godot City BuildIt Validation — run 47518070600](https://github.com/pasoooir/Mshin/actions/runs/47518070600): Godot 4.3 import/parse, GameplaySmoke, VisualPresentationSmoke, stylized foliage, harbor/water, economy and macro progression; Android Debug APK export/signature also passed.
+- [Mshin Playable Web — run 47518070601](https://github.com/pasoooir/Mshin/actions/runs/47518070601): WebGL export, mobile Chromium landscape/touch checks, rendered player-built-road visual smoke, visual-capture artifact upload and GitHub Pages deployment.
+- [JavaScript and YAML Integrity — run 47518070587](https://github.com/pasoooir/Mshin/actions/runs/47518070587): passed.
+
+**GitHub Pages deployment**
+- [Live Pages site](https://pasoooir.github.io/Mshin/)
+- The deployment action created the Pages deployment for `62cce5346eed6226fde16d1c921188be9f717709` and reported `success`.
+- The Web workflow uploaded the real visual acceptance captures before deployment. No mock screenshots were used as evidence.
+
+**Manual device gate:** physical Android-device visual acceptance was not performed in this automated run. APK export/signature and Chromium mobile emulation passed, but they are not represented as a real-device test.
+
+**Release rule:** stages 7–11 are merged and automated release gates are green. Physical Android-device acceptance remains a separate manual follow-up and is not claimed complete.
