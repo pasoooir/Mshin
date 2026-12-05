@@ -62,9 +62,9 @@ const STEP_DATA: Array[Dictionary] = [
 		"id": "road",
 		"target": "Tool_Road",
 		"title": "Build your first road",
-		"description": "Tap Roads, choose Build Road, then follow the moving finger from the city entrance along the asphalt. Draw the snapped road and confirm or cancel the preview.",
-		"hint": "TAP IN ORDER  Roads  →  Build Road  →  Drag from the entrance  →  Confirm",
-		"result": "YOU SHOULD SEE  A connected asphalt road added to your city after confirmation."
+		"description": "Open Roads, select Build Road, and follow the finger to draw a snapped asphalt route from the city entrance. Review the live preview before deciding to Confirm or Cancel.",
+		"hint": "1/4  TAP ROADS  →  2/4  BUILD ROAD  →  3/4  DRAW  →  4/4  CONFIRM",
+		"result": "YOU SHOULD SEE  A connected road only after you confirm the preview. Cancel must leave the road network unchanged."
 	},
 	{
 		"id": "home",
@@ -149,6 +149,7 @@ var _target_highlight: Control
 var _bubble_tail: Control
 var _panel_tween: Tween
 var _finger_elapsed := 0.0
+var _road_tutorial_phase := ""
 var _state_poll_elapsed := 0.0
 
 func _ready() -> void:
@@ -691,19 +692,35 @@ func _update_finger_pointer() -> void:
 	var world_target := Vector3.ZERO
 	var has_world_target := false
 	if step_id == "road":
-		if is_instance_valid(hud):
-			var road_system = get_tree().current_scene.get_node_or_null("World/RoadSystem") if get_tree().current_scene else null
-			if road_system != null and road_system.is_road_mode:
-				var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
-				var route_x := lerpf(-23.0, 1.0, route_phase)
-				world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
-				has_world_target = true
-			else:
-				var active_category := str(hud.get("active_category"))
-				if active_category == "road":
-					target = hud.find_child("road_build", true, false) as Control
-				else:
+		var scene := get_tree().current_scene
+		var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+		var active_category := str(hud.get("active_category")) if is_instance_valid(hud) else ""
+		var city_input := scene.find_child("CityInput", true, false) if scene else null
+		var pending_route: Variant = city_input.get("pending_road_confirmation") if is_instance_valid(city_input) else []
+		var pending_count := pending_route.size() if pending_route is Array else 0
+		var road_phase := get_road_tutorial_phase(
+			active_category,
+			is_instance_valid(road_system) and bool(road_system.get("is_road_mode")),
+			pending_count,
+			bool(milestones.get("road", false))
+		)
+		_refresh_road_tutorial_copy(road_phase)
+		match road_phase:
+			"select_roads":
+				if is_instance_valid(hud):
 					target = hud.find_child("Tool_Road", true, false) as Control
+			"select_build_road":
+				if is_instance_valid(hud):
+					target = hud.find_child("road_build", true, false) as Control
+			"draw_preview":
+				if is_instance_valid(road_system):
+					var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
+					var route_x := lerpf(-23.0, 1.0, route_phase)
+					world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
+					has_world_target = true
+			"confirm_preview":
+				if is_instance_valid(city_input):
+					target = city_input.find_child("ConfirmRoadButton", true, false) as Control
 	elif is_instance_valid(hud):
 		match step_id:
 			"home", "factory", "store":
@@ -760,6 +777,42 @@ func _pointer_position_from_viewport(viewport_position: Vector2) -> Vector2:
 	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer if is_instance_valid(_finger_pointer) else null
 	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
 	return layer_transform.affine_inverse() * viewport_position
+
+static func get_road_tutorial_phase(active_category: String, road_mode: bool, pending_route_size: int, road_complete: bool) -> String:
+	if road_complete:
+		return "road_complete"
+	if pending_route_size > 0:
+		return "confirm_preview"
+	if road_mode:
+		return "draw_preview"
+	if active_category == "road":
+		return "select_build_road"
+	return "select_roads"
+
+
+func _refresh_road_tutorial_copy(phase: String) -> void:
+	if current_step != 1 or phase == _road_tutorial_phase:
+		return
+	_road_tutorial_phase = phase
+	if not is_instance_valid(_description) or not is_instance_valid(_hint):
+		return
+	match phase:
+		"select_roads":
+			_description.text = "Tap the Roads category on the right toolbar. The highlighted Roads icon opens the road tools."
+			_hint.text = "1/4  OPEN ROADS"
+		"select_build_road":
+			_description.text = "Choose Build Road from the Roads tools. The finger highlights the real Build Road control."
+			_hint.text = "2/4  SELECT BUILD ROAD"
+		"draw_preview":
+			_description.text = "Drag from the connected city entrance. The road snaps to a straight direction; release to inspect the asphalt preview. Nothing is saved yet."
+			_hint.text = "3/4  DRAW A ROUTE  ·  RELEASE TO PREVIEW"
+		"confirm_preview":
+			_description.text = "Inspect the highlighted confirmation control. Confirm saves the preview to your city; Cancel discards it and returns you to drawing. Only Confirm completes this lesson."
+			_hint.text = "4/4  CONFIRM TO BUILD  ·  CANCEL TO REDRAW"
+		"road_complete":
+			_description.text = "Your connected road has been confirmed and added to the city."
+			_hint.text = "ROAD BUILT"
+
 
 static func get_target_highlight_rect(target_transform: Transform2D, target_size: Vector2, layer_transform: Transform2D, padding: float = 5.0) -> Rect2:
 	var inverse_layer := layer_transform.affine_inverse()
