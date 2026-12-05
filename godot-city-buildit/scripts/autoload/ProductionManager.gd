@@ -1,6 +1,8 @@
 extends Node
 
 signal item_produced(item_id: String, amount: int)
+## Emitted only after a production slot is collected into storage; identifies its owning factory/store.
+signal item_collected(item_id: String, amount: int, supplier_id: String)
 signal automatic_chain_changed(chain_id: String, status: String)
 
 var _recipe_validation_report: Dictionary = {}
