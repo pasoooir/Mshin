@@ -345,12 +345,16 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 		road_levels[grid_pos] = restored_level
 	_refresh_road_neighborhood(grid_pos)
 
-func seed_starter_access() -> void:
+	# Default behavior remains the legacy full connector for test fixtures and
+	# explicit compatibility callers. Only the fresh-city bootstrap opts into
+	# the short player-extended entrance.
+func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	road_levels.clear()
 	# Keep a short five-cell (10 logical lane-cell) connector inside the city.
 	# It preserves the exact Gateway anchor and paired routing rows, but leaves
 	# the remaining approach for the player to extend during first-run onboarding.
-	for x in range(-23, STARTER_ACCESS_LAST_X + 1):
+	var last_starter_x := STARTER_ACCESS_LAST_X if short_for_onboarding else 1
+	for x in range(-23, last_starter_x + 1):
 		for z in [-1, 0]:
 			roads[Vector2i(x, z)] = null
 	for cell in roads.keys():
@@ -360,7 +364,7 @@ func seed_starter_access() -> void:
 	_queue_service_recalculation()
 
 func is_starter_access_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.x >= -23 and grid_pos.x <= STARTER_ACCESS_LAST_X and grid_pos.y in [-1, 0]
+	return grid_pos.x >= -23 and grid_pos.x <= 1 and grid_pos.y in [-1, 0]
 
 func has_player_built_roads() -> bool:
 	for cell_variant in roads.keys():
