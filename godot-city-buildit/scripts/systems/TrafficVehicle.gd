@@ -329,8 +329,8 @@ func _build_vehicle_mesh() -> void:
 		_:
 			vehicle_class = "sedan"
 			vehicle_length = 4.45
-			_add_box("SedanBody", Vector3(1.86, 1.18, 4.35), Vector3(0.0, 0.83, 0.0), paint_material)
-			_add_box("SedanCabin", Vector3(1.62, 1.0, 2.28), Vector3(0.0, 1.72, 0.08), paint_material)
+			_add_box("Body", Vector3(1.86, 1.18, 4.35), Vector3(0.0, 0.83, 0.0), paint_material)
+			_add_box("Cabin", Vector3(1.62, 1.0, 2.28), Vector3(0.0, 1.72, 0.08), paint_material)
 			_add_box("SedanWindshield", Vector3(1.48, 0.82, 0.05), Vector3(0.0, 1.82, -1.08), glass_material)
 			_add_box("SedanRearGlass", Vector3(1.45, 0.72, 0.05), Vector3(0.0, 1.78, 1.18), glass_material)
 			_add_wheel_set(0.94, 0.35, [{"z": -1.35, "dual": false}, {"z": 1.35, "dual": false}], tire_material, rim_material)
