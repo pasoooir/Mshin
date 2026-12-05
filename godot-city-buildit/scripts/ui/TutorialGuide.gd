@@ -70,8 +70,8 @@ const STEP_DATA: Array[Dictionary] = [
 		"id": "home",
 		"target": "Tool_Residential",
 		"title": "Build your first home",
-		"description": "Open Residential, choose Villa House, then tap BUILD in its information card. The finger will then point to a valid empty plot beside a connected road.",
-		"hint": "TAP PATH  Residential  →  Villa House  →  Empty plot",
+		"description": "Open Residential, choose Small House, then tap BUILD in its information card. The finger will then point to a valid empty plot beside a connected road.",
+		"hint": "TAP PATH  Residential  →  Small House  →  Empty plot",
 		"result": "YOU SHOULD SEE  A house construction site appear on the selected plot."
 	},
 	{
@@ -739,7 +739,7 @@ func _update_finger_pointer() -> void:
 		match step_id:
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
-				var option_id := "residential_villa" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
+				var option_id := "residential_1" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
 				var info_panel := hud.get("catalog_info_panel") as Control
 				if is_instance_valid(info_panel) and info_panel.visible:
 					target = info_panel.find_child("CatalogBuildButton", true, false) as Control
