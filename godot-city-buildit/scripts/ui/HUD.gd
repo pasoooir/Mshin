@@ -1248,7 +1248,7 @@ func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	else:
 		var buildings: Array = selected_group.get("buildings", [])
 		var required_level := _get_group_unlock_level(group_id, parent_category, buildings)
-		if required_level > 0 and GameManager.level < required_level:
+		if parent_category == "specializations" and required_level > 0 and GameManager.level < required_level:
 			var lock_reason := "Unlocks at Mayor Level %d; your current Level is %d." % [required_level, GameManager.level]
 			_add_submenu_button("group_level_locked", str(selected_group.get("label", group_id)), group_id, lock_reason, false, parent_category, required_level, false)
 			_show_unlock_advisor(str(selected_group.get("label", group_id)), lock_reason, "Earn XP to reach the required Mayor Level.")
