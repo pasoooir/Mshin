@@ -1223,7 +1223,8 @@ func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	else:
 		var buildings: Array = selected_group.get("buildings", [])
 		if buildings.is_empty():
-			_add_submenu_button("group_locked", str(selected_group.get("label", group_id)), group_id, "Not implemented yet — no buildable catalog or release level", false, parent_category, 1, true)
+			_add_submenu_button("group_locked", str(selected_group.get("label", group_id)), group_id, "Not implemented yet — tap for details", false, parent_category, 1, false)
+			_show_unlock_advisor(str(selected_group.get("label", group_id)), "This feature is listed in the city catalog, but no buildable items are implemented for it yet.", "This is a development limitation, not a missing resource or a Level requirement.")
 		else:
 			for type_id_value in buildings:
 				var type_id := str(type_id_value)
@@ -3372,7 +3373,7 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 
 	if not BuildManager.is_production_building_operational(building):
 		_show_production_item_details(building, item_id, slot_index)
-		status_label.text = "Production blocked: connect this building to a Gateway road."
+		_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "This production building is not connected to the active Gateway road network.", "Build or connect a road to the building, then try the order again.")
 		return
 	if slot_index >= 0 and _can_accept_production_drop(Vector2.ZERO, payload, building, slot_index):
 		_accept_production_drop(Vector2.ZERO, payload, building, slot_index)
@@ -3383,29 +3384,29 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 	# Keep this path so missing BOM ingredients and quantities remain visible.
 	_show_production_item_details(building, item_id, slot_index)
 	if slot_index < 0:
-		status_label.text = "All production slots are occupied. Collect a finished item or wait for a free slot."
+		_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "All production queue slots are occupied.", "Collect a finished item or wait for an active order to finish.")
 	elif component.is_factory:
 		var raw_definition: Dictionary = ProductionManager.raw_materials.get(item_id, {})
 		if not ProductionManager.get_factory_material_ids(str(component.factory_type)).has(item_id) or raw_definition.is_empty():
-			status_label.text = "This material is not part of this factory's catalogue."
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material is not part of this factory's production catalog.", "Select a material supported by this factory.")
 		elif int(raw_definition.get("level", 1)) > GameManager.level:
-			status_label.text = "This material unlocks at Mayor Level %d." % int(raw_definition.get("level", 1))
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material unlocks at Mayor Level %d. Your current level is %d." % [int(raw_definition.get("level", 1)), GameManager.level], "Earn XP to reach the material's unlock Level.")
 		elif EconomyManager.simoleons < ProductionManager.get_factory_order_cost(item_id):
-			status_label.text = "Not enough Simoleons. This order costs §%d." % ProductionManager.get_factory_order_cost(item_id)
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This factory order costs §%s. Your current balance is §%s." % [_format_count(ProductionManager.get_factory_order_cost(item_id)), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then try the order again.")
 		else:
-			status_label.text = "Factory rejected the order. Check road access and production capacity."
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "The factory rejected this order because an operational requirement is not satisfied.", "Check the factory's road access, free queue slot and current production state.")
 	else:
 		var recipe := ProductionManager.get_recipe(item_id)
 		var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level)
 		if recipe.is_empty() or str(recipe.get("store", "")) != str(component.shop_id):
-			status_label.text = "This product has no verified recipe for this store."
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "This product does not have a verified recipe assigned to this store yet.", "This is a catalog-data issue. It cannot be fixed by spending resources or gaining Levels.")
 		elif not lock_reason.is_empty():
-			status_label.text = lock_reason
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), lock_reason, "Review the store-star requirement or catalog verification status shown above.")
 		elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
-			status_label.text = "A required ingredient is not unlocked yet."
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "A required ingredient has not reached its own unlock Level yet.", "Open the ingredient in the catalog to see its Level requirement.")
 		else:
 			var missing := ProductionManager.get_missing_inputs_text(item_id)
-			status_label.text = "Missing City Storage: " + missing if not missing.is_empty() else "Store rejected the order. Check its operation and queue capacity."
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "Missing City Storage: " + missing if not missing.is_empty() else "The store rejected this order because an operational requirement is not satisfied.", "Collect or produce the missing ingredients, then place the order again.")
 
 
 func _on_production_item_gui_input(event: InputEvent, building: Building, item_id: String, _slot_index: int, item_button: Button) -> void:
