@@ -26,6 +26,18 @@ class TutorialPointerVisual extends Control:
 		draw_line(Vector2(25.0, 11.0), Vector2(25.0, 29.0), Color("#FFF1B8"), 2.0, true)
 		draw_line(Vector2(27.0, 37.0), Vector2(44.0, 37.0), Color("#FFF1B8"), 1.5, true)
 
+class TutorialBubbleTail extends Control:
+	func _draw() -> void:
+		var points := PackedVector2Array([
+			Vector2(0.0, 0.0),
+			Vector2(30.0, 0.0),
+			Vector2(7.0, 20.0)
+		])
+		draw_colored_polygon(points, Color(0.045, 0.13, 0.19, 0.88))
+		var outline := points.duplicate()
+		outline.append(points[0])
+		draw_polyline(outline, Color(0.45, 0.80, 0.94, 0.90), 2.0, true)
+
 var save_path := "user://tutorial_progress.cfg"
 var _profile_progress_loaded := false
 var _first_run_auto_opened := false
@@ -124,6 +136,8 @@ var _city_name_row: HBoxContainer
 var _city_name_button: Button
 var _finger_pointer: Control
 var _advisor_portrait: TextureRect
+var _bubble_tail: Control
+var _panel_tween: Tween
 var _finger_elapsed := 0.0
 var _state_poll_elapsed := 0.0
 
@@ -191,8 +205,44 @@ func _build_coach_toggle_button() -> void:
 func _toggle_guide_panel() -> void:
 	if not is_instance_valid(_panel):
 		return
-	_dismissed = _panel.visible
-	_panel.visible = not _panel.visible
+	var should_show := not _panel.visible
+	_dismissed = not should_show
+	_animate_guide_panel(should_show)
+	if should_show:
+		_update_finger_pointer()
+
+
+func _animate_guide_panel(should_show: bool) -> void:
+	if not is_instance_valid(_panel):
+		return
+	if _panel_tween != null and _panel_tween.is_running():
+		_panel_tween.kill()
+	if should_show:
+		_panel.show()
+		if is_instance_valid(_bubble_tail):
+			_bubble_tail.show()
+		_panel.pivot_offset = _panel.size * 0.5
+		_panel.scale = Vector2(0.97, 0.97)
+		_panel.modulate.a = 0.0
+		_panel_tween = create_tween()
+		_panel_tween.set_parallel(true)
+		_panel_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_panel_tween.tween_property(_panel, "modulate:a", 1.0, 0.18)
+		_panel_tween.tween_property(_panel, "scale", Vector2.ONE, 0.18)
+	else:
+		_panel_tween = create_tween()
+		_panel_tween.set_parallel(true)
+		_panel_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		_panel_tween.tween_property(_panel, "modulate:a", 0.0, 0.14)
+		_panel_tween.tween_property(_panel, "scale", Vector2(0.985, 0.985), 0.14)
+		_panel_tween.chain().tween_callback(func() -> void:
+			if is_instance_valid(_panel):
+				_panel.hide()
+				_panel.modulate.a = 1.0
+				_panel.scale = Vector2.ONE
+			if is_instance_valid(_bubble_tail):
+				_bubble_tail.hide()
+		)
 
 
 func _connect_gameplay_events() -> void:
@@ -300,6 +350,13 @@ func _build_guide_panel() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_theme_stylebox_override("panel", _make_panel_style())
 	add_child(_panel)
+
+	_bubble_tail = TutorialBubbleTail.new()
+	_bubble_tail.name = "AdvisorSpeechBubbleTail"
+	_bubble_tail.size = Vector2(30.0, 20.0)
+	_bubble_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble_tail.z_index = 109
+	add_child(_bubble_tail)
 
 	var layout := VBoxContainer.new()
 	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -537,6 +594,8 @@ func _layout_guide_panel() -> void:
 	_panel.offset_right = _panel.offset_left + float(layout.get("width", 430.0))
 	_panel.offset_top = float(layout.get("top", 78.0))
 	_panel.offset_bottom = _panel.offset_top + float(layout.get("height", 270.0))
+	if is_instance_valid(_bubble_tail):
+		_bubble_tail.position = Vector2(_panel.offset_left + 36.0, _panel.offset_bottom - 2.0)
 
 func _on_viewport_size_changed() -> void:
 	_layout_guide_panel()
@@ -762,8 +821,7 @@ func _skip_tutorial() -> void:
 
 func _hide_for_later() -> void:
 	_dismissed = true
-	if is_instance_valid(_panel):
-		_panel.hide()
+	_animate_guide_panel(false)
 	if is_instance_valid(_finger_pointer):
 		_finger_pointer.hide()
 
@@ -776,8 +834,8 @@ func open_help() -> void:
 func _reopen_guide() -> void:
 	_dismissed = false
 	if is_instance_valid(_panel):
-		_panel.show()
 		_layout_guide_panel()
+		_animate_guide_panel(true)
 		_update_city_name_controls()
 		_update_finger_pointer()
 		if completed:
