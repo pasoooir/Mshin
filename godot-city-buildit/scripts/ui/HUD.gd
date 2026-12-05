@@ -349,6 +349,9 @@ func _toggle_starter_more_actions() -> void:
 		more_button.tooltip_text = "Close city options" if _starter_more_actions_open else "More city options"
 
 
+func _on_land_expansion_advisor_requested(item_title: String, reason: String, next_step: String) -> void:
+	_show_unlock_advisor(item_title, reason, next_step)
+
 func _on_land_expansion_pressed() -> void:
 	var panel := get_node_or_null("LandExpansionPanel")
 	if is_instance_valid(panel) and panel.has_method("open_panel"):
