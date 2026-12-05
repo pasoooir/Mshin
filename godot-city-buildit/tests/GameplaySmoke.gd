@@ -2133,6 +2133,15 @@ func _test_camera_focus_math() -> void:
 	_check(is_equal_approx(focused_step.y, current.y), "Camera focus interpolation must preserve the rig height.")
 	_check(focused_step.distance_to(target) > 0.0, "Camera focus must ease toward the building instead of teleporting instantly.")
 	var focus_rig := CameraControllerScript.new()
+	var orbit_pivot := Node3D.new()
+	orbit_pivot.name = "OrbitPivot"
+	var tilt_pivot := Node3D.new()
+	tilt_pivot.name = "TiltPivot"
+	var camera_node := Camera3D.new()
+	camera_node.name = "Camera3D"
+	tilt_pivot.add_child(camera_node)
+	orbit_pivot.add_child(tilt_pivot)
+	focus_rig.add_child(orbit_pivot)
 	add_child(focus_rig)
 	focus_rig.current_zoom = 30.0
 	focus_rig.focus_on(target, 18.0)
@@ -2783,6 +2792,9 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var load_probe_a := TrafficVehicle.new()
 	var load_probe_b := TrafficVehicle.new()
 	var highway_load_probe := TrafficVehicle.new()
+	traffic_test_world.add_child(load_probe_a)
+	traffic_test_world.add_child(load_probe_b)
+	traffic_test_world.add_child(highway_load_probe)
 	load_probe_a.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
 	load_probe_b.route = [Vector2i(-22, -1), Vector2i(-21, -1)]
 	highway_load_probe.vehicle_kind = "highway"
@@ -2797,9 +2809,9 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager._active_vehicles.erase(load_probe_a)
 	TrafficManager._active_vehicles.erase(load_probe_b)
 	TrafficManager._active_vehicles.erase(highway_load_probe)
-	load_probe_a.free()
-	load_probe_b.free()
-	highway_load_probe.free()
+	load_probe_a.queue_free()
+	load_probe_b.queue_free()
+	highway_load_probe.queue_free()
 	_check(not TrafficManager.is_frontmost_vehicle_in_lane(follower), "A vehicle with another vehicle ahead in its lane must not be treated as the frontmost stopped vehicle.")
 	_check(TrafficManager.is_frontmost_vehicle_in_lane(leader), "The leading vehicle with no vehicle ahead in its lane must be eligible for the four-second release.")
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
@@ -2878,23 +2890,26 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(TrafficManager._select_junction_approach(four_way_queue, {Vector2i(1, 0): 8.1, Vector2i(0, -1): 0.0, Vector2i(-1, 0): 0.0, Vector2i(0, 1): 0.0}) == Vector2i(1, 0), "A fully yielding four-way queue must resume after one approach reaches the eight-second fairness override.")
 	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(99, 99)), "An exit without Gateway-connected road space must be rejected.")
 	var exit_blocker := TrafficVehicle.new()
+	traffic_test_world.add_child(exit_blocker)
 	exit_blocker.route = [Vector2i(0, 0), Vector2i(1, 0)]
 	exit_blocker._segment_progress = 0.75
 	TrafficManager._active_vehicles.append(exit_blocker)
 	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(1, 0)), "A downstream exit cell already being occupied by another vehicle must be rejected.")
 	TrafficManager._active_vehicles.erase(exit_blocker)
-	exit_blocker.free()
+	exit_blocker.queue_free()
 	junction_a.route.append(Vector2i(1, -1))
 	var second_exit_blocker := TrafficVehicle.new()
+	traffic_test_world.add_child(second_exit_blocker)
 	second_exit_blocker.route = [Vector2i(1, -1), Vector2i(0, -1)]
 	TrafficManager._active_vehicles.append(second_exit_blocker)
 	_check(not TrafficManager._is_junction_exit_clear(junction_a, junction_cell, Vector2i(1, 0)), "A junction entry must be denied when the second downstream storage cell is occupied.")
 	TrafficManager._active_vehicles.erase(second_exit_blocker)
-	second_exit_blocker.free()
+	second_exit_blocker.queue_free()
 	var dynamic_block_cell := Vector2i(-22, -1)
 	var block_test_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
 	TrafficManager._active_vehicles.clear()
 	var block_test_vehicle := TrafficVehicle.new()
+	traffic_test_world.add_child(block_test_vehicle)
 	block_test_vehicle.route = [road_system.GATEWAY_ROAD_CELL, dynamic_block_cell, Vector2i(-21, -1), Vector2i(-20, -1)]
 	TrafficManager._active_vehicles.append(block_test_vehicle)
 	_check(not TrafficManager.set_road_cell_blocked(road_system.GATEWAY_ROAD_CELL, true), "The permanent highway Gateway must never be marked as blocked.")
@@ -2913,12 +2928,13 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager._active_vehicles.clear()
 	for block_previous_vehicle in block_test_fleet:
 		TrafficManager._active_vehicles.append(block_previous_vehicle)
-	block_test_vehicle.free()
+	block_test_vehicle.queue_free()
 	var closure_cell := Vector2i(-22, -1)
 	var saved_closure_road = road_system.roads[closure_cell]
 	var reroute_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
 	TrafficManager._active_vehicles.clear()
 	var reroute_vehicle := TrafficVehicle.new()
+	traffic_test_world.add_child(reroute_vehicle)
 	reroute_vehicle.route = [road_system.GATEWAY_ROAD_CELL, closure_cell, Vector2i(-21, -1), Vector2i(-20, -1)]
 	TrafficManager._active_vehicles.append(reroute_vehicle)
 	road_system.roads.erase(closure_cell)
