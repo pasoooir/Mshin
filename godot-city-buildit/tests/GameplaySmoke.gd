@@ -2734,6 +2734,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		var outbound_direction: Vector2i = city_bound_highway_route[city_bound_highway_route.size() - 1] - city_bound_highway_route[city_bound_highway_route.size() - 2]
 		_check(inbound_direction == -outbound_direction, "Highway entry and city exit must use opposite directions on adjacent carriageways.")
 		var highway_lane_probe := TrafficVehicle.new()
+		traffic_test_world.add_child(highway_lane_probe)
 		highway_lane_probe.vehicle_kind = "highway"
 		highway_lane_probe.lane_index = 0
 		var inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
@@ -2745,7 +2746,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		highway_lane_probe.lane_index = 2
 		var third_inbound_lane_position := highway_lane_probe._lane_position(city_bound_highway_route.front(), inbound_direction)
 		_check(second_inbound_lane_position.distance_to(third_inbound_lane_position) > 1.0, "All four motorway lanes per carriageway must remain physically separated.")
-		highway_lane_probe.free()
+		highway_lane_probe.queue_free()
 
 	for service_id in ["fire_station_small", "fire_station", "fire_station_deluxe"]:
 		_check(str(BuildManager.building_types[service_id].get("service_group", "")) == "fire", "Every fire station tier must be included in emergency fleet dispatch: " + service_id)
@@ -2753,20 +2754,22 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		_check(str(BuildManager.building_types[service_id].get("service_group", "")) == "police", "Every police station tier must be included in emergency fleet dispatch: " + service_id)
 
 	var lane_probe := TrafficVehicle.new()
+	traffic_test_world.add_child(lane_probe)
 	var east_center := lane_probe._cell_center(Vector2i.ZERO)
 	var east_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
 	var west_lane := lane_probe._lane_position(Vector2i.ZERO, Vector2i(-1, 0))
 	_check(east_lane.z > east_center.z and west_lane.z < east_center.z, "Opposing traffic must occupy opposite right-hand lanes, never drive head-on in one lane.")
 	_check(is_equal_approx(lane_probe.city_lane_offset_current, TrafficManager.LANE_CENTER_OFFSET) and is_equal_approx(TrafficManager.CITY_OVERTAKE_LANE_OFFSET, TrafficManager.LANE_CENTER_OFFSET), "Local traffic must use the single right-hand lane centre and must not create an extra passing lane.")
 	var public_city_probe := TrafficVehicle.new()
+	traffic_test_world.add_child(public_city_probe)
 	public_city_probe.vehicle_kind = "highway"
 	public_city_probe.route = [Vector2i(0, 0), Vector2i(1, 0)]
 	_check(TrafficManager._is_city_traffic_segment(public_city_probe), "Highway-origin public vehicles must switch to city lane rules after entering the city street network.")
 	public_city_probe.city_lane_offset_current = TrafficManager.CITY_OVERTAKE_LANE_OFFSET
 	var right_pass_position := public_city_probe._lane_position(Vector2i.ZERO, Vector2i(1, 0))
 	_check(is_equal_approx(right_pass_position.z - public_city_probe._cell_center(Vector2i.ZERO).z, TrafficManager.LANE_CENTER_OFFSET), "Highway-origin traffic must merge into the same right-hand local lane as city traffic.")
-	public_city_probe.free()
-	lane_probe.free()
+	public_city_probe.queue_free()
+	lane_probe.queue_free()
 
 	var follower := TrafficVehicle.new()
 	var leader := TrafficVehicle.new()
@@ -2858,6 +2861,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	# Every T/cross junction is an exclusive conflict zone: only one vehicle may enter.
 	var junction_a := TrafficVehicle.new()
 	var junction_b := TrafficVehicle.new()
+	traffic_test_world.add_child(junction_a)
+	traffic_test_world.add_child(junction_b)
 	var junction_cell := Vector2i(0, 0)
 	junction_a.route = [Vector2i(-1, 0), junction_cell, Vector2i(1, 0)]
 	junction_b.route = [Vector2i(-1, 0), junction_cell, Vector2i(1, 0)]
@@ -2946,16 +2951,18 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager._active_vehicles.clear()
 	for reroute_previous_vehicle in reroute_fleet:
 		TrafficManager._active_vehicles.append(reroute_previous_vehicle)
-	reroute_vehicle.free()
+	reroute_vehicle.queue_free()
 	_check(TrafficManager.request_junction_entry(junction_a, Vector2i(99, 99)), "A non-junction cell must not require an intersection reservation.")
 	TrafficManager.release_all_junction_entries(junction_a)
-	junction_a.free()
-	junction_b.free()
+	junction_a.queue_free()
+	junction_b.queue_free()
 
 	# Adaptive signal phases admit only the selected approach, then clear the
 	# junction through yellow/all-red before serving a waiting competing queue.
 	var signal_a := TrafficVehicle.new()
 	var signal_b := TrafficVehicle.new()
+	traffic_test_world.add_child(signal_a)
+	traffic_test_world.add_child(signal_b)
 	signal_a.route = [Vector2i(-1, 0), junction_cell, Vector2i(0, -1)]
 	signal_b.route = [Vector2i(0, 1), junction_cell, Vector2i(1, 0)]
 	var signal_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
@@ -2993,8 +3000,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager._active_vehicles.clear()
 	for signal_previous_vehicle in signal_fleet:
 		TrafficManager._active_vehicles.append(signal_previous_vehicle)
-	signal_a.free()
-	signal_b.free()
+	signal_a.queue_free()
+	signal_b.queue_free()
 	TrafficManager._active_vehicles.clear()
 	for previous_vehicle in previous_fleet:
 		TrafficManager._active_vehicles.append(previous_vehicle)
@@ -3030,6 +3037,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var capped_highway_fleet: Array[TrafficVehicle] = []
 	for _vehicle_index in range(4):
 		var capped_vehicle: TrafficVehicle = TrafficVehicle.new()
+		traffic_test_world.add_child(capped_vehicle)
 		capped_vehicle.vehicle_kind = "highway"
 		capped_highway_fleet.append(capped_vehicle)
 		TrafficManager._active_vehicles.append(capped_vehicle)
@@ -3039,7 +3047,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
 	for capped_vehicle in capped_highway_fleet:
 		TrafficManager._active_vehicles.erase(capped_vehicle)
-		capped_vehicle.free()
+		capped_vehicle.queue_free()
 	GameManager.population = saved_traffic_population
 	var world := traffic_test_world
 	# Emergency service fixtures must satisfy the new player-built street rule.
