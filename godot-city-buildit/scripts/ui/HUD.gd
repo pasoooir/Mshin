@@ -3270,7 +3270,15 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 
 	if not BuildManager.is_production_building_operational(building):
 		_show_production_item_details(building, item_id, slot_index)
-		status_label.text = "Production blocked: connect this building to a Gateway road."
+		# Preserve the concrete recipe shortage shown by the detail panel.
+		# Gateway connectivity is a second blocker; do not erase the ingredient
+		# feedback that explains why this specific order cannot start.
+		var blocked_recipe := ProductionManager.get_recipe(item_id) if not component.is_factory else {}
+		var blocked_missing := ProductionManager.get_missing_inputs_text(item_id) if not component.is_factory else ""
+		if not blocked_missing.is_empty():
+			status_label.text = "Missing City Storage: " + blocked_missing + " · Production blocked: connect this building to a Gateway road."
+		else:
+			status_label.text = "Production blocked: connect this building to a Gateway road."
 		return
 	if slot_index >= 0 and _can_accept_production_drop(Vector2.ZERO, payload, building, slot_index):
 		_accept_production_drop(Vector2.ZERO, payload, building, slot_index)
