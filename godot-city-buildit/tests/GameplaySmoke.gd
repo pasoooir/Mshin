@@ -1221,6 +1221,7 @@ func _test_construction_cancellation_ui() -> void:
 			saved_construction = saved_building.get("production", {})
 			break
 	_check(saved_construction.get("construction_reserved_cost_batches", {}) == building.construction_reserved_cost_batches, "Save snapshots must persist exact FIFO cost batches for construction refunds.")
+	# Use a deterministic one-slot fixture so the refund UI test does not depend on prior gameplay inventory.
 	var storage_after_reservation: Dictionary = StorageManager.to_save_dict()
 	StorageManager.capacity = 1
 	StorageManager.items = {"wood": 1}
