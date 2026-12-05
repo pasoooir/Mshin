@@ -924,7 +924,7 @@ func _handle_tap(screen_position: Vector2) -> void:
 		if road_system.upgrade_road(cell):
 			_set_status("Road upgraded to %s." % road_system.get_road_level_name(road_system.get_road_level(cell)))
 		else:
-			var reason := road_system.get_road_upgrade_error(cell)
+			var reason: String = road_system.get_road_upgrade_error(cell)
 			var next_step := "Earn XP to reach the required Mayor Level." if reason.begins_with("Unlocks at City Level") else ("Earn or collect more Simoleons, then retry the road upgrade." if reason.begins_with("Not enough Simoleons") else ("Connect this road tile to the Gateway road network, then retry." if reason.contains("connected") else "Select an existing editable road tile and review its current upgrade level."))
 			_show_action_advisor("Road upgrade", reason, next_step)
 		return
