@@ -32,3 +32,15 @@ func _restore_city() -> void:
 	var tutorial_is_active := is_instance_valid(tutorial_guide) and bool(tutorial_guide.get("tutorial_enabled")) and not bool(tutorial_guide.get("completed"))
 	if status and not account_ready and not tutorial_is_active:
 		status.text = "Your city is ready. Select Residential and place your first house beside a road."
+
+	# Keep the Web loading splash visible until procedural world generation and
+	# local save restoration have both completed. Native exports ignore this hook.
+	var world_presentation := get_node_or_null("World/WorldPresentation")
+	if is_instance_valid(world_presentation):
+		if not bool(world_presentation.get("is_presentation_ready")):
+			await world_presentation.presentation_ready
+	_notify_web_startup_ready()
+
+func _notify_web_startup_ready() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinGameReady === 'function') window.mshinGameReady();")
