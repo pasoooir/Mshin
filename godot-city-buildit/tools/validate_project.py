@@ -702,6 +702,22 @@ for contract in ["signal advisor_requested", "advisor_requested.emit"]:
     if contract not in land_panel:
         errors.append(f"Land expansion advisor contract is missing: {contract}")
 
+for contract in [
+    "dialog.get_ok_button().disabled = requirements.is_empty()",
+    "upgrade.disabled = is_upgrading or stage >= 6",
+    "epic_action.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL",
+    "start.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL",
+    "collect.disabled = false",
+]:
+    if contract not in hud:
+        errors.append(f"Level-first upgrade advisor contract is missing: {contract}")
+
+city_input_path = ROOT / "scripts/systems/CityInput.gd"
+city_input = city_input_path.read_text(encoding="utf-8") if city_input_path.is_file() else ""
+for contract in ["func _show_action_advisor", "_show_action_advisor(\"Road upgrade\", reason, next_step)"]:
+    if contract not in city_input:
+        errors.append(f"Road upgrade advisor contract is missing: {contract}")
+
 production = (ROOT / "scripts/autoload/ProductionManager.gd").read_text(encoding="utf-8")
 # ProductionManager is the single source of truth for item identities. StorageManager
 # derives display metadata at startup, so validate upgrade references against the
