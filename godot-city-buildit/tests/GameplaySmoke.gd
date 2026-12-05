@@ -617,8 +617,8 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		var expected_ids: Dictionary = {}
 		for item_variant in ProductionManager.get_store_catalog_ids(store_id):
 			var item_id := str(item_variant)
-			var recipe := ProductionManager.get_recipe(item_id)
-			if not recipe.is_empty() and str(recipe.get("store", "")) == store_id:
+			var product_data := ProductionManager.get_store_item_definition(store_id, item_id)
+			if not product_data.is_empty():
 				expected_ids[item_id] = true
 		_check(is_instance_valid(grid), "%s must open its own StoreProductsGrid workspace." % store_id)
 		if is_instance_valid(grid):
@@ -626,12 +626,16 @@ func _test_all_store_production_panels(hud: Node) -> void:
 			for child in grid.get_children():
 				if child is Button:
 					var rendered_id := str(child.get_meta("production_item_id", ""))
-					_check(expected_ids.has(rendered_id), "%s panel must not render foreign or unresolved product %s." % [store_id, rendered_id])
+					_check(expected_ids.has(rendered_id), "%s panel must not render foreign product %s." % [store_id, rendered_id])
 					_check(not rendered_ids.has(rendered_id), "%s panel must not render duplicate product %s." % [store_id, rendered_id])
+					if store_id == "restoration_office" and rendered_id == "tapestries":
+						_check(not child.disabled, "Unverified Tapestry must remain tappable so its catalog conflict can be explained.")
+						var tapestry_state := overlay.find_child("StoreProductState_tapestries", true, false) as Label
+						_check(tapestry_state != null and tapestry_state.text.contains("Recipe data conflict"), "Tapestry card must explain its unresolved recipe conflict instead of hiding the product.")
 					rendered_ids[rendered_id] = true
-			_check(rendered_ids.size() == expected_ids.size(), "%s panel must render every verified store product (%d expected, %d rendered)." % [store_id, expected_ids.size(), rendered_ids.size()])
+			_check(rendered_ids.size() == expected_ids.size(), "%s panel must render every catalog product (%d expected, %d rendered)." % [store_id, expected_ids.size(), rendered_ids.size()])
 			for expected_id in expected_ids.keys():
-				_check(rendered_ids.has(expected_id), "%s panel is missing its own verified product %s." % [store_id, expected_id])
+				_check(rendered_ids.has(expected_id), "%s panel is missing its own catalog product %s." % [store_id, expected_id])
 		_check(overlay.find_child("StoreProductionHeader", true, false) is PanelContainer, "%s panel must identify its selected store in the dedicated header." % store_id)
 		_check(overlay.find_child("ProductionQueueHeading", true, false) is HBoxContainer, "%s panel must expose its own production queue." % store_id)
 		_check(overlay.find_child("ProductionClose", true, false) is Button, "%s panel must provide a close control." % store_id)
