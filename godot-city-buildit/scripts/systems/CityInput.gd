@@ -924,7 +924,9 @@ func _handle_tap(screen_position: Vector2) -> void:
 		if road_system.upgrade_road(cell):
 			_set_status("Road upgraded to %s." % road_system.get_road_level_name(road_system.get_road_level(cell)))
 		else:
-			_set_status(road_system.get_road_upgrade_error(cell))
+			var reason := road_system.get_road_upgrade_error(cell)
+			var next_step := "Earn XP to reach the required Mayor Level." if reason.begins_with("Unlocks at City Level") else ("Earn or collect more Simoleons, then retry the road upgrade." if reason.begins_with("Not enough Simoleons") else ("Connect this road tile to the Gateway road network, then retry." if reason.contains("connected") else "Select an existing editable road tile and review its current upgrade level."))
+			_show_action_advisor("Road upgrade", reason, next_step)
 		return
 	if road_system and road_system.is_road_mode:
 		if road_system.place_road(cell):
@@ -957,6 +959,13 @@ func _set_status(message: String) -> void:
 	var label = get_tree().current_scene.get_node_or_null("HUD/StatusLabel")
 	if label:
 		label.text = message
+
+func _show_action_advisor(item_title: String, reason: String, next_step: String) -> void:
+	_set_status(reason)
+	var scene := get_tree().current_scene
+	var hud = scene.get_node_or_null("HUD") if scene else null
+	if is_instance_valid(hud) and hud.has_method("_show_unlock_advisor"):
+		hud.call("_show_unlock_advisor", item_title, reason, next_step)
 
 func _update_ghost(screen_position: Vector2) -> void:
 	var world_position: Variant = _raycast_ground(screen_position)
