@@ -652,7 +652,7 @@ func _point_to_control(target: Control) -> void:
 	# The pointer is hosted by HUD's CanvasLayer so it uses the exact same
 	# canvas transform as the toolbar and dynamically-created catalog cards.
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
-	var pointer_center := target_anchor_in_viewport + Vector2(0.0, -42.0 + sin(_finger_elapsed * 5.0) * 4.0)
+	var pointer_center := target_anchor_in_viewport + Vector2(0.0, 27.0 + sin(_finger_elapsed * 5.0) * 4.0)
 	var pointer_origin := pointer_center - _finger_pointer.size * 0.5
 	_finger_pointer.position = _pointer_position_from_viewport(pointer_origin)
 	_finger_pointer.show()
@@ -663,7 +663,7 @@ func _point_to_world_position(world_position: Vector3) -> void:
 		_finger_pointer.hide()
 		return
 	var world_anchor_in_viewport := camera.unproject_position(world_position)
-	var pointer_center := world_anchor_in_viewport + Vector2(0.0, -42.0 + sin(_finger_elapsed * 5.0) * 4.0)
+	var pointer_center := world_anchor_in_viewport + Vector2(0.0, 27.0 + sin(_finger_elapsed * 5.0) * 4.0)
 	var pointer_origin := pointer_center - _finger_pointer.size * 0.5
 	_finger_pointer.position = _pointer_position_from_viewport(pointer_origin)
 	_finger_pointer.show()
