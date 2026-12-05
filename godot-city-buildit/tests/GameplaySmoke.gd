@@ -5351,6 +5351,9 @@ func _test_epic_project_core() -> void:
 	var previous_population := GameManager.population
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var previous_epic: Dictionary = EpicProjectManager.to_save_dict()
+	var epic_hud = get_tree().current_scene.get_node_or_null("HUD")
+	if is_instance_valid(epic_hud):
+		epic_hud._close_epic_project_panel()
 	EpicProjectManager.from_save_dict({})
 	BuildManager.buildings = {}
 	StorageManager.capacity = 50
@@ -5396,7 +5399,6 @@ func _test_epic_project_core() -> void:
 		tasks[0] = task
 		EpicProjectManager.active_project["tasks"] = tasks
 		var old_population := home.current_population
-		var epic_hud = get_tree().current_scene.get_node_or_null("HUD")
 		if is_instance_valid(epic_hud):
 			StorageManager.items = {}
 			var task_id: String = str(task.get("id", ""))
@@ -5425,6 +5427,8 @@ func _test_epic_project_core() -> void:
 	GameManager.level = previous_level
 	GameManager.population = previous_population
 	StorageManager.from_save_dict(previous_storage)
+	if is_instance_valid(epic_hud):
+		epic_hud._close_epic_project_panel()
 	EpicProjectManager.from_save_dict(previous_epic)
 	department.queue_free()
 	home.queue_free()
