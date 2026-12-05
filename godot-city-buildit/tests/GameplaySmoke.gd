@@ -5917,7 +5917,7 @@ func _test_tutorial_guide_contract() -> void:
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
 	var tablet_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(1024.0, 768.0), true)
 	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 270.0), "Tablet city coach must use the wider but shorter responsive profile.")
-	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade"]
+	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade", "storage_upgrade", "land_expansion"]
 	var seen_ids: Dictionary = {}
 	for index in range(TutorialGuideScript.get_step_count()):
 		var step: Dictionary = TutorialGuideScript.get_step_definition(index)
@@ -5926,7 +5926,7 @@ func _test_tutorial_guide_contract() -> void:
 		_check(not str(step.get("title", "")).is_empty() and not str(step.get("description", "")).is_empty() and not str(step.get("hint", "")).is_empty(), "Every tutorial step must provide a title, actionable explanation and UI hint.")
 		_check(not seen_ids.has(step_id), "Tutorial milestone identifiers must be unique.")
 		seen_ids[step_id] = true
-	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(8).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
+	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(10).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
 
 	var guide := get_node_or_null("TutorialGuide")
 	_check(is_instance_valid(guide), "The main scene must include the live city coach instance.")
