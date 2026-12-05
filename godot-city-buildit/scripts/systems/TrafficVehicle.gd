@@ -363,7 +363,7 @@ func _build_vehicle_mesh() -> void:
 			for side in [-1.0, 1.0]:
 				_add_box("BusMirrorArm", Vector3(0.12, 0.10, 0.72), Vector3(side * 1.30, 2.65, -bus_length * 0.42), trim_material)
 				_add_box("BusMirror", Vector3(0.10, 0.42, 0.30), Vector3(side * 1.38, 2.75, -bus_length * 0.46), reflective_material)
-				_add_box("BusLowerTrim", Vector3(0.045, 0.12, bus_length - 0.7), Vector3(side * 1.255, 0.86, 0.0), trim_material)
+				_add_box("BusLowerTrim", Vector3(0.045, 0.12, vehicle_length - 1.05), Vector3(side * 1.255, 0.86, 0.0), trim_material)
 		"pickup":
 			for side in [-1.0, 1.0]:
 				_add_box("PickupSideWindow", Vector3(0.045, 0.72, 1.02), Vector3(side * 0.925, 1.98, -0.75), glass_material)
