@@ -368,9 +368,9 @@ func _on_building_placed(building_data: Dictionary) -> void:
 	var milestone := get_building_tutorial_milestone(category, type_id)
 	if milestone.is_empty():
 		return
-	var placed_building = BuildManager.buildings.get(str(building_data.get("building_id", "")))
 	if milestone == "home":
-		_connect_home_upgrade_event(placed_building)
+		for placed_building in BuildManager.buildings.values():
+			_connect_home_upgrade_event(placed_building)
 	# BuildManager emits this signal only after a valid placement has been
 	# registered in the city; selecting a catalog card is never sufficient.
 	milestones[milestone] = true
