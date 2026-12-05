@@ -2601,7 +2601,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 		product_card.custom_minimum_size = Vector2(132, 126 if not compact else 108) * _ui_scale
 		product_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		product_card.focus_mode = Control.FOCUS_NONE
-		product_card.disabled = locked or cost <= 0 or free_slot < 0 or not affordable
+		product_card.disabled = locked
 		product_card.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFFFFF"), Color("#D1E0E8")))
 		product_card.add_theme_stylebox_override("hover", _toolbar_style(Color("#EAF7FC"), Color("#55A4C6")))
 		product_card.add_theme_stylebox_override("pressed", _toolbar_style(Color("#D9EFF8"), Color("#287DA2")))
@@ -2636,10 +2636,10 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 		price.add_theme_color_override("font_color", Color("#A87516") if affordable else Color("#A33A36"))
 		card_content.add_child(price)
 		var state := Label.new()
-		state.text = "LEVEL %d" % required_level if locked else ("NO SLOT" if free_slot < 0 else ("NEED §%d" % cost if not affordable else "TAP TO ORDER"))
+		state.text = "LEVEL %d" % required_level if locked else ("PRICE UNVERIFIED" if cost <= 0 else ("NO SLOT" if free_slot < 0 else ("NEED §%d" % cost if not affordable else "TAP TO ORDER")))
 		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		state.add_theme_font_size_override("font_size", _popup_font_size(9))
-		state.add_theme_color_override("font_color", Color("#A33A36") if locked or free_slot < 0 or not affordable else Color("#34734D"))
+		state.add_theme_color_override("font_color", Color("#A33A36") if locked or cost <= 0 or free_slot < 0 or not affordable else Color("#34734D"))
 		card_content.add_child(state)
 		product_card.set_meta("production_item_id", item_id)
 		product_card.set_meta("production_building_id", building.get_instance_id())
@@ -2773,7 +2773,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 			collect.name = "CollectSlot%d" % slot_index
 			var has_room := StorageManager.can_add(item_id, 1)
 			collect.text = "COLLECT" if has_room else "STORAGE FULL"
-			collect.disabled = not has_room
+			collect.disabled = false
 			collect.custom_minimum_size = Vector2(108, 42) * _ui_scale
 			collect.add_theme_font_size_override("font_size", _popup_font_size(12))
 			collect.add_theme_stylebox_override("normal", _toolbar_style(Color("#F1CB59"), Color("#E4B43B")))
@@ -2782,7 +2782,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 				if component.collect(slot_index):
 					status_label.text = "Collected %s into City Storage." % item_name
 				else:
-					status_label.text = "Storage full — free space in City Storage first."
+					_show_unlock_advisor(item_name, "City Storage has no free slot for this finished product.", "Free at least one City Storage slot, then tap COLLECT again.")
 				open_production_panel(building)
 			)
 			order_row.add_child(collect)
@@ -2913,7 +2913,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 			var star_button := Button.new()
 			star_button.name = "UpgradeStoreStar"
 			star_button.text = "UPGRADE"
-			star_button.disabled = GameManager.level < int(star_offer.get("level", 999)) or EconomyManager.simoleons < int(star_offer.get("cost", 0))
+			star_button.disabled = false
 			star_button.tooltip_text = "Level %d · §%s · %d%% faster" % [int(star_offer.get("level", 999)), _format_count(int(star_offer.get("cost", 0))), int(star_offer.get("reduction", 0))]
 			star_button.add_theme_font_size_override("font_size", _popup_font_size(11))
 			star_button.pressed.connect(_upgrade_store_star.bind(building))
@@ -2964,7 +2964,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		var item_id := str(item_variant)
 		var recipe := ProductionManager.get_recipe(item_id)
 		var data: Dictionary = ProductionManager.get_store_item_definition(str(component.shop_id), item_id)
-		if recipe.is_empty() or str(recipe.get("store", "")) != str(component.shop_id):
+		if data.is_empty():
 			continue
 		var inputs: Dictionary = recipe.get("inputs", {})
 		var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level)
@@ -2985,7 +2985,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		card.custom_minimum_size = Vector2(145, 154 if not compact else 148) * _ui_scale
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
-		card.disabled = not lock_reason.is_empty() or not inputs_unlocked or recipe.is_empty() or free_slot < 0
+		card.disabled = lock_reason.begins_with("Unlocks at Level")
 		card.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFFFFF"), Color("#D1E0E8")))
 		card.add_theme_stylebox_override("hover", _toolbar_style(Color("#EAF7FC"), Color("#55A4C6")))
 		card.add_theme_stylebox_override("pressed", _toolbar_style(Color("#D9EFF8"), Color("#287DA2")))
@@ -3057,7 +3057,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 	var add_slot := Button.new()
 	add_slot.name = "PurchaseQueueSlot"
 	add_slot.text = ("+ SLOT · %d SC" % next_slot_cost) if next_slot_cost > 0 else ("MAX SLOTS" if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS else "UNAVAILABLE")
-	add_slot.disabled = next_slot_cost <= 0 or EconomyManager.sim_cash < next_slot_cost
+	add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS
 	add_slot.tooltip_text = "Add one queue slot." if next_slot_cost > 0 else "Maximum capacity or no verified price for this custom store."
 	add_slot.add_theme_font_size_override("font_size", _popup_font_size(11))
 	add_slot.pressed.connect(_purchase_store_queue_slot.bind(building))
@@ -3157,7 +3157,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 				if component.collect(slot_index):
 					status_label.text = "Collected %s into City Storage." % item_name
 				else:
-					status_label.text = "Storage full — free space in City Storage first."
+					_show_unlock_advisor(item_name, "City Storage has no free slot for this finished product.", "Free at least one City Storage slot, then tap COLLECT again.")
 				open_production_panel(building)
 			)
 			order_row.add_child(collect)
@@ -3195,12 +3195,16 @@ func _purchase_store_queue_slot(building: Building) -> void:
 		return
 	var component: ProductionComponent = building.production_component
 	var cost := component.get_next_store_queue_slot_cost()
-	if cost <= 0:
-		status_label.text = "This store already has the maximum 11 queue slots."
+	if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
+	elif cost <= 0:
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "A verified SimCash price is not available for another queue slot in this store.", "This store's queue expansion is not enabled in the current catalog.")
+	elif EconomyManager.sim_cash < cost:
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "The next queue slot costs %d SimCash; your balance is %d." % [cost, EconomyManager.sim_cash], "Earn or obtain more SimCash, then tap + SLOT again.")
 	elif component.purchase_store_queue_slot(cost):
 		status_label.text = "Queue capacity increased to %d slots." % component.get_slot_count()
 	else:
-		status_label.text = "Not enough SimCash to unlock the next queue slot (%d required)." % cost
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "The queue-slot purchase could not be completed.", "Check the store's current queue capacity and SimCash balance, then retry.")
 	open_production_panel(building)
 
 func _upgrade_store_star(building: Building) -> void:
@@ -3209,13 +3213,15 @@ func _upgrade_store_star(building: Building) -> void:
 	var component: ProductionComponent = building.production_component
 	var offer := ProductionManager.get_store_star_offer(str(component.shop_id), component.store_star_level)
 	if offer.is_empty():
-		return
-	if GameManager.level < int(offer.get("level", 999)):
-		status_label.text = "Store upgrade unlocks at Level %d." % int(offer.level)
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "The next Store Star level has no verified unlock offer.", "Continue using the current store tier; no unverified upgrade price or Level has been invented.")
+	elif GameManager.level < int(offer.get("level", 999)):
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "This Store Star upgrade unlocks at Mayor Level %d; your current Level is %d." % [int(offer.get("level", 999)), GameManager.level], "Earn XP to reach the required Mayor Level.")
+	elif EconomyManager.simoleons < int(offer.get("cost", 0)):
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "This Store Star upgrade costs §%s; your current balance is §%s." % [_format_count(int(offer.get("cost", 0))), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then tap UPGRADE again.")
 	elif component.upgrade_store_star():
 		status_label.text = "Store upgraded to %d star. New orders use the reduced production time." % component.store_star_level
 	else:
-		status_label.text = "Not enough Simoleons for this store upgrade."
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "The Store Star transaction could not be completed.", "Review the offer and current store state, then retry.")
 	open_production_panel(building)
 
 
@@ -3433,6 +3439,8 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material is not part of this factory's production catalog.", "Select a material supported by this factory.")
 		elif int(raw_definition.get("level", 1)) > GameManager.level:
 			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material unlocks at Mayor Level %d. Your current level is %d." % [int(raw_definition.get("level", 1)), GameManager.level], "Earn XP to reach the material's unlock Level.")
+		elif ProductionManager.get_factory_order_cost(item_id) <= 0:
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "A verified factory order price is not configured for this material.", "This is a factory catalog-data issue; do not spend resources until its price is verified.")
 		elif EconomyManager.simoleons < ProductionManager.get_factory_order_cost(item_id):
 			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This factory order costs §%s. Your current balance is §%s." % [_format_count(ProductionManager.get_factory_order_cost(item_id)), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then try the order again.")
 		else:
