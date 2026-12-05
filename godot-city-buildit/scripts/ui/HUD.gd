@@ -1200,18 +1200,34 @@ func _show_submenu(category: String) -> void:
 			_add_submenu_button(str(type_id), title, str(type_id), detail, false, category, int(definition.get("level", 1)), false)
 	_finish_submenu_row()
 
+func _get_group_unlock_level(group_id: String, parent_category: String, buildings: Array) -> int:
+	if parent_category == "services":
+		return LevelProgression.get_service_unlock_level(group_id)
+	var feature_level := LevelProgression.get_feature_unlock_level(group_id)
+	if feature_level > 0:
+		return feature_level
+	var earliest_building_level := 0
+	for type_id_value in buildings:
+		var type_id := str(type_id_value)
+		if not BuildManager.building_types.has(type_id):
+			continue
+		var candidate_level := maxi(1, int(BuildManager.building_types[type_id].get("level", 1)))
+		if earliest_building_level == 0 or candidate_level < earliest_building_level:
+			earliest_building_level = candidate_level
+	return earliest_building_level
+
 func _show_group_options(groups: Array, parent_category: String) -> void:
 	submenu_level = 1
 	for group in groups:
 		var group_id := str(group.get("id", ""))
 		var group_label := str(group.get("label", group_id))
 		var buildings: Array = group.get("buildings", [])
-		var required_level := LevelProgression.get_service_unlock_level(group_id) if parent_category == "services" else 1
-		var group_unlocked := LevelProgression.is_service_unlocked(group_id) if parent_category == "services" else true
+		var required_level := _get_group_unlock_level(group_id, parent_category, buildings)
+		var group_unlocked := required_level <= 0 or GameManager.level >= required_level
 		var group_detail := "Choose category" if not buildings.is_empty() else "This category is not implemented yet. Tap to view details."
-		if parent_category == "services" and not group_unlocked:
+		if not group_unlocked:
 			group_detail = "Unlocks at Mayor Level %d" % required_level
-		_add_submenu_button("group_" + group_id, group_label, group_id, group_detail, false, parent_category, required_level, false)
+		_add_submenu_button("group_" + group_id, group_label, group_id, group_detail, false, parent_category, required_level if required_level > 0 else 1, false)
 
 func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	active_service_group = group_id if parent_category == "services" else ""
@@ -1231,7 +1247,12 @@ func _show_group_buildings(group_id: String, parent_category: String) -> void:
 		_add_submenu_button("group_unavailable", "Unavailable", group_id, "Not available yet", true, parent_category)
 	else:
 		var buildings: Array = selected_group.get("buildings", [])
-		if buildings.is_empty():
+		var required_level := _get_group_unlock_level(group_id, parent_category, buildings)
+		if required_level > 0 and GameManager.level < required_level:
+			var lock_reason := "Unlocks at Mayor Level %d; your current Level is %d." % [required_level, GameManager.level]
+			_add_submenu_button("group_level_locked", str(selected_group.get("label", group_id)), group_id, lock_reason, false, parent_category, required_level, false)
+			_show_unlock_advisor(str(selected_group.get("label", group_id)), lock_reason, "Earn XP to reach the required Mayor Level.")
+		elif buildings.is_empty():
 			_add_submenu_button("group_locked", str(selected_group.get("label", group_id)), group_id, "Not implemented yet — tap for details", false, parent_category, 1, false)
 			_show_unlock_advisor(str(selected_group.get("label", group_id)), "This feature is listed in the city catalog, but no buildable items are implemented for it yet.", "This is a development limitation, not a missing resource or a Level requirement.")
 		else:
