@@ -65,6 +65,7 @@ func _ready() -> void:
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
+	_test_first_run_road_tutorial_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -515,6 +516,17 @@ func _test_straight_road_bulldoze_run() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(input_source.contains("ConfirmRoadButton") and input_source.contains("CancelRoadButton") and input_source.contains("_show_road_confirmation(route)"), "Every valid road stroke must wait for an explicit confirm or cancel decision.")
 	_check(input_source.contains("remove_straight_road_run(grid)") and road_source.contains("func get_straight_road_run("), "Road bulldozing must remove a complete straight run instead of a single tile.")
+
+func _test_first_run_road_tutorial_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_first_run_road_tutorial_contract")
+	var road_step: Dictionary = TutorialGuideScript.get_step_definition(1)
+	_check(str(road_step.get("id", "")) == "road", "First-time onboarding must guide the player through road construction before asking them to build a home.")
+	_check(str(road_step.get("target", "")) == "Tool_Road", "The first road tutorial step must point to the Roads toolbar category.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	_check(tutorial_source.contains("first_run_auto_opened") and tutorial_source.contains("_on_tutorial_road_placed"), "Road onboarding must auto-open once and advance only after a real road_placed event.")
+	_check(tutorial_source.contains("route_phase") and tutorial_source.contains("Vector2i(roundi(route_x), -1)"), "After Build Road is selected, the finger pointer must travel along the Gateway entrance asphalt.")
+	var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	_check(city_input_source.contains("ConfirmRoadButton") and city_input_source.contains("CancelRoadButton"), "Road previews must expose explicit confirmation and cancellation controls.")
 
 func _test_road_preview_asphalt_material() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_road_preview_asphalt_material")
