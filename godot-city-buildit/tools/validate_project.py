@@ -1834,7 +1834,9 @@ for contract in [
     "func clear_roads()",
     "func restore_road(grid_pos: Vector2i) -> bool:",
     "Road must connect to the active highway network.",
-    "if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):",
+    "func is_starter_access_cell(grid_pos: Vector2i) -> bool:",
+    "func is_system_seeded_gateway_entrance_cell(grid_pos: Vector2i) -> bool:",
+    "if is_system_seeded_gateway_entrance_cell(grid_pos) or not roads.has(grid_pos):",
 ]:
     if contract not in road_system_source:
         errors.append(f"Road gateway connectivity contract is missing: {contract}")

@@ -42,8 +42,8 @@ const CITY_LANE_DASH_LENGTH: float = 0.62
 const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
-const STARTER_ACCESS_LAST_X: int = -19
-const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 10
+const STARTER_ACCESS_LAST_X: int = -22
+const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 4
 
 const DIR_UP := Vector2i(0, -1)
 const DIR_DOWN := Vector2i(0, 1)
@@ -68,6 +68,8 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
+# Frozen classification boundary for the seeded starter corridor. Never infer it from a road map after edits.
+var _starter_access_last_x: int = STARTER_ACCESS_LAST_X
 # Cached grid cells touched by the rendered street surface (asphalt, curb,
 # sidewalks and junction paving), not merely by the logical traffic graph.
 var _road_surface_occupancy: Dictionary = {}
@@ -350,11 +352,11 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 # the short player-extended entrance.
 func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	road_levels.clear()
-	# Keep a short five-cell (10 logical lane-cell) connector inside the city.
-	# It preserves the exact Gateway anchor and paired routing rows, but leaves
-	# the remaining approach for the player to extend during first-run onboarding.
-	var last_starter_x := STARTER_ACCESS_LAST_X if short_for_onboarding else 1
-	for x in range(-23, last_starter_x + 1):
+	# Keep only two physical tiles (four logical lane cells) inside the city.
+	# The permanent highway crossing still reaches the Gateway; the player
+	# builds the remaining in-city approach during first-run onboarding.
+	_starter_access_last_x = STARTER_ACCESS_LAST_X if short_for_onboarding else 1
+	for x in range(-23, _starter_access_last_x + 1):
 		for z in [-1, 0]:
 			roads[Vector2i(x, z)] = null
 	for cell in roads.keys():
@@ -363,15 +365,42 @@ func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	invalidate_road_connectivity_cache()
 	_queue_service_recalculation()
 
+func _get_starter_access_last_x() -> int:
+	return _starter_access_last_x
+
+
+## Configure the immutable classification boundary before restoring saved road tiles.
+## Legacy starter corridors are identified by their paired rows; later road edits
+## cannot shrink or expand this boundary and accidentally turn a shadow lane into traffic.
+func configure_starter_access_from_saved_roads(saved_roads: Array) -> void:
+	var saved_cells: Dictionary = {}
+	for entry in saved_roads:
+		if entry is Array and entry.size() >= 2:
+			saved_cells[Vector2i(int(entry[0]), int(entry[1]))] = true
+	var detected_last_x := STARTER_ACCESS_LAST_X
+	for x in range(-23, 2):
+		if saved_cells.has(Vector2i(x, -1)) and saved_cells.has(Vector2i(x, 0)):
+			detected_last_x = x
+		else:
+			break
+	_starter_access_last_x = detected_last_x
+
+
 func is_starter_access_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.x >= -23 and grid_pos.x <= 1 and grid_pos.y in [-1, 0]
+	# Includes the complete legacy starter corridor for save/topology
+	# compatibility. This classification does not make legacy tiles immutable.
+	return grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x() and grid_pos.y in [-1, 0]
+
+
+func is_system_seeded_gateway_entrance_cell(grid_pos: Vector2i) -> bool:
+	# Only the two physical entrance tiles created by the fresh-city bootstrap
+	# are protected from demolition. Legacy continuation tiles remain editable.
+	return grid_pos.x >= -23 and grid_pos.x <= STARTER_ACCESS_LAST_X and grid_pos.y in [-1, 0]
 
 func has_player_built_roads() -> bool:
 	for cell_variant in roads.keys():
 		var cell: Vector2i = cell_variant
-		# Also recognize pre-migration saves whose original seeded connector ran
-		# all the way to x=1. Anything outside that legacy corridor is player work.
-		if cell.x < -23 or cell.x > 1 or cell.y not in [-1, 0]:
+		if not is_starter_access_cell(cell):
 			return true
 	return false
 
@@ -577,7 +606,7 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	return connections
 
 func _is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= 1
+	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x()
 
 func is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
 	# Public topology query for building access: this logical lane is the near-side
@@ -592,7 +621,7 @@ func is_player_city_road_cell(grid_pos: Vector2i) -> bool:
 	return roads.has(grid_pos) and not _is_starter_access_primary_cell(grid_pos) and not _is_starter_access_shadow_cell(grid_pos)
 
 func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
+	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x()
 
 func _get_render_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	var connections := get_road_connections(grid_pos)
@@ -765,7 +794,10 @@ func place_road_at_world(world_pos: Vector3) -> bool:
 	return place_road(build_manager.call("world_to_grid", world_pos))
 
 func remove_road(grid_pos: Vector2i) -> bool:
-	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
+	# System-seeded Gateway entrance tiles are permanent infrastructure.
+	# Players may only remove roads they have built beyond this reserved
+	# connector, including on legacy saves with the longer starter corridor.
+	if is_system_seeded_gateway_entrance_cell(grid_pos) or not roads.has(grid_pos):
 		return false
 	var level := get_road_level(grid_pos)
 	if level > 1:
