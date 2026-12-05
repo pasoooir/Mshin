@@ -2,6 +2,9 @@ extends Node3D
 
 var _road_system_cache: Node
 var _expansion_preview_active := false
+var is_presentation_ready := false
+var _startup_stage_started_msec := 0
+signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
@@ -53,6 +56,7 @@ func _ready() -> void:
 	# skipping all procedural meshes and MultiMesh resources.
 	if DisplayServer.get_name() == "headless":
 		_add_headless_test_markers()
+		_mark_presentation_ready()
 		print("[WorldPresentation] Procedural visuals skipped in headless test mode")
 		return
 	RegionManager.region_changed.connect(_on_region_changed)
@@ -63,22 +67,47 @@ func _ready() -> void:
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
 	_build_environment()
+	await _yield_startup_frame("environment")
 	_build_terrain()
-	_build_meadow_biome_overlays()
-	_build_sandy_beach()
+	await _yield_startup_frame("terrain")
 	_build_land_expansion_markers()
+	await _yield_startup_frame("land-expansion")
 	_build_city_grid()
+	await _yield_startup_frame("city-grid")
 	_build_coastal_highway()
+	await _yield_startup_frame("highway")
 	_build_highway_landmark_district()
+	await _yield_startup_frame("landmarks")
+	_build_sandy_beach()
+	await _yield_startup_frame("beach")
 	# Keep the playable city visually clear and avoid hundreds of decorative
 	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
 	# Retire the isolated timber strip; render a proper surf edge instead.
 	_build_shoreline_foam()
+	await _yield_startup_frame("shoreline")
 	_build_beach_palms()
 	_build_shoreline_details()
+	await _yield_startup_frame("coastal-details")
 	_build_cargo_ship_visual()
 	_build_sunlight()
 	_refresh_quality_scaled_nature()
+	await _yield_startup_frame("foliage")
+	_mark_presentation_ready()
+
+func _yield_startup_frame(stage: String) -> void:
+	# Record per-stage CPU time so future startup regressions can be attributed
+	# to a concrete world subsystem instead of guessing from the total wait.
+	var now_msec := Time.get_ticks_msec()
+	if _startup_stage_started_msec > 0:
+		print("[WorldPresentation] Startup stage %s: %d ms" % [stage, now_msec - _startup_stage_started_msec])
+	_startup_stage_started_msec = now_msec
+	# Let the renderer present the loading overlay between expensive procedural
+	# batches instead of blocking the browser/mobile main thread for the full build.
+	await get_tree().process_frame
+
+func _mark_presentation_ready() -> void:
+	is_presentation_ready = true
+	presentation_ready.emit()
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()

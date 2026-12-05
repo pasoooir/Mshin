@@ -12,7 +12,7 @@ const QUALITY_PRESETS := {
 		"msaa": Viewport.MSAA_DISABLED,
 		"shadows": false,
 		"camera_pan_sensitivity": 0.70,
-		"terrain_divisions": 96,
+		"terrain_divisions": 80,
 		"water_rows": 72,
 		"water_columns": 18,
 		"grass_instances": 0,
