@@ -344,9 +344,9 @@ func _process(delta: float) -> void:
 		var tap_phase := fposmod(_finger_elapsed, 1.15)
 		var tap_scale := 0.86 if tap_phase >= 0.42 and tap_phase <= 0.58 else 1.0
 		_finger_pointer.scale = Vector2.ONE * tap_scale
+	_update_finger_pointer()
 	if is_instance_valid(_target_highlight) and _target_highlight.visible:
 		_target_highlight.modulate.a = 0.76 + 0.24 * sin(_finger_elapsed * 4.0)
-	_update_finger_pointer()
 	if bool(milestones.get("home", false)) and not bool(milestones.get("upgrade", false)):
 		for building in BuildManager.buildings.values():
 			if not is_instance_valid(building):
@@ -791,7 +791,6 @@ func _position_target_highlight(target: Control) -> void:
 	_target_highlight.position = target_rect.position
 	_target_highlight.size = target_rect.size
 	_target_highlight.queue_redraw()
-	_target_highlight.modulate.a = 1.0
 	_target_highlight.show()
 
 
