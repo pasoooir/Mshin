@@ -345,9 +345,9 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 		road_levels[grid_pos] = restored_level
 	_refresh_road_neighborhood(grid_pos)
 
-	# Default behavior remains the legacy full connector for test fixtures and
-	# explicit compatibility callers. Only the fresh-city bootstrap opts into
-	# the short player-extended entrance.
+# Default behavior remains the legacy full connector for test fixtures and
+# explicit compatibility callers. Only the fresh-city bootstrap opts into
+# the short player-extended entrance.
 func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	road_levels.clear()
 	# Keep a short five-cell (10 logical lane-cell) connector inside the city.
