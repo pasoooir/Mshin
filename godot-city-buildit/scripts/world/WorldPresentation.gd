@@ -615,23 +615,31 @@ func _build_land_expansion_markers() -> void:
 	# Keep a subtle ownership tint on the terrain at all times: owned land is
 	# brighter, while every unowned expansion parcel is visibly darker. The same
 	# batched mesh is reused for the optional expansion preview.
+	var available_started_usec := Time.get_ticks_usec()
 	var available: Dictionary = {}
-	for tile in LandExpansionManager.get_available_expansion_tiles():
-		available["%d:%d" % [tile.x, tile.y]] = true
+	var available_tiles := LandExpansionManager.get_available_expansion_tiles()
+	for tile in available_tiles:
+		available[tile] = true
+	print("[WorldPresentation] Land overlay availability: %d tiles in %d ms" % [available_tiles.size(), int((Time.get_ticks_usec() - available_started_usec) / 1000)])
 
+	var mesh_started_usec := Time.get_ticks_usec()
 	var fills := SurfaceTool.new()
 	fills.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lines := SurfaceTool.new()
 	lines.begin(Mesh.PRIMITIVE_LINES)
+	var candidate_count := 0
+	var rendered_count := 0
+	fills.set_normal(Vector3.UP)
 	for x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
 		for y in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
+			candidate_count += 1
 			var tile := Vector2i(x, y)
 			if not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager._is_reserved_highway_tile(tile):
 				continue
-			var key := "%d:%d" % [tile.x, tile.y]
+			rendered_count += 1
 			var is_owned := LandExpansionManager.is_tile_owned(tile)
-			var is_available := available.has(key) and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
-			var is_level_locked := available.has(key) and not is_available
+			var is_available := available.has(tile) and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
+			var is_level_locked := available.has(tile) and not is_available
 			# Normal city view: owned plots stay naturally bright; locked plots
 			# receive a muted deep-green veil (never brown/black). Amber is reserved
 			# for the explicit expansion preview and only marks purchasable plots.
@@ -655,16 +663,33 @@ func _build_land_expansion_markers() -> void:
 			var b := Vector3(x1, 0.052, z0)
 			var c := Vector3(x1, 0.052, z1)
 			var d := Vector3(x0, 0.052, z1)
-			for point in [a, b, c, a, c, d]:
-				fills.set_color(tint)
-				fills.set_normal(Vector3.UP)
-				fills.add_vertex(point)
-			var corners := [Vector3(x0, 0.061, z0), Vector3(x1, 0.061, z0), Vector3(x1, 0.061, z1), Vector3(x0, 0.061, z1)]
-			for edge in range(4):
-				lines.set_color(border)
-				lines.add_vertex(corners[edge])
-				lines.add_vertex(corners[(edge + 1) % 4])
+			# Avoid per-parcel temporary Arrays: these loops run for every
+			# visible expansion tile and otherwise create thousands of short-lived
+			# Variant containers during the first frame.
+			fills.set_color(tint)
+			fills.add_vertex(a)
+			fills.add_vertex(b)
+			fills.add_vertex(c)
+			fills.add_vertex(a)
+			fills.add_vertex(c)
+			fills.add_vertex(d)
 
+			var line_a := Vector3(x0, 0.061, z0)
+			var line_b := Vector3(x1, 0.061, z0)
+			var line_c := Vector3(x1, 0.061, z1)
+			var line_d := Vector3(x0, 0.061, z1)
+			lines.set_color(border)
+			lines.add_vertex(line_a)
+			lines.add_vertex(line_b)
+			lines.add_vertex(line_b)
+			lines.add_vertex(line_c)
+			lines.add_vertex(line_c)
+			lines.add_vertex(line_d)
+			lines.add_vertex(line_d)
+			lines.add_vertex(line_a)
+	print("[WorldPresentation] Land overlay mesh: %d/%d parcels, build %d ms" % [rendered_count, candidate_count, int((Time.get_ticks_usec() - mesh_started_usec) / 1000)])
+
+	var commit_started_usec := Time.get_ticks_usec()
 	var marker_root := Node3D.new()
 	marker_root.name = "LandExpansionMarkers"
 	var fill_instance := MeshInstance3D.new()
@@ -693,6 +718,7 @@ func _build_land_expansion_markers() -> void:
 	marker_root.add_child(border_instance)
 	marker_root.visible = true
 	add_child(marker_root)
+	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
 
 func set_expansion_preview_visible(active: bool) -> void:
 	if _expansion_preview_active == active:
