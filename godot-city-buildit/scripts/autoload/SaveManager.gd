@@ -485,6 +485,10 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	# references to queued old buildings block every restored footprint.
 	BuildManager.building_cells.clear()
 	BuildManager.factory_count = 0
+	# Restore the saved starter-corridor boundary before any road tile can be
+	# removed or rebuilt. Inferring it dynamically after edits turns the surviving
+	# shadow row into a false traffic route and keeps disconnected buildings online.
+	road_system.configure_starter_access_from_saved_roads(road_data)
 	road_system.clear_roads()
 	var pending_roads: Array = road_data.duplicate(true)
 	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
