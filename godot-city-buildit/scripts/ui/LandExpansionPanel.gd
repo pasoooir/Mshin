@@ -205,7 +205,7 @@ func _select_tile(tile: Vector2i) -> void:
 		status_label.text = error
 		var next_step := "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL if error.begins_with("Reach Mayor Level") else ("Collect the missing expansion equipment through production/trade, then try this plot again." if error.begins_with("Missing expansion items:") else "Choose an adjacent, available plot within the buildable coastal boundary.")
 		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, next_step)
-	confirm_button.disabled = not error.is_empty()
+	confirm_button.disabled = selected_tile == Vector2i(999, 999)
 
 func _confirm_expansion() -> void:
 	if selected_tile == Vector2i(999, 999):
