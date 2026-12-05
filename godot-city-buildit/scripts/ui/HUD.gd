@@ -3083,6 +3083,13 @@ func _show_production_item_details(building: Building, item_id: String, slot_ind
 	var inputs: Dictionary = recipe.get("inputs", {})
 	var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level) if not is_factory else ("Unlocks at Level %d" % int(data.get("level", 1)) if int(data.get("level", 1)) > GameManager.level else "")
 	var missing := "" if is_factory else ProductionManager.get_missing_inputs_text(item_id)
+	# Keep the persistent status line in sync with the selected detail card.
+	# The card is also opened from native touch and world-orbit entry points,
+	# which must report the same concrete City Storage shortage as the click path.
+	if not is_factory and not missing.is_empty() and is_instance_valid(status_label):
+		status_label.text = "Missing City Storage: " + missing
+	elif not lock_reason.is_empty() and is_instance_valid(status_label):
+		status_label.text = lock_reason
 	# Crafted orders can start an automatic dependency chain even when
 	# ingredients are not yet in City Storage. The scheduler reserves each
 	# dependency when its real store/factory job is accepted.
