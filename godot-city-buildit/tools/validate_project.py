@@ -692,7 +692,6 @@ for contract in [
 
 # Level is the only catalog unlock gate; other blockers must be explained by the advisor.
 for contract in [
-    "func get_feature_unlock_level(id: String) -> int",
     "func _get_group_unlock_level(group_id: String, parent_category: String, buildings: Array) -> int",
     "LevelProgression.get_feature_unlock_level(group_id)",
     "This feature is listed in the city catalog, but no buildable items are implemented for it yet.",
@@ -1843,6 +1842,7 @@ for contract in [
         errors.append(f"City-wide service capacity/demand contract is missing: {contract}")
 
 for contract in [
+    "func get_feature_unlock_level(id: String) -> int",
     "func get_service_unlock_level(id: String) -> int:",
     "func is_service_building_unlocked(type_id: String, level_override: int = -1) -> bool:",
     "func _sync_service_unlocks(level: int) -> void:",
