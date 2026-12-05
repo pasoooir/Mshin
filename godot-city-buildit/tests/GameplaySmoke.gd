@@ -2133,10 +2133,11 @@ func _test_camera_focus_math() -> void:
 	_check(is_equal_approx(focused_step.y, current.y), "Camera focus interpolation must preserve the rig height.")
 	_check(focused_step.distance_to(target) > 0.0, "Camera focus must ease toward the building instead of teleporting instantly.")
 	var focus_rig := CameraControllerScript.new()
+	add_child(focus_rig)
 	focus_rig.current_zoom = 30.0
 	focus_rig.focus_on(target, 18.0)
 	_check(is_equal_approx(focus_rig.focus_zoom_target, 18.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
-	focus_rig.free()
+	focus_rig.queue_free()
 
 func _test_camera_inertia_math() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_camera_inertia_math")
