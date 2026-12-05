@@ -71,6 +71,7 @@ func _ready() -> void:
 	_test_home_tutorial_contract()
 	_test_factory_production_tutorial_contract()
 	_test_upgrade_tutorial_contract()
+	_test_tutorial_storage_land_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -164,6 +165,25 @@ func _test_upgrade_tutorial_contract() -> void:
 	var stage_update := building_source.find("upgrade_stage = int(upgrade_rewards.get(\"target_stage\"")
 	var completion_event := building_source.find("upgraded.emit(upgrade_stage)", stage_update)
 	_check(stage_update >= 0 and completion_event > stage_update, "The Building.upgraded event must be emitted after the residential upgrade stage is actually advanced.")
+
+
+func _test_tutorial_storage_land_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_tutorial_storage_land_contract")
+	_check(TutorialGuideScript.get_step_required_level("storage_upgrade") == CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL, "Storage tutorial must use the authoritative Mayor Level 4 storage-upgrade unlock.")
+	_check(TutorialGuideScript.get_step_required_level("land_expansion") == LandExpansionManager.MIN_EXPANSION_LEVEL, "Land tutorial must use the authoritative land-expansion level gate.")
+	_check(StorageManager.has_signal("storage_upgraded"), "StorageManager must expose a dedicated successful-upgrade event, not infer completion from generic capacity changes.")
+	_check(LandExpansionManager.has_signal("tile_expanded"), "LandExpansionManager must expose a dedicated successful-purchase event, not infer completion from save restoration.")
+	var storage_source := FileAccess.get_file_as_string("res://scripts/autoload/StorageManager.gd")
+	var land_source := FileAccess.get_file_as_string("res://scripts/autoload/LandExpansionManager.gd")
+	var guide_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var storage_event := storage_source.find("storage_upgraded.emit(capacity, previous_capacity)")
+	var storage_capacity_change := storage_source.find("capacity = mini(STORAGE_MAX_CAPACITY")
+	_check(storage_event > storage_capacity_change and storage_event >= 0, "Storage completion must be emitted only after the successful capacity transaction.")
+	var land_event := land_source.find("tile_expanded.emit(tile)")
+	var land_ownership := land_source.find("owned_tiles[_tile_key(tile)] = true", land_source.find("func expand_tile"))
+	_check(land_event > land_ownership and land_event >= 0, "Land completion must be emitted only after the plot becomes owned.")
+	_check(guide_source.contains("GameManager.level < get_step_required_level(step_id)") and guide_source.contains("ConfirmStorageSpecialItemUpgrade") and guide_source.contains("ConfirmLandExpansion"), "Storage and land lessons must be level-gated and point to their real confirmation controls.")
+	_check(guide_source.contains('saved_milestones.has("storage_upgrade")') and guide_source.contains('saved_milestones.has("land_expansion")'), "Legacy completed tutorial saves must migrate to the newly introduced storage and land milestones.")
 
 
 func _test_factory_production_tutorial_contract() -> void:
