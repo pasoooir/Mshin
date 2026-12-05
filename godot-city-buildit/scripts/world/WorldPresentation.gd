@@ -822,7 +822,7 @@ func _build_tree_belts() -> void:
 		var south_z := -68.0 + sin(x * 0.1) * 4.0
 		if _is_natural_detail_position_allowed(x, south_z):
 			positions.append(Vector3(x, _terrain_height(x, south_z), south_z))
-		var north_x := x + 3.0
+		var north_x: float = float(x) + 3.0
 		var north_z := 68.0 + cos(x * 0.12) * 4.0
 		if _is_natural_detail_position_allowed(north_x, north_z):
 			positions.append(Vector3(north_x, _terrain_height(north_x, north_z), north_z))
