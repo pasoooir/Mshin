@@ -354,6 +354,10 @@ func _sync_existing_city_state() -> void:
 		milestones["land_expansion"] = true
 	if not GameManager.city_name.strip_edges().is_empty():
 		milestones["city_name"] = true
+	# Any saved building proves this city has already completed its road-access
+	# onboarding; never retroactively lock an established city on an old save.
+	if not BuildManager.buildings.is_empty():
+		milestones["road"] = true
 	var scene := get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	# Recognize both the new short starter connector and legacy saves that still
