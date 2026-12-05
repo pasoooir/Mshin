@@ -5,27 +5,30 @@ extends CanvasLayer
 
 class TutorialPointerVisual extends Control:
 	func _draw() -> void:
-		var arrow := PackedVector2Array([
-			Vector2(24.0, 5.0),
-			Vector2(40.0, 5.0),
-			Vector2(40.0, 28.0),
-			Vector2(55.0, 28.0),
-			Vector2(32.0, 56.0),
-			Vector2(9.0, 28.0),
-			Vector2(24.0, 28.0)
+		# A clear raised-index-finger silhouette, rather than a generic arrow.
+		var hand := PackedVector2Array([
+			Vector2(22.0, 5.0), Vector2(31.0, 5.0), Vector2(34.0, 9.0),
+			Vector2(34.0, 29.0), Vector2(39.0, 25.0), Vector2(45.0, 27.0),
+			Vector2(47.0, 32.0), Vector2(52.0, 31.0), Vector2(57.0, 35.0),
+			Vector2(56.0, 43.0), Vector2(48.0, 56.0), Vector2(21.0, 56.0),
+			Vector2(14.0, 47.0), Vector2(9.0, 39.0), Vector2(4.0, 33.0),
+			Vector2(6.0, 27.0), Vector2(12.0, 25.0), Vector2(21.0, 34.0),
+			Vector2(21.0, 9.0)
 		])
 		var shadow := PackedVector2Array()
-		for point in arrow:
+		for point in hand:
 			shadow.append(point + Vector2(2.0, 3.0))
 		draw_colored_polygon(shadow, Color(0.02, 0.08, 0.13, 0.55))
-		draw_colored_polygon(arrow, Color("#FFD36E"))
-		var outline := arrow.duplicate()
-		outline.append(arrow[0])
+		draw_colored_polygon(hand, Color("#FFD36E"))
+		var outline := hand.duplicate()
+		outline.append(hand[0])
 		draw_polyline(outline, Color("#744A16"), 2.5, true)
-		draw_line(Vector2(29.0, 10.0), Vector2(29.0, 27.0), Color("#FFF1B8"), 2.0, true)
+		draw_line(Vector2(25.0, 11.0), Vector2(25.0, 29.0), Color("#FFF1B8"), 2.0, true)
+		draw_line(Vector2(27.0, 37.0), Vector2(44.0, 37.0), Color("#FFF1B8"), 1.5, true)
 
 var save_path := "user://tutorial_progress.cfg"
 var _profile_progress_loaded := false
+var _first_run_auto_opened := false
 const STEP_DATA: Array[Dictionary] = [
 	{
 		"id": "city_name",
@@ -143,11 +146,13 @@ func _initialize_after_city_restore() -> void:
 		_refresh_guide()
 	# First-time onboarding is visible automatically. Players can dismiss it,
 	# but the initial road pointer must not depend on discovering the help button.
-	_dismissed = completed
-	if completed:
+	_dismissed = completed or _first_run_auto_opened
+	if completed or _dismissed:
 		_panel.hide()
 	else:
 		_panel.show()
+		_first_run_auto_opened = true
+		_save_progress()
 		_layout_guide_panel()
 		_update_finger_pointer()
 
@@ -791,6 +796,7 @@ func _load_progress() -> void:
 		return
 	current_step = clampi(int(config.get_value("tutorial", "current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(config.get_value("tutorial", "completed", false))
+	_first_run_auto_opened = bool(config.get_value("tutorial", "first_run_auto_opened", false))
 	var saved_milestones: Variant = config.get_value("tutorial", "milestones", {})
 	var has_city_name_history: bool = false
 	if saved_milestones is Dictionary:
@@ -810,6 +816,7 @@ func _save_progress() -> void:
 	var config := ConfigFile.new()
 	config.set_value("tutorial", "current_step", current_step)
 	config.set_value("tutorial", "completed", completed)
+	config.set_value("tutorial", "first_run_auto_opened", _first_run_auto_opened)
 	config.set_value("tutorial", "milestones", milestones)
 	var directory := ProjectSettings.globalize_path(save_path.get_base_dir())
 	DirAccess.make_dir_recursive_absolute(directory)
