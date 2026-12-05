@@ -4649,8 +4649,10 @@ func _test_emergency_service_tier_happiness() -> void:
 	_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring station workforce must restore emergency coverage.")
 	_check(ServiceManager.served_fire_homes == 1 and ServiceManager.demand_fire_homes == 2, "Emergency service HUD metrics must report covered homes against all completed homes.")
 	if road_system:
-		_check(road_system.has_road(Vector2i(-22, -1)) and road_system.is_starter_access_cell(Vector2i(-22, -1)), "The short system-seeded Gateway entrance must exist as reserved infrastructure, not player-built city road.")
+		_check(road_system.has_road(Vector2i(-22, -1)) and road_system.is_system_seeded_gateway_entrance_cell(Vector2i(-22, -1)), "The short system-seeded Gateway entrance must exist as reserved infrastructure, not player-built city road.")
 		_check(not road_system.remove_road(Vector2i(-22, -1)), "Players must not be able to remove the system-seeded Gateway entrance.")
+		_check(road_system.is_starter_access_cell(Vector2i(1, -1)), "Legacy long-corridor traffic tiles must retain their legacy topology classification.")
+		_check(not road_system.is_system_seeded_gateway_entrance_cell(Vector2i(1, -1)), "Legacy continuation tiles must not be mistaken for immutable system-seeded entrance tiles.")
 		_check(road_system.remove_road(Vector2i(1, 0)), "Emergency coverage test must be able to cut the home's only Gateway access tile.")
 		_check(road_system.is_starter_access_cell(Vector2i(1, -1)), "Cutting the parallel near-side lane must not reclassify the surviving legacy traffic row as player-built road.")
 		ServiceManager.recalculate_from_buildings()
