@@ -88,6 +88,12 @@ func _expand_recipe_cost(item_id: String, ancestry: Array[String], missing_input
 	return {"raw_cost": raw_cost, "work_seconds": work_seconds}
 
 
+var _storage_upgrade_events: Array[Dictionary] = []
+
+func _record_storage_upgrade_event(new_capacity: int, previous_capacity: int) -> void:
+	_storage_upgrade_events.append({"new_capacity": new_capacity, "previous_capacity": previous_capacity})
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var original_cash := EconomyManager.sim_cash
@@ -239,6 +245,11 @@ func _ready() -> void:
 	# purchase price and a five-slot upgrade consuming equal quantities.
 	GameManager.level = StorageManager.STORAGE_UNLOCK_LEVEL
 	StorageManager.from_save_dict({"capacity": 50, "items": {}})
+	_storage_upgrade_events.clear()
+	StorageManager.storage_upgraded.connect(_record_storage_upgrade_event)
+	var rejected_storage_upgrade := StorageManager.upgrade_storage_with_items()
+	if bool(rejected_storage_upgrade.get("success", true)) or not _storage_upgrade_events.is_empty():
+		failures.append("failed City Storage upgrade must not emit the successful storage-upgraded event")
 	EconomyManager.sim_cash = 100
 	for storage_item_id in StorageManager.STORAGE_ITEM_IDS:
 		var storage_purchase := EconomyManager.buy_special_item_with_simcash(str(storage_item_id), StorageManager.STORAGE_ITEM_SIMCASH_PRICE, StorageManager.STORAGE_UNLOCK_LEVEL)
@@ -253,6 +264,8 @@ func _ready() -> void:
 	var storage_upgrade := StorageManager.upgrade_storage_with_items()
 	if not bool(storage_upgrade.get("success", false)) or StorageManager.capacity != capacity_before + 5:
 		failures.append("City Storage upgrade did not consume the three parts and add exactly five slots")
+	if _storage_upgrade_events.size() != 1 or int(_storage_upgrade_events[0].get("new_capacity", 0)) != capacity_before + 5 or int(_storage_upgrade_events[0].get("previous_capacity", 0)) != capacity_before:
+		failures.append("successful City Storage upgrade must emit exactly one event after the capacity increases")
 	for storage_item_id in StorageManager.STORAGE_ITEM_IDS:
 		if StorageManager.get_count(str(storage_item_id)) != 0:
 			failures.append("City Storage upgrade did not consume " + str(storage_item_id))
@@ -273,6 +286,8 @@ func _ready() -> void:
 	var no_parts_upgrade := StorageManager.upgrade_storage_with_items()
 	if bool(no_parts_upgrade.get("success", true)) or StorageManager.capacity != capacity_before + 5:
 		failures.append("City Storage upgraded without the full three-item requirement")
+	if _storage_upgrade_events.size() != 1:
+		failures.append("failed no-parts City Storage retry must not emit another successful-upgrade event")
 	var legacy_bypass := StorageManager.try_upgrade_capacity(500, 10)
 	if legacy_bypass or StorageManager.capacity != capacity_before + 5:
 		failures.append("legacy Simoleons-only capacity bypass remains active")
@@ -280,6 +295,9 @@ func _ready() -> void:
 	var locked_storage_upgrade := StorageManager.upgrade_storage_with_items()
 	if bool(locked_storage_upgrade.get("success", true)):
 		failures.append("City Storage Special Item upgrade ignored level 4 unlock")
+	if _storage_upgrade_events.size() != 1:
+		failures.append("level-locked City Storage upgrade must not emit a successful-upgrade event")
+	StorageManager.storage_upgraded.disconnect(_record_storage_upgrade_event)
 	GameManager.level = 1
 	StorageManager.from_save_dict(original_storage)
 
