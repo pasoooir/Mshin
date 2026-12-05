@@ -880,7 +880,7 @@ func _update_finger_pointer() -> void:
 			var camera := get_viewport().get_camera_3d()
 			if camera != null:
 				for building in BuildManager.buildings.values():
-					if not is_instance_valid(building) or str(building.get("status")) != "completed":
+					if not is_instance_valid(building) or not building.is_inside_tree() or str(building.get("status")) != "completed":
 						continue
 					var definition: Dictionary = building.get("definition") if building.get("definition") is Dictionary else {}
 					if str(definition.get("category", "")) != wanted_category:
