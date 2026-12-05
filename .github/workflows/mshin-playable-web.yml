@@ -258,6 +258,9 @@ jobs:
           // software compositor to screenshot the entire page. The preserved
           // drawing buffer makes this deterministic on SwiftShader CI runners.
           const captures = [];
+          // Allow the independent motorway fleet to fill before visual review;
+          // this makes traffic density and vehicle variety observable in captures.
+          await page.waitForTimeout(20000);
           const capture = async path => {
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
             if (!dataUrl.startsWith('data:image/png;base64,')) {
@@ -338,7 +341,7 @@ jobs:
             touchPoints: [touch(7, centerX - 145, centerY), touch(8, centerX + 145, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
+          await page.waitForTimeout(8000);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
           await touchSession.detach();
           await page.waitForTimeout(250);

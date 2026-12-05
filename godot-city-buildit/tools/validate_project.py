@@ -1965,6 +1965,10 @@ for contract in [
     "HIGHWAY_MIN_GRID_Z: int = -175",
     "HIGHWAY_MAX_GRID_Z: int = 174",
     "HIGHWAY_WORLD_X: float = -85.0",
+    "MOTORWAY_FLOW_SPAWN_INTERVAL: float = 0.45",
+    "MAX_MOTORWAY_FLOW_VEHICLES: int = 42",
+    "HIGHWAY_VEHICLE_CLASSES: Array[String] =",
+    "func spawn_motorway_flow_vehicle_now() -> TrafficVehicle:",
     "func build_highway_route(northbound: bool) -> Array[Vector2i]",
     "func spawn_highway_vehicle_now() -> TrafficVehicle:",
     "func _update_emergency_dispatch(delta: float) -> void:",
@@ -1990,6 +1994,12 @@ for contract in [
     "var current_speed: float = -1.0",
     "var ground_height: float = 0.05",
     '"EmergencyLightbar"',
+    'var vehicle_class: String = "sedan"',
+    "var motorway_only: bool = false",
+    "var vehicle_length: float = 4.4",
+    "paint_material.metallic = 0.78",
+    "paint_material.clearcoat_enabled = true",
+    "func _add_wheel_set(",
 ]:
     if contract not in traffic_vehicle_source:
         errors.append(f"3D traffic vehicle movement contract is missing: {contract}")

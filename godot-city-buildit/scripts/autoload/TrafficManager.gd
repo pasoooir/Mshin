@@ -18,6 +18,9 @@ const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
 const HIGHWAY_SPAWN_INTERVAL: float = 1.5
+const MOTORWAY_FLOW_SPAWN_INTERVAL: float = 0.45
+const MAX_MOTORWAY_FLOW_VEHICLES: int = 42
+const HIGHWAY_VEHICLE_CLASSES: Array[String] = ["sedan", "suv", "pickup", "open_truck", "semi_truck", "bus", "sedan", "suv", "semi_truck", "coach"]
 const RESIDENTIAL_SPAWN_INTERVAL: float = 3.5
 const HIGHWAY_WORLD_X: float = -85.0
 const HIGHWAY_GRID_X: int = -42
@@ -65,6 +68,8 @@ var congestion_ratio: float = 0.0
 var vehicle_simulation_enabled: bool = true
 
 var _highway_spawn_elapsed: float = 0.0
+var _motorway_flow_spawn_elapsed: float = 0.0
+var _motorway_flow_cursor: int = 0
 var _residential_spawn_elapsed: float = 0.0
 var _residential_home_cursor: int = 0
 var _highway_lane_cursor: int = 0
@@ -107,6 +112,11 @@ func _process(delta: float) -> void:
 	# All ordinary public traffic now uses the highway -> city -> adjacent
 	# return carriageway loop. One scheduler and one global cap prevent a
 	# second city-only fleet from exceeding the empty-city traffic budget.
+	_motorway_flow_spawn_elapsed += delta
+	if _motorway_flow_spawn_elapsed >= MOTORWAY_FLOW_SPAWN_INTERVAL:
+		_motorway_flow_spawn_elapsed = fmod(_motorway_flow_spawn_elapsed, MOTORWAY_FLOW_SPAWN_INTERVAL)
+		if _active_motorway_flow_count() < MAX_MOTORWAY_FLOW_VEHICLES:
+			spawn_motorway_flow_vehicle_now()
 	_highway_spawn_elapsed += delta
 	if _highway_spawn_elapsed >= HIGHWAY_SPAWN_INTERVAL:
 		_highway_spawn_elapsed = fmod(_highway_spawn_elapsed, HIGHWAY_SPAWN_INTERVAL)
@@ -171,7 +181,14 @@ func _active_city_vehicle_count() -> int:
 func _active_highway_vehicle_count() -> int:
 	var count := 0
 	for vehicle in _active_vehicles:
-		if is_instance_valid(vehicle) and vehicle.vehicle_kind == "highway":
+		if is_instance_valid(vehicle) and vehicle.vehicle_kind == "highway" and not vehicle.motorway_only:
+			count += 1
+	return count
+
+func _active_motorway_flow_count() -> int:
+	var count := 0
+	for vehicle in _active_vehicles:
+		if is_instance_valid(vehicle) and vehicle.motorway_only:
 			count += 1
 	return count
 
@@ -634,6 +651,8 @@ func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> fl
 	if vehicle.city_overtake_active and vehicle.city_overtake_abort:
 		return 0.0
 	var nearest_gap := INF
+	var nearest_required_gap := MIN_FOLLOWING_GAP
+	var nearest_safe_gap := SAFE_FOLLOWING_GAP
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle:
 			continue
@@ -648,10 +667,13 @@ func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> fl
 			gap = other.route_distance - vehicle.route_distance
 		if gap > 0.0 and gap < nearest_gap:
 			nearest_gap = gap
-	if nearest_gap <= MIN_FOLLOWING_GAP:
+			if vehicle.motorway_only and other.motorway_only:
+				nearest_required_gap = maxf(MIN_FOLLOWING_GAP, (vehicle.vehicle_length + other.vehicle_length) * 0.5 + 3.0)
+				nearest_safe_gap = nearest_required_gap + 6.0
+	if nearest_gap <= nearest_required_gap:
 		return 0.0
-	if nearest_gap < SAFE_FOLLOWING_GAP:
-		return desired_speed * clampf((nearest_gap - MIN_FOLLOWING_GAP) / (SAFE_FOLLOWING_GAP - MIN_FOLLOWING_GAP), 0.0, 1.0)
+	if nearest_gap < nearest_safe_gap:
+		return desired_speed * clampf((nearest_gap - nearest_required_gap) / maxf(0.001, nearest_safe_gap - nearest_required_gap), 0.0, 1.0)
 	if vehicle.congestion_release_active:
 		return CONGESTION_CRAWL_SPEED
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y))
@@ -1018,6 +1040,45 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			vehicle.world_route_centers[route_index] = highway_crossing_center.lerp(gateway_center, progress)
 			vehicle.world_route_lane_offsets[route_index] = 1.85 if route_index <= first_gateway_index else -1.85
 
+func spawn_motorway_flow_vehicle_now() -> TrafficVehicle:
+	if _active_motorway_flow_count() >= MAX_MOTORWAY_FLOW_VEHICLES:
+		return null
+	var world := _get_world_parent()
+	if not world:
+		return null
+	var spawn_index := _motorway_flow_cursor
+	var northbound := posmod(spawn_index, 2) == 0
+	var lane_index := posmod(int(spawn_index / 2), HIGHWAY_LANE_OFFSETS.size())
+	_motorway_flow_cursor += 1
+	var route := build_highway_route(northbound)
+	if route.size() < 2:
+		return null
+	var vehicle := TrafficVehicle.new()
+	vehicle.route = route
+	vehicle.vehicle_kind = "highway"
+	vehicle.motorway_only = true
+	vehicle.ground_height = 0.15
+	vehicle.speed = VEHICLE_BASE_SPEED
+	vehicle.lane_index = lane_index
+	vehicle.lane_offset = LANE_CENTER_OFFSET
+	var direction_name := "northbound" if northbound else "southbound"
+	vehicle.route_key = "coastal-highway-flow-%s-lane-%d" % [direction_name, lane_index]
+	vehicle.vehicle_class = HIGHWAY_VEHICLE_CLASSES[posmod(spawn_index, HIGHWAY_VEHICLE_CLASSES.size())]
+	match vehicle.vehicle_class:
+		"semi_truck": vehicle.vehicle_length = 16.0
+		"open_truck": vehicle.vehicle_length = 8.7
+		"bus": vehicle.vehicle_length = 11.8
+		"coach": vehicle.vehicle_length = 12.8
+		"pickup": vehicle.vehicle_length = 5.35
+		"suv": vehicle.vehicle_length = 4.85
+		_: vehicle.vehicle_length = 4.45
+	var paint_palette: Array[Color] = [Color("#BFC8D2"), Color("#343B45"), Color("#1769AA"), Color("#A8202C"), Color("#E8E7E1"), Color("#111820"), Color("#176B55"), Color("#A75B2A"), Color("#73808E"), Color("#D0B46C")]
+	vehicle.paint_color = paint_palette[posmod(spawn_index * 3 + lane_index + (1 if northbound else 0), paint_palette.size())]
+	vehicle.route_completed.connect(_on_vehicle_route_completed)
+	world.add_child(vehicle)
+	_active_vehicles.append(vehicle)
+	return vehicle
+
 func spawn_highway_vehicle_now() -> TrafficVehicle:
 	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
 		return null
@@ -1122,6 +1183,8 @@ func clear_active_vehicle() -> void:
 	_road_block_sources.clear()
 	_active_vehicle = null
 	_highway_spawn_elapsed = 0.0
+	_motorway_flow_spawn_elapsed = 0.0
+	_motorway_flow_cursor = 0
 	_residential_spawn_elapsed = 0.0
 	_residential_home_cursor = 0
 	_highway_lane_cursor = 0
