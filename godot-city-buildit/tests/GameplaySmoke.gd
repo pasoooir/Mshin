@@ -6945,7 +6945,7 @@ func _run_gameplay_test() -> void:
 		var nails_details := production_hud.production_panel.find_child("ProductionItemDetails", true, false) as PanelContainer
 		var nails_block_reason := production_hud.production_panel.find_child("ProductionBlockReason", true, false) as Label
 		_check(nails_details != null, "Tapping an under-stocked product must open its product detail capsule.")
-		_check(nails_block_reason != null and nails_block_reason.text.contains("2 Metal"), "The opened Nails detail capsule must explain the exact missing ingredient deficit: 2 Metal.")
+		_check(nails_block_reason != null and nails_block_reason.text.contains("Metal") and nails_block_reason.text.contains("0/2"), "The opened Nails detail capsule must show the exact City Storage quantity: Metal 0/2.")
 		_check(not production_hud._can_accept_production_drop(Vector2.ZERO, {"kind":"production_item", "item_id":"nails", "building_id":supplies.get_instance_id()}, supplies, 0), "A store order with missing City Storage ingredients must be rejected before acceptance.")
 	_check(shop_component.get_slot(0).is_empty() and StorageManager.get_count("metal") == 0, "Inspecting a blocked product must not queue an order or mutate inventory.")
 	_check(StorageManager.add_item("metal",4), "Test setup could not seed four Metal for two Nails orders.")
