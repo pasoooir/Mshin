@@ -5110,6 +5110,7 @@ func _open_epic_project_panel(building: Building) -> void:
 		task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		task_row.add_child(task_label)
 		var contribute := Button.new()
+		contribute.name = "EpicTaskContribute_" + str(task.get("id", ""))
 		contribute.text = "CONTRIBUTE"
 		contribute.disabled = false
 		contribute.pressed.connect(_contribute_epic_task_from_panel.bind(str(task.get("id", "")), building))
