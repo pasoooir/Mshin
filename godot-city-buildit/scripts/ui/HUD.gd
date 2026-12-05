@@ -1097,7 +1097,7 @@ func _close_build_menu() -> void:
 	BuildManager.cancel_placement()
 	_set_bulldozer_indicator(false)
 	if submenu_scroll and submenu_scroll.visible:
-		var catalog_exit := create_tween()
+		var catalog_exit := submenu_scroll.create_tween()
 		catalog_exit.tween_property(submenu_scroll, "modulate:a", 0.0, 0.14)
 		catalog_exit.tween_callback(submenu_scroll.hide)
 	elif submenu_scroll:
@@ -1463,7 +1463,7 @@ func _show_building_info(type_id: String) -> void:
 	layout.add_child(build)
 	catalog_info_panel.show()
 	catalog_info_panel.modulate.a = 0.0
-	var tween := create_tween()
+	var tween := catalog_info_panel.create_tween()
 	tween.tween_property(catalog_info_panel, "modulate:a", 1.0, 0.18)
 
 func _add_info_line(parent: VBoxContainer, key_text: String, value_text: String) -> void:
@@ -1493,7 +1493,7 @@ func _catalog_action_style() -> StyleBoxFlat:
 
 func _hide_building_info() -> void:
 	if is_instance_valid(catalog_info_panel):
-		var tween := create_tween()
+		var tween := catalog_info_panel.create_tween()
 		tween.tween_property(catalog_info_panel, "modulate:a", 0.0, 0.12)
 		tween.tween_callback(catalog_info_panel.hide)
 func _set_submenu_icon_scale(icon: Control, factor: float) -> void:
@@ -1528,7 +1528,7 @@ func _finish_submenu_row(show_back: bool = false) -> void:
 	if context_header:
 		context_header.show()
 	submenu_scroll.modulate.a = 0.0
-	var tween := create_tween()
+	var tween := submenu_scroll.create_tween()
 	tween.tween_property(submenu_scroll, "modulate:a", 1.0, 0.20)
 	if bottom_actions:
 		bottom_actions.hide()
@@ -3884,6 +3884,12 @@ func _create_world_hex_platform(parent: Node3D, node_name: String, world_positio
 	root.position = world_position
 	if not is_instance_valid(parent):
 		return root
+	# 3D material platforms are presentation-only. Godot 4.3's headless dummy
+	# renderer cannot allocate MeshInstance3D mesh RIDs; keep the logical orbit
+	# anchors for UI projection/tests, but do not create renderer-backed nodes.
+	if DisplayServer.get_name() == "headless":
+		parent.add_child(root)
+		return root
 	var rim_mesh := CylinderMesh.new()
 	rim_mesh.top_radius = 1.55
 	rim_mesh.bottom_radius = 1.55
@@ -4674,7 +4680,7 @@ func open_residential_panel(building: Building) -> void:
 		upgrade_progress.custom_minimum_size.y = 10.0 * _ui_scale
 		details_content.add_child(upgrade_progress)
 		if remaining_seconds > 0:
-			var progress_tween := create_tween()
+			var progress_tween := upgrade_progress.create_tween()
 			progress_tween.tween_property(upgrade_progress, "value", 1.0, float(remaining_seconds))
 	if is_upgrading:
 		var refund_total := 0
@@ -5970,7 +5976,7 @@ func _close_settings_panel() -> void:
 	var closing_backdrop := closing_overlay.find_child("SettingsBackdrop", true, false) as Control
 	if is_instance_valid(closing_panel):
 		closing_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var close_tween := create_tween().set_parallel(true)
+		var close_tween := closing_overlay.create_tween().set_parallel(true)
 		close_tween.tween_property(closing_panel, "scale", Vector2(0.985, 0.985), 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		close_tween.tween_property(closing_panel, "modulate:a", 0.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		if is_instance_valid(closing_backdrop):
@@ -6002,7 +6008,7 @@ func _show_settings_panel() -> void:
 	backdrop.color = Color(0.015, 0.025, 0.035, 0.0)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	settings_overlay.add_child(backdrop)
-	var backdrop_tween := create_tween()
+	var backdrop_tween := settings_overlay.create_tween()
 	backdrop_tween.tween_property(backdrop, "color:a", 0.76, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	var panel := PanelContainer.new()
@@ -6033,7 +6039,7 @@ func _show_settings_panel() -> void:
 	panel_style.content_margin_bottom = 18 * compact_scale
 	panel.add_theme_stylebox_override("panel", panel_style)
 	settings_overlay.add_child(panel)
-	var entrance := create_tween().set_parallel(true)
+	var entrance := settings_overlay.create_tween().set_parallel(true)
 	entrance.tween_property(panel, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	entrance.tween_property(panel, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
@@ -6396,7 +6402,7 @@ func _on_settings_tab_changed(tab_index: int, tabs: TabContainer) -> void:
 	if not is_instance_valid(page):
 		return
 	page.modulate.a = 0.72
-	var tween := create_tween()
+	var tween := page.create_tween()
 	tween.tween_property(page, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
@@ -6978,7 +6984,7 @@ func _show_change_city_name() -> void:
 			_save_city_name_from_form(input, validation, save_button, modal_layer)
 	)
 	modal_layer.modulate.a = 0.0
-	var entrance := create_tween()
+	var entrance := modal_layer.create_tween()
 	entrance.tween_property(modal_layer, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	# Focus synchronously inside the button's user-gesture event. Deferring
 	# focus can lose the browser's mobile virtual-keyboard activation context.

@@ -601,6 +601,11 @@ func _run() -> void:
 	# instead of being abandoned by an immediate SceneTree.quit().
 	var scene_to_release := current_scene
 	if is_instance_valid(scene_to_release):
+		var mesh_nodes := scene_to_release.find_children("*", "MeshInstance3D", true, false)
+		if DisplayServer.get_name() == "headless" and not mesh_nodes.is_empty():
+			push_error("[NotificationPreferencesSmoke] Headless scene must not instantiate renderer-only MeshInstance3D visuals; found %d." % mesh_nodes.size())
+			quit(1)
+			return
 		scene_to_release.queue_free()
 		await process_frame
 		await process_frame

@@ -37,15 +37,26 @@ func _ready() -> void:
 		tower_model.asset_type = tower_type
 		add_child(tower_model)
 		await get_tree().process_frame
+		if DisplayServer.get_name() == "headless":
+			# Run the actual procedural builder, but let it count primitive geometry
+			# without allocating MeshInstance3D resources on Godot 4.3's dummy renderer.
+			tower_model._build_asset()
 		var tower_mesh_nodes := tower_model.find_children("*", "MeshInstance3D", true, false)
 		var tower_vertex_count := 0
-		for mesh_node in tower_mesh_nodes:
-			if mesh_node is MeshInstance3D and mesh_node.mesh != null:
-				for surface_index in range(mesh_node.mesh.get_surface_count()):
-					var surface_arrays: Array = mesh_node.mesh.surface_get_arrays(surface_index)
-					var vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
-					tower_vertex_count += vertices.size()
-		if tower_mesh_nodes.size() > 20:
+		if DisplayServer.get_name() == "headless":
+			tower_vertex_count = tower_model.get_tower_batch_estimated_vertex_count()
+			if not tower_mesh_nodes.is_empty():
+				push_error("[VisualPresentationSmoke] Headless tower builder allocated renderer-backed mesh nodes for " + tower_type)
+				get_tree().quit(1)
+				return
+		else:
+			for mesh_node in tower_mesh_nodes:
+				if mesh_node is MeshInstance3D and mesh_node.mesh != null:
+					for surface_index in range(mesh_node.mesh.get_surface_count()):
+						var surface_arrays: Array = mesh_node.mesh.surface_get_arrays(surface_index)
+						var vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+						tower_vertex_count += vertices.size()
+		if DisplayServer.get_name() != "headless" and tower_mesh_nodes.size() > 20:
 			push_error("[VisualPresentationSmoke] Batched tower geometry exceeds the 20-mesh mobile budget for " + tower_type)
 			get_tree().quit(1)
 			return

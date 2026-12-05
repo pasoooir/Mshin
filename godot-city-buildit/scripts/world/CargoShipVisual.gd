@@ -22,6 +22,12 @@ var _voyage_count := 0
 
 func _ready() -> void:
 	position = Vector3(OFFSHORE_X, 0.12, ROUTE_Z)
+	if DisplayServer.get_name() == "headless":
+		# Keep passenger actors and voyage state available to headless gameplay
+		# tests, but do not allocate renderer-backed meshes on the dummy driver.
+		_build_passengers()
+		set_process(false)
+		return
 	_build_ship()
 	_build_passengers()
 	rotation.y = 0.0
@@ -88,6 +94,9 @@ func _build_passengers() -> void:
 
 func _create_passenger(index: int) -> Node3D:
 	var person := Node3D.new()
+	if DisplayServer.get_name() == "headless":
+		person.name = "Passenger_%02d" % index
+		return person
 	var body := MeshInstance3D.new()
 	var body_mesh := CapsuleMesh.new()
 	body_mesh.radius = 0.19

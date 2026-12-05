@@ -12,6 +12,12 @@ static func is_supported_model_path(model_path: String) -> bool:
 	return extension == "glb" or extension == "gltf" or extension == "tscn"
 
 static func load_model_scene(model_path: String) -> PackedScene:
+	# Imported PackedScenes may contain MeshInstance3D nodes. Godot 4.3's
+	# dummy headless renderer can emit mesh_get_surface_count errors when
+	# those scene resources are instantiated/released. Building models are
+	# presentation-only; simulation and catalog contracts remain available.
+	if DisplayServer.get_name() == "headless":
+		return null
 	if not is_supported_model_path(model_path):
 		return null
 	if not ResourceLoader.exists(model_path):

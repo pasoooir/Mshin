@@ -58,8 +58,12 @@ func _run() -> void:
 	get_tree().root.add_child(ferry)
 	ferry.set_process(false)
 	if ferry.get_waiting_passenger_count() != 8:
-		_fail("The arriving ferry must carry eight visible passengers.")
+		_fail("The arriving ferry must initialize all eight passenger actors.")
 		return
+	for index in range(8):
+		if ferry.get_node_or_null("Passenger_%02d" % index) == null:
+			_fail("The arriving ferry is missing passenger actor %d." % index)
+			return
 
 	for frame in range(28):
 		ferry.call("_process", 1.0)

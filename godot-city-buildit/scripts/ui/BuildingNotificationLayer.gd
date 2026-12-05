@@ -456,6 +456,12 @@ func _get_roof_anchor(building: Node3D) -> Vector3:
 	if not is_instance_valid(building):
 		return Vector3.ZERO
 
+	# Headless tests have no renderer-backed roof bounds. Return the same
+	# deterministic fallback anchor without querying Mesh resources at all.
+	if DisplayServer.get_name() == "headless":
+		var headless_origin := building.global_position if building.is_inside_tree() else building.position
+		return Vector3(headless_origin.x, headless_origin.y + 6.65 + float(building.get("upgrade_stage")) * 0.35, headless_origin.z)
+
 	# GameplaySmoke deliberately creates temporary buildings outside the live
 	# scene tree. global_position/global_transform are not valid until they are
 	# attached, so use the authored local origin for those test-only objects.

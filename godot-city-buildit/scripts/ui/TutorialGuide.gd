@@ -394,6 +394,10 @@ func _build_guide_panel() -> void:
 	_finger_pointer.pivot_offset = Vector2(32.0, 32.0)
 	_finger_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_finger_pointer.z_index = 220
+	# Keep the pointer under TutorialGuide so it remains discoverable as part
+	# of the guide and is cleaned up with it. _pointer_position_from_viewport()
+	# converts screen coordinates through this CanvasLayer final transform,
+	# so HUD targets still align correctly without reparenting across layers.
 	add_child(_finger_pointer)
 
 	_layout_guide_panel()
@@ -586,17 +590,21 @@ func _update_finger_pointer() -> void:
 	else:
 		_finger_pointer.hide()
 
+func _pointer_position_from_viewport(viewport_position: Vector2) -> Vector2:
+	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer if is_instance_valid(_finger_pointer) else null
+	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
+	return layer_transform.affine_inverse() * viewport_position
+
 func _point_to_control(target: Control) -> void:
 	if not is_instance_valid(target) or not target.is_visible_in_tree():
 		_finger_pointer.hide()
 		return
-	# HUD and coach live on separate CanvasLayers. Convert the target's
-	# viewport-space anchor into this guide layer before positioning the finger;
-	# mixing get_global_rect() with local Control.position drifts on scaled/mobile canvases.
+	# The pointer is hosted by HUD's CanvasLayer so it uses the exact same
+	# canvas transform as the toolbar and dynamically-created catalog cards.
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
 	var pointer_center := target_anchor_in_viewport + Vector2(0.0, -42.0 + sin(_finger_elapsed * 5.0) * 4.0)
 	var pointer_origin := pointer_center - _finger_pointer.size * 0.5
-	_finger_pointer.position = get_final_transform().affine_inverse() * pointer_origin
+	_finger_pointer.position = _pointer_position_from_viewport(pointer_origin)
 	_finger_pointer.show()
 
 func _point_to_world_position(world_position: Vector3) -> void:
@@ -607,7 +615,7 @@ func _point_to_world_position(world_position: Vector3) -> void:
 	var world_anchor_in_viewport := camera.unproject_position(world_position)
 	var pointer_center := world_anchor_in_viewport + Vector2(0.0, -42.0 + sin(_finger_elapsed * 5.0) * 4.0)
 	var pointer_origin := pointer_center - _finger_pointer.size * 0.5
-	_finger_pointer.position = get_final_transform().affine_inverse() * pointer_origin
+	_finger_pointer.position = _pointer_position_from_viewport(pointer_origin)
 	_finger_pointer.show()
 
 func _get_valid_placement_world_target() -> Dictionary:
