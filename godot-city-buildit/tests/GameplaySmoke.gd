@@ -72,6 +72,7 @@ func _ready() -> void:
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
 	_test_first_run_road_tutorial_contract()
+	_test_level_first_unlock_advisor_contract()
 	_test_tutorial_target_highlight_geometry()
 	_test_road_tutorial_phase_transitions()
 	_test_home_tutorial_contract()
@@ -7824,6 +7825,17 @@ func _run_gameplay_test() -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	_finish(0 if failures.is_empty() else 1)
+
+func _test_level_first_unlock_advisor_contract() -> void:
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(hud_source.contains("var level_locked := GameManager.level < required_level"), "Catalog lock state must depend on Mayor Level only.")
+	_check(hud_source.contains("button.disabled = false"), "A Level-unlocked catalog item must remain tappable when an operational prerequisite is missing.")
+	_check(hud_source.contains("var level_unlocked := GameManager.level >= required_level") and hud_source.contains("build.disabled = not level_unlocked"), "The BUILD action must be gated by Level, not currency, population, region or materials.")
+	_check(hud_source.contains("func _show_unlock_advisor(item_title: String, reason: String, next_step: String = \"\") -> void:"), "The HUD must provide a reusable contextual city-advisor notification.")
+	_check(hud_source.contains("res://assets/icons/ui/advisor.png") and hud_source.contains("AdvisorMessagePanel"), "The advisor notification must reuse the local portrait and render a dedicated message panel.")
+	_check(hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), population_lock") and hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), bom_lock"), "Population and construction-material blockers must open the advisor instead of silently disabling the catalog item.")
+	_check(hud_source.contains("_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get(\"name\", item_id)), lock_reason"), "Production recipe blockers must open the contextual advisor.")
+
 
 func _finish(exit_code: int = 0) -> void:
 	get_tree().quit(exit_code)
