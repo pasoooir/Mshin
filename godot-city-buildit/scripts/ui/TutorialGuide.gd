@@ -187,7 +187,7 @@ func _initialize_after_city_restore() -> void:
 	if current_step == 0 and not bool(milestones.get("city_name", false)):
 		milestones["city_name"] = true
 		_save_progress(false)
-	_advance_completed_steps()
+	_advance_completed_steps(false)
 	_build_guide_panel()
 	_build_coach_toggle_button()
 	if completed:
@@ -1072,7 +1072,7 @@ static func get_step_required_level(step_id: String) -> int:
 			return 1
 
 
-func _advance_completed_steps() -> void:
+func _advance_completed_steps(persist_city: bool = true) -> void:
 	var old_step := current_step
 	while current_step < STEP_DATA.size():
 		var step_id := str(STEP_DATA[current_step].get("id", ""))
@@ -1082,12 +1082,12 @@ func _advance_completed_steps() -> void:
 			break
 		current_step += 1
 	if current_step != old_step:
-		_save_progress()
+		_save_progress(persist_city)
 		if is_instance_valid(_panel):
 			_refresh_guide()
 	if current_step >= STEP_DATA.size():
 		completed = true
-		_save_progress()
+		_save_progress(persist_city)
 		if is_instance_valid(_panel):
 			_show_completion()
 
