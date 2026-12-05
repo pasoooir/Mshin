@@ -2029,6 +2029,7 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [x] Restore these same exact milestones from existing City Storage inventory after loading, without treating unrelated stock as proof of the demonstrated action.
 - [x] Add deterministic GameplaySmoke contracts for exact building IDs, production product/supplier mapping and the real post-inventory collection signal.
 - [x] Godot 4.3 import/parse, full GameplaySmoke, Android Debug APK export/signature, WebGL export, Chromium mobile-landscape/touch verification, rendered player-built asphalt visual smoke and JS/YAML integrity passed on PR #914 head `1fd8d4cdfcdf30aa3b6005a15d78057c36880b1`: [Godot Validation run 47514152387](https://github.com/pasoooir/Mshin/actions/runs/47514152387), [Playable Web run 47514152432](https://github.com/pasoooir/Mshin/actions/runs/47514152432), [JS/YAML run 47514152415](https://github.com/pasoooir/Mshin/actions/runs/47514152415).
+- [x] Godot 4.3 import/parse, GameplaySmoke, Android APK export/signature, WebGL/Chromium and JS/YAML checks passed on final PR #914 head; see final-main evidence below.
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
 **Implementation note:** `ProductionComponent.collect()` and legacy `Building.collect_production()` add the completed product to City Storage before emitting the source-aware `ProductionManager.item_collected(item_id, amount, supplier_id)` event. The tutorial consumes only this collection event and validates the exact active lesson, product ID and owning factory/store. The legacy `item_produced` signal remains available to existing systems; immediate craft helpers cannot impersonate a collected production slot.
@@ -2043,7 +2044,7 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [x] Reconnect the event listener for the restored starter home after Save/Load, and connect newly placed starter homes through the authoritative BuildManager building registry.
 - [x] Remove the broad residential-category scan that could incorrectly mark the first-home lesson complete when an unrelated home reached stage 2.
 - [x] Add GameplaySmoke regression tests for exact building identity, stage thresholds, event subscription and event ordering after stage advancement.
-- [ ] Run exact-head Godot GameplaySmoke/import, Android APK export, WebGL/Chromium desktop+mobile checks and JS/YAML integrity.
+- [x] Exact-head Godot GameplaySmoke/import, Android APK export/signature, WebGL/Chromium desktop+mobile checks and JS/YAML integrity passed; see the recorded PR #915 runs and final-main evidence below.
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
 **Scope:** this phase hardens the existing first-home upgrade milestone and adds two sequential lessons to the same `TutorialGuide`: City Storage capacity at the authoritative Mayor Level 4 unlock, then land expansion at Mayor Level 10. The lessons use dedicated success events (`storage_upgraded` and `tile_expanded`), not generic capacity changes, panel visibility, preview selection or Save/Load restoration. Existing saves are migrated so completed older guides reopen only for genuinely unfinished new milestones.
