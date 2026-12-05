@@ -69,6 +69,7 @@ func _ready() -> void:
 	_test_tutorial_target_highlight_geometry()
 	_test_road_tutorial_phase_transitions()
 	_test_home_tutorial_contract()
+	_test_factory_production_tutorial_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -129,10 +130,12 @@ func _test_road_tutorial_phase_transitions() -> void:
 
 func _test_home_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_home_tutorial_contract")
-	_check(TutorialGuideScript.get_building_tutorial_milestone("residential") == "home", "Only a real residential placement event may complete the first-home milestone.")
-	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial") == "factory", "Industrial placement events must remain mapped to the factory milestone.")
-	_check(TutorialGuideScript.get_building_tutorial_milestone("commercial") == "store", "Commercial placement events must remain mapped to the store milestone.")
-	_check(TutorialGuideScript.get_building_tutorial_milestone("service") == "", "Service buildings must never satisfy the first-home tutorial milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("residential", "residential_1") == "home", "Only the exact Level 1 Small House may complete the home milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial", "factory_small") == "factory", "Only the demonstrated Small Factory catalog entry may complete the factory milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("commercial", "building_supplies") == "store", "Only Building Supplies may complete the supply-store milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial", "industrial_1") == "", "A different industrial building must not skip the Small Factory lesson.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("commercial", "shop_chain") == "", "A different commercial building must not skip the Building Supplies lesson.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("service", "power_wind") == "", "Service buildings must never satisfy a core-building tutorial milestone.")
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
@@ -144,6 +147,26 @@ func _test_home_tutorial_contract() -> void:
 	var placement_end := build_source.find("func cancel_construction(", placement_start)
 	var placement_block := build_source.substr(placement_start, placement_end - placement_start) if placement_start >= 0 and placement_end > placement_start else ""
 	_check(placement_block.find("world.add_child(building_node)") < placement_block.find("buildings[building_id] = building_node") and placement_block.find("buildings[building_id] = building_node") < placement_block.find("building_placed.emit(data)"), "The placement signal must occur only after the actual building node and city registry entry exist.")
+
+
+func _test_factory_production_tutorial_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_factory_production_tutorial_contract")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "raw", "factory_small") == "raw", "The raw-material lesson must complete only after the demonstrated Metal product is collected.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("wood", "raw", "factory_small") == "", "Collecting Wood must not skip the specific Metal lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "raw", "factory_basic") == "", "Metal collected from a different factory must not satisfy the Small Factory lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("metal", "crafted", "factory_small") == "", "A raw material event must not complete the crafted-product lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("nails", "crafted", "building_supplies") == "crafted", "A collected Building Supplies product must complete the crafted-product lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("hammer", "crafted", "hardware_store") == "", "A product from another store must not complete the Building Supplies lesson.")
+	_check(TutorialGuideScript.get_production_tutorial_milestone("unknown", "crafted", "") == "", "Unknown products must never complete production milestones.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	_check(tutorial_source.contains('var option_id := "residential_1" if step_id == "home" else ("factory_small"') and tutorial_source.contains("choose Small Factory"), "The factory guide must point to the exact Small Factory catalog entry.")
+	_check(building_source.contains("ProductionManager.item_collected.emit(collected_item, 1, building_type)") and building_source.contains("StorageManager.add_item(current_product, 1)"), "Legacy building collection must emit the source-aware event only after inventory insertion.")
+	var component_source := FileAccess.get_file_as_string("res://scripts/production/ProductionComponent.gd")
+	var manager_source := FileAccess.get_file_as_string("res://scripts/autoload/ProductionManager.gd")
+	_check(component_source.contains("ProductionManager.item_collected.emit(item_id, 1, supplier_id)") and component_source.find("StorageManager.add_item_with_cost") < component_source.find("ProductionManager.item_collected.emit"), "Queued production collection must emit its exact factory/store source only after storage accepts the item.")
+	_check(manager_source.contains("signal item_collected(item_id: String, amount: int, supplier_id: String)"), "ProductionManager must expose a distinct source-aware collection signal; immediate craft helpers cannot impersonate a collected slot.")
+
 
 
 func _test_building_placement_geometry_profile() -> void:

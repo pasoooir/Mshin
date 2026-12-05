@@ -2592,6 +2592,7 @@ func collect_production() -> bool:
 	production_timer = 0.0
 	production_finish_unix = 0
 	collected.emit(collected_item, 1)
+	ProductionManager.item_collected.emit(collected_item, 1, building_type)
 	ProductionManager.item_produced.emit(collected_item, 1)
 	GameManager.add_experience(2)
 
