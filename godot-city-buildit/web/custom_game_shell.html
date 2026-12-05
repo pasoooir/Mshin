@@ -122,6 +122,7 @@
               progressFill.style.width = percent.toFixed(2) + '%';
             }
           } else {
+            phase.textContent = 'Preparing your city…';
             progressTrack.classList.add('indeterminate');
             progressTrack.removeAttribute('aria-valuenow');
             progressFill.style.width = '32%';
