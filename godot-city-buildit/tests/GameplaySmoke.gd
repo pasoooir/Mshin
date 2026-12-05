@@ -3328,8 +3328,13 @@ func _test_road_painting_drag(road_system) -> void:
 	input_node._continue_road_stroke(77, end_screen)
 	_check(not road_system._road_preview_cells.is_empty() and road_system._road_preview_valid, "Dragging a road must show a live valid geometry preview before release.")
 	input_node._end_road_stroke(77)
-	_check(road_system._road_preview_cells.is_empty(), "Committing the road must remove the temporary preview overlay.")
-	_check(road_system.get_road_count() == 54, "Releasing a valid road drag must immediately pave every connected tile without a confirmation dialog.")
+	_check(not road_system._road_preview_cells.is_empty() and input_node.pending_road_confirmation.size() == 4, "Releasing a valid road drag must retain the complete route as an uncommitted preview.")
+	var confirm_route_button := input_node.find_child("ConfirmRoadButton", true, false) as Button
+	_check(confirm_route_button != null and is_instance_valid(input_node.road_confirmation_layer), "A released road preview must expose a visible confirmation control.")
+	if confirm_route_button != null:
+		confirm_route_button.pressed.emit()
+	_check(input_node.pending_road_confirmation.is_empty() and road_system._road_preview_cells.is_empty(), "Confirming the road must clear the pending route and temporary preview.")
+	_check(road_system.get_road_count() == 54, "Only explicit confirmation may pave every connected tile.")
 	_check(EconomyManager.simoleons == 0, "Building a connected road route with zero Simoleons must succeed without charging the player.")
 	EconomyManager.simoleons = money_before_free_route
 	for x in range(2, 6):
@@ -3359,7 +3364,11 @@ func _test_road_painting_drag(road_system) -> void:
 	var shortened_commit_route: Array = input_node.road_stroke_cells.get(79, []).duplicate()
 	_check(shortened_commit_route == [Vector2i(6, 0)], "The committed route must match the final finger position, not the farthest preview point.")
 	input_node._end_road_stroke(79)
-	_check(road_system.has_road(Vector2i(6, 0)) and not road_system.has_road(Vector2i(7, 0)), "Only the final straight endpoint may be paved after dragging backward.");
+	var shortened_confirm := input_node.find_child("ConfirmRoadButton", true, false) as Button
+	_check(shortened_confirm != null and input_node.pending_road_confirmation == [Vector2i(6, 0)], "The shortened route must remain pending until the player confirms it.")
+	if shortened_confirm != null:
+		shortened_confirm.pressed.emit()
+	_check(road_system.has_road(Vector2i(6, 0)) and not road_system.has_road(Vector2i(7, 0)), "Only the final straight endpoint may be paved after explicit confirmation.");
 	_check(road_system.remove_road(Vector2i(6, 0)), "The committed straight-stroke fixture must be removed before subsequent road topology tests.")
 	road_system.set_road_mode(false)
 
@@ -5777,13 +5786,13 @@ func _test_tutorial_guide_contract() -> void:
 			var level_card := level_effect.find_child("CenterCard", true, false) as Control
 			_check(level_effect.mouse_filter == Control.MOUSE_FILTER_IGNORE and level_card != null and level_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The visual level-up celebration must never become a full-screen input shield.")
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
-	_check(TutorialGuideScript.get_step_count() == 7, "First-session tutorial must begin with city naming, then cover the six core city-building milestones.")
+	_check(TutorialGuideScript.get_step_count() == 8, "First-session tutorial must begin with city naming, road construction, then cover the six core city-building milestones.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
 	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 230.0), "Compact landscape city coach must stay within a 380×230 logical-pixel footprint instead of covering nearly the full mobile height.")
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
 	var tablet_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(1024.0, 768.0), true)
 	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 270.0), "Tablet city coach must use the wider but shorter responsive profile.")
-	var expected_ids := ["city_name", "home", "factory", "raw", "store", "crafted", "upgrade"]
+	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade"]
 	var seen_ids: Dictionary = {}
 	for index in range(TutorialGuideScript.get_step_count()):
 		var step: Dictionary = TutorialGuideScript.get_step_definition(index)
@@ -5792,7 +5801,7 @@ func _test_tutorial_guide_contract() -> void:
 		_check(not str(step.get("title", "")).is_empty() and not str(step.get("description", "")).is_empty() and not str(step.get("hint", "")).is_empty(), "Every tutorial step must provide a title, actionable explanation and UI hint.")
 		_check(not seen_ids.has(step_id), "Tutorial milestone identifiers must be unique.")
 		seen_ids[step_id] = true
-	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(7).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
+	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(8).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
 
 	var guide := get_node_or_null("TutorialGuide")
 	_check(is_instance_valid(guide), "The main scene must include the live city coach instance.")
@@ -5897,7 +5906,7 @@ func _test_tutorial_guide_contract() -> void:
 				var saved_guide_step := int(guide.current_step)
 				var saved_guide_completed := bool(guide.completed)
 				var saved_guide_dismissed := bool(guide._dismissed)
-				guide.current_step = 1
+				guide.current_step = 2
 				guide.completed = false
 				guide._dismissed = false
 				guide._panel.show()
