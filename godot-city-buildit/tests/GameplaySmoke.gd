@@ -7845,6 +7845,9 @@ func _test_level_first_unlock_advisor_contract() -> void:
 	var land_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
 	_check(land_panel_source.contains("signal advisor_requested") and land_panel_source.contains("advisor_requested.emit"), "Land plot Level and equipment blockers must emit advisor guidance.")
 	_check(hud_source.contains("Trade Depot feature is available in the catalog") and hud_source.contains("Cargo Port"), "Trade population and building prerequisites must be explained as operational requirements, not silent feature locks.")
+	_check(hud_source.contains("list_button.disabled = false") and hud_source.contains("collect.disabled = false") and hud_source.contains("cancel.disabled = false"), "Trade listing, collection and cancellation blockers must remain tappable and explain their requirements.")
+	_check(hud_source.contains("buy.disabled = bool(offer.get(\"sold\", false))") and hud_source.contains("load_button.disabled = delivered"), "Global market and cargo actions must not be disabled by missing currency, storage or inventory; taps must reveal the blocker.")
+	_check(hud_source.contains("Cargo manifest requires %d units") and hud_source.contains("All %d Trade Depot market slots are occupied"), "Cargo and Trade Depot notifications must report exact missing quantity and market-slot limits.")
 
 
 func _finish(exit_code: int = 0) -> void:
