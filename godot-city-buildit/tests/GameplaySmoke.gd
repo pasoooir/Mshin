@@ -4588,6 +4588,7 @@ func _test_building_model_loader_contract() -> void:
 	for model_path in model_paths:
 		print("[GameplaySmokeTrace] model path begin ", model_path)
 		if DisplayServer.get_name() == "headless":
+			_check(BuildingModelLoader.load_model_scene(model_path) == null, "Headless mode must never instantiate renderer-backed building model scenes: " + model_path)
 			# The dummy renderer cannot allocate mesh RIDs. Do not ask the glTF
 			# importer to create renderer-backed mesh resources in this process;
 			# validate its source data and the dedicated scene generators instead.
