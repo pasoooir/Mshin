@@ -4574,7 +4574,7 @@ func _open_city_need_supplier(supplier: Dictionary) -> void:
 	var building = BuildManager.buildings.get(building_id) if not building_id.is_empty() else null
 	if is_instance_valid(building):
 		if building.status != "completed":
-			status_label.text = "%s is still under construction." % str(building.definition.get("name", "Supplier"))
+			_show_unlock_advisor(str(building.definition.get("name", "Supplier")), "This supplier is still under construction, so it cannot start production yet.", "Wait for construction to finish, then reopen the supplier from City Needs.")
 			return
 		_close_city_needs_panel()
 		open_production_panel(building)
@@ -4582,7 +4582,7 @@ func _open_city_need_supplier(supplier: Dictionary) -> void:
 	var type_id := str(supplier.get("building_type", ""))
 	var definition: Dictionary = BuildManager.building_types.get(type_id, {})
 	if definition.is_empty():
-		status_label.text = "No verified supplier building is registered for this item."
+		_show_unlock_advisor(str(supplier.get("item_name", type_id)), "No verified supplier building is registered for this item.", "This is a supplier-catalog gap; no replacement building has been invented.")
 		return
 	_close_city_needs_panel()
 	var category := str(definition.get("category", "commercial"))
