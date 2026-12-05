@@ -4050,7 +4050,8 @@ func _test_build_menu_visibility() -> void:
 	GameManager.level = 1
 	hud._on_submenu_option("services", "town_hall")
 	_confirm_catalog_build(hud)
-	_check(BuildManager.is_placing and BuildManager.selected_building_type == "town_hall", "Town Hall must be buildable at Level 1.")
+	_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level 1 Town Hall must be unlocked, but missing construction materials must open the advisor instead of entering placement.")
+	_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Town Hall advisor must identify its actual construction-material blocker.")
 	BuildManager.cancel_placement()
 	GameManager.level = saved_government_level
 	hud._on_submenu_option("services", "back")
@@ -4061,7 +4062,8 @@ func _test_build_menu_visibility() -> void:
 	GameManager.level = 16
 	hud._on_submenu_option("services", "clinic_small")
 	_confirm_catalog_build(hud)
-	_check(BuildManager.is_placing and BuildManager.selected_building_type == "clinic_small", "Unlocked Small Clinic must enter building placement mode.")
+	_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level 16 Small Clinic must be unlocked, but missing construction materials must open the advisor instead of entering placement.")
+	_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Clinic advisor must identify its actual construction-material blocker.")
 	BuildManager.cancel_placement()
 	GameManager.level = previous_level
 	hud._on_submenu_option("services", "back")
@@ -6542,7 +6544,8 @@ func _run_gameplay_test() -> void:
 		_check(hud.submenu.get_node_or_null("park_small") != null, "Parks subgroup must contain Small Park.")
 		hud._on_submenu_option("specializations", "park_small")
 		_confirm_catalog_build(hud)
-		_check(BuildManager.is_placing and BuildManager.selected_building_type == "park_small", "Small Park menu action did not enter placement mode.")
+		_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level-unlocked Small Park must explain its missing construction materials instead of entering placement.")
+		_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Park advisor must identify its actual construction-material blocker.")
 		BuildManager.cancel_placement()
 		hud._on_category_pressed("bulldoze")
 		_check(input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "Main bulldozer category did not activate demolition mode.")
