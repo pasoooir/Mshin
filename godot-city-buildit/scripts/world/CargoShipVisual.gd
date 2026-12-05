@@ -21,6 +21,13 @@ var _unloaded_total := 0
 var _voyage_count := 0
 
 func _ready() -> void:
+	# The ferry is a presentation-only actor. Godot 4.3's dummy headless
+	# renderer cannot own MeshInstance3D RIDs; creating and later releasing
+	# the ferry/passenger meshes emits mesh_get_surface_count errors in CI.
+	# Keep the real ferry and passenger visuals in rendered builds only.
+	if DisplayServer.get_name() == "headless":
+		set_process(false)
+		return
 	position = Vector3(OFFSHORE_X, 0.12, ROUTE_Z)
 	_build_ship()
 	_build_passengers()
