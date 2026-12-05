@@ -773,7 +773,10 @@ func place_road_at_world(world_pos: Vector3) -> bool:
 	return place_road(build_manager.call("world_to_grid", world_pos))
 
 func remove_road(grid_pos: Vector2i) -> bool:
-	if grid_pos == GATEWAY_ROAD_CELL or not roads.has(grid_pos):
+	# System-seeded Gateway entrance tiles are permanent infrastructure.
+	# Players may only remove roads they have built beyond this reserved
+	# connector, including on legacy saves with the longer starter corridor.
+	if is_starter_access_cell(grid_pos) or not roads.has(grid_pos):
 		return false
 	var level := get_road_level(grid_pos)
 	if level > 1:
