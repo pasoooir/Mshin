@@ -1428,6 +1428,9 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 	# Match the 12 m longitudinal buffer: the terrain grid is coarse, so a 4 m
 	# lateral shoulder can still let a raised triangle interpolate onto asphalt.
 	const TERRAIN_EDGE_MARGIN := TERRAIN_INTERPOLATION_MARGIN
+	# Include a small numerical guard so points exactly on the sampled boundary
+	# are not rejected by floating-point rounding in the footprint predicate.
+	const TERRAIN_FOOTPRINT_EPSILON := 0.5
 	var highway_flat_half_width := HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 + HighwaySystemScript.SHOULDER_WIDTH + TERRAIN_EDGE_MARGIN
 	if absf(x - HIGHWAY_CENTER_X) < highway_flat_half_width:
 		return true
@@ -1440,7 +1443,7 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 	var gateway_flat_end_x := gateway_east_edge_x + TERRAIN_INTERPOLATION_MARGIN
 	if x < GatewayConnectorScript.CROSSING_START_X - TERRAIN_EDGE_MARGIN or x > gateway_flat_end_x:
 		return false
-	if absf(z - gateway_z) > GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN:
+	if absf(z - gateway_z) > GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN + TERRAIN_FOOTPRINT_EPSILON:
 		return false
 	var sample := Vector2(x, z)
 	var points := _get_permanent_highway_centerline()
@@ -1454,7 +1457,7 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 		var segment := finish - start
 		var t := clampf((sample - start).dot(segment) / maxf(segment.length_squared(), 0.0001), 0.0, 1.0)
 		var closest := start + segment * t
-		if sample.distance_to(closest) <= GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN:
+		if sample.distance_to(closest) <= GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN + TERRAIN_FOOTPRINT_EPSILON:
 			return true
 	return false
 
