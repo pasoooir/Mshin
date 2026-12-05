@@ -350,6 +350,10 @@ func collect(slot_index: int) -> bool:
 	slots[slot_index] = {}
 	item_collected.emit(item_id)
 	_emit_slots_changed()
+	# Preserve the legacy global event while exposing the actual producing
+	# building to tutorial logic; queued/instant craft helpers cannot emit this.
+	var supplier_id := factory_type if is_factory else shop_id
+	ProductionManager.item_collected.emit(item_id, 1, supplier_id)
 	ProductionManager.item_produced.emit(item_id, 1)
 	GameManager.add_experience(2)
 	return true
