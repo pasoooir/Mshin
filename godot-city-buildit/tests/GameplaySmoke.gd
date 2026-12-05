@@ -160,7 +160,7 @@ func _test_factory_production_tutorial_contract() -> void:
 	_check(TutorialGuideScript.get_production_tutorial_milestone("unknown", "crafted", "") == "", "Unknown products must never complete production milestones.")
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
-	_check(tutorial_source.contains('var option_id := "factory_small"') and tutorial_source.contains("choose Small Factory"), "The factory guide must point to the exact Small Factory catalog entry.")
+	_check(tutorial_source.contains('var option_id := "residential_1" if step_id == "home" else ("factory_small"') and tutorial_source.contains("choose Small Factory"), "The factory guide must point to the exact Small Factory catalog entry.")
 	_check(building_source.contains("ProductionManager.item_collected.emit(collected_item, 1, building_type)") and building_source.contains("StorageManager.add_item(current_product, 1)"), "Legacy building collection must emit the source-aware event only after inventory insertion.")
 	var component_source := FileAccess.get_file_as_string("res://scripts/production/ProductionComponent.gd")
 	var manager_source := FileAccess.get_file_as_string("res://scripts/autoload/ProductionManager.gd")
