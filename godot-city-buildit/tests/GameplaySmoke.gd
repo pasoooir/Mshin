@@ -1221,9 +1221,9 @@ func _test_construction_cancellation_ui() -> void:
 			saved_construction = saved_building.get("production", {})
 			break
 	_check(saved_construction.get("construction_reserved_cost_batches", {}) == building.construction_reserved_cost_batches, "Save snapshots must persist exact FIFO cost batches for construction refunds.")
-	var filler_amount := StorageManager.get_free()
-	if filler_amount > 0:
-		_check(StorageManager.add_items({"wood": filler_amount}), "Could not fill storage to test construction refund safety.")
+	var storage_after_reservation: Dictionary = StorageManager.to_save_dict()
+	StorageManager.capacity = 1
+	StorageManager.items = {"wood": 1}
 	_check(not BuildManager.cancel_construction(building), "Construction cancellation must refuse to destroy a paid BOM when storage is full.")
 	_check(BuildManager.buildings.get(building_id) == building and building.status == "constructing", "A storage-blocked construction cancellation must leave the site registered and intact.")
 	var hud = scene_root.get_node_or_null("HUD")
@@ -1236,8 +1236,7 @@ func _test_construction_cancellation_ui() -> void:
 		if full_storage_dialog != null:
 			await _tap_mouse_control(full_storage_dialog.get_ok_button())
 		_check(BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "Tapping a storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
-	if filler_amount > 0:
-		_check(StorageManager.remove_item("wood", filler_amount), "Could not free storage space for the construction refund.")
+	StorageManager.from_save_dict(storage_after_reservation)
 	var refund_ledger_sequence_before := EconomyManager.transaction_sequence
 	if is_instance_valid(hud):
 		hud.open_construction_cancel_panel(building)
