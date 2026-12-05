@@ -686,6 +686,12 @@ for contract in [
     "advisor_requested.connect(_on_land_expansion_advisor_requested)",
     "Missing upgrade items: ",
     "Trade Depot feature is available in the catalog",
+    "list_button.disabled = false",
+    "collect.disabled = false",
+    "cancel.disabled = false",
+    "buy.disabled = bool(offer.get(\"sold\", false))",
+    "load_button.disabled = delivered",
+    "Cargo manifest requires %d units",
 ]:
     if contract not in hud:
         errors.append(f"Level-first advisor contract is missing: {contract}")
