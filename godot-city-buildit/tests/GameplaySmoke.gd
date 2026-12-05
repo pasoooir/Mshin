@@ -7504,7 +7504,7 @@ func _run_gameplay_test() -> void:
 	var money_before_refund := EconomyManager.simoleons
 	_check(road_system.remove_road(refund_test_cell), "Could not bulldoze the upgraded refund-test road.")
 	_check(EconomyManager.simoleons == money_before_refund + 150, "Bulldozing a four-lane road must refund 50% of its latest 300-Simoleon upgrade.")
-	_check(road_system.restore_road(refund_test_cell), "Could not restore the connected road fixture after refund verification.")
+	_check(not road_system.has_road(refund_test_cell), "The refund test must leave its temporary road removed so the later save/load fixture retains its expected 16-tile city extension.")
 	GameManager.level = saved_level_before_road_test
 	EconomyManager.simoleons = saved_money_before_road_test
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
