@@ -285,21 +285,24 @@ func _sync_existing_city_state() -> void:
 			type_id = str(building.get("type"))
 		var definition: Dictionary = building.get("definition") if building.get("definition") is Dictionary else {}
 		var category := str(definition.get("category", BuildManager.building_types.get(type_id, {}).get("category", "")))
-		if category == "residential":
+		if get_building_tutorial_milestone(category, type_id) == "home":
 			milestones["home"] = true
 			if int(building.get("upgrade_stage")) >= 2:
 				milestones["upgrade"] = true
-		elif category == "industrial":
+		elif get_building_tutorial_milestone(category, type_id) == "factory":
 			milestones["factory"] = true
-		elif category == "commercial":
+		elif get_building_tutorial_milestone(category, type_id) == "store":
 			milestones["store"] = true
-	for item_id in StorageManager.items:
-		if int(StorageManager.items.get(item_id, 0)) <= 0:
-			continue
-		if ProductionManager.raw_materials.has(item_id):
-			milestones["raw"] = true
-		if ProductionManager.crafted_items.has(item_id):
+	# Restore only the exact products demonstrated by this guide. Unrelated
+	# inventory must not silently skip a tutorial milestone after loading.
+	if StorageManager.get_count("metal") > 0:
+		milestones["raw"] = true
+	for item_variant in ProductionManager.crafted_items.keys():
+		var item_id := str(item_variant)
+		var recipe: Dictionary = ProductionManager.get_recipe(item_id)
+		if str(recipe.get("store", "")) == "building_supplies" and StorageManager.get_count(item_id) > 0:
 			milestones["crafted"] = true
+			break
 	if not GameManager.city_name.strip_edges().is_empty():
 		milestones["city_name"] = true
 	var scene := get_tree().current_scene
@@ -310,22 +313,32 @@ func _sync_existing_city_state() -> void:
 		milestones["road"] = true
 	_advance_completed_steps()
 
-static func get_building_tutorial_milestone(category: String) -> String:
-	match category:
-		"residential":
-			return "home"
-		"industrial":
-			return "factory"
-		"commercial":
-			return "store"
+static func get_building_tutorial_milestone(category: String, type_id: String) -> String:
+	# Match the exact catalog entries named by the onboarding copy. A different
+	# industrial or commercial building must not skip the demonstrated action.
+	match type_id:
+		"residential_1":
+			return "home" if category == "residential" else ""
+		"factory_small":
+			return "factory" if category == "industrial" else ""
+		"building_supplies":
+			return "store" if category == "commercial" else ""
 		_:
 			return ""
+
+
+static func get_production_tutorial_milestone(item_id: String, active_step: String, supplier_id: String = "") -> String:
+	if active_step == "raw" and item_id == "metal":
+		return "raw"
+	if active_step == "crafted" and not item_id.is_empty() and supplier_id == "building_supplies":
+		return "crafted"
+	return ""
 
 
 func _on_building_placed(building_data: Dictionary) -> void:
 	var type_id := str(building_data.get("type", ""))
 	var category := str(BuildManager.building_types.get(type_id, {}).get("category", ""))
-	var milestone := get_building_tutorial_milestone(category)
+	var milestone := get_building_tutorial_milestone(category, type_id)
 	if milestone.is_empty():
 		return
 	# BuildManager emits this signal only after a valid placement has been
@@ -334,10 +347,15 @@ func _on_building_placed(building_data: Dictionary) -> void:
 	_advance_completed_steps()
 
 func _on_item_produced(item_id: String, _amount: int) -> void:
-	if ProductionManager.raw_materials.has(item_id):
-		milestones["raw"] = true
-	elif ProductionManager.crafted_items.has(item_id):
-		milestones["crafted"] = true
+	var active_step := str(STEP_DATA[current_step].get("id", "")) if current_step < STEP_DATA.size() else ""
+	var recipe := ProductionManager.get_recipe(item_id)
+	var supplier_id := str(recipe.get("store", ""))
+	var milestone := get_production_tutorial_milestone(item_id, active_step, supplier_id)
+	if milestone.is_empty():
+		return
+	# Building.collect_production emits this event only after the finished
+	# product has actually entered City Storage.
+	milestones[milestone] = true
 	_advance_completed_steps()
 
 func _process(delta: float) -> void:
