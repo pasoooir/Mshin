@@ -66,6 +66,7 @@ func _ready() -> void:
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
 	_test_first_run_road_tutorial_contract()
+	_test_tutorial_target_highlight_geometry()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -79,6 +80,19 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
+
+
+func _test_tutorial_target_highlight_geometry() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_tutorial_target_highlight_geometry")
+	var layer_transform := Transform2D(0.0, Vector2(20.0, 10.0))
+	var target_transform := Transform2D(0.0, Vector2(100.0, 50.0))
+	var rect := TutorialGuideScript.get_target_highlight_rect(target_transform, Vector2(40.0, 20.0), layer_transform, 5.0)
+	_check(rect.position.is_equal_approx(Vector2(75.0, 35.0)) and rect.size.is_equal_approx(Vector2(50.0, 30.0)), "Tutorial target highlight must account for the active CanvasLayer transform and add a five-pixel visual margin.")
+	var rotated_target := Transform2D(PI * 0.5, Vector2(100.0, 50.0))
+	var rotated_rect := TutorialGuideScript.get_target_highlight_rect(rotated_target, Vector2(40.0, 20.0), layer_transform, 5.0)
+	_check(rotated_rect.size.is_equal_approx(Vector2(30.0, 50.0)), "Tutorial target highlight must enclose all four transformed corners when the real target control is rotated.")
+	var negative_padding_rect := TutorialGuideScript.get_target_highlight_rect(target_transform, Vector2(40.0, 20.0), layer_transform, -4.0)
+	_check(negative_padding_rect.position.is_equal_approx(Vector2(80.0, 40.0)) and negative_padding_rect.size.is_equal_approx(Vector2(40.0, 20.0)), "Tutorial target highlight must clamp negative padding to zero and never invert its bounds.")
 
 
 func _test_building_placement_geometry_profile() -> void:
