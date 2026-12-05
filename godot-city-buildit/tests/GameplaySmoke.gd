@@ -68,6 +68,7 @@ func _ready() -> void:
 	_test_first_run_road_tutorial_contract()
 	_test_tutorial_target_highlight_geometry()
 	_test_road_tutorial_phase_transitions()
+	_test_home_tutorial_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -124,6 +125,25 @@ func _test_road_tutorial_phase_transitions() -> void:
 	var main_scene_source := FileAccess.get_file_as_string("res://scenes/main.tscn")
 	_check(main_scene_source.contains('[node name="CityInput" type="Node3D" parent="."]'), "The tutorial must resolve the actual CityInput node that owns the live Confirm and Cancel controls.")
 
+
+
+func _test_home_tutorial_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_home_tutorial_contract")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("residential") == "home", "Only a real residential placement event may complete the first-home milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial") == "factory", "Industrial placement events must remain mapped to the factory milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("commercial") == "store", "Commercial placement events must remain mapped to the store milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("service") == "", "Service buildings must never satisfy the first-home tutorial milestone.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(tutorial_source.contains('var option_id := "residential_1"') and tutorial_source.contains("choose Small House"), "The home tutorial must target the exact Level 1 Small House catalog ID and describe its real label.")
+	_check(not tutorial_source.contains('var option_id := "residential_villa"'), "The home tutorial must not target the nonexistent residential_villa catalog entry.")
+	_check(hud_source.contains('definition_category := "park" if category == "parks" else category') and hud_source.contains("str(type_id), title"), "The residential submenu must be populated from actual BuildManager type IDs rather than tutorial-invented IDs.")
+	_check(build_source.contains("signal building_placed(building_data: Dictionary)") and build_source.contains("building_placed.emit(data)"), "The first-home milestone must consume BuildManager's real successful-placement signal.")
+	var placement_start := build_source.find("func place_building(")
+	var placement_end := build_source.find("func cancel_construction(", placement_start)
+	var placement_block := build_source.substr(placement_start, placement_end - placement_start) if placement_start >= 0 and placement_end > placement_start else ""
+	_check(placement_block.find("world.add_child(building_node)") < placement_block.find("buildings[building_id] = building_node") and placement_block.find("buildings[building_id] = building_node") < placement_block.find("building_placed.emit(data)"), "The placement signal must occur only after the actual building node and city registry entry exist.")
 
 
 func _test_building_placement_geometry_profile() -> void:
