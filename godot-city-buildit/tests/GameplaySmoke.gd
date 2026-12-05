@@ -5911,7 +5911,7 @@ func _test_tutorial_guide_contract() -> void:
 			var level_card := level_effect.find_child("CenterCard", true, false) as Control
 			_check(level_effect.mouse_filter == Control.MOUSE_FILTER_IGNORE and level_card != null and level_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The visual level-up celebration must never become a full-screen input shield.")
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
-	_check(TutorialGuideScript.get_step_count() == 8, "First-session tutorial must begin with city naming, road construction, then cover the six core city-building milestones.")
+	_check(TutorialGuideScript.get_step_count() == 10, "First-session tutorial must include the six core city-building milestones followed by the Level 4 storage and Level 10 land-expansion lessons.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
 	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 230.0), "Compact landscape city coach must stay within a 380×230 logical-pixel footprint instead of covering nearly the full mobile height.")
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
