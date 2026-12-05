@@ -790,6 +790,7 @@ func _position_target_highlight(target: Control) -> void:
 	var target_rect := get_target_highlight_rect(target.get_global_transform_with_canvas(), target.size, layer_transform, 5.0)
 	_target_highlight.position = target_rect.position
 	_target_highlight.size = target_rect.size
+	_target_highlight.queue_redraw()
 	_target_highlight.modulate.a = 1.0
 	_target_highlight.show()
 
