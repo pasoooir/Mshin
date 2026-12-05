@@ -668,11 +668,11 @@ func _build_land_expansion_markers() -> void:
 			# Variant containers during the first frame.
 			fills.set_color(tint)
 			fills.add_vertex(a)
-			fills.add_vertex(c)
 			fills.add_vertex(b)
-			fills.add_vertex(a)
-			fills.add_vertex(d)
 			fills.add_vertex(c)
+			fills.add_vertex(a)
+			fills.add_vertex(c)
+			fills.add_vertex(d)
 
 			var line_a := Vector3(x0, 0.061, z0)
 			var line_b := Vector3(x1, 0.061, z0)
