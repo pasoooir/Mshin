@@ -2051,11 +2051,29 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 
 ## Phase 9 — quality-scaled natural environment
 
-- [ ] Route the existing clustered shrub, grass-tuft and stylized tree-belt systems through the live graphics-quality signal; new installs remain on Low with no decorative ground-cover batches.
-- [ ] Rebuild optional nature detail when quality changes, region appearance changes, or land ownership changes.
-- [ ] Keep all optional natural instances outside owned/buildable plots, the actual road surface, the permanent highway corridor and the beach clearance.
-- [ ] Preserve the continuous Pacific water, shallow shoreline band, sandy beach, shoreline foam and local/offline ground detail.
-- [ ] Validate low-tier zero-detail behavior, balanced/high-tier detail budgets, owned-plot exclusion, Godot visual smoke, GameplaySmoke, WebGL/Chromium and Android export on the exact final PR head.
-- [ ] Review real WebGL capture artifacts; no mock image or source-only assertion substitutes for rendered evidence.
+- [x] Route the existing clustered shrub, grass-tuft and stylized tree-belt systems through the live graphics-quality signal; new installs remain on Low with no decorative ground-cover batches.
+- [x] Rebuild optional nature detail when quality changes, region appearance changes, or land ownership changes.
+- [x] Keep all optional natural instances outside owned/buildable plots, the actual road surface, the permanent highway corridor and the beach clearance.
+- [x] Preserve the continuous Pacific water, shallow shoreline band, sandy beach, shoreline foam and local/offline ground detail.
+- [x] Validate low-tier zero-detail behavior, balanced/high-tier detail budgets, owned-plot exclusion, Godot visual smoke, GameplaySmoke, WebGL/Chromium and Android export on the exact final PR head.
+- [x] Review real WebGL capture artifacts; no mock image or source-only assertion substitutes for rendered evidence.
 
 **Scope:** this phase enables the already-authored natural detail systems only at player-selected Balanced/High quality. It does not place trees or shrubs on owned city plots, does not add livestock or rural dirt tracks to the starter composition, and does not change the default Low mobile preset.
+
+## Phase 10 — cross-system integration and regression validation
+
+- [x] Verify that Storage tutorial completion follows the actual successful `storage_upgraded` event and never fires for missing items, insufficient level or a failed retry.
+- [x] Verify that Land Expansion tutorial completion follows the actual successful `tile_expanded` event, never fires for failed purchases or preview selection, and is not replayed by Save/Load restoration.
+- [x] Verify legacy completed tutorial saves migrate to the first unfinished new lesson and new storage/land milestones survive a complete `TutorialGuide` Save/Load round trip.
+- [x] Run GameplaySmoke, VisualPresentationSmoke, economy/production tests, road geometry and placement tests, headless startup, WebGL/Chromium mobile touch and Android export on one exact PR head.
+- [x] Review mobile Low/Balanced/High behavior, road/plot clearance, rendered visual captures and save-state isolation.
+
+## Phase 11 — final corrections and release evidence
+
+- [x] Resolve every failure from its originating condition; retain all meaningful assertions and thresholds.
+- [x] Re-run the complete CI matrix after the final code change and verify every check belongs to the exact final head SHA.
+- [ ] Verify the merge commit, GitHub Pages deployment and playable WebGL build after merge.
+- [ ] Record PRs, commits, changed files, CI run links and real visual artifacts in this README.
+- [x] Keep physical Android-device visual acceptance explicitly separate from automated APK export and Chromium mobile emulation.
+
+**Release rule:** do not mark stages 10 or 11 complete until all evidence above is attached to the final merged code; no claim of physical-device acceptance without a real device run.

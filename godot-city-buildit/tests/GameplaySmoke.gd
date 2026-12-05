@@ -26,6 +26,12 @@ const MacroEconomySimulatorScript = preload("res://scripts/economy/MacroEconomyS
 const ProductionCapacitySimulatorScript = preload("res://scripts/economy/ProductionCapacitySimulator.gd")
 const PerformanceMonitorScript = preload("res://scripts/autoload/PerformanceMonitor.gd")
 
+var _tutorial_land_expansion_events: Array[Vector2i] = []
+
+func _record_tutorial_land_expansion(tile: Vector2i) -> void:
+	_tutorial_land_expansion_events.append(tile)
+
+
 class FireHazardTestBuilding extends Node3D:
 	var building_id: String = ""
 	var building_type: String = ""
@@ -184,6 +190,20 @@ func _test_tutorial_storage_land_contract() -> void:
 	_check(land_event > land_ownership and land_event >= 0, "Land completion must be emitted only after the plot becomes owned.")
 	_check(guide_source.contains("GameManager.level < get_step_required_level(step_id)") and guide_source.contains("ConfirmStorageSpecialItemUpgrade") and guide_source.contains("ConfirmLandExpansion"), "Storage and land lessons must be level-gated and point to their real confirmation controls.")
 	_check(guide_source.contains('saved_milestones.has("storage_upgrade")') and guide_source.contains('saved_milestones.has("land_expansion")'), "Legacy completed tutorial saves must migrate to the newly introduced storage and land milestones.")
+	var legacy_guide := TutorialGuideScript.new()
+	legacy_guide.from_save_dict({"current_step": 8, "completed": true, "milestones": {"city_name": true, "road": true, "home": true, "factory": true, "raw": true, "store": true, "crafted": true, "upgrade": true}})
+	_check(not bool(legacy_guide.completed) and int(legacy_guide.current_step) == 8, "A legacy completed tutorial save must reopen at the first new unfinished storage milestone.")
+	legacy_guide.free()
+	var tutorial_round_trip := TutorialGuideScript.new()
+	tutorial_round_trip.current_step = 10
+	tutorial_round_trip.milestones["storage_upgrade"] = true
+	tutorial_round_trip.milestones["land_expansion"] = true
+	var tutorial_save := tutorial_round_trip.to_save_dict()
+	var tutorial_restored := TutorialGuideScript.new()
+	tutorial_restored.from_save_dict(tutorial_save)
+	_check(bool(tutorial_restored.milestones.get("storage_upgrade", false)) and bool(tutorial_restored.milestones.get("land_expansion", false)) and int(tutorial_restored.current_step) == 10, "New storage and land milestones must survive the TutorialGuide Save/Load round trip.")
+	tutorial_round_trip.free()
+	tutorial_restored.free()
 
 
 func _test_factory_production_tutorial_contract() -> void:
@@ -7703,6 +7723,10 @@ func _run_gameplay_test() -> void:
 	var previous_mayor_level := GameManager.level
 	var expansion_test_tile := Vector2i(0, 3)
 	var expansion_cost: Dictionary = LandExpansionManager.get_tile_cost(expansion_test_tile)
+	var tutorial_guide_probe := get_node_or_null("TutorialGuide")
+	var previous_tutorial_guide_state: Dictionary = tutorial_guide_probe.to_save_dict() if is_instance_valid(tutorial_guide_probe) else {}
+	_tutorial_land_expansion_events.clear()
+	LandExpansionManager.tile_expanded.connect(_record_tutorial_land_expansion)
 	GameManager.level = 10
 	StorageManager.capacity = 100
 	StorageManager.items = {}
@@ -7721,9 +7745,11 @@ func _run_gameplay_test() -> void:
 	_check(LandExpansionManager.get_available_expansion_tiles().has(expansion_test_tile), "A plot directly adjacent to owned land must be available for expansion.")
 	_check(not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(-16, 0)) and not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(-4, 0)) and LandExpansionManager.get_available_expansion_tiles().has(Vector2i(3, 0)) and not LandExpansionManager.get_available_expansion_tiles().has(Vector2i(7, 0)), "Expansion choices must span the inland landmass while excluding the motorway and following the curved sandy coastline.")
 	_check(not LandExpansionManager.expand_tile(expansion_test_tile), "Land expansion must reject a purchase when any required Dozer item is missing.")
+	_check(_tutorial_land_expansion_events.is_empty(), "A failed or underfunded land expansion must not emit the successful tile-expanded event.")
 	_check(StorageManager.add_items(expansion_cost), "Could not seed the isolated expansion-item inventory test.")
 	_check(LandExpansionManager.can_expand_tile(expansion_test_tile), "The adjacent plot must become purchasable when all three expansion items are present.")
 	_check(LandExpansionManager.expand_tile(expansion_test_tile), "A fully funded adjacent plot must be claimable.")
+	_check(_tutorial_land_expansion_events.size() == 1 and _tutorial_land_expansion_events[0] == expansion_test_tile, "A successful land transaction must emit exactly one event for the newly owned tile.")
 	_check(LandExpansionManager.is_cell_unlocked(Vector2i(0, 24)), "Claiming a plot must unlock its complete eight-by-eight-cell footprint.")
 	_check(LandExpansionManager.get_owned_tiles().has(expansion_test_tile), "Claimed land must be included in the rendered owned-plot grid source.")
 	_check(StorageManager.get_count("dozer_wheel") == 0 and StorageManager.get_count("dozer_blade") == 0 and StorageManager.get_count("dozer_exhaust") == 0, "A land claim must atomically consume all three required Dozer items.")
@@ -7749,7 +7775,11 @@ func _run_gameplay_test() -> void:
 	var saved_expansion_state: Dictionary = saved_region_snapshot_with_land.get("land_expansion", {})
 	LandExpansionManager.from_save_dict(saved_expansion_state)
 	_check(LandExpansionManager.is_cell_unlocked(Vector2i(0, 24)), "Claimed land must survive LandExpansionManager save/load serialization.")
+	_check(_tutorial_land_expansion_events.size() == 1, "Restoring saved ownership must not emit a new successful-purchase event.")
 	LandExpansionManager.from_save_dict(previous_land_state)
+	LandExpansionManager.tile_expanded.disconnect(_record_tutorial_land_expansion)
+	if is_instance_valid(tutorial_guide_probe) and not previous_tutorial_guide_state.is_empty():
+		tutorial_guide_probe.from_save_dict(previous_tutorial_guide_state)
 	var legacy_land_state: Dictionary = {"owned_tiles": [[-3, -3]]}
 	LandExpansionManager.from_save_dict(legacy_land_state)
 	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-25, -2], "rotation_quarters":0}])
