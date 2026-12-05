@@ -2375,7 +2375,7 @@ func open_building_upgrade_panel(building: Building) -> void:
 		if not lock_reason.is_empty():
 			dialog.dialog_text += "\n\n" + lock_reason
 		dialog.get_ok_button().text = "START UPGRADE"
-		dialog.get_ok_button().disabled = requirements.is_empty()
+		dialog.get_ok_button().disabled = false
 		dialog.confirmed.connect(_start_non_residential_upgrade.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -2401,6 +2401,10 @@ func _cancel_non_residential_upgrade(building: Building) -> void:
 
 func _start_non_residential_upgrade(building: Building) -> void:
 	if not is_instance_valid(building):
+		return
+	var requirements := BuildManager.get_non_residential_upgrade_bom(building.building_type, int(building.upgrade_stage))
+	if requirements.is_empty():
+		_show_unlock_advisor(str(building.definition.get("name", "Building")), "No verified material bill (BOM) is configured for this upgrade stage.", "This is a building catalog-data issue; do not spend resources until the upgrade BOM is verified.")
 		return
 	if not BuildManager.is_building_operational(building):
 		_show_unlock_advisor(str(building.definition.get("name", "Building")), "This building is not operational because its road access or required operating connection is missing.", "Restore the connected road and operational access, then start the upgrade again.")
