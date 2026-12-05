@@ -116,6 +116,12 @@ func _cylinder(radius: float, height: float, pos: Vector3, color: Color, surface
 
 
 func _append_tower_batch_mesh(mesh: Mesh, pos: Vector3, rot: Vector3, color: Color, surface: String) -> void:
+	# GameplaySmoke directly exercises some presentation builders in headless
+	# mode. SurfaceTool.append_from() queries mesh surfaces through RenderingServer,
+	# which has no mesh RID on Godot 4.3 dummy backend. Keep the builder callable
+	# but do not submit renderer geometry in a headless process.
+	if DisplayServer.get_name() == "headless":
+		return
 	var batch_key := surface + ":" + color.to_html(false)
 	var tool: SurfaceTool
 	if _tower_batch_tools.has(batch_key):
@@ -138,6 +144,10 @@ func _begin_tower_geometry_batch() -> void:
 
 func _finish_tower_geometry_batch() -> void:
 	_tower_batch_active = false
+	if DisplayServer.get_name() == "headless":
+		_tower_batch_tools.clear()
+		_tower_batch_materials.clear()
+		return
 	for batch_key in _tower_batch_tools.keys():
 		var tool := _tower_batch_tools[batch_key] as SurfaceTool
 		var combined_mesh := tool.commit()
