@@ -809,6 +809,9 @@ func _add_road_marking(position: Vector3, size: Vector3, color: Color) -> void:
 	add_child(marking)
 
 func _is_natural_detail_position_allowed(x: float, z: float, coast_clearance: float = 8.0) -> bool:
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return false
 	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return false
 	if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
