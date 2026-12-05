@@ -120,10 +120,19 @@ func _ready() -> void:
 	# terrain triangles from rising across the final asphalt section.
 	var gateway_center := GatewayConnectorScript.get_gateway_center()
 	var gateway_east_edge_x := gateway_center.x + GatewayConnectorScript.GRID_SIZE * 0.5
+	# Verify both axes of the interpolation buffer. Checking only the road
+	# centreline misses raised terrain triangles entering from either asphalt edge.
+	var lateral_clearance := GatewayConnectorScript.ROAD_WIDTH * 0.5 + WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN
 	for flat_offset in [0.0, 2.0, 6.0, 10.0, WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN]:
 		var sample_x := gateway_east_edge_x + float(flat_offset)
 		if not presentation._is_permanent_highway_footprint(sample_x, gateway_center.z) or absf(presentation._terrain_height(sample_x, gateway_center.z)) > 0.01:
-			push_error("[VisualPresentationSmoke] Gateway approach terrain must remain below asphalt throughout the mesh-interpolation safety margin: x=%s, footprint=%s, height=%s" % [sample_x, presentation._is_permanent_highway_footprint(sample_x, gateway_center.z), presentation._terrain_height(sample_x, gateway_center.z)])
+			push_error("[VisualPresentationSmoke] Gateway centreline terrain must remain flat through the longitudinal interpolation margin: x=%s, footprint=%s, height=%s" % [sample_x, presentation._is_permanent_highway_footprint(sample_x, gateway_center.z), presentation._terrain_height(sample_x, gateway_center.z)])
+			get_tree().quit(1)
+			return
+	for lateral_offset in [-lateral_clearance, -GatewayConnectorScript.ROAD_WIDTH * 0.5, 0.0, GatewayConnectorScript.ROAD_WIDTH * 0.5, lateral_clearance]:
+		var sample_z := gateway_center.z + float(lateral_offset)
+		if not presentation._is_permanent_highway_footprint(gateway_east_edge_x, sample_z) or absf(presentation._terrain_height(gateway_east_edge_x, sample_z)) > 0.01:
+			push_error("[VisualPresentationSmoke] Gateway terrain must remain flat across the full asphalt width and lateral interpolation margin: z=%s, footprint=%s, height=%s" % [sample_z, presentation._is_permanent_highway_footprint(gateway_east_edge_x, sample_z), presentation._terrain_height(gateway_east_edge_x, sample_z)])
 			get_tree().quit(1)
 			return
 	var beyond_gateway_flat_end := gateway_east_edge_x + WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN + 0.5
