@@ -5883,8 +5883,15 @@ func _test_tutorial_guide_contract() -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 				await _tap_native_control(later_button)
+				_check(bool(guide._dismissed), "A real touch on Later must immediately persist the coach's dismissed state.")
+				var dismissal_tween: Tween = guide._panel_tween
+				if dismissal_tween != null and dismissal_tween.is_running():
+					await dismissal_tween.finished
+				else:
+					await get_tree().process_frame
 				var reopen_button := guide.find_child("ReopenTutorial", true, false) as Button
-				_check(not guide._panel.visible and reopen_button == null, "A real touch on Later must dismiss the coach without adding a redundant first-screen HELP button.")
+				var speech_tail_after_dismiss := guide.find_child("AdvisorSpeechBubbleTail", true, false) as Control
+				_check(not guide._panel.visible and (speech_tail_after_dismiss == null or not speech_tail_after_dismiss.visible) and reopen_button == null, "After the dismissal animation completes, the coach panel and speech tail must be hidden without adding a redundant first-screen HELP button.")
 				var help_hud := get_node_or_null("HUD")
 				if is_instance_valid(help_hud):
 					help_hud._show_settings_panel()
