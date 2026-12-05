@@ -847,7 +847,7 @@ func _update_finger_pointer() -> void:
 			"draw_preview":
 				if is_instance_valid(road_system):
 					var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
-					var route_x := lerpf(-19.0, 1.0, route_phase)
+					var route_x := lerpf(-19.0, -15.0, route_phase)
 					world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
 					has_world_target = true
 			"confirm_preview":
