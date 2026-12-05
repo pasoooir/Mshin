@@ -70,6 +70,7 @@ func _ready() -> void:
 	_test_road_tutorial_phase_transitions()
 	_test_home_tutorial_contract()
 	_test_factory_production_tutorial_contract()
+	_test_upgrade_tutorial_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -147,6 +148,22 @@ func _test_home_tutorial_contract() -> void:
 	var placement_end := build_source.find("func cancel_construction(", placement_start)
 	var placement_block := build_source.substr(placement_start, placement_end - placement_start) if placement_start >= 0 and placement_end > placement_start else ""
 	_check(placement_block.find("world.add_child(building_node)") < placement_block.find("buildings[building_id] = building_node") and placement_block.find("buildings[building_id] = building_node") < placement_block.find("building_placed.emit(data)"), "The placement signal must occur only after the actual building node and city registry entry exist.")
+
+
+func _test_upgrade_tutorial_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_upgrade_tutorial_contract")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_1", 2) == "upgrade", "Completing the first Small House upgrade must satisfy the upgrade lesson.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_1", 6) == "upgrade", "Later completed stages of the same Small House must remain valid.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_1", 1) == "", "An unupgraded Small House must not complete the upgrade lesson.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("residential_2", 2) == "", "Upgrading a different residential building must not skip the first-home lesson.")
+	_check(TutorialGuideScript.get_upgrade_tutorial_milestone("factory_small", 2) == "", "A factory upgrade must not complete the residential upgrade lesson.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	_check(tutorial_source.contains('building.upgraded.connect(_on_tutorial_home_upgraded)') and tutorial_source.contains('str(building.get("building_type")) != "residential_1"'), "The tutorial must subscribe only to the exact starter home's real upgraded signal.")
+	_check(not tutorial_source.contains('get("category", "")) == "residential" and not tutorial_source.contains('int(building.get("upgrade_stage")) >= 2'), "The tutorial must not use broad residential-category polling to infer upgrade completion.")
+	var stage_update := building_source.find("upgrade_stage = int(upgrade_rewards.get(\"target_stage\"")
+	var completion_event := building_source.find("upgraded.emit(upgrade_stage)", stage_update)
+	_check(stage_update >= 0 and completion_event > stage_update, "The Building.upgraded event must be emitted after the residential upgrade stage is actually advanced.")
 
 
 func _test_factory_production_tutorial_contract() -> void:
