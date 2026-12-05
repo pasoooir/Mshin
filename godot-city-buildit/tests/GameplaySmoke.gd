@@ -717,10 +717,10 @@ func _test_first_run_road_tutorial_contract() -> void:
 	_check(build_manager_source.contains("func is_initial_road_required() -> bool") and build_manager_source.contains("Build and confirm your first road from the highway entrance"), "Building catalog selection must explain and enforce the first-road prerequisite.")
 	_check(build_manager_source.contains("if not allow_reserved_restore and is_initial_road_required()"), "New building placement must be blocked until the first road is committed, while save restoration remains supported.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
-	_check(road_source.contains("const STARTER_ACCESS_LAST_X: int = -22") and road_source.contains("_starter_access_last_x = STARTER_ACCESS_LAST_X if short_for_onboarding else 1") and FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd").contains("road_system.seed_starter_access(true)") and road_source.contains("func has_player_built_roads() -> bool:"), "A fresh city must receive only two short in-city starter tiles beyond the permanent highway crossing.")
+	_check(road_source.contains("const STARTER_ACCESS_LAST_X: int = -23") and road_source.contains("_starter_access_last_x = STARTER_ACCESS_LAST_X if short_for_onboarding else 1") and FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd").contains("road_system.seed_starter_access(true)") and road_source.contains("func has_player_built_roads() -> bool:"), "A fresh city must receive exactly one short in-city starter tile beyond the permanent highway crossing.")
 	_check(tutorial_source.contains("road_system.has_player_built_roads()"), "Saved player roads must still be recognized after reducing the seeded Gateway corridor.")
 	_check(tutorial_source.contains("if not BuildManager.buildings.is_empty():") and tutorial_source.contains('milestones["road"] = true'), "Established cities with saved buildings must never be retroactively blocked by first-road onboarding.")
-	_check(tutorial_source.contains("route_x := lerpf(-22.0, -18.0, route_phase)") and tutorial_source.contains("Vector2i(roundi(route_x), -1)"), "The first-road pointer must begin at the new two-tile Gateway endpoint and demonstrate a four-cell player extension.")
+	_check(tutorial_source.contains("route_x := lerpf(-23.0, -19.0, route_phase)") and tutorial_source.contains("Vector2i(roundi(route_x), -1)"), "The first-road pointer must begin at the one-tile Gateway endpoint and demonstrate a four-cell player extension.")
 	var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	_check(city_input_source.contains("ConfirmRoadButton") and city_input_source.contains("CancelRoadButton"), "Road previews must expose explicit confirmation and cancellation controls.")
 
@@ -2658,12 +2658,12 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	var saved_simoleons := EconomyManager.simoleons
 	road_system.clear_roads()
 	road_system.seed_starter_access(true)
-	_check(road_system.roads.size() == RoadSystemScript.STARTER_ACCESS_LOGICAL_CELL_COUNT, "A fresh city must seed exactly two physical starter-road tiles across the paired routing rows.")
-	_check(road_system.is_starter_access_cell(Vector2i(-22, -1)) and not road_system.is_starter_access_cell(Vector2i(-21, -1)), "The first player-buildable road cell must begin immediately after the two-tile starter entrance.")
+	_check(road_system.roads.size() == RoadSystemScript.STARTER_ACCESS_LOGICAL_CELL_COUNT, "A fresh city must seed exactly one physical starter-road tile across the paired routing rows.")
+	_check(road_system.is_starter_access_cell(Vector2i(-23, -1)) and not road_system.is_starter_access_cell(Vector2i(-22, -1)), "The first player-buildable road cell must begin immediately after the two-tile starter entrance.")
 	_check(not road_system.has_player_built_roads(), "The shortened permanent entrance alone must not count as player-built road progress.")
-	road_system.roads[Vector2i(-21, -1)] = null
+	road_system.roads[Vector2i(-22, -1)] = null
 	road_system.invalidate_road_connectivity_cache()
-	_check(road_system.has_player_built_roads() and road_system.is_player_city_road_cell(Vector2i(-21, -1)), "The first connected extension beyond the short entrance must count as player-built city road.")
+	_check(road_system.has_player_built_roads() and road_system.is_player_city_road_cell(Vector2i(-22, -1)), "The first connected extension beyond the short entrance must count as player-built city road.")
 	road_system.clear_roads()
 	road_system.seed_starter_access()
 	_check(road_system.is_starter_access_cell(Vector2i(1, -1)), "Legacy full-length starter-road fixtures must retain their original corridor classification.") 
@@ -4651,8 +4651,8 @@ func _test_emergency_service_tier_happiness() -> void:
 	_check(ServiceManager.fire_served_ids.has(home.building_id), "Restoring station workforce must restore emergency coverage.")
 	_check(ServiceManager.served_fire_homes == 1 and ServiceManager.demand_fire_homes == 2, "Emergency service HUD metrics must report covered homes against all completed homes.")
 	if road_system:
-		_check(road_system.has_road(Vector2i(-22, -1)) and road_system.is_system_seeded_gateway_entrance_cell(Vector2i(-22, -1)), "The short system-seeded Gateway entrance must exist as reserved infrastructure, not player-built city road.")
-		_check(not road_system.remove_road(Vector2i(-22, -1)), "Players must not be able to remove the system-seeded Gateway entrance.")
+		_check(road_system.has_road(Vector2i(-23, -1)) and road_system.is_system_seeded_gateway_entrance_cell(Vector2i(-23, -1)), "The short system-seeded Gateway entrance must exist as reserved infrastructure, not player-built city road.")
+		_check(not road_system.remove_road(Vector2i(-23, -1)), "Players must not be able to remove the system-seeded Gateway entrance.")
 		_check(road_system.is_starter_access_cell(Vector2i(1, -1)), "Legacy long-corridor traffic tiles must retain their legacy topology classification.")
 		_check(not road_system.is_system_seeded_gateway_entrance_cell(Vector2i(1, -1)), "Legacy continuation tiles must not be mistaken for immutable system-seeded entrance tiles.")
 		_check(road_system.remove_road(Vector2i(1, 0)), "Emergency coverage test must be able to cut the home's only Gateway access tile.")
