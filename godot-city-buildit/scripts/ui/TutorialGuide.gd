@@ -164,8 +164,12 @@ func _initialize_after_city_restore() -> void:
 	_dismissed = completed or _first_run_auto_opened
 	if completed or _dismissed:
 		_panel.hide()
+		if is_instance_valid(_bubble_tail):
+			_bubble_tail.hide()
 	else:
 		_panel.show()
+		if is_instance_valid(_bubble_tail):
+			_bubble_tail.show()
 		_first_run_auto_opened = true
 		_save_progress(false)
 		_layout_guide_panel()
