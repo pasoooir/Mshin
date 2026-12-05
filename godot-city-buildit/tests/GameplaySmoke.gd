@@ -5396,7 +5396,22 @@ func _test_epic_project_core() -> void:
 		tasks[0] = task
 		EpicProjectManager.active_project["tasks"] = tasks
 		var old_population := home.current_population
-		_check(EpicProjectManager.contribute_to_task(str(task.get("id", ""))), "Epic task contribution must consume available inventory.")
+		var epic_hud = get_tree().current_scene.get_node_or_null("HUD")
+		if is_instance_valid(epic_hud):
+			epic_hud.open_residential_panel(home)
+			epic_hud._open_epic_project_panel(home)
+			StorageManager.items = {}
+			var task_id := str(task.get("id", ""))
+			var contribute_button := epic_hud.epic_project_overlay.find_child("EpicTaskContribute_" + task_id, true, false) as Button
+			_check(contribute_button != null and not contribute_button.disabled, "Epic contribution must remain tappable when the required material is missing.")
+			if contribute_button:
+				contribute_button.emit_signal("pressed")
+			_check(not bool(EpicProjectManager.active_project.get("finished", false)) and epic_hud._unlock_advisor_message != null and epic_hud._unlock_advisor_message.text.contains("requires 1 units"), "Tapping an underfunded Epic task must show the exact material shortage without changing project points.")
+			_check(StorageManager.add_item("metal", 1), "Could not provision the exact Epic contribution after the shortage test.")
+			if contribute_button:
+				contribute_button.emit_signal("pressed")
+		else:
+			_check(EpicProjectManager.contribute_to_task(str(task.get("id", ""))), "Epic task contribution must consume available inventory.")
 		_check(bool(EpicProjectManager.active_project.get("finished", false)) and str(EpicProjectManager.active_project.get("tier", "")) == "gold", "Reaching 200 Epic Points must finish the project at Gold tier.")
 		_check(EpicProjectManager.claim_project(), "A completed Gold project must convert the home into an Epic Building.")
 		_check(home.is_epic_building and home.epic_tier == 3, "Epic conversion must persist the Gold tier on the residential building.")
