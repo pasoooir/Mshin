@@ -766,6 +766,41 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	_queue_service_recalculation()
 	return true
 
+func get_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
+	# Resolve one complete straight street section from the selected tile.
+	# Stop before a bend or branch so the perpendicular street remains intact.
+	var result: Array[Vector2i] = []
+	if not roads.has(grid_pos) or grid_pos == GATEWAY_ROAD_CELL:
+		return result
+	var horizontal := roads.has(grid_pos + DIR_LEFT) or roads.has(grid_pos + DIR_RIGHT)
+	var axis_a := DIR_LEFT if horizontal else DIR_UP
+	var axis_b := DIR_RIGHT if horizontal else DIR_DOWN
+	var seen: Dictionary = {grid_pos: true}
+	result.append(grid_pos)
+	for direction in [axis_a, axis_b]:
+		var cursor := grid_pos
+		while true:
+			var next_cell: Vector2i = cursor + direction
+			if not roads.has(next_cell) or next_cell == GATEWAY_ROAD_CELL or seen.has(next_cell):
+				break
+			var perpendicular := Vector2i(-direction.y, direction.x)
+			if roads.has(next_cell + perpendicular) or roads.has(next_cell - perpendicular):
+				break
+			seen[next_cell] = true
+			result.append(next_cell)
+			cursor = next_cell
+	return result
+
+func remove_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
+	var run := get_straight_road_run(grid_pos)
+	if run.is_empty():
+		return []
+	var removed: Array[Vector2i] = []
+	for cell in run:
+		if remove_road(cell):
+			removed.append(cell)
+	return removed
+
 func _queue_service_recalculation() -> void:
 	if _service_recalc_queued:
 		return
