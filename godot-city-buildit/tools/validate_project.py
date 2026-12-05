@@ -1842,6 +1842,15 @@ for contract in [
         errors.append(f"City-wide service capacity/demand contract is missing: {contract}")
 
 for contract in [
+    "product_card.disabled = locked",
+    "card.disabled = lock_reason.begins_with(\"Unlocks at Level\")",
+    "if data.is_empty():",
+    "collect.disabled = false",
+    "star_button.disabled = false",
+    "add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS",
+    "City Storage has no free slot for this finished product.",
+    "The next queue slot costs %d SimCash",
+    "This Store Star upgrade costs §%s",
     "func get_feature_unlock_level(id: String) -> int",
     "func get_service_unlock_level(id: String) -> int:",
     "func is_service_building_unlocked(type_id: String, level_override: int = -1) -> bool:",
