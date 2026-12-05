@@ -5125,8 +5125,23 @@ func _start_epic_project_from_panel(building: Building) -> void:
 		var reason := EpicProjectManager.get_start_block_reason(building)
 		_show_unlock_advisor("Epic Project · " + str(building.definition.get("name", "Home")), reason, "Complete the listed prerequisite, then start the Epic Project again.")
 
-func _contribute_epic_task_from_panel(task_id: String, _building: Building) -> void:
-	EpicProjectManager.contribute_to_task(task_id)
+func _contribute_epic_task_from_panel(task_id: String, building: Building) -> void:
+	var task: Dictionary = {}
+	for candidate in EpicProjectManager.active_project.get("tasks", []):
+		if str(candidate.get("id", "")) == task_id:
+			task = candidate
+			break
+	if task.is_empty():
+		_show_unlock_advisor("Epic Project contribution", "This task is no longer active.", "Refresh the Epic Project panel and select a current task.")
+		return
+	var item_id := str(task.get("item_id", ""))
+	var amount := maxi(0, int(task.get("amount", 0)))
+	var available := StorageManager.get_count(item_id)
+	if available < amount:
+		_show_unlock_advisor(CityDemandManager.get_item_name(item_id), "Epic contribution requires %d units; City Storage has %d, so %d more are needed." % [amount, available, amount - available], "Produce or collect the missing items into City Storage, then tap CONTRIBUTE again.")
+		return
+	if not EpicProjectManager.contribute_to_task(task_id):
+		_show_unlock_advisor("Epic Project contribution", "The task could not accept this contribution. Its specialization building may no longer be completed or the project may have finished.", "Refresh the Epic Project panel and verify the active project and task status.")
 
 func _claim_epic_project_from_panel(_building: Building) -> void:
 	EpicProjectManager.claim_project()
@@ -6113,9 +6128,18 @@ func _refresh_player_market() -> void:
 	_refresh_trade_panel_content()
 
 func _list_player_market_item(item_id: String) -> void:
+	var item_name := str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id))
+	if not TradeManager.is_trade_eligible_item(item_id):
+		_show_unlock_advisor(item_name, "This item is not eligible for player-market sale at the current Mayor Level or has no verified market value.", "Choose an eligible product with a verified sale value.")
+		_show_trade_panel("players")
+		return
+	if StorageManager.get_count(item_id) < 1:
+		_show_unlock_advisor(item_name, "City Storage does not contain this item.", "Produce or collect at least one unit, then tap SELL again.")
+		_show_trade_panel("players")
+		return
 	var result := await PlayerMarketManager.create_listing(item_id, 1, ProductionManager.get_item_value(item_id))
 	if not bool(result.get("success", false)):
-		status_label.text = "Could not list item: %s" % str(result.get("reason", "unknown error"))
+		_show_unlock_advisor(item_name, "Could not create the player-market listing: %s" % str(result.get("reason", "unknown error")), "Check your account session and market connection, then retry.")
 	else:
 		status_label.text = "Item listed. It is reserved until sold or cancelled."
 	_show_trade_panel("players")
@@ -6123,7 +6147,8 @@ func _list_player_market_item(item_id: String) -> void:
 func _buy_player_market_listing(listing_id: String) -> void:
 	var result := await PlayerMarketManager.buy_listing(listing_id)
 	if not bool(result.get("success", false)):
-		status_label.text = "Purchase failed: %s" % str(result.get("reason", "unknown error"))
+		var reason := str(result.get("reason", "unknown error"))
+		_show_unlock_advisor("Player Market purchase", "Purchase failed: " + reason, "Check your Simoleon balance, free City Storage capacity, account session and market connection, then tap BUY again.")
 	else:
 		status_label.text = "Purchase complete. Goods and Simoleons were transferred."
 	_show_trade_panel("players")
