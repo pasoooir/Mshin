@@ -394,15 +394,11 @@ func _build_guide_panel() -> void:
 	_finger_pointer.pivot_offset = Vector2(32.0, 32.0)
 	_finger_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_finger_pointer.z_index = 220
-	# HUD controls and their guidance pointer must share the same CanvasLayer.
-	# Cross-layer conversion through the guide CanvasLayer can drift when the
-	# viewport stretch/canvas transforms differ, leaving the finger away from
-	# the actual submenu card or BUILD button on mobile-sized viewports.
-	var pointer_parent := get_tree().current_scene.get_node_or_null("HUD") if get_tree().current_scene else null
-	if pointer_parent is CanvasLayer:
-		pointer_parent.add_child(_finger_pointer)
-	else:
-		add_child(_finger_pointer)
+	# Keep the pointer under TutorialGuide so it remains discoverable as part
+	# of the guide and is cleaned up with it. _pointer_position_from_viewport()
+	# converts screen coordinates through this CanvasLayer final transform,
+	# so HUD targets still align correctly without reparenting across layers.
+	add_child(_finger_pointer)
 
 	_layout_guide_panel()
 	_update_city_name_controls()
