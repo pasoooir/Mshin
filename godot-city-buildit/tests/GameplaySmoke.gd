@@ -7838,6 +7838,13 @@ func _test_level_first_unlock_advisor_contract() -> void:
 	_check(hud_source.contains("res://assets/icons/ui/advisor.png") and hud_source.contains("AdvisorMessagePanel"), "The advisor notification must reuse the local portrait and render a dedicated message panel.")
 	_check(hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), population_lock") and hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), bom_lock"), "Population and construction-material blockers must open the advisor instead of silently disabling the catalog item.")
 	_check(hud_source.contains("_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get(\"name\", item_id)), lock_reason"), "Production recipe blockers must open the contextual advisor.")
+	_check(hud_source.contains("buy_item.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL"), "Storage special-item purchase must remain tappable after its Level unlock even when storage or SimCash is insufficient.")
+	_check(hud_source.contains("upgrade.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY"), "Storage capacity upgrade must be gated by Level and maximum capacity, not missing upgrade materials.")
+	_check(hud_source.contains("Missing upgrade items: ") and hud_source.contains("City Storage is full. Free at least one slot"), "Storage resource blockers must explain exact missing items or free capacity through the advisor.")
+	_check(hud_source.contains("advisor_requested.connect(_on_land_expansion_advisor_requested)") and hud_source.contains("func _travel_to_region(region_id: String)"), "Land expansion and region travel must connect to the contextual advisor.")
+	var land_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
+	_check(land_panel_source.contains("signal advisor_requested") and land_panel_source.contains("advisor_requested.emit"), "Land plot Level and equipment blockers must emit advisor guidance.")
+	_check(hud_source.contains("Trade Depot feature is available in the catalog") and hud_source.contains("Cargo Port"), "Trade population and building prerequisites must be explained as operational requirements, not silent feature locks.")
 
 
 func _finish(exit_code: int = 0) -> void:
