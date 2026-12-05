@@ -42,8 +42,8 @@ const CITY_LANE_DASH_LENGTH: float = 0.62
 const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
-const STARTER_ACCESS_LAST_X: int = -19
-const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 10
+const STARTER_ACCESS_LAST_X: int = -22
+const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 4
 
 const DIR_UP := Vector2i(0, -1)
 const DIR_DOWN := Vector2i(0, 1)
@@ -363,15 +363,22 @@ func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	invalidate_road_connectivity_cache()
 	_queue_service_recalculation()
 
+func _get_starter_access_last_x() -> int:
+	# Older saves may still contain the complete 25-cell paired starter
+	# corridor. Recognize that exact legacy shape so it is not mistaken for
+	# player-built progress after the new two-cell onboarding entrance ships.
+	for x in range(-23, 2):
+		if not roads.has(Vector2i(x, -1)) or not roads.has(Vector2i(x, 0)):
+			return STARTER_ACCESS_LAST_X
+	return 1
+
 func is_starter_access_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.x >= -23 and grid_pos.x <= 1 and grid_pos.y in [-1, 0]
+	return grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x() and grid_pos.y in [-1, 0]
 
 func has_player_built_roads() -> bool:
 	for cell_variant in roads.keys():
 		var cell: Vector2i = cell_variant
-		# Also recognize pre-migration saves whose original seeded connector ran
-		# all the way to x=1. Anything outside that legacy corridor is player work.
-		if cell.x < -23 or cell.x > 1 or cell.y not in [-1, 0]:
+		if not is_starter_access_cell(cell):
 			return true
 	return false
 
@@ -577,7 +584,7 @@ func get_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	return connections
 
 func _is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= 1
+	return grid_pos.y == 0 and grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x()
 
 func is_starter_access_shadow_cell(grid_pos: Vector2i) -> bool:
 	# Public topology query for building access: this logical lane is the near-side
@@ -592,7 +599,7 @@ func is_player_city_road_cell(grid_pos: Vector2i) -> bool:
 	return roads.has(grid_pos) and not _is_starter_access_primary_cell(grid_pos) and not _is_starter_access_shadow_cell(grid_pos)
 
 func _is_starter_access_primary_cell(grid_pos: Vector2i) -> bool:
-	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= 1
+	return grid_pos.y == -1 and grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x()
 
 func _get_render_road_connections(grid_pos: Vector2i) -> Array[Vector2i]:
 	var connections := get_road_connections(grid_pos)
