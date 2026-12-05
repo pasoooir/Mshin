@@ -5652,8 +5652,26 @@ func _on_regional_trade_amount_changed(value: float, source_id: String, target_i
 func _on_regional_trade_transfer_pressed(source_id: String, target_id: String, item_id: String, amount_control: SpinBox) -> void:
 	var amount := maxi(1, int(amount_control.value))
 	if not TradeManager.transfer_between_regions(source_id, target_id, item_id, amount):
-		if is_instance_valid(status_label):
-			status_label.text = "Transfer failed: check unlocked regions, Global Trade HQ, source stock and target warehouse capacity."
+		var reason := ""
+		if GameManager.population < TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION:
+			reason = "Regional transfers require %s city population." % _format_count(TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION)
+		elif not TradeManager.is_global_trade_operational():
+			reason = "Complete Global Trade HQ in the active region before transferring goods."
+		elif source_id == target_id or source_id not in RegionManager.unlocked_regions or target_id not in RegionManager.unlocked_regions:
+			reason = "Both source and target regions must be unlocked and different."
+		elif not TradeManager.is_trade_eligible_item(item_id):
+			reason = "This item is not eligible for regional trade at the current Mayor Level."
+		elif StorageManager.get_count(item_id) < amount:
+			reason = "Source warehouse has %d units; transfer requests %d." % [StorageManager.get_count(item_id), amount]
+		else:
+			var target_snapshot := TradeManager.get_region_storage_snapshot(target_id)
+			var target_items: Dictionary = target_snapshot.get("items", {})
+			var target_used := 0
+			for count in target_items.values():
+				target_used += maxi(0, int(count))
+			var target_free := maxi(0, int(target_snapshot.get("capacity", StorageManager.DEFAULT_CAPACITY)) - target_used)
+			reason = "Target warehouse has %d free slots; transfer requires %d." % [target_free, amount]
+		_show_unlock_advisor("Regional warehouse transfer", reason, "Resolve the listed requirement, then tap TRANSFER GOODS again.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Transferred %s ×%d from %s to %s." % [item_id.capitalize(), amount, source_id, target_id]
@@ -5661,14 +5679,18 @@ func _on_regional_trade_transfer_pressed(source_id: String, target_id: String, i
 
 func _build_regional_trade_content(parent: VBoxContainer) -> void:
 	if GameManager.population < TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION:
-		_trade_message(parent, "Regional trade unlocks with Global Trade HQ at 10,000 city population.")
+		_show_unlock_advisor("Regional trade", "Regional trade is listed, but transfers require %s city population." % _format_count(TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION), "Grow your residential population to the required threshold.")
+		_trade_message(parent, "Regional transfers require %s population and a completed Global Trade HQ." % _format_count(TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION))
 		return
 	if not TradeManager.is_global_trade_operational():
+		_show_unlock_advisor("Regional trade", "Global Trade HQ must be completed in the active region before transfers can start.", "Build and complete Global Trade HQ, then reopen regional trade.")
 		_trade_message(parent, "Complete Global Trade HQ in the active region to initiate regional warehouse transfers.")
 		return
 	_ensure_regional_trade_selection()
 	var unlocked: Array[String] = RegionManager.unlocked_regions.duplicate()
 	if unlocked.size() < 2 or _regional_trade_target_id.is_empty():
+		var next_region_level := CityRules.REGION_SUNNY_ISLES_UNLOCK_LEVEL
+		_show_unlock_advisor("Regional warehouse transfer", "At least two regions must be Level-unlocked before goods can move between warehouses.", "Reach Mayor Level %d to unlock the first additional region." % next_region_level)
 		_trade_message(parent, "Unlock a second region before transferring warehouse items between regions.")
 		return
 	_trade_message(parent, "Move goods between independent regional warehouses. Transfers are validated atomically and saved immediately.")
@@ -5765,7 +5787,7 @@ func _build_regional_trade_content(parent: VBoxContainer) -> void:
 	transfer_button.name = "RegionalTradeTransfer"
 	transfer_button.text = "TRANSFER GOODS"
 	transfer_button.custom_minimum_size.y = 48 * _ui_scale
-	transfer_button.disabled = not TradeManager.can_transfer_between_regions(_regional_trade_source_id, _regional_trade_target_id, _regional_trade_item_id, int(amount_control.value))
+	transfer_button.disabled = false
 	amount_control.value_changed.connect(_on_regional_trade_amount_changed.bind(_regional_trade_source_id, _regional_trade_target_id, _regional_trade_item_id, transfer_button))
 	transfer_button.pressed.connect(_on_regional_trade_transfer_pressed.bind(_regional_trade_source_id, _regional_trade_target_id, _regional_trade_item_id, amount_control))
 	parent.add_child(transfer_button)
