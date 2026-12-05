@@ -1224,7 +1224,7 @@ func _test_construction_cancellation_ui() -> void:
 	# Use a deterministic one-slot fixture so the refund UI test does not depend on prior gameplay inventory.
 	var storage_after_reservation: Dictionary = StorageManager.to_save_dict()
 	StorageManager.capacity = 1
-	StorageManager.items = {"wood": 1}
+	StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
 	_check(not BuildManager.cancel_construction(building), "Construction cancellation must refuse to destroy a paid BOM when storage is full.")
 	_check(BuildManager.buildings.get(building_id) == building and building.status == "constructing", "A storage-blocked construction cancellation must leave the site registered and intact.")
 	var hud = scene_root.get_node_or_null("HUD")
