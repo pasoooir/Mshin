@@ -1,9 +1,10 @@
 extends Node
 
 signal land_changed
+signal tile_expanded(tile: Vector2i)
 
 const TILE_CELLS := 8
-const MIN_EXPANSION_LEVEL := 10
+const MIN_EXPANSION_LEVEL := CityRules.LAND_EXPANSION_UNLOCK_LEVEL
 const INITIAL_TILE_MIN := -3
 const INITIAL_TILE_MAX := 2
 # Expand across the complete inland landmass, stopping before the sandy beach.
@@ -247,6 +248,7 @@ func expand_tile(tile: Vector2i) -> bool:
 		return false
 	owned_tiles[_tile_key(tile)] = true
 	land_changed.emit()
+	tile_expanded.emit(tile)
 	return true
 
 func _own_legacy_cell(cell: Vector2i) -> bool:

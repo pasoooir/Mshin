@@ -2,6 +2,7 @@ extends Node
 
 signal storage_changed
 signal capacity_changed(new_capacity: int)
+signal storage_upgraded(new_capacity: int, previous_capacity: int)
 
 const DEFAULT_CAPACITY: int = 50
 const STORAGE_ITEM_IDS: Array[String] = ["storage_bar", "storage_lock", "storage_camera"]
@@ -287,8 +288,10 @@ func upgrade_storage_with_items() -> Dictionary:
 		return {"success": false, "reason": "missing_storage_special_items", "required_each": required, "items": requirements}
 	if not remove_items(requirements):
 		return {"success": false, "reason": "storage_item_transaction_failed"}
+	var previous_capacity := capacity
 	capacity = mini(STORAGE_MAX_CAPACITY, capacity + STORAGE_UPGRADE_GAIN)
 	storage_upgrades_completed += 1
+	storage_upgraded.emit(capacity, previous_capacity)
 	EconomyManager.record_transaction("storage_capacity_upgrade", "items", required * STORAGE_ITEM_IDS.size(), EconomyManager.simoleons, EconomyManager.simoleons, inventory_before, get_all_items(), {"source": "city_storage", "required_each": required, "capacity_before": capacity - STORAGE_UPGRADE_GAIN, "capacity_after": capacity})
 	capacity_changed.emit(capacity)
 	storage_changed.emit()

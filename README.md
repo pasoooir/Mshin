@@ -2046,4 +2046,4 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [ ] Run exact-head Godot GameplaySmoke/import, Android APK export, WebGL/Chromium desktop+mobile checks and JS/YAML integrity.
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
-**Scope:** this phase hardens the existing first-home upgrade tutorial milestone. Storage-capacity and land-expansion onboarding are not yet added; they require their own unlock-aware, event-driven lessons and must not be shown before Mayor Level 10.
+**Scope:** this phase hardens the existing first-home upgrade milestone and adds two sequential lessons to the same `TutorialGuide`: City Storage capacity at the authoritative Mayor Level 4 unlock, then land expansion at Mayor Level 10. The lessons use dedicated success events (`storage_upgraded` and `tile_expanded`), not generic capacity changes, panel visibility, preview selection or Save/Load restoration. Existing saves are migrated so completed older guides reopen only for genuinely unfinished new milestones.

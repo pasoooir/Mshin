@@ -113,6 +113,22 @@ const STEP_DATA: Array[Dictionary] = [
 		"description": "Select your completed home. Review the required materials, then deliver them to start the next construction stage.",
 		"hint": "TAP IN ORDER  Select home  →  Review materials  →  Deliver",
 		"result": "YOU SHOULD SEE  The home enter construction and its upgrade stage advance when complete."
+	},
+	{
+		"id": "storage_upgrade",
+		"target": "ConfirmStorageSpecialItemUpgrade",
+		"title": "Expand City Storage",
+		"description": "At Mayor Level 4, open Storage. Collect or buy the required Storage Bars, Locks and Cameras, then confirm the +5 capacity upgrade.",
+		"hint": "LEVEL 4+  Storage  →  Required parts  →  Confirm +5",
+		"result": "YOU SHOULD SEE  Capacity increase by five only after all three item costs are consumed."
+	},
+	{
+		"id": "land_expansion",
+		"target": "ConfirmLandExpansion",
+		"title": "Expand your city land",
+		"description": "At Mayor Level 10, open Land Expansion, select an adjacent available plot, collect its three Dozer parts and confirm the purchase.",
+		"hint": "LEVEL 10+  Land Expansion  →  Select adjacent plot  →  Confirm",
+		"result": "YOU SHOULD SEE  The selected plot become owned and its full buildable area unlock."
 	}
 ]
 
@@ -124,7 +140,9 @@ var milestones: Dictionary = {
 	"raw": false,
 	"store": false,
 	"crafted": false,
-	"upgrade": false
+	"upgrade": false,
+	"storage_upgrade": false,
+	"land_expansion": false
 }
 var current_step := 0
 var completed := false
@@ -265,6 +283,12 @@ func _connect_gameplay_events() -> void:
 		BuildManager.building_placed.connect(_on_building_placed)
 	if not ProductionManager.item_collected.is_connected(_on_item_collected):
 		ProductionManager.item_collected.connect(_on_item_collected)
+	if not StorageManager.storage_upgraded.is_connected(_on_tutorial_storage_upgraded):
+		StorageManager.storage_upgraded.connect(_on_tutorial_storage_upgraded)
+	if not LandExpansionManager.tile_expanded.is_connected(_on_tutorial_tile_expanded):
+		LandExpansionManager.tile_expanded.connect(_on_tutorial_tile_expanded)
+	if not GameManager.level_changed.is_connected(_on_tutorial_level_changed):
+		GameManager.level_changed.connect(_on_tutorial_level_changed)
 	# Reconnect to the exact starter home after save restoration. Upgrade
 	# completion is signalled by Building only after the stage has really changed.
 	for building in BuildManager.buildings.values():
@@ -307,6 +331,10 @@ func _sync_existing_city_state() -> void:
 		if str(recipe.get("store", "")) == "building_supplies" and StorageManager.get_count(item_id) > 0:
 			milestones["crafted"] = true
 			break
+	if StorageManager.storage_upgrades_completed > 0 or StorageManager.capacity > StorageManager.DEFAULT_CAPACITY:
+		milestones["storage_upgrade"] = true
+	if LandExpansionManager.get_owned_tile_count() > 36:
+		milestones["land_expansion"] = true
 	if not GameManager.city_name.strip_edges().is_empty():
 		milestones["city_name"] = true
 	var scene := get_tree().current_scene
@@ -349,6 +377,28 @@ func _connect_home_upgrade_event(building: Node) -> void:
 		return
 	if building.has_signal("upgraded") and not building.upgraded.is_connected(_on_tutorial_home_upgraded):
 		building.upgraded.connect(_on_tutorial_home_upgraded)
+
+
+func _on_tutorial_level_changed(_new_level: int) -> void:
+	if current_step < STEP_DATA.size() and GameManager.level >= get_step_required_level(str(STEP_DATA[current_step].get("id", ""))):
+		_refresh_guide()
+		_update_finger_pointer()
+
+
+func _on_tutorial_storage_upgraded(new_capacity: int, previous_capacity: int) -> void:
+	if current_step >= STEP_DATA.size() or str(STEP_DATA[current_step].get("id", "")) != "storage_upgrade":
+		return
+	if new_capacity <= previous_capacity:
+		return
+	milestones["storage_upgrade"] = true
+	_advance_completed_steps()
+
+
+func _on_tutorial_tile_expanded(_tile: Vector2i) -> void:
+	if current_step >= STEP_DATA.size() or str(STEP_DATA[current_step].get("id", "")) != "land_expansion":
+		return
+	milestones["land_expansion"] = true
+	_advance_completed_steps()
 
 
 func _on_tutorial_home_upgraded(new_stage: int) -> void:
@@ -685,8 +735,13 @@ func _refresh_guide() -> void:
 	var step: Dictionary = STEP_DATA[current_step]
 	_update_city_name_controls()
 	_title.text = str(step.get("title", ""))
-	_description.text = str(step.get("description", ""))
-	_hint.text = str(step.get("hint", ""))
+	var required_level := get_step_required_level(str(step.get("id", "")))
+	if GameManager.level < required_level:
+		_description.text = "This lesson unlocks at Mayor Level %d. Continue growing your city; the guide will activate it automatically." % required_level
+		_hint.text = "UNLOCKS AT MAYOR LEVEL %d" % required_level
+	else:
+		_description.text = str(step.get("description", ""))
+		_hint.text = str(step.get("hint", ""))
 	_result.text = str(step.get("result", ""))
 	_counter.text = "STEP %d OF %d" % [current_step + 1, STEP_DATA.size()]
 	_progress.value = current_step
@@ -731,6 +786,10 @@ func _update_finger_pointer() -> void:
 			_finger_pointer.hide()
 		return
 	var step_id := str(STEP_DATA[current_step].get("id", ""))
+	if GameManager.level < get_step_required_level(step_id):
+		_finger_pointer.hide()
+		_hide_target_highlight()
+		return
 	if current_step == 0:
 		# The name field and SAVE CITY action are already visible and self-explanatory.
 		# Hiding the pointer here avoids covering the instruction or mobile keyboard.
@@ -774,6 +833,18 @@ func _update_finger_pointer() -> void:
 					target = city_input.find_child("ConfirmRoadButton", true, false) as Control
 	elif is_instance_valid(hud):
 		match step_id:
+			"storage_upgrade":
+				var storage_panel := hud.get("storage_panel") as Control
+				if is_instance_valid(storage_panel) and storage_panel.is_visible_in_tree():
+					target = storage_panel.find_child("ConfirmStorageSpecialItemUpgrade", true, false) as Control
+				else:
+					target = hud.find_child("StorageAction", true, false) as Control
+			"land_expansion":
+				var expansion_panel := hud.find_child("LandExpansionPanel", true, false) as Control
+				if is_instance_valid(expansion_panel) and expansion_panel.is_visible_in_tree():
+					target = expansion_panel.find_child("ConfirmLandExpansion", true, false) as Control
+				else:
+					target = hud.find_child("Tool_LandExpansion", true, false) as Control
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
 				var option_id := "residential_1" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
@@ -969,10 +1040,22 @@ func _show_completion() -> void:
 	if not _skip_button.pressed.is_connected(_close_guide):
 		_skip_button.pressed.connect(_close_guide)
 
+static func get_step_required_level(step_id: String) -> int:
+	match step_id:
+		"storage_upgrade":
+			return CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL
+		"land_expansion":
+			return CityRules.LAND_EXPANSION_UNLOCK_LEVEL
+		_:
+			return 1
+
+
 func _advance_completed_steps() -> void:
 	var old_step := current_step
 	while current_step < STEP_DATA.size():
 		var step_id := str(STEP_DATA[current_step].get("id", ""))
+		if GameManager.level < get_step_required_level(step_id):
+			break
 		if not bool(milestones.get(step_id, false)):
 			break
 		current_step += 1
@@ -1042,6 +1125,9 @@ func from_save_dict(data: Dictionary) -> void:
 	if saved_milestones is Dictionary:
 		for key in milestones:
 			milestones[key] = bool(saved_milestones.get(key, false))
+		if completed and (not saved_milestones.has("storage_upgrade") or not saved_milestones.has("land_expansion")):
+			completed = false
+			current_step = STEP_DATA.size() - 2
 	if completed:
 		current_step = STEP_DATA.size()
 	if is_instance_valid(_panel):
@@ -1065,6 +1151,9 @@ func _load_progress() -> void:
 		has_city_name_history = saved_milestones.has("city_name")
 		for key in milestones:
 			milestones[key] = bool(saved_milestones.get(key, false))
+		if completed and (not saved_milestones.has("storage_upgrade") or not saved_milestones.has("land_expansion")):
+			completed = false
+			current_step = STEP_DATA.size() - 2
 	# A pre-city-name save must not silently skip the new real input step,
 	# even if an older tutorial version had already been marked complete.
 	if not has_city_name_history and GameManager.city_name.is_empty():

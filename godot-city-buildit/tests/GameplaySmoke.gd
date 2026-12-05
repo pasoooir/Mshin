@@ -71,6 +71,7 @@ func _ready() -> void:
 	_test_home_tutorial_contract()
 	_test_factory_production_tutorial_contract()
 	_test_upgrade_tutorial_contract()
+	_test_tutorial_storage_land_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -164,6 +165,25 @@ func _test_upgrade_tutorial_contract() -> void:
 	var stage_update := building_source.find("upgrade_stage = int(upgrade_rewards.get(\"target_stage\"")
 	var completion_event := building_source.find("upgraded.emit(upgrade_stage)", stage_update)
 	_check(stage_update >= 0 and completion_event > stage_update, "The Building.upgraded event must be emitted after the residential upgrade stage is actually advanced.")
+
+
+func _test_tutorial_storage_land_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_tutorial_storage_land_contract")
+	_check(TutorialGuideScript.get_step_required_level("storage_upgrade") == CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL, "Storage tutorial must use the authoritative Mayor Level 4 storage-upgrade unlock.")
+	_check(TutorialGuideScript.get_step_required_level("land_expansion") == CityRules.LAND_EXPANSION_UNLOCK_LEVEL, "Land tutorial must use the authoritative land-expansion level gate.")
+	_check(StorageManager.has_signal("storage_upgraded"), "StorageManager must expose a dedicated successful-upgrade event, not infer completion from generic capacity changes.")
+	_check(LandExpansionManager.has_signal("tile_expanded"), "LandExpansionManager must expose a dedicated successful-purchase event, not infer completion from save restoration.")
+	var storage_source := FileAccess.get_file_as_string("res://scripts/autoload/StorageManager.gd")
+	var land_source := FileAccess.get_file_as_string("res://scripts/autoload/LandExpansionManager.gd")
+	var guide_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var storage_event := storage_source.find("storage_upgraded.emit(capacity, previous_capacity)")
+	var storage_capacity_change := storage_source.find("capacity = mini(STORAGE_MAX_CAPACITY")
+	_check(storage_event > storage_capacity_change and storage_event >= 0, "Storage completion must be emitted only after the successful capacity transaction.")
+	var land_event := land_source.find("tile_expanded.emit(tile)")
+	var land_ownership := land_source.find("owned_tiles[_tile_key(tile)] = true", land_source.find("func expand_tile"))
+	_check(land_event > land_ownership and land_event >= 0, "Land completion must be emitted only after the plot becomes owned.")
+	_check(guide_source.contains("GameManager.level < get_step_required_level(step_id)") and guide_source.contains("ConfirmStorageSpecialItemUpgrade") and guide_source.contains("ConfirmLandExpansion"), "Storage and land lessons must be level-gated and point to their real confirmation controls.")
+	_check(guide_source.contains('saved_milestones.has("storage_upgrade")') and guide_source.contains('saved_milestones.has("land_expansion")'), "Legacy completed tutorial saves must migrate to the newly introduced storage and land milestones.")
 
 
 func _test_factory_production_tutorial_contract() -> void:
@@ -5891,13 +5911,13 @@ func _test_tutorial_guide_contract() -> void:
 			var level_card := level_effect.find_child("CenterCard", true, false) as Control
 			_check(level_effect.mouse_filter == Control.MOUSE_FILTER_IGNORE and level_card != null and level_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The visual level-up celebration must never become a full-screen input shield.")
 	_check(not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)), "Mobile input must remain native-only; the centralized router must handle Controls without synthetic mouse duplication.")
-	_check(TutorialGuideScript.get_step_count() == 8, "First-session tutorial must begin with city naming, road construction, then cover the six core city-building milestones.")
+	_check(TutorialGuideScript.get_step_count() == 10, "First-session tutorial must include the six core city-building milestones followed by the Level 4 storage and Level 10 land-expansion lessons.")
 	var compact_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(844.0, 390.0), true)
 	_check(is_equal_approx(float(compact_coach_layout.get("width", 0.0)), 380.0) and is_equal_approx(float(compact_coach_layout.get("height", 0.0)), 230.0), "Compact landscape city coach must stay within a 380×230 logical-pixel footprint instead of covering nearly the full mobile height.")
 	_check(float(compact_coach_layout.get("top", 0.0)) + float(compact_coach_layout.get("height", 0.0)) <= 390.0, "Compact landscape city coach must remain fully inside an 844×390 viewport.")
 	var tablet_coach_layout := TutorialGuideScript.get_panel_layout(Vector2(1024.0, 768.0), true)
 	_check(is_equal_approx(float(tablet_coach_layout.get("width", 0.0)), 430.0) and is_equal_approx(float(tablet_coach_layout.get("height", 0.0)), 270.0), "Tablet city coach must use the wider but shorter responsive profile.")
-	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade"]
+	var expected_ids := ["city_name", "road", "home", "factory", "raw", "store", "crafted", "upgrade", "storage_upgrade", "land_expansion"]
 	var seen_ids: Dictionary = {}
 	for index in range(TutorialGuideScript.get_step_count()):
 		var step: Dictionary = TutorialGuideScript.get_step_definition(index)
@@ -5906,7 +5926,7 @@ func _test_tutorial_guide_contract() -> void:
 		_check(not str(step.get("title", "")).is_empty() and not str(step.get("description", "")).is_empty() and not str(step.get("hint", "")).is_empty(), "Every tutorial step must provide a title, actionable explanation and UI hint.")
 		_check(not seen_ids.has(step_id), "Tutorial milestone identifiers must be unique.")
 		seen_ids[step_id] = true
-	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(8).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
+	_check(TutorialGuideScript.get_step_definition(-1).is_empty() and TutorialGuideScript.get_step_definition(10).is_empty(), "Tutorial step lookup must reject indexes outside the guide.")
 
 	var guide := get_node_or_null("TutorialGuide")
 	_check(is_instance_valid(guide), "The main scene must include the live city coach instance.")
