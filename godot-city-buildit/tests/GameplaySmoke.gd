@@ -1182,13 +1182,17 @@ func _tap_native_control(control: Control) -> void:
 	touch_down.index = 0
 	touch_down.pressed = true
 	touch_down.position = touch_position
-	get_viewport().push_input(touch_down, true)
+	# get_global_transform_with_canvas() already converts the control's
+	# center into viewport/canvas coordinates. push_input(..., true) would
+	# reinterpret those coordinates as local and apply the canvas transform
+	# again, moving the synthetic finger away from the target control.
+	get_viewport().push_input(touch_down, false)
 	await get_tree().process_frame
 	var touch_up := InputEventScreenTouch.new()
 	touch_up.index = 0
 	touch_up.pressed = false
 	touch_up.position = touch_position
-	get_viewport().push_input(touch_up, true)
+	get_viewport().push_input(touch_up, false)
 	await get_tree().process_frame
 
 
