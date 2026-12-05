@@ -5,6 +5,7 @@ signal building_removed(building_id: String)
 signal construction_started(building_id: String)
 signal construction_finished(building_id: String)
 signal placement_mode_changed(active: bool)
+signal building_selection_blocked(type_id: String, reason: String, next_step: String)
 
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const GRID_SIZE: float = PlacementGeometry.GRID_SIZE
@@ -260,23 +261,41 @@ func get_available_buildings(category: String = "") -> Array:
 			result.append(key)
 	return result
 
-func select_building(type_id: String) -> void:
+func get_building_selection_blocker(type_id: String) -> Dictionary:
 	if not building_types.has(type_id):
-		push_warning("Unknown building type: " + type_id)
-		return
+		return {"reason": "This building is not present in the current catalog.", "next_step": "Refresh the city catalog or report this missing building definition."}
 	var definition: Dictionary = building_types[type_id]
-	if int(definition.get("level", 1)) > GameManager.level:
-		return
-	if get_region_build_lock_reason(type_id) != "":
-		return
-	if get_population_build_lock_reason(type_id) != "":
-		return
-	if definition.get("category", "") == "industrial" and get_factory_build_lock_reason(type_id) != "":
+	var required_level := maxi(1, int(definition.get("level", 1)))
+	if GameManager.level < required_level:
+		return {"reason": "Unlocks at Mayor Level %d; your current Level is %d." % [required_level, GameManager.level], "next_step": "Earn XP and reach the required Mayor Level."}
+	var region_reason := get_region_build_lock_reason(type_id)
+	if not region_reason.is_empty():
+		return {"reason": region_reason, "next_step": "Open the required region, then return to this catalog item."}
+	var population_reason := get_population_build_lock_reason(type_id)
+	if not population_reason.is_empty():
+		return {"reason": population_reason, "next_step": "Grow your city population; the building remains Level-unlocked."}
+	if str(definition.get("category", "")) == "industrial":
+		var factory_reason := get_factory_build_lock_reason(type_id)
+		if not factory_reason.is_empty():
+			return {"reason": factory_reason, "next_step": "Free a factory slot, meet the population milestone, or collect the required Simoleons."}
+	var price := maxi(0, int(definition.get("cost", 0)))
+	if EconomyManager.simoleons < price:
+		return {"reason": "You need §%s, but currently have §%s." % [_format_population_for_message(price), _format_population_for_message(EconomyManager.simoleons)], "next_step": "Earn or collect more Simoleons, then select BUILD again."}
+	var bom_reason := get_construction_bom_lock_reason(type_id)
+	if not bom_reason.is_empty():
+		return {"reason": bom_reason, "next_step": "Produce or collect the missing construction materials in City Storage."}
+	return {}
+
+func select_building(type_id: String) -> void:
+	var blocker := get_building_selection_blocker(type_id)
+	if not blocker.is_empty():
+		building_selection_blocked.emit(type_id, str(blocker.get("reason", "Building selection is unavailable.")), str(blocker.get("next_step", "Review the city requirements and try again.")))
 		return
 	selected_building_type = type_id
 	placement_rotation_quarters = 0
 	is_placing = true
-	var road_system = get_tree().current_scene.get_node_or_null("World/RoadSystem") if get_tree().current_scene else null
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system:
 		road_system.set_road_mode(false)
 	placement_mode_changed.emit(true)
