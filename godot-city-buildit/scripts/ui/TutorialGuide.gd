@@ -319,7 +319,7 @@ func _on_tutorial_road_placed(grid_position: Vector2i) -> void:
 	_advance_completed_steps()
 
 func is_initial_road_required() -> bool:
-	return tutorial_enabled and not completed and current_step == 1 and not bool(milestones.get("road", false))
+	return tutorial_enabled and not completed and current_step <= 1 and not bool(milestones.get("road", false))
 
 func _sync_existing_city_state() -> void:
 	for building in BuildManager.buildings.values():
@@ -356,9 +356,10 @@ func _sync_existing_city_state() -> void:
 		milestones["city_name"] = true
 	var scene := get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	# The permanent Gateway connector is ten logical lane cells (five paired
-	# positions). Any additional road saved beyond it is player-built progress.
-	if road_system != null and road_system.roads.size() > 10:
+	# Recognize both the new short starter connector and legacy saves that still
+	# contain the former 50-cell Gateway corridor. Only roads outside either
+	# permanent corridor count as player-built progress.
+	if road_system != null and road_system.has_method("has_player_built_roads") and road_system.has_player_built_roads():
 		milestones["road"] = true
 	_advance_completed_steps()
 
