@@ -731,6 +731,24 @@ for contract in [
     if contract not in hud:
         errors.append(f"Production advisor contract is missing: {contract}")
 
+for contract in [
+    "home_button.disabled = home_upgrading or int(home.get(\"stage\", 1)) >= 6",
+    "func _upgrade_home_from_dashboard(building_id: String) -> void:",
+    "func _open_city_need_supplier_or_explain(item: Dictionary) -> void:",
+    "contribute.disabled = false",
+    "Epic contribution requires %d units",
+    "buy.disabled = false",
+    "Player Market purchase",
+    "func _buy_player_market_listing(listing_id: String) -> void:",
+    "dialog.get_ok_button().disabled = false",
+    "Canceling this site returns %d materials",
+    "Canceling this upgrade returns %d materials",
+    "cancel_upgrade.disabled = false",
+    "Free at least %d City Storage slots",
+]:
+    if contract not in hud:
+        errors.append(f"Epic, City Needs, trade or refund advisor contract is missing: {contract}")
+
 land_panel_path = ROOT / "scripts/ui/LandExpansionPanel.gd"
 land_panel = land_panel_path.read_text(encoding="utf-8") if land_panel_path.is_file() else ""
 for contract in ["signal advisor_requested", "advisor_requested.emit"]:
