@@ -2047,3 +2047,15 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
 **Scope:** this phase hardens the existing first-home upgrade milestone and adds two sequential lessons to the same `TutorialGuide`: City Storage capacity at the authoritative Mayor Level 4 unlock, then land expansion at Mayor Level 10. The lessons use dedicated success events (`storage_upgraded` and `tile_expanded`), not generic capacity changes, panel visibility, preview selection or Save/Load restoration. Existing saves are migrated so completed older guides reopen only for genuinely unfinished new milestones.
+
+
+## Phase 9 — quality-scaled natural environment
+
+- [ ] Route the existing clustered shrub, grass-tuft and stylized tree-belt systems through the live graphics-quality signal; new installs remain on Low with no decorative ground-cover batches.
+- [ ] Rebuild optional nature detail when quality changes, region appearance changes, or land ownership changes.
+- [ ] Keep all optional natural instances outside owned/buildable plots, the actual road surface, the permanent highway corridor and the beach clearance.
+- [ ] Preserve the continuous Pacific water, shallow shoreline band, sandy beach, shoreline foam and local/offline ground detail.
+- [ ] Validate low-tier zero-detail behavior, balanced/high-tier detail budgets, owned-plot exclusion, Godot visual smoke, GameplaySmoke, WebGL/Chromium and Android export on the exact final PR head.
+- [ ] Review real WebGL capture artifacts; no mock image or source-only assertion substitutes for rendered evidence.
+
+**Scope:** this phase enables the already-authored natural detail systems only at player-selected Balanced/High quality. It does not place trees or shrubs on owned city plots, does not add livestock or rural dirt tracks to the starter composition, and does not change the default Low mobile preset.
