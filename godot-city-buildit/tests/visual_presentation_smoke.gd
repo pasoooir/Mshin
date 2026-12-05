@@ -4,6 +4,7 @@ const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.g
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
+const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
 
@@ -112,6 +113,22 @@ func _ready() -> void:
 	# real WebGL captures verify the resulting rendered surface.
 	if WorldPresentationScript.TERRAIN_LEFT > -419.0 or WorldPresentationScript.TERRAIN_HALF_DEPTH < 319.0 or WorldPresentationScript.TERRAIN_DIVISIONS < 192 or WorldPresentationScript.COASTLINE_BASE_X < 108.0:
 		push_error("[VisualPresentationSmoke] Terrain generation bounds must cover the complete mobile camera envelope and coastal edge")
+		get_tree().quit(1)
+		return
+	# The coarse Compatibility terrain mesh must stay level beyond the Gateway's
+	# east edge. Two low-quality terrain cells of clearance prevent interpolated
+	# terrain triangles from rising across the final asphalt section.
+	var gateway_center := GatewayConnectorScript.get_gateway_center()
+	var gateway_east_edge_x := gateway_center.x + GatewayConnectorScript.GRID_SIZE * 0.5
+	for flat_offset in [0.0, 2.0, 6.0, 10.0, WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN]:
+		var sample_x := gateway_east_edge_x + float(flat_offset)
+		if not presentation._is_permanent_highway_footprint(sample_x, gateway_center.z) or absf(presentation._terrain_height(sample_x, gateway_center.z)) > 0.01:
+			push_error("[VisualPresentationSmoke] Gateway approach terrain must remain below asphalt throughout the mesh-interpolation safety margin: x=%s, footprint=%s, height=%s" % [sample_x, presentation._is_permanent_highway_footprint(sample_x, gateway_center.z), presentation._terrain_height(sample_x, gateway_center.z)])
+			get_tree().quit(1)
+			return
+	var beyond_gateway_flat_end := gateway_east_edge_x + WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN + 0.5
+	if presentation._is_permanent_highway_footprint(beyond_gateway_flat_end, gateway_center.z):
+		push_error("[VisualPresentationSmoke] Gateway terrain flattening must stop after the interpolation safety margin")
 		get_tree().quit(1)
 		return
 	var shrub_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
