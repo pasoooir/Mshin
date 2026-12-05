@@ -29,6 +29,9 @@ var road_stroke_pending_samples: Dictionary = {}
 var bulldoze_mode: bool = false
 var bulldoze_road_mode: bool = false
 var pending_bulldoze_building_id: String = ""
+var pending_road_confirmation: Array[Vector2i] = []
+var road_confirmation_layer: CanvasLayer
+var road_confirmation_panel: PanelContainer
 
 func _ready() -> void:
 	_refresh_camera_reference()
@@ -527,10 +530,11 @@ func _handle_bulldoze_cell(grid: Vector2i, road_system = null) -> void:
 	var roads = road_system if road_system != null else _road_system()
 	if roads != null and roads.has_road(grid):
 		_clear_bulldoze_highlight()
-		if roads.remove_road(grid):
-			_set_status("Road tile removed. Buildings and the rest of the road network were left untouched.")
+		var removed_cells: Array[Vector2i] = roads.remove_straight_road_run(grid) if roads.has_method("remove_straight_road_run") else []
+		if not removed_cells.is_empty():
+			_set_status("Removed %d road tiles up to the next 90-degree turn. Connected streets beyond the turn were preserved." % removed_cells.size())
 		else:
-			_set_status("Could not remove this road tile.")
+			_set_status("Could not remove this straight road section.")
 		return
 	if bulldoze_road_mode:
 		_clear_bulldoze_highlight()
@@ -757,7 +761,87 @@ func _end_road_stroke(pointer_id: int) -> void:
 	_clear_road_stroke(pointer_id)
 	if not should_commit_road_stroke(route):
 		return
+	_show_road_confirmation(route)
+
+func _show_road_confirmation(route: Array[Vector2i]) -> void:
+	var roads = _road_system()
+	if roads == null:
+		return
+	var error: String = roads.get_road_path_placement_error(route)
+	if not error.is_empty():
+		_set_status(error)
+		return
+	pending_road_confirmation = route.duplicate()
+	roads.update_road_preview(pending_road_confirmation, true)
+	if is_instance_valid(road_confirmation_layer):
+		road_confirmation_layer.queue_free()
+	road_confirmation_layer = CanvasLayer.new()
+	road_confirmation_layer.name = "RoadConfirmationLayer"
+	road_confirmation_layer.layer = 125
+	add_child(road_confirmation_layer)
+	road_confirmation_panel = PanelContainer.new()
+	road_confirmation_panel.name = "RoadConfirmationPanel"
+	road_confirmation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.13, 0.18, 0.96)
+	style.border_color = Color(0.72, 0.84, 0.91, 0.95)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	road_confirmation_panel.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	road_confirmation_panel.add_child(row)
+	var confirm := Button.new()
+	confirm.name = "ConfirmRoadButton"
+	confirm.text = "✓  Confirm"
+	confirm.custom_minimum_size = Vector2(118, 48)
+	confirm.pressed.connect(_confirm_pending_road)
+	row.add_child(confirm)
+	var cancel := Button.new()
+	cancel.name = "CancelRoadButton"
+	cancel.text = "✕  Cancel"
+	cancel.custom_minimum_size = Vector2(104, 48)
+	cancel.pressed.connect(_cancel_pending_road)
+	row.add_child(cancel)
+	road_confirmation_layer.add_child(road_confirmation_panel)
+	var middle_cell: Vector2i = pending_road_confirmation[int(pending_road_confirmation.size() / 2)]
+	var camera_now := get_viewport().get_camera_3d()
+	var screen_anchor := get_viewport().get_visible_rect().size * 0.5
+	if camera_now != null:
+		var world_anchor: Vector3 = BuildManager.grid_to_world(middle_cell) + Vector3(0.0, 0.25, 0.0)
+		if not camera_now.is_position_behind(world_anchor):
+			screen_anchor = camera_now.unproject_position(world_anchor)
+	road_confirmation_panel.position = Vector2(
+		clampf(screen_anchor.x - 110.0, 8.0, get_viewport().get_visible_rect().size.x - 230.0),
+		clampf(screen_anchor.y + 24.0, 8.0, get_viewport().get_visible_rect().size.y - 72.0)
+	)
+	_set_status("Road preview: %d tiles. Confirm to save this asphalt, or Cancel to discard it." % pending_road_confirmation.size())
+
+func _confirm_pending_road() -> void:
+	if pending_road_confirmation.is_empty():
+		return
+	var route := pending_road_confirmation.duplicate()
+	pending_road_confirmation.clear()
+	if is_instance_valid(road_confirmation_layer):
+		road_confirmation_layer.queue_free()
+	road_confirmation_layer = null
+	road_confirmation_panel = null
 	_commit_road_path(route)
+
+func _cancel_pending_road() -> void:
+	pending_road_confirmation.clear()
+	var roads = _road_system()
+	if roads != null:
+		roads.clear_road_preview()
+	if is_instance_valid(road_confirmation_layer):
+		road_confirmation_layer.queue_free()
+	road_confirmation_layer = null
+	road_confirmation_panel = null
+	_set_status("Road preview cancelled. No asphalt was saved.")
 
 func _clear_road_stroke(pointer_id: int) -> void:
 	if is_inside_tree():
