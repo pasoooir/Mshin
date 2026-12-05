@@ -5995,24 +5995,24 @@ func _test_tutorial_guide_contract() -> void:
 					await get_tree().process_frame
 					await _tap_native_control(residential_button)
 					_check(str(hud.active_category) == "residential" and is_instance_valid(hud.submenu_scroll) and hud.submenu_scroll.visible, "A real touch on Residential must open its building submenu.")
-					var villa_button := hud.find_child("residential_villa", true, false) as Button
-					_check(villa_button != null and not villa_button.disabled and villa_button.mouse_filter == Control.MOUSE_FILTER_PASS, "The first residential catalog choice must be an enabled button that consumes its own touch events.")
-					if villa_button != null:
+					var small_house_button := hud.find_child("residential_1", true, false) as Button
+					_check(small_house_button != null and not small_house_button.disabled and small_house_button.mouse_filter == Control.MOUSE_FILTER_PASS, "The Level 1 Small House catalog entry must be an enabled button that consumes its own touch events.")
+					if small_house_button != null:
 						# The submenu is created during the touch callback; allow Container layout
 						# to assign its final viewport rect before asserting pointer alignment.
 						await get_tree().process_frame
 						await get_tree().process_frame
 						guide._update_finger_pointer()
-						_check(_finger_points_to_control(finger, villa_button), "After opening Residential, the finger must move to the actual Villa House catalog card.")
-						await _tap_native_control(villa_button)
-						_check(hud.catalog_info_panel.visible, "A real touch on the Villa House catalog item must open its information card.")
+						_check(_finger_points_to_control(finger, small_house_button), "After opening Residential, the finger must move to the actual Small House catalog card.")
+						await _tap_native_control(small_house_button)
+						_check(hud.catalog_info_panel.visible, "A real touch on the Small House catalog item must open its information card.")
 						var catalog_build_button := hud.find_child("CatalogBuildButton", true, false) as Button
-						_check(catalog_build_button != null and not catalog_build_button.disabled, "The Villa House information card must expose an enabled BUILD action.")
+						_check(catalog_build_button != null and not catalog_build_button.disabled, "The Small House information card must expose an enabled BUILD action.")
 						if catalog_build_button != null:
 							guide._update_finger_pointer()
-							_check(_finger_points_to_control(finger, catalog_build_button), "After choosing Villa House, the finger must point to the real BUILD action.")
+							_check(_finger_points_to_control(finger, catalog_build_button), "After choosing Small House, the finger must point to the real BUILD action.")
 							await _tap_native_control(catalog_build_button)
-							_check(BuildManager.is_placing and BuildManager.selected_building_type == "residential_villa", "A real touch on BUILD must start Villa House placement mode.")
+							_check(BuildManager.is_placing and BuildManager.selected_building_type == "residential_1", "A real touch on BUILD must start Small House placement mode.")
 				BuildManager.cancel_placement()
 				hud._on_cancel_pressed()
 				guide.current_step = saved_guide_step
