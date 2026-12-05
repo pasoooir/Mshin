@@ -696,6 +696,7 @@ func _test_first_run_road_tutorial_contract() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(road_source.contains("const STARTER_ACCESS_LAST_X: int = -19") and road_source.contains("var last_starter_x := STARTER_ACCESS_LAST_X if short_for_onboarding else 1") and FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd").contains("road_system.seed_starter_access(true)") and road_source.contains("func has_player_built_roads() -> bool:"), "The default Gateway connector must be limited to five short in-city cells.")
 	_check(tutorial_source.contains("road_system.has_player_built_roads()"), "Saved player roads must still be recognized after reducing the seeded Gateway corridor.")
+	_check(tutorial_source.contains("if not BuildManager.buildings.is_empty():") and tutorial_source.contains('milestones["road"] = true'), "Established cities with saved buildings must never be retroactively blocked by first-road onboarding.")
 	_check(tutorial_source.contains("route_phase") and tutorial_source.contains("Vector2i(roundi(route_x), -1)"), "After Build Road is selected, the finger pointer must travel along the Gateway entrance asphalt.")
 	var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	_check(city_input_source.contains("ConfirmRoadButton") and city_input_source.contains("CancelRoadButton"), "Road previews must expose explicit confirmation and cancellation controls.")
