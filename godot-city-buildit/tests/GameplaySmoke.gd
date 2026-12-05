@@ -1221,16 +1221,29 @@ func _test_construction_cancellation_ui() -> void:
 			saved_construction = saved_building.get("production", {})
 			break
 	_check(saved_construction.get("construction_reserved_cost_batches", {}) == building.construction_reserved_cost_batches, "Save snapshots must persist exact FIFO cost batches for construction refunds.")
-	var filler_amount := StorageManager.get_free()
-	if filler_amount > 0:
-		_check(StorageManager.add_items({"wood": filler_amount}), "Could not fill storage to test construction refund safety.")
+	# Use a deterministic one-slot fixture so the refund UI test does not depend on prior gameplay inventory.
+	var storage_after_reservation: Dictionary = StorageManager.to_save_dict()
+	StorageManager.capacity = 1
+	StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
 	_check(not BuildManager.cancel_construction(building), "Construction cancellation must refuse to destroy a paid BOM when storage is full.")
 	_check(BuildManager.buildings.get(building_id) == building and building.status == "constructing", "A storage-blocked construction cancellation must leave the site registered and intact.")
-	if filler_amount > 0:
-		_check(StorageManager.remove_item("wood", filler_amount), "Could not free storage space for the construction refund.")
-	var refund_ledger_sequence_before := EconomyManager.transaction_sequence
 	var hud = scene_root.get_node_or_null("HUD")
 	_check(is_instance_valid(hud), "Construction cancellation smoke test requires the live HUD.")
+	if is_instance_valid(hud):
+		hud.open_construction_cancel_panel(building)
+		await get_tree().process_frame
+		var full_storage_dialog := hud.find_child("ConstructionCancellationDialog", true, false) as ConfirmationDialog
+		_check(full_storage_dialog != null and not full_storage_dialog.get_ok_button().disabled, "Construction cancellation must remain tappable when its refund is blocked by full storage.")
+		StorageManager.capacity = 1
+		StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
+		if full_storage_dialog != null:
+			hud._cancel_construction_site(building)
+		_check(StorageManager.get_free() == 0 and BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "A storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
+		if full_storage_dialog != null:
+			full_storage_dialog.queue_free()
+			await get_tree().process_frame
+	StorageManager.from_save_dict(storage_after_reservation)
+	var refund_ledger_sequence_before := EconomyManager.transaction_sequence
 	if is_instance_valid(hud):
 		hud.open_construction_cancel_panel(building)
 		await get_tree().process_frame
@@ -1288,16 +1301,28 @@ func _test_residential_upgrade_cancel_ui() -> void:
 	if not home.upgrade_in_progress:
 		StorageManager.from_save_dict(previous_storage)
 		return
+	var storage_after_upgrade_started: Dictionary = StorageManager.to_save_dict()
 	var hud = get_tree().current_scene.get_node_or_null("HUD")
 	_check(is_instance_valid(hud), "Residential upgrade cancellation test requires the live HUD.")
 	if not is_instance_valid(hud):
 		home.cancel_upgrade()
 		StorageManager.from_save_dict(previous_storage)
 		return
+	StorageManager.capacity = 1
+	StorageManager.items = {"wood": 1}
 	hud.open_residential_panel(home)
 	await get_tree().process_frame
+	StorageManager.capacity = 1
+	StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
 	var cancel_button := hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
-	_check(cancel_button != null and not cancel_button.disabled, "An active residential upgrade must expose an enabled cancel-and-refund action when storage has room.")
+	_check(cancel_button != null and not cancel_button.disabled, "An active residential upgrade must keep its cancel action tappable when storage is full.")
+	if cancel_button:
+		hud._cancel_residential_upgrade_from_panel(home)
+	_check(StorageManager.get_free() == 0 and home.upgrade_in_progress and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "A residential cancellation with full storage must explain the refund-space blocker without stopping the upgrade.")
+	StorageManager.from_save_dict(storage_after_upgrade_started)
+	hud.open_residential_panel(home)
+	await get_tree().process_frame
+	cancel_button = hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
 	if cancel_button != null and not cancel_button.disabled:
 		await _tap_mouse_control(cancel_button)
 	_check(not home.upgrade_in_progress, "Tapping the residential cancel action must stop the upgrade timer.")
@@ -5332,6 +5357,9 @@ func _test_epic_project_core() -> void:
 	var previous_population := GameManager.population
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
 	var previous_epic: Dictionary = EpicProjectManager.to_save_dict()
+	var epic_hud = get_tree().current_scene.get_node_or_null("HUD")
+	if is_instance_valid(epic_hud):
+		epic_hud._close_epic_project_panel()
 	EpicProjectManager.from_save_dict({})
 	BuildManager.buildings = {}
 	StorageManager.capacity = 50
@@ -5377,7 +5405,15 @@ func _test_epic_project_core() -> void:
 		tasks[0] = task
 		EpicProjectManager.active_project["tasks"] = tasks
 		var old_population := home.current_population
-		_check(EpicProjectManager.contribute_to_task(str(task.get("id", ""))), "Epic task contribution must consume available inventory.")
+		if is_instance_valid(epic_hud):
+			StorageManager.items = {}
+			var task_id: String = str(task.get("id", ""))
+			epic_hud._contribute_epic_task_from_panel(task_id, home)
+			_check(not bool(EpicProjectManager.active_project.get("finished", false)) and epic_hud._unlock_advisor_message != null and epic_hud._unlock_advisor_message.text.contains("requires 1 units"), "Tapping an underfunded Epic task must show the exact material shortage without changing project points.")
+			_check(StorageManager.add_item("metal", 1), "Could not provision the exact Epic contribution after the shortage test.")
+			epic_hud._contribute_epic_task_from_panel(task_id, home)
+		else:
+			_check(EpicProjectManager.contribute_to_task(str(task.get("id", ""))), "Epic task contribution must consume available inventory.")
 		_check(bool(EpicProjectManager.active_project.get("finished", false)) and str(EpicProjectManager.active_project.get("tier", "")) == "gold", "Reaching 200 Epic Points must finish the project at Gold tier.")
 		_check(EpicProjectManager.claim_project(), "A completed Gold project must convert the home into an Epic Building.")
 		_check(home.is_epic_building and home.epic_tier == 3, "Epic conversion must persist the Gold tier on the residential building.")
@@ -5397,6 +5433,8 @@ func _test_epic_project_core() -> void:
 	GameManager.level = previous_level
 	GameManager.population = previous_population
 	StorageManager.from_save_dict(previous_storage)
+	if is_instance_valid(epic_hud):
+		epic_hud._close_epic_project_panel()
 	EpicProjectManager.from_save_dict(previous_epic)
 	department.queue_free()
 	home.queue_free()
@@ -6735,6 +6773,13 @@ func _run_gameplay_test() -> void:
 	needs_hud._close_city_needs_panel()
 	var saved_home_material_storage: Dictionary = StorageManager.to_save_dict()
 	StorageManager.items.erase("metal")
+	needs_hud.open_city_needs_panel()
+	var dashboard_home_upgrade := needs_hud.find_child("CityNeedsHomeUpgrade_" + home.building_id, true, false) as Button
+	_check(dashboard_home_upgrade != null and not dashboard_home_upgrade.disabled, "City Needs home upgrade must remain tappable when the home is missing materials.")
+	if dashboard_home_upgrade:
+		dashboard_home_upgrade.emit_signal("pressed")
+	_check(needs_hud._unlock_advisor_message != null and needs_hud._unlock_advisor_message.text.contains("Missing residential upgrade materials"), "Tapping a blocked City Needs home upgrade must explain its missing material requirements.")
+	needs_hud._close_city_needs_panel()
 	needs_hud.open_residential_panel(home)
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
@@ -7883,7 +7928,7 @@ func _test_level_first_unlock_advisor_contract() -> void:
 	_check(hud_source.contains("res://assets/icons/ui/advisor.png") and hud_source.contains("AdvisorMessagePanel"), "The advisor notification must reuse the local portrait and render a dedicated message panel.")
 	_check(hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), population_lock") and hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), bom_lock"), "Population and construction-material blockers must open the advisor instead of silently disabling the catalog item.")
 	_check(hud_source.contains("_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get(\"name\", item_id)), lock_reason"), "Production recipe blockers must open the contextual advisor.")
-	_check(hud_source.contains("dialog.get_ok_button().disabled = requirements.is_empty()"), "Non-residential upgrades must remain tappable when only funds, materials or operating access are missing.")
+	_check(hud_source.contains("dialog.get_ok_button().disabled = false") and hud_source.contains("No verified material bill (BOM) is configured for this upgrade stage."), "Non-residential upgrades must remain tappable when only funds, materials or operating access are missing.")
 	_check(hud_source.contains("upgrade.disabled = is_upgrading or stage >= 6"), "Residential upgrade must remain tappable when materials or road access are missing.")
 	_check(hud_source.contains("Missing residential upgrade materials: ") and hud_source.contains("func _start_non_residential_upgrade"), "Residential and non-residential upgrade blockers must report missing requirements through the advisor.")
 	_check(hud_source.contains("epic_action.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL") and hud_source.contains("start.disabled = GameManager.level < EpicProjectManager.PROJECT_UNLOCK_LEVEL"), "Epic Project actions must be gated by Mayor Level only; operational prerequisites are explained after tapping.")
@@ -7894,6 +7939,12 @@ func _test_level_first_unlock_advisor_contract() -> void:
 	_check(hud_source.contains("upgrade.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY"), "Storage capacity upgrade must be gated by Level and maximum capacity, not missing upgrade materials.")
 	_check(hud_source.contains("Missing upgrade items: ") and hud_source.contains("City Storage is full. Free at least one slot"), "Storage resource blockers must explain exact missing items or free capacity through the advisor.")
 	_check(hud_source.contains("advisor_requested.connect(_on_land_expansion_advisor_requested)") and hud_source.contains("func _travel_to_region(region_id: String)"), "Land expansion and region travel must connect to the contextual advisor.")
+	_check(hud_source.contains("home_button.disabled = home_upgrading or int(home.get(\"stage\", 1)) >= 6") and hud_source.contains("func _upgrade_home_from_dashboard"), "City Needs home upgrades must remain tappable when materials are missing and explain the exact shortage.")
+	_check(hud_source.contains("action.disabled = int(item.get(\"deficit\", 0)) <= 0 and int(item.get(\"ready\", 0)) <= 0") and hud_source.contains("func _open_city_need_supplier_or_explain"), "A city need with no registered supplier must still open an advisor explanation.")
+	_check(hud_source.contains("contribute.disabled = false") and hud_source.contains("Epic contribution requires %d units") and hud_source.contains("func _contribute_epic_task_from_panel"), "Epic task contributions must remain tappable and explain exact missing materials.")
+	_check(hud_source.contains("buy.disabled = false") and hud_source.contains("Player market listing") and hud_source.contains("func _buy_player_market_listing"), "Player-market purchases must remain tappable when currency or storage is insufficient.")
+	_check(hud_source.contains("dialog.get_ok_button().disabled = false") and hud_source.contains("Canceling this site returns %d materials") and hud_source.contains("Canceling this upgrade returns %d materials"), "Construction and building-upgrade cancellations must remain tappable and explain refund storage capacity.")
+	_check(hud_source.contains("cancel_upgrade.disabled = false") and hud_source.contains("Free at least %d City Storage slots"), "Residential upgrade cancellation must explain full-storage refund blockers without disabling the action.")
 	var land_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
 	_check(land_panel_source.contains("signal advisor_requested") and land_panel_source.contains("advisor_requested.emit"), "Land plot Level and equipment blockers must emit advisor guidance.")
 	_check(land_panel_source.contains("confirm_button.disabled = selected_tile == Vector2i(999, 999)"), "A selected land plot must keep Confirm actionable so missing Level/equipment/adjacency reasons appear through the advisor.")

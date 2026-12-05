@@ -2315,7 +2315,7 @@ func open_construction_cancel_panel(building: Building) -> void:
 		int(building.construction_reserved_simoleons), ", ".join(refund_lines) if not refund_lines.is_empty() else "no reserved materials"
 	]
 	dialog.get_ok_button().text = "CANCEL CONSTRUCTION"
-	dialog.get_ok_button().disabled = refund_total > StorageManager.get_free()
+	dialog.get_ok_button().disabled = false
 	dialog.confirmed.connect(_cancel_construction_site.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -2324,9 +2324,16 @@ func open_construction_cancel_panel(building: Building) -> void:
 
 
 func _cancel_construction_site(building: Building) -> void:
-	if not is_instance_valid(building) or not BuildManager.cancel_construction(building):
-		if is_instance_valid(status_label):
-			status_label.text = "Construction cancellation failed. Free enough City Storage space and try again."
+	if not is_instance_valid(building):
+		return
+	var refund_total := 0
+	for item_id in building.construction_reserved_bom:
+		refund_total += maxi(0, int(building.construction_reserved_bom[item_id]))
+	if refund_total > StorageManager.get_free():
+		_show_unlock_advisor(str(building.definition.get("name", "Construction")), "Canceling this site returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL CONSTRUCTION again." % (refund_total - StorageManager.get_free()))
+		return
+	if not BuildManager.cancel_construction(building):
+		_show_unlock_advisor(str(building.definition.get("name", "Construction")), "The construction cancellation transaction could not be completed.", "Check the reserved material refund and available City Storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Construction canceled. Reserved materials and Simoleons were refunded."
@@ -2359,7 +2366,7 @@ func open_building_upgrade_panel(building: Building) -> void:
 			stage + 1, building.get_upgrade_remaining_seconds(), int(building.upgrade_reserved_simoleons), ", ".join(refund_lines)
 		]
 		dialog.get_ok_button().text = "CANCEL UPGRADE"
-		dialog.get_ok_button().disabled = refund_total > StorageManager.get_free()
+		dialog.get_ok_button().disabled = false
 		dialog.confirmed.connect(_cancel_non_residential_upgrade.bind(building))
 	else:
 		dialog.dialog_text = "Level %d → %d\nCost: §%d\nConstruction time: %ds\nMaterials: %s" % [
@@ -2368,7 +2375,7 @@ func open_building_upgrade_panel(building: Building) -> void:
 		if not lock_reason.is_empty():
 			dialog.dialog_text += "\n\n" + lock_reason
 		dialog.get_ok_button().text = "START UPGRADE"
-		dialog.get_ok_button().disabled = requirements.is_empty()
+		dialog.get_ok_button().disabled = false
 		dialog.confirmed.connect(_start_non_residential_upgrade.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -2376,9 +2383,16 @@ func open_building_upgrade_panel(building: Building) -> void:
 	dialog.popup_centered(Vector2i(480, 340))
 
 func _cancel_non_residential_upgrade(building: Building) -> void:
-	if not is_instance_valid(building) or not building.cancel_upgrade():
-		if is_instance_valid(status_label):
-			status_label.text = "Upgrade cancellation failed. Free enough City Storage space and try again."
+	if not is_instance_valid(building):
+		return
+	var refund_total := 0
+	for item_id in building.upgrade_reserved_bom:
+		refund_total += maxi(0, int(building.upgrade_reserved_bom[item_id]))
+	if refund_total > StorageManager.get_free():
+		_show_unlock_advisor(str(building.definition.get("name", "Building upgrade")), "Canceling this upgrade returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL UPGRADE again." % (refund_total - StorageManager.get_free()))
+		return
+	if not building.cancel_upgrade():
+		_show_unlock_advisor(str(building.definition.get("name", "Building upgrade")), "The upgrade cancellation transaction could not be completed.", "Check the reserved material refund and available City Storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Upgrade canceled. Paid materials and Simoleons were refunded."
@@ -2387,6 +2401,10 @@ func _cancel_non_residential_upgrade(building: Building) -> void:
 
 func _start_non_residential_upgrade(building: Building) -> void:
 	if not is_instance_valid(building):
+		return
+	var requirements := BuildManager.get_non_residential_upgrade_bom(building.building_type, int(building.upgrade_stage))
+	if requirements.is_empty():
+		_show_unlock_advisor(str(building.definition.get("name", "Building")), "No verified material bill (BOM) is configured for this upgrade stage.", "This is a building catalog-data issue; do not spend resources until the upgrade BOM is verified.")
 		return
 	if not BuildManager.is_building_operational(building):
 		_show_unlock_advisor(str(building.definition.get("name", "Building")), "This building is not operational because its road access or required operating connection is missing.", "Restore the connected road and operational access, then start the upgrade again.")
@@ -3148,7 +3166,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 			collect.name = "CollectSlot%d" % slot_index
 			var has_room := StorageManager.can_add(item_id, 1)
 			collect.text = "COLLECT" if has_room else "STORAGE FULL"
-			collect.disabled = not has_room
+			collect.disabled = false
 			collect.custom_minimum_size = Vector2(112, 44) * _ui_scale
 			collect.add_theme_font_size_override("font_size", _popup_font_size(12))
 			collect.add_theme_stylebox_override("normal", _toolbar_style(Color("#F1CB59"), Color("#E4B43B")))
@@ -4433,10 +4451,10 @@ func open_city_needs_panel() -> void:
 			action.text = "BUILD" if supplier_status == "not_built" else ("BUILDING" if supplier_status == "constructing" else ("VIEW" if supplier_status == "catalog_only" else "PRODUCE"))
 		else:
 			action.text = "COLLECT" if int(item.get("ready", 0)) > 0 else "COVERED"
-		action.disabled = supplier_list.is_empty() or (int(item.get("deficit", 0)) <= 0 and int(item.get("ready", 0)) <= 0)
+		action.disabled = int(item.get("deficit", 0)) <= 0 and int(item.get("ready", 0)) <= 0
 		action.add_theme_stylebox_override("normal", _toolbar_style(Color("#E9BF45"), Color("#F8D978")))
 		if not supplier_list.is_empty():
-			action.pressed.connect(_open_city_need_supplier.bind(supplier_list[0]))
+			action.pressed.connect(_open_city_need_supplier_or_explain.bind(item))
 		row_layout.add_child(action)
 	var orders_title := Label.new()
 	orders_title.text = "ACTIVE PRODUCTION QUEUE"
@@ -4499,9 +4517,10 @@ func open_city_needs_panel() -> void:
 		home_title.add_theme_color_override("font_color", Color("#24485B"))
 		home_header.add_child(home_title)
 		var home_button := Button.new()
+		home_button.name = "CityNeedsHomeUpgrade_" + str(home.get("building_id", ""))
 		var home_upgrading := bool(home.get("upgrading", false))
 		home_button.text = "UPGRADING" if home_upgrading else ("UPGRADE" if bool(home.get("ready", false)) and int(home.get("stage", 1)) < 6 else "WAITING")
-		home_button.disabled = home_upgrading or not bool(home.get("ready", false)) or int(home.get("stage", 1)) >= 6
+		home_button.disabled = home_upgrading or int(home.get("stage", 1)) >= 6
 		home_button.add_theme_stylebox_override("normal", _toolbar_style(Color("#55B96A"), Color("#A6E4A9")))
 		home_button.pressed.connect(_upgrade_home_from_dashboard.bind(str(home.get("building_id", ""))))
 		home_header.add_child(home_button)
@@ -4541,12 +4560,21 @@ func _open_city_production_order(building_id: String) -> void:
 	_close_city_needs_panel()
 	open_production_panel(building)
 
+func _open_city_need_supplier_or_explain(item: Dictionary) -> void:
+	var suppliers: Array = item.get("suppliers", [])
+	if suppliers.is_empty():
+		var item_name := str(item.get("name", item.get("item_id", "City material")))
+		_show_unlock_advisor(item_name, "No completed or registered supplier is available for this city requirement yet.", "Build the listed supplier if one exists, or treat this as a catalog implementation gap rather than a missing resource.")
+		return
+	_open_city_need_supplier(suppliers[0])
+
+
 func _open_city_need_supplier(supplier: Dictionary) -> void:
 	var building_id := str(supplier.get("building_id", ""))
 	var building = BuildManager.buildings.get(building_id) if not building_id.is_empty() else null
 	if is_instance_valid(building):
 		if building.status != "completed":
-			status_label.text = "%s is still under construction." % str(building.definition.get("name", "Supplier"))
+			_show_unlock_advisor(str(building.definition.get("name", "Supplier")), "This supplier is still under construction, so it cannot start production yet.", "Wait for construction to finish, then reopen the supplier from City Needs.")
 			return
 		_close_city_needs_panel()
 		open_production_panel(building)
@@ -4554,7 +4582,7 @@ func _open_city_need_supplier(supplier: Dictionary) -> void:
 	var type_id := str(supplier.get("building_type", ""))
 	var definition: Dictionary = BuildManager.building_types.get(type_id, {})
 	if definition.is_empty():
-		status_label.text = "No verified supplier building is registered for this item."
+		_show_unlock_advisor(str(supplier.get("item_name", type_id)), "No verified supplier building is registered for this item.", "This is a supplier-catalog gap; no replacement building has been invented.")
 		return
 	_close_city_needs_panel()
 	var category := str(definition.get("category", "commercial"))
@@ -4564,9 +4592,23 @@ func _open_city_need_supplier(supplier: Dictionary) -> void:
 
 func _upgrade_home_from_dashboard(building_id: String) -> void:
 	var building = BuildManager.buildings.get(building_id)
-	if is_instance_valid(building) and building.try_upgrade():
+	if not is_instance_valid(building):
+		return
+	if building.try_upgrade():
 		_close_city_needs_panel()
 		open_city_needs_panel()
+		return
+	var reason: String = str(building.get_residential_upgrade_block_reason())
+	var missing: Array[String] = []
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+		var item_id := str(requirement.get("item", ""))
+		var required := int(requirement.get("amount", 0))
+		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
+		if shortfall > 0:
+			missing.append("%s ×%d" % [CityDemandManager.get_item_name(item_id), shortfall])
+	if not missing.is_empty():
+		reason = "Missing residential upgrade materials: " + ", ".join(missing)
+	_show_unlock_advisor(str(building.definition.get("name", "Home")), reason if not reason.is_empty() else "The residential upgrade could not be completed.", "Produce or collect the missing materials in City Storage, or restore the connected road, then try again.")
 
 func _close_city_needs_panel() -> void:
 	if is_instance_valid(city_needs_overlay):
@@ -4855,8 +4897,8 @@ func open_residential_panel(building: Building) -> void:
 		var cancel_upgrade := Button.new()
 		cancel_upgrade.name = "ResidentialCancelUpgradeButton"
 		cancel_upgrade.text = "CANCEL UPGRADE · REFUND MATERIALS"
-		cancel_upgrade.disabled = refund_total > StorageManager.get_free()
-		cancel_upgrade.tooltip_text = "Return: " + ", ".join(refund_parts) if not cancel_upgrade.disabled else "Free City Storage space before canceling to receive all materials."
+		cancel_upgrade.disabled = false
+		cancel_upgrade.tooltip_text = "Return: " + ", ".join(refund_parts) + " · Tap to review any storage requirement."
 		cancel_upgrade.custom_minimum_size.y = 44 * _ui_scale
 		cancel_upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#C65C52"), Color("#F0A49C")))
 		cancel_upgrade.pressed.connect(_cancel_residential_upgrade_from_panel.bind(building))
@@ -4911,9 +4953,14 @@ func _upgrade_residential_from_panel(building: Building) -> void:
 func _cancel_residential_upgrade_from_panel(building: Building) -> void:
 	if not is_instance_valid(building) or _residential_building != building or not is_instance_valid(residential_overlay):
 		return
+	var refund_total := 0
+	for item_id in building.upgrade_reserved_bom:
+		refund_total += maxi(0, int(building.upgrade_reserved_bom[item_id]))
+	if refund_total > StorageManager.get_free():
+		_show_unlock_advisor(str(building.definition.get("name", "Home upgrade")), "Canceling this upgrade returns %d materials, but City Storage has only %d free slots." % [refund_total, StorageManager.get_free()], "Free at least %d City Storage slots, then tap CANCEL UPGRADE again." % (refund_total - StorageManager.get_free()))
+		return
 	if not building.cancel_upgrade():
-		if is_instance_valid(status_label):
-			status_label.text = "Upgrade cancellation failed. Free enough City Storage space and try again."
+		_show_unlock_advisor(str(building.definition.get("name", "Home upgrade")), "The residential upgrade cancellation transaction could not be completed.", "Check the reserved material refund and available City Storage, then retry.")
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "Residential upgrade canceled. Materials were refunded."
@@ -5068,8 +5115,9 @@ func _open_epic_project_panel(building: Building) -> void:
 		task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		task_row.add_child(task_label)
 		var contribute := Button.new()
+		contribute.name = "EpicTaskContribute_" + str(task.get("id", ""))
 		contribute.text = "CONTRIBUTE"
-		contribute.disabled = StorageManager.get_count(item_id) < amount
+		contribute.disabled = false
 		contribute.pressed.connect(_contribute_epic_task_from_panel.bind(str(task.get("id", "")), building))
 		task_row.add_child(contribute)
 
@@ -5083,8 +5131,23 @@ func _start_epic_project_from_panel(building: Building) -> void:
 		var reason := EpicProjectManager.get_start_block_reason(building)
 		_show_unlock_advisor("Epic Project · " + str(building.definition.get("name", "Home")), reason, "Complete the listed prerequisite, then start the Epic Project again.")
 
-func _contribute_epic_task_from_panel(task_id: String, _building: Building) -> void:
-	EpicProjectManager.contribute_to_task(task_id)
+func _contribute_epic_task_from_panel(task_id: String, building: Node3D) -> void:
+	var task: Dictionary = {}
+	for candidate in EpicProjectManager.active_project.get("tasks", []):
+		if str(candidate.get("id", "")) == task_id:
+			task = candidate
+			break
+	if task.is_empty():
+		_show_unlock_advisor("Epic Project contribution", "This task is no longer active.", "Refresh the Epic Project panel and select a current task.")
+		return
+	var item_id := str(task.get("item_id", ""))
+	var amount := maxi(0, int(task.get("amount", 0)))
+	var available := StorageManager.get_count(item_id)
+	if available < amount:
+		_show_unlock_advisor(CityDemandManager.get_item_name(item_id), "Epic contribution requires %d units; City Storage has %d, so %d more are needed." % [amount, available, amount - available], "Produce or collect the missing items into City Storage, then tap CONTRIBUTE again.")
+		return
+	if not EpicProjectManager.contribute_to_task(task_id):
+		_show_unlock_advisor("Epic Project contribution", "The task could not accept this contribution. Its specialization building may no longer be completed or the project may have finished.", "Refresh the Epic Project panel and verify the active project and task status.")
 
 func _claim_epic_project_from_panel(_building: Building) -> void:
 	EpicProjectManager.claim_project()
@@ -6010,7 +6073,7 @@ func _build_player_market_content(parent: VBoxContainer) -> void:
 		row.add_child(item_label)
 		var sell := Button.new()
 		sell.text = "SELL 1 · §%d" % ProductionManager.get_item_value(item_id)
-		sell.disabled = not TradeManager.is_trade_eligible_item(item_id) or count < 1 or ProductionManager.get_item_value(item_id) <= 0
+		sell.disabled = false
 		sell.pressed.connect(_list_player_market_item.bind(item_id))
 		row.add_child(sell)
 
@@ -6071,9 +6134,18 @@ func _refresh_player_market() -> void:
 	_refresh_trade_panel_content()
 
 func _list_player_market_item(item_id: String) -> void:
+	var item_name := str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id))
+	if not TradeManager.is_trade_eligible_item(item_id):
+		_show_unlock_advisor(item_name, "This item is not eligible for player-market sale at the current Mayor Level or has no verified market value.", "Choose an eligible product with a verified sale value.")
+		_show_trade_panel("players")
+		return
+	if StorageManager.get_count(item_id) < 1:
+		_show_unlock_advisor(item_name, "City Storage does not contain this item.", "Produce or collect at least one unit, then tap SELL again.")
+		_show_trade_panel("players")
+		return
 	var result := await PlayerMarketManager.create_listing(item_id, 1, ProductionManager.get_item_value(item_id))
 	if not bool(result.get("success", false)):
-		status_label.text = "Could not list item: %s" % str(result.get("reason", "unknown error"))
+		_show_unlock_advisor(item_name, "Could not create the player-market listing: %s" % str(result.get("reason", "unknown error")), "Check your account session and market connection, then retry.")
 	else:
 		status_label.text = "Item listed. It is reserved until sold or cancelled."
 	_show_trade_panel("players")
@@ -6105,7 +6177,7 @@ func _buy_player_market_listing(listing_id: String) -> void:
 func _cancel_player_market_listing(listing_id: String) -> void:
 	var result := await PlayerMarketManager.cancel_listing(listing_id)
 	if not bool(result.get("success", false)):
-		status_label.text = "Could not cancel listing: %s" % str(result.get("reason", "unknown error"))
+		_show_unlock_advisor("Cancel player-market listing", "Could not cancel the listing: %s" % str(result.get("reason", "unknown error")), "Check your account session and market connection, then retry.")
 	else:
 		status_label.text = "Listing cancelled; reserved goods returned to your warehouse."
 	_show_trade_panel("players")
