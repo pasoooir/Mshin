@@ -1234,6 +1234,9 @@ func _test_construction_cancellation_ui() -> void:
 		await get_tree().process_frame
 		var full_storage_dialog := hud.find_child("ConstructionCancellationDialog", true, false) as ConfirmationDialog
 		_check(full_storage_dialog != null and not full_storage_dialog.get_ok_button().disabled, "Construction cancellation must remain tappable when its refund is blocked by full storage.")
+		StorageManager.capacity = 1
+		StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
+		print("[ConstructionAdvisorTraceTest] free=%d capacity=%d used=%d refund=%s" % [StorageManager.get_free(), StorageManager.capacity, StorageManager.get_used(), str(building.construction_reserved_bom)])
 		if full_storage_dialog != null:
 			hud._cancel_construction_site(building)
 		_check(StorageManager.get_free() == 0 and BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "A storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
@@ -1310,6 +1313,8 @@ func _test_residential_upgrade_cancel_ui() -> void:
 	StorageManager.items = {"wood": 1}
 	hud.open_residential_panel(home)
 	await get_tree().process_frame
+	StorageManager.capacity = 1
+	StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
 	var cancel_button := hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
 	_check(cancel_button != null and not cancel_button.disabled, "An active residential upgrade must keep its cancel action tappable when storage is full.")
 	if cancel_button:
