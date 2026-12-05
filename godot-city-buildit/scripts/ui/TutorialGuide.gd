@@ -182,6 +182,12 @@ func _initialize_after_city_restore() -> void:
 	_load_progress()
 	_connect_gameplay_events()
 	_sync_existing_city_state()
+	# Road construction is the first required action for a new city. City naming
+	# remains optional and can be changed later; do not put it ahead of the road lesson.
+	if current_step == 0 and not bool(milestones.get("city_name", false)):
+		milestones["city_name"] = true
+		_save_progress(false)
+	_advance_completed_steps()
 	_build_guide_panel()
 	_build_coach_toggle_button()
 	if completed:
@@ -298,11 +304,22 @@ func _connect_gameplay_events() -> void:
 	if road_system != null and not road_system.road_placed.is_connected(_on_tutorial_road_placed):
 		road_system.road_placed.connect(_on_tutorial_road_placed)
 
-func _on_tutorial_road_placed(_grid_position: Vector2i) -> void:
+func _on_tutorial_road_placed(grid_position: Vector2i) -> void:
 	if current_step != 1 or bool(milestones.get("road", false)):
+		return
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	if road_system == null or not road_system.has_method("is_road_connected_to_gateway"):
+		return
+	if road_system.has_method("is_starter_access_cell") and road_system.is_starter_access_cell(grid_position):
+		return
+	if not road_system.is_road_connected_to_gateway(grid_position):
 		return
 	milestones["road"] = true
 	_advance_completed_steps()
+
+func is_initial_road_required() -> bool:
+	return tutorial_enabled and not completed and current_step == 1 and not bool(milestones.get("road", false))
 
 func _sync_existing_city_state() -> void:
 	for building in BuildManager.buildings.values():
@@ -339,9 +356,9 @@ func _sync_existing_city_state() -> void:
 		milestones["city_name"] = true
 	var scene := get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
-	# The seeded Gateway corridor contains exactly 50 logical lane cells.
-	# More cells indicate that this city already has a player-built road.
-	if road_system != null and road_system.roads.size() > 50:
+	# The permanent Gateway connector is ten logical lane cells (five paired
+	# positions). Any additional road saved beyond it is player-built progress.
+	if road_system != null and road_system.roads.size() > 10:
 		milestones["road"] = true
 	_advance_completed_steps()
 
@@ -825,7 +842,7 @@ func _update_finger_pointer() -> void:
 			"draw_preview":
 				if is_instance_valid(road_system):
 					var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
-					var route_x := lerpf(-23.0, 1.0, route_phase)
+					var route_x := lerpf(-19.0, 1.0, route_phase)
 					world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
 					has_world_target = true
 			"confirm_preview":
