@@ -6516,13 +6516,17 @@ func _run_gameplay_test() -> void:
 	else:
 		_check(false, "Selecting a residential building must create the residential overlay before material-token checks.")
 	if is_instance_valid(home):
-		_check(needs_hud._residential_world_orbit != null and needs_hud._residential_world_orbit.get_child_count() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "A selected home must show its required upgrade materials as real 3D hex platforms around the building.")
+		_check(needs_hud._residential_world_orbit != null and needs_hud._residential_world_orbit.get_child_count() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "A selected home must create one world-space material anchor per required upgrade item.")
 		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable projected token.")
-	_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
+		if DisplayServer.get_name() == "headless":
+			for platform in needs_hud._residential_world_orbit.get_children():
+				_check(platform.find_children("*", "MeshInstance3D", true, false).is_empty(), "Headless residential material anchors must not instantiate renderer-backed mesh nodes.")
+		_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 	if home_material_tokens.size() > 0:
-		var home_hex := needs_hud._residential_world_orbit.get_child(0) as Node3D
-		var home_hex_face := home_hex.get_node_or_null("WhiteHexFace") as MeshInstance3D
-		_check(home_hex_face != null and home_hex_face.mesh is CylinderMesh and (home_hex_face.mesh as CylinderMesh).radial_segments == 6, "Residential material tokens must use the same raised white six-sided 3D platform as factory/store products.")
+		if DisplayServer.get_name() != "headless":
+			var home_hex := needs_hud._residential_world_orbit.get_child(0) as Node3D
+			var home_hex_face := home_hex.get_node_or_null("WhiteHexFace") as MeshInstance3D
+			_check(home_hex_face != null and home_hex_face.mesh is CylinderMesh and (home_hex_face.mesh as CylinderMesh).radial_segments == 6, "Residential material tokens must use the same raised white six-sided 3D platform as factory/store products.")
 		var home_token_button := home_material_tokens[0] as Button
 		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 130.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
