@@ -6977,6 +6977,14 @@ func _run_gameplay_test() -> void:
 		_check(production_hud._popup_font_size(8) >= 16, "All popup labels must use a readable minimum font size.")
 		_check(metal_button.get_theme_stylebox("normal") is StyleBoxFlat, "Factory material cards must have an opaque white surface and a visible border.")
 
+	var previous_factory_balance_for_blocker := EconomyManager.simoleons
+	EconomyManager.simoleons = 0
+	_check(metal_button != null and not metal_button.disabled, "A Level-unlocked factory material must remain tappable when the order fee is unaffordable.")
+	if metal_button:
+		production_hud._on_production_item_pressed(factory, "metal", 0, metal_button)
+	_check(factory_component.get_slot(0).is_empty() and production_hud._unlock_advisor_message != null and production_hud._unlock_advisor_message.text.contains("costs"), "An unaffordable factory order must not start and must show its exact Simoleon blocker in the advisor.")
+	EconomyManager.simoleons = previous_factory_balance_for_blocker
+	production_hud.open_production_panel(factory)
 	var factory_click_payload := {"kind": "production_item", "item_id": "metal", "building_id": factory.get_instance_id()}
 	_check(production_hud._can_accept_production_drop(Vector2.ZERO, factory_click_payload, factory, 0), "A valid tap order must pass the same factory queue acceptance gate.")
 	_check(production_hud._can_accept_building_drop(Vector2.ZERO, factory_click_payload, factory), "The selected factory must accept a valid tap order when a production slot is free.")
@@ -7197,6 +7205,14 @@ func _run_gameplay_test() -> void:
 	_check(production_hud.production_overlay.find_child("StoreStarStatus", true, false) is Label, "Supported commercial stores must display their current star level.")
 	var star_upgrade_button := production_hud.production_overlay.find_child("UpgradeStoreStar", true, false) as Button
 	_check(star_upgrade_button != null and not star_upgrade_button.disabled, "Building Supplies one-star upgrade must be available at its sourced level and cost.")
+	var store_star_balance := EconomyManager.simoleons
+	EconomyManager.simoleons = 0
+	if star_upgrade_button:
+		star_upgrade_button.emit_signal("pressed")
+	_check(shop_component.store_star_level == 0 and production_hud._unlock_advisor_message != null and production_hud._unlock_advisor_message.text.contains("costs"), "An unaffordable Store Star upgrade must remain tappable and explain its exact Simoleon cost.")
+	EconomyManager.simoleons = store_star_balance
+	production_hud.open_production_panel(supplies)
+	star_upgrade_button = production_hud.production_overlay.find_child("UpgradeStoreStar", true, false) as Button
 	if star_upgrade_button:
 		star_upgrade_button.emit_signal("pressed")
 	_check(shop_component.store_star_level == 1 and ProductionManager.get_recipe_lock_reason("paint", shop_component.store_star_level).is_empty(), "Buying the first Building Supplies star must unlock Paint.")
@@ -7274,6 +7290,14 @@ func _run_gameplay_test() -> void:
 	production_hud.open_production_panel(supplies)
 	var buy_queue_slot := production_hud.production_panel.find_child("PurchaseQueueSlot", true, false) as Button
 	_check(buy_queue_slot != null and buy_queue_slot.text.contains("4 SC") and not buy_queue_slot.disabled, "Building Supplies next queue slot must show its sourced 4 SimCash price.")
+	var store_queue_slots_before_unaffordable := shop_component.get_slot_count()
+	EconomyManager.sim_cash = 0
+	if buy_queue_slot:
+		buy_queue_slot.emit_signal("pressed")
+	_check(shop_component.get_slot_count() == store_queue_slots_before_unaffordable and production_hud._unlock_advisor_message != null and production_hud._unlock_advisor_message.text.contains("SimCash"), "An unaffordable queue-slot purchase must remain tappable and explain the exact SimCash blocker.")
+	EconomyManager.sim_cash = 100
+	production_hud.open_production_panel(supplies)
+	buy_queue_slot = production_hud.production_panel.find_child("PurchaseQueueSlot", true, false) as Button
 	if buy_queue_slot:
 		buy_queue_slot.emit_signal("pressed")
 	_check(shop_component.get_slot_count() == 3 and EconomyManager.sim_cash == 96, "Buying the next queue slot from the production UI must increase capacity and spend the sourced SimCash amount.")
