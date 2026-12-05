@@ -200,6 +200,7 @@ func _test_building_placement_save_restore() -> void:
 	var rotation_quarters := posmod(int(residential_record.get("rotation_quarters", 0)), 4)
 	var size := BuildManager.get_building_size("residential_1", rotation_quarters)
 	_check(SaveManager.load_region_snapshot(snapshot), "The city snapshot must restore buildings and roads after a placement round trip.")
+	_trace_headless_mesh_instances("after_building_save_restore")
 	var restored = BuildManager.building_at_cell(anchor)
 	_check(restored != null and restored.building_type == "residential_1", "Restored residential building must retain its saved anchor and type.")
 	if restored != null:
@@ -446,7 +447,9 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		probe.production_component = component
 		probe.add_child(component)
 		add_child(probe)
+		_trace_headless_mesh_instances("store_probe_added_" + store_id)
 		hud.open_production_panel(probe)
+		_trace_headless_mesh_instances("store_panel_open_" + store_id)
 		var overlay: Control = hud.get("production_overlay") as Control
 		var grid := overlay.find_child("StoreProductsGrid", true, false) as GridContainer if is_instance_valid(overlay) else null
 		var expected_ids: Dictionary = {}
@@ -471,6 +474,7 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		_check(overlay.find_child("ProductionQueueHeading", true, false) is HBoxContainer, "%s panel must expose its own production queue." % store_id)
 		_check(overlay.find_child("ProductionClose", true, false) is Button, "%s panel must provide a close control." % store_id)
 		hud.call("_close_production_panel")
+		_trace_headless_mesh_instances("store_panel_closed_" + store_id)
 		probe.queue_free()
 		await get_tree().process_frame
 
@@ -822,6 +826,21 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 
 	probe_button.queue_free()
 	await get_tree().process_frame
+
+func _trace_headless_mesh_instances(context: String) -> void:
+	if DisplayServer.get_name() != "headless":
+		return
+	var pending: Array[Node] = [get_tree().root]
+	var descriptions: Array[String] = []
+	while not pending.is_empty():
+		var current: Node = pending.pop_back()
+		if current is MeshInstance3D:
+			var mesh_instance := current as MeshInstance3D
+			var mesh := mesh_instance.mesh
+			descriptions.append("%s mesh_valid=%s mesh_type=%s" % [str(mesh_instance.get_path()), str(is_instance_valid(mesh)), mesh.get_class() if is_instance_valid(mesh) else "<null>"])
+		for child in current.get_children():
+			pending.append(child)
+	print("[GameplaySmokeMeshTrace] %s count=%d nodes=%s" % [context, descriptions.size(), str(descriptions)])
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
@@ -6649,6 +6668,7 @@ func _run_gameplay_test() -> void:
 	_check(BuildManager.begin_move(home), "Could not begin move for Cancel test.")
 	_check(BuildManager.preview_move_at(Vector2i(-4, 2)), "Cancel test destination should be valid.")
 	BuildManager.cancel_move()
+	_trace_headless_mesh_instances("after_building_move_cancel")
 	_check(not BuildManager.is_moving and home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Cancel did not restore the building to its original location.")
 	# Exercise desktop mouse long-press, drag and release to return the fixture.
 	var mouse_down := InputEventMouseButton.new()
