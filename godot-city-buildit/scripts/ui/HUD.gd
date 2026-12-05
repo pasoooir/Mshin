@@ -2830,7 +2830,10 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		card.custom_minimum_size = Vector2(145, 154 if not compact else 148) * _ui_scale
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
-		card.disabled = not lock_reason.is_empty() or not inputs_unlocked or recipe.is_empty() or free_slot < 0
+		# Keep verified recipes inspectable when their ingredients are missing or
+		# not yet unlocked. The tap handler reports the exact shortage; the
+		# operation itself remains blocked by the real production acceptance gate.
+		card.disabled = not lock_reason.is_empty() or recipe.is_empty() or free_slot < 0
 		card.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFFFFF"), Color("#D1E0E8")))
 		card.add_theme_stylebox_override("hover", _toolbar_style(Color("#EAF7FC"), Color("#55A4C6")))
 		card.add_theme_stylebox_override("pressed", _toolbar_style(Color("#D9EFF8"), Color("#287DA2")))
@@ -3289,11 +3292,17 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 			status_label.text = "This product has no verified recipe for this store."
 		elif not lock_reason.is_empty():
 			status_label.text = lock_reason
-		elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
-			status_label.text = "A required ingredient is not unlocked yet."
 		else:
+			# Report concrete quantities before the broader unlock warning. This
+			# lets players understand exactly what is missing without allowing
+			# an invalid order to enter the queue.
 			var missing := ProductionManager.get_missing_inputs_text(item_id)
-			status_label.text = "Missing City Storage: " + missing if not missing.is_empty() else "Store rejected the order. Check its operation and queue capacity."
+			if not missing.is_empty():
+				status_label.text = "Missing City Storage: " + missing
+			elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
+				status_label.text = "A required ingredient is not unlocked yet."
+			else:
+				status_label.text = "Store rejected the order. Check its operation and queue capacity."
 
 
 func _on_production_item_gui_input(event: InputEvent, building: Building, item_id: String, _slot_index: int, item_button: Button) -> void:
