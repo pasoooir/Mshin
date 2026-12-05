@@ -2028,7 +2028,7 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 - [x] Complete the crafted-product lesson only when the collected product belongs to the Building Supplies supplier; products from other stores cannot skip it.
 - [x] Restore these same exact milestones from existing City Storage inventory after loading, without treating unrelated stock as proof of the demonstrated action.
 - [x] Add deterministic GameplaySmoke contracts for exact building IDs, production product/supplier mapping and the real post-inventory collection signal.
-- [ ] Run Godot GameplaySmoke, Android Debug APK export/signature, WebGL desktop/mobile Chromium checks and JS/YAML integrity on the final phase-7 PR head.
+- [x] Godot 4.3 import/parse, full GameplaySmoke, Android Debug APK export/signature, WebGL export, Chromium mobile-landscape/touch verification, rendered player-built asphalt visual smoke and JS/YAML integrity passed on PR #914 head `1fd8d4cdfcdf30aa3b6005a15d78057c36880b1`: [Godot Validation run 47514152387](https://github.com/pasoooir/Mshin/actions/runs/47514152387), [Playable Web run 47514152432](https://github.com/pasoooir/Mshin/actions/runs/47514152432), [JS/YAML run 47514152415](https://github.com/pasoooir/Mshin/actions/runs/47514152415).
 - [ ] Physical Android visual acceptance remains separate from automated CI.
 
 **Implementation note:** the existing `Building.collect_production()` path adds the completed product to City Storage before emitting `ProductionManager.item_produced`. The tutorial consumes that event and now validates the exact active lesson, product ID and supplier; it does not create or simulate production events.
