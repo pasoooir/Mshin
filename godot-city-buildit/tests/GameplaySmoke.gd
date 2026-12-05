@@ -93,6 +93,9 @@ func _test_tutorial_target_highlight_geometry() -> void:
 	_check(rotated_rect.size.is_equal_approx(Vector2(30.0, 50.0)), "Tutorial target highlight must enclose all four transformed corners when the real target control is rotated.")
 	var negative_padding_rect := TutorialGuideScript.get_target_highlight_rect(target_transform, Vector2(40.0, 20.0), layer_transform, -4.0)
 	_check(negative_padding_rect.position.is_equal_approx(Vector2(80.0, 40.0)) and negative_padding_rect.size.is_equal_approx(Vector2(40.0, 20.0)), "Tutorial target highlight must clamp negative padding to zero and never invert its bounds.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	_check(tutorial_source.contains("class TutorialTargetHighlight extends Control") and tutorial_source.contains("mouse_filter = Control.MOUSE_FILTER_IGNORE"), "The tutorial highlight must be a non-interactive visual layer that cannot intercept gameplay touches.")
+	_check(tutorial_source.contains("_position_target_highlight(target)") and tutorial_source.contains("_hide_target_highlight()"), "The hand's real UI target must drive the highlight, and stale highlights must be cleared when the target changes or disappears.")
 
 
 func _test_building_placement_geometry_profile() -> void:
