@@ -388,7 +388,7 @@ func _add_speedup_button(label_text: String, quote: Dictionary, callback: Callab
 func _run_building_speedup(callback: Callable) -> void:
 	var result: Dictionary = callback.call()
 	if not bool(result.get("success", false)):
-		_status.text = "Speed-up failed: %s" % str(result.get("reason", "not available"))
+		_show_currency_advisor("City progress speed-up", "Speed-up failed: %s" % str(result.get("reason", "not available")), "Check your SimCash balance and the selected timer, then try again.")
 		return
 	_build_shell("CITY PROGRESS BOOSTED", "SimCash was spent and the selected timer was completed.")
 	_content.add_child(_notice("Time saved", "%d SimCash spent." % int(result.get("cost", 0))))
@@ -399,7 +399,7 @@ func _run_building_speedup(callback: Callable) -> void:
 func _speed_up_component_slot(component: ProductionComponent, slot_index: int) -> void:
 	var result := component.speed_up_slot(slot_index)
 	if not bool(result.get("success", false)):
-		_status.text = "Speed-up failed: %s" % str(result.get("reason", "not available"))
+		_show_currency_advisor("Production speed-up", "Speed-up failed: %s" % str(result.get("reason", "not available")), "Check your SimCash balance and the selected production slot, then try again.")
 		return
 	_build_shell("PRODUCTION COMPLETED", "The finished item is waiting to be collected.")
 	_content.add_child(_notice("Ready to collect", "%s · %d SimCash spent" % [str(ProductionManager.get_item_definition(str(result.get("item_id", ""))).get("name", "Item")), int(result.get("cost", 0))]))
@@ -501,6 +501,15 @@ func _show_history() -> void:
 		for order in recent:
 			_content.add_child(_notice(str(order.get("product_name", "SimCash order")), "%s SimCash · %s · %s" % [_fmt(int(order.get("grant_amount", 0))), str(order.get("status", "")).to_upper(), Time.get_datetime_string_from_unix_time(int(order.get("created_at", 0)))]))
 	_add_store_return_button()
+
+func _show_currency_advisor(item_title: String, reason: String, next_step: String) -> void:
+	if is_instance_valid(_status):
+		_status.text = reason
+	var scene := get_tree().current_scene
+	var hud = scene.get_node_or_null("HUD") if scene else null
+	if is_instance_valid(hud) and hud.has_method("_show_unlock_advisor"):
+		hud.call("_show_unlock_advisor", item_title, reason, next_step)
+
 
 func _add_store_return_button() -> void:
 	var button := Button.new()
