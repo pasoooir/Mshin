@@ -275,6 +275,7 @@ for script in re.findall(r'="[*]res://([^"]+)"', project):
 
 build_manager = (ROOT / "scripts/autoload/BuildManager.gd").read_text(encoding="utf-8")
 hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
+currency_panels = (ROOT / "scripts/ui/CurrencyPanels.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 highway_system_contract = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
 if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -85.0" not in highway_system_contract:
@@ -751,6 +752,18 @@ for contract in [
 ]:
     if contract not in hud:
         errors.append(f"Epic, City Needs, trade or refund advisor contract is missing: {contract}")
+
+for contract in [
+    "buy.disabled = bool(offer.get(\"sold\", false))",
+    "buy.disabled = false",
+    "func _show_currency_advisor(item_title: String, reason: String, next_step: String) -> void:",
+    "This offer costs §%s; your current balance is §%s.",
+    "This offer contains %d units; City Storage has only %d free slots.",
+    "This item costs 24 SimCash; your current balance is %d.",
+    "City Storage is full; one free slot is required to receive this expansion item.",
+]:
+    if contract not in currency_panels:
+        errors.append(f"Currency panel advisor contract is missing: {contract}")
 
 land_panel_path = ROOT / "scripts/ui/LandExpansionPanel.gd"
 land_panel = land_panel_path.read_text(encoding="utf-8") if land_panel_path.is_file() else ""
