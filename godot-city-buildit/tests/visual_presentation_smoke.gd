@@ -119,6 +119,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Natural meadow must include the batched coastal shrubland layer")
 		get_tree().quit(1)
 		return
+	_check(not presentation._is_natural_detail_position_allowed(0.0, 0.0), "Optional trees, shrubs and grass must never occupy the owned starter-city plots.")
+	_check(presentation._is_natural_detail_position_allowed(-100.0, 100.0), "Natural detail may occupy eligible unowned meadow outside the city and road corridors.")
 	var shrub_mesh := presentation._create_shrub_cluster_mesh()
 	if shrub_mesh == null or shrub_mesh.get_surface_count() != 1:
 		push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
@@ -431,15 +433,25 @@ func _ready() -> void:
 			return
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
+	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
+	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
 	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
 		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
+		get_tree().quit(1)
+		return
+	if int(balanced_nature_preset.get("grass_instances", 0)) <= 0 or int(balanced_nature_preset.get("shrub_clusters", 0)) <= 0 or float(balanced_nature_preset.get("tree_density", 0.0)) <= 0.0 or int(high_nature_preset.get("grass_instances", 0)) < int(balanced_nature_preset.get("grass_instances", 0)):
+		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore quality-scaled grass, clustered shrubs and tree belts while Low stays clear")
 		get_tree().quit(1)
 		return
 	var ready_block_start := world_visual_source.find("func _ready() -> void:")
 	var ready_block_end := world_visual_source.find("\nfunc ", ready_block_start + 1)
 	var runtime_world_setup := world_visual_source.substr(ready_block_start, ready_block_end - ready_block_start)
 	if runtime_world_setup.contains("_build_tree_belts()") or runtime_world_setup.contains("_build_grass_detail()") or runtime_world_setup.contains("_build_shrubland_detail()"):
-		push_error("[VisualPresentationSmoke] Decorative tree and ground-cover batches must not be instantiated in the playable world")
+		push_error("[VisualPresentationSmoke] Optional natural detail must be routed through the quality-tier controller, not unconditionally instantiated during world startup")
+		get_tree().quit(1)
+		return
+	if not world_visual_source.contains("GraphicsSettingsManager.quality_changed.connect(_on_quality_changed)") or not world_visual_source.contains("func _refresh_quality_scaled_nature()") or not world_visual_source.contains("_refresh_quality_scaled_nature()") or not world_visual_source.contains("_build_tree_belts()") or not world_visual_source.contains("_build_shrubland_detail()") or not world_visual_source.contains("_build_grass_detail()"):
+		push_error("[VisualPresentationSmoke] Natural detail must rebuild from actual graphics-tier changes and preserve the low-tier default")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("range(grass_instance_count)") or not world_visual_source.contains("range(cluster_count)") or not world_visual_source.contains("range(360)") or not world_visual_source.contains("range(300)") or not graphics_quality_source.contains('"grass_instances": 3600') or not graphics_quality_source.contains('"shrub_clusters": 240'):
