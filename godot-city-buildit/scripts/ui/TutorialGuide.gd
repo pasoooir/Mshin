@@ -699,7 +699,7 @@ func _update_finger_pointer() -> void:
 		var active_category := str(hud.get("active_category")) if is_instance_valid(hud) else ""
 		var city_input := scene.find_child("CityInput", true, false) if scene else null
 		var pending_route: Variant = city_input.get("pending_road_confirmation") if is_instance_valid(city_input) else []
-		var pending_count := pending_route.size() if pending_route is Array else 0
+		var pending_count: int = pending_route.size() if pending_route is Array else 0
 		var road_phase := get_road_tutorial_phase(
 			active_category,
 			is_instance_valid(road_system) and bool(road_system.get("is_road_mode")),
