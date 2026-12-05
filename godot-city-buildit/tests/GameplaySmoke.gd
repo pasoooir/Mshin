@@ -64,6 +64,7 @@ func _ready() -> void:
 	_test_building_placement_geometry_profile()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
+	_test_straight_road_bulldoze_run()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -494,6 +495,26 @@ func _test_road_upgrade_capacity_labels() -> void:
 		)
 	road_probe.free()
 
+
+func _test_straight_road_bulldoze_run() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_straight_road_bulldoze_run")
+	var roads = RoadSystemScript.new()
+	# Five north/south cells approach a 90-degree bend. The bend and its
+	# east/west continuation must remain outside the selected straight run.
+	for z in range(5):
+		roads.roads[Vector2i(0, z)] = null
+	for x in range(1, 4):
+		roads.roads[Vector2i(x, 4)] = null
+	var run: Array[Vector2i] = roads.get_straight_road_run(Vector2i(0, 2))
+	_check(run.size() == 5, "Bulldozing from the middle of a straight road must resolve the complete straight run.")
+	_check(run.has(Vector2i(0, 0)) and run.has(Vector2i(0, 4)), "The straight run must include both ends up to the bend.")
+	_check(not run.has(Vector2i(1, 4)) and not run.has(Vector2i(2, 4)), "A 90-degree turn and its perpendicular street must not be included in the straight-run deletion.")
+	_check(roads.get_straight_road_run(Vector2i(20, 20)).is_empty(), "Bulldozing empty land must not resolve a road run.")
+	roads.free()
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_check(input_source.contains("ConfirmRoadButton") and input_source.contains("CancelRoadButton") and input_source.contains("_show_road_confirmation(route)"), "Every valid road stroke must wait for an explicit confirm or cancel decision.")
+	_check(input_source.contains("remove_straight_road_run(grid)") and road_source.contains("func get_straight_road_run("), "Road bulldozing must remove a complete straight run instead of a single tile.")
 
 func _test_road_preview_asphalt_material() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_road_preview_asphalt_material")
