@@ -1180,7 +1180,6 @@ func _show_submenu(category: String) -> void:
 				continue
 			var title := str(definition.get("name", type_id))
 			var detail := "%d coins · Lv %d" % [int(definition.get("cost", 0)), int(definition.get("level", 1))]
-			var locked := false
 			if definition_category == "industrial":
 				var lock_reason := BuildManager.get_factory_build_lock_reason(str(type_id))
 				if lock_reason != "":
@@ -1188,7 +1187,7 @@ func _show_submenu(category: String) -> void:
 			var region_lock_reason := BuildManager.get_region_build_lock_reason(str(type_id))
 			if region_lock_reason != "":
 				detail += " · " + region_lock_reason
-			_add_submenu_button(str(type_id), title, str(type_id), detail, locked, category, int(definition.get("level", 1)), locked)
+			_add_submenu_button(str(type_id), title, str(type_id), detail, false, category, int(definition.get("level", 1)), false)
 	_finish_submenu_row()
 
 func _show_group_options(groups: Array, parent_category: String) -> void:
@@ -1245,7 +1244,7 @@ func _show_group_buildings(group_id: String, parent_category: String) -> void:
 				_add_submenu_button(type_id, str(definition.get("name", type_id)), type_id, detail, false, parent_category, int(definition.get("level", 1)), false)
 	_finish_submenu_row(true)
 
-func _add_submenu_button(option_id: String, title: String, icon_name: String, detail: String, disabled: bool, category: String, required_level: int = 1, locked: bool = false) -> void:
+func _add_submenu_button(option_id: String, title: String, icon_name: String, detail: String, _disabled: bool, category: String, required_level: int = 1, _locked: bool = false) -> void:
 	var level_locked := GameManager.level < required_level
 	var button := Button.new()
 	button.name = option_id
