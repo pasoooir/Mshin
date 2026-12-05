@@ -627,6 +627,8 @@ func _on_viewport_size_changed() -> void:
 func _refresh_guide() -> void:
 	if not is_instance_valid(_panel):
 		return
+	if current_step != 1:
+		_road_tutorial_phase = ""
 	_layout_guide_panel()
 	if current_step >= STEP_DATA.size():
 		_show_completion()
