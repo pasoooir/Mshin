@@ -156,6 +156,12 @@ func _test_home_tutorial_contract() -> void:
 	_check(build_manager_source.contains("signal building_selection_blocked(type_id: String, reason: String, next_step: String)"), "Every building selection blocker must expose a typed advisor signal from the authoritative BuildManager.")
 	_check(build_manager_source.contains("func get_building_selection_blocker(type_id: String) -> Dictionary") and build_manager_source.contains("building_selection_blocked.emit(type_id"), "Direct BuildManager selection must report Level, region, population, factory, currency and BOM blockers instead of returning silently.")
 	_check(hud_source.contains("BuildManager.building_selection_blocked.connect(_on_building_selection_blocked)") and hud_source.contains("func _on_building_selection_blocked(type_id: String, reason: String, next_step: String) -> void:"), "The HUD advisor must receive blocked selections from every BuildManager caller.")
+	_check(hud_source.contains("product_card.disabled = locked"), "Factory product cards must remain tappable when only Simoleons or queue capacity is missing.")
+	_check(hud_source.contains("card.disabled = lock_reason.begins_with(\"Unlocks at Level\")"), "Store products must remain tappable for missing ingredients, stars and unverified recipes; only their own Mayor Level lock may disable them.")
+	_check(hud_source.contains("if data.is_empty():") and hud_source.contains("get_store_catalog_ids(str(component.shop_id))"), "Catalog-only commercial products must remain visible so their unverified recipe state can be explained.")
+	_check(hud_source.contains("collect.disabled = false") and hud_source.contains("City Storage has no free slot for this finished product."), "A full warehouse must leave Collect tappable and route the shortage to the advisor.")
+	_check(hud_source.contains("star_button.disabled = false") and hud_source.contains("add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS"), "Store Star and queue-slot actions must remain tappable when their only blocker is currency or Level.")
+	_check(hud_source.contains("The next queue slot costs %d SimCash") and hud_source.contains("This Store Star upgrade costs §%s"), "Store Star and queue-slot purchases must explain exact currency shortages through the advisor.")
 	_check(tutorial_source.contains('var option_id := "residential_1"') and tutorial_source.contains("choose Small House"), "The home tutorial must target the exact Level 1 Small House catalog ID and describe its real label.")
 	_check(not tutorial_source.contains('var option_id := "residential_villa"'), "The home tutorial must not target the nonexistent residential_villa catalog entry.")
 	_check(hud_source.contains('definition_category := "park" if category == "parks" else category') and hud_source.contains("str(type_id), title"), "The residential submenu must be populated from actual BuildManager type IDs rather than tutorial-invented IDs.")
@@ -7297,7 +7303,10 @@ func _run_gameplay_test() -> void:
 	StorageManager.items = {"occupied":1}
 	production_hud.open_production_panel(factory)
 	var storage_full_collect := production_hud.production_panel.find_child("CollectSlot0", true, false) as Button
-	_check(storage_full_collect != null and storage_full_collect.disabled and storage_full_collect.text == "STORAGE FULL", "A ready product must show a disabled Storage Full collection state when the warehouse is full.")
+	_check(storage_full_collect != null and not storage_full_collect.disabled and storage_full_collect.text == "STORAGE FULL", "A ready product must keep Collect tappable and label the full-storage blocker.")
+	if storage_full_collect:
+		storage_full_collect.emit_signal("pressed")
+	_check(production_hud._unlock_advisor_message != null and production_hud._unlock_advisor_message.text.contains("no free slot"), "Tapping Collect with a full warehouse must open the contextual advisor.")
 	_check(not factory_component.collect(0) and bool(factory_component.get_slot(0).get("ready",false)), "Storage full must block Collect while preserving the ready output.")
 	StorageManager.capacity = 50
 	StorageManager.items = {}
