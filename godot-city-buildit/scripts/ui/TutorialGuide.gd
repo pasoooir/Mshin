@@ -35,6 +35,14 @@ const STEP_DATA: Array[Dictionary] = [
 		"result": "YOU SHOULD SEE  Your city name is saved with your city."
 	},
 	{
+		"id": "road",
+		"target": "Tool_Road",
+		"title": "Build your first road",
+		"description": "Tap Roads, choose Build Road, then follow the moving finger from the city entrance along the asphalt. Draw the snapped road and confirm or cancel the preview.",
+		"hint": "TAP IN ORDER  Roads  →  Build Road  →  Drag from the entrance  →  Confirm",
+		"result": "YOU SHOULD SEE  A connected asphalt road added to your city after confirmation."
+	},
+	{
 		"id": "home",
 		"target": "Tool_Residential",
 		"title": "Build your first home",
@@ -86,6 +94,7 @@ const STEP_DATA: Array[Dictionary] = [
 
 var milestones: Dictionary = {
 	"city_name": false,
+	"road": false,
 	"home": false,
 	"factory": false,
 	"raw": false,
@@ -132,9 +141,15 @@ func _initialize_after_city_restore() -> void:
 		_show_completion()
 	else:
 		_refresh_guide()
-	# Keep the opening city view unobstructed. The complete coach remains one tap away.
-	_dismissed = true
-	_panel.hide()
+	# First-time onboarding is visible automatically. Players can dismiss it,
+	# but the initial road pointer must not depend on discovering the help button.
+	_dismissed = completed
+	if completed:
+		_panel.hide()
+	else:
+		_panel.show()
+		_layout_guide_panel()
+		_update_finger_pointer()
 
 func _build_coach_toggle_button() -> void:
 	var coach_button := Button.new()
@@ -179,6 +194,16 @@ func _connect_gameplay_events() -> void:
 		BuildManager.building_placed.connect(_on_building_placed)
 	if not ProductionManager.item_produced.is_connected(_on_item_produced):
 		ProductionManager.item_produced.connect(_on_item_produced)
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	if road_system != null and not road_system.road_placed.is_connected(_on_tutorial_road_placed):
+		road_system.road_placed.connect(_on_tutorial_road_placed)
+
+func _on_tutorial_road_placed(_grid_position: Vector2i) -> void:
+	if current_step != 1 or bool(milestones.get("road", false)):
+		return
+	milestones["road"] = true
+	_advance_completed_steps()
 
 func _sync_existing_city_state() -> void:
 	for building in BuildManager.buildings.values():
@@ -206,6 +231,12 @@ func _sync_existing_city_state() -> void:
 			milestones["crafted"] = true
 	if not GameManager.city_name.strip_edges().is_empty():
 		milestones["city_name"] = true
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	# The seeded Gateway corridor contains exactly 50 logical lane cells.
+	# More cells indicate that this city already has a player-built road.
+	if road_system != null and road_system.roads.size() > 50:
+		milestones["road"] = true
 	_advance_completed_steps()
 
 func _on_building_placed(building_data: Dictionary) -> void:
@@ -539,7 +570,21 @@ func _update_finger_pointer() -> void:
 	var target: Control = null
 	var world_target := Vector3.ZERO
 	var has_world_target := false
-	if is_instance_valid(hud):
+	if step_id == "road":
+		if is_instance_valid(hud):
+			var road_system = get_tree().current_scene.get_node_or_null("World/RoadSystem") if get_tree().current_scene else null
+			if road_system != null and road_system.is_road_mode:
+				var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
+				var route_x := lerpf(-23.0, 1.0, route_phase)
+				world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
+				has_world_target = true
+			else:
+				var active_category := str(hud.get("active_category"))
+				if active_category == "road":
+					target = hud.find_child("road_build", true, false) as Control
+				else:
+					target = hud.find_child("Tool_Road", true, false) as Control
+	elif is_instance_valid(hud):
 		match step_id:
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
