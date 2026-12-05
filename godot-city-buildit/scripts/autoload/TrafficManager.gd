@@ -497,14 +497,21 @@ func _is_city_traffic_segment(vehicle: TrafficVehicle) -> bool:
 	var on_gateway_connector := from_cell.y == -1 and to_cell.y == -1 and from_cell.x >= HIGHWAY_GRID_X and from_cell.x <= -23 and to_cell.x >= HIGHWAY_GRID_X and to_cell.x <= -23
 	return not on_motorway and not on_gateway_connector
 
+func _vehicle_world_position(vehicle: TrafficVehicle) -> Vector3:
+	# Production vehicles are parented under the world, while isolated traffic
+	# probes in headless gameplay tests may be detached. Reading global_position
+	# on a detached Node3D emits get_global_transform errors; local position is
+	# the correct world-space fallback for these root-level fixtures.
+	return vehicle.global_position if vehicle.is_inside_tree() else vehicle.position
+
 func _city_longitudinal_gap(vehicle: TrafficVehicle, other: TrafficVehicle) -> float:
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
-	return (other.global_position - vehicle.global_position).dot(forward)
+	return (_vehicle_world_position(other) - _vehicle_world_position(vehicle)).dot(forward)
 
 func _city_lanes_match(vehicle: TrafficVehicle, other: TrafficVehicle) -> bool:
 	var forward := Vector3(float(vehicle.lane_direction.x), 0.0, float(vehicle.lane_direction.y)).normalized()
 	var right := Vector3(-forward.z, 0.0, forward.x)
-	var lateral_separation := absf((other.global_position - vehicle.global_position).dot(right))
+	var lateral_separation := absf((_vehicle_world_position(other) - _vehicle_world_position(vehicle)).dot(right))
 	return lateral_separation < 0.95
 
 func _find_city_leader(vehicle: TrafficVehicle, passing_lane: bool) -> Dictionary:
@@ -651,7 +658,7 @@ func get_safe_vehicle_speed(vehicle: TrafficVehicle, desired_speed: float) -> fl
 	for other in _active_vehicles:
 		if not is_instance_valid(other) or other == vehicle:
 			continue
-		var offset := other.global_position - vehicle.global_position
+		var offset := _vehicle_world_position(other) - _vehicle_world_position(vehicle)
 		var ahead := offset.dot(forward)
 		if ahead > 0.0 and ahead < 1.8 and Vector2(offset.x, offset.z).length() < 1.8:
 			return 0.0
