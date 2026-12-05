@@ -7492,13 +7492,19 @@ func _run_gameplay_test() -> void:
 	_check(road_system.get_road_upgrade_error(RoadSystemScript.GATEWAY_ROAD_CELL).contains("Gateway"), "The permanent highway Gateway must not be upgraded.")
 
 	# Bulldozing an upgraded tile refunds half of its most recent upgrade only.
+	# The road tutorial test deliberately restores the connected Gateway run at
+	# x=18 after testing whole-run demolition, so this cell is already occupied.
+	# Reuse that connected tile instead of trying to place a duplicate isolated tile.
 	GameManager.level = 9
 	var refund_test_cell := Vector2i(18, 0)
-	_check(road_system.place_road(refund_test_cell), "Could not create the isolated road tile for the upgrade-refund test.")
+	if not road_system.has_road(refund_test_cell):
+		_check(road_system.place_road(refund_test_cell), "Could not create the connected road tile for the upgrade-refund test.")
+	_check(road_system.get_road_level(refund_test_cell) == 1, "Refund-test road must start at the base road tier.")
 	_check(road_system.upgrade_road(refund_test_cell), "Refund test road could not be upgraded to four lanes.")
 	var money_before_refund := EconomyManager.simoleons
 	_check(road_system.remove_road(refund_test_cell), "Could not bulldoze the upgraded refund-test road.")
 	_check(EconomyManager.simoleons == money_before_refund + 150, "Bulldozing a four-lane road must refund 50% of its latest 300-Simoleon upgrade.")
+	_check(road_system.restore_road(refund_test_cell), "Could not restore the connected road fixture after refund verification.")
 	GameManager.level = saved_level_before_road_test
 	EconomyManager.simoleons = saved_money_before_road_test
 	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
