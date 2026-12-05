@@ -1309,21 +1309,21 @@ for group_id in ["power", "water", "sewage", "waste", "fire", "police", "health"
         errors.append(f"Services group is missing or out of order: {group_id}")
 
 service_menu_ids = set()
-for group_match in re.finditer(r'"id":"([a-z0-9_]+)", "label":"[^"]+", "buildings":\\[([^\\]]*)\\]', services_hud):
+for group_match in re.finditer(r'"id":"([a-z0-9_]+)", "label":"[^"]+", "buildings":\[([^\]]*)\]', services_hud):
     group_id, raw_ids = group_match.groups()
     group_building_ids = re.findall(r'"([a-z0-9_]+)"', raw_ids)
     if not group_building_ids:
         errors.append(f"Service group has no selectable buildings: {group_id}")
     for service_id in group_building_ids:
         service_menu_ids.add(service_id)
-        definition_match = re.search(r'"' + re.escape(service_id) + r'": \\{([^\\n]+)\\}', build_manager)
+        definition_match = re.search(r'"' + re.escape(service_id) + r'": \{([^\n]+)\}', build_manager)
         if definition_match is None:
             errors.append(f"Service menu references an undefined building: {service_id}")
             continue
         definition = definition_match.group(1)
         if '"category":"service"' not in definition or f'"service_group":"{group_id}"' not in definition:
             errors.append(f"Service menu/catalog group mismatch: {group_id}/{service_id}")
-catalog_service_ids = set(re.findall(r'^\\s*"([a-z0-9_]+)": \\{[^\\n]*"category":"service"', build_manager, re.M))
+catalog_service_ids = set(re.findall(r'^\s*"([a-z0-9_]+)": \{[^\n]*"category":"service"', build_manager, re.M))
 for service_id in sorted(catalog_service_ids - service_menu_ids):
     errors.append(f"Service catalog item is missing from Services menu: {service_id}")
 for service_id in sorted(service_menu_ids - catalog_service_ids):
