@@ -805,6 +805,12 @@ func _build_round_trip_route_from(start: Vector2i) -> Array[Vector2i]:
 	for index in range(outbound.size() - 2, -1, -1):
 		round_trip.append(outbound[index])
 	return round_trip
+func _node_world_position(node: Node3D) -> Vector3:
+	# Test fixtures may be queried before they are attached to the live scene.
+	# Node3D.global_position reads get_global_transform() and emits an engine
+	# error for detached nodes; root-level fixtures use their local position.
+	return node.global_position if node.is_inside_tree() else node.position
+
 func _get_station_access_road(station: Node3D) -> Vector2i:
 	var road_system = _get_road_system()
 	if not road_system or not is_instance_valid(station):
@@ -827,7 +833,7 @@ func _get_station_access_road(station: Node3D) -> Vector2i:
 			candidates.append(cell)
 	var footprint_center := Vector3(
 		footprint_origin.x + float(size.x) * BuildManager.GRID_SIZE * 0.5,
-		station.global_position.y,
+		_node_world_position(station).y,
 		footprint_origin.y + float(size.y) * BuildManager.GRID_SIZE * 0.5
 	)
 	var best := Vector2i(2147483647, 2147483647)
@@ -854,14 +860,15 @@ func build_station_patrol_route(station: Node3D) -> Array[Vector2i]:
 
 func _station_exit_position(station: Node3D, road_cell: Vector2i) -> Vector3:
 	var road_position := BuildManager.grid_to_world(road_cell)
-	var direction := Vector3(road_position.x - station.global_position.x, 0.0, road_position.z - station.global_position.z)
+	var station_position := _node_world_position(station)
+	var direction := Vector3(road_position.x - station_position.x, 0.0, road_position.z - station_position.z)
 	if direction.length_squared() < 0.001:
 		direction = Vector3.FORWARD
 	direction = direction.normalized()
 	var definition: Dictionary = station.get("definition")
 	var size: Vector2i = definition.get("size", Vector2i.ONE)
 	var origin_variant: Variant = station.get("world_footprint_origin")
-	var footprint_center := station.global_position
+	var footprint_center := station_position
 	if origin_variant is Vector2 and origin_variant.is_finite():
 		footprint_center.x = origin_variant.x + float(size.x) * BuildManager.GRID_SIZE * 0.5
 		footprint_center.z = origin_variant.y + float(size.y) * BuildManager.GRID_SIZE * 0.5
