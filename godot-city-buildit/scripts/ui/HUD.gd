@@ -3268,6 +3268,20 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 	var slot_index := _find_first_available_production_slot(component)
 	var payload := {"kind": "production_item", "item_id": item_id, "building_id": building.get_instance_id()}
 
+	# A product-card tap is an inspection/order request, not consent to launch
+	# an automatic supplier chain. Missing physical inputs must stop here so
+	# the player can inspect the exact shortage and explicitly choose PRODUCE
+	# FULL CHAIN from the detail panel. This check must precede both the
+	# operational-building gate and the queue acceptance path.
+	if not component.is_factory:
+		var tapped_recipe := ProductionManager.get_recipe(item_id)
+		if not tapped_recipe.is_empty() and str(tapped_recipe.get("store", "")) == str(component.shop_id):
+			var tapped_missing := ProductionManager.get_missing_inputs_text(item_id)
+			if not tapped_missing.is_empty():
+				_show_production_item_details(building, item_id, slot_index)
+				status_label.text = "Missing City Storage: " + tapped_missing
+				return
+
 	if not BuildManager.is_production_building_operational(building):
 		_show_production_item_details(building, item_id, slot_index)
 		# Preserve the concrete recipe shortage shown by the detail panel.
