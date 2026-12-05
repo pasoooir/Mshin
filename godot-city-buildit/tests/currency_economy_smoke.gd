@@ -569,17 +569,95 @@ func _ready() -> void:
 		failures.append("Simoleons plus did not open the dedicated conversion popup")
 	if popup_controller.find_child("CitySupplyMarketHeading", true, false) == null or popup_controller.find_child("GlobalTradeMarketLocked", true, false) == null:
 		failures.append("Simoleons popup did not enforce the Global Trade HQ progression gate")
+	var locked_market_requirements := popup_controller.find_child("GlobalTradeMarketRequirements", true, false) as Button
+	if locked_market_requirements == null or locked_market_requirements.disabled:
+		failures.append("Locked Global Trade HQ must expose a tappable requirements action.")
+	elif locked_market_requirements:
+		locked_market_requirements.emit_signal("pressed")
+		if not popup_controller._status.text.contains("10,000 city population"):
+			failures.append("Global Trade HQ requirements tap did not explain the population/building gate.")
+
+	# Once Global Trade HQ is operational, a market offer remains tappable
+	# when the player lacks currency or warehouse space.
+	GameManager.population = 10000
+	var ui_trade_hq = load("res://scenes/buildings/Building.tscn").instantiate()
+	ui_trade_hq.building_type = "global_trade_hq"
+	ui_trade_hq.status = "completed"
+	add_child(ui_trade_hq)
+	BuildManager.buildings["currency_smoke_ui_global_trade_hq"] = ui_trade_hq
+	TradeManager.market_offers = [{"item_id": "metal", "amount": 5, "price": 75, "sold": false}]
+	EconomyManager.simoleons = 0
+	StorageManager.from_save_dict({"capacity": 100, "items": {}})
+	popup_controller.open_conversion()
+	await get_tree().process_frame
+	var market_buy_button := popup_controller.find_child("BuyGlobalTradeOffer_0", true, false) as Button
+	if market_buy_button == null or market_buy_button.disabled:
+		failures.append("Global Trade offer must remain tappable when Simoleons are insufficient.")
+	elif market_buy_button:
+		market_buy_button.emit_signal("pressed")
+		if not popup_controller._status.text.contains("costs §75"):
+			failures.append("Global Trade offer tap did not explain the exact Simoleon shortfall.")
+	EconomyManager.simoleons = 1000
+	StorageManager.from_save_dict({"capacity": 5, "items": {"metal": 5}})
+	TradeManager.market_offers = [{"item_id": "metal", "amount": 1, "price": 15, "sold": false}]
+	popup_controller.open_conversion()
+	await get_tree().process_frame
+	market_buy_button = popup_controller.find_child("BuyGlobalTradeOffer_0", true, false) as Button
+	if market_buy_button == null or market_buy_button.disabled:
+		failures.append("Global Trade offer must remain tappable when City Storage is full.")
+	elif market_buy_button:
+		market_buy_button.emit_signal("pressed")
+		if not popup_controller._status.text.contains("only 0 free slots"):
+			failures.append("Global Trade offer tap did not explain the exact storage-capacity shortfall.")
+	ui_trade_hq.queue_free()
+	BuildManager.buildings = original_buildings
+	TradeManager.from_save_dict(original_trade)
+	GameManager.population = original_population
+	StorageManager.from_save_dict(original_storage)
+	EconomyManager.simoleons = 6000
+
 	popup_controller.open_store()
 	await get_tree().process_frame
 	if not popup_controller.visible or popup_controller.find_child("CurrencyPopupScroll", true, false) == null:
 		failures.append("SimCash plus did not open the dedicated store popup")
 	if popup_controller.find_child("CityProgressBoostsHeading", true, false) == null:
 		failures.append("SimCash popup did not expose city progress acceleration controls")
-	if popup_controller.find_child("BuyExpansionItem_dozer_wheel", true, false) == null:
-		failures.append("SimCash popup did not expose expansion Special Item purchases")
+	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL - 1
+	popup_controller.open_store()
+	await get_tree().process_frame
+	var expansion_requirements_button := popup_controller.find_child("LandExpansionItemsRequirements", true, false) as Button
+	if expansion_requirements_button == null or expansion_requirements_button.disabled:
+		failures.append("Level-locked expansion items must expose a tappable Level-requirements action.")
+	elif expansion_requirements_button:
+		expansion_requirements_button.emit_signal("pressed")
+		if not popup_controller._status.text.contains("unlocks at Mayor Level 10"):
+			failures.append("Expansion item Level-requirements tap did not show the correct Mayor Level.")
+	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
+	EconomyManager.sim_cash = 10
+	popup_controller.open_store()
+	await get_tree().process_frame
+	var expansion_buy_button := popup_controller.find_child("BuyExpansionItem_dozer_wheel", true, false) as Button
+	if expansion_buy_button == null or expansion_buy_button.disabled:
+		failures.append("Expansion Special Item must remain tappable when SimCash is insufficient.")
+	elif expansion_buy_button:
+		expansion_buy_button.emit_signal("pressed")
+		if not popup_controller._status.text.contains("costs 24 SimCash"):
+			failures.append("Expansion Special Item tap did not explain the exact SimCash shortfall.")
+	EconomyManager.sim_cash = 100
+	StorageManager.from_save_dict({"capacity": 1, "items": {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}})
+	popup_controller.open_store()
+	await get_tree().process_frame
+	expansion_buy_button = popup_controller.find_child("BuyExpansionItem_dozer_wheel", true, false) as Button
+	if expansion_buy_button:
+		expansion_buy_button.emit_signal("pressed")
+		if not popup_controller._status.text.contains("City Storage is full"):
+			failures.append("Expansion Special Item tap did not explain full City Storage.")
 	popup_controller.close_panel()
 	popup_controller.queue_free()
 	GameManager.level = original_level
+	StorageManager.from_save_dict(original_storage)
+	EconomyManager.sim_cash = original_cash
+	EconomyManager.simoleons = original_simoleons
 
 	var ledger_snapshot := PaymentManager.to_save_dict()
 	PaymentManager.from_save_dict(ledger_snapshot)
