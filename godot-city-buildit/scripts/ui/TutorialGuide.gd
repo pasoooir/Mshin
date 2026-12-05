@@ -265,6 +265,10 @@ func _connect_gameplay_events() -> void:
 		BuildManager.building_placed.connect(_on_building_placed)
 	if not ProductionManager.item_collected.is_connected(_on_item_collected):
 		ProductionManager.item_collected.connect(_on_item_collected)
+	# Reconnect to the exact starter home after save restoration. Upgrade
+	# completion is signalled by Building only after the stage has really changed.
+	for building in BuildManager.buildings.values():
+		_connect_home_upgrade_event(building)
 	var scene := get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system != null and not road_system.road_placed.is_connected(_on_tutorial_road_placed):
@@ -335,12 +339,38 @@ static func get_production_tutorial_milestone(item_id: String, active_step: Stri
 	return ""
 
 
+static func get_upgrade_tutorial_milestone(building_type_id: String, completed_stage: int) -> String:
+	# The lesson is specifically about upgrading the Small House placed earlier.
+	return "upgrade" if building_type_id == "residential_1" and completed_stage >= 2 else ""
+
+
+func _connect_home_upgrade_event(building: Node) -> void:
+	if not is_instance_valid(building) or str(building.get("building_type")) != "residential_1":
+		return
+	if building.has_signal("upgraded") and not building.upgraded.is_connected(_on_tutorial_home_upgraded):
+		building.upgraded.connect(_on_tutorial_home_upgraded)
+
+
+func _on_tutorial_home_upgraded(new_stage: int) -> void:
+	if current_step >= STEP_DATA.size():
+		return
+	var active_step := str(STEP_DATA[current_step].get("id", ""))
+	var milestone := get_upgrade_tutorial_milestone("residential_1", new_stage)
+	if active_step != "upgrade" or milestone.is_empty():
+		return
+	milestones[milestone] = true
+	_advance_completed_steps()
+
+
 func _on_building_placed(building_data: Dictionary) -> void:
 	var type_id := str(building_data.get("type", ""))
 	var category := str(BuildManager.building_types.get(type_id, {}).get("category", ""))
 	var milestone := get_building_tutorial_milestone(category, type_id)
 	if milestone.is_empty():
 		return
+	if milestone == "home":
+		for placed_building in BuildManager.buildings.values():
+			_connect_home_upgrade_event(placed_building)
 	# BuildManager emits this signal only after a valid placement has been
 	# registered in the city; selecting a catalog card is never sufficient.
 	milestones[milestone] = true
@@ -376,15 +406,6 @@ func _process(delta: float) -> void:
 	_update_finger_pointer()
 	if is_instance_valid(_target_highlight) and _target_highlight.visible:
 		_target_highlight.modulate.a = 0.76 + 0.24 * sin(_finger_elapsed * 4.0)
-	if bool(milestones.get("home", false)) and not bool(milestones.get("upgrade", false)):
-		for building in BuildManager.buildings.values():
-			if not is_instance_valid(building):
-				continue
-			var type_id := str(building.get("building_type"))
-			if str(BuildManager.building_types.get(type_id, {}).get("category", "")) == "residential" and int(building.get("upgrade_stage")) >= 2:
-				milestones["upgrade"] = true
-				_advance_completed_steps()
-				break
 
 func _build_guide_panel() -> void:
 	_panel = PanelContainer.new()
