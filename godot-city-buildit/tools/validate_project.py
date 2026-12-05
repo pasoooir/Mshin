@@ -681,9 +681,26 @@ for contract in [
     "func _show_unlock_advisor(item_title: String, reason: String, next_step: String = \"\") -> void:",
     "res://assets/icons/ui/advisor.png",
     "AdvisorMessagePanel",
+    "buy_item.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL",
+    "upgrade.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY",
+    "advisor_requested.connect(_on_land_expansion_advisor_requested)",
+    "Missing upgrade items: ",
+    "Trade Depot feature is available in the catalog",
+    "list_button.disabled = false",
+    "collect.disabled = false",
+    "cancel.disabled = false",
+    "buy.disabled = bool(offer.get(\"sold\", false))",
+    "load_button.disabled = delivered",
+    "Cargo manifest requires %d units",
 ]:
     if contract not in hud:
         errors.append(f"Level-first advisor contract is missing: {contract}")
+
+land_panel_path = ROOT / "scripts/ui/LandExpansionPanel.gd"
+land_panel = land_panel_path.read_text(encoding="utf-8") if land_panel_path.is_file() else ""
+for contract in ["signal advisor_requested", "advisor_requested.emit"]:
+    if contract not in land_panel:
+        errors.append(f"Land expansion advisor contract is missing: {contract}")
 
 production = (ROOT / "scripts/autoload/ProductionManager.gd").read_text(encoding="utf-8")
 # ProductionManager is the single source of truth for item identities. StorageManager
