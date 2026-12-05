@@ -2315,7 +2315,7 @@ func open_construction_cancel_panel(building: Building) -> void:
 		int(building.construction_reserved_simoleons), ", ".join(refund_lines) if not refund_lines.is_empty() else "no reserved materials"
 	]
 	dialog.get_ok_button().text = "CANCEL CONSTRUCTION"
-	dialog.get_ok_button().disabled = refund_total > StorageManager.get_free()
+	dialog.get_ok_button().disabled = false
 	dialog.confirmed.connect(_cancel_construction_site.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -2359,7 +2359,7 @@ func open_building_upgrade_panel(building: Building) -> void:
 			stage + 1, building.get_upgrade_remaining_seconds(), int(building.upgrade_reserved_simoleons), ", ".join(refund_lines)
 		]
 		dialog.get_ok_button().text = "CANCEL UPGRADE"
-		dialog.get_ok_button().disabled = refund_total > StorageManager.get_free()
+		dialog.get_ok_button().disabled = false
 		dialog.confirmed.connect(_cancel_non_residential_upgrade.bind(building))
 	else:
 		dialog.dialog_text = "Level %d → %d\nCost: §%d\nConstruction time: %ds\nMaterials: %s" % [
@@ -3148,7 +3148,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 			collect.name = "CollectSlot%d" % slot_index
 			var has_room := StorageManager.can_add(item_id, 1)
 			collect.text = "COLLECT" if has_room else "STORAGE FULL"
-			collect.disabled = not has_room
+			collect.disabled = false
 			collect.custom_minimum_size = Vector2(112, 44) * _ui_scale
 			collect.add_theme_font_size_override("font_size", _popup_font_size(12))
 			collect.add_theme_stylebox_override("normal", _toolbar_style(Color("#F1CB59"), Color("#E4B43B")))
@@ -4433,10 +4433,10 @@ func open_city_needs_panel() -> void:
 			action.text = "BUILD" if supplier_status == "not_built" else ("BUILDING" if supplier_status == "constructing" else ("VIEW" if supplier_status == "catalog_only" else "PRODUCE"))
 		else:
 			action.text = "COLLECT" if int(item.get("ready", 0)) > 0 else "COVERED"
-		action.disabled = supplier_list.is_empty() or (int(item.get("deficit", 0)) <= 0 and int(item.get("ready", 0)) <= 0)
+		action.disabled = int(item.get("deficit", 0)) <= 0 and int(item.get("ready", 0)) <= 0
 		action.add_theme_stylebox_override("normal", _toolbar_style(Color("#E9BF45"), Color("#F8D978")))
 		if not supplier_list.is_empty():
-			action.pressed.connect(_open_city_need_supplier.bind(supplier_list[0]))
+			action.pressed.connect(_open_city_need_supplier_or_explain.bind(item))
 		row_layout.add_child(action)
 	var orders_title := Label.new()
 	orders_title.text = "ACTIVE PRODUCTION QUEUE"
@@ -4501,7 +4501,7 @@ func open_city_needs_panel() -> void:
 		var home_button := Button.new()
 		var home_upgrading := bool(home.get("upgrading", false))
 		home_button.text = "UPGRADING" if home_upgrading else ("UPGRADE" if bool(home.get("ready", false)) and int(home.get("stage", 1)) < 6 else "WAITING")
-		home_button.disabled = home_upgrading or not bool(home.get("ready", false)) or int(home.get("stage", 1)) >= 6
+		home_button.disabled = home_upgrading or int(home.get("stage", 1)) >= 6
 		home_button.add_theme_stylebox_override("normal", _toolbar_style(Color("#55B96A"), Color("#A6E4A9")))
 		home_button.pressed.connect(_upgrade_home_from_dashboard.bind(str(home.get("building_id", ""))))
 		home_header.add_child(home_button)
@@ -4855,8 +4855,8 @@ func open_residential_panel(building: Building) -> void:
 		var cancel_upgrade := Button.new()
 		cancel_upgrade.name = "ResidentialCancelUpgradeButton"
 		cancel_upgrade.text = "CANCEL UPGRADE · REFUND MATERIALS"
-		cancel_upgrade.disabled = refund_total > StorageManager.get_free()
-		cancel_upgrade.tooltip_text = "Return: " + ", ".join(refund_parts) if not cancel_upgrade.disabled else "Free City Storage space before canceling to receive all materials."
+		cancel_upgrade.disabled = false
+		cancel_upgrade.tooltip_text = "Return: " + ", ".join(refund_parts) + " · Tap to review any storage requirement."
 		cancel_upgrade.custom_minimum_size.y = 44 * _ui_scale
 		cancel_upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#C65C52"), Color("#F0A49C")))
 		cancel_upgrade.pressed.connect(_cancel_residential_upgrade_from_panel.bind(building))
@@ -5069,7 +5069,7 @@ func _open_epic_project_panel(building: Building) -> void:
 		task_row.add_child(task_label)
 		var contribute := Button.new()
 		contribute.text = "CONTRIBUTE"
-		contribute.disabled = StorageManager.get_count(item_id) < amount
+		contribute.disabled = false
 		contribute.pressed.connect(_contribute_epic_task_from_panel.bind(str(task.get("id", "")), building))
 		task_row.add_child(contribute)
 
@@ -5988,7 +5988,7 @@ func _build_player_market_content(parent: VBoxContainer) -> void:
 		row.add_child(info)
 		var buy := Button.new()
 		buy.text = "BUY"
-		buy.disabled = EconomyManager.simoleons < total_price or StorageManager.get_free() < quantity
+		buy.disabled = false
 		buy.pressed.connect(_buy_player_market_listing.bind(listing_id))
 		row.add_child(buy)
 
@@ -6010,7 +6010,7 @@ func _build_player_market_content(parent: VBoxContainer) -> void:
 		row.add_child(item_label)
 		var sell := Button.new()
 		sell.text = "SELL 1 · §%d" % ProductionManager.get_item_value(item_id)
-		sell.disabled = not TradeManager.is_trade_eligible_item(item_id) or count < 1 or ProductionManager.get_item_value(item_id) <= 0
+		sell.disabled = false
 		sell.pressed.connect(_list_player_market_item.bind(item_id))
 		row.add_child(sell)
 
