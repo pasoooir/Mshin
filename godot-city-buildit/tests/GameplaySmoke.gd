@@ -1226,11 +1226,19 @@ func _test_construction_cancellation_ui() -> void:
 		_check(StorageManager.add_items({"wood": filler_amount}), "Could not fill storage to test construction refund safety.")
 	_check(not BuildManager.cancel_construction(building), "Construction cancellation must refuse to destroy a paid BOM when storage is full.")
 	_check(BuildManager.buildings.get(building_id) == building and building.status == "constructing", "A storage-blocked construction cancellation must leave the site registered and intact.")
+	var hud = scene_root.get_node_or_null("HUD")
+	_check(is_instance_valid(hud), "Construction cancellation smoke test requires the live HUD.")
+	if is_instance_valid(hud):
+		hud.open_construction_cancel_panel(building)
+		await get_tree().process_frame
+		var full_storage_dialog := hud.find_child("ConstructionCancellationDialog", true, false) as ConfirmationDialog
+		_check(full_storage_dialog != null and not full_storage_dialog.get_ok_button().disabled, "Construction cancellation must remain tappable when its refund is blocked by full storage.")
+		if full_storage_dialog != null:
+			await _tap_mouse_control(full_storage_dialog.get_ok_button())
+		_check(BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "Tapping a storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
 	if filler_amount > 0:
 		_check(StorageManager.remove_item("wood", filler_amount), "Could not free storage space for the construction refund.")
 	var refund_ledger_sequence_before := EconomyManager.transaction_sequence
-	var hud = scene_root.get_node_or_null("HUD")
-	_check(is_instance_valid(hud), "Construction cancellation smoke test requires the live HUD.")
 	if is_instance_valid(hud):
 		hud.open_construction_cancel_panel(building)
 		await get_tree().process_frame
@@ -1294,10 +1302,21 @@ func _test_residential_upgrade_cancel_ui() -> void:
 		home.cancel_upgrade()
 		StorageManager.from_save_dict(previous_storage)
 		return
+	var refund_fill := StorageManager.get_free()
+	if refund_fill > 0:
+		_check(StorageManager.add_items({"wood": refund_fill}), "Could not fill storage to test residential cancellation refund safety.")
 	hud.open_residential_panel(home)
 	await get_tree().process_frame
 	var cancel_button := hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
-	_check(cancel_button != null and not cancel_button.disabled, "An active residential upgrade must expose an enabled cancel-and-refund action when storage has room.")
+	_check(cancel_button != null and not cancel_button.disabled, "An active residential upgrade must keep its cancel action tappable when storage is full.")
+	if cancel_button:
+		await _tap_mouse_control(cancel_button)
+	_check(home.upgrade_in_progress and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "Tapping residential cancellation with full storage must explain the refund-space blocker without stopping the upgrade.")
+	if refund_fill > 0:
+		_check(StorageManager.remove_item("wood", refund_fill), "Could not free storage space for the residential refund.")
+	hud.open_residential_panel(home)
+	await get_tree().process_frame
+	cancel_button = hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
 	if cancel_button != null and not cancel_button.disabled:
 		await _tap_mouse_control(cancel_button)
 	_check(not home.upgrade_in_progress, "Tapping the residential cancel action must stop the upgrade timer.")
