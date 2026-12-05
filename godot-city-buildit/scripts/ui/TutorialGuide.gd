@@ -1045,7 +1045,7 @@ static func get_step_required_level(step_id: String) -> int:
 		"storage_upgrade":
 			return CityRules.STORAGE_UPGRADE_UNLOCK_LEVEL
 		"land_expansion":
-			return LandExpansionManager.MIN_EXPANSION_LEVEL
+			return CityRules.LAND_EXPANSION_UNLOCK_LEVEL
 		_:
 			return 1
 
@@ -1127,7 +1127,7 @@ func from_save_dict(data: Dictionary) -> void:
 			milestones[key] = bool(saved_milestones.get(key, false))
 		if completed and (not saved_milestones.has("storage_upgrade") or not saved_milestones.has("land_expansion")):
 			completed = false
-			current_step = 8
+			current_step = STEP_DATA.size() - 2
 	if completed:
 		current_step = STEP_DATA.size()
 	if is_instance_valid(_panel):
@@ -1153,7 +1153,7 @@ func _load_progress() -> void:
 			milestones[key] = bool(saved_milestones.get(key, false))
 		if completed and (not saved_milestones.has("storage_upgrade") or not saved_milestones.has("land_expansion")):
 			completed = false
-			current_step = 8
+			current_step = STEP_DATA.size() - 2
 	# A pre-city-name save must not silently skip the new real input step,
 	# even if an older tutorial version had already been marked complete.
 	if not has_city_name_history and GameManager.city_name.is_empty():
