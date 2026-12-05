@@ -67,6 +67,7 @@ func _ready() -> void:
 	_test_straight_road_bulldoze_run()
 	_test_first_run_road_tutorial_contract()
 	_test_tutorial_target_highlight_geometry()
+	_test_road_tutorial_phase_transitions()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -96,6 +97,25 @@ func _test_tutorial_target_highlight_geometry() -> void:
 	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	_check(tutorial_source.contains("class TutorialTargetHighlight extends Control") and tutorial_source.contains("mouse_filter = Control.MOUSE_FILTER_IGNORE"), "The tutorial highlight must be a non-interactive visual layer that cannot intercept gameplay touches.")
 	_check(tutorial_source.contains("_position_target_highlight(target)") and tutorial_source.contains("_hide_target_highlight()"), "The hand's real UI target must drive the highlight, and stale highlights must be cleared when the target changes or disappears.")
+
+
+
+func _test_road_tutorial_phase_transitions() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_tutorial_phase_transitions")
+	_check(TutorialGuideScript.get_road_tutorial_phase("", false, 0, false) == "select_roads", "The first road tutorial phase must direct the player to the real Roads toolbar category.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", false, 0, false) == "select_build_road", "Opening Roads must advance the pointer to the actual Build Road control.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", true, 0, false) == "draw_preview", "Selecting Build Road must move the tutorial into route drawing without claiming that asphalt has been built.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", true, 3, false) == "confirm_preview", "A non-empty pending road route must target the actual confirmation step.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", true, 0, false) == "draw_preview", "Cancelling a pending route must return the tutorial to drawing instead of completing the lesson.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", false, 0, true) == "road_complete", "Only the committed road milestone may complete the road tutorial phase.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_check(tutorial_source.contains("find_child(\"ConfirmRoadButton\", true, false)") and tutorial_source.contains("_refresh_road_tutorial_copy(road_phase)"), "The tutorial must highlight the live confirmation button and update its instructions from the current road workflow state.")
+	_check(input_source.contains("pending_road_confirmation = route.duplicate()") and input_source.contains("func _confirm_pending_road()") and input_source.contains("func _cancel_pending_road()"), "Road tutorial confirmation and cancellation must use the existing CityInput preview workflow.")
+	_check(input_source.contains("_commit_road_path(route)") and input_source.contains("roads.clear_road_preview()"), "Confirm must commit the pending route while Cancel clears the preview.")
+	_check(road_source.contains("road_placed.emit(cell)") and input_source.contains("roads.place_road_path(route)"), "The road milestone must be driven by the real committed road_placed event, not by opening the tool or drawing a preview.")
+
 
 
 func _test_building_placement_geometry_profile() -> void:
