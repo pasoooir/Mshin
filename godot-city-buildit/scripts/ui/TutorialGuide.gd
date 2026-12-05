@@ -263,8 +263,8 @@ func _animate_guide_panel(should_show: bool) -> void:
 func _connect_gameplay_events() -> void:
 	if not BuildManager.building_placed.is_connected(_on_building_placed):
 		BuildManager.building_placed.connect(_on_building_placed)
-	if not ProductionManager.item_produced.is_connected(_on_item_produced):
-		ProductionManager.item_produced.connect(_on_item_produced)
+	if not ProductionManager.item_collected.is_connected(_on_item_collected):
+		ProductionManager.item_collected.connect(_on_item_collected)
 	var scene := get_tree().current_scene
 	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
 	if road_system != null and not road_system.road_placed.is_connected(_on_tutorial_road_placed):
@@ -328,7 +328,7 @@ static func get_building_tutorial_milestone(category: String, type_id: String) -
 
 
 static func get_production_tutorial_milestone(item_id: String, active_step: String, supplier_id: String = "") -> String:
-	if active_step == "raw" and item_id == "metal":
+	if active_step == "raw" and item_id == "metal" and supplier_id == "factory_small":
 		return "raw"
 	if active_step == "crafted" and not item_id.is_empty() and supplier_id == "building_supplies":
 		return "crafted"
@@ -346,15 +346,13 @@ func _on_building_placed(building_data: Dictionary) -> void:
 	milestones[milestone] = true
 	_advance_completed_steps()
 
-func _on_item_produced(item_id: String, _amount: int) -> void:
+func _on_item_collected(item_id: String, _amount: int, supplier_id: String) -> void:
 	var active_step := str(STEP_DATA[current_step].get("id", "")) if current_step < STEP_DATA.size() else ""
-	var recipe := ProductionManager.get_recipe(item_id)
-	var supplier_id := str(recipe.get("store", ""))
 	var milestone := get_production_tutorial_milestone(item_id, active_step, supplier_id)
 	if milestone.is_empty():
 		return
-	# Building.collect_production emits this event only after the finished
-	# product has actually entered City Storage.
+	# ProductionComponent.collect and Building.collect_production emit this
+	# source-aware event only after the product has entered City Storage.
 	milestones[milestone] = true
 	_advance_completed_steps()
 
