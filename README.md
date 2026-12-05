@@ -1991,7 +1991,7 @@ The camera change must be assessed together with the city renderer. The followin
 
 ## Advisor hand, target highlighting and event-driven road tutorial — 2026-12-05
 
-This update implements roadmap phases 4 and 5 in the existing `TutorialGuide` and `CityInput` systems. It does not create a parallel tutorial controller or change road placement rules.
+This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`, `CityInput` and `BuildManager` systems. It does not create a parallel tutorial controller or change road placement rules.
 
 - [x] Add a non-interactive target outline around the exact visible HUD control addressed by the advisor finger.
 - [x] Transform all four target corners into the active pointer CanvasLayer coordinate space; account for rotation, scale and canvas offset.
@@ -2005,7 +2005,7 @@ This update implements roadmap phases 4 and 5 in the existing `TutorialGuide` an
 - [x] Web export, Chromium mobile-landscape/touch verification and actual player-built asphalt visual smoke passed on the same PR head: [run 47510963726](https://github.com/pasoooir/Mshin/actions/runs/47510963726).
 - [x] JavaScript and YAML integrity passed on the same PR head: [run 47510963658](https://github.com/pasoooir/Mshin/actions/runs/47510963658).
 - [ ] Physical Android device visual acceptance is still required; Chromium mobile emulation is not a substitute.
-- [ ] PR #913 remains open and must not be merged without explicit user approval.
+- [x] PR #913 was merged as `25c3e3d36c9e3b379d2e2d213a1f3dde2f1fe291`; Godot/Android, Web/Chromium and JS/YAML workflows all passed on that merge commit.
 
 
 ## First-home tutorial — 2026-12-05
@@ -2017,3 +2017,18 @@ This update implements roadmap phases 4 and 5 in the existing `TutorialGuide` an
 - Added deterministic GameplaySmoke contracts for residential/factory/store milestone mapping, rejection of service-category events, exact catalog ID/label alignment, and placement-signal ordering.
 - No new placement system, economy rule, building unlock, or road-access rule is introduced. Existing Save/Load tutorial milestones and the existing construction flow remain authoritative.
 - Automated CI and rendered WebGL/mobile acceptance must be checked on the final commit SHA before this phase is declared validated. Physical Android visual acceptance remains a separate requirement.
+
+
+## Factory and production tutorial contract hardening — 2026-12-05
+
+- [x] Bind the factory milestone to the exact Level 1 catalog entry `factory_small` (Small Factory), rather than any industrial-category placement.
+- [x] Bind the supply-store milestone to `building_supplies`, rather than any commercial-category placement.
+- [x] Bind the home milestone to `residential_1`, preserving the exact Small House lesson.
+- [x] Complete the raw-material lesson only when the collected product is Metal; unrelated raw materials such as Wood cannot skip it.
+- [x] Complete the crafted-product lesson only when the collected product belongs to the Building Supplies supplier; products from other stores cannot skip it.
+- [x] Restore these same exact milestones from existing City Storage inventory after loading, without treating unrelated stock as proof of the demonstrated action.
+- [x] Add deterministic GameplaySmoke contracts for exact building IDs, production product/supplier mapping and the real post-inventory collection signal.
+- [ ] Run Godot GameplaySmoke, Android Debug APK export/signature, WebGL desktop/mobile Chromium checks and JS/YAML integrity on the final phase-7 PR head.
+- [ ] Physical Android visual acceptance remains separate from automated CI.
+
+**Implementation note:** the existing `Building.collect_production()` path adds the completed product to City Storage before emitting `ProductionManager.item_produced`. The tutorial consumes that event and now validates the exact active lesson, product ID and supplier; it does not create or simulate production events.
