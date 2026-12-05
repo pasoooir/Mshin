@@ -711,6 +711,9 @@ for contract in [
     "collect.disabled = false",
     "cancel.disabled = false",
     "buy.disabled = bool(offer.get(\"sold\", false))",
+    "buy.disabled = false",
+    "This listing costs §%s; your current balance is §%s.",
+    "City Storage has only %d free slots.",
     "load_button.disabled = delivered",
     "Cargo manifest requires %d units",
 ]:
@@ -733,7 +736,7 @@ for contract in [
 
 land_panel_path = ROOT / "scripts/ui/LandExpansionPanel.gd"
 land_panel = land_panel_path.read_text(encoding="utf-8") if land_panel_path.is_file() else ""
-for contract in ["signal advisor_requested", "advisor_requested.emit"]:
+for contract in ["signal advisor_requested", "advisor_requested.emit", "confirm_button.disabled = selected_tile == Vector2i(999, 999)"]:
     if contract not in land_panel:
         errors.append(f"Land expansion advisor contract is missing: {contract}")
 
