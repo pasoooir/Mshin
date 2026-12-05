@@ -72,6 +72,7 @@ func _ready() -> void:
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
 	_test_first_run_road_tutorial_contract()
+	_test_startup_loading_contract()
 	_test_level_first_unlock_advisor_contract()
 	_test_tutorial_target_highlight_geometry()
 	_test_road_tutorial_phase_transitions()
@@ -681,6 +682,16 @@ func _test_straight_road_bulldoze_run() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(input_source.contains("ConfirmRoadButton") and input_source.contains("CancelRoadButton") and input_source.contains("_show_road_confirmation(route)"), "Every valid road stroke must wait for an explicit confirm or cancel decision.")
 	_check(input_source.contains("remove_straight_road_run(grid)") and road_source.contains("func get_straight_road_run("), "Road bulldozing must remove a complete straight run instead of a single tile.")
+
+func _test_startup_loading_contract() -> void:
+	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var bootstrap_source := FileAccess.get_file_as_string("res://scripts/GameBootstrap.gd")
+	var shell_source := FileAccess.get_file_as_string("res://web/custom_game_shell.html")
+	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
+	_check(world_source.contains("signal presentation_ready") and world_source.contains("await _yield_startup_frame(") and world_source.contains("_mark_presentation_ready()"), "Procedural world construction must yield between startup batches and expose a completion signal.")
+	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("window.mshinGameReady"), "Web loading must wait for both world presentation and save restoration.")
+	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady"), "The browser loading overlay must distinguish file download from city preparation and remain visible until gameplay is ready.")
+	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 
 func _test_first_run_road_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_first_run_road_tutorial_contract")
