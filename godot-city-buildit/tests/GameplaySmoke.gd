@@ -202,7 +202,6 @@ func _test_tutorial_storage_land_contract() -> void:
 	var tutorial_restored := TutorialGuideScript.new()
 	tutorial_restored.from_save_dict(tutorial_save)
 	_check(bool(tutorial_restored.milestones.get("storage_upgrade", false)) and bool(tutorial_restored.milestones.get("land_expansion", false)) and int(tutorial_restored.current_step) == 10, "New storage and land milestones must survive the TutorialGuide Save/Load round trip.")
-	legacy_guide.free()
 	tutorial_round_trip.free()
 	tutorial_restored.free()
 
