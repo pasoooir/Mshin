@@ -122,7 +122,9 @@ func _ready() -> void:
 	var gateway_east_edge_x := gateway_center.x + GatewayConnectorScript.GRID_SIZE * 0.5
 	# Verify both axes of the interpolation buffer. Checking only the road
 	# centreline misses raised terrain triangles entering from either asphalt edge.
-	var lateral_clearance := GatewayConnectorScript.ROAD_WIDTH * 0.5 + WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN
+	# Sample just inside the boundary; the 0.5 m predicate guard is intentional
+	# and tested separately so exact floating-point edge equality is not required.
+	var lateral_clearance := GatewayConnectorScript.ROAD_WIDTH * 0.5 + WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN - 0.25
 	for flat_offset in [0.0, 2.0, 6.0, 10.0, WorldPresentationScript.TERRAIN_INTERPOLATION_MARGIN]:
 		var sample_x := gateway_east_edge_x + float(flat_offset)
 		if not presentation._is_permanent_highway_footprint(sample_x, gateway_center.z) or absf(presentation._terrain_height(sample_x, gateway_center.z)) > 0.01:
