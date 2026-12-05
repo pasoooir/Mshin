@@ -230,6 +230,7 @@ func _ready() -> void:
 	StorageManager.storage_changed.connect(_on_storage_changed)
 	CityDemandManager.city_needs_changed.connect(_on_city_needs_changed)
 	BuildManager.placement_mode_changed.connect(_on_placement_mode)
+	BuildManager.building_selection_blocked.connect(_on_building_selection_blocked)
 	ServiceManager.power_changed.connect(_on_power_changed)
 	ServiceManager.water_changed.connect(_on_water_changed)
 	ServiceManager.sewage_changed.connect(_on_sewage_changed)
@@ -347,6 +348,11 @@ func _toggle_starter_more_actions() -> void:
 	if is_instance_valid(more_button):
 		more_button.text = "×" if _starter_more_actions_open else "•••"
 		more_button.tooltip_text = "Close city options" if _starter_more_actions_open else "More city options"
+
+
+func _on_building_selection_blocked(type_id: String, reason: String, next_step: String) -> void:
+	var title := str(BuildManager.building_types.get(type_id, {}).get("name", type_id))
+	_show_unlock_advisor(title, reason, next_step)
 
 
 func _on_land_expansion_advisor_requested(item_title: String, reason: String, next_step: String) -> void:
