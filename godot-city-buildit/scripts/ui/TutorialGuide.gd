@@ -788,9 +788,11 @@ func _position_target_highlight(target: Control) -> void:
 	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer
 	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
 	var target_rect := get_target_highlight_rect(target.get_global_transform_with_canvas(), target.size, layer_transform, 5.0)
+	var bounds_changed := not _target_highlight.size.is_equal_approx(target_rect.size)
 	_target_highlight.position = target_rect.position
 	_target_highlight.size = target_rect.size
-	_target_highlight.queue_redraw()
+	if bounds_changed:
+		_target_highlight.queue_redraw()
 	_target_highlight.show()
 
 
