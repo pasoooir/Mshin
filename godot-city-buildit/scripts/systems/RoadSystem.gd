@@ -374,7 +374,15 @@ func _get_starter_access_last_x() -> int:
 	return 1
 
 func is_starter_access_cell(grid_pos: Vector2i) -> bool:
+	# Includes the complete legacy starter corridor for save/topology
+	# compatibility. This classification does not make legacy tiles immutable.
 	return grid_pos.x >= -23 and grid_pos.x <= _get_starter_access_last_x() and grid_pos.y in [-1, 0]
+
+
+func is_system_seeded_gateway_entrance_cell(grid_pos: Vector2i) -> bool:
+	# Only the two physical entrance tiles created by the fresh-city bootstrap
+	# are protected from demolition. Legacy continuation tiles remain editable.
+	return grid_pos.x >= -23 and grid_pos.x <= STARTER_ACCESS_LAST_X and grid_pos.y in [-1, 0]
 
 func has_player_built_roads() -> bool:
 	for cell_variant in roads.keys():
@@ -776,7 +784,7 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	# System-seeded Gateway entrance tiles are permanent infrastructure.
 	# Players may only remove roads they have built beyond this reserved
 	# connector, including on legacy saves with the longer starter corridor.
-	if is_starter_access_cell(grid_pos) or not roads.has(grid_pos):
+	if is_system_seeded_gateway_entrance_cell(grid_pos) or not roads.has(grid_pos):
 		return false
 	var level := get_road_level(grid_pos)
 	if level > 1:
