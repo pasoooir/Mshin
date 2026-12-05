@@ -119,8 +119,14 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Natural meadow must include the batched coastal shrubland layer")
 		get_tree().quit(1)
 		return
-	_check(not presentation._is_natural_detail_position_allowed(0.0, 0.0), "Optional trees, shrubs and grass must never occupy the owned starter-city plots.")
-	_check(presentation._is_natural_detail_position_allowed(-100.0, 100.0), "Natural detail may occupy eligible unowned meadow outside the city and road corridors.")
+	if presentation._is_natural_detail_position_allowed(0.0, 0.0):
+		push_error("[VisualPresentationSmoke] Optional trees, shrubs and grass must never occupy the owned starter-city plots.")
+		get_tree().quit(1)
+		return
+	if not presentation._is_natural_detail_position_allowed(-100.0, 100.0):
+		push_error("[VisualPresentationSmoke] Natural detail may occupy eligible unowned meadow outside the city and road corridors.")
+		get_tree().quit(1)
+		return
 	var shrub_mesh := presentation._create_shrub_cluster_mesh()
 	if shrub_mesh == null or shrub_mesh.get_surface_count() != 1:
 		push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
