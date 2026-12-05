@@ -1448,6 +1448,7 @@ func _show_building_info(type_id: String) -> void:
 	var bom_lock := BuildManager.get_construction_bom_lock_reason(type_id)
 	if not bom_lock.is_empty():
 		status_label.text = bom_lock
+		
 	if GameManager.level < required_level:
 		status_label.text = "Unlocked at Level %d." % required_level
 	elif not region_lock.is_empty():
@@ -1543,9 +1544,21 @@ func _select_building_type(type_id: String) -> void:
 	if GameManager.level < required_level:
 		_show_unlock_advisor(str(definition.get("name", type_id)), "This option unlocks at Mayor Level %d. Your current level is %d." % [required_level, GameManager.level], "Earn XP and reach the required Mayor Level.")
 		return
+	var region_lock := BuildManager.get_region_build_lock_reason(type_id)
+	if not region_lock.is_empty():
+		_show_unlock_advisor(str(definition.get("name", type_id)), region_lock, "Open the required region, then return to this catalog item.")
+		return
 	var population_lock := BuildManager.get_population_build_lock_reason(type_id)
 	if population_lock != "":
 		_show_unlock_advisor(str(definition.get("name", type_id)), population_lock, "Increase your city's population, then select this building again.")
+		return
+	var bom_lock := BuildManager.get_construction_bom_lock_reason(type_id)
+	if not bom_lock.is_empty():
+		_show_unlock_advisor(str(definition.get("name", type_id)), bom_lock, "Produce or collect the missing construction materials in City Storage.")
+		return
+	var price := int(definition.get("cost", 0))
+	if EconomyManager.simoleons < price:
+		_show_unlock_advisor(str(definition.get("name", type_id)), "You need §%s, but currently have §%s." % [_format_count(price), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then select BUILD again.")
 		return
 	if definition.get("category", "") == "industrial":
 		var lock_reason := BuildManager.get_factory_build_lock_reason(type_id)
