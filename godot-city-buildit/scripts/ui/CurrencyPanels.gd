@@ -322,6 +322,9 @@ func _buy_global_trade_offer(offer_index: int) -> void:
 	var item_name := str(ProductionManager.get_item_definition(item_id).get("name", item_id))
 	var amount := maxi(0, int(offer.get("amount", 0)))
 	var price := maxi(0, int(offer.get("price", 0)))
+	if amount <= 0 or price <= 0:
+		_show_currency_advisor(item_name, "This offer has no verified quantity or price and cannot be purchased safely.", "Refresh the market and choose an offer with verified trade data.")
+		return
 	if bool(offer.get("sold", false)):
 		_show_currency_advisor(item_name, "This Global Trade offer has already been sold.", "Refresh the market for another offer.")
 		return
@@ -482,6 +485,9 @@ func _purchase_store_slot(component: ProductionComponent, cost: int) -> void:
 		return
 	if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
 		_show_currency_advisor("Commercial queue", "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
+		return
+	if cost <= 0:
+		_show_currency_advisor("Commercial queue", "A verified SimCash price is not configured for another queue slot.", "Do not spend currency until the store queue price is verified.")
 		return
 	if EconomyManager.sim_cash < cost:
 		_show_currency_advisor("Commercial queue", "This queue slot costs %d SimCash; your current balance is %d." % [cost, EconomyManager.sim_cash], "Earn or obtain more SimCash, then tap the queue expansion again.")
