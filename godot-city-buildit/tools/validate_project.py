@@ -717,6 +717,20 @@ for contract in [
     if contract not in hud:
         errors.append(f"Level-first advisor contract is missing: {contract}")
 
+for contract in [
+    "product_card.disabled = locked",
+    "card.disabled = lock_reason.begins_with(\"Unlocks at Level\")",
+    "if data.is_empty():",
+    "collect.disabled = false",
+    "star_button.disabled = false",
+    "add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS",
+    "City Storage has no free slot for this finished product.",
+    "The next queue slot costs %d SimCash",
+    "This Store Star upgrade costs §%s",
+]:
+    if contract not in hud:
+        errors.append(f"Production advisor contract is missing: {contract}")
+
 land_panel_path = ROOT / "scripts/ui/LandExpansionPanel.gd"
 land_panel = land_panel_path.read_text(encoding="utf-8") if land_panel_path.is_file() else ""
 for contract in ["signal advisor_requested", "advisor_requested.emit"]:
@@ -1842,15 +1856,6 @@ for contract in [
         errors.append(f"City-wide service capacity/demand contract is missing: {contract}")
 
 for contract in [
-    "product_card.disabled = locked",
-    "card.disabled = lock_reason.begins_with(\"Unlocks at Level\")",
-    "if data.is_empty():",
-    "collect.disabled = false",
-    "star_button.disabled = false",
-    "add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS",
-    "City Storage has no free slot for this finished product.",
-    "The next queue slot costs %d SimCash",
-    "This Store Star upgrade costs §%s",
     "func get_feature_unlock_level(id: String) -> int",
     "func get_service_unlock_level(id: String) -> int:",
     "func is_service_building_unlocked(type_id: String, level_override: int = -1) -> bool:",
