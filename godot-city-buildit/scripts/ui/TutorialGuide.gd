@@ -26,6 +26,15 @@ class TutorialPointerVisual extends Control:
 		draw_line(Vector2(25.0, 11.0), Vector2(25.0, 29.0), Color("#FFF1B8"), 2.0, true)
 		draw_line(Vector2(27.0, 37.0), Vector2(44.0, 37.0), Color("#FFF1B8"), 1.5, true)
 
+class TutorialTargetHighlight extends Control:
+	func _draw() -> void:
+		var outline := StyleBoxFlat.new()
+		outline.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+		outline.border_color = Color("#FFD36E")
+		outline.set_border_width_all(3)
+		outline.set_corner_radius_all(10)
+		draw_style_box(outline, Rect2(Vector2.ZERO, size))
+
 class TutorialBubbleTail extends Control:
 	func _draw() -> void:
 		var points := PackedVector2Array([
@@ -53,15 +62,15 @@ const STEP_DATA: Array[Dictionary] = [
 		"id": "road",
 		"target": "Tool_Road",
 		"title": "Build your first road",
-		"description": "Tap Roads, choose Build Road, then follow the moving finger from the city entrance along the asphalt. Draw the snapped road and confirm or cancel the preview.",
-		"hint": "TAP IN ORDER  Roads  →  Build Road  →  Drag from the entrance  →  Confirm",
-		"result": "YOU SHOULD SEE  A connected asphalt road added to your city after confirmation."
+		"description": "Open Roads, select Build Road, and follow the finger to draw a snapped asphalt route from the city entrance. Review the live preview before deciding to Confirm or Cancel.",
+		"hint": "1/4  TAP ROADS  →  2/4  BUILD ROAD  →  3/4  DRAW  →  4/4  CONFIRM",
+		"result": "YOU SHOULD SEE  A connected road only after you confirm the preview. Cancel must leave the road network unchanged."
 	},
 	{
 		"id": "home",
 		"target": "Tool_Residential",
 		"title": "Build your first home",
-		"description": "Open Residential, choose Villa House, then tap BUILD in its information card. The finger will then point to a valid empty plot beside a road.",
+		"description": "Open Residential, choose Small House, then tap BUILD in its information card. The finger will then point to a valid empty plot beside a connected road.",
 		"hint": "TAP PATH  Residential  →  Small House  →  Empty plot",
 		"result": "YOU SHOULD SEE  A house construction site appear on the selected plot."
 	},
@@ -136,9 +145,11 @@ var _city_name_row: HBoxContainer
 var _city_name_button: Button
 var _finger_pointer: Control
 var _advisor_portrait: TextureRect
+var _target_highlight: Control
 var _bubble_tail: Control
 var _panel_tween: Tween
 var _finger_elapsed := 0.0
+var _road_tutorial_phase := ""
 var _state_poll_elapsed := 0.0
 
 func _ready() -> void:
@@ -299,15 +310,27 @@ func _sync_existing_city_state() -> void:
 		milestones["road"] = true
 	_advance_completed_steps()
 
+static func get_building_tutorial_milestone(category: String) -> String:
+	match category:
+		"residential":
+			return "home"
+		"industrial":
+			return "factory"
+		"commercial":
+			return "store"
+		_:
+			return ""
+
+
 func _on_building_placed(building_data: Dictionary) -> void:
 	var type_id := str(building_data.get("type", ""))
 	var category := str(BuildManager.building_types.get(type_id, {}).get("category", ""))
-	if category == "residential":
-		milestones["home"] = true
-	elif category == "industrial":
-		milestones["factory"] = true
-	elif category == "commercial":
-		milestones["store"] = true
+	var milestone := get_building_tutorial_milestone(category)
+	if milestone.is_empty():
+		return
+	# BuildManager emits this signal only after a valid placement has been
+	# registered in the city; selecting a catalog card is never sufficient.
+	milestones[milestone] = true
 	_advance_completed_steps()
 
 func _on_item_produced(item_id: String, _amount: int) -> void:
@@ -335,6 +358,8 @@ func _process(delta: float) -> void:
 		var tap_scale := 0.86 if tap_phase >= 0.42 and tap_phase <= 0.58 else 1.0
 		_finger_pointer.scale = Vector2.ONE * tap_scale
 	_update_finger_pointer()
+	if is_instance_valid(_target_highlight) and _target_highlight.visible:
+		_target_highlight.modulate.a = 0.76 + 0.24 * sin(_finger_elapsed * 4.0)
 	if bool(milestones.get("home", false)) and not bool(milestones.get("upgrade", false)):
 		for building in BuildManager.buildings.values():
 			if not is_instance_valid(building):
@@ -515,6 +540,13 @@ func _build_guide_panel() -> void:
 	_skip_button.pressed.connect(_skip_tutorial)
 	actions.add_child(_skip_button)
 
+	_target_highlight = TutorialTargetHighlight.new()
+	_target_highlight.name = "TutorialTargetHighlight"
+	_target_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_target_highlight.z_index = 210
+	_target_highlight.hide()
+	add_child(_target_highlight)
+
 	_finger_pointer = TutorialPointerVisual.new()
 	_finger_pointer.name = "ActionFingerPointer"
 	_finger_pointer.size = Vector2(64, 64)
@@ -607,6 +639,8 @@ func _on_viewport_size_changed() -> void:
 func _refresh_guide() -> void:
 	if not is_instance_valid(_panel):
 		return
+	if current_step != 1:
+		_road_tutorial_phase = ""
 	_layout_guide_panel()
 	if current_step >= STEP_DATA.size():
 		_show_completion()
@@ -655,6 +689,7 @@ func _submit_city_name() -> void:
 
 func _update_finger_pointer() -> void:
 	if not is_instance_valid(_finger_pointer) or _dismissed or completed:
+		_hide_target_highlight()
 		if is_instance_valid(_finger_pointer):
 			_finger_pointer.hide()
 		return
@@ -663,6 +698,7 @@ func _update_finger_pointer() -> void:
 		# The name field and SAVE CITY action are already visible and self-explanatory.
 		# Hiding the pointer here avoids covering the instruction or mobile keyboard.
 		_finger_pointer.hide()
+		_hide_target_highlight()
 		return
 
 	var hud := get_tree().current_scene.get_node_or_null("HUD") if get_tree().current_scene else null
@@ -670,24 +706,40 @@ func _update_finger_pointer() -> void:
 	var world_target := Vector3.ZERO
 	var has_world_target := false
 	if step_id == "road":
-		if is_instance_valid(hud):
-			var road_system = get_tree().current_scene.get_node_or_null("World/RoadSystem") if get_tree().current_scene else null
-			if road_system != null and road_system.is_road_mode:
-				var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
-				var route_x := lerpf(-23.0, 1.0, route_phase)
-				world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
-				has_world_target = true
-			else:
-				var active_category := str(hud.get("active_category"))
-				if active_category == "road":
-					target = hud.find_child("road_build", true, false) as Control
-				else:
+		var scene := get_tree().current_scene
+		var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+		var active_category := str(hud.get("active_category")) if is_instance_valid(hud) else ""
+		var city_input := scene.find_child("CityInput", true, false) if scene else null
+		var pending_route: Variant = city_input.get("pending_road_confirmation") if is_instance_valid(city_input) else []
+		var pending_count: int = pending_route.size() if pending_route is Array else 0
+		var road_phase := get_road_tutorial_phase(
+			active_category,
+			is_instance_valid(road_system) and bool(road_system.get("is_road_mode")),
+			pending_count,
+			bool(milestones.get("road", false))
+		)
+		_refresh_road_tutorial_copy(road_phase)
+		match road_phase:
+			"select_roads":
+				if is_instance_valid(hud):
 					target = hud.find_child("Tool_Road", true, false) as Control
+			"select_build_road":
+				if is_instance_valid(hud):
+					target = hud.find_child("road_build", true, false) as Control
+			"draw_preview":
+				if is_instance_valid(road_system):
+					var route_phase := fposmod(_finger_elapsed / 4.0, 1.0)
+					var route_x := lerpf(-23.0, 1.0, route_phase)
+					world_target = BuildManager.grid_to_world(Vector2i(roundi(route_x), -1)) + Vector3(0.0, 0.35, 0.0)
+					has_world_target = true
+			"confirm_preview":
+				if is_instance_valid(city_input):
+					target = city_input.find_child("ConfirmRoadButton", true, false) as Control
 	elif is_instance_valid(hud):
 		match step_id:
 			"home", "factory", "store":
 				var category := "residential" if step_id == "home" else ("industrial" if step_id == "factory" else "commercial")
-				var option_id := "residential_villa" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
+				var option_id := "residential_1" if step_id == "home" else ("factory_small" if step_id == "factory" else "building_supplies")
 				var info_panel := hud.get("catalog_info_panel") as Control
 				if is_instance_valid(info_panel) and info_panel.visible:
 					target = info_panel.find_child("CatalogBuildButton", true, false) as Control
@@ -733,16 +785,95 @@ func _update_finger_pointer() -> void:
 		_point_to_world_position(world_target)
 	else:
 		_finger_pointer.hide()
+		_hide_target_highlight()
 
 func _pointer_position_from_viewport(viewport_position: Vector2) -> Vector2:
 	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer if is_instance_valid(_finger_pointer) else null
 	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
 	return layer_transform.affine_inverse() * viewport_position
 
+static func get_road_tutorial_phase(active_category: String, road_mode: bool, pending_route_size: int, road_complete: bool) -> String:
+	if road_complete:
+		return "road_complete"
+	if pending_route_size > 0:
+		return "confirm_preview"
+	if road_mode:
+		return "draw_preview"
+	if active_category == "road":
+		return "select_build_road"
+	return "select_roads"
+
+
+func _refresh_road_tutorial_copy(phase: String) -> void:
+	if current_step != 1 or phase == _road_tutorial_phase:
+		return
+	_road_tutorial_phase = phase
+	if not is_instance_valid(_description) or not is_instance_valid(_hint):
+		return
+	match phase:
+		"select_roads":
+			_description.text = "Tap the Roads category on the right toolbar. The highlighted Roads icon opens the road tools."
+			_hint.text = "1/4  OPEN ROADS"
+		"select_build_road":
+			_description.text = "Choose Build Road from the Roads tools. The finger highlights the real Build Road control."
+			_hint.text = "2/4  SELECT BUILD ROAD"
+		"draw_preview":
+			_description.text = "Drag from the connected city entrance. The road snaps to a straight direction; release to inspect the asphalt preview. Nothing is saved yet."
+			_hint.text = "3/4  DRAW A ROUTE  ·  RELEASE TO PREVIEW"
+		"confirm_preview":
+			_description.text = "Inspect the highlighted confirmation control. Confirm saves the preview to your city; Cancel discards it and returns you to drawing. Only Confirm completes this lesson."
+			_hint.text = "4/4  CONFIRM TO BUILD  ·  CANCEL TO REDRAW"
+		"road_complete":
+			_description.text = "Your connected road has been confirmed and added to the city."
+			_hint.text = "ROAD BUILT"
+
+
+static func get_target_highlight_rect(target_transform: Transform2D, target_size: Vector2, layer_transform: Transform2D, padding: float = 5.0) -> Rect2:
+	var inverse_layer := layer_transform.affine_inverse()
+	var corners: Array[Vector2] = [
+		Vector2.ZERO,
+		Vector2(target_size.x, 0.0),
+		target_size,
+		Vector2(0.0, target_size.y)
+	]
+	var first_point: Vector2 = inverse_layer * (target_transform * corners[0])
+	var minimum: Vector2 = first_point
+	var maximum: Vector2 = first_point
+	for index in range(1, corners.size()):
+		var point: Vector2 = inverse_layer * (target_transform * corners[index])
+		minimum = minimum.min(point)
+		maximum = maximum.max(point)
+	var inset := Vector2.ONE * maxf(0.0, padding)
+	return Rect2(minimum - inset, maximum - minimum + inset * 2.0)
+
+
+func _position_target_highlight(target: Control) -> void:
+	if not is_instance_valid(_target_highlight) or not is_instance_valid(target) or not target.is_visible_in_tree():
+		if is_instance_valid(_target_highlight):
+			_target_highlight.hide()
+		return
+	var pointer_layer := _finger_pointer.get_parent() as CanvasLayer
+	var layer_transform := pointer_layer.get_final_transform() if is_instance_valid(pointer_layer) else get_final_transform()
+	var target_rect := get_target_highlight_rect(target.get_global_transform_with_canvas(), target.size, layer_transform, 5.0)
+	var bounds_changed := not _target_highlight.size.is_equal_approx(target_rect.size)
+	_target_highlight.position = target_rect.position
+	_target_highlight.size = target_rect.size
+	if bounds_changed:
+		_target_highlight.queue_redraw()
+	_target_highlight.show()
+
+
+func _hide_target_highlight() -> void:
+	if is_instance_valid(_target_highlight):
+		_target_highlight.hide()
+
+
 func _point_to_control(target: Control) -> void:
 	if not is_instance_valid(target) or not target.is_visible_in_tree():
 		_finger_pointer.hide()
+		_hide_target_highlight()
 		return
+	_position_target_highlight(target)
 	# The pointer is hosted by HUD's CanvasLayer so it uses the exact same
 	# canvas transform as the toolbar and dynamically-created catalog cards.
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
@@ -752,6 +883,7 @@ func _point_to_control(target: Control) -> void:
 	_finger_pointer.show()
 
 func _point_to_world_position(world_position: Vector3) -> void:
+	_hide_target_highlight()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or camera.is_position_behind(world_position):
 		_finger_pointer.hide()

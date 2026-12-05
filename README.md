@@ -1987,3 +1987,33 @@ The camera change must be assessed together with the city renderer. The followin
 - [ ] Pass exact-branch Godot 4.3 import/parse, visual smoke, GameplaySmoke, Android APK and desktop/mobile Chromium CI.
 - [ ] Review actual rendered captures for coastline/beach proportions and first-entry composition; perform physical Android acceptance before claiming device visual quality.
 
+
+
+## Advisor hand, target highlighting and event-driven road tutorial — 2026-12-05
+
+This update implements roadmap phases 4 and 5 in the existing `TutorialGuide` and `CityInput` systems. It does not create a parallel tutorial controller or change road placement rules.
+
+- [x] Add a non-interactive target outline around the exact visible HUD control addressed by the advisor finger.
+- [x] Transform all four target corners into the active pointer CanvasLayer coordinate space; account for rotation, scale and canvas offset.
+- [x] Clear the outline when the guide is hidden, the target disappears, or the finger switches to a world-space point.
+- [x] Drive the road lesson from live game state: Roads category → Build Road control → active road drawing → pending route confirmation.
+- [x] Highlight the actual `CityInput/ConfirmRoadButton` while a pending route exists; update the coach text for each state.
+- [x] Cancel clears the pending route and preview without committing asphalt; the lesson returns to drawing.
+- [x] Confirm uses the existing `_commit_road_path` → `RoadSystem.place_road_path` flow. Only the resulting `road_placed` event advances the road milestone.
+- [x] Add deterministic GameplaySmoke assertions for target geometry, road phase transitions, Cancel-without-commit, Confirm commit path and the real CityInput scene node.
+- [x] Godot City BuildIt Validation, including GameplaySmoke and Android Debug APK export/signature, passed on PR head `cab2266bbaf73795d085bc5d679c0580ef17407d`: [run 47510963648](https://github.com/pasoooir/Mshin/actions/runs/47510963648).
+- [x] Web export, Chromium mobile-landscape/touch verification and actual player-built asphalt visual smoke passed on the same PR head: [run 47510963726](https://github.com/pasoooir/Mshin/actions/runs/47510963726).
+- [x] JavaScript and YAML integrity passed on the same PR head: [run 47510963658](https://github.com/pasoooir/Mshin/actions/runs/47510963658).
+- [ ] Physical Android device visual acceptance is still required; Chromium mobile emulation is not a substitute.
+- [ ] PR #913 remains open and must not be merged without explicit user approval.
+
+
+## First-home tutorial — 2026-12-05
+
+- The home lesson targets the actual Level 1 catalog entry `residential_1` (display label: `Small House`). The advisor finger and GameplaySmoke touch test both resolve this same live control; the nonexistent `residential_villa` ID is explicitly rejected.
+- The player flow remains the existing HUD and BuildManager flow: open Residential, select the real Small House card, press its real BUILD action, then place the preview on a valid empty plot with connected road access.
+- The guide points to the live catalog BUILD button while the information panel is open. Once BuildManager enters placement mode, it points to a valid world-space placement target derived from the current road graph and BuildManager placement validation.
+- Home completion is mapped from the real `BuildManager.building_placed` event. That event is emitted only after the placement has passed validation, the building node has been added to the world, and the building registry has been updated. Catalog selection, opening a menu, invalid placement, or service-building placement cannot complete the home milestone.
+- Added deterministic GameplaySmoke contracts for residential/factory/store milestone mapping, rejection of service-category events, exact catalog ID/label alignment, and placement-signal ordering.
+- No new placement system, economy rule, building unlock, or road-access rule is introduced. Existing Save/Load tutorial milestones and the existing construction flow remain authoritative.
+- Automated CI and rendered WebGL/mobile acceptance must be checked on the final commit SHA before this phase is declared validated. Physical Android visual acceptance remains a separate requirement.

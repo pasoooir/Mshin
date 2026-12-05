@@ -66,6 +66,9 @@ func _ready() -> void:
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
 	_test_first_run_road_tutorial_contract()
+	_test_tutorial_target_highlight_geometry()
+	_test_road_tutorial_phase_transitions()
+	_test_home_tutorial_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -79,6 +82,68 @@ func _ready() -> void:
 	_test_residential_six_stage_visual_growth()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
+
+
+func _test_tutorial_target_highlight_geometry() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_tutorial_target_highlight_geometry")
+	var layer_transform := Transform2D(0.0, Vector2(20.0, 10.0))
+	var target_transform := Transform2D(0.0, Vector2(100.0, 50.0))
+	var rect := TutorialGuideScript.get_target_highlight_rect(target_transform, Vector2(40.0, 20.0), layer_transform, 5.0)
+	_check(rect.position.is_equal_approx(Vector2(75.0, 35.0)) and rect.size.is_equal_approx(Vector2(50.0, 30.0)), "Tutorial target highlight must account for the active CanvasLayer transform and add a five-pixel visual margin.")
+	var rotated_target := Transform2D(PI * 0.5, Vector2(100.0, 50.0))
+	var rotated_rect := TutorialGuideScript.get_target_highlight_rect(rotated_target, Vector2(40.0, 20.0), layer_transform, 5.0)
+	_check(rotated_rect.size.is_equal_approx(Vector2(30.0, 50.0)), "Tutorial target highlight must enclose all four transformed corners when the real target control is rotated.")
+	var negative_padding_rect := TutorialGuideScript.get_target_highlight_rect(target_transform, Vector2(40.0, 20.0), layer_transform, -4.0)
+	_check(negative_padding_rect.position.is_equal_approx(Vector2(80.0, 40.0)) and negative_padding_rect.size.is_equal_approx(Vector2(40.0, 20.0)), "Tutorial target highlight must clamp negative padding to zero and never invert its bounds.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	_check(tutorial_source.contains("class TutorialTargetHighlight extends Control") and tutorial_source.contains("mouse_filter = Control.MOUSE_FILTER_IGNORE"), "The tutorial highlight must be a non-interactive visual layer that cannot intercept gameplay touches.")
+	_check(tutorial_source.contains("_position_target_highlight(target)") and tutorial_source.contains("_hide_target_highlight()"), "The hand's real UI target must drive the highlight, and stale highlights must be cleared when the target changes or disappears.")
+
+
+
+func _test_road_tutorial_phase_transitions() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_road_tutorial_phase_transitions")
+	_check(TutorialGuideScript.get_road_tutorial_phase("", false, 0, false) == "select_roads", "The first road tutorial phase must direct the player to the real Roads toolbar category.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", false, 0, false) == "select_build_road", "Opening Roads must advance the pointer to the actual Build Road control.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", true, 0, false) == "draw_preview", "Selecting Build Road must move the tutorial into route drawing without claiming that asphalt has been built.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", true, 3, false) == "confirm_preview", "A non-empty pending road route must target the actual confirmation step.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", true, 0, false) == "draw_preview", "Cancelling a pending route must return the tutorial to drawing instead of completing the lesson.")
+	_check(TutorialGuideScript.get_road_tutorial_phase("road", false, 0, true) == "road_complete", "Only the committed road milestone may complete the road tutorial phase.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	_check(tutorial_source.contains("find_child(\"ConfirmRoadButton\", true, false)") and tutorial_source.contains("_refresh_road_tutorial_copy(road_phase)"), "The tutorial must highlight the live confirmation button and update its instructions from the current road workflow state.")
+	_check(input_source.contains("pending_road_confirmation = route.duplicate()") and input_source.contains("func _confirm_pending_road()") and input_source.contains("func _cancel_pending_road()"), "Road tutorial confirmation and cancellation must use the existing CityInput preview workflow.")
+	var confirm_start := input_source.find("func _confirm_pending_road()")
+	var cancel_start := input_source.find("func _cancel_pending_road()")
+	var clear_stroke_start := input_source.find("func _clear_road_stroke(")
+	var confirm_block := input_source.substr(confirm_start, cancel_start - confirm_start) if confirm_start >= 0 and cancel_start > confirm_start else ""
+	var cancel_block := input_source.substr(cancel_start, clear_stroke_start - cancel_start) if cancel_start >= 0 and clear_stroke_start > cancel_start else ""
+	_check(confirm_block.contains("_commit_road_path(route)"), "Confirm must pass the selected preview into the existing road commit operation.")
+	_check(cancel_block.contains("pending_road_confirmation.clear()") and cancel_block.contains("roads.clear_road_preview()") and not cancel_block.contains("_commit_road_path"), "Cancel must clear the pending route and visual preview without committing any road.")
+	_check(road_source.contains("road_placed.emit(cell)") and input_source.contains("roads.place_road_path(route)"), "The road milestone must be driven by the real committed road_placed event, not by opening the tool or drawing a preview.")
+	var main_scene_source := FileAccess.get_file_as_string("res://scenes/main.tscn")
+	_check(main_scene_source.contains('[node name="CityInput" type="Node3D" parent="."]'), "The tutorial must resolve the actual CityInput node that owns the live Confirm and Cancel controls.")
+
+
+
+func _test_home_tutorial_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_home_tutorial_contract")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("residential") == "home", "Only a real residential placement event may complete the first-home milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("industrial") == "factory", "Industrial placement events must remain mapped to the factory milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("commercial") == "store", "Commercial placement events must remain mapped to the store milestone.")
+	_check(TutorialGuideScript.get_building_tutorial_milestone("service") == "", "Service buildings must never satisfy the first-home tutorial milestone.")
+	var tutorial_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var build_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(tutorial_source.contains('var option_id := "residential_1"') and tutorial_source.contains("choose Small House"), "The home tutorial must target the exact Level 1 Small House catalog ID and describe its real label.")
+	_check(not tutorial_source.contains('var option_id := "residential_villa"'), "The home tutorial must not target the nonexistent residential_villa catalog entry.")
+	_check(hud_source.contains('definition_category := "park" if category == "parks" else category') and hud_source.contains("str(type_id), title"), "The residential submenu must be populated from actual BuildManager type IDs rather than tutorial-invented IDs.")
+	_check(build_source.contains("signal building_placed(building_data: Dictionary)") and build_source.contains("building_placed.emit(data)"), "The first-home milestone must consume BuildManager's real successful-placement signal.")
+	var placement_start := build_source.find("func place_building(")
+	var placement_end := build_source.find("func cancel_construction(", placement_start)
+	var placement_block := build_source.substr(placement_start, placement_end - placement_start) if placement_start >= 0 and placement_end > placement_start else ""
+	_check(placement_block.find("world.add_child(building_node)") < placement_block.find("buildings[building_id] = building_node") and placement_block.find("buildings[building_id] = building_node") < placement_block.find("building_placed.emit(data)"), "The placement signal must occur only after the actual building node and city registry entry exist.")
 
 
 func _test_building_placement_geometry_profile() -> void:
@@ -5930,24 +5995,24 @@ func _test_tutorial_guide_contract() -> void:
 					await get_tree().process_frame
 					await _tap_native_control(residential_button)
 					_check(str(hud.active_category) == "residential" and is_instance_valid(hud.submenu_scroll) and hud.submenu_scroll.visible, "A real touch on Residential must open its building submenu.")
-					var villa_button := hud.find_child("residential_villa", true, false) as Button
-					_check(villa_button != null and not villa_button.disabled and villa_button.mouse_filter == Control.MOUSE_FILTER_PASS, "The first residential catalog choice must be an enabled button that consumes its own touch events.")
-					if villa_button != null:
+					var small_house_button := hud.find_child("residential_1", true, false) as Button
+					_check(small_house_button != null and not small_house_button.disabled and small_house_button.mouse_filter == Control.MOUSE_FILTER_PASS, "The Level 1 Small House catalog entry must be an enabled button that consumes its own touch events.")
+					if small_house_button != null:
 						# The submenu is created during the touch callback; allow Container layout
 						# to assign its final viewport rect before asserting pointer alignment.
 						await get_tree().process_frame
 						await get_tree().process_frame
 						guide._update_finger_pointer()
-						_check(_finger_points_to_control(finger, villa_button), "After opening Residential, the finger must move to the actual Villa House catalog card.")
-						await _tap_native_control(villa_button)
-						_check(hud.catalog_info_panel.visible, "A real touch on the Villa House catalog item must open its information card.")
+						_check(_finger_points_to_control(finger, small_house_button), "After opening Residential, the finger must move to the actual Small House catalog card.")
+						await _tap_native_control(small_house_button)
+						_check(hud.catalog_info_panel.visible, "A real touch on the Small House catalog item must open its information card.")
 						var catalog_build_button := hud.find_child("CatalogBuildButton", true, false) as Button
-						_check(catalog_build_button != null and not catalog_build_button.disabled, "The Villa House information card must expose an enabled BUILD action.")
+						_check(catalog_build_button != null and not catalog_build_button.disabled, "The Small House information card must expose an enabled BUILD action.")
 						if catalog_build_button != null:
 							guide._update_finger_pointer()
-							_check(_finger_points_to_control(finger, catalog_build_button), "After choosing Villa House, the finger must point to the real BUILD action.")
+							_check(_finger_points_to_control(finger, catalog_build_button), "After choosing Small House, the finger must point to the real BUILD action.")
 							await _tap_native_control(catalog_build_button)
-							_check(BuildManager.is_placing and BuildManager.selected_building_type == "residential_villa", "A real touch on BUILD must start Villa House placement mode.")
+							_check(BuildManager.is_placing and BuildManager.selected_building_type == "residential_1", "A real touch on BUILD must start Small House placement mode.")
 				BuildManager.cancel_placement()
 				hud._on_cancel_pressed()
 				guide.current_step = saved_guide_step
