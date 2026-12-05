@@ -6763,6 +6763,13 @@ func _run_gameplay_test() -> void:
 	needs_hud._close_city_needs_panel()
 	var saved_home_material_storage: Dictionary = StorageManager.to_save_dict()
 	StorageManager.items.erase("metal")
+	needs_hud.open_city_needs_panel()
+	var dashboard_home_upgrade := needs_hud.find_child("CityNeedsHomeUpgrade_" + home.building_id, true, false) as Button
+	_check(dashboard_home_upgrade != null and not dashboard_home_upgrade.disabled, "City Needs home upgrade must remain tappable when the home is missing materials.")
+	if dashboard_home_upgrade:
+		dashboard_home_upgrade.emit_signal("pressed")
+	_check(needs_hud._unlock_advisor_message != null and needs_hud._unlock_advisor_message.text.contains("Missing residential upgrade materials"), "Tapping a blocked City Needs home upgrade must explain its missing material requirements.")
+	needs_hud._close_city_needs_panel()
 	needs_hud.open_residential_panel(home)
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
