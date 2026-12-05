@@ -113,8 +113,16 @@ func _test_road_tutorial_phase_transitions() -> void:
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	_check(tutorial_source.contains("find_child(\"ConfirmRoadButton\", true, false)") and tutorial_source.contains("_refresh_road_tutorial_copy(road_phase)"), "The tutorial must highlight the live confirmation button and update its instructions from the current road workflow state.")
 	_check(input_source.contains("pending_road_confirmation = route.duplicate()") and input_source.contains("func _confirm_pending_road()") and input_source.contains("func _cancel_pending_road()"), "Road tutorial confirmation and cancellation must use the existing CityInput preview workflow.")
-	_check(input_source.contains("_commit_road_path(route)") and input_source.contains("roads.clear_road_preview()"), "Confirm must commit the pending route while Cancel clears the preview.")
+	var confirm_start := input_source.find("func _confirm_pending_road()")
+	var cancel_start := input_source.find("func _cancel_pending_road()")
+	var clear_stroke_start := input_source.find("func _clear_road_stroke(")
+	var confirm_block := input_source.substr(confirm_start, cancel_start - confirm_start) if confirm_start >= 0 and cancel_start > confirm_start else ""
+	var cancel_block := input_source.substr(cancel_start, clear_stroke_start - cancel_start) if cancel_start >= 0 and clear_stroke_start > cancel_start else ""
+	_check(confirm_block.contains("_commit_road_path(route)"), "Confirm must pass the selected preview into the existing road commit operation.")
+	_check(cancel_block.contains("pending_road_confirmation.clear()") and cancel_block.contains("roads.clear_road_preview()") and not cancel_block.contains("_commit_road_path"), "Cancel must clear the pending route and visual preview without committing any road.")
 	_check(road_source.contains("road_placed.emit(cell)") and input_source.contains("roads.place_road_path(route)"), "The road milestone must be driven by the real committed road_placed event, not by opening the tool or drawing a preview.")
+	var main_scene_source := FileAccess.get_file_as_string("res://scenes/main.tscn")
+	_check(main_scene_source.contains('[node name="CityInput" type="Node3D" parent="."]'), "The tutorial must resolve the actual CityInput node that owns the live Confirm and Cancel controls.")
 
 
 
