@@ -1445,6 +1445,10 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 	for index in range(points.size() - 1):
 		var start := Vector2(points[index].x, points[index].z)
 		var finish := Vector2(points[index + 1].x, points[index + 1].z)
+		if index == points.size() - 2:
+			# Extend only the Gateway end of the final centreline segment; do not
+			# widen the whole corridor or flatten unrelated meadow terrain.
+			finish.x = gateway_flat_end_x
 		var segment := finish - start
 		var t := clampf((sample - start).dot(segment) / maxf(segment.length_squared(), 0.0001), 0.0, 1.0)
 		var closest := start + segment * t
