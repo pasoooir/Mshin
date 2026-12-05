@@ -763,15 +763,15 @@ func _pointer_position_from_viewport(viewport_position: Vector2) -> Vector2:
 
 static func get_target_highlight_rect(target_transform: Transform2D, target_size: Vector2, layer_transform: Transform2D, padding: float = 5.0) -> Rect2:
 	var inverse_layer := layer_transform.affine_inverse()
-	var corners := [
+	var corners: Array[Vector2] = [
 		Vector2.ZERO,
 		Vector2(target_size.x, 0.0),
 		target_size,
 		Vector2(0.0, target_size.y)
 	]
-	var first_point := inverse_layer * (target_transform * corners[0])
-	var minimum := first_point
-	var maximum := first_point
+	var first_point: Vector2 = inverse_layer * (target_transform * corners[0])
+	var minimum: Vector2 = first_point
+	var maximum: Vector2 = first_point
 	for index in range(1, corners.size()):
 		var point: Vector2 = inverse_layer * (target_transform * corners[index])
 		minimum = minimum.min(point)
