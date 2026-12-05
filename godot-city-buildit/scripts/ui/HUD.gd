@@ -4598,7 +4598,7 @@ func _upgrade_home_from_dashboard(building_id: String) -> void:
 		_close_city_needs_panel()
 		open_city_needs_panel()
 		return
-	var reason := building.get_residential_upgrade_block_reason()
+	var reason: String = str(building.get_residential_upgrade_block_reason())
 	var missing: Array[String] = []
 	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
 		var item_id := str(requirement.get("item", ""))
