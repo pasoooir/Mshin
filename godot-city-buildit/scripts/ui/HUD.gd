@@ -5131,7 +5131,7 @@ func _start_epic_project_from_panel(building: Building) -> void:
 		var reason := EpicProjectManager.get_start_block_reason(building)
 		_show_unlock_advisor("Epic Project · " + str(building.definition.get("name", "Home")), reason, "Complete the listed prerequisite, then start the Epic Project again.")
 
-func _contribute_epic_task_from_panel(task_id: String, building: Building) -> void:
+func _contribute_epic_task_from_panel(task_id: String, building: Node3D) -> void:
 	var task: Dictionary = {}
 	for candidate in EpicProjectManager.active_project.get("tasks", []):
 		if str(candidate.get("id", "")) == task_id:
