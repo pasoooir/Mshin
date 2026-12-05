@@ -1425,7 +1425,9 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 	# interpolation margin perfectly level. Derive the footprint from the same
 	# dimensions used by HighwaySystem so future width changes cannot expose
 	# raised desert terrain through the outer motorway lanes.
-	const TERRAIN_EDGE_MARGIN := 4.0
+	# Match the 12 m longitudinal buffer: the terrain grid is coarse, so a 4 m
+	# lateral shoulder can still let a raised triangle interpolate onto asphalt.
+	const TERRAIN_EDGE_MARGIN := TERRAIN_INTERPOLATION_MARGIN
 	var highway_flat_half_width := HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 + HighwaySystemScript.SHOULDER_WIDTH + TERRAIN_EDGE_MARGIN
 	if absf(x - HIGHWAY_CENTER_X) < highway_flat_half_width:
 		return true
