@@ -5810,6 +5810,12 @@ func _test_tutorial_guide_contract() -> void:
 		if bool(guide.get("tutorial_enabled")) and not bool(guide.get("completed")) and guide._panel.visible:
 			_check(startup_status == null or (not startup_status.visible and not startup_status.text.contains("Your city is ready.")), "Status feedback must not duplicate or overlap the active first-session city coach.")
 		_check(guide._panel.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The full-screen coach shell must ignore input so it cannot intercept the underlying HUD.")
+		var advisor_portrait := guide.find_child("AdvisorPortrait", true, false) as TextureRect
+		_check(ResourceLoader.exists("res://assets/icons/ui/advisor.png") and advisor_portrait != null and advisor_portrait.texture != null, "The live city coach must display the repository-owned advisor portrait without a remote dependency.")
+		var speech_tail := guide.find_child("AdvisorSpeechBubbleTail", true, false) as Control
+		_check(speech_tail != null and speech_tail.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The city coach must include a non-interactive speech-bubble tail that cannot intercept gameplay input.")
+		var coach_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+		_check(coach_source.contains("class TutorialBubbleTail extends Control") and coach_source.contains("func _animate_guide_panel") and coach_source.contains('tween_property(_panel, "modulate:a"'), "The city coach must render its speech-bubble tail and use a real animated show/hide transition.")
 	if is_instance_valid(guide):
 		var name_input := guide.find_child("CityNameInput", true, false) as LineEdit
 		var save_name_button := guide.find_child("SaveCityNameButton", true, false) as Button
@@ -5877,8 +5883,15 @@ func _test_tutorial_guide_contract() -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 				await _tap_native_control(later_button)
+				_check(bool(guide._dismissed), "A real touch on Later must immediately persist the coach's dismissed state.")
+				var dismissal_tween: Tween = guide._panel_tween
+				if dismissal_tween != null and dismissal_tween.is_running():
+					await dismissal_tween.finished
+				else:
+					await get_tree().process_frame
 				var reopen_button := guide.find_child("ReopenTutorial", true, false) as Button
-				_check(not guide._panel.visible and reopen_button == null, "A real touch on Later must dismiss the coach without adding a redundant first-screen HELP button.")
+				var speech_tail_after_dismiss := guide.find_child("AdvisorSpeechBubbleTail", true, false) as Control
+				_check(not guide._panel.visible and (speech_tail_after_dismiss == null or not speech_tail_after_dismiss.visible) and reopen_button == null, "After the dismissal animation completes, the coach panel and speech tail must be hidden without adding a redundant first-screen HELP button.")
 				var help_hud := get_node_or_null("HUD")
 				if is_instance_valid(help_hud):
 					help_hud._show_settings_panel()
