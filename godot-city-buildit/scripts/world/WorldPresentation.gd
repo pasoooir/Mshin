@@ -3,6 +3,7 @@ extends Node3D
 var _road_system_cache: Node
 var _expansion_preview_active := false
 var is_presentation_ready := false
+var _startup_stage_started_msec := 0
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
@@ -90,9 +91,16 @@ func _ready() -> void:
 	_build_cargo_ship_visual()
 	_build_sunlight()
 	_refresh_quality_scaled_nature()
+	await _yield_startup_frame("foliage")
 	_mark_presentation_ready()
 
-func _yield_startup_frame(_stage: String) -> void:
+func _yield_startup_frame(stage: String) -> void:
+	# Record per-stage CPU time so future startup regressions can be attributed
+	# to a concrete world subsystem instead of guessing from the total wait.
+	var now_msec := Time.get_ticks_msec()
+	if _startup_stage_started_msec > 0:
+		print("[WorldPresentation] Startup stage %s: %d ms" % [stage, now_msec - _startup_stage_started_msec])
+	_startup_stage_started_msec = now_msec
 	# Let the renderer present the loading overlay between expensive procedural
 	# batches instead of blocking the browser/mobile main thread for the full build.
 	await get_tree().process_frame
