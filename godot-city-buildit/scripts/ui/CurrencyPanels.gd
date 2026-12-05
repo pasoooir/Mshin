@@ -150,6 +150,11 @@ func _build_conversion() -> void:
 		var locked := _notice("GLOBAL TRADE HQ LOCKED", "The market follows the Global Trade HQ progression gate. In Mshin, unlock it at 10,000 population and complete a Global Trade HQ building.")
 		locked.name = "GlobalTradeMarketLocked"
 		_content.add_child(locked)
+		var requirements_button := Button.new()
+		requirements_button.name = "GlobalTradeMarketRequirements"
+		requirements_button.text = "VIEW UNLOCK REQUIREMENTS"
+		requirements_button.pressed.connect(_show_currency_advisor.bind("Global Trade HQ", "This feature requires 10,000 city population and a completed Global Trade HQ building.", "Grow the city to 10,000 population, build the Global Trade HQ and complete its construction."))
+		_content.add_child(requirements_button)
 	else:
 		_content.add_child(_notice("GLOBAL TRADE HQ OFFERS", "Buy the rotating materials and crafted-product offers with Simoleons. Prices and quantities come from the active trade offer list."))
 		for index in range(TradeManager.market_offers.size()):
@@ -168,7 +173,8 @@ func _select_conversion(amount: int) -> void:
 func _confirm_conversion() -> void:
 	var result := EconomyManager.convert_sim_cash_to_simoleons(_selected_conversion)
 	if not bool(result.get("success", false)):
-		_status.text = "Exchange failed: %s" % str(result.get("reason", "unknown"))
+		var reason := str(result.get("reason", "unknown"))
+		_show_currency_advisor("SimCash conversion", "The exchange could not be completed: %s." % reason, "Check your SimCash balance and conversion amount, then try again.")
 		return
 	if has_node("/root/SaveManager"): SaveManager.save_game()
 	_build_shell("EXCHANGE COMPLETE", "Your city balances have been updated.")
@@ -301,16 +307,32 @@ func _global_trade_offer_row(offer_index: int, offer: Dictionary) -> Control:
 	buy.name = "BuyGlobalTradeOffer_%d" % offer_index
 	buy.text = "BUY"
 	buy.custom_minimum_size = Vector2(76, 48) * _scale
-	buy.disabled = StorageManager.get_free() < amount or EconomyManager.simoleons < price
+	buy.disabled = bool(offer.get("sold", false))
 	buy.add_theme_stylebox_override("normal", _button_style(Color("#2D8C70")))
 	buy.pressed.connect(_buy_global_trade_offer.bind(offer_index))
 	row.add_child(buy)
 	return panel
 
 func _buy_global_trade_offer(offer_index: int) -> void:
-	if not TradeManager.buy_global_offer(offer_index):
-		_status.text = "Trade purchase failed. Check Simoleons, warehouse capacity and offer status."
+	if offer_index < 0 or offer_index >= TradeManager.market_offers.size():
+		_show_currency_advisor("Global Trade offer", "This offer is no longer available.", "Refresh the market and select an active offer.")
 		return
+	var offer: Dictionary = TradeManager.market_offers[offer_index]
+	var item_id := str(offer.get("item_id", ""))
+	var item_name := str(ProductionManager.get_item_definition(item_id).get("name", item_id))
+	var amount := maxi(0, int(offer.get("amount", 0)))
+	var price := maxi(0, int(offer.get("price", 0)))
+	if bool(offer.get("sold", false)):
+		_show_currency_advisor(item_name, "This Global Trade offer has already been sold.", "Refresh the market for another offer.")
+		return
+	if EconomyManager.simoleons < price:
+		_show_currency_advisor(item_name, "This offer costs §%s; your current balance is §%s." % [_fmt(price), _fmt(EconomyManager.simoleons)], "Earn or collect more Simoleons, then tap BUY again.")
+		return
+	if StorageManager.get_free() < amount:
+		_show_currency_advisor(item_name, "This offer contains %d units; City Storage has only %d free slots." % [amount, StorageManager.get_free()], "Free enough City Storage slots, then tap BUY again.")
+		return
+	if not TradeManager.buy_global_offer(offer_index):
+		_show_currency_advisor(item_name, "The Global Trade transaction could not be completed.", "Refresh the offer and check your balance and warehouse capacity, then retry.")
 	if has_node("/root/SaveManager"):
 		SaveManager.save_game()
 	_build_shell("TRADE PURCHASE COMPLETE", "The purchased goods were added to your city warehouse.")
@@ -389,6 +411,11 @@ func _speed_up_component_slot(component: ProductionComponent, slot_index: int) -
 func _add_expansion_item_shop() -> void:
 	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		_content.add_child(_notice("LAND EXPANSION LOCKED", "Reach Mayor Level 10 to unlock dozer parts and expand city plots."))
+		var requirements_button := Button.new()
+		requirements_button.name = "LandExpansionItemsRequirements"
+		requirements_button.text = "VIEW UNLOCK REQUIREMENTS"
+		requirements_button.pressed.connect(_show_currency_advisor.bind("Land expansion items", "Dozer Wheels, Blades and Exhausts unlock at Mayor Level %d; your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL))
+		_content.add_child(requirements_button)
 		return
 	_content.add_child(_notice("Buy missing dozer parts", "Fandom reference price: 24 SimCash per Dozer Wheel, Blade or Exhaust. Purchased parts enter City Storage and are still consumed by the normal land-expansion requirements."))
 	for item_id in LandExpansionManager.EXPANSION_ITEM_IDS:
@@ -405,16 +432,26 @@ func _add_expansion_item_shop() -> void:
 		buy.name = "BuyExpansionItem_%s" % item_id
 		buy.text = "BUY · 24"
 		buy.custom_minimum_size = Vector2(100, 48) * _scale
-		buy.disabled = EconomyManager.sim_cash < 24 or StorageManager.get_free() < 1
+		buy.disabled = false
 		buy.add_theme_stylebox_override("normal", _button_style(Color("#277C9B")))
 		buy.pressed.connect(_buy_expansion_item.bind(item_id))
 		row.add_child(buy)
 		_content.add_child(row)
 
 func _buy_expansion_item(item_id: String) -> void:
+	var item_name := str(LandExpansionManager.get_expansion_item_definition(item_id).get("name", item_id))
+	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+		_show_currency_advisor(item_name, "This item unlocks at Mayor Level %d; your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
+		return
+	if EconomyManager.sim_cash < 24:
+		_show_currency_advisor(item_name, "This item costs 24 SimCash; your current balance is %d." % EconomyManager.sim_cash, "Earn or obtain at least 24 SimCash, then tap BUY again.")
+		return
+	if StorageManager.get_free() < 1:
+		_show_currency_advisor(item_name, "City Storage is full; one free slot is required to receive this expansion item.", "Free at least one City Storage slot, then tap BUY again.")
+		return
 	var result := EconomyManager.buy_special_item_with_simcash(item_id, 24, LandExpansionManager.MIN_EXPANSION_LEVEL)
 	if not bool(result.get("success", false)):
-		_status.text = "Special-item purchase failed: %s" % str(result.get("reason", "unknown"))
+		_show_currency_advisor(item_name, "Special-item purchase failed: %s" % str(result.get("reason", "unknown")), "Check the item, SimCash balance and storage capacity, then retry.")
 		return
 	if has_node("/root/SaveManager"):
 		SaveManager.save_game()
@@ -440,9 +477,17 @@ func _add_store_slot_expansions() -> void:
 		_content.add_child(_notice("No eligible commercial stores", "Build a supported commercial building to expand its production queue."))
 
 func _purchase_store_slot(component: ProductionComponent, cost: int) -> void:
-	if not component.purchase_store_queue_slot(cost):
-		_status.text = "Slot purchase failed. Check SimCash and store capacity."
+	if not is_instance_valid(component):
+		_show_currency_advisor("Commercial queue", "The selected store is no longer available.", "Return to the city and reopen the store queue.")
 		return
+	if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
+		_show_currency_advisor("Commercial queue", "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
+		return
+	if EconomyManager.sim_cash < cost:
+		_show_currency_advisor("Commercial queue", "This queue slot costs %d SimCash; your current balance is %d." % [cost, EconomyManager.sim_cash], "Earn or obtain more SimCash, then tap the queue expansion again.")
+		return
+	if not component.purchase_store_queue_slot(cost):
+		_show_currency_advisor("Commercial queue", "The queue-slot transaction could not be completed.", "Check the store's current capacity and SimCash balance, then retry.")
 	if has_node("/root/SaveManager"):
 		SaveManager.save_game()
 	open_store()
