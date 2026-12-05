@@ -672,6 +672,19 @@ for selected in re.findall(r'BuildManager[.]select_building[(]"([a-z0-9_]+)"[)]'
 if "commercial_1" in hud:
     errors.append("Obsolete commercial_1 reference remains in HUD")
 
+# Level is the only catalog unlock gate; other blockers must be explained by the advisor.
+for contract in [
+    "var level_locked := GameManager.level < required_level",
+    "button.disabled = false",
+    "var level_unlocked := GameManager.level >= required_level",
+    "build.disabled = not level_unlocked",
+    "func _show_unlock_advisor(item_title: String, reason: String, next_step: String = \"\") -> void:",
+    "res://assets/icons/ui/advisor.png",
+    "AdvisorMessagePanel",
+]:
+    if contract not in hud:
+        errors.append(f"Level-first advisor contract is missing: {contract}")
+
 production = (ROOT / "scripts/autoload/ProductionManager.gd").read_text(encoding="utf-8")
 # ProductionManager is the single source of truth for item identities. StorageManager
 # derives display metadata at startup, so validate upgrade references against the

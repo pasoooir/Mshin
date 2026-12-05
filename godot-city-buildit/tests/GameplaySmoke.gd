@@ -72,6 +72,7 @@ func _ready() -> void:
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
 	_test_first_run_road_tutorial_contract()
+	_test_level_first_unlock_advisor_contract()
 	_test_tutorial_target_highlight_geometry()
 	_test_road_tutorial_phase_transitions()
 	_test_home_tutorial_contract()
@@ -4049,7 +4050,8 @@ func _test_build_menu_visibility() -> void:
 	GameManager.level = 1
 	hud._on_submenu_option("services", "town_hall")
 	_confirm_catalog_build(hud)
-	_check(BuildManager.is_placing and BuildManager.selected_building_type == "town_hall", "Town Hall must be buildable at Level 1.")
+	_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level 1 Town Hall must be unlocked, but missing construction materials must open the advisor instead of entering placement.")
+	_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Town Hall advisor must identify its actual construction-material blocker.")
 	BuildManager.cancel_placement()
 	GameManager.level = saved_government_level
 	hud._on_submenu_option("services", "back")
@@ -4060,7 +4062,8 @@ func _test_build_menu_visibility() -> void:
 	GameManager.level = 16
 	hud._on_submenu_option("services", "clinic_small")
 	_confirm_catalog_build(hud)
-	_check(BuildManager.is_placing and BuildManager.selected_building_type == "clinic_small", "Unlocked Small Clinic must enter building placement mode.")
+	_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level 16 Small Clinic must be unlocked, but missing construction materials must open the advisor instead of entering placement.")
+	_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Clinic advisor must identify its actual construction-material blocker.")
 	BuildManager.cancel_placement()
 	GameManager.level = previous_level
 	hud._on_submenu_option("services", "back")
@@ -6541,7 +6544,8 @@ func _run_gameplay_test() -> void:
 		_check(hud.submenu.get_node_or_null("park_small") != null, "Parks subgroup must contain Small Park.")
 		hud._on_submenu_option("specializations", "park_small")
 		_confirm_catalog_build(hud)
-		_check(BuildManager.is_placing and BuildManager.selected_building_type == "park_small", "Small Park menu action did not enter placement mode.")
+		_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level-unlocked Small Park must explain its missing construction materials instead of entering placement.")
+		_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Park advisor must identify its actual construction-material blocker.")
 		BuildManager.cancel_placement()
 		hud._on_category_pressed("bulldoze")
 		_check(input_node.bulldoze_mode and not input_node.bulldoze_road_mode, "Main bulldozer category did not activate demolition mode.")
@@ -7824,6 +7828,17 @@ func _run_gameplay_test() -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	_finish(0 if failures.is_empty() else 1)
+
+func _test_level_first_unlock_advisor_contract() -> void:
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(hud_source.contains("var level_locked := GameManager.level < required_level"), "Catalog lock state must depend on Mayor Level only.")
+	_check(hud_source.contains("button.disabled = false"), "A Level-unlocked catalog item must remain tappable when an operational prerequisite is missing.")
+	_check(hud_source.contains("var level_unlocked := GameManager.level >= required_level") and hud_source.contains("build.disabled = not level_unlocked"), "The BUILD action must be gated by Level, not currency, population, region or materials.")
+	_check(hud_source.contains("func _show_unlock_advisor(item_title: String, reason: String, next_step: String = \"\") -> void:"), "The HUD must provide a reusable contextual city-advisor notification.")
+	_check(hud_source.contains("res://assets/icons/ui/advisor.png") and hud_source.contains("AdvisorMessagePanel"), "The advisor notification must reuse the local portrait and render a dedicated message panel.")
+	_check(hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), population_lock") and hud_source.contains("_show_unlock_advisor(str(definition.get(\"name\", type_id)), bom_lock"), "Population and construction-material blockers must open the advisor instead of silently disabling the catalog item.")
+	_check(hud_source.contains("_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get(\"name\", item_id)), lock_reason"), "Production recipe blockers must open the contextual advisor.")
+
 
 func _finish(exit_code: int = 0) -> void:
 	get_tree().quit(exit_code)

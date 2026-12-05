@@ -193,6 +193,10 @@ var _regional_trade_item_id := ""
 var _regional_trade_amount := 1
 var service_warning_label: Label
 var _catalog_selected_type := ""
+var _unlock_advisor_root: Control
+var _unlock_advisor_title: Label
+var _unlock_advisor_message: Label
+var _unlock_advisor_action: Label
 var _starter_more_actions_open := false
 
 func _ready() -> void:
@@ -1176,17 +1180,14 @@ func _show_submenu(category: String) -> void:
 				continue
 			var title := str(definition.get("name", type_id))
 			var detail := "%d coins · Lv %d" % [int(definition.get("cost", 0)), int(definition.get("level", 1))]
-			var locked := false
 			if definition_category == "industrial":
 				var lock_reason := BuildManager.get_factory_build_lock_reason(str(type_id))
 				if lock_reason != "":
 					detail += " · " + lock_reason
-					locked = true
 			var region_lock_reason := BuildManager.get_region_build_lock_reason(str(type_id))
 			if region_lock_reason != "":
 				detail += " · " + region_lock_reason
-				locked = true
-			_add_submenu_button(str(type_id), title, str(type_id), detail, locked, category, int(definition.get("level", 1)), locked)
+			_add_submenu_button(str(type_id), title, str(type_id), detail, false, category, int(definition.get("level", 1)), false)
 	_finish_submenu_row()
 
 func _show_group_options(groups: Array, parent_category: String) -> void:
@@ -1197,10 +1198,10 @@ func _show_group_options(groups: Array, parent_category: String) -> void:
 		var buildings: Array = group.get("buildings", [])
 		var required_level := LevelProgression.get_service_unlock_level(group_id) if parent_category == "services" else 1
 		var group_unlocked := LevelProgression.is_service_unlocked(group_id) if parent_category == "services" else true
-		var group_detail := "Choose category" if not buildings.is_empty() else "Not implemented yet — planned feature"
+		var group_detail := "Choose category" if not buildings.is_empty() else "This category is not implemented yet. Tap to view details."
 		if parent_category == "services" and not group_unlocked:
 			group_detail = "Unlocks at Mayor Level %d" % required_level
-		_add_submenu_button("group_" + group_id, group_label, group_id, group_detail, false, parent_category, required_level, buildings.is_empty())
+		_add_submenu_button("group_" + group_id, group_label, group_id, group_detail, false, parent_category, required_level, false)
 
 func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	active_service_group = group_id if parent_category == "services" else ""
@@ -1221,7 +1222,8 @@ func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	else:
 		var buildings: Array = selected_group.get("buildings", [])
 		if buildings.is_empty():
-			_add_submenu_button("group_locked", str(selected_group.get("label", group_id)), group_id, "Not implemented yet — no buildable catalog or release level", false, parent_category, 1, true)
+			_add_submenu_button("group_locked", str(selected_group.get("label", group_id)), group_id, "Not implemented yet — tap for details", false, parent_category, 1, false)
+			_show_unlock_advisor(str(selected_group.get("label", group_id)), "This feature is listed in the city catalog, but no buildable items are implemented for it yet.", "This is a development limitation, not a missing resource or a Level requirement.")
 		else:
 			for type_id_value in buildings:
 				var type_id := str(type_id_value)
@@ -1239,17 +1241,17 @@ func _show_group_buildings(group_id: String, parent_category: String) -> void:
 					detail += " · " + str(definition.get("pollution_label", "Pollutes"))
 				if str(definition.get("service_group", "")) in ["sewage", "waste"]:
 					detail += " · City-wide capacity · Gateway road required"
-				_add_submenu_button(type_id, str(definition.get("name", type_id)), type_id, detail, false, parent_category, int(definition.get("level", 1)), population_lock != "")
+				_add_submenu_button(type_id, str(definition.get("name", type_id)), type_id, detail, false, parent_category, int(definition.get("level", 1)), false)
 	_finish_submenu_row(true)
 
-func _add_submenu_button(option_id: String, title: String, icon_name: String, detail: String, disabled: bool, category: String, required_level: int = 1, locked: bool = false) -> void:
-	var level_locked := GameManager.level < required_level or locked
+func _add_submenu_button(option_id: String, title: String, icon_name: String, detail: String, _disabled: bool, category: String, required_level: int = 1, _locked: bool = false) -> void:
+	var level_locked := GameManager.level < required_level
 	var button := Button.new()
 	button.name = option_id
 	button.custom_minimum_size = Vector2(164, 188) * _ui_scale
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
-	button.disabled = disabled and not level_locked
+	button.disabled = false
 	button.tooltip_text = ("Unlocks at Level %d" % required_level) if GameManager.level < required_level else detail
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -1446,16 +1448,16 @@ func _show_building_info(type_id: String) -> void:
 	var bom_lock := BuildManager.get_construction_bom_lock_reason(type_id)
 	if not bom_lock.is_empty():
 		status_label.text = bom_lock
+		
 	if GameManager.level < required_level:
 		status_label.text = "Unlocked at Level %d." % required_level
 	elif not region_lock.is_empty():
 		status_label.text = region_lock
-	var service_level_unlocked := str(definition.get("category", "")) != "service" or LevelProgression.is_service_building_unlocked(type_id)
-	var can_build := GameManager.level >= required_level and service_level_unlocked and population_lock.is_empty() and factory_lock.is_empty() and region_lock.is_empty() and bom_lock.is_empty()
+	var level_unlocked := GameManager.level >= required_level
 	var build := Button.new()
 	build.name = "CatalogBuildButton"
-	build.text = "BUILD" if can_build else ("NEEDS MATERIALS" if not bom_lock.is_empty() else ("LOCKED · " + region_lock if not region_lock.is_empty() else ("LOCKED · " + factory_lock if not factory_lock.is_empty() else ("LOCKED · POPULATION %s" % _format_count(required_population) if population_lock != "" else "LOCKED · LEVEL %d" % required_level))))
-	build.disabled = not can_build
+	build.text = "BUILD" if level_unlocked else "UNLOCKS AT LEVEL %d" % required_level
+	build.disabled = not level_unlocked
 	build.custom_minimum_size.y = 34 * _ui_scale
 	build.add_theme_stylebox_override("normal", _catalog_action_style())
 	build.add_theme_color_override("font_color", Color.WHITE)
@@ -1539,17 +1541,29 @@ func _select_building_type(type_id: String) -> void:
 		return
 	var definition: Dictionary = BuildManager.building_types[type_id]
 	var required_level := int(definition.get("level", 1))
-	if GameManager.level < required_level or (str(definition.get("category", "")) == "service" and not LevelProgression.is_service_building_unlocked(type_id)):
-		status_label.text = "Unlocked at Level %d." % required_level
+	if GameManager.level < required_level:
+		_show_unlock_advisor(str(definition.get("name", type_id)), "This option unlocks at Mayor Level %d. Your current level is %d." % [required_level, GameManager.level], "Earn XP and reach the required Mayor Level.")
+		return
+	var region_lock := BuildManager.get_region_build_lock_reason(type_id)
+	if not region_lock.is_empty():
+		_show_unlock_advisor(str(definition.get("name", type_id)), region_lock, "Open the required region, then return to this catalog item.")
 		return
 	var population_lock := BuildManager.get_population_build_lock_reason(type_id)
 	if population_lock != "":
-		status_label.text = population_lock
+		_show_unlock_advisor(str(definition.get("name", type_id)), population_lock, "Increase your city's population, then select this building again.")
+		return
+	var bom_lock := BuildManager.get_construction_bom_lock_reason(type_id)
+	if not bom_lock.is_empty():
+		_show_unlock_advisor(str(definition.get("name", type_id)), bom_lock, "Produce or collect the missing construction materials in City Storage.")
+		return
+	var price := int(definition.get("cost", 0))
+	if EconomyManager.simoleons < price:
+		_show_unlock_advisor(str(definition.get("name", type_id)), "You need §%s, but currently have §%s." % [_format_count(price), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then select BUILD again.")
 		return
 	if definition.get("category", "") == "industrial":
 		var lock_reason := BuildManager.get_factory_build_lock_reason(type_id)
 		if lock_reason != "":
-			status_label.text = lock_reason
+			_show_unlock_advisor(str(definition.get("name", type_id)), lock_reason, "Free a factory slot or reach the required factory capacity milestone.")
 			return
 	_set_tool_modes_off()
 	BuildManager.select_building(type_id)
@@ -1561,6 +1575,108 @@ func _select_building_type(type_id: String) -> void:
 			bottom_actions.hide()
 	else:
 		status_label.text = "Could not enter placement mode for %s." % str(definition.get("name", type_id))
+
+func _show_unlock_advisor(item_title: String, reason: String, next_step: String = "") -> void:
+	# Keep the legacy status line synchronized with the visible advisor so UI
+	# automation, accessibility and compact layouts expose the same blocker.
+	if is_instance_valid(status_label):
+		status_label.text = reason
+	if not is_instance_valid(_unlock_advisor_root):
+		_unlock_advisor_root = Control.new()
+		_unlock_advisor_root.name = "UnlockAdvisorNotification"
+		_unlock_advisor_root.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_unlock_advisor_root.offset_left = 14.0
+		_unlock_advisor_root.offset_right = 520.0
+		_unlock_advisor_root.offset_top = -190.0
+		_unlock_advisor_root.offset_bottom = -14.0
+		_unlock_advisor_root.z_index = 180
+		_unlock_advisor_root.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(_unlock_advisor_root)
+		var portrait_frame := PanelContainer.new()
+		portrait_frame.name = "AdvisorPortraitFrame"
+		portrait_frame.position = Vector2(0.0, 24.0)
+		portrait_frame.size = Vector2(112.0, 142.0)
+		var portrait_style := StyleBoxFlat.new()
+		portrait_style.bg_color = Color("#173B50")
+		portrait_style.border_color = Color("#7AD4E8")
+		portrait_style.set_border_width_all(2)
+		portrait_style.set_corner_radius_all(16)
+		portrait_frame.add_theme_stylebox_override("panel", portrait_style)
+		var portrait := TextureRect.new()
+		portrait.texture = load("res://assets/icons/ui/advisor.png") as Texture2D
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait_frame.add_child(portrait)
+		_unlock_advisor_root.add_child(portrait_frame)
+		var panel := PanelContainer.new()
+		panel.name = "AdvisorMessagePanel"
+		panel.position = Vector2(88.0, 0.0)
+		panel.size = Vector2(418.0, 166.0)
+		var panel_style := StyleBoxFlat.new()
+		panel_style.bg_color = Color(0.96, 0.985, 1.0, 0.97)
+		panel_style.border_color = Color("#75C8E2")
+		panel_style.set_border_width_all(2)
+		panel_style.set_corner_radius_all(18)
+		panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+		panel_style.shadow_size = 10
+		panel.add_theme_stylebox_override("panel", panel_style)
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation", 5)
+		panel.add_child(content)
+		var header := HBoxContainer.new()
+		content.add_child(header)
+		var eyebrow := Label.new()
+		eyebrow.text = "CITY ADVISOR  ·  UNLOCK GUIDANCE"
+		eyebrow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		eyebrow.add_theme_color_override("font_color", Color("#2784A4"))
+		eyebrow.add_theme_font_size_override("font_size", 12)
+		header.add_child(eyebrow)
+		var close := Button.new()
+		close.text = "×"
+		close.custom_minimum_size = Vector2(30.0, 28.0)
+		close.pressed.connect(_hide_unlock_advisor)
+		header.add_child(close)
+		_unlock_advisor_title = Label.new()
+		_unlock_advisor_title.add_theme_color_override("font_color", Color("#183A50"))
+		_unlock_advisor_title.add_theme_font_size_override("font_size", 19)
+		content.add_child(_unlock_advisor_title)
+		_unlock_advisor_message = Label.new()
+		_unlock_advisor_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_unlock_advisor_message.custom_minimum_size.y = 42.0
+		_unlock_advisor_message.add_theme_color_override("font_color", Color("#344B5B"))
+		_unlock_advisor_message.add_theme_font_size_override("font_size", 14)
+		content.add_child(_unlock_advisor_message)
+		_unlock_advisor_action = Label.new()
+		_unlock_advisor_action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_unlock_advisor_action.add_theme_color_override("font_color", Color("#287A58"))
+		_unlock_advisor_action.add_theme_font_size_override("font_size", 13)
+		content.add_child(_unlock_advisor_action)
+		_unlock_advisor_root.add_child(panel)
+		get_viewport().size_changed.connect(_layout_unlock_advisor)
+	_layout_unlock_advisor()
+	_unlock_advisor_title.text = item_title
+	_unlock_advisor_message.text = reason
+	_unlock_advisor_action.text = next_step
+	_unlock_advisor_root.show()
+	_unlock_advisor_root.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(_unlock_advisor_root, "modulate:a", 1.0, 0.18)
+
+func _layout_unlock_advisor() -> void:
+	if not is_instance_valid(_unlock_advisor_root):
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var scale_factor := minf(1.0, viewport_size.x / 540.0)
+	_unlock_advisor_root.scale = Vector2.ONE * scale_factor
+	_unlock_advisor_root.offset_left = 12.0
+	_unlock_advisor_root.offset_right = 520.0 * scale_factor
+	_unlock_advisor_root.offset_top = -190.0 * scale_factor
+	_unlock_advisor_root.offset_bottom = -12.0
+
+func _hide_unlock_advisor() -> void:
+	if is_instance_valid(_unlock_advisor_root):
+		_unlock_advisor_root.hide()
 
 func _highlight_submenu_choice(type_id: String) -> void:
 	# Selection feedback must never paint opaque/dark cards behind the PNG artwork.
@@ -3260,7 +3376,7 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 
 	if not BuildManager.is_production_building_operational(building):
 		_show_production_item_details(building, item_id, slot_index)
-		status_label.text = "Production blocked: connect this building to a Gateway road."
+		_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "This production building is not connected to the active Gateway road network.", "Build or connect a road to the building, then try the order again.")
 		return
 	if slot_index >= 0 and _can_accept_production_drop(Vector2.ZERO, payload, building, slot_index):
 		_accept_production_drop(Vector2.ZERO, payload, building, slot_index)
@@ -3271,29 +3387,29 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 	# Keep this path so missing BOM ingredients and quantities remain visible.
 	_show_production_item_details(building, item_id, slot_index)
 	if slot_index < 0:
-		status_label.text = "All production slots are occupied. Collect a finished item or wait for a free slot."
+		_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "All production queue slots are occupied.", "Collect a finished item or wait for an active order to finish.")
 	elif component.is_factory:
 		var raw_definition: Dictionary = ProductionManager.raw_materials.get(item_id, {})
 		if not ProductionManager.get_factory_material_ids(str(component.factory_type)).has(item_id) or raw_definition.is_empty():
-			status_label.text = "This material is not part of this factory's catalogue."
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material is not part of this factory's production catalog.", "Select a material supported by this factory.")
 		elif int(raw_definition.get("level", 1)) > GameManager.level:
-			status_label.text = "This material unlocks at Mayor Level %d." % int(raw_definition.get("level", 1))
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material unlocks at Mayor Level %d. Your current level is %d." % [int(raw_definition.get("level", 1)), GameManager.level], "Earn XP to reach the material's unlock Level.")
 		elif EconomyManager.simoleons < ProductionManager.get_factory_order_cost(item_id):
-			status_label.text = "Not enough Simoleons. This order costs §%d." % ProductionManager.get_factory_order_cost(item_id)
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This factory order costs §%s. Your current balance is §%s." % [_format_count(ProductionManager.get_factory_order_cost(item_id)), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then try the order again.")
 		else:
-			status_label.text = "Factory rejected the order. Check road access and production capacity."
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "The factory rejected this order because an operational requirement is not satisfied.", "Check the factory's road access, free queue slot and current production state.")
 	else:
 		var recipe := ProductionManager.get_recipe(item_id)
 		var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level)
 		if recipe.is_empty() or str(recipe.get("store", "")) != str(component.shop_id):
-			status_label.text = "This product has no verified recipe for this store."
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "This product does not have a verified recipe assigned to this store yet.", "This is a catalog-data issue. It cannot be fixed by spending resources or gaining Levels.")
 		elif not lock_reason.is_empty():
-			status_label.text = lock_reason
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), lock_reason, "Review the store-star requirement or catalog verification status shown above.")
 		elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
-			status_label.text = "A required ingredient is not unlocked yet."
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "A required ingredient has not reached its own unlock Level yet.", "Open the ingredient in the catalog to see its Level requirement.")
 		else:
 			var missing := ProductionManager.get_missing_inputs_text(item_id)
-			status_label.text = "Missing City Storage: " + missing if not missing.is_empty() else "Store rejected the order. Check its operation and queue capacity."
+			_show_unlock_advisor(str(ProductionManager.get_item_definition(item_id).get("name", item_id)), "Missing City Storage: " + missing if not missing.is_empty() else "The store rejected this order because an operational requirement is not satisfied.", "Collect or produce the missing ingredients, then place the order again.")
 
 
 func _on_production_item_gui_input(event: InputEvent, building: Building, item_id: String, _slot_index: int, item_button: Button) -> void:
