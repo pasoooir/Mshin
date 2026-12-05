@@ -21,6 +21,10 @@ const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandma
 const TERRAIN_HALF_DEPTH := 320.0
 const TERRAIN_LEFT := -420.0
 const TERRAIN_DIVISIONS := 192
+# Keep the gateway's downstream terrain flat across at least two low-quality
+# terrain cells. The terrain is a coarse triangulated mesh, so a vertex-only
+# zero-height boundary can still interpolate a raised triangle over the asphalt.
+const TERRAIN_INTERPOLATION_MARGIN := 12.0
 const CITY_HALF_EXTENT := 40
 
 # Permanent six-lane divided motorway at the city entrance. Keep the access
@@ -1425,8 +1429,14 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 	var highway_flat_half_width := HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 + HighwaySystemScript.SHOULDER_WIDTH + TERRAIN_EDGE_MARGIN
 	if absf(x - HIGHWAY_CENTER_X) < highway_flat_half_width:
 		return true
-	var gateway_z := GatewayConnectorScript.get_gateway_center().z
-	if x < GatewayConnectorScript.CROSSING_START_X - TERRAIN_EDGE_MARGIN or x > -44.0:
+	var gateway_center := GatewayConnectorScript.get_gateway_center()
+	var gateway_z := gateway_center.z
+	var gateway_east_edge_x := gateway_center.x + GatewayConnectorScript.GRID_SIZE * 0.5
+	# Extend the flat terrain beyond the Gateway tile by multiple terrain cells.
+	# Without this buffer, the last sloped terrain triangle can interpolate
+	# westward across the asphalt even though its sampled vertices are outside it.
+	var gateway_flat_end_x := gateway_east_edge_x + TERRAIN_INTERPOLATION_MARGIN
+	if x < GatewayConnectorScript.CROSSING_START_X - TERRAIN_EDGE_MARGIN or x > gateway_flat_end_x:
 		return false
 	if absf(z - gateway_z) > GatewayConnectorScript.ROAD_WIDTH * 0.5 + TERRAIN_EDGE_MARGIN:
 		return false
