@@ -68,6 +68,8 @@ var is_road_upgrade_mode: bool = false
 var _service_recalc_queued: bool = false
 var _road_connectivity_dirty := true
 var _gateway_connected_roads: Dictionary = {}
+# Frozen classification boundary for the seeded starter corridor. Never infer it from a road map after edits.
+var _starter_access_last_x: int = STARTER_ACCESS_LAST_X
 # Cached grid cells touched by the rendered street surface (asphalt, curb,
 # sidewalks and junction paving), not merely by the logical traffic graph.
 var _road_surface_occupancy: Dictionary = {}
@@ -353,8 +355,8 @@ func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	# Keep only two physical tiles (four logical lane cells) inside the city.
 	# The permanent highway crossing still reaches the Gateway; the player
 	# builds the remaining in-city approach during first-run onboarding.
-	var last_starter_x := STARTER_ACCESS_LAST_X if short_for_onboarding else 1
-	for x in range(-23, last_starter_x + 1):
+	_starter_access_last_x = STARTER_ACCESS_LAST_X if short_for_onboarding else 1
+	for x in range(-23, _starter_access_last_x + 1):
 		for z in [-1, 0]:
 			roads[Vector2i(x, z)] = null
 	for cell in roads.keys():
@@ -364,14 +366,25 @@ func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	_queue_service_recalculation()
 
 func _get_starter_access_last_x() -> int:
-	# Older saves may still contain the complete 25-cell primary starter
-	# corridor. Detect that legacy corridor from its primary road row alone:
-	# the parallel shadow/sidewalk row can be cut or damaged independently,
-	# and must never cause the surviving traffic lane to become player-built.
+	return _starter_access_last_x
+
+
+## Configure the immutable classification boundary before restoring saved road tiles.
+## Legacy starter corridors are identified by their paired rows; later road edits
+## cannot shrink or expand this boundary and accidentally turn a shadow lane into traffic.
+func configure_starter_access_from_saved_roads(saved_roads: Array) -> void:
+	var saved_cells: Dictionary = {}
+	for entry in saved_roads:
+		if entry is Array and entry.size() >= 2:
+			saved_cells[Vector2i(int(entry[0]), int(entry[1]))] = true
+	var detected_last_x := STARTER_ACCESS_LAST_X
 	for x in range(-23, 2):
-		if not roads.has(Vector2i(x, -1)):
-			return STARTER_ACCESS_LAST_X
-	return 1
+		if saved_cells.has(Vector2i(x, -1)) and saved_cells.has(Vector2i(x, 0)):
+			detected_last_x = x
+		else:
+			break
+	_starter_access_last_x = detected_last_x
+
 
 func is_starter_access_cell(grid_pos: Vector2i) -> bool:
 	# Includes the complete legacy starter corridor for save/topology
