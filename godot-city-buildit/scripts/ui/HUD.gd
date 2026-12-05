@@ -5533,7 +5533,7 @@ func _build_trade_depot_content(parent: VBoxContainer) -> void:
 		var list_button := Button.new()
 		list_button.name = "TradeList_" + item_id
 		list_button.text = "LIST 1 · §%d" % ProductionManager.get_item_value(item_id)
-		list_button.disabled = not TradeManager.can_list_for_sale(item_id, 1)
+		list_button.disabled = false
 		list_button.pressed.connect(_on_trade_list_item.bind(item_id))
 		row.add_child(list_button)
 
@@ -5563,14 +5563,14 @@ func _build_trade_depot_content(parent: VBoxContainer) -> void:
 		var collect := Button.new()
 		collect.name = "TradeCollect_%d" % index
 		collect.text = "COLLECT §%d" % int(listing.get("price", 0))
-		collect.disabled = not ready
+		collect.disabled = false
 		collect.pressed.connect(_on_trade_collect_sale.bind(index))
 		row.add_child(collect)
 		var cancel := Button.new()
 		cancel.name = "TradeCancel_%d" % index
 		cancel.text = "CANCEL"
 		cancel.tooltip_text = "Return the reserved goods to City Storage and remove this listing."
-		cancel.disabled = StorageManager.get_free() < int(listing.get("amount", 0))
+		cancel.disabled = false
 		cancel.pressed.connect(_on_trade_cancel_sale.bind(index))
 		row.add_child(cancel)
 
@@ -5603,7 +5603,7 @@ func _build_global_trade_content(parent: VBoxContainer) -> void:
 		var buy := Button.new()
 		buy.name = "GlobalBuy_%d" % index
 		buy.text = "SOLD" if bool(offer.get("sold", false)) else "BUY"
-		buy.disabled = bool(offer.get("sold", false)) or StorageManager.get_free() < amount or not EconomyManager.can_afford(price)
+		buy.disabled = bool(offer.get("sold", false))
 		buy.pressed.connect(_on_trade_buy_offer.bind(index))
 		row.add_child(buy)
 
@@ -5803,28 +5803,54 @@ func _build_cargo_ship_content(parent: VBoxContainer) -> void:
 		var load_button := Button.new()
 		load_button.name = "CargoLoad_%d" % index
 		load_button.text = "LOADED" if delivered else "LOAD"
-		load_button.disabled = delivered or StorageManager.get_count(item_id) < amount
+		load_button.disabled = delivered
 		load_button.pressed.connect(_on_trade_deliver_ship_crate.bind(index))
 		row.add_child(load_button)
 
 func _on_trade_deliver_ship_crate(crate_index: int) -> void:
-	if not TradeManager.deliver_ship_crate(crate_index):
-		status_label.text = "Cargo crate needs the listed items in City Storage."
+	var crates := TradeManager.get_ship_crates()
+	if crate_index >= 0 and crate_index < crates.size():
+		var crate: Dictionary = crates[crate_index]
+		var item_id := str(crate.get("item_id", ""))
+		var amount := int(crate.get("amount", 0))
+		var missing := maxi(0, amount - StorageManager.get_count(item_id))
+		if missing > 0:
+			_show_unlock_advisor(str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), "Cargo manifest requires %d units; City Storage currently has %d. You are missing %d." % [amount, StorageManager.get_count(item_id), missing], "Produce or collect the missing units, then tap LOAD again.")
+		elif bool(crate.get("delivered", false)):
+			_show_unlock_advisor("Cargo crate", "This crate has already been loaded.", "Load one of the remaining crates.")
+		elif not TradeManager.is_cargo_ship_operational():
+			_show_unlock_advisor("Cargo Ship", "Cargo operations require the population threshold and a completed Cargo Port.", "Complete the Cargo Port and meet the population requirement.")
+		elif not TradeManager.deliver_ship_crate(crate_index):
+			_show_unlock_advisor("Cargo crate", "The cargo transaction could not be completed.", "Check the crate requirements and City Storage, then retry.")
 	_show_trade_panel("ship")
 
 func _on_trade_list_item(item_id: String) -> void:
 	if not TradeManager.list_for_sale(item_id, 1):
-		status_label.text = "Could not list this item. Check stock, slots and Trade Depot access."
+		var reason := ""
+		if TradeManager.sell_slots.size() >= TradeManager.MAX_SELL_SLOTS:
+			reason = "All %d Trade Depot market slots are occupied." % TradeManager.MAX_SELL_SLOTS
+		elif not TradeManager.is_trade_eligible_item(item_id):
+			reason = "This item is not eligible for Trade Depot sale at your current Mayor Level or has no verified market value."
+		elif StorageManager.get_count(item_id) < 1:
+			reason = "City Storage does not contain this item."
+		else:
+			reason = "The Trade Depot is not operational. Check population and building completion."
+		_show_unlock_advisor(str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), reason, "Resolve the listed requirement, then tap LIST again.")
 	_show_trade_panel("depot")
 
 func _on_trade_collect_sale(slot_index: int) -> void:
 	if not TradeManager.collect_sale(slot_index):
-		status_label.text = "This listing is not ready to collect."
+		if slot_index >= 0 and slot_index < TradeManager.sell_slots.size():
+			var listing: Dictionary = TradeManager.sell_slots[slot_index]
+			_show_unlock_advisor("Trade sale", "This listing is not ready yet. Approximately %d seconds remain." % ceili(float(listing.get("time_left", 0.0))), "Wait for the listing timer to finish, then tap COLLECT.")
+		else:
+			_show_unlock_advisor("Trade sale", "This listing no longer exists or the Trade Depot is not operational.", "Refresh the Trade Depot and check its building status.")
 	_show_trade_panel("depot")
 
 func _on_trade_cancel_sale(slot_index: int) -> void:
 	if not TradeManager.cancel_sale_listing(slot_index):
-		status_label.text = "Could not cancel listing. Ensure City Storage has enough free capacity."
+		var reserved := int(TradeManager.sell_slots[slot_index].get("amount", 0)) if slot_index >= 0 and slot_index < TradeManager.sell_slots.size() else 0
+		_show_unlock_advisor("Cancel trade listing", "Returning this listing requires %d free City Storage slots; currently %d are available." % [reserved, StorageManager.get_free()], "Collect or use stored goods to free enough capacity, then cancel the listing.")
 	else:
 		status_label.text = "Listing cancelled; reserved goods returned to City Storage."
 	_show_trade_panel("depot")
@@ -5977,7 +6003,21 @@ func _cancel_player_market_listing(listing_id: String) -> void:
 
 func _on_trade_buy_offer(offer_index: int) -> void:
 	if not TradeManager.buy_global_offer(offer_index):
-		status_label.text = "Could not buy this offer. Check Simoleons and storage capacity."
+		var offers := TradeManager.get_market_offers()
+		var reason := "The offer is no longer available." if offer_index < 0 or offer_index >= offers.size() else ""
+		if reason.is_empty():
+			var offer: Dictionary = offers[offer_index]
+			var amount := int(offer.get("amount", 0))
+			var price := int(offer.get("price", 0))
+			if not TradeManager.is_global_trade_operational():
+				reason = "Global Trade HQ requires %s city population and a completed HQ building." % _format_count(TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION)
+			elif StorageManager.get_free() < amount:
+				reason = "This offer needs %d free storage slots; only %d are available." % [amount, StorageManager.get_free()]
+			elif not EconomyManager.can_afford(price):
+				reason = "This offer costs §%s; your current balance is §%s." % [_format_count(price), _format_count(EconomyManager.simoleons)]
+			else:
+				reason = "The offer could not be completed. It may have been purchased or refreshed."
+		_show_unlock_advisor("Global Trade offer", reason, "Resolve the requirement and refresh the market if the offer has changed.")
 	_show_trade_panel("market")
 
 
