@@ -6977,7 +6977,7 @@ func _run_gameplay_test() -> void:
 		_check(production_hud._popup_font_size(8) >= 16, "All popup labels must use a readable minimum font size.")
 		_check(metal_button.get_theme_stylebox("normal") is StyleBoxFlat, "Factory material cards must have an opaque white surface and a visible border.")
 
-	var previous_factory_balance_for_blocker := EconomyManager.simoleons
+	var previous_factory_balance_for_blocker: int = int(EconomyManager.simoleons)
 	EconomyManager.simoleons = 0
 	_check(metal_button != null and not metal_button.disabled, "A Level-unlocked factory material must remain tappable when the order fee is unaffordable.")
 	if metal_button:
@@ -7205,7 +7205,7 @@ func _run_gameplay_test() -> void:
 	_check(production_hud.production_overlay.find_child("StoreStarStatus", true, false) is Label, "Supported commercial stores must display their current star level.")
 	var star_upgrade_button := production_hud.production_overlay.find_child("UpgradeStoreStar", true, false) as Button
 	_check(star_upgrade_button != null and not star_upgrade_button.disabled, "Building Supplies one-star upgrade must be available at its sourced level and cost.")
-	var store_star_balance := EconomyManager.simoleons
+	var store_star_balance: int = int(EconomyManager.simoleons)
 	EconomyManager.simoleons = 0
 	if star_upgrade_button:
 		star_upgrade_button.emit_signal("pressed")
@@ -7290,7 +7290,7 @@ func _run_gameplay_test() -> void:
 	production_hud.open_production_panel(supplies)
 	var buy_queue_slot := production_hud.production_panel.find_child("PurchaseQueueSlot", true, false) as Button
 	_check(buy_queue_slot != null and buy_queue_slot.text.contains("4 SC") and not buy_queue_slot.disabled, "Building Supplies next queue slot must show its sourced 4 SimCash price.")
-	var store_queue_slots_before_unaffordable := shop_component.get_slot_count()
+	var store_queue_slots_before_unaffordable: int = int(shop_component.get_slot_count())
 	EconomyManager.sim_cash = 0
 	if buy_queue_slot:
 		buy_queue_slot.emit_signal("pressed")
