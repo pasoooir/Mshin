@@ -1236,7 +1236,6 @@ func _test_construction_cancellation_ui() -> void:
 		_check(full_storage_dialog != null and not full_storage_dialog.get_ok_button().disabled, "Construction cancellation must remain tappable when its refund is blocked by full storage.")
 		StorageManager.capacity = 1
 		StorageManager.items = {"wood": StorageManager.STORAGE_MAX_CAPACITY + 1}
-		print("[ConstructionAdvisorTraceTest] free=%d capacity=%d used=%d refund=%s" % [StorageManager.get_free(), StorageManager.capacity, StorageManager.get_used(), str(building.construction_reserved_bom)])
 		if full_storage_dialog != null:
 			hud._cancel_construction_site(building)
 		_check(StorageManager.get_free() == 0 and BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "A storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
