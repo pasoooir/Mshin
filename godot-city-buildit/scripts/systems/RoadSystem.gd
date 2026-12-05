@@ -42,8 +42,8 @@ const CITY_LANE_DASH_LENGTH: float = 0.62
 const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
-const STARTER_ACCESS_LAST_X: int = -22
-const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 4
+const STARTER_ACCESS_LAST_X: int = -23
+const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 2
 
 const DIR_UP := Vector2i(0, -1)
 const DIR_DOWN := Vector2i(0, 1)
@@ -352,9 +352,9 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 # the short player-extended entrance.
 func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	road_levels.clear()
-	# Keep only two physical tiles (four logical lane cells) inside the city.
-	# The permanent highway crossing still reaches the Gateway; the player
-	# builds the remaining in-city approach during first-run onboarding.
+	# Keep exactly one physical starter tile (two logical routing cells) inside the city.
+	# The permanent highway crossing reaches this single Gateway tile; the player
+	# builds every additional in-city road segment during first-run onboarding.
 	_starter_access_last_x = STARTER_ACCESS_LAST_X if short_for_onboarding else 1
 	for x in range(-23, _starter_access_last_x + 1):
 		for z in [-1, 0]:
