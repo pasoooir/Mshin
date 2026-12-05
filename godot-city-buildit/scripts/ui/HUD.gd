@@ -1577,6 +1577,10 @@ func _select_building_type(type_id: String) -> void:
 		status_label.text = "Could not enter placement mode for %s." % str(definition.get("name", type_id))
 
 func _show_unlock_advisor(item_title: String, reason: String, next_step: String = "") -> void:
+	# Keep the legacy status line synchronized with the visible advisor so UI
+	# automation, accessibility and compact layouts expose the same blocker.
+	if is_instance_valid(status_label):
+		status_label.text = reason
 	if not is_instance_valid(_unlock_advisor_root):
 		_unlock_advisor_root = Control.new()
 		_unlock_advisor_root.name = "UnlockAdvisorNotification"
