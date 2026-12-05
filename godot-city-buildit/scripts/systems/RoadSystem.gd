@@ -772,7 +772,13 @@ func get_straight_road_run(grid_pos: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if not roads.has(grid_pos) or grid_pos == GATEWAY_ROAD_CELL:
 		return result
-	var horizontal := roads.has(grid_pos + DIR_LEFT) or roads.has(grid_pos + DIR_RIGHT)
+	var has_horizontal := roads.has(grid_pos + DIR_LEFT) or roads.has(grid_pos + DIR_RIGHT)
+	var has_vertical := roads.has(grid_pos + DIR_UP) or roads.has(grid_pos + DIR_DOWN)
+	# A corner or intersection is shared by multiple streets. Do not remove
+	# that junction tile when the user has not selected an unambiguous straight run.
+	if has_horizontal and has_vertical:
+		return result
+	var horizontal := has_horizontal
 	var axis_a := DIR_LEFT if horizontal else DIR_UP
 	var axis_b := DIR_RIGHT if horizontal else DIR_DOWN
 	var seen: Dictionary = {grid_pos: true}
