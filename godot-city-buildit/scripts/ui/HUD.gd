@@ -3195,12 +3195,16 @@ func _purchase_store_queue_slot(building: Building) -> void:
 		return
 	var component: ProductionComponent = building.production_component
 	var cost := component.get_next_store_queue_slot_cost()
-	if cost <= 0:
-		status_label.text = "This store already has the maximum 11 queue slots."
+	if component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS:
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "This store already has the maximum %d queue slots." % ProductionComponent.MAX_STORE_QUEUE_SLOTS, "Collect finished products or use the existing queue slots.")
+	elif cost <= 0:
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "A verified SimCash price is not available for another queue slot in this store.", "This store's queue expansion is not enabled in the current catalog.")
+	elif EconomyManager.sim_cash < cost:
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "The next queue slot costs %d SimCash; your balance is %d." % [cost, EconomyManager.sim_cash], "Earn or obtain more SimCash, then tap + SLOT again.")
 	elif component.purchase_store_queue_slot(cost):
 		status_label.text = "Queue capacity increased to %d slots." % component.get_slot_count()
 	else:
-		status_label.text = "Not enough SimCash to unlock the next queue slot (%d required)." % cost
+		_show_unlock_advisor(str(building.definition.get("name", "Store queue")), "The queue-slot purchase could not be completed.", "Check the store's current queue capacity and SimCash balance, then retry.")
 	open_production_panel(building)
 
 func _upgrade_store_star(building: Building) -> void:
@@ -3209,13 +3213,15 @@ func _upgrade_store_star(building: Building) -> void:
 	var component: ProductionComponent = building.production_component
 	var offer := ProductionManager.get_store_star_offer(str(component.shop_id), component.store_star_level)
 	if offer.is_empty():
-		return
-	if GameManager.level < int(offer.get("level", 999)):
-		status_label.text = "Store upgrade unlocks at Level %d." % int(offer.level)
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "The next Store Star level has no verified unlock offer.", "Continue using the current store tier; no unverified upgrade price or Level has been invented.")
+	elif GameManager.level < int(offer.get("level", 999)):
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "This Store Star upgrade unlocks at Mayor Level %d; your current Level is %d." % [int(offer.get("level", 999)), GameManager.level], "Earn XP to reach the required Mayor Level.")
+	elif EconomyManager.simoleons < int(offer.get("cost", 0)):
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "This Store Star upgrade costs §%s; your current balance is §%s." % [_format_count(int(offer.get("cost", 0))), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then tap UPGRADE again.")
 	elif component.upgrade_store_star():
 		status_label.text = "Store upgraded to %d star. New orders use the reduced production time." % component.store_star_level
 	else:
-		status_label.text = "Not enough Simoleons for this store upgrade."
+		_show_unlock_advisor(str(building.definition.get("name", "Store")), "The Store Star transaction could not be completed.", "Review the offer and current store state, then retry.")
 	open_production_panel(building)
 
 
@@ -3433,6 +3439,8 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material is not part of this factory's production catalog.", "Select a material supported by this factory.")
 		elif int(raw_definition.get("level", 1)) > GameManager.level:
 			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This material unlocks at Mayor Level %d. Your current level is %d." % [int(raw_definition.get("level", 1)), GameManager.level], "Earn XP to reach the material's unlock Level.")
+		elif ProductionManager.get_factory_order_cost(item_id) <= 0:
+			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "A verified factory order price is not configured for this material.", "This is a factory catalog-data issue; do not spend resources until its price is verified.")
 		elif EconomyManager.simoleons < ProductionManager.get_factory_order_cost(item_id):
 			_show_unlock_advisor(str(raw_definition.get("name", item_id)), "This factory order costs §%s. Your current balance is §%s." % [_format_count(ProductionManager.get_factory_order_cost(item_id)), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then try the order again.")
 		else:
