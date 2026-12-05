@@ -42,6 +42,8 @@ const CITY_LANE_DASH_LENGTH: float = 0.62
 const CITY_LANE_DASH_WIDTH: float = 0.075
 const ROAD_RENDER_CHUNK_SIZE: int = 8
 const GATEWAY_ROAD_CELL := Vector2i(-23, -1)
+const STARTER_ACCESS_LAST_X: int = -19
+const STARTER_ACCESS_LOGICAL_CELL_COUNT: int = 10
 
 const DIR_UP := Vector2i(0, -1)
 const DIR_DOWN := Vector2i(0, 1)
@@ -345,10 +347,10 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 
 func seed_starter_access() -> void:
 	road_levels.clear()
-	# Keep both logical lane rows for routing, service access and incident
-	# detours. The second row is a graph-only lane: the renderer combines the
-	# pair into one 7.4 m carriageway instead of drawing overlapping asphalt.
-	for x in range(-23, 2):
+	# Keep a short five-cell (10 logical lane-cell) connector inside the city.
+	# It preserves the exact Gateway anchor and paired routing rows, but leaves
+	# the remaining approach for the player to extend during first-run onboarding.
+	for x in range(-23, STARTER_ACCESS_LAST_X + 1):
 		for z in [-1, 0]:
 			roads[Vector2i(x, z)] = null
 	for cell in roads.keys():
@@ -356,6 +358,9 @@ func seed_starter_access() -> void:
 	_refresh_all_road_render_chunks()
 	invalidate_road_connectivity_cache()
 	_queue_service_recalculation()
+
+func is_starter_access_cell(grid_pos: Vector2i) -> bool:
+	return grid_pos.x >= -23 and grid_pos.x <= STARTER_ACCESS_LAST_X and grid_pos.y in [-1, 0]
 
 func invalidate_road_connectivity_cache() -> void:
 	_road_connectivity_dirty = true
