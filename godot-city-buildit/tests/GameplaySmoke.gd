@@ -698,6 +698,11 @@ func _test_startup_loading_contract() -> void:
 	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("window.mshinGameReady"), "Web loading must wait for both world presentation and save restoration.")
 	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady"), "The browser loading overlay must distinguish file download from city preparation and remain visible until gameplay is ready.")
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
+	var overlay_start := world_source.find("func _build_land_expansion_markers()")
+	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
+	var overlay_source := world_source.substr(overlay_start, overlay_end - overlay_start) if overlay_start >= 0 and overlay_end > overlay_start else ""
+	_check(overlay_source.contains("available[tile] = true") and overlay_source.contains("Land overlay availability:") and overlay_source.contains("Land overlay mesh:") and overlay_source.contains("Land overlay commit and attach:"), "Land expansion startup profiling must separate availability lookup, vertex generation and mesh commit.")
+	_check(not overlay_source.contains("for point in [") and not overlay_source.contains("var corners := ["), "Land expansion overlay generation must not allocate temporary point/corner arrays for every parcel.")
 
 func _test_first_run_road_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_first_run_road_tutorial_contract")
