@@ -7723,6 +7723,8 @@ func _run_gameplay_test() -> void:
 	var previous_mayor_level := GameManager.level
 	var expansion_test_tile := Vector2i(0, 3)
 	var expansion_cost: Dictionary = LandExpansionManager.get_tile_cost(expansion_test_tile)
+	var tutorial_guide_probe := get_node_or_null("TutorialGuide")
+	var previous_tutorial_guide_state: Dictionary = tutorial_guide_probe.to_save_dict() if is_instance_valid(tutorial_guide_probe) else {}
 	_tutorial_land_expansion_events.clear()
 	LandExpansionManager.tile_expanded.connect(_record_tutorial_land_expansion)
 	GameManager.level = 10
@@ -7776,6 +7778,8 @@ func _run_gameplay_test() -> void:
 	_check(_tutorial_land_expansion_events.size() == 1, "Restoring saved ownership must not emit a new successful-purchase event.")
 	LandExpansionManager.from_save_dict(previous_land_state)
 	LandExpansionManager.tile_expanded.disconnect(_record_tutorial_land_expansion)
+	if is_instance_valid(tutorial_guide_probe) and not previous_tutorial_guide_state.is_empty():
+		tutorial_guide_probe.from_save_dict(previous_tutorial_guide_state)
 	var legacy_land_state: Dictionary = {"owned_tiles": [[-3, -3]]}
 	LandExpansionManager.from_save_dict(legacy_land_state)
 	LandExpansionManager.migrate_legacy_land([[35, 0, 1]], [{"type":"residential_1", "grid":[34, 0], "rotation_quarters":0}, {"type":"residential_1", "grid":[-25, -2], "rotation_quarters":0}])
