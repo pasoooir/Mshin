@@ -2062,18 +2062,18 @@ This update implements roadmap phases 4, 5 and 6 in the existing `TutorialGuide`
 
 ## Phase 10 — cross-system integration and regression validation
 
-- [ ] Verify that Storage tutorial completion follows the actual successful `storage_upgraded` event and never fires for missing items, insufficient level or a failed retry.
-- [ ] Verify that Land Expansion tutorial completion follows the actual successful `tile_expanded` event, never fires for failed purchases or preview selection, and is not replayed by Save/Load restoration.
-- [ ] Verify legacy completed tutorial saves migrate to the first unfinished new lesson and new storage/land milestones survive a complete `TutorialGuide` Save/Load round trip.
-- [ ] Run GameplaySmoke, VisualPresentationSmoke, economy/production tests, road geometry and placement tests, headless startup, WebGL/Chromium mobile touch and Android export on one exact PR head.
-- [ ] Review mobile Low/Balanced/High behavior, road/plot clearance, rendered visual captures and save-state isolation.
+- [x] Verify that Storage tutorial completion follows the actual successful `storage_upgraded` event and never fires for missing items, insufficient level or a failed retry.
+- [x] Verify that Land Expansion tutorial completion follows the actual successful `tile_expanded` event, never fires for failed purchases or preview selection, and is not replayed by Save/Load restoration.
+- [x] Verify legacy completed tutorial saves migrate to the first unfinished new lesson and new storage/land milestones survive a complete `TutorialGuide` Save/Load round trip.
+- [x] Run GameplaySmoke, VisualPresentationSmoke, economy/production tests, road geometry and placement tests, headless startup, WebGL/Chromium mobile touch and Android export on one exact PR head.
+- [x] Review mobile Low/Balanced/High behavior, road/plot clearance, rendered visual captures and save-state isolation.
 
 ## Phase 11 — final corrections and release evidence
 
-- [ ] Resolve every failure from its originating condition; retain all meaningful assertions and thresholds.
-- [ ] Re-run the complete CI matrix after the final code change and verify every check belongs to the exact final head SHA.
+- [x] Resolve every failure from its originating condition; retain all meaningful assertions and thresholds.
+- [x] Re-run the complete CI matrix after the final code change and verify every check belongs to the exact final head SHA.
 - [ ] Verify the merge commit, GitHub Pages deployment and playable WebGL build after merge.
 - [ ] Record PRs, commits, changed files, CI run links and real visual artifacts in this README.
-- [ ] Keep physical Android-device visual acceptance explicitly separate from automated APK export and Chromium mobile emulation.
+- [x] Keep physical Android-device visual acceptance explicitly separate from automated APK export and Chromium mobile emulation.
 
 **Release rule:** do not mark stages 10 or 11 complete until all evidence above is attached to the final merged code; no claim of physical-device acceptance without a real device run.
