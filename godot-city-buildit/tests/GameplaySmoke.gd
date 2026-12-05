@@ -2677,6 +2677,8 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside only the permanent Gateway entrance must not satisfy the in-city road requirement.")
 
 	_check(road_system.remove_road(Vector2i(0, -1)), "The first gateway bridge tile must be removable for the connectivity test.")
+	_check(road_system.is_starter_access_shadow_cell(Vector2i(0, 0)), "Removing a primary legacy corridor tile must not reclassify its surviving shadow row.")
+	_check(not road_system.is_player_city_road_cell(Vector2i(0, 0)), "A surviving legacy shadow tile must never become player-built traffic after its paired primary tile is cut.")
 	_check(road_system.remove_road(Vector2i(0, 0)), "The second gateway bridge tile must be removable for the connectivity test.")
 	_check(not road_system.is_road_connected_to_gateway(Vector2i(1, 0)), "Removing both bridge tiles must disconnect the far road segment from the highway gateway.")
 	_check(not BuildManager.has_road_access(Vector2i(1, 1), Vector2i.ONE), "A building beside a disconnected road segment must lose valid road access.")
