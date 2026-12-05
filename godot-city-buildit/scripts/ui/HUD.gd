@@ -2830,7 +2830,10 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		card.custom_minimum_size = Vector2(145, 154 if not compact else 148) * _ui_scale
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
-		card.disabled = not lock_reason.is_empty() or not inputs_unlocked or recipe.is_empty() or free_slot < 0
+		# Keep verified recipes inspectable when their ingredients are missing or
+		# not yet unlocked. The tap handler reports the exact shortage; the
+		# operation itself remains blocked by the real production acceptance gate.
+		card.disabled = not lock_reason.is_empty() or recipe.is_empty() or free_slot < 0
 		card.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFFFFF"), Color("#D1E0E8")))
 		card.add_theme_stylebox_override("hover", _toolbar_style(Color("#EAF7FC"), Color("#55A4C6")))
 		card.add_theme_stylebox_override("pressed", _toolbar_style(Color("#D9EFF8"), Color("#287DA2")))
@@ -3080,6 +3083,13 @@ func _show_production_item_details(building: Building, item_id: String, slot_ind
 	var inputs: Dictionary = recipe.get("inputs", {})
 	var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level) if not is_factory else ("Unlocks at Level %d" % int(data.get("level", 1)) if int(data.get("level", 1)) > GameManager.level else "")
 	var missing := "" if is_factory else ProductionManager.get_missing_inputs_text(item_id)
+	# Keep the persistent status line in sync with the selected detail card.
+	# The card is also opened from native touch and world-orbit entry points,
+	# which must report the same concrete City Storage shortage as the click path.
+	if not is_factory and not missing.is_empty() and is_instance_valid(status_label):
+		status_label.text = "Missing City Storage: " + missing
+	elif not lock_reason.is_empty() and is_instance_valid(status_label):
+		status_label.text = lock_reason
 	# Crafted orders can start an automatic dependency chain even when
 	# ingredients are not yet in City Storage. The scheduler reserves each
 	# dependency when its real store/factory job is accepted.
@@ -3258,9 +3268,30 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 	var slot_index := _find_first_available_production_slot(component)
 	var payload := {"kind": "production_item", "item_id": item_id, "building_id": building.get_instance_id()}
 
+	# A product-card tap is an inspection/order request, not consent to launch
+	# an automatic supplier chain. Missing physical inputs must stop here so
+	# the player can inspect the exact shortage and explicitly choose PRODUCE
+	# FULL CHAIN from the detail panel. This check must precede both the
+	# operational-building gate and the queue acceptance path.
+	if not component.is_factory:
+		var tapped_recipe := ProductionManager.get_recipe(item_id)
+		if not tapped_recipe.is_empty() and str(tapped_recipe.get("store", "")) == str(component.shop_id):
+			var tapped_missing := ProductionManager.get_missing_inputs_text(item_id)
+			if not tapped_missing.is_empty():
+				_show_production_item_details(building, item_id, slot_index)
+				status_label.text = "Missing City Storage: " + tapped_missing
+				return
+
 	if not BuildManager.is_production_building_operational(building):
 		_show_production_item_details(building, item_id, slot_index)
-		status_label.text = "Production blocked: connect this building to a Gateway road."
+		# Preserve the concrete recipe shortage shown by the detail panel.
+		# Gateway connectivity is a second blocker; do not erase the ingredient
+		# feedback that explains why this specific order cannot start.
+		var blocked_missing := ProductionManager.get_missing_inputs_text(item_id) if not component.is_factory else ""
+		if not blocked_missing.is_empty():
+			status_label.text = "Missing City Storage: " + blocked_missing + " · Production blocked: connect this building to a Gateway road."
+		else:
+			status_label.text = "Production blocked: connect this building to a Gateway road."
 		return
 	if slot_index >= 0 and _can_accept_production_drop(Vector2.ZERO, payload, building, slot_index):
 		_accept_production_drop(Vector2.ZERO, payload, building, slot_index)
@@ -3287,13 +3318,20 @@ func _on_production_item_pressed(building: Building, item_id: String, _slot_hint
 		var lock_reason := ProductionManager.get_recipe_lock_reason(item_id, component.store_star_level)
 		if recipe.is_empty() or str(recipe.get("store", "")) != str(component.shop_id):
 			status_label.text = "This product has no verified recipe for this store."
-		elif not lock_reason.is_empty():
-			status_label.text = lock_reason
-		elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
-			status_label.text = "A required ingredient is not unlocked yet."
 		else:
+			# Physical inventory is the immediate blocker and must be reported
+			# before recipe unlock metadata. A locked ingredient can also be
+			# absent from storage; hiding its concrete shortage behind the
+			# generic unlock message caused the gameplay smoke failure.
 			var missing := ProductionManager.get_missing_inputs_text(item_id)
-			status_label.text = "Missing City Storage: " + missing if not missing.is_empty() else "Store rejected the order. Check its operation and queue capacity."
+			if not missing.is_empty():
+				status_label.text = "Missing City Storage: " + missing
+			elif not lock_reason.is_empty():
+				status_label.text = lock_reason
+			elif not ProductionManager.are_recipe_inputs_unlocked(recipe):
+				status_label.text = "A required ingredient is not unlocked yet."
+			else:
+				status_label.text = "Store rejected the order. Check its operation and queue capacity."
 
 
 func _on_production_item_gui_input(event: InputEvent, building: Building, item_id: String, _slot_index: int, item_button: Button) -> void:

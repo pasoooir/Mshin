@@ -29,6 +29,8 @@ class TutorialPointerVisual extends Control:
 var save_path := "user://tutorial_progress.cfg"
 var _profile_progress_loaded := false
 var _first_run_auto_opened := false
+var _guide_dismissed := false
+var _advisor_portrait: TextureRect
 const STEP_DATA: Array[Dictionary] = [
 	{
 		"id": "city_name",
@@ -146,7 +148,7 @@ func _initialize_after_city_restore() -> void:
 		_refresh_guide()
 	# First-time onboarding is visible automatically. Players can dismiss it,
 	# but the initial road pointer must not depend on discovering the help button.
-	_dismissed = completed or _first_run_auto_opened
+	_dismissed = completed or _guide_dismissed
 	if completed or _dismissed:
 		_panel.hide()
 	else:
@@ -191,7 +193,11 @@ func _toggle_guide_panel() -> void:
 	if not is_instance_valid(_panel):
 		return
 	_dismissed = _panel.visible
+	_guide_dismissed = _dismissed
 	_panel.visible = not _panel.visible
+	if not _dismissed:
+		_update_finger_pointer()
+	_save_progress()
 
 
 func _connect_gameplay_events() -> void:
@@ -308,6 +314,20 @@ func _build_guide_panel() -> void:
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(header)
+	_advisor_portrait = TextureRect.new()
+	_advisor_portrait.name = "AdvisorPortrait"
+	_advisor_portrait.custom_minimum_size = Vector2(68.0, 68.0)
+	_advisor_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_advisor_portrait.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	_advisor_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_advisor_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var advisor_texture := load("res://assets/icons/ui/advisor.png") as Texture2D
+	if advisor_texture != null:
+		_advisor_portrait.texture = advisor_texture
+	else:
+		push_warning("[TutorialGuide] Advisor portrait asset is missing: res://assets/icons/ui/advisor.png")
+	header.add_child(_advisor_portrait)
+
 	var eyebrow := Label.new()
 	eyebrow.text = "CITY COACH  •  YOUR NEXT TASK"
 	eyebrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -731,10 +751,12 @@ func _skip_tutorial() -> void:
 
 func _hide_for_later() -> void:
 	_dismissed = true
+	_guide_dismissed = true
 	if is_instance_valid(_panel):
 		_panel.hide()
 	if is_instance_valid(_finger_pointer):
 		_finger_pointer.hide()
+	_save_progress()
 
 func _close_guide() -> void:
 	_hide_for_later()
@@ -744,6 +766,8 @@ func open_help() -> void:
 
 func _reopen_guide() -> void:
 	_dismissed = false
+	_guide_dismissed = false
+	_save_progress()
 	if is_instance_valid(_panel):
 		_panel.show()
 		_layout_guide_panel()
@@ -766,6 +790,8 @@ func to_save_dict() -> Dictionary:
 		"current_step": current_step,
 		"completed": completed,
 		"tutorial_enabled": tutorial_enabled,
+		"first_run_auto_opened": _first_run_auto_opened,
+		"guide_dismissed": _guide_dismissed,
 		"milestones": milestones.duplicate(true)
 	}
 
@@ -776,6 +802,9 @@ func from_save_dict(data: Dictionary) -> void:
 	current_step = clampi(int(data.get("current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(data.get("completed", false))
 	tutorial_enabled = bool(data.get("tutorial_enabled", true))
+	_first_run_auto_opened = bool(data.get("first_run_auto_opened", _first_run_auto_opened))
+	_guide_dismissed = bool(data.get("guide_dismissed", false))
+	_dismissed = completed or _guide_dismissed
 	var saved_milestones: Variant = data.get("milestones", {})
 	if saved_milestones is Dictionary:
 		for key in milestones:
@@ -797,6 +826,7 @@ func _load_progress() -> void:
 	current_step = clampi(int(config.get_value("tutorial", "current_step", 0)), 0, STEP_DATA.size())
 	completed = bool(config.get_value("tutorial", "completed", false))
 	_first_run_auto_opened = bool(config.get_value("tutorial", "first_run_auto_opened", false))
+	_guide_dismissed = bool(config.get_value("tutorial", "guide_dismissed", false))
 	var saved_milestones: Variant = config.get_value("tutorial", "milestones", {})
 	var has_city_name_history: bool = false
 	if saved_milestones is Dictionary:
@@ -817,6 +847,7 @@ func _save_progress(persist_city: bool = true) -> void:
 	config.set_value("tutorial", "current_step", current_step)
 	config.set_value("tutorial", "completed", completed)
 	config.set_value("tutorial", "first_run_auto_opened", _first_run_auto_opened)
+	config.set_value("tutorial", "guide_dismissed", _guide_dismissed)
 	config.set_value("tutorial", "milestones", milestones)
 	var directory := ProjectSettings.globalize_path(save_path.get_base_dir())
 	DirAccess.make_dir_recursive_absolute(directory)

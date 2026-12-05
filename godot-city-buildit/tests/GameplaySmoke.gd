@@ -1182,13 +1182,17 @@ func _tap_native_control(control: Control) -> void:
 	touch_down.index = 0
 	touch_down.pressed = true
 	touch_down.position = touch_position
-	get_viewport().push_input(touch_down, true)
+	# get_global_transform_with_canvas() already converts the control's
+	# center into viewport/canvas coordinates. push_input(..., true) would
+	# reinterpret those coordinates as local and apply the canvas transform
+	# again, moving the synthetic finger away from the target control.
+	get_viewport().push_input(touch_down, false)
 	await get_tree().process_frame
 	var touch_up := InputEventScreenTouch.new()
 	touch_up.index = 0
 	touch_up.pressed = false
 	touch_up.position = touch_position
-	get_viewport().push_input(touch_up, true)
+	get_viewport().push_input(touch_up, false)
 	await get_tree().process_frame
 
 
@@ -5810,6 +5814,10 @@ func _test_tutorial_guide_contract() -> void:
 		if bool(guide.get("tutorial_enabled")) and not bool(guide.get("completed")) and guide._panel.visible:
 			_check(startup_status == null or (not startup_status.visible and not startup_status.text.contains("Your city is ready.")), "Status feedback must not duplicate or overlap the active first-session city coach.")
 		_check(guide._panel.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The full-screen coach shell must ignore input so it cannot intercept the underlying HUD.")
+		var advisor_portrait := guide.find_child("AdvisorPortrait", true, false) as TextureRect
+		var tutorial_state: Dictionary = guide.to_save_dict()
+		_check(advisor_portrait != null and advisor_portrait.texture != null, "The live advisor must use the repository portrait asset rather than a placeholder.")
+		_check(tutorial_state.has("first_run_auto_opened") and tutorial_state.has("guide_dismissed"), "Tutorial persistence must distinguish first-run initialization from an explicit player dismissal.")	
 	if is_instance_valid(guide):
 		var name_input := guide.find_child("CityNameInput", true, false) as LineEdit
 		var save_name_button := guide.find_child("SaveCityNameButton", true, false) as Button
@@ -6934,7 +6942,10 @@ func _run_gameplay_test() -> void:
 		await _tap_native_control(unavailable_nails_button)
 		var nails_ingredients_missing := production_hud.production_overlay.find_child("Ingredients_nails", true, false) as Label
 		_check(nails_ingredients_missing != null and nails_ingredients_missing.text.contains("Metal 0/2"), "The Nails card must disclose the exact missing City Storage ingredient and quantity.")
-		_check(production_hud.status_label.text.contains("Metal") and production_hud.status_label.text.contains("2"), "Tapping an under-stocked product must explain the exact missing ingredient.")
+		var nails_details := production_hud.production_panel.find_child("ProductionItemDetails", true, false) as PanelContainer
+		var nails_block_reason := production_hud.production_panel.find_child("ProductionBlockReason", true, false) as Label
+		_check(nails_details != null, "Tapping an under-stocked product must open its product detail capsule.")
+		_check(nails_block_reason != null and nails_block_reason.text.contains("Metal") and nails_block_reason.text.contains("0/2"), "The opened Nails detail capsule must show the exact City Storage quantity: Metal 0/2.")
 		_check(not production_hud._can_accept_production_drop(Vector2.ZERO, {"kind":"production_item", "item_id":"nails", "building_id":supplies.get_instance_id()}, supplies, 0), "A store order with missing City Storage ingredients must be rejected before acceptance.")
 	_check(shop_component.get_slot(0).is_empty() and StorageManager.get_count("metal") == 0, "Inspecting a blocked product must not queue an order or mutate inventory.")
 	_check(StorageManager.add_item("metal",4), "Test setup could not seed four Metal for two Nails orders.")
