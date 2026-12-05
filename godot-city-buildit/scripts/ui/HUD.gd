@@ -255,6 +255,7 @@ func _ready() -> void:
 	add_child(_building_notification_layer)
 	var land_expansion_panel := LandExpansionPanelScript.new()
 	land_expansion_panel.name = "LandExpansionPanel"
+	land_expansion_panel.advisor_requested.connect(_on_land_expansion_advisor_requested)
 	add_child(land_expansion_panel)
 	_build_service_warning_banner()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
@@ -5215,7 +5216,7 @@ func _show_storage_panel() -> void:
 		buy_item.name = "Buy_" + item_id
 		buy_item.text = "BUY · 18"
 		buy_item.custom_minimum_size = Vector2(112, 42) * _ui_scale
-		buy_item.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.get_free() < 1 or EconomyManager.sim_cash < StorageManager.STORAGE_ITEM_SIMCASH_PRICE
+		buy_item.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL
 		buy_item.pressed.connect(_on_buy_storage_special_item.bind(item_id))
 		item_row.add_child(buy_item)
 	var required_each := StorageManager.get_next_storage_upgrade_requirement()
@@ -5230,7 +5231,7 @@ func _show_storage_panel() -> void:
 	upgrade.custom_minimum_size.y = 54 * _ui_scale
 	upgrade.add_theme_font_size_override("font_size", _popup_font_size(19))
 	upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#83D900"), Color("#B7F44C")))
-	upgrade.disabled = not StorageManager.can_upgrade_storage_with_items()
+	upgrade.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY
 	upgrade.pressed.connect(_on_storage_capacity_upgrade_pressed)
 	layout.add_child(upgrade)
 	_refresh_storage_panel()
@@ -5239,7 +5240,9 @@ func _show_storage_panel() -> void:
 func _on_buy_storage_special_item(item_id: String) -> void:
 	var result := EconomyManager.buy_special_item_with_simcash(item_id, StorageManager.STORAGE_ITEM_SIMCASH_PRICE, StorageManager.STORAGE_UNLOCK_LEVEL)
 	if not bool(result.get("success", false)):
-		status_label.text = "Storage item purchase failed: %s" % str(result.get("reason", "unknown"))
+		var reason := str(result.get("reason", "unknown"))
+		var message := "The City Storage is full. Free at least one slot before buying this item." if reason == "warehouse_capacity" else ("This item costs %d SimCash; your current balance is %d." % [int(result.get("cost", StorageManager.STORAGE_ITEM_SIMCASH_PRICE)), EconomyManager.sim_cash] if reason == "insufficient_simcash" else ("This item unlocks at Mayor Level %d." % int(result.get("unlock_level", StorageManager.STORAGE_UNLOCK_LEVEL)) if reason == "item_locked" else "The special item purchase could not be completed: %s." % reason))
+		_show_unlock_advisor(str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), message, "Resolve the requirement above, then tap BUY again.")
 		return
 	SaveManager.save_game()
 	_show_storage_panel()
@@ -5247,7 +5250,15 @@ func _on_buy_storage_special_item(item_id: String) -> void:
 func _on_storage_capacity_upgrade_pressed() -> void:
 	var result := StorageManager.upgrade_storage_with_items()
 	if not bool(result.get("success", false)):
-		status_label.text = "Storage upgrade failed: %s" % str(result.get("reason", "unknown"))
+		var reason := str(result.get("reason", "unknown"))
+		var required_each := int(result.get("required_each", StorageManager.get_next_storage_upgrade_requirement()))
+		var missing: Array[String] = []
+		for item_id in StorageManager.STORAGE_ITEM_IDS:
+			var shortfall := maxi(0, required_each - StorageManager.get_count(str(item_id)))
+			if shortfall > 0:
+				missing.append("%s ×%d" % [str(StorageManager.item_definitions.get(str(item_id), {}).get("name", item_id)), shortfall])
+		var message := "Missing upgrade items: " + ", ".join(missing) if not missing.is_empty() else ("Storage upgrades unlock at Mayor Level %d." % StorageManager.STORAGE_UNLOCK_LEVEL if reason == "storage_upgrade_locked" else ("City Storage is already at maximum capacity." if reason == "storage_capacity_maximum" else "The storage upgrade could not be completed: %s." % reason))
+		_show_unlock_advisor("City Storage capacity", message, "Collect the missing Storage Bars, Locks and Cameras, then tap CONFIRM CAPACITY UPGRADE.")
 		return
 	SaveManager.save_game()
 	status_label.text = "Storage expanded to %d slots." % StorageManager.capacity
@@ -5482,10 +5493,12 @@ func _trade_message(parent: VBoxContainer, message: String) -> void:
 
 func _build_trade_depot_content(parent: VBoxContainer) -> void:
 	if GameManager.population < TradeManager.DEPOT_UNLOCK_POPULATION:
-		_trade_message(parent, "Trade Depot unlocks at 8,000 city population.")
+		_show_unlock_advisor("Trade Depot", "The Trade Depot feature is available in the catalog, but selling is operational after your city reaches %s population." % _format_count(TradeManager.DEPOT_UNLOCK_POPULATION), "Grow residential population; then complete a Trade Depot to list products.")
+		_trade_message(parent, "Selling operations require %s population and a completed Trade Depot." % _format_count(TradeManager.DEPOT_UNLOCK_POPULATION))
 		return
 	if not TradeManager.has_trade_building("trade_depot"):
-		_trade_message(parent, "Place and complete the Trade Depot from Services → Trade to start selling city products.")
+		_show_unlock_advisor("Trade Depot", "Your city meets the population requirement, but the Trade Depot has not been placed and completed.", "Open Services → Trade, build the Trade Depot and wait for construction to finish.")
+		_trade_message(parent, "Complete the Trade Depot building to start selling city products.")
 		return
 
 	var title_row := HBoxContainer.new()
@@ -5560,10 +5573,12 @@ func _build_trade_depot_content(parent: VBoxContainer) -> void:
 
 func _build_global_trade_content(parent: VBoxContainer) -> void:
 	if GameManager.population < TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION:
-		_trade_message(parent, "Global Trade HQ unlocks at 10,000 city population.")
+		_show_unlock_advisor("Global Trade HQ", "Global Trade HQ access is visible, but market operations require %s city population." % _format_count(TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION), "Grow residential population to the required threshold.")
+		_trade_message(parent, "Market operations require %s population and a completed Global Trade HQ." % _format_count(TradeManager.GLOBAL_TRADE_UNLOCK_POPULATION))
 		return
 	if not TradeManager.has_trade_building("global_trade_hq"):
-		_trade_message(parent, "Place and complete Global Trade HQ from Services → Trade to access the market.")
+		_show_unlock_advisor("Global Trade HQ", "The population requirement is met, but Global Trade HQ is not yet completed.", "Build and complete Global Trade HQ from Services → Trade.")
+		_trade_message(parent, "Complete Global Trade HQ to access the market.")
 		return
 	_trade_message(parent, "Offline local market simulation. These offers are generated by the game; live player-to-player trading is not connected.")
 	var offers := TradeManager.get_market_offers()
@@ -5754,10 +5769,12 @@ func _build_regional_trade_content(parent: VBoxContainer) -> void:
 
 func _build_cargo_ship_content(parent: VBoxContainer) -> void:
 	if GameManager.population < TradeManager.CARGO_SHIP_UNLOCK_POPULATION:
-		_trade_message(parent, "Cargo Ship unlocks at 20,000 city population.")
+		_show_unlock_advisor("Cargo Ship", "Cargo shipping is visible, but port operations require %s city population." % _format_count(TradeManager.CARGO_SHIP_UNLOCK_POPULATION), "Grow residential population to the required threshold.")
+		_trade_message(parent, "Cargo shipping requires %s population and a completed Cargo Port." % _format_count(TradeManager.CARGO_SHIP_UNLOCK_POPULATION))
 		return
 	if not TradeManager.has_trade_building("cargo_port"):
-		_trade_message(parent, "Place and complete the Cargo Port from Services → Trade to open the harbor.")
+		_show_unlock_advisor("Cargo Port", "Your city meets the population requirement, but the Cargo Port is not yet completed.", "Build and complete Cargo Port from Services → Trade to open the harbor.")
+		_trade_message(parent, "Complete Cargo Port to open the harbor.")
 		return
 	if TradeManager.ship_departed:
 		_trade_message(parent, "Your cargo ship is sailing. It will return in %d seconds with a fresh manifest." % ceili(TradeManager.ship_return_time_left))
@@ -7536,8 +7553,15 @@ func open_regions_panel() -> void:
 		row.add_child(action)
 
 func _travel_to_region(region_id: String) -> void:
+	var definition := RegionManager.get_region_definition(region_id)
+	var required_level := int(definition.get("unlock_level", 1))
+	if GameManager.level < required_level:
+		_show_unlock_advisor(str(definition.get("name", region_id)), "This region unlocks at Mayor Level %d; your current Level is %d." % [required_level, GameManager.level], "Earn XP to reach the region's unlock Level.")
+		return
 	if RegionManager.switch_region(region_id):
 		_close_regions_panel()
+	else:
+		_show_unlock_advisor(str(definition.get("name", region_id)), "The region is Level-unlocked, but its city snapshot could not be loaded or saved safely.", "Retry after the city finishes saving. Your current region has not been intentionally discarded.")
 
 func _close_regions_panel() -> void:
 	if is_instance_valid(regions_overlay):
