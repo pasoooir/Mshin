@@ -6151,12 +6151,27 @@ func _list_player_market_item(item_id: String) -> void:
 	_show_trade_panel("players")
 
 func _buy_player_market_listing(listing_id: String) -> void:
-	var result := await PlayerMarketManager.buy_listing(listing_id)
-	if not bool(result.get("success", false)):
-		var reason := str(result.get("reason", "unknown error"))
-		_show_unlock_advisor("Player Market purchase", "Purchase failed: " + reason, "Check your Simoleon balance, free City Storage capacity, account session and market connection, then tap BUY again.")
+	var listing: Dictionary = {}
+	for candidate in PlayerMarketManager.public_listings:
+		if str(candidate.get("listing_id", "")) == listing_id:
+			listing = candidate
+			break
+	if listing.is_empty():
+		_show_unlock_advisor("Player market listing", "This listing is no longer available or has already been purchased.", "Refresh the player market and select an active listing.")
+		_show_trade_panel("players")
+		return
+	var total_price := int(listing.get("total_price", 0))
+	var quantity := int(listing.get("quantity", 0))
+	if EconomyManager.simoleons < total_price:
+		_show_unlock_advisor(str(StorageManager.item_definitions.get(str(listing.get("item_id", "")), {}).get("name", "Market item")), "This listing costs §%s; your current balance is §%s." % [_format_count(total_price), _format_count(EconomyManager.simoleons)], "Earn or collect more Simoleons, then tap BUY again.")
+	elif StorageManager.get_free() < quantity:
+		_show_unlock_advisor(str(StorageManager.item_definitions.get(str(listing.get("item_id", "")), {}).get("name", "Market item")), "This listing contains %d units; City Storage has only %d free slots." % [quantity, StorageManager.get_free()], "Free enough City Storage slots, then tap BUY again.")
 	else:
-		status_label.text = "Purchase complete. Goods and Simoleons were transferred."
+		var result := await PlayerMarketManager.buy_listing(listing_id)
+		if not bool(result.get("success", false)):
+			_show_unlock_advisor("Player market listing", "The market rejected this purchase: %s." % str(result.get("reason", "unknown error")), "Refresh the market to verify that the listing is still available, then retry.")
+		else:
+			status_label.text = "Purchase complete. Goods and Simoleons were transferred."
 	_show_trade_panel("players")
 
 func _cancel_player_market_listing(listing_id: String) -> void:
