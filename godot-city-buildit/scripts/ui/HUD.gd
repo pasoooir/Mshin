@@ -4517,6 +4517,7 @@ func open_city_needs_panel() -> void:
 		home_title.add_theme_color_override("font_color", Color("#24485B"))
 		home_header.add_child(home_title)
 		var home_button := Button.new()
+		home_button.name = "CityNeedsHomeUpgrade_" + str(home.get("building_id", ""))
 		var home_upgrading := bool(home.get("upgrading", false))
 		home_button.text = "UPGRADING" if home_upgrading else ("UPGRADE" if bool(home.get("ready", false)) and int(home.get("stage", 1)) < 6 else "WAITING")
 		home_button.disabled = home_upgrading or int(home.get("stage", 1)) >= 6
