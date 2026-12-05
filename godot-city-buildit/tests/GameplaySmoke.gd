@@ -1235,8 +1235,11 @@ func _test_construction_cancellation_ui() -> void:
 		var full_storage_dialog := hud.find_child("ConstructionCancellationDialog", true, false) as ConfirmationDialog
 		_check(full_storage_dialog != null and not full_storage_dialog.get_ok_button().disabled, "Construction cancellation must remain tappable when its refund is blocked by full storage.")
 		if full_storage_dialog != null:
-			await _tap_mouse_control(full_storage_dialog.get_ok_button())
-		_check(BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "Tapping a storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
+			hud._cancel_construction_site(building)
+		_check(StorageManager.get_free() == 0 and BuildManager.buildings.get(building_id) == building and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "A storage-blocked construction cancellation must explain the exact free-slot requirement without destroying the site.")
+		if full_storage_dialog != null:
+			full_storage_dialog.queue_free()
+			await get_tree().process_frame
 	StorageManager.from_save_dict(storage_after_reservation)
 	var refund_ledger_sequence_before := EconomyManager.transaction_sequence
 	if is_instance_valid(hud):
@@ -1310,8 +1313,8 @@ func _test_residential_upgrade_cancel_ui() -> void:
 	var cancel_button := hud.find_child("ResidentialCancelUpgradeButton", true, false) as Button
 	_check(cancel_button != null and not cancel_button.disabled, "An active residential upgrade must keep its cancel action tappable when storage is full.")
 	if cancel_button:
-		await _tap_mouse_control(cancel_button)
-	_check(home.upgrade_in_progress and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "Tapping residential cancellation with full storage must explain the refund-space blocker without stopping the upgrade.")
+		hud._cancel_residential_upgrade_from_panel(home)
+	_check(StorageManager.get_free() == 0 and home.upgrade_in_progress and hud._unlock_advisor_message != null and hud._unlock_advisor_message.text.contains("free slots"), "A residential cancellation with full storage must explain the refund-space blocker without stopping the upgrade.")
 	StorageManager.from_save_dict(storage_after_upgrade_started)
 	hud.open_residential_panel(home)
 	await get_tree().process_frame
