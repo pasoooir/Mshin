@@ -149,10 +149,24 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
 		_focus_tween.kill()
 	_focus_tween = null
-	var current_yaw := orbit_pivot.rotation_degrees.y
-	var resolved_yaw := current_yaw + wrapf(target_yaw - current_yaw, -180.0, 180.0)
 	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
+	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
+	_tilt_target_degrees = safe_pitch
+	# Pure math probes instantiate this controller without a scene hierarchy.
+	# Apply their targets directly instead of creating a Tween with missing pivots.
+	if not is_inside_tree() or not is_instance_valid(orbit_pivot) or not is_instance_valid(tilt_pivot) or not is_instance_valid(camera):
+		global_position = target_position
+		current_zoom = safe_zoom
+		camera_pitch_degrees = safe_pitch
+		is_focus_animating = false
+		if _restore_after_focus_tween:
+			_saved_view_valid = false
+		_restore_after_focus_tween = false
+		_refresh_processing()
+		return
+	var current_yaw := orbit_pivot.rotation_degrees.y
+	var resolved_yaw := current_yaw + wrapf(target_yaw - current_yaw, -180.0, 180.0)
 	var position_delta := global_position.distance_to(target_position)
 	var zoom_delta := absf(current_zoom - safe_zoom)
 	var angle_delta := maxf(absf(resolved_yaw - current_yaw) * 0.02, absf(safe_pitch - camera_pitch_degrees) * 0.02)
