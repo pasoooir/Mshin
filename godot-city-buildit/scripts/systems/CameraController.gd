@@ -742,63 +742,63 @@ func _log_webgl_world_visibility_diagnostic() -> void:
 	var scene := get_tree().current_scene
 	if not is_instance_valid(scene):
 		return
-	var terrain_nodes := scene.find_children("NaturalTerrainChunk_*", "MeshInstance3D", true, false)
-	var terrain_state := "MISSING"
-	if not terrain_nodes.is_empty():
-		var terrain := terrain_nodes[0] as MeshInstance3D
-		var bounds := terrain.get_aabb()
-		var terrain_center := terrain.global_transform * bounds.get_center()
-		var target_point := global_position + Vector3(0.0, 0.05, 0.0)
-		var forward := -camera.global_transform.basis.z
-		var target_direction := (target_point - camera.global_position).normalized()
-		var target_alignment := forward.dot(target_direction)
-		var target_in_frustum := camera.is_position_in_frustum(target_point)
-		var terrain_world := terrain.get_world_3d()
-		var camera_world := camera.get_world_3d()
-		var viewport := camera.get_viewport()
-		var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
-		var corner_points := [
-			bounds.position,
-			bounds.position + Vector3(bounds.size.x, 0.0, 0.0),
-			bounds.position + Vector3(0.0, bounds.size.y, 0.0),
-			bounds.position + Vector3(0.0, 0.0, bounds.size.z),
-			bounds.position + Vector3(bounds.size.x, bounds.size.y, 0.0),
-			bounds.position + Vector3(bounds.size.x, 0.0, bounds.size.z),
-			bounds.position + Vector3(0.0, bounds.size.y, bounds.size.z),
-			bounds.position + bounds.size
-		]
-		var corners_in_frustum := 0
-		for corner in corner_points:
-			if camera.is_position_in_frustum(terrain.global_transform * corner):
-				corners_in_frustum += 1
-		var terrain_mesh := terrain.mesh
-		terrain_state = "visible=%s global=%s aabb=%s center=%s center_behind=%s target=%s target_behind=%s target_frustum=%s forward=%s target_dot=%.4f camera=%s cull_mask=%d layers=%d mesh_surfaces=%d world_ids=%d/%d/%d active_camera_match=%s aabb_corners_in_frustum=%d" % [
-			str(terrain.is_visible_in_tree()),
-			str(terrain.global_position),
-			str(bounds.size),
-			str(terrain_center),
-			str(camera.is_position_behind(terrain_center)),
-			str(target_point),
-			str(camera.is_position_behind(target_point)),
-			str(target_in_frustum),
-			str(forward),
-			target_alignment,
-			str(camera.global_position),
-			camera.cull_mask,
-			terrain.layers,
-			terrain_mesh.get_surface_count() if terrain_mesh != null else -1,
-			terrain_world.get_instance_id() if terrain_world != null else 0,
-			camera_world.get_instance_id() if camera_world != null else 0,
-			viewport.world_3d.get_instance_id() if is_instance_valid(viewport) and viewport.world_3d != null else 0,
-			str(active_camera == camera),
-			corners_in_frustum
-		]
-	print("[WebGLWorldVisibilityDiagnostic] sample=%d rig=%s pitch=%.2f zoom=%.2f terrain=%s" % [
+	var target_point := global_position + Vector3(0.0, 0.05, 0.0)
+	var viewport := camera.get_viewport()
+	var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+	var target_screen := camera.unproject_position(target_point)
+	var mesh_nodes := scene.find_children("*", "MeshInstance3D", true, false)
+	var visible_mesh_count := 0
+	var mesh_centers_in_frustum := 0
+	var terrain_chunk_count := 0
+	var terrain_chunk_centers_in_frustum := 0
+	for node in mesh_nodes:
+		var mesh_instance := node as MeshInstance3D
+		if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
+			continue
+		if not mesh_instance.is_visible_in_tree():
+			continue
+		visible_mesh_count += 1
+		var bounds := mesh_instance.get_aabb()
+		var center := mesh_instance.global_transform * bounds.get_center()
+		var center_in_frustum := camera.is_position_in_frustum(center)
+		if center_in_frustum:
+			mesh_centers_in_frustum += 1
+		if mesh_instance.name.begins_with("NaturalTerrainChunk_"):
+			terrain_chunk_count += 1
+			if center_in_frustum:
+				terrain_chunk_centers_in_frustum += 1
+		if _webgl_world_visibility_diagnostic_count == 0 and (
+			mesh_instance.name.begins_with("NaturalTerrainChunk_")
+			or mesh_instance.name.begins_with("RoadChunk_")
+			or mesh_instance.name.begins_with("Building")
+		):
+			print("[WebGLMeshFrustumDiagnostic] name=%s visible=%s center=%s center_frustum=%s behind=%s bounds=%s layers=%d surfaces=%d" % [
+				str(mesh_instance.get_path()),
+				str(mesh_instance.is_visible_in_tree()),
+				str(center),
+				str(center_in_frustum),
+				str(camera.is_position_behind(center)),
+				str(bounds.size),
+				mesh_instance.layers,
+				mesh_instance.mesh.get_surface_count()
+			])
+	print("[WebGLWorldVisibilityDiagnostic] sample=%d rig=%s pitch=%.2f zoom=%.2f camera=%s active_camera_match=%s target=%s target_frustum=%s target_screen=%s viewport=%s visible_meshes=%d mesh_centers_in_frustum=%d terrain_chunks=%d terrain_chunk_centers_in_frustum=%d world_ids=%d/%d" % [
 		_webgl_world_visibility_diagnostic_count,
 		str(global_position),
 		camera_pitch_degrees,
 		current_zoom,
-		terrain_state
+		str(camera.global_position),
+		str(active_camera == camera),
+		str(target_point),
+		str(camera.is_position_in_frustum(target_point)),
+		str(target_screen),
+		str(viewport.get_visible_rect().size),
+		visible_mesh_count,
+		mesh_centers_in_frustum,
+		terrain_chunk_count,
+		terrain_chunk_centers_in_frustum,
+		camera.get_world_3d().get_instance_id() if camera.get_world_3d() != null else 0,
+		viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0
 	])
 	_webgl_world_visibility_diagnostic_count += 1
 
