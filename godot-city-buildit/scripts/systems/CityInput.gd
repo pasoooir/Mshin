@@ -1003,10 +1003,6 @@ func _try_interact(world_position: Vector3) -> void:
 func _try_interact_with_building(building: Building) -> void:
 	if building == null or not is_instance_valid(building):
 		return
-	var scene := get_tree().current_scene
-	var camera_rig = scene.get_node_or_null("CameraRig") if scene else null
-	if camera_rig != null and camera_rig.has_method("focus_on"):
-		camera_rig.focus_on(building.global_position, 18.0)
 	if building.status != "completed":
 		var construction_hud := get_tree().current_scene.get_node_or_null("HUD")
 		if construction_hud and construction_hud.has_method("open_construction_cancel_panel"):
@@ -1021,7 +1017,7 @@ func _try_interact_with_building(building: Building) -> void:
 	if trade_role != "":
 		var trade_hud := get_tree().current_scene.get_node_or_null("HUD")
 		if trade_hud and trade_hud.has_method("open_trade_panel"):
-			trade_hud.open_trade_panel(trade_role)
+			trade_hud.open_trade_panel(trade_role, building)
 		return
 
 	# Residential buildings open a full upgrade-plan panel. The city-wide
