@@ -8,7 +8,7 @@ var settings_path := "user://graphics_settings.cfg"
 const QUALITY_PRESETS := {
 	"low": {
 		"label": "Low",
-		"scale": 0.54,
+		"scale": 0.75,          # قبلاً 0.54 بود — حداقل امن برای GL Compatibility / WebGL
 		"msaa": Viewport.MSAA_DISABLED,
 		"shadows": false,
 		"camera_pan_sensitivity": 0.70,
@@ -53,8 +53,8 @@ var _adaptive_sample_elapsed := 0.0
 var _slow_fps_windows := 0
 var _fast_fps_windows := 0
 
-const LOW_SCALE_MIN := 0.48
-const LOW_SCALE_MAX := 0.62
+const LOW_SCALE_MIN := 0.70
+const LOW_SCALE_MAX := 0.85
 const ADAPTIVE_SAMPLE_SECONDS := 2.0
 
 func _ready() -> void:
@@ -74,14 +74,10 @@ static func is_mobile_target() -> bool:
 
 
 static func _default_quality() -> String:
-	# Every fresh install starts with the mobile-safe preset. Higher tiers are
-	# an explicit player choice, never an automatic desktop/browser default.
 	return "low"
 
 
 static func resolve_initial_quality(saved_quality: String, was_user_selected: bool) -> String:
-	# Legacy saves stored the runtime default as if it were a player preference.
-	# Without this marker, migrate them to Low instead of reviving old Balanced defaults.
 	if was_user_selected and QUALITY_PRESETS.has(saved_quality):
 		return saved_quality
 	return "low"
@@ -95,6 +91,9 @@ func _on_node_added(node: Node) -> void:
 
 func _process(delta: float) -> void:
 	if quality != "low" or delta <= 0.0:
+		return
+	# Adaptive scaling فقط روی native (غیر Web و غیر GL Compatibility) اجرا شود
+	if _is_gl_compatibility() or OS.has_feature("web"):
 		return
 	_adaptive_sample_elapsed += delta
 	if _adaptive_sample_elapsed < ADAPTIVE_SAMPLE_SECONDS:
@@ -121,10 +120,11 @@ func _process(delta: float) -> void:
 static func adaptive_low_scale(current_scale: float, measured_fps: float) -> float:
 	var current := clampf(current_scale, LOW_SCALE_MIN, LOW_SCALE_MAX)
 	if measured_fps > 0.0 and measured_fps < 28.0:
-		return maxf(LOW_SCALE_MIN, current - 0.06)
+		return maxf(LOW_SCALE_MIN, current - 0.04)
 	if measured_fps >= 54.0:
 		return minf(LOW_SCALE_MAX, current + 0.02)
 	return current
+
 
 func set_quality(value: String) -> bool:
 	if not QUALITY_PRESETS.has(value):
@@ -141,6 +141,7 @@ func set_quality(value: String) -> bool:
 	quality_changed.emit(quality, get_quality_preset(quality))
 	return true
 
+
 func _apply_quality() -> void:
 	if not is_inside_tree():
 		return
@@ -148,19 +149,34 @@ func _apply_quality() -> void:
 	if viewport == null:
 		return
 	var preset := get_quality_preset(quality)
+
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = float(preset.get("scale", 0.62))
+
+	# --- اصلاح حیاتی برای جلوگیری از صفحه سبز ---
+	if _is_gl_compatibility() or OS.has_feature("web"):
+		var safe_scale := maxf(float(preset.get("scale", 0.75)), 0.85)
+		viewport.scaling_3d_scale = safe_scale
+		set_process(false)
+	else:
+		viewport.scaling_3d_scale = float(preset.get("scale", 0.75))
+		set_process(quality == "low")
+
 	viewport.msaa_3d = int(preset.get("msaa", Viewport.MSAA_DISABLED))
 	Engine.max_fps = 60
 	_adaptive_sample_elapsed = 0.0
 	_slow_fps_windows = 0
 	_fast_fps_windows = 0
-	set_process(quality == "low")
+
 	var scene := get_tree().current_scene
 	if is_instance_valid(scene):
 		for light in scene.find_children("*", "DirectionalLight3D", true, false):
 			if light is DirectionalLight3D:
 				light.shadow_enabled = bool(preset.get("shadows", true))
+
+
+func _is_gl_compatibility() -> bool:
+	return ProjectSettings.get_setting("rendering/renderer/rendering_method", "") == "gl_compatibility"
+
 
 func set_player_scope(path: String) -> void:
 	settings_path = path
@@ -168,8 +184,10 @@ func set_player_scope(path: String) -> void:
 	_load_settings()
 	_apply_quality()
 
+
 func to_save_dict() -> Dictionary:
 	return {"quality": quality, "user_selected": _user_selected_quality}
+
 
 func from_save_dict(data: Dictionary) -> void:
 	if data.is_empty():
@@ -180,6 +198,7 @@ func from_save_dict(data: Dictionary) -> void:
 	_user_selected_quality = _user_selected_quality and QUALITY_PRESETS.has(saved_quality)
 	_apply_quality()
 
+
 func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load(settings_path) != OK:
@@ -188,6 +207,7 @@ func _load_settings() -> void:
 	_user_selected_quality = bool(config.get_value("graphics", "user_selected", false))
 	quality = resolve_initial_quality(saved_quality, _user_selected_quality)
 	_user_selected_quality = _user_selected_quality and QUALITY_PRESETS.has(saved_quality)
+
 
 func _save_settings() -> void:
 	var config := ConfigFile.new()
@@ -201,10 +221,12 @@ func _save_settings() -> void:
 	elif SaveManager.persistence_ready:
 		SaveManager.save_game()
 
+
 static func get_quality_preset(value: String) -> Dictionary:
 	if not QUALITY_PRESETS.has(value):
 		return {}
 	return QUALITY_PRESETS[value].duplicate(true)
+
 
 static func get_quality_names() -> PackedStringArray:
 	return PackedStringArray(["low", "balanced", "high"])
