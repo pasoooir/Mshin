@@ -115,6 +115,12 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Terrain generation bounds must cover the complete mobile camera envelope and coastal edge")
 		get_tree().quit(1)
 		return
+	# Ownership tint and parcel borders must remain clearly below road asphalt.
+	var road_asphalt_top_y: float = RoadSystemScript.ROAD_SURFACE_Y + RoadSystemScript.ROAD_SURFACE_HEIGHT * 0.5
+	if WorldPresentationScript.PLOT_FILL_SURFACE_Y >= WorldPresentationScript.PLOT_BORDER_SURFACE_Y or WorldPresentationScript.PLOT_BORDER_SURFACE_Y >= road_asphalt_top_y - 0.03:
+		push_error("[VisualPresentationSmoke] Land ownership fill/borders must remain safely below the asphalt top surface")
+		get_tree().quit(1)
+		return
 	# The coarse Compatibility terrain mesh must stay level beyond the Gateway's
 	# east edge. Two low-quality terrain cells of clearance prevent interpolated
 	# terrain triangles from rising across the final asphalt section.

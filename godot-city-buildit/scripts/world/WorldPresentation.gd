@@ -26,6 +26,9 @@ const TERRAIN_DIVISIONS := 192
 # zero-height boundary can still interpolate a raised triangle over the asphalt.
 const TERRAIN_INTERPOLATION_MARGIN := 12.0
 const CITY_HALF_EXTENT := 40
+# Ownership tint and parcel borders must remain safely below road asphalt.
+const PLOT_FILL_SURFACE_Y: float = 0.012
+const PLOT_BORDER_SURFACE_Y: float = 0.020
 
 # Permanent six-lane divided motorway at the city entrance. Keep the access
 # opening aligned with the seeded Gateway connector and outside the build grid.
@@ -663,10 +666,14 @@ func _build_land_expansion_markers() -> void:
 			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var x1 := x0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var z1 := z0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var a := Vector3(x0, 0.052, z0)
-			var b := Vector3(x1, 0.052, z0)
-			var c := Vector3(x1, 0.052, z1)
-			var d := Vector3(x0, 0.052, z1)
+			# Keep the translucent ownership tint close to the terrain surface.
+			# Road tops are at Y=0.08 m; the previous Y=0.052 m overlay sat
+			# unnecessarily close to road geometry and could show through at
+			# grazing angles / depth precision boundaries.
+			var a := Vector3(x0, PLOT_FILL_SURFACE_Y, z0)
+			var b := Vector3(x1, PLOT_FILL_SURFACE_Y, z0)
+			var c := Vector3(x1, PLOT_FILL_SURFACE_Y, z1)
+			var d := Vector3(x0, PLOT_FILL_SURFACE_Y, z1)
 			# Avoid per-parcel temporary Arrays: these loops run for every
 			# visible expansion tile and otherwise create thousands of short-lived
 			# Variant containers during the first frame.
@@ -678,10 +685,11 @@ func _build_land_expansion_markers() -> void:
 			fills.add_vertex(c)
 			fills.add_vertex(d)
 
-			var line_a := Vector3(x0, 0.061, z0)
-			var line_b := Vector3(x1, 0.061, z0)
-			var line_c := Vector3(x1, 0.061, z1)
-			var line_d := Vector3(x0, 0.061, z1)
+			# Parcel borders also stay below the asphalt top surface (Y=0.08 m).
+			var line_a := Vector3(x0, PLOT_BORDER_SURFACE_Y, z0)
+			var line_b := Vector3(x1, PLOT_BORDER_SURFACE_Y, z0)
+			var line_c := Vector3(x1, PLOT_BORDER_SURFACE_Y, z1)
+			var line_d := Vector3(x0, PLOT_BORDER_SURFACE_Y, z1)
 			lines.set_color(border)
 			lines.add_vertex(line_a)
 			lines.add_vertex(line_b)
