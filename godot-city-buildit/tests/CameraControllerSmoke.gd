@@ -56,6 +56,8 @@ func _run() -> void:
 	rig.call("focus_on", Vector3(40.0, 0.0, 20.0), 22.0)
 	_check(bool(rig.get("_saved_view_valid")), "object focus captures the overview camera state")
 	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "focus snapshot stores the original world position")
+	rig.call("_reset_touch_session")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "OS touch-session cancellation must not interrupt a camera focus transition")
 	await get_tree().create_timer(0.1).timeout
 	rig.call("focus_on", Vector3(55.0, 0.0, 30.0), 20.0)
 	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "switching focused objects does not overwrite the original overview")
