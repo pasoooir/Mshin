@@ -164,6 +164,8 @@ jobs:
           });
           const errors = [];
           const cameraDiagnostics = [];
+          let resolvePresentationReady;
+          const presentationReady = new Promise(resolve => { resolvePresentationReady = resolve; });
           page.on('pageerror', error => errors.push(error.message));
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
@@ -171,6 +173,7 @@ jobs:
             const line = message.text();
             console.log('[desktop console:' + message.type() + '] ' + line);
             if (line.includes('[WebGLGestureDiagnostic]')) cameraDiagnostics.push(line);
+            if (line.includes('[WorldPresentation] Presentation ready after ')) resolvePresentationReady(line);
           });
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
           await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
@@ -264,9 +267,15 @@ jobs:
           // software compositor to screenshot the entire page. The preserved
           // drawing buffer makes this deterministic on SwiftShader CI runners.
           const captures = [];
-          // Allow the independent motorway fleet to fill before visual review;
-          // this makes traffic density and vehicle variety observable in captures.
-          await page.waitForTimeout(20000);
+          // Do not mistake the clear-color/loading frame for the actual city.
+          // WorldPresentation emits this marker only after terrain, city grid,
+          // highway, shoreline and coastal details have all been constructed.
+          const readyMessage = await Promise.race([
+            presentationReady,
+            page.waitForTimeout(90000).then(() => { throw new Error('WorldPresentation did not become ready within 90 seconds'); })
+          ]);
+          console.log('[visual acceptance] ' + readyMessage);
+          await page.waitForTimeout(1000);
           const capture = async path => {
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
             if (!dataUrl.startsWith('data:image/png;base64,')) {
@@ -280,31 +289,6 @@ jobs:
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
-          const frameCanvasInfo = await page.frameLocator('#game-frame').locator('canvas').evaluateAll(nodes => nodes.map((canvas, index) => {
-            const rect = canvas.getBoundingClientRect();
-            const style = getComputedStyle(canvas);
-            return { index, width: canvas.width, height: canvas.height, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, display: style.display, visibility: style.visibility, opacity: style.opacity, position: style.position, zIndex: style.zIndex };
-          }));
-          const topCanvasInfo = await page.locator('canvas').evaluateAll(nodes => nodes.map((canvas, index) => {
-            const rect = canvas.getBoundingClientRect();
-            const style = getComputedStyle(canvas);
-            return { index, width: canvas.width, height: canvas.height, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, display: style.display, visibility: style.visibility, opacity: style.opacity, position: style.position, zIndex: style.zIndex };
-          }));
-          console.log('[WebGLCanvasDiagnostic] iframe=' + JSON.stringify(frameCanvasInfo) + ' top=' + JSON.stringify(topCanvasInfo));
-          for (let index = 0; index < frameCanvasInfo.length; index += 1) {
-            const dataUrl = await page.frameLocator('#game-frame').locator('canvas').nth(index).evaluate(canvas => canvas.toDataURL('image/png'));
-            if (dataUrl.startsWith('data:image/png;base64,')) {
-              await writeFile('artifacts/visual-acceptance/canvas-' + index + '.png', Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64'));
-            }
-          }
-          // Probe the actual WebGL 3D render pass independently of camera/world
-          // setup. F9 toggles a high-contrast box at the opening focal point.
-          await mobileCanvas.click({ position: { x: canvasBounds.width * 0.5, y: canvasBounds.height * 0.5 } });
-          await page.keyboard.press('F9');
-          await page.waitForTimeout(350);
-          await capture('artifacts/visual-acceptance/00-webgl-world-sentinel.png');
-          await page.keyboard.press('F9');
-          await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/01-overview.png');
           // Dismiss first-run coaching before camera acceptance. The guide
           // intentionally owns the upper-left HUD area and must not obscure
