@@ -245,55 +245,52 @@ func _refresh_quality_scaled_nature() -> void:
 
 
 func _build_terrain() -> void:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Keep terrain spatially partitioned. A single continent-sized mesh has an
+	# enormous AABB; on the Compatibility renderer its coarse visibility bounds
+	# can be rejected after a modest camera pan even while the camera targets
+	# valid ground. Small independent chunks give the renderer reliable bounds.
+	const CHUNK_COUNT := 4
 	var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
-	for z_index in range(divisions):
-		var z0 := -TERRAIN_HALF_DEPTH + (float(z_index) / divisions) * TERRAIN_HALF_DEPTH * 2.0
-		var z1 := -TERRAIN_HALF_DEPTH + (float(z_index + 1) / divisions) * TERRAIN_HALF_DEPTH * 2.0
-		var coast0 := _coastline(z0)
-		var coast1 := _coastline(z1)
-		for x_index in range(divisions):
-			var u0 := float(x_index) / divisions
-			var u1 := float(x_index + 1) / divisions
-			var x00 := lerpf(TERRAIN_LEFT, coast0, u0)
-			var x10 := lerpf(TERRAIN_LEFT, coast0, u1)
-			var x01 := lerpf(TERRAIN_LEFT, coast1, u0)
-			var x11 := lerpf(TERRAIN_LEFT, coast1, u1)
-			_add_terrain_vertex(surface, Vector3(x00, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
-			_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
-			_add_terrain_vertex(surface, Vector3(x11, 0.0, z1))
-	surface.generate_normals()
-	var terrain := MeshInstance3D.new()
-	terrain.name = "NaturalTerrain"
-	terrain.mesh = surface.commit()
+	var terrain_root := Node3D.new()
+	terrain_root.name = "NaturalTerrain"
+	add_child(terrain_root)
 	var terrain_material := _create_natural_ground_material()
-	terrain.material_override = terrain_material
-	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(terrain)
+	for chunk_z in range(CHUNK_COUNT):
+		var z_start := int(floor(float(chunk_z * divisions) / float(CHUNK_COUNT)))
+		var z_end := int(floor(float((chunk_z + 1) * divisions) / float(CHUNK_COUNT)))
+		for chunk_x in range(CHUNK_COUNT):
+			var x_start := int(floor(float(chunk_x * divisions) / float(CHUNK_COUNT)))
+			var x_end := int(floor(float((chunk_x + 1) * divisions) / float(CHUNK_COUNT)))
+			var surface := SurfaceTool.new()
+			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for z_index in range(z_start, z_end):
+				var z0 := -TERRAIN_HALF_DEPTH + (float(z_index) / divisions) * TERRAIN_HALF_DEPTH * 2.0
+				var z1 := -TERRAIN_HALF_DEPTH + (float(z_index + 1) / divisions) * TERRAIN_HALF_DEPTH * 2.0
+				var coast0 := _coastline(z0)
+				var coast1 := _coastline(z1)
+				for x_index in range(x_start, x_end):
+					var u0 := float(x_index) / divisions
+					var u1 := float(x_index + 1) / divisions
+					var x00 := lerpf(TERRAIN_LEFT, coast0, u0)
+					var x10 := lerpf(TERRAIN_LEFT, coast0, u1)
+					var x01 := lerpf(TERRAIN_LEFT, coast1, u0)
+					var x11 := lerpf(TERRAIN_LEFT, coast1, u1)
+					_add_terrain_vertex(surface, Vector3(x00, 0.0, z0))
+					_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
+					_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
+					_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
+					_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
+					_add_terrain_vertex(surface, Vector3(x11, 0.0, z1))
+			surface.generate_normals()
+			var terrain_chunk := MeshInstance3D.new()
+			terrain_chunk.name = "NaturalTerrainChunk_%d_%d" % [chunk_x, chunk_z]
+			terrain_chunk.mesh = surface.commit()
+			terrain_chunk.material_override = terrain_material
+			terrain_chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			terrain_root.add_child(terrain_chunk)
 
 	# Both water bands follow the exact sampled coastline instead of using
 	# fixed rectangles. This keeps the beach and sea aligned to the sampled coastline
-	# without exposing terrain slivers or burying the shoreline.
-	var water := MeshInstance3D.new()
-	water.name = "CoastalWater"
-	var water_rows := int(_quality_preset().get("water_rows", 180))
-	var water_columns := int(_quality_preset().get("water_columns", 48))
-	water.mesh = _create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)
-	water.material_override = _create_water_material()
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
-
-	var shallow_water := MeshInstance3D.new()
-	shallow_water.name = "ShallowWater"
-	shallow_water.mesh = _create_coastal_water_mesh(0.16, 34.0, water_rows, maxi(12, int(water_columns / 2)), 0.008)
-	shallow_water.material_override = _create_shallow_water_material()
-	shallow_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(shallow_water)
-
 
 func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int, columns: int, water_y: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
