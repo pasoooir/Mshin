@@ -39,7 +39,34 @@ func _restore_city() -> void:
 	if is_instance_valid(world_presentation):
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
+	_log_world_render_diagnostics()
 	_notify_web_startup_ready()
+
+func _log_world_render_diagnostics() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var presentation := get_node_or_null("World/WorldPresentation")
+	var road_system := get_node_or_null("World/RoadSystem")
+	var mesh_count := 0
+	var visible_mesh_count := 0
+	var mesh_stack: Array[Node] = [presentation] if is_instance_valid(presentation) else []
+	while not mesh_stack.is_empty():
+		var node: Node = mesh_stack.pop_back()
+		if node is MeshInstance3D:
+			var mesh_instance := node as MeshInstance3D
+			if mesh_instance.mesh != null and mesh_instance.mesh.get_surface_count() > 0:
+				mesh_count += 1
+				if mesh_instance.is_visible_in_tree():
+					visible_mesh_count += 1
+		for child in node.get_children():
+			mesh_stack.append(child)
+	print("[WorldRenderDiagnostics] presentation_ready=%s meshes=%d visible_meshes=%d road_cells=%d road_chunks=%d" % [str(is_instance_valid(presentation) and bool(presentation.get("is_presentation_ready"))), mesh_count, visible_mesh_count, road_system.roads.size() if is_instance_valid(road_system) else 0, road_system.get_child_count() if is_instance_valid(road_system) else 0])
+	if not is_instance_valid(camera):
+		push_error("[WorldRenderDiagnostics] No active Camera3D after world presentation startup.")
+		return
+	print("[WorldRenderDiagnostics] camera_position=%s camera_forward=%s zoom=%s fov=%s viewport=%s" % [str(camera.global_position), str(-camera.global_transform.basis.z.normalized()), str(camera.position.z), str(camera.fov), str(get_viewport().get_visible_rect().size)])
+	for target in {"starter_city": Vector3.ZERO, "starter_road": Vector3(-23.0, 0.0, 0.0), "coastline": Vector3(110.0, 0.0, 0.0)}:
+		var point: Vector3 = target.value
+		print("[WorldRenderDiagnostics] target=%s behind=%s screen=%s" % [str(target.key), str(camera.is_position_behind(point)), str(camera.unproject_position(point))])
 
 func _notify_web_startup_ready() -> void:
 	if OS.has_feature("web"):
