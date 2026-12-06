@@ -280,6 +280,14 @@ jobs:
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
+          // Probe the actual WebGL 3D render pass independently of camera/world
+          // setup. F9 toggles a high-contrast box at the opening focal point.
+          await mobileCanvas.click({ position: { x: canvasBounds.width * 0.5, y: canvasBounds.height * 0.5 } });
+          await page.keyboard.press('F9');
+          await page.waitForTimeout(350);
+          await capture('artifacts/visual-acceptance/00-webgl-world-sentinel.png');
+          await page.keyboard.press('F9');
+          await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/01-overview.png');
           // Dismiss first-run coaching before camera acceptance. The guide
           // intentionally owns the upper-left HUD area and must not obscure
