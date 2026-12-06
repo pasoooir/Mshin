@@ -112,22 +112,6 @@ func _yield_startup_frame(stage: String) -> void:
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
 	_log_world_render_contract()
-	# Temporary WebGL-only render probe: a primitive mesh independent of
-	# SurfaceTool, imported assets, and MultiMesh isolates renderer visibility.
-	if OS.has_feature("web"):
-		var probe := MeshInstance3D.new()
-		probe.name = "WebGLRenderProbe"
-		var probe_mesh := SphereMesh.new()
-		probe_mesh.radius = 3.0
-		probe_mesh.height = 6.0
-		probe.mesh = probe_mesh
-		probe.position = Vector3(-52.0, 3.0, 0.0)
-		var probe_material := StandardMaterial3D.new()
-		probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		probe_material.albedo_color = Color("#FF00FF")
-		probe_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		probe.material_override = probe_material
-		add_child(probe)
 	presentation_ready.emit()
 
 
