@@ -252,6 +252,13 @@ func _build_vehicle_mesh() -> void:
 	var cargo_alt_material := StandardMaterial3D.new()
 	cargo_alt_material.albedo_color = Color("#6D8056")
 	cargo_alt_material.roughness = 0.9
+	var reflective_material := StandardMaterial3D.new()
+	reflective_material.albedo_color = Color("#D7DDE2")
+	reflective_material.metallic = 0.92
+	reflective_material.roughness = 0.18
+	var window_seal_material := StandardMaterial3D.new()
+	window_seal_material.albedo_color = Color("#11191E")
+	window_seal_material.roughness = 0.62
 
 	if vehicle_kind == "police":
 		body_color = Color("#E9EDF0")
@@ -334,6 +341,45 @@ func _build_vehicle_mesh() -> void:
 			_add_box("SedanWindshield", Vector3(1.48, 0.82, 0.05), Vector3(0.0, 1.82, -1.08), glass_material)
 			_add_box("SedanRearGlass", Vector3(1.45, 0.72, 0.05), Vector3(0.0, 1.78, 1.18), glass_material)
 			_add_wheel_set(0.94, 0.35, [{"z": -1.35, "dual": false}, {"z": 1.35, "dual": false}], tire_material, rim_material)
+
+
+	# Vehicle-specific side glazing, mirrors and road-visible trim make the
+	# silhouettes readable from the elevated motorway camera.
+	match vehicle_class:
+		"semi_truck":
+			for side in [-1.0, 1.0]:
+				_add_box("SemiSideWindow", Vector3(0.045, 0.86, 1.28), Vector3(side * 1.255, 2.45, -4.25), glass_material)
+				_add_box("SemiMirrorArm", Vector3(0.12, 0.10, 0.72), Vector3(side * 1.36, 2.12, -5.15), trim_material)
+				_add_box("SemiMirror", Vector3(0.10, 0.48, 0.34), Vector3(side * 1.42, 2.26, -5.48), reflective_material)
+				_add_box("TrailerReflectiveStripe", Vector3(0.045, 0.12, 8.6), Vector3(side * 1.285, 1.02, 2.25), reflective_material)
+				_add_box("TrailerSideMarker", Vector3(0.055, 0.14, 0.18), Vector3(side * 1.30, 0.92, 5.85), rear_light_material)
+		"open_truck":
+			for side in [-1.0, 1.0]:
+				_add_box("TruckSideWindow", Vector3(0.045, 0.78, 1.18), Vector3(side * 1.225, 2.03, -2.72), glass_material)
+				_add_box("TruckMirrorArm", Vector3(0.10, 0.09, 0.52), Vector3(side * 1.29, 1.92, -3.58), trim_material)
+				_add_box("TruckMirror", Vector3(0.09, 0.36, 0.26), Vector3(side * 1.34, 2.02, -3.82), reflective_material)
+				_add_box("BedReflectiveStrip", Vector3(0.045, 0.10, 3.9), Vector3(side * 1.205, 0.94, 1.55), reflective_material)
+		"bus", "coach":
+			for side in [-1.0, 1.0]:
+				_add_box("BusMirrorArm", Vector3(0.12, 0.10, 0.72), Vector3(side * 1.30, 2.65, -(vehicle_length - 0.35) * 0.42), trim_material)
+				_add_box("BusMirror", Vector3(0.10, 0.42, 0.30), Vector3(side * 1.38, 2.75, -(vehicle_length - 0.35) * 0.46), reflective_material)
+				_add_box("BusLowerTrim", Vector3(0.045, 0.12, vehicle_length - 1.05), Vector3(side * 1.255, 0.86, 0.0), trim_material)
+		"pickup":
+			for side in [-1.0, 1.0]:
+				_add_box("PickupSideWindow", Vector3(0.045, 0.72, 1.02), Vector3(side * 0.925, 1.98, -0.75), glass_material)
+				_add_box("PickupMirrorArm", Vector3(0.10, 0.08, 0.40), Vector3(side * 1.00, 1.82, -1.45), trim_material)
+				_add_box("PickupMirror", Vector3(0.08, 0.30, 0.22), Vector3(side * 1.04, 1.91, -1.68), reflective_material)
+		"suv":
+			for side in [-1.0, 1.0]:
+				_add_box("SUVSideWindow", Vector3(0.045, 0.78, 1.85), Vector3(side * 0.90, 2.16, 0.05), glass_material)
+				_add_box("SUVMirrorArm", Vector3(0.10, 0.08, 0.38), Vector3(side * 1.00, 1.96, -1.25), trim_material)
+				_add_box("SUVMirror", Vector3(0.08, 0.30, 0.22), Vector3(side * 1.04, 2.04, -1.46), reflective_material)
+		_:
+			for side in [-1.0, 1.0]:
+				_add_box("SedanSideWindow", Vector3(0.045, 0.66, 0.92), Vector3(side * 0.82, 1.94, -0.42), glass_material)
+				_add_box("SedanRearSideWindow", Vector3(0.045, 0.62, 0.70), Vector3(side * 0.82, 1.92, 0.62), glass_material)
+				_add_box("SedanMirrorArm", Vector3(0.10, 0.08, 0.34), Vector3(side * 0.94, 1.78, -1.12), trim_material)
+				_add_box("SedanMirror", Vector3(0.08, 0.28, 0.20), Vector3(side * 0.98, 1.86, -1.30), reflective_material)
 
 	if vehicle_kind == "police" or vehicle_kind == "fire":
 		var beacon_material := StandardMaterial3D.new()
