@@ -116,8 +116,6 @@ func _mark_presentation_ready() -> void:
 	var startup_duration := Time.get_ticks_msec() - _presentation_started_msec if _presentation_started_msec > 0 else 0
 	print("[WorldPresentation] Presentation ready after %d ms" % startup_duration)
 	presentation_ready.emit()
-	# Diagnostics must never delay the game's readiness signal.
-	call_deferred("_log_webgl_visibility_diagnostic")
 
 
 func _build_environment() -> void:
