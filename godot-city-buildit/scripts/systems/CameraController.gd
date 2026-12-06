@@ -42,6 +42,7 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
 var _webgl_gesture_diagnostic_count: int = 0
+var _webgl_world_visibility_diagnostic_count: int = 0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -731,6 +732,75 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 		var active_camera := get_viewport().get_camera_3d()
 		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s scaled=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
 		_webgl_pan_diagnostic_count += 1
+	_log_webgl_world_visibility_diagnostic()
+
+func _log_webgl_world_visibility_diagnostic() -> void:
+	if not OS.has_feature("web") or _webgl_world_visibility_diagnostic_count >= 8:
+		return
+	if not is_instance_valid(camera) or not camera.is_inside_tree():
+		return
+	var scene := get_tree().current_scene
+	if not is_instance_valid(scene):
+		return
+	var target_point := global_position + Vector3(0.0, 0.05, 0.0)
+	var viewport := camera.get_viewport()
+	var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+	var target_screen := camera.unproject_position(target_point)
+	var mesh_nodes := scene.find_children("*", "MeshInstance3D", true, false)
+	var visible_mesh_count := 0
+	var mesh_centers_in_frustum := 0
+	var terrain_chunk_count := 0
+	var terrain_chunk_centers_in_frustum := 0
+	for node in mesh_nodes:
+		var mesh_instance := node as MeshInstance3D
+		if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
+			continue
+		if not mesh_instance.is_visible_in_tree():
+			continue
+		visible_mesh_count += 1
+		var bounds := mesh_instance.get_aabb()
+		var center := mesh_instance.global_transform * bounds.get_center()
+		var center_in_frustum := camera.is_position_in_frustum(center)
+		if center_in_frustum:
+			mesh_centers_in_frustum += 1
+		if mesh_instance.name.begins_with("NaturalTerrainChunk_"):
+			terrain_chunk_count += 1
+			if center_in_frustum:
+				terrain_chunk_centers_in_frustum += 1
+		if _webgl_world_visibility_diagnostic_count == 0 and (
+			mesh_instance.name.begins_with("NaturalTerrainChunk_")
+			or mesh_instance.name.begins_with("RoadChunk_")
+			or mesh_instance.name.begins_with("Building")
+		):
+			print("[WebGLMeshFrustumDiagnostic] name=%s visible=%s center=%s center_frustum=%s behind=%s bounds=%s layers=%d surfaces=%d" % [
+				str(mesh_instance.get_path()),
+				str(mesh_instance.is_visible_in_tree()),
+				str(center),
+				str(center_in_frustum),
+				str(camera.is_position_behind(center)),
+				str(bounds.size),
+				mesh_instance.layers,
+				mesh_instance.mesh.get_surface_count()
+			])
+	print("[WebGLWorldVisibilityDiagnostic] sample=%d rig=%s pitch=%.2f zoom=%.2f camera=%s active_camera_match=%s target=%s target_frustum=%s target_screen=%s viewport=%s visible_meshes=%d mesh_centers_in_frustum=%d terrain_chunks=%d terrain_chunk_centers_in_frustum=%d world_ids=%d/%d" % [
+		_webgl_world_visibility_diagnostic_count,
+		str(global_position),
+		camera_pitch_degrees,
+		current_zoom,
+		str(camera.global_position),
+		str(active_camera == camera),
+		str(target_point),
+		str(camera.is_position_in_frustum(target_point)),
+		str(target_screen),
+		str(viewport.get_visible_rect().size),
+		visible_mesh_count,
+		mesh_centers_in_frustum,
+		terrain_chunk_count,
+		terrain_chunk_centers_in_frustum,
+		camera.get_world_3d().get_instance_id() if camera.get_world_3d() != null else 0,
+		viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0
+	])
+	_webgl_world_visibility_diagnostic_count += 1
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
