@@ -799,6 +799,9 @@ func _test_camera_gesture_math() -> void:
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_touch) and not CityInputScript.should_consume_blocked_world_input(blocked_touch), "HUD-owned touch events must propagate through both world handlers so each clears its own pointer state.")
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_drag) and not CityInputScript.should_consume_blocked_world_input(blocked_drag), "HUD-owned drag events must propagate through both world handlers so neither retains a stale pointer.")
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
+	_check(CameraControllerScript.should_apply_two_finger_gesture(false, 2), "Two-finger camera gestures must remain enabled when gameplay does not own the world.")
+	_check(not CameraControllerScript.should_apply_two_finger_gesture(true, 2), "Placement, building movement and bulldoze ownership must block two-finger camera transforms.")
+	_check(not CameraControllerScript.should_apply_two_finger_gesture(false, 1), "A single pointer must never enter the two-finger transform path.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	# Pinch-in reduces camera distance; pinch-out increases it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
