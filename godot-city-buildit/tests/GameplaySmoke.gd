@@ -6393,6 +6393,11 @@ func _run_gameplay_test() -> void:
 		entry_camera_rig.focus_zoom_target = -1.0
 		entry_camera_rig.is_focus_animating = false
 		entry_camera_rig.pan_velocity = Vector2.ZERO
+		# Interaction fixtures use the same diagonal close-up angle they were
+		# authored against; do not let the production west-entry overview yaw
+		# change the screen-space ray used by long-press/move regression tests.
+		entry_camera_rig.orbit_pivot.rotation_degrees.y = -45.0
+		entry_camera_rig.set("_orbit_target_degrees", -45.0)
 		entry_camera_rig._update_camera_transform()
 	_test_persistence_event_signal_coverage()
 	_test_mayor_xp_progression()
