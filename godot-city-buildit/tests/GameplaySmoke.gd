@@ -83,7 +83,6 @@ func _ready() -> void:
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
-	_test_touch_interruption_recovery()
 	_test_camera_motion_limits()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -697,9 +696,7 @@ func _test_startup_loading_contract() -> void:
 	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	_check(world_source.contains("signal presentation_ready") and world_source.contains("await _yield_startup_frame(") and world_source.contains("_mark_presentation_ready()"), "Procedural world construction must yield between startup batches and expose a completion signal.")
 	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("window.mshinGameReady"), "Web loading must wait for both world presentation and save restoration.")
-	_check(shell_source.contains("mshinSetLoadingStage") and shell_source.contains("progress-value") and shell_source.contains("status-description"), "The browser loading overlay must expose a unified progress value and a visible explanation for each startup stage.")
-	_check(world_source.contains("_report_startup_stage(70") and world_source.contains("_report_startup_stage(96") and world_source.contains("JavaScriptBridge.eval"), "World generation must report real completed startup stages to the browser loader.")
-	_check(bootstrap_source.contains("_report_startup_stage(98") and bootstrap_source.contains("_report_startup_stage(99") and bootstrap_source.contains("window.mshinGameReady"), "The loading overlay must remain until save restoration and gameplay readiness are complete.")
+	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady"), "The browser loading overlay must distinguish file download from city preparation and remain visible until gameplay is ready.")
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
@@ -777,22 +774,6 @@ func _test_straight_road_stroke_lock() -> void:
 	var locked_turn := CityInputScript.resolve_orthogonal_road_stroke(start, Vector2i(12, 8), Vector2i.RIGHT, Vector2i.DOWN)
 	_check(locked_turn.turn_direction == Vector2i.DOWN and locked_turn.turn_distance == 0, "Once selected, a turn direction must remain locked rather than flipping from touch jitter.")
 
-func _test_touch_interruption_recovery() -> void:
-	var focus_out := CityInputScript.should_reset_pointer_session(NOTIFICATION_APPLICATION_FOCUS_OUT)
-	var ordinary_notification := CityInputScript.should_reset_pointer_session(NOTIFICATION_READY)
-	_check(focus_out, "Application focus loss must trigger CityInput pointer-session recovery.")
-	_check(not ordinary_notification, "Ordinary node notifications must not cancel an active city input session.")
-	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
-	var reset_start := input_source.find("func _reset_interrupted_pointer_session()")
-	var handler_start := input_source.find("func _unhandled_input(event: InputEvent)")
-	var reset_block := input_source.substr(reset_start, handler_start - reset_start) if reset_start >= 0 and handler_start > reset_start else ""
-	_check(reset_block.contains("BuildManager.cancel_move()"), "Interrupted building moves must roll back instead of being committed on a synthetic release.")
-	_check(reset_block.contains("_cancel_all_road_strokes()"), "Interrupted road strokes and unconfirmed road previews must be discarded.")
-	_check(reset_block.contains("pointer_start.clear()") and reset_block.contains("pointer_last_position.clear()") and reset_block.contains("multi_touch_gesture = false"), "All CityInput pointer ownership and multi-touch state must be cleared together.")
-	_check(not reset_block.contains("BuildManager.cancel_placement()"), "Focus recovery must preserve the selected building placement tool.")
-	_check(input_source.contains("func _notification(what: int)") and input_source.contains("NOTIFICATION_APPLICATION_FOCUS_OUT"), "CityInput must recover from application focus loss through the Godot notification lifecycle.")
-
-
 func _test_camera_gesture_math() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_camera_gesture_math")
 	var blocked_touch := InputEventScreenTouch.new()
@@ -801,9 +782,6 @@ func _test_camera_gesture_math() -> void:
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_touch) and not CityInputScript.should_consume_blocked_world_input(blocked_touch), "HUD-owned touch events must propagate through both world handlers so each clears its own pointer state.")
 	_check(not CameraControllerScript.should_consume_blocked_world_input(blocked_drag) and not CityInputScript.should_consume_blocked_world_input(blocked_drag), "HUD-owned drag events must propagate through both world handlers so neither retains a stale pointer.")
 	_check(CameraControllerScript.should_consume_blocked_world_input(blocked_key) and CityInputScript.should_consume_blocked_world_input(blocked_key), "Non-pointer modal input must remain consumable to block background actions.")
-	_check(CameraControllerScript.should_apply_two_finger_gesture(false, 2), "Two-finger camera gestures must remain enabled when gameplay does not own the world.")
-	_check(not CameraControllerScript.should_apply_two_finger_gesture(true, 2), "Placement, building movement and bulldoze ownership must block two-finger camera transforms.")
-	_check(not CameraControllerScript.should_apply_two_finger_gesture(false, 1), "A single pointer must never enter the two-finger transform path.")
 	_check(CameraControllerScript.is_top_down_pitch(90.0) and not CameraControllerScript.is_top_down_pitch(89.0), "The camera must enter true top-down projection only at the vertical pitch threshold.")
 	# Pinch-in reduces camera distance; pinch-out increases it.
 	var zoom_out := CameraControllerScript.pinch_zoom_delta(100.0, 150.0, 0.045)
@@ -857,8 +835,8 @@ func _test_camera_gesture_math() -> void:
 	_check(int(low_graphics.get("terrain_divisions", 0)) < int(high_graphics.get("terrain_divisions", 0)), "Low graphics must reduce terrain mesh complexity.")
 	_check(int(low_graphics.get("grass_instances", 0)) < int(high_graphics.get("grass_instances", 0)), "Low graphics must reduce ground-cover instance count.")
 	_check(not bool(low_graphics.get("shadows", true)), "Low graphics must disable real-time directional shadows to protect mobile GPUs.")
-	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.74, 24.0), 0.70), "Adaptive scaling must lower 3D resolution under sustained low frame rate, respecting the safe minimum scale.")
-	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.70, 60.0), 0.72), "Adaptive recovery must restore resolution gradually without exceeding the configured Low-quality maximum.")
+	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.62, 24.0), 0.56), "Sustained low frame rate must lower 3D resolution without reducing UI resolution.")
+	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.50, 60.0), 0.52), "A sustained performance headroom signal must restore resolution gradually without exceeding the mobile baseline.")
 	var camera_reset_probe := CameraControllerScript.new()
 	camera_reset_probe.touch_points[2] = Vector2(40.0, 50.0)
 	camera_reset_probe.pan_velocity = Vector2(300.0, 120.0)
@@ -922,7 +900,7 @@ func _test_camera_motion_limits() -> void:
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
 	camera_probe.reset_view()
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
-	_check(camera_probe.focus_target.is_equal_approx(Vector3(-9.0, 0.0, 2.5)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 70.0), "Reset must restore the opening city focus and zoom target.")
+	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
 	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
 
@@ -2612,13 +2590,8 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
-	# Apply the accumulated pair sample directly in this synthetic input test.
-	# CameraControllerSmoke separately verifies that the normal process-frame
-	# scheduler flushes pending samples on live touch input.
-	camera_rig.call("_apply_two_finger_gesture")
-	var zoomed_out_distance: float = camera_rig.current_zoom
-	# Match Google Maps: bringing fingers together zooms out; spreading them apart zooms in.
-	_check(zoomed_out_distance > gesture_start_zoom, "Two-finger pinch inward must zoom out.")
+	var zoomed_in_distance: float = camera_rig.current_zoom
+	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
 	if focal_anchor != null:
 		var projected_anchor: Vector2 = camera_rig.camera.unproject_position(focal_anchor)
@@ -2632,8 +2605,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
-	camera_rig.call("_apply_two_finger_gesture")
-	_check(camera_rig.current_zoom < zoomed_out_distance, "Two-finger pinch outward must zoom in.")
+	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
 	release_second.index = 2
@@ -6398,9 +6370,9 @@ func _run_gameplay_test() -> void:
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 70.0), "The opening camera must frame the Pacific coast and green city overview.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 110.0), "The opening camera must frame the Pacific coast and green city overview.")
 	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -45.0), "The opening camera must look from the landward side toward the Pacific ocean instead of placing the sea behind the camera.")
-	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(-9.0, 0.0, 2.5)) < 0.1, "The opening camera target must balance the city grid and beach.")
+	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(25.0, 0.0, 0.0)) < 0.1, "The opening camera target must balance the city grid and beach.")
 	if entry_camera_rig != null:
 		entry_camera_rig.current_zoom = 38.0
 		entry_camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)

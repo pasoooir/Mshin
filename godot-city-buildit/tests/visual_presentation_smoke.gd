@@ -469,7 +469,7 @@ func _ready() -> void:
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or (float(low_mobile_preset.get("tree_density", 0.0)) < 0.17 or float(low_mobile_preset.get("tree_density", 0.0)) > 0.19) or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.90:
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
 		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
@@ -515,7 +515,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
-	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(-9.0, 0.0, 2.5)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
+	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(25.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
 		push_error("[VisualPresentationSmoke] Opening camera must frame the ocean and buildable city together")
 		main_instance.free()
 		get_tree().quit(1)

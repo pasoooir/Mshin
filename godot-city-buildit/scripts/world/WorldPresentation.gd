@@ -4,7 +4,6 @@ var _road_system_cache: Node
 var _expansion_preview_active := false
 var is_presentation_ready := false
 var _startup_stage_started_msec := 0
-var _presentation_started_msec := 0
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
@@ -71,46 +70,33 @@ func _ready() -> void:
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
-	_presentation_started_msec = Time.get_ticks_msec()
-	_report_startup_stage(70, "ساخت محیط و آسمان", "نور، آسمان، مه و تنظیمات محیطی منطقه در حال آماده‌سازی است.")
 	_build_environment()
 	await _yield_startup_frame("environment")
-	_report_startup_stage(74, "بارگذاری زمین و بستر شهر", "سطح زمین، بافت‌های طبیعی و هندسهٔ اصلی شهر ساخته می‌شوند.")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
-	_report_startup_stage(78, "آماده‌سازی قطعات قابل گسترش", "محدوده‌های زمین، قطعات قابل خرید و نشانگرهای توسعه آماده می‌شوند.")
 	_build_land_expansion_markers()
 	await _yield_startup_frame("land-expansion")
-	_report_startup_stage(81, "ساخت شبکهٔ شهر", "شبکهٔ سلول‌بندی و محدودهٔ ساخت‌وساز شهر ایجاد می‌شود.")
 	_build_city_grid()
 	await _yield_startup_frame("city-grid")
-	_report_startup_stage(85, "ساخت بزرگراه و ورودی شهر", "هندسهٔ آسفالت بزرگراه، مسیر اتصال و ورودی شهر آماده می‌شود.")
 	_build_coastal_highway()
 	await _yield_startup_frame("highway")
-	_report_startup_stage(88, "بارگذاری سازه‌های شاخص", "جزئیات بصری و سازه‌های شاخص کنار بزرگراه ساخته می‌شوند.")
 	_build_highway_landmark_district()
 	await _yield_startup_frame("landmarks")
-	_report_startup_stage(90, "ساخت ساحل و خط ساحلی", "شن، لبهٔ آب و جزئیات اتصال خشکی به دریا آماده می‌شوند.")
 	_build_sandy_beach()
 	await _yield_startup_frame("beach")
+	# Keep the playable city visually clear and avoid hundreds of decorative
+	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
+	# Retire the isolated timber strip; render a proper surf edge instead.
 	_build_shoreline_foam()
 	await _yield_startup_frame("shoreline")
-	_report_startup_stage(93, "بارگذاری جزئیات ساحلی", "نخل‌ها، جزئیات ساحل و جلوه‌های سطح آب ایجاد می‌شوند.")
 	_build_beach_palms()
 	_build_shoreline_details()
 	await _yield_startup_frame("coastal-details")
-	_report_startup_stage(96, "آماده‌سازی پوشش گیاهی و جزئیات نهایی", "مدل‌های گیاهی، کشتی، نورپردازی و تنظیمات کیفیت نهایی آماده می‌شوند.")
 	_build_cargo_ship_visual()
 	_build_sunlight()
 	_refresh_quality_scaled_nature()
 	await _yield_startup_frame("foliage")
 	_mark_presentation_ready()
-
-func _report_startup_stage(progress: float, title: String, description: String) -> void:
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinSetLoadingStage === 'function') window.mshinSetLoadingStage(%s, %s, %s);" % [
-			str(progress), JSON.stringify(title), JSON.stringify(description)
-		])
 
 func _yield_startup_frame(stage: String) -> void:
 	# Record per-stage CPU time so future startup regressions can be attributed
@@ -125,11 +111,7 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
-	var startup_duration := Time.get_ticks_msec() - _presentation_started_msec if _presentation_started_msec > 0 else 0
-	print("[WorldPresentation] Presentation ready after %d ms" % startup_duration)
-	_report_startup_stage(97, "جهان بازی آماده شد", "زمین، شبکهٔ شهر، بزرگراه، ساحل و جزئیات محیطی ساخته شدند.")
 	presentation_ready.emit()
-
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -662,8 +644,9 @@ func _build_land_expansion_markers() -> void:
 			var is_owned := LandExpansionManager.is_tile_owned(tile)
 			var is_available := available.has(tile) and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
 			var is_level_locked := available.has(tile) and not is_available
-
-			# رنگ‌ها کمی شفاف‌تر شده‌اند
+			# Normal city view: owned plots stay naturally bright; locked plots
+			# receive a muted deep-green veil (never brown/black). Amber is reserved
+			# for the explicit expansion preview and only marks purchasable plots.
 			var tint := Color(0.12, 0.24, 0.17, 0.25)
 			var border := Color(0.28, 0.43, 0.32, 0.18)
 			if is_owned:
@@ -684,7 +667,9 @@ func _build_land_expansion_markers() -> void:
 			var b := Vector3(x1, 0.052, z0)
 			var c := Vector3(x1, 0.052, z1)
 			var d := Vector3(x0, 0.052, z1)
-
+			# Avoid per-parcel temporary Arrays: these loops run for every
+			# visible expansion tile and otherwise create thousands of short-lived
+			# Variant containers during the first frame.
 			fills.set_color(tint)
 			fills.add_vertex(a)
 			fills.add_vertex(b)
@@ -706,32 +691,22 @@ func _build_land_expansion_markers() -> void:
 			lines.add_vertex(line_d)
 			lines.add_vertex(line_d)
 			lines.add_vertex(line_a)
-
 	print("[WorldPresentation] Land overlay mesh: %d/%d parcels, build %d ms" % [rendered_count, candidate_count, int((Time.get_ticks_usec() - mesh_started_usec) / 1000)])
 
 	var commit_started_usec := Time.get_ticks_usec()
 	var marker_root := Node3D.new()
 	marker_root.name = "LandExpansionMarkers"
-
 	var fill_instance := MeshInstance3D.new()
 	fill_instance.name = "PlotOwnershipOverlay"
 	fill_instance.mesh = fills.commit()
-
 	var fill_material := StandardMaterial3D.new()
 	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fill_material.vertex_color_use_as_albedo = true
+	fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fill_material.no_depth_test = false
 	fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	fill_material.render_priority = -10
-
-	# Alpha Scissor converts the subtle ownership tint into opaque cutout pixels.
-	# Keep true alpha blending on every renderer so owned and locked parcels retain
-	# their authored low-opacity visual distinction in GL Compatibility as well.
-	fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
 	fill_instance.material_override = fill_material
 	fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fill_instance.layers = 1
 	marker_root.add_child(fill_instance)
 
 	var border_instance := MeshInstance3D.new()
@@ -742,12 +717,9 @@ func _build_land_expansion_markers() -> void:
 	border_material.vertex_color_use_as_albedo = true
 	border_material.no_depth_test = false
 	border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	border_material.render_priority = -9
 	border_instance.material_override = border_material
 	border_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	border_instance.layers = 1
 	marker_root.add_child(border_instance)
-
 	marker_root.visible = true
 	add_child(marker_root)
 	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
@@ -958,19 +930,6 @@ func _build_tree_belts() -> void:
 				continue
 			positions.append(Vector3(x, _terrain_height(x, z), z))
 
-
-	# Interior-city ornamental trees: deterministic irregular clusters are sampled
-	# only on still-locked natural cells. Owned/buildable plots, roads, asphalt and
-	# the beach are rejected by the same placement guard used by the outer tree belts.
-	# This adds visual depth inside the city boundary without changing the plot grid.
-	for index in range(84):
-		var angle := float(index) * 2.399963229728653
-		var radius := 7.0 + sqrt(float(index) / 84.0) * 19.0
-		var x := cos(angle) * radius + sin(float(index) * 0.37) * 1.8
-		var z := sin(angle) * radius * 0.82 + cos(float(index) * 0.29) * 1.8
-		if not _is_natural_detail_position_allowed(x, z, 10.0):
-			continue
-		positions.append(Vector3(x, _terrain_height(x, z), z))
 
 	# Dense secondary woodland layer fills the large empty lawn between the
 	# perimeter belts and the starter-city boundary. Deterministic low-discrepancy

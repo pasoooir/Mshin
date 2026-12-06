@@ -275,26 +275,6 @@ func _has_building_detail_modal_open() -> bool:
 	return false
 
 
-static func should_reset_pointer_session(notification: int) -> bool:
-	return notification == NOTIFICATION_APPLICATION_FOCUS_OUT
-
-
-func _reset_interrupted_pointer_session() -> void:
-	# Losing app focus is an interruption, never a successful release/commit.
-	# Revert an in-progress building move and discard any unconfirmed road stroke.
-	if BuildManager.is_moving:
-		BuildManager.cancel_move()
-	move_pointer_id = -999
-	pointer_start.clear()
-	pointer_moved.clear()
-	pointer_hold_elapsed.clear()
-	pointer_last_position.clear()
-	placement_rotate_pointer.clear()
-	multi_touch_gesture = false
-	_cancel_all_road_strokes()
-	_clear_emulated_mouse_pointer()
-
-
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
 		_refresh_camera_reference()
@@ -501,8 +481,18 @@ func _clear_touch_pointer_state(pointer_id: int) -> void:
 		multi_touch_gesture = false
 
 func _notification(what: int) -> void:
-	if should_reset_pointer_session(what):
-		_reset_interrupted_pointer_session()
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT:
+		return
+	if BuildManager.is_moving:
+		BuildManager.cancel_move()
+	move_pointer_id = -999
+	pointer_start.clear()
+	pointer_moved.clear()
+	pointer_hold_elapsed.clear()
+	pointer_last_position.clear()
+	placement_rotate_pointer.clear()
+	_cancel_all_road_strokes()
+	multi_touch_gesture = false
 
 func _is_road_mode() -> bool:
 	var scene = get_tree().current_scene
