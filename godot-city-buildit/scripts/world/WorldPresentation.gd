@@ -111,7 +111,43 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
+	_log_webgl_visibility_diagnostic()
 	presentation_ready.emit()
+
+
+func _log_webgl_visibility_diagnostic() -> void:
+	if not OS.has_feature("web"):
+		return
+	var mesh_nodes := find_children("*", "MeshInstance3D", true, false)
+	var multimesh_nodes := find_children("*", "MultiMeshInstance3D", true, false)
+	var visible_mesh_count := 0
+	var surface_count := 0
+	for candidate in mesh_nodes:
+		var mesh_instance := candidate as MeshInstance3D
+		if not is_instance_valid(mesh_instance) or not mesh_instance.is_visible_in_tree() or mesh_instance.mesh == null:
+			continue
+		visible_mesh_count += 1
+		surface_count += mesh_instance.mesh.get_surface_count()
+	var viewport := get_viewport()
+	var active_camera := viewport.get_camera_3d()
+	var presentation_world_id := get_world_3d().get_instance_id() if get_world_3d() != null else 0
+	var viewport_world_id := viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0
+	print("[WebGLWorldVisibilityDiagnostic] presentation_visible=%s mesh_nodes=%d visible_meshes=%d surfaces=%d multimeshes=%d presentation_world=%d viewport_world=%d" % [str(is_visible_in_tree()), mesh_nodes.size(), visible_mesh_count, surface_count, multimesh_nodes.size(), presentation_world_id, viewport_world_id])
+	if is_instance_valid(active_camera):
+		print("[WebGLWorldVisibilityDiagnostic] camera=%s current=%s cull_mask=%d camera_world=%d position=%s rotation=%s" % [str(active_camera.get_path()), str(active_camera.current), active_camera.cull_mask, active_camera.get_world_3d().get_instance_id() if active_camera.get_world_3d() != null else 0, str(active_camera.global_position), str(active_camera.global_rotation_degrees)])
+		for sample_point in [Vector3(0.0, 0.0, 0.0), Vector3(-45.0, 0.0, 0.0), Vector3(-85.0, 0.0, 0.0), Vector3(110.0, 0.0, 0.0)]:
+			print("[WebGLWorldVisibilityDiagnostic] sample=%s in_frustum=%s behind=%s" % [str(sample_point), str(active_camera.is_position_in_frustum(sample_point)), str(active_camera.is_position_behind(sample_point))])
+	for node_name in ["NaturalTerrain", "CoastalWater", "ShallowWater", "ContinuousSandyBeach", "LandExpansionMarkers", "CoastalHighway"]:
+		var node := get_node_or_null(node_name)
+		if not is_instance_valid(node):
+			print("[WebGLWorldVisibilityDiagnostic] node=%s missing" % node_name)
+			continue
+		if node is MeshInstance3D:
+			var mesh_instance := node as MeshInstance3D
+			var world_bounds := mesh_instance.global_transform * mesh_instance.get_aabb() if mesh_instance.mesh != null else AABB()
+			print("[WebGLWorldVisibilityDiagnostic] node=%s visible=%s layers=%d surfaces=%d bounds=%s" % [node_name, str(mesh_instance.is_visible_in_tree()), mesh_instance.layers, mesh_instance.mesh.get_surface_count() if mesh_instance.mesh != null else 0, str(world_bounds)])
+		else:
+			print("[WebGLWorldVisibilityDiagnostic] node=%s visible=%s children=%d" % [node_name, str(node.is_visible_in_tree()), node.get_child_count()])
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
