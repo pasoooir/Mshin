@@ -268,6 +268,11 @@ func _build_terrain() -> void:
 	var terrain_material := _create_natural_ground_material()
 	terrain.material_override = terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# TEMPORARY WEBGL DIAGNOSTIC: hide the full-map ground surface only.
+	# A visible city after this change proves terrain occlusion; unchanged green
+	# means the failure is outside this terrain mesh.
+	if OS.has_feature("web"):
+		terrain.visible = false
 	add_child(terrain)
 
 	# Both water bands follow the exact sampled coastline instead of using
