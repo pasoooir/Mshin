@@ -21,7 +21,7 @@ extends Node3D
 @onready var tilt_pivot: Node3D = $OrbitPivot/TiltPivot
 @onready var camera: Camera3D = $OrbitPivot/TiltPivot/Camera3D
 
-var current_zoom: float = 64.0
+var current_zoom: float = 110.0
 var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
@@ -242,7 +242,7 @@ func adjust_tilt(delta_degrees: float) -> void:
 
 func reset_view() -> void:
 	focus_target = Vector3(25.0, 0.0, 0.0)
-	focus_zoom_target = 64.0
+	focus_zoom_target = 110.0
 	_orbit_target_degrees = -45.0
 	_tilt_target_degrees = 42.0
 	pan_velocity = Vector2.ZERO
