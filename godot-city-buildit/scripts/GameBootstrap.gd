@@ -85,6 +85,12 @@ func _log_world_render_diagnostics() -> void:
 				sample_count += 1
 		for sample_child in sample_node.get_children():
 			sample_stack.append(sample_child)
+	for world_mesh_name in ["NaturalTerrain", "CoastalWater", "ShallowWater", "ContinuousSandyBeach", "LandExpansionMarkers", "BuildablePlotGrid"]:
+		var world_mesh := presentation.get_node_or_null(world_mesh_name) as MeshInstance3D if is_instance_valid(presentation) else null
+		if is_instance_valid(world_mesh) and world_mesh.mesh != null:
+			var world_bounds: AABB = world_mesh.global_transform * world_mesh.mesh.get_aabb()
+			var world_center: Vector3 = world_bounds.get_center()
+			print("[WorldRenderDiagnostics] named_mesh=%s visible=%s layers=%d bounds=%s center=%s behind=%s screen=%s surfaces=%d" % [world_mesh_name, str(world_mesh.is_visible_in_tree()), world_mesh.layers, str(world_bounds), str(world_center), str(camera.is_position_behind(world_center)), str(camera.unproject_position(world_center)), world_mesh.mesh.get_surface_count()])
 	if is_instance_valid(road_system):
 		var road_stack: Array = [road_system]
 		while not road_stack.is_empty():
@@ -92,7 +98,9 @@ func _log_world_render_diagnostics() -> void:
 			if road_node is MeshInstance3D:
 				var road_mesh := road_node as MeshInstance3D
 				if road_mesh.mesh != null:
-					print("[WorldRenderDiagnostics] road_mesh=%s visible=%s layers=%d position=%s aabb=%s surfaces=%d" % [road_mesh.name, str(road_mesh.is_visible_in_tree()), road_mesh.layers, str(road_mesh.global_position), str(road_mesh.mesh.get_aabb()), road_mesh.mesh.get_surface_count()])
+					var road_bounds: AABB = road_mesh.global_transform * road_mesh.mesh.get_aabb()
+					var road_material := road_mesh.mesh.surface_get_material(0) as StandardMaterial3D if road_mesh.mesh.get_surface_count() > 0 else null
+					print("[WorldRenderDiagnostics] road_mesh=%s visible=%s layers=%d position=%s bounds=%s center=%s behind=%s screen=%s surfaces=%d material_color=%s cull=%s transparency=%s" % [road_mesh.name, str(road_mesh.is_visible_in_tree()), road_mesh.layers, str(road_mesh.global_position), str(road_bounds), str(road_bounds.get_center()), str(camera.is_position_behind(road_bounds.get_center())), str(camera.unproject_position(road_bounds.get_center())), road_mesh.mesh.get_surface_count(), str(road_material.albedo_color) if is_instance_valid(road_material) else "none", str(road_material.cull_mode) if is_instance_valid(road_material) else "none", str(road_material.transparency) if is_instance_valid(road_material) else "none"])
 			for road_child in road_node.get_children():
 				road_stack.append(road_child)
 	var targets := {
