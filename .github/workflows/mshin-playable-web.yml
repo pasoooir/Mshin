@@ -127,6 +127,7 @@ jobs:
           timeout 420s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';
+          import { createHash } from 'node:crypto';
           const browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
           const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
           // Preserve the WebGL drawing buffer so Chromium can export the actual
@@ -275,6 +276,22 @@ jobs:
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
+          // Dismiss first-run coaching before camera acceptance. The guide
+          // intentionally owns the upper-left HUD area and must not obscure
+          // the camera controls during the automated navigation sequence.
+          await page.mouse.click(canvasBounds.x + 205, canvasBounds.y + 160);
+          await page.waitForTimeout(500);
+          // Exercise the real desktop-compatible camera input path as well as
+          // the touch path. CDP touch injection into a cross-process iframe can
+          // be accepted by Chromium without reaching Godot's input queue.
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
+          await page.mouse.wheel(0, -420);
+          await page.waitForTimeout(350);
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
+          await page.mouse.down({ button: 'middle' });
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 105, canvasBounds.y + canvasBounds.height * 0.52, { steps: 12 });
+          await page.mouse.up({ button: 'middle' });
+          await page.waitForTimeout(500);
           const touchSession = await page.context().newCDPSession(page);
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
@@ -342,8 +359,24 @@ jobs:
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(8000);
+          // Final real mouse pan biases the view toward the western motorway
+          // corridor (world X=-85) after the touch gesture coverage.
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
+          await page.mouse.down({ button: 'middle' });
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 115, canvasBounds.y + canvasBounds.height * 0.52 + 8, { steps: 14 });
+          await page.mouse.up({ button: 'middle' });
+          await page.waitForTimeout(1500);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
           await touchSession.detach();
+          const captureHashes = await Promise.all(captures.map(async name => {
+            const bytes = await (await import('node:fs/promises')).readFile('artifacts/visual-acceptance/' + name);
+            return [name, createHash('sha256').update(bytes).digest('hex')];
+          }));
+          const distinctCaptureCount = new Set(captureHashes.map(entry => entry[1])).size;
+          console.log('[visual capture diagnostics] distinct PNG frames=' + distinctCaptureCount + '/' + captureHashes.length);
+          if (distinctCaptureCount < 2) {
+            throw new Error('Camera acceptance failed: overview and highway captures are pixel-identical; camera input did not visibly change the rendered world');
+          }
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
             throw new Error('Game canvas became hidden after single- and multi-touch gestures');
@@ -356,7 +389,9 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'dismiss first-run coach', 'mouse wheel zoom', 'middle-button camera pan', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch'],
+            captureHashes,
+            distinctCaptureCount,
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
