@@ -75,8 +75,8 @@ func _log_world_render_diagnostics() -> void:
 	var world_root := get_node_or_null("World") as Node3D
 	print("[WorldRenderDiagnostics] camera_current=%s camera_cull_mask=%d world_visible=%s" % [str(camera.current), camera.cull_mask, str(is_instance_valid(world_root) and world_root.visible)])
 	var camera_world := camera.get_world_3d()
-	var presentation_world := presentation.get_world_3d() if is_instance_valid(presentation) else null
-	var root_world := world_root.get_world_3d() if is_instance_valid(world_root) else null
+	var presentation_world: World3D = presentation.get_world_3d() if is_instance_valid(presentation) else null
+	var root_world: World3D = world_root.get_world_3d() if is_instance_valid(world_root) else null
 	print("[WorldRenderDiagnostics] active_camera_path=%s camera_id=%d camera_world_id=%d presentation_world_id=%d root_world_id=%d camera_world_matches_presentation=%s camera_world_matches_root=%s" % [str(get_path_to(camera)), camera.get_instance_id(), camera_world.get_instance_id() if is_instance_valid(camera_world) else 0, presentation_world.get_instance_id() if is_instance_valid(presentation_world) else 0, root_world.get_instance_id() if is_instance_valid(root_world) else 0, str(camera_world == presentation_world), str(camera_world == root_world)])
 	var sample_stack: Array = [presentation] if is_instance_valid(presentation) else []
 	var sample_count := 0
