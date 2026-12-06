@@ -469,12 +469,12 @@ func _ready() -> void:
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
-		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 0.0)) <= 0.0 or float(low_mobile_preset.get("tree_density", 1.0)) >= float(balanced_nature_preset.get("tree_density", 0.0)) or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
+		push_error("[VisualPresentationSmoke] Entry-level mobile preset must keep sparse tree silhouettes, omit grass/shrubs and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
 	if int(balanced_nature_preset.get("grass_instances", 0)) <= 0 or int(balanced_nature_preset.get("shrub_clusters", 0)) <= 0 or float(balanced_nature_preset.get("tree_density", 0.0)) <= 0.0 or int(high_nature_preset.get("grass_instances", 0)) < int(balanced_nature_preset.get("grass_instances", 0)):
-		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore quality-scaled grass, clustered shrubs and tree belts while Low stays clear")
+		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore full grass and shrub density while Low keeps only sparse tree silhouettes")
 		get_tree().quit(1)
 		return
 	var ready_block_start := world_visual_source.find("func _ready() -> void:")
