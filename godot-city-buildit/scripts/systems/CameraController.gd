@@ -742,7 +742,7 @@ func _log_webgl_world_visibility_diagnostic() -> void:
 	var scene := get_tree().current_scene
 	if not is_instance_valid(scene):
 		return
-	var terrain_nodes := scene.find_children("NaturalTerrain", "MeshInstance3D", true, false)
+	var terrain_nodes := scene.find_children("NaturalTerrainChunk_*", "MeshInstance3D", true, false)
 	var terrain_state := "MISSING"
 	if not terrain_nodes.is_empty():
 		var terrain := terrain_nodes[0] as MeshInstance3D
