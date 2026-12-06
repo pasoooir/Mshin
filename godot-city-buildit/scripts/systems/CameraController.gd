@@ -137,7 +137,7 @@ func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
 	_start_focus_tween(focus_target, focus_zoom_target, orbit_pivot.rotation_degrees.y, camera_pitch_degrees)
 
 func restore_focus() -> void:
-	if not _saved_view_valid:
+	if not _saved_view_valid or _restore_after_focus_tween:
 		return
 	_restore_after_focus_tween = true
 	focus_target = _saved_view_position
