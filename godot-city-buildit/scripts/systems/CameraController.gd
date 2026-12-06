@@ -493,7 +493,7 @@ static func is_cancelled_touch_release(event: InputEvent) -> bool:
 	return event is InputEventScreenTouch and not event.pressed and event.canceled
 
 func _reset_touch_session() -> void:
-	_cancel_focus_transition(true)
+	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
 	last_pinch_distance = 0.0
