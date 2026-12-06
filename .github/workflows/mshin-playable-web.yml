@@ -168,7 +168,7 @@ jobs:
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
           page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
-          await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
+          await page.goto('http://127.0.0.1:4173/?mshin_render_probe=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
           await page.getByRole('button', { name: /PLAY MSHIN/i }).click();
           const gameFrame = page.locator('#game-frame');
           await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
