@@ -33,6 +33,13 @@ var pan_velocity: Vector2 = Vector2.ZERO
 var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
 var is_focus_animating := false
+var _focus_tween: Tween = null
+var _saved_view_valid: bool = false
+var _saved_view_position: Vector3 = Vector3.ZERO
+var _saved_view_zoom: float = 110.0
+var _saved_view_yaw: float = -45.0
+var _saved_view_pitch: float = 42.0
+var _restore_after_focus_tween: bool = false
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 
@@ -80,23 +87,12 @@ func _process(delta: float) -> void:
 	if _is_road_mode():
 		pan_velocity = Vector2.ZERO
 	if is_focus_animating:
-		global_position = interpolate_focus(global_position, focus_target, step_delta, focus_smoothing)
-		if focus_zoom_target > 0.0:
-			current_zoom = lerpf(current_zoom, focus_zoom_target, 1.0 - exp(-focus_smoothing * step_delta))
-			_update_camera_transform()
-		var position_done := global_position.distance_to(focus_target) <= 0.05
-		var zoom_done := focus_zoom_target <= 0.0 or absf(current_zoom - focus_zoom_target) <= 0.05
-		if position_done:
-			global_position = focus_target
-		if zoom_done:
-			if focus_zoom_target > 0.0:
-				current_zoom = focus_zoom_target
-				_update_camera_transform()
-			focus_zoom_target = -1.0
-		if position_done and zoom_done:
-			is_focus_animating = false
-		_refresh_processing()
-		return
+		# Automatic focus/restore transitions are owned by one interruptible Tween.
+		# Do not run the legacy frame interpolation in parallel with that Tween.
+		if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+			_refresh_processing()
+			return
+		is_focus_animating = false
 	if not touch_points.is_empty() or is_mouse_panning:
 		return
 	var angle_weight := 1.0 - exp(-CAMERA_ANGLE_SMOOTHING * step_delta)
@@ -129,13 +125,98 @@ func _refresh_processing() -> void:
 	)
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
-	# Keep the rig at ground height; its origin is the exact horizontal orbit target.
+	if not _saved_view_valid:
+		_saved_view_position = global_position
+		_saved_view_zoom = current_zoom
+		_saved_view_yaw = orbit_pivot.rotation_degrees.y
+		_saved_view_pitch = camera_pitch_degrees
+		_saved_view_valid = true
+	_restore_after_focus_tween = false
 	focus_target = Vector3(target_position.x, global_position.y, target_position.z)
-	focus_zoom_target = clampf(target_zoom, min_zoom, max_zoom) if target_zoom > 0.0 else -1.0
+	focus_zoom_target = clampf(target_zoom, min_zoom, max_zoom) if target_zoom > 0.0 else current_zoom
 	pan_velocity = Vector2.ZERO
-	var position_needs_focus := global_position.distance_to(focus_target) > 0.05
-	var zoom_needs_focus := focus_zoom_target > 0.0 and absf(current_zoom - focus_zoom_target) > 0.05
-	is_focus_animating = position_needs_focus or zoom_needs_focus
+	_start_focus_tween(focus_target, focus_zoom_target, orbit_pivot.rotation_degrees.y, camera_pitch_degrees)
+
+func restore_focus() -> void:
+	if not _saved_view_valid:
+		return
+	_restore_after_focus_tween = true
+	focus_target = _saved_view_position
+	focus_zoom_target = _saved_view_zoom
+	pan_velocity = Vector2.ZERO
+	_start_focus_tween(_saved_view_position, _saved_view_zoom, _saved_view_yaw, _saved_view_pitch)
+
+func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw: float, target_pitch: float) -> void:
+	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+		_focus_tween.kill()
+	_focus_tween = null
+	var current_yaw := orbit_pivot.rotation_degrees.y
+	var resolved_yaw := current_yaw + wrapf(target_yaw - current_yaw, -180.0, 180.0)
+	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
+	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
+	var position_delta := global_position.distance_to(target_position)
+	var zoom_delta := absf(current_zoom - safe_zoom)
+	var angle_delta := maxf(absf(resolved_yaw - current_yaw) * 0.02, absf(safe_pitch - camera_pitch_degrees) * 0.02)
+	var duration := clampf(0.42 + maxf(maxf(position_delta * 0.012, zoom_delta * 0.008), angle_delta), 0.42, 1.2)
+	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
+	_tilt_target_degrees = safe_pitch
+	if position_delta <= 0.05 and zoom_delta <= 0.05 and absf(resolved_yaw - current_yaw) <= 0.05 and absf(safe_pitch - camera_pitch_degrees) <= 0.05:
+		global_position = target_position
+		current_zoom = safe_zoom
+		orbit_pivot.rotation_degrees.y = resolved_yaw
+		camera_pitch_degrees = safe_pitch
+		_update_camera_transform()
+		is_focus_animating = false
+		focus_zoom_target = -1.0
+		if _restore_after_focus_tween:
+			_saved_view_valid = false
+		_restore_after_focus_tween = false
+		_refresh_processing()
+		return
+	is_focus_animating = true
+	_focus_tween = create_tween()
+	_focus_tween.set_parallel(true)
+	_focus_tween.tween_property(self, "global_position", target_position, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_focus_tween.tween_method(Callable(self, "_apply_tweened_zoom"), current_zoom, safe_zoom, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_focus_tween.tween_property(orbit_pivot, "rotation_degrees:y", resolved_yaw, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_focus_tween.tween_method(Callable(self, "_apply_tweened_pitch"), camera_pitch_degrees, safe_pitch, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_focus_tween.finished.connect(_on_focus_tween_finished)
+	_refresh_processing()
+
+func _apply_tweened_zoom(value: float) -> void:
+	current_zoom = clampf(value, min_zoom, max_zoom)
+	_update_camera_transform()
+
+func _apply_tweened_pitch(value: float) -> void:
+	camera_pitch_degrees = clampf(value, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
+	_update_camera_transform()
+
+func _on_focus_tween_finished() -> void:
+	if not is_inside_tree():
+		return
+	global_position = focus_target
+	if focus_zoom_target > 0.0:
+		current_zoom = clampf(focus_zoom_target, min_zoom, max_zoom)
+	camera_pitch_degrees = _tilt_target_degrees
+	orbit_pivot.rotation_degrees.y = _orbit_target_degrees
+	_update_camera_transform()
+	is_focus_animating = false
+	focus_zoom_target = -1.0
+	_focus_tween = null
+	if _restore_after_focus_tween:
+		_saved_view_valid = false
+	_restore_after_focus_tween = false
+	_refresh_processing()
+
+func _cancel_focus_transition(clear_snapshot: bool) -> void:
+	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+		_focus_tween.kill()
+	_focus_tween = null
+	is_focus_animating = false
+	focus_zoom_target = -1.0
+	_restore_after_focus_tween = false
+	if clear_snapshot:
+		_saved_view_valid = false
 	_refresh_processing()
 
 static func camera_step_delta(delta: float) -> float:
@@ -231,23 +312,23 @@ static func is_top_down_pitch(pitch_degrees: float) -> bool:
 	return pitch_degrees >= TOP_DOWN_PITCH_THRESHOLD
 
 func adjust_orbit(delta_degrees: float) -> void:
+	_cancel_focus_transition(true)
 	_orbit_target_degrees = wrapf(_orbit_target_degrees + delta_degrees, -180.0, 180.0)
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
+	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func reset_view() -> void:
+	_cancel_focus_transition(true)
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 110.0
-	_orbit_target_degrees = -45.0
-	_tilt_target_degrees = 42.0
 	pan_velocity = Vector2.ZERO
-	is_focus_animating = true
-	_refresh_processing()
+	_start_focus_tween(focus_target, 110.0, -45.0, 42.0)
 
 func _ensure_camera_actions() -> void:
 	var defaults := {
@@ -330,7 +411,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			is_mouse_panning = event.pressed and not _is_road_mode() and not _is_camera_pan_blocked()
 			if event.pressed:
 				pan_velocity = Vector2.ZERO
-				is_focus_animating = false
+				_cancel_focus_transition(true)
 				last_mouse_position = event.position
 			_refresh_processing()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
@@ -345,10 +426,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_processing()
 	elif event is InputEventScreenTouch:
 		if event.pressed:
-			# Every pointer-count transition takes control immediately and starts
-			# with fresh baselines; stale one-/two-finger velocities never leak.
+			# Every pointer-count transition starts with fresh baselines. A tap
+			# must not discard the saved overview: it may select a second object.
 			pan_velocity = Vector2.ZERO
-			is_focus_animating = false
 			if not touch_points.is_empty():
 				_multi_touch_gesture_active = true
 			touch_points[event.index] = event.position
@@ -514,6 +594,7 @@ func _keep_ground_point_under_screen(ground_point: Vector3, screen_position: Vec
 func _pan_between_screen_points(previous_position: Vector2, current_position: Vector2) -> void:
 	if previous_position.distance_squared_to(current_position) <= 0.0001:
 		return
+	_cancel_focus_transition(true)
 	var previous_ground = _screen_to_ground(previous_position)
 	var current_ground = _screen_to_ground(current_position)
 	if previous_ground == null or current_ground == null:
