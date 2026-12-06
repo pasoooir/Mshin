@@ -1,7 +1,6 @@
 extends Node3D
 
 func _ready() -> void:
-	_report_startup_stage(69, "آماده‌سازی سیستم‌های بازی", "مدیران اقتصاد، ساخت‌وساز، تولید، ترافیک و ذخیره‌سازی فعال می‌شوند.")
 	call_deferred("_restore_city")
 
 func _report_startup_stage(progress: float, title: String, description: String) -> void:
@@ -11,13 +10,11 @@ func _report_startup_stage(progress: float, title: String, description: String) 
 		])
 
 func _restore_city() -> void:
-	_report_startup_stage(97, "بازیابی شهر ذخیره‌شده", "اطلاعات شهر، جاده‌ها، ساختمان‌ها و وضعیت پیشرفت بازیکن بازیابی می‌شود.")
 	var status = get_node_or_null("HUD/StatusLabel")
 	var account_ready: bool = await PlayerAccountManager.bootstrap()
 	if account_ready and PlayerAccountManager.is_authenticated() and status:
 		status.text = "Welcome back, Mayor #%d" % PlayerAccountManager.player_id
 	SaveManager.load_game()
-	_report_startup_stage(98, "تکمیل اطلاعات شهر", "ذخیرهٔ محلی بارگذاری شد؛ مسیر دسترسی اولیه و وضعیت سیستم‌های شهر بررسی می‌شود.")
 	var road_system = get_node_or_null("World/RoadSystem")
 
 	# Keep the free starter road access, but never place a sample house.
@@ -56,7 +53,6 @@ func _restore_city() -> void:
 		SaveManager.save_game()
 
 	SaveManager.persistence_ready = true
-	_report_startup_stage(99, "آماده‌سازی رابط کاربری", "اطلاعات شهر و وضعیت آموزش اولیه برای نمایش آماده می‌شوند.")
 	var tutorial_guide = get_tree().current_scene.get_node_or_null("TutorialGuide") if get_tree().current_scene else null
 	var tutorial_is_active := is_instance_valid(tutorial_guide) and bool(tutorial_guide.get("tutorial_enabled")) and not bool(tutorial_guide.get("completed"))
 	if status and not account_ready and not tutorial_is_active:
@@ -68,6 +64,8 @@ func _restore_city() -> void:
 	if is_instance_valid(world_presentation):
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
+	_report_startup_stage(98, "بازیابی شهر ذخیره‌شده", "اطلاعات بازیکن و ذخیرهٔ شهر بارگذاری شد؛ مسیر آغازین و وضعیت سیستم‌ها بررسی شده‌اند.")
+	_report_startup_stage(99, "آماده‌سازی رابط کاربری", "رابط شهر، وضعیت آموزش و اطلاعات اولیه برای ورود آماده هستند.")
 	_notify_web_startup_ready()
 
 func _notify_web_startup_ready() -> void:
