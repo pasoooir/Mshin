@@ -6,6 +6,7 @@ var is_presentation_ready := false
 var _startup_stage_started_msec := 0
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
+var _webgl_debug_sentinel: MeshInstance3D
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
@@ -52,6 +53,35 @@ func _is_low_graphics() -> bool:
 
 func _quality_preset() -> Dictionary:
 	return GraphicsSettingsManager.get_quality_preset(GraphicsSettingsManager.quality)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Temporary CI-only probe: F9 toggles a high-contrast 3D box at the opening
+	# camera focal point to distinguish a broken world render pass from missing
+	# or out-of-frame world geometry. Remove after WebGL diagnosis.
+	if not OS.has_feature("web") or not (event is InputEventKey):
+		return
+	var key_event := event as InputEventKey
+	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_F9:
+		return
+	if is_instance_valid(_webgl_debug_sentinel):
+		_webgl_debug_sentinel.queue_free()
+		_webgl_debug_sentinel = null
+		print("[WebGLWorldVisibilityDiagnostic] sentinel=hidden")
+		return
+	var box := BoxMesh.new()
+	box.size = Vector3(10.0, 3.0, 10.0)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.0, 1.0, 1.0)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_webgl_debug_sentinel = MeshInstance3D.new()
+	_webgl_debug_sentinel.name = "WebGLWorldRenderSentinel"
+	_webgl_debug_sentinel.mesh = box
+	_webgl_debug_sentinel.material_override = material
+	_webgl_debug_sentinel.position = Vector3(-9.0, 1.5, 2.5)
+	add_child(_webgl_debug_sentinel)
+	print("[WebGLWorldVisibilityDiagnostic] sentinel=visible position=%s" % str(_webgl_debug_sentinel.global_position))
 
 
 func _ready() -> void:
