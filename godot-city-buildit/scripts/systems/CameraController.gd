@@ -250,23 +250,33 @@ static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2, 
 	return Vector2(active_delta.x * factor, -active_delta.y * factor)
 
 
-static func is_radial_two_finger_motion(first_position: Vector2, second_position: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
-	# Radial movement toward/away from the other finger is a pinch, even
-	# though touch events arrive one pointer at a time and the other delta is
-	# temporarily zero. Tangential movement remains the angle gesture.
+static func classify_stationary_pivot_motion(first_position: Vector2, second_position: Vector2, first_delta: Vector2, second_delta: Vector2) -> StringName:
+	# Classify only clearly radial or clearly tangential movement. Diagonal/noisy
+	# samples stay undecided instead of randomly switching between pinch and orbit.
 	const FIXED_FINGER_EPSILON := 3.0
 	const MOVING_FINGER_DEADZONE := 3.5
+	const RADIAL_DOMINANCE_THRESHOLD := 0.72
+	const TANGENTIAL_DOMINANCE_THRESHOLD := 0.45
 	var axis := second_position - first_position
 	if axis.length_squared() <= 0.0001:
-		return false
+		return &"undecided"
 	var active_delta := Vector2.ZERO
 	if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
 		active_delta = second_delta
 	elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
 		active_delta = first_delta
 	else:
-		return false
-	return absf(active_delta.normalized().dot(axis.normalized())) >= 0.72
+		return &"undecided"
+	var alignment := absf(active_delta.normalized().dot(axis.normalized()))
+	if alignment >= RADIAL_DOMINANCE_THRESHOLD:
+		return &"pinch"
+	if alignment <= TANGENTIAL_DOMINANCE_THRESHOLD:
+		return &"angle"
+	return &"undecided"
+
+
+static func is_radial_two_finger_motion(first_position: Vector2, second_position: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
+	return classify_stationary_pivot_motion(first_position, second_position, first_delta, second_delta) == &"pinch"
 
 
 static func wrapped_touch_angle_delta(previous_angle: float, current_angle: float) -> float:
@@ -584,9 +594,9 @@ func _apply_two_finger_gesture() -> void:
 		(first_stationary and second_delta.length() >= 3.5)
 		or (second_stationary and first_delta.length() >= 3.5)
 	)
-	var radial_anchored_motion := anchored_motion and is_radial_two_finger_motion(
+	var anchored_motion_kind := classify_stationary_pivot_motion(
 		previous_first, previous_second, first_delta, second_delta
-	)
+	) if anchored_motion else &"undecided"
 	var angle_delta := two_finger_rotation_delta(previous_first, previous_second, current_first, current_second)
 	var focal_world: Variant = _screen_to_ground(previous_centroid)
 	var distance_delta := pinch_zoom_delta(previous_distance, distance, zoom_speed, current_zoom)
@@ -595,9 +605,9 @@ func _apply_two_finger_gesture() -> void:
 	if anchored_motion:
 		# A fixed finger is a deliberate pivot. Radial motion zooms; tangential
 		# motion controls yaw/pitch instead of being mistaken for a half-pinch.
-		if radial_anchored_motion and absf(distance_delta) >= PINCH_DEADZONE:
+		if anchored_motion_kind == &"pinch" and absf(distance_delta) >= PINCH_DEADZONE:
 			_zoom(-distance_delta)
-		elif not radial_anchored_motion:
+		elif anchored_motion_kind == &"angle":
 			var control_delta := two_finger_angle_delta(first_delta, second_delta, TWO_FINGER_TILT_SENSITIVITY)
 			if absf(control_delta.x) > 0.001:
 				var next_yaw := wrapf(orbit_pivot.rotation_degrees.y + control_delta.x, -180.0, 180.0)

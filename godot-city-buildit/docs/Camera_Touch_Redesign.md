@@ -66,3 +66,13 @@ Real-device testing must be reported separately from CI/headless results.
 - Added deterministic smoke assertions for two-finger geometry, stationary-pivot pinch, yaw and tilt, and frame-batched sampling.
 - Reframed the opening camera on the starter city (`(-9, 0, 2.5)`, zoom distance `70`) after the real WebGL capture showed the prior wide coastal view presented an almost uniform green field.
 - Not yet verified: Godot 4.3 parse/smoke execution, real Chromium WebGL multi-touch, Android hardware behavior, and visual screenshots.
+
+
+## Phase 5 — stationary-pivot gesture stability
+
+- Stationary-pivot input now uses three-way directional classification: clearly radial movement is pinch, clearly tangential movement is yaw/tilt, and diagonal/ambiguous samples are ignored for camera transform selection.
+- The classifier uses normalized vector alignment rather than raw pixel distance, so behavior is consistent across viewport resolutions.
+- The deadzone is applied before mode selection; sub-deadzone movement cannot trigger a camera transform.
+- Pointer identity is not assumed: either finger may be the stationary pivot and the same classification contract applies.
+- Regression coverage includes radial, tangential, diagonal/ambiguous, sub-deadzone, and reversed-pointer movement.
+- This phase does not change one-finger pan, road drawing ownership, HUD input isolation, zoom limits, or camera bounds.
