@@ -76,3 +76,13 @@ Real-device testing must be reported separately from CI/headless results.
 - Pointer identity is not assumed: either finger may be the stationary pivot and the same classification contract applies.
 - Regression coverage includes radial, tangential, diagonal/ambiguous, sub-deadzone, and reversed-pointer movement.
 - This phase does not change one-finger pan, road drawing ownership, HUD input isolation, zoom limits, or camera bounds.
+
+
+## Phase 6 — touch interruption recovery
+
+- CameraController and CityInput both clear their independent pointer ownership when Godot reports application focus loss.
+- CityInput treats focus loss as cancellation, never as a successful pointer release: in-progress building moves are rolled back and unconfirmed road strokes/previews are discarded.
+- The selected building placement tool is preserved; focus recovery does not silently exit placement mode.
+- Pointer IDs, tap/hold timers, emulated mouse state, multi-touch ownership and road stroke state are cleared together.
+- Regression checks verify the focus-loss trigger, no-op behavior for ordinary notifications, move rollback, road preview cancellation, and placement-mode preservation.
+- This does not claim coverage of every platform-specific OS interruption; Chromium and Android runtime acceptance remain required.

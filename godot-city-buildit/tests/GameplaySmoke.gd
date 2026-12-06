@@ -83,6 +83,7 @@ func _ready() -> void:
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
+	_test_touch_interruption_recovery()
 	_test_camera_motion_limits()
 	_test_hud_touch_session_ownership()
 	_test_production_store_catalog_integrity()
@@ -773,6 +774,22 @@ func _test_straight_road_stroke_lock() -> void:
 	_check(right_turn.turn_direction == Vector2i.DOWN and right_turn.corner == Vector2i(14, 10) and right_turn.endpoint == Vector2i(14, 12), "A deliberate two-cell perpendicular drag must create a snapped right-angle turn.")
 	var locked_turn := CityInputScript.resolve_orthogonal_road_stroke(start, Vector2i(12, 8), Vector2i.RIGHT, Vector2i.DOWN)
 	_check(locked_turn.turn_direction == Vector2i.DOWN and locked_turn.turn_distance == 0, "Once selected, a turn direction must remain locked rather than flipping from touch jitter.")
+
+func _test_touch_interruption_recovery() -> void:
+	var focus_out := CityInputScript.should_reset_pointer_session(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var ordinary_notification := CityInputScript.should_reset_pointer_session(NOTIFICATION_READY)
+	_check(focus_out, "Application focus loss must trigger CityInput pointer-session recovery.")
+	_check(not ordinary_notification, "Ordinary node notifications must not cancel an active city input session.")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	var reset_start := input_source.find("func _reset_interrupted_pointer_session()")
+	var handler_start := input_source.find("func _unhandled_input(event: InputEvent)")
+	var reset_block := input_source.substr(reset_start, handler_start - reset_start) if reset_start >= 0 and handler_start > reset_start else ""
+	_check(reset_block.contains("BuildManager.cancel_move()"), "Interrupted building moves must roll back instead of being committed on a synthetic release.")
+	_check(reset_block.contains("_cancel_all_road_strokes()"), "Interrupted road strokes and unconfirmed road previews must be discarded.")
+	_check(reset_block.contains("pointer_start.clear()") and reset_block.contains("pointer_last_position.clear()") and reset_block.contains("multi_touch_gesture = false"), "All CityInput pointer ownership and multi-touch state must be cleared together.")
+	_check(not reset_block.contains("BuildManager.cancel_placement()"), "Focus recovery must preserve the selected building placement tool.")
+	_check(input_source.contains("func _notification(what: int)") and input_source.contains("NOTIFICATION_APPLICATION_FOCUS_OUT"), "CityInput must recover from application focus loss through the Godot notification lifecycle.")
+
 
 func _test_camera_gesture_math() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_camera_gesture_math")
