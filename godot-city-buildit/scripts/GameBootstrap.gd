@@ -71,6 +71,30 @@ func _log_world_render_diagnostics() -> void:
 		push_error("[WorldRenderDiagnostics] No active Camera3D after world presentation startup.")
 		return
 	print("[WorldRenderDiagnostics] camera_position=%s camera_forward=%s zoom=%s fov=%s viewport=%s" % [str(camera.global_position), str(-camera.global_transform.basis.z.normalized()), str(camera.position.z), str(camera.fov), str(get_viewport().get_visible_rect().size)])
+	var world_root := get_node_or_null("World") as Node3D
+	print("[WorldRenderDiagnostics] camera_current=%s camera_cull_mask=%d world_visible=%s" % [str(camera.current), camera.cull_mask, str(is_instance_valid(world_root) and world_root.visible)])
+	var sample_stack: Array = [presentation] if is_instance_valid(presentation) else []
+	var sample_count := 0
+	while not sample_stack.is_empty() and sample_count < 8:
+		var sample_node: Node = sample_stack.pop_back()
+		if sample_node is MeshInstance3D:
+			var sample_mesh := sample_node as MeshInstance3D
+			if sample_mesh.mesh != null and sample_mesh.mesh.get_surface_count() > 0:
+				var sample_center: Vector3 = sample_mesh.global_transform * sample_mesh.mesh.get_aabb().get_center()
+				print("[WorldRenderDiagnostics] world_mesh=%s visible=%s layers=%d position=%s center=%s behind=%s screen=%s surfaces=%d" % [sample_mesh.name, str(sample_mesh.is_visible_in_tree()), sample_mesh.layers, str(sample_mesh.global_position), str(sample_center), str(camera.is_position_behind(sample_center)), str(camera.unproject_position(sample_center)), sample_mesh.mesh.get_surface_count()])
+				sample_count += 1
+		for sample_child in sample_node.get_children():
+			sample_stack.append(sample_child)
+	if is_instance_valid(road_system):
+		var road_stack: Array = [road_system]
+		while not road_stack.is_empty():
+			var road_node: Node = road_stack.pop_back()
+			if road_node is MeshInstance3D:
+				var road_mesh := road_node as MeshInstance3D
+				if road_mesh.mesh != null:
+					print("[WorldRenderDiagnostics] road_mesh=%s visible=%s layers=%d position=%s aabb=%s surfaces=%d" % [road_mesh.name, str(road_mesh.is_visible_in_tree()), road_mesh.layers, str(road_mesh.global_position), str(road_mesh.mesh.get_aabb()), road_mesh.mesh.get_surface_count()])
+			for road_child in road_node.get_children():
+				road_stack.append(road_child)
 	var targets := {
 		"highway_gateway": Vector3(-85.0, 0.0, 0.0),
 		"starter_road": Vector3(-45.0, 0.0, 0.0),
