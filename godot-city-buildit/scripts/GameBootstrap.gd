@@ -72,9 +72,10 @@ func _log_world_render_diagnostics() -> void:
 		return
 	print("[WorldRenderDiagnostics] camera_position=%s camera_forward=%s zoom=%s fov=%s viewport=%s" % [str(camera.global_position), str(-camera.global_transform.basis.z.normalized()), str(camera.position.z), str(camera.fov), str(get_viewport().get_visible_rect().size)])
 	var targets := {
+		"highway_gateway": Vector3(-85.0, 0.0, 0.0),
+		"starter_road": Vector3(-45.0, 0.0, 0.0),
 		"starter_city": Vector3.ZERO,
-		"starter_road": Vector3(-23.0, 0.0, 0.0),
-		"coastline": Vector3(110.0, 0.0, 0.0)
+		"Pacific_coastline": Vector3(110.0, 0.0, 0.0)
 	}
 	for target_name in targets:
 		var point: Vector3 = targets[target_name]
