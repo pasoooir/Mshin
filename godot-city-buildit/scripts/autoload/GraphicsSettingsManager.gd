@@ -152,14 +152,21 @@ func _apply_quality() -> void:
 
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 
-	# --- اصلاح حیاتی برای جلوگیری از صفحه سبز ---
-	if _is_gl_compatibility() or OS.has_feature("web"):
+	# WebGL Compatibility must keep the 3D viewport at native scale. The
+	# reduced 3D render target produced a green-only canvas in real Chromium
+	# captures even though the world meshes and active camera were valid.
+	if OS.has_feature("web"):
+		viewport.scaling_3d_scale = 1.0
+		set_process(false)
+	elif _is_gl_compatibility():
 		var safe_scale := maxf(float(preset.get("scale", 0.75)), 0.85)
 		viewport.scaling_3d_scale = safe_scale
 		set_process(false)
 	else:
 		viewport.scaling_3d_scale = float(preset.get("scale", 0.75))
 		set_process(quality == "low")
+	if OS.has_feature("web"):
+		print("[WebGLRenderingDiagnostic] scaling_3d_mode=%d scaling_3d_scale=%.2f quality=%s" % [viewport.scaling_3d_mode, viewport.scaling_3d_scale, quality])
 
 	viewport.msaa_3d = int(preset.get("msaa", Viewport.MSAA_DISABLED))
 	Engine.max_fps = 60
