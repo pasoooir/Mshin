@@ -17,7 +17,7 @@ const QUALITY_PRESETS := {
 		"water_columns": 18,
 		"grass_instances": 0,
 		"shrub_clusters": 0,
-		"tree_density": 0.0
+		"tree_density": 0.22
 	},
 	"balanced": {
 		"label": "Balanced",
@@ -96,6 +96,9 @@ func _on_node_added(node: Node) -> void:
 func _process(delta: float) -> void:
 	if quality != "low" or delta <= 0.0:
 		return
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	if renderer == "gl_compatibility":
+		return
 	_adaptive_sample_elapsed += delta
 	if _adaptive_sample_elapsed < ADAPTIVE_SAMPLE_SECONDS:
 		return
@@ -148,8 +151,16 @@ func _apply_quality() -> void:
 	if viewport == null:
 		return
 	var preset := get_quality_preset(quality)
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	var requested_scale := float(preset.get("scale", 0.62))
+	# Godot's GL Compatibility renderer in Chromium/SwiftShader can report draw
+	# calls while the reduced-resolution 3D buffer is composited as a flat clear
+	# color. Keep UI/native output unchanged and use native 3D resolution for
+	# this renderer; retain reduced scaling on mobile Forward+ devices.
+	var effective_scale := 1.0 if renderer == "gl_compatibility" else requested_scale
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = float(preset.get("scale", 0.62))
+	viewport.scaling_3d_scale = effective_scale
+	print("[GraphicsSettingsManager] renderer=%s quality=%s requested_3d_scale=%.2f effective_3d_scale=%.2f" % [renderer, quality, requested_scale, effective_scale])
 	viewport.msaa_3d = int(preset.get("msaa", Viewport.MSAA_DISABLED))
 	Engine.max_fps = 60
 	_adaptive_sample_elapsed = 0.0

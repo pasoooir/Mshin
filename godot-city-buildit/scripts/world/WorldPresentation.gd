@@ -111,7 +111,110 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
+	_log_world_render_contract()
+	# Temporary camera-relative probe distinguishes a missing/occluded world
+	# from a WebGL viewport composition problem. It is removed after diagnosis.
+	if OS.has_feature("web"):
+		var probe_camera := get_viewport().get_camera_3d()
+		if is_instance_valid(probe_camera):
+			var probe := MeshInstance3D.new()
+			probe.name = "WebGLCameraRenderProbe"
+			var probe_mesh := QuadMesh.new()
+			probe_mesh.size = Vector2(28.0, 18.0)
+			probe.mesh = probe_mesh
+			var probe_material := StandardMaterial3D.new()
+			probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			probe_material.albedo_color = Color("#FF00FF")
+			probe_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			probe_material.no_depth_test = true
+			probe_material.render_priority = 127
+			probe.material_override = probe_material
+			add_child(probe)
+			probe.global_transform = probe_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -18.0))
+			print("[WorldRenderProbe] camera-relative box added at %s" % str(probe.global_position))
 	presentation_ready.emit()
+
+
+func _log_world_render_contract() -> void:
+	# Runtime evidence for the mobile WebGL blank-world regression. Node.visible
+	# alone is not proof of rendering: compare the active viewport camera's
+	# World3D with the actual world/mesh nodes and report their world bounds.
+	var viewport := get_viewport()
+	var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+	var presentation_world := get_world_3d()
+	var parent_world: World3D = null
+	var parent_node := get_parent()
+	if parent_node is Node3D:
+		parent_world = (parent_node as Node3D).get_world_3d()
+	var visible_draw_calls := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME) if is_instance_valid(viewport) else -1
+	var visible_objects := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME) if is_instance_valid(viewport) else -1
+	var visible_primitives := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) if is_instance_valid(viewport) else -1
+	print("[WorldRenderAudit] renderer=%s disable_3d=%s scaling_3d=%.2f visible_draw_calls=%d visible_objects=%d visible_primitives=%d" % [
+		str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility")),
+		str(viewport.disable_3d) if is_instance_valid(viewport) else "unknown",
+		viewport.scaling_3d_scale if is_instance_valid(viewport) else -1.0,
+		visible_draw_calls, visible_objects, visible_primitives
+	])
+	if is_instance_valid(viewport):
+		var scene_root := get_tree().current_scene
+		if is_instance_valid(scene_root):
+			for canvas_control in scene_root.find_children("*", "Control", true, false):
+				if not canvas_control is Control:
+					continue
+				var control := canvas_control as Control
+				if not control.is_visible_in_tree():
+					continue
+				var control_rect := control.get_global_rect()
+				if control_rect.size.x >= viewport.get_visible_rect().size.x * 0.45 and control_rect.size.y >= viewport.get_visible_rect().size.y * 0.45:
+					var background_description := "none"
+					if control is ColorRect:
+						background_description = str((control as ColorRect).color)
+					elif control is PanelContainer or control is Panel:
+						var panel_style := control.get_theme_stylebox("panel")
+						if panel_style is StyleBoxFlat:
+							background_description = str((panel_style as StyleBoxFlat).bg_color)
+					elif control is TextureRect:
+						background_description = "texture=%s" % str((control as TextureRect).texture)
+					print("[CanvasAudit] name=%s type=%s rect=%s z=%d mouse_filter=%d background=%s" % [control.get_path(), control.get_class(), str(control_rect), control.z_index, control.mouse_filter, background_description])
+	print("[WorldRenderAudit] viewport=%s size=%s camera=%s camera_current=%s camera_world=%s presentation_world=%s parent_world=%s" % [
+		str(viewport.get_instance_id()) if is_instance_valid(viewport) else "none",
+		str(viewport.get_visible_rect().size) if is_instance_valid(viewport) else "none",
+		str(active_camera.get_path()) if is_instance_valid(active_camera) else "none",
+		str(active_camera.current) if is_instance_valid(active_camera) else "false",
+		str(active_camera.get_world_3d().get_instance_id()) if is_instance_valid(active_camera) else "none",
+		str(presentation_world.get_instance_id()) if is_instance_valid(presentation_world) else "none",
+		str(parent_world.get_instance_id()) if is_instance_valid(parent_world) else "none"
+	])
+	if not is_instance_valid(active_camera):
+		push_warning("[WorldRenderAudit] Main viewport has no active Camera3D")
+		return
+	var camera_forward := -active_camera.global_transform.basis.z.normalized()
+	print("[WorldRenderAudit] camera_position=%s forward=%s near=%.3f far=%.1f cull_mask=%d" % [
+		str(active_camera.global_position), str(camera_forward),
+		active_camera.near, active_camera.far, active_camera.cull_mask
+	])
+	for node_path in ["NaturalTerrain", "CoastalWater", "ShallowWater", "ContinuousSandyBeach"]:
+		var visual := get_node_or_null(node_path) as MeshInstance3D
+		if not is_instance_valid(visual):
+			print("[WorldRenderAudit] mesh=%s missing" % node_path)
+			continue
+		var mesh_bounds := visual.get_aabb() if visual.mesh != null else AABB()
+		var world_bounds := mesh_bounds * visual.global_transform
+		print("[WorldRenderAudit] mesh=%s visible=%s layers=%d world=%s origin=%s bounds_position=%s bounds_size=%s" % [
+			node_path, str(visual.is_visible_in_tree()), visual.layers,
+			str(visual.get_world_3d().get_instance_id()), str(visual.global_position),
+			str(world_bounds.position), str(world_bounds.size)
+		])
+	for landmark in [
+		Vector3(-52.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(40.0, 0.0, 0.0),
+		Vector3(100.0, 0.0, 0.0)
+	]:
+		var projected := active_camera.unproject_position(landmark)
+		print("[WorldRenderAudit] landmark=%s behind=%s screen=%s" % [
+			str(landmark), str(active_camera.is_position_behind(landmark)), str(projected)
+		])
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -663,10 +766,14 @@ func _build_land_expansion_markers() -> void:
 			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var x1 := x0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var z1 := z0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var a := Vector3(x0, 0.052, z0)
-			var b := Vector3(x1, 0.052, z0)
-			var c := Vector3(x1, 0.052, z1)
-			var d := Vector3(x0, 0.052, z1)
+			# Keep ownership tint conforming to the natural terrain, but below
+			# road asphalt and building foundations. The previous fixed Y=0.052
+			# placed this translucent overlay above the starter road (Y≈0.025),
+			# allowing the green parcel fill to hide the city in WebGL captures.
+			var a := Vector3(x0, _terrain_height(x0, z0) + 0.004, z0)
+			var b := Vector3(x1, _terrain_height(x1, z0) + 0.004, z0)
+			var c := Vector3(x1, _terrain_height(x1, z1) + 0.004, z1)
+			var d := Vector3(x0, _terrain_height(x0, z1) + 0.004, z1)
 			# Avoid per-parcel temporary Arrays: these loops run for every
 			# visible expansion tile and otherwise create thousands of short-lived
 			# Variant containers during the first frame.
@@ -678,10 +785,10 @@ func _build_land_expansion_markers() -> void:
 			fills.add_vertex(c)
 			fills.add_vertex(d)
 
-			var line_a := Vector3(x0, 0.061, z0)
-			var line_b := Vector3(x1, 0.061, z0)
-			var line_c := Vector3(x1, 0.061, z1)
-			var line_d := Vector3(x0, 0.061, z1)
+			var line_a := Vector3(x0, _terrain_height(x0, z0) + 0.012, z0)
+			var line_b := Vector3(x1, _terrain_height(x1, z0) + 0.012, z0)
+			var line_c := Vector3(x1, _terrain_height(x1, z1) + 0.012, z1)
+			var line_d := Vector3(x0, _terrain_height(x0, z1) + 0.012, z1)
 			lines.set_color(border)
 			lines.add_vertex(line_a)
 			lines.add_vertex(line_b)
@@ -707,7 +814,15 @@ func _build_land_expansion_markers() -> void:
 	fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fill_instance.material_override = fill_material
 	fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The compatibility/WebGL path renders the large translucent parcel fill
+	# as an opaque green veil on some mobile GPUs. It spans 1,152 parcels and
+	# sits in front of starter roads, so keep the ownership border mesh but do
+	# not composite the full-area fill in this renderer.
+	var rendering_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	fill_instance.visible = rendering_method != "gl_compatibility"
 	marker_root.add_child(fill_instance)
+	if not fill_instance.visible:
+		print("[WorldPresentation] Plot ownership fill disabled for GL Compatibility; parcel borders remain visible")
 
 	var border_instance := MeshInstance3D.new()
 	border_instance.name = "PlotOwnershipBorders"
@@ -958,6 +1073,19 @@ func _build_tree_belts() -> void:
 			if sample < tree_density:
 				reduced_positions.append(positions[index])
 		positions = reduced_positions
+
+	# Low mode must still show that this is a living coastal city, not a bare
+	# green plane. Add a small, deterministic tree row along the western
+	# natural boundary, outside the owned starter plots and clear of roads.
+	# This fixed visual anchor is deliberately independent of the sparse
+	# random-density sample so every fresh install has visible world silhouettes.
+	if _is_low_graphics():
+		for index in range(10):
+			var anchor_x := -68.0 + sin(float(index) * 0.83) * 2.5
+			var anchor_z := -36.0 + float(index) * 8.0
+			if _is_natural_detail_position_allowed(anchor_x, anchor_z, 14.0):
+				positions.append(Vector3(anchor_x, _terrain_height(anchor_x, anchor_z), anchor_z))
+	print("[WorldPresentation] Natural tree anchors: quality=%s density=%.2f instances=%d" % [GraphicsSettingsManager.quality, tree_density, positions.size()])
 
 	var root_mesh := CylinderMesh.new()
 	root_mesh.top_radius = 0.24

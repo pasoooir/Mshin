@@ -12,6 +12,20 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	if renderer == "gl_compatibility" and not is_equal_approx(float(GraphicsSettingsManager.get_quality_preset("low").get("scale", 0.0)), 0.54):
+		push_error("[VisualPresentationSmoke] Low preset must retain its mobile target scale in settings; renderer override is applied at runtime.")
+		get_tree().quit(1)
+		return
+	if not FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd").contains("var effective_scale := 1.0 if renderer == \"gl_compatibility\" else requested_scale"):
+		push_error("[VisualPresentationSmoke] GL Compatibility must render 3D at native resolution to avoid blank WebGL composition.")
+		get_tree().quit(1)
+		return
+	var graphics_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
+	if not graphics_manager_source.contains('if renderer == "gl_compatibility":\n\t\treturn'):
+		push_error("[VisualPresentationSmoke] Adaptive low-quality sampling must not lower GL Compatibility from native 3D resolution.")
+		get_tree().quit(1)
+		return
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
@@ -469,12 +483,12 @@ func _ready() -> void:
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
-		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 0.0)) <= 0.0 or float(low_mobile_preset.get("tree_density", 1.0)) >= float(balanced_nature_preset.get("tree_density", 0.0)) or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
+		push_error("[VisualPresentationSmoke] Entry-level mobile preset must keep sparse tree silhouettes, omit grass/shrubs and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
 	if int(balanced_nature_preset.get("grass_instances", 0)) <= 0 or int(balanced_nature_preset.get("shrub_clusters", 0)) <= 0 or float(balanced_nature_preset.get("tree_density", 0.0)) <= 0.0 or int(high_nature_preset.get("grass_instances", 0)) < int(balanced_nature_preset.get("grass_instances", 0)):
-		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore quality-scaled grass, clustered shrubs and tree belts while Low stays clear")
+		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore full grass and shrub density while Low keeps only sparse tree silhouettes")
 		get_tree().quit(1)
 		return
 	var ready_block_start := world_visual_source.find("func _ready() -> void:")
@@ -515,8 +529,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
-	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(25.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
-		push_error("[VisualPresentationSmoke] Opening camera must frame the ocean and buildable city together")
+	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(-52.0, 0.0, 0.0)") or not camera_source.contains("focus_target = Vector3(-52.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -60.0") or not camera_source.contains("_orbit_target_degrees: float = -60.0") or not camera_source.contains("camera_pitch_degrees: float = 25.0"):
+		push_error("[VisualPresentationSmoke] Opening camera must keep the gateway, starter road, city and Pacific coast in one diagonal mobile overview")
 		main_instance.free()
 		get_tree().quit(1)
 		return
