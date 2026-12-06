@@ -2612,6 +2612,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._unhandled_input(outward_first)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	print("[GameplaySmoke] pinch diagnostic start=%.3f inward=%.3f outward=%.3f points=%s applied=%s dirty=%s" % [gesture_start_zoom, zoomed_out_distance, camera_rig.current_zoom, str(camera_rig.touch_points), str(camera_rig._two_finger_applied_points), str(camera_rig._two_finger_dirty_ids)])
 	_check(camera_rig.current_zoom < zoomed_out_distance, "Two-finger pinch outward must zoom in.")
 
 	var release_second := InputEventScreenTouch.new()
