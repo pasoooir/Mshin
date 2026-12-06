@@ -43,7 +43,11 @@ var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
 var _webgl_gesture_diagnostic_count: int = 0
 var _cached_pan_sensitivity: float = 0.85
+var _pending_pan_delta: Vector3 = Vector3.ZERO
+var _pan_update_queued: bool = false
 
+const BASE_CAMERA_DISTANCE := 70.0
+const BASE_CAMERA_FOV := 62.0
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
 const MAX_TILT_DEGREES := 90.0
@@ -72,7 +76,7 @@ func _ready() -> void:
 	# starter Gateway, owned plots and the first stretch of Pacific must share
 	# the opening frame on a landscape phone viewport.
 	global_position = Vector3(-9.0, 0.0, 2.5)
-	camera.fov = 62.0
+	camera.fov = BASE_CAMERA_FOV
 	# Explicitly retain a long world-view range for the 1,100 m offshore mesh.
 	# Godot 4.3 defaults to 4,000 m; do not reduce it for the mobile city camera.
 	camera.near = 0.1
@@ -737,14 +741,42 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 	is_focus_animating = false
 	var world_delta: Vector3 = previous_ground - current_ground
 	var scaled_delta := scale_pan_delta(world_delta, _effective_pan_sensitivity())
-	global_position += scaled_delta
-	global_position.y = 0.0
-	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
-	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_queue_camera_pan(scaled_delta)
 	if OS.has_feature("web") and _webgl_pan_diagnostic_count < 16:
 		var active_camera := get_viewport().get_camera_3d()
-		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s scaled=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
+		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s queued=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
 		_webgl_pan_diagnostic_count += 1
+
+func _queue_camera_pan(delta: Vector3) -> void:
+	if not is_finite(delta.x) or not is_finite(delta.z):
+		return
+	_pending_pan_delta += Vector3(delta.x, 0.0, delta.z)
+	if _pan_update_queued:
+		return
+	_pan_update_queued = true
+	call_deferred("_apply_deferred_camera_pan")
+
+func _apply_deferred_camera_pan() -> void:
+	_pan_update_queued = false
+	if not is_inside_tree():
+		_pending_pan_delta = Vector3.ZERO
+		return
+	var delta := _pending_pan_delta
+	_pending_pan_delta = Vector3.ZERO
+	if not is_finite(delta.x) or not is_finite(delta.z):
+		return
+	var candidate := global_position + delta
+	candidate.x = clampf(candidate.x, world_min_x, world_max_x)
+	candidate.y = 0.0
+	candidate.z = clampf(candidate.z, world_min_z, world_max_z)
+	if not is_finite(candidate.x) or not is_finite(candidate.z):
+		return
+	global_position = candidate
+	force_update_transform()
+	if is_instance_valid(camera) and camera.is_inside_tree():
+		camera.force_update_transform()
+		if not camera.current:
+			camera.make_current()
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
@@ -761,16 +793,35 @@ func _zoom(amount: float) -> void:
 	if not is_valid_camera_value(next_zoom):
 		return
 	current_zoom = next_zoom
+	# Apply projection changes at the deferred frame boundary, not while Godot
+	# is dispatching the wheel/pinch input event. Flush the transform explicitly
+	# so WebGL Compatibility receives one coherent camera state for the next draw.
+	call_deferred("_apply_deferred_camera_zoom")
+
+func _apply_deferred_camera_zoom() -> void:
+	if not is_instance_valid(camera) or not camera.is_inside_tree():
+		return
 	_update_camera_transform()
+	camera.force_update_transform()
+	if not camera.current:
+		camera.make_current()
 
 func _update_camera_transform() -> void:
 	if not is_instance_valid(camera):
 		return
-	camera.position = Vector3(0.0, 0.0, current_zoom)
+	# Keep the Camera3D transform fixed. On the WebGL Compatibility renderer,
+	# translating the camera on every wheel/pinch zoom can invalidate the world
+	# draw after the first input even though the camera remains active and its
+	# frustum still intersects scene bounds. Implement perspective zoom optically
+	# through FOV so the renderer keeps a stable camera transform.
+	camera.position = Vector3(0.0, 0.0, BASE_CAMERA_DISTANCE)
 	tilt_pivot.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
 	camera.rotation = Vector3.ZERO
 	if is_top_down_pitch(camera_pitch_degrees):
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
+		camera.fov = BASE_CAMERA_FOV
+		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(BASE_CAMERA_FOV) * 0.5))
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		var fov_scale := current_zoom / BASE_CAMERA_DISTANCE
+		camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(BASE_CAMERA_FOV) * 0.5) * fov_scale))

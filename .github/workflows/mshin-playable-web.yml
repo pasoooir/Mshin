@@ -115,7 +115,7 @@ jobs:
         run: |
           # Bound package/browser setup as well as the test itself: network
           # stalls must not leave the mobile visual gate running indefinitely.
-          timeout 120s npm install --no-save playwright
+          timeout 120s npm install --no-save playwright pngjs
           # GitHub-hosted runners already include Chromium's shared system libraries.
           # Avoid apt-based --with-deps: transient Ubuntu mirror outages must not
           # block the browser smoke test after the game has already exported.
@@ -126,6 +126,7 @@ jobs:
           mkdir -p artifacts/visual-acceptance
           timeout 420s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
+          import { PNG } from 'pngjs';
           import { writeFile } from 'node:fs/promises';
           import { createHash } from 'node:crypto';
           const browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
@@ -284,6 +285,19 @@ jobs:
             const png = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
             if (png.length < 4096 || png.readUInt32BE(16) < 320 || png.readUInt32BE(20) < 180) {
               throw new Error('WebGL canvas capture is empty or below the mobile acceptance resolution');
+            }
+            const decoded = PNG.sync.read(png);
+            let greenClearPixels = 0;
+            for (let offset = 0; offset < decoded.data.length; offset += 4) {
+              const red = decoded.data[offset];
+              const green = decoded.data[offset + 1];
+              const blue = decoded.data[offset + 2];
+              if (green > red * 1.35 && green > blue * 1.15 && green > 45) greenClearPixels++;
+            }
+            const greenClearRatio = greenClearPixels / (decoded.width * decoded.height);
+            console.log('[visual green-clear gate] ' + path + ' ratio=' + (greenClearRatio * 100).toFixed(1) + '%');
+            if (greenClearRatio > 0.55) {
+              throw new Error('WebGL visual acceptance failed: ' + path + ' is ' + (greenClearRatio * 100).toFixed(1) + '% green clear-color; maximum is 55%');
             }
             await writeFile(path, png);
             captures.push(path.split('/').pop());

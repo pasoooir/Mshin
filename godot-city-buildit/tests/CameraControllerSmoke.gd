@@ -26,10 +26,27 @@ func _run() -> void:
 	_check(rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") == camera, "camera rig hierarchy")
 	_check(absf(float(rig.get("current_zoom")) - 70.0) < 0.01, "default camera distance")
 	_check(absf(float(rig.call("_effective_pan_sensitivity")) - 0.90) < 0.001, "low-tier camera pan sensitivity is cached and responsive")
+	var pan_start: Vector3 = rig.global_position
+	rig.call("_queue_camera_pan", Vector3(-2.0, 0.0, 3.0))
+	_check(rig.global_position.is_equal_approx(pan_start), "pan does not mutate camera rig during input dispatch")
+	await get_tree().process_frame
+	_check(rig.global_position.is_equal_approx(pan_start + Vector3(-2.0, 0.0, 3.0)), "deferred pan applies accumulated world delta at frame boundary")
+	var stable_camera_position: Vector3 = camera.position
+	var default_camera_fov := camera.fov
+	rig.call("_zoom", -6.0)
+	await get_tree().process_frame
+	_check(camera.position.is_equal_approx(stable_camera_position), "perspective zoom preserves camera transform")
+	_check(camera.fov < default_camera_fov, "zoom-in narrows perspective FOV")
+	rig.call("_zoom", 6.0)
+	await get_tree().process_frame
+	_check(camera.position.is_equal_approx(stable_camera_position), "zoom-out preserves camera transform")
+	_check(absf(camera.fov - default_camera_fov) < 0.01, "default zoom restores baseline FOV")
 
 	rig.call("_zoom", 10000.0)
+	await get_tree().process_frame
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
+	await get_tree().process_frame
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
 
 	rig.call("adjust_orbit", 45.0)
