@@ -34,6 +34,19 @@ static func path(category: String, id: String) -> String:
 			"la_office_tower": "restoration_office",
 			"la_commercial_arcade": "shop_chain"
 		}.get(id, id)
+	elif category == "crafted":
+		# Custom Mshin products reuse the closest existing local artwork until dedicated art assets are added.
+		icon_id = {
+			"art_canvas": "tapestries",
+			"paint_brush_set": "paint",
+			"ceramic_vase": "garden_gnome",
+			"framed_artwork": "stained_glass",
+			"stone_sculpture": "cut_stone",
+			"vegetable_soup": "vegetables",
+			"grilled_beef_plate": "beef",
+			"cheese_pasta": "pizza",
+			"berry_pie": "cherry_cheesecake"
+		}.get(id, id)
 	if category == "root":
 		return "%s%s.png" % [ROOT, icon_id]
 	if category == "ui_vector":
