@@ -129,7 +129,7 @@
       function showFailure(error) {
         console.error('Mshin startup failed:', error);
         notice.textContent = error instanceof Error ? error.message : String(error || 'An unknown startup error occurred.');
-        progressTrack.style.display = 'none';
+        document.getElementById('loading-panel').style.display = 'none';
         notice.style.display = 'block';
       }
 
