@@ -324,6 +324,9 @@ jobs:
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
           await page.mouse.wheel(0, -420);
           await page.waitForTimeout(350);
+          // Isolate wheel zoom from middle-button pan: save and validate the
+          // live canvas before any drag event is dispatched.
+          await capture('artifacts/visual-acceptance/01-after-wheel-zoom.png');
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
           await page.mouse.down({ button: 'middle' });
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 105, canvasBounds.y + canvasBounds.height * 0.52, { steps: 12 });
