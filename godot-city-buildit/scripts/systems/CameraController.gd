@@ -21,7 +21,7 @@ extends Node3D
 @onready var tilt_pivot: Node3D = $OrbitPivot/TiltPivot
 @onready var camera: Camera3D = $OrbitPivot/TiltPivot/Camera3D
 
-var current_zoom: float = 110.0
+var current_zoom: float = 70.0
 var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
@@ -67,10 +67,10 @@ func _ready() -> void:
 	orbit_pivot.rotation_degrees.y = -45.0
 	_tilt_target_degrees = camera_pitch_degrees
 	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
-	# Frame the starter city behind the complete sandy shore and open Pacific.
-	# Keep the camera on the landward side and shift the target toward the coast,
-	# so city plots and the Pacific remain visible in the same wide overview.
-	global_position = Vector3(25.0, 0.0, 0.0)
+	# Start at a useful city overview rather than the empty coastal field. The
+	# starter Gateway, owned plots and the first stretch of Pacific must share
+	# the opening frame on a landscape phone viewport.
+	global_position = Vector3(-9.0, 0.0, 2.5)
 	camera.fov = 62.0
 	# Explicitly retain a long world-view range for the 1,100 m offshore mesh.
 	# Godot 4.3 defaults to 4,000 m; do not reduce it for the mobile city camera.
@@ -103,6 +103,14 @@ func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	var step_delta := camera_step_delta(delta)
+	# Flush pointer changes once per frame. Godot can report the two touch IDs
+	# in separate events; waiting forever for both IDs to move drops valid
+	# anchored gestures where one finger deliberately stays fixed.
+	if not _two_finger_dirty_ids.is_empty():
+		if BuildManager.is_moving:
+			_two_finger_dirty_ids.clear()
+		else:
+			_apply_two_finger_gesture()
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
 		is_focus_animating = false
@@ -157,6 +165,7 @@ func _refresh_processing() -> void:
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or angle_pending
+		or not _two_finger_dirty_ids.is_empty()
 	)
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -300,8 +309,8 @@ func adjust_tilt(delta_degrees: float) -> void:
 	_refresh_processing()
 
 func reset_view() -> void:
-	focus_target = Vector3(25.0, 0.0, 0.0)
-	focus_zoom_target = 110.0
+	focus_target = Vector3(-9.0, 0.0, 2.5)
+	focus_zoom_target = 70.0
 	_orbit_target_degrees = -45.0
 	_tilt_target_degrees = 42.0
 	pan_velocity = Vector2.ZERO
@@ -426,6 +435,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
+			# Preserve the final movement if the OS releases a pointer before the
+			# next process tick has had a chance to flush its paired sample.
+			if touch_points.size() >= 2 and not _two_finger_dirty_ids.is_empty():
+				_apply_two_finger_gesture()
 			touch_points.erase(event.index)
 			if _multi_touch_gesture_active:
 				pan_velocity = Vector2.ZERO
@@ -541,18 +554,20 @@ func _update_pinch_baseline() -> void:
 	_two_finger_applied_distance = last_pinch_distance
 
 func _update_pinch(changed_pointer_id: int) -> void:
+	if not touch_points.has(changed_pointer_id) or touch_points.size() < 2:
+		return
+	_two_finger_dirty_ids[changed_pointer_id] = true
+	_refresh_processing()
+
+
+func _apply_two_finger_gesture() -> void:
 	var ids: Array = touch_points.keys()
 	ids.sort()
 	if ids.size() < 2:
+		_two_finger_dirty_ids.clear()
 		return
 	var first_id = ids[0]
 	var second_id = ids[1]
-	_two_finger_dirty_ids[changed_pointer_id] = true
-	# Godot reports touch drags per pointer. Wait until both tracked IDs have
-	# advanced, then apply one coherent transform from the last paired sample.
-	# This prevents half-gestures from producing false zoom/rotation/tilt.
-	if not _two_finger_dirty_ids.has(first_id) or not _two_finger_dirty_ids.has(second_id):
-		return
 	var previous_first: Vector2 = _two_finger_applied_points.get(first_id, touch_points[first_id])
 	var previous_second: Vector2 = _two_finger_applied_points.get(second_id, touch_points[second_id])
 	var current_first: Vector2 = touch_points[first_id]
@@ -563,14 +578,40 @@ func _update_pinch(changed_pointer_id: int) -> void:
 	var centroid := touch_centroid(current_first, current_second)
 	var first_delta := current_first - previous_first
 	var second_delta := current_second - previous_second
+	var first_stationary := first_delta.length() <= 3.0
+	var second_stationary := second_delta.length() <= 3.0
+	var anchored_motion := (
+		(first_stationary and second_delta.length() >= 3.5)
+		or (second_stationary and first_delta.length() >= 3.5)
+	)
+	var radial_anchored_motion := anchored_motion and is_radial_two_finger_motion(
+		previous_first, previous_second, first_delta, second_delta
+	)
 	var angle_delta := two_finger_rotation_delta(previous_first, previous_second, current_first, current_second)
 	var focal_world: Variant = _screen_to_ground(previous_centroid)
 	var distance_delta := pinch_zoom_delta(previous_distance, distance, zoom_speed, current_zoom)
-	if absf(distance_delta) >= PINCH_DEADZONE:
-		# Fingers spreading zooms in: reduce camera distance.
-		_zoom(-distance_delta)
 	var is_tilt := classify_two_finger_tilt(first_delta, second_delta, previous_distance, distance, angle_delta)
-	if is_tilt:
+
+	if anchored_motion:
+		# A fixed finger is a deliberate pivot. Radial motion zooms; tangential
+		# motion controls yaw/pitch instead of being mistaken for a half-pinch.
+		if radial_anchored_motion and absf(distance_delta) >= PINCH_DEADZONE:
+			_zoom(-distance_delta)
+		elif not radial_anchored_motion:
+			var control_delta := two_finger_angle_delta(first_delta, second_delta, TWO_FINGER_TILT_SENSITIVITY)
+			if absf(control_delta.x) > 0.001:
+				var next_yaw := wrapf(orbit_pivot.rotation_degrees.y + control_delta.x, -180.0, 180.0)
+				if is_valid_camera_value(next_yaw):
+					orbit_pivot.rotation_degrees.y = next_yaw
+					_orbit_target_degrees = next_yaw
+			if absf(control_delta.y) > 0.001:
+				var next_pitch := clampf(camera_pitch_degrees + control_delta.y, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
+				if is_valid_camera_value(next_pitch):
+					camera_pitch_degrees = next_pitch
+					_tilt_target_degrees = next_pitch
+					_update_camera_transform()
+			_two_finger_mode = &"tilt" if absf(control_delta.y) > absf(control_delta.x) else &"transform"
+	elif is_tilt:
 		_two_finger_mode = &"tilt"
 		var shared_vertical_delta := (first_delta.y + second_delta.y) * 0.5
 		var next_pitch := clampf(camera_pitch_degrees - shared_vertical_delta * TWO_FINGER_TILT_SENSITIVITY, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
@@ -578,15 +619,18 @@ func _update_pinch(changed_pointer_id: int) -> void:
 			camera_pitch_degrees = next_pitch
 			_tilt_target_degrees = next_pitch
 			_update_camera_transform()
-	elif absf(angle_delta) >= TWO_FINGER_ROTATION_DEADZONE:
-		_two_finger_mode = &"transform"
-		var next_yaw := wrapf(orbit_pivot.rotation_degrees.y + rad_to_deg(angle_delta), -180.0, 180.0)
-		if is_valid_camera_value(next_yaw):
-			orbit_pivot.rotation_degrees.y = next_yaw
-			_orbit_target_degrees = next_yaw
+	else:
+		if absf(distance_delta) >= PINCH_DEADZONE:
+			# Fingers spreading zooms in: reduce camera distance.
+			_zoom(-distance_delta)
+		if absf(angle_delta) >= TWO_FINGER_ROTATION_DEADZONE:
+			_two_finger_mode = &"transform"
+			var next_yaw := wrapf(orbit_pivot.rotation_degrees.y + rad_to_deg(angle_delta), -180.0, 180.0)
+			if is_valid_camera_value(next_yaw):
+				orbit_pivot.rotation_degrees.y = next_yaw
+				_orbit_target_degrees = next_yaw
+
 	if focal_world != null:
-		# A single correction keeps the ground point under the gesture's
-		# previous midpoint at the new midpoint after all camera transforms.
 		_keep_ground_point_under_screen(focal_world, centroid)
 	_two_finger_applied_points[first_id] = current_first
 	_two_finger_applied_points[second_id] = current_second

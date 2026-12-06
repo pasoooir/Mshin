@@ -900,7 +900,7 @@ func _test_camera_motion_limits() -> void:
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
 	camera_probe.reset_view()
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
-	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
+	_check(camera_probe.focus_target.is_equal_approx(Vector3(-9.0, 0.0, 2.5)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 70.0), "Reset must restore the opening city focus and zoom target.")
 	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
 
@@ -2590,6 +2590,10 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
+	# Apply the accumulated pair sample directly in this synthetic input test.
+	# CameraControllerSmoke separately verifies that the normal process-frame
+	# scheduler flushes pending samples on live touch input.
+	camera_rig.call("_apply_two_finger_gesture")
 	var zoomed_out_distance: float = camera_rig.current_zoom
 	# Match Google Maps: bringing fingers together zooms out; spreading them apart zooms in.
 	_check(zoomed_out_distance > gesture_start_zoom, "Two-finger pinch inward must zoom out.")
@@ -2606,6 +2610,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
+	camera_rig.call("_apply_two_finger_gesture")
 	_check(camera_rig.current_zoom < zoomed_out_distance, "Two-finger pinch outward must zoom in.")
 
 	var release_second := InputEventScreenTouch.new()
@@ -6371,9 +6376,9 @@ func _run_gameplay_test() -> void:
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 110.0), "The opening camera must frame the Pacific coast and green city overview.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 70.0), "The opening camera must frame the Pacific coast and green city overview.")
 	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -45.0), "The opening camera must look from the landward side toward the Pacific ocean instead of placing the sea behind the camera.")
-	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(25.0, 0.0, 0.0)) < 0.1, "The opening camera target must balance the city grid and beach.")
+	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(-9.0, 0.0, 2.5)) < 0.1, "The opening camera target must balance the city grid and beach.")
 	if entry_camera_rig != null:
 		entry_camera_rig.current_zoom = 38.0
 		entry_camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)

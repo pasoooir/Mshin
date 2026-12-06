@@ -4,6 +4,7 @@ var _road_system_cache: Node
 var _expansion_preview_active := false
 var is_presentation_ready := false
 var _startup_stage_started_msec := 0
+var _presentation_started_msec := 0
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
+	_presentation_started_msec = Time.get_ticks_msec()
 	_build_environment()
 	await _yield_startup_frame("environment")
 	_build_terrain()
@@ -111,7 +113,10 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
+	var startup_duration := Time.get_ticks_msec() - _presentation_started_msec if _presentation_started_msec > 0 else 0
+	print("[WorldPresentation] Presentation ready after %d ms" % startup_duration)
 	presentation_ready.emit()
+
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
