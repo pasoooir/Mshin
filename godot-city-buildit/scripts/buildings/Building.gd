@@ -84,6 +84,24 @@ func _ready() -> void:
 	if hard_hat:
 		hard_hat.visible = false
 
+func _apply_webgl_probe_building_material() -> void:
+	# TEMPORARY WEBGL ROOT-CAUSE PROBE: force every building mesh to solid yellow.
+	var probe := StandardMaterial3D.new()
+	probe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	probe.vertex_color_use_as_albedo = false
+	probe.albedo_color = Color(1.0, 0.9, 0.0, 1.0)
+	probe.albedo_texture = null
+	probe.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_apply_webgl_probe_overlay(mesh_root, probe)
+
+
+func _apply_webgl_probe_overlay(node: Node, probe: Material) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).material_overlay = probe
+	for child in node.get_children():
+		_apply_webgl_probe_overlay(child, probe)
+
+
 func _create_hard_hat_visual() -> void:
 	if not is_instance_valid(hard_hat) or hard_hat.get_child_count() > 0:
 		return
@@ -221,6 +239,8 @@ func setup(data: Dictionary) -> void:
 	# the building state machine without instantiating renderer resources.
 	if DisplayServer.get_name() != "headless":
 		_create_visual()
+		if OS.has_feature("web"):
+			_apply_webgl_probe_building_material()
 		if status == "constructing":
 			_create_scaffold()
 	_update_stage_label()
