@@ -55,6 +55,9 @@ const TWO_FINGER_TILT_STABLE_DISTANCE_RATIO := 0.035
 const TWO_FINGER_TILT_STABLE_ANGLE := 0.025
 const TWO_FINGER_TILT_SENSITIVITY := 0.12
 const TWO_FINGER_ROTATION_DEADZONE := 0.0015
+const TWO_FINGER_ANGLE_SENSITIVITY := 0.18
+const TWO_FINGER_ANGLE_DEADZONE_PIXELS := 3.0
+const TWO_FINGER_RADIAL_MIN_PIXELS := 1.0
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
 const MAX_PAN_INERTIA_SPEED := 700.0
@@ -221,6 +224,37 @@ static func touch_pair_distance(first: Vector2, second: Vector2) -> float:
 
 static func touch_pair_angle(first: Vector2, second: Vector2) -> float:
 	return (second - first).angle()
+
+static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2) -> Vector2:
+	# A stationary finger is a valid pivot: use the moving finger's full delta.
+	# When both fingers move, use their mean so a coordinated drag remains stable.
+	var first_length := first_delta.length()
+	var second_length := second_delta.length()
+	var first_active := first_length >= TWO_FINGER_ANGLE_DEADZONE_PIXELS
+	var second_active := second_length >= TWO_FINGER_ANGLE_DEADZONE_PIXELS
+	if not first_active and not second_active:
+		return Vector2.ZERO
+	var screen_delta := Vector2.ZERO
+	if first_active and second_active:
+		screen_delta = (first_delta + second_delta) * 0.5
+	elif first_active:
+		screen_delta = first_delta
+	else:
+		screen_delta = second_delta
+	return Vector2(screen_delta.x, -screen_delta.y) * TWO_FINGER_ANGLE_SENSITIVITY
+
+
+static func is_radial_two_finger_motion(previous_first: Vector2, previous_second: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
+	# Pinch is the relative movement projected onto the fingers' connecting
+	# axis. Tangential movement has approximately zero radial projection.
+	var previous_axis := previous_second - previous_first
+	var axis_length := previous_axis.length()
+	if axis_length <= 0.001:
+		return false
+	var relative_delta := second_delta - first_delta
+	var radial_pixels := absf(relative_delta.dot(previous_axis / axis_length))
+	return radial_pixels >= TWO_FINGER_RADIAL_MIN_PIXELS
+
 
 static func wrapped_touch_angle_delta(previous_angle: float, current_angle: float) -> float:
 	return wrapf(current_angle - previous_angle, -PI, PI)
