@@ -2580,6 +2580,9 @@ func _test_camera_touch_gesture_integration() -> void:
 		drag_touch.index = 21
 		drag_touch.position = center + direction * 28.0
 		camera_rig._unhandled_input(drag_touch)
+		# Pan is committed at the deferred frame boundary so the renderer never
+		# observes a partially updated camera transform during input dispatch.
+		await get_tree().process_frame
 		_check(camera_rig.global_position.distance_to(original_position) > 0.001, "One-finger pan must respond in all four directions.")
 		var release_touch := InputEventScreenTouch.new()
 		release_touch.index = 21
@@ -6436,7 +6439,7 @@ func _run_gameplay_test() -> void:
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
 	_test_account_profile_restore_isolation()
-	_test_camera_touch_gesture_integration()
+	await _test_camera_touch_gesture_integration()
 	_test_camera_focus_math()
 	_test_traffic_manager_frame_budget()
 	_test_placement_rotation_contract()
