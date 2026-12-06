@@ -312,8 +312,12 @@ jobs:
           // the touch path. CDP touch injection into a cross-process iframe can
           // be accepted by Chromium without reaching Godot's input queue.
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
-          await page.mouse.wheel(0, -420);
-          await page.waitForTimeout(350);
+          await page.mouse.wheel(0, -260);
+          // Let Godot's camera smoothing and the WebGL renderer finish a full
+          // settled zoom frame before judging the near view. Capture before
+          // any pan/orbit gesture can move the camera away from the starter city.
+          await page.waitForTimeout(1200);
+          await capture('artifacts/visual-acceptance/02-near-zoom.png');
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
           await page.mouse.down({ button: 'middle' });
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 105, canvasBounds.y + canvasBounds.height * 0.52, { steps: 12 });
@@ -341,8 +345,7 @@ jobs:
             touchPoints: [touch(1, centerX - 48, centerY - 44), touch(2, centerX + 48, centerY + 44)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
-          await capture('artifacts/visual-acceptance/02-near-zoom.png');
+          await page.waitForTimeout(1000);
           // Reverse pinch to capture the medium/overview transition.
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
@@ -353,7 +356,7 @@ jobs:
             touchPoints: [touch(4, centerX - 36, centerY), touch(5, centerX + 36, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
+          await page.waitForTimeout(1200);
           await capture('artifacts/visual-acceptance/03-medium-zoom.png');
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
