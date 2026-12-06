@@ -268,6 +268,11 @@ func _build_terrain() -> void:
 	var terrain_material := _create_natural_ground_material()
 	terrain.material_override = terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# TEMPORARY WEBGL DIAGNOSTIC: hide the full-map ground surface only.
+	# A visible city after this change proves terrain occlusion; unchanged green
+	# means the failure is outside this terrain mesh.
+	if OS.has_feature("web"):
+		terrain.visible = false
 	add_child(terrain)
 
 	# Both water bands follow the exact sampled coastline instead of using
@@ -730,7 +735,6 @@ func _build_land_expansion_markers() -> void:
 	border_instance.layers = 1
 	marker_root.add_child(border_instance)
 
-	# Keep normal ownership/locked-land contrast active; required by visual presentation contract.
 	marker_root.visible = true
 	add_child(marker_root)
 	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
@@ -1269,22 +1273,21 @@ func _create_ground_detail_texture() -> Texture2D:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# Keep the production material path intact; WebGL probe bypasses its textures.
+	# Use authored biome vertex colors plus a restrained local detail tile.
+	# Compatibility/WebGL previously rendered the procedural terrain shader as
+	# a dark green carpet on mobile GPUs; this deterministic material preserves
+	# the intended palette while restoring visible grass/soil grain up close.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if OS.has_feature("web"):
-		material.vertex_color_use_as_albedo = false
-		material.albedo_color = Color(1.0, 0.0, 0.0, 1.0)
-		material.albedo_texture = null
-	else:
-		material.vertex_color_use_as_albedo = true
-		material.albedo_color = Color.WHITE
-		material.albedo_texture = _create_ground_detail_texture()
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color.WHITE
+	material.albedo_texture = _create_ground_detail_texture()
 	material.roughness = 0.98
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	return material
+
 
 func _create_sand_texture() -> Texture2D:
 	const TEXTURE_SIZE := 256
@@ -1335,18 +1338,6 @@ func _create_asphalt_material() -> StandardMaterial3D:
 			normal_image.set_pixel(x, y, Color(0.5 - dx, 0.5 - dy, 1.0, 1.0))
 	image.generate_mipmaps()
 	normal_image.generate_mipmaps()
-
-	# WebGL diagnostic probe: preserve generated geometry, bypass runtime textures.
-	if OS.has_feature("web"):
-		var probe := StandardMaterial3D.new()
-		probe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		probe.vertex_color_use_as_albedo = false
-		probe.albedo_color = Color(0.0, 0.2, 1.0, 1.0)
-		probe.albedo_texture = null
-		probe.normal_enabled = false
-		probe.normal_texture = null
-		probe.cull_mode = BaseMaterial3D.CULL_DISABLED
-		return probe
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = ImageTexture.create_from_image(image)
 	material.normal_enabled = true
