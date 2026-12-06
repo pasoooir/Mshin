@@ -730,8 +730,8 @@ func _build_land_expansion_markers() -> void:
 	border_instance.layers = 1
 	marker_root.add_child(border_instance)
 
-	# TEMPORARY WEBGL DIAGNOSTIC: remove ownership overlay as a rendering variable.
-	marker_root.visible = false
+	# Keep normal ownership/locked-land contrast active; required by visual presentation contract.
+	marker_root.visible = true
 	add_child(marker_root)
 	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
 
