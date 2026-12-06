@@ -2590,8 +2590,9 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
-	var zoomed_in_distance: float = camera_rig.current_zoom
-	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
+	var zoomed_out_distance: float = camera_rig.current_zoom
+	# Match Google Maps: bringing fingers together zooms out; spreading them apart zooms in.
+	_check(zoomed_out_distance > gesture_start_zoom, "Two-finger pinch inward must zoom out.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
 	if focal_anchor != null:
 		var projected_anchor: Vector2 = camera_rig.camera.unproject_position(focal_anchor)
@@ -2605,7 +2606,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
-	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
+	_check(camera_rig.current_zoom < zoomed_out_distance, "Two-finger pinch outward must zoom in.")
 
 	var release_second := InputEventScreenTouch.new()
 	release_second.index = 2
