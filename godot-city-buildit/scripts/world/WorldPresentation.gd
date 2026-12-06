@@ -126,6 +126,15 @@ func _log_world_render_contract() -> void:
 	var parent_node := get_parent()
 	if parent_node is Node3D:
 		parent_world = (parent_node as Node3D).get_world_3d()
+	var visible_draw_calls := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME) if is_instance_valid(viewport) else -1
+	var visible_objects := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME) if is_instance_valid(viewport) else -1
+	var visible_primitives := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) if is_instance_valid(viewport) else -1
+	print("[WorldRenderAudit] renderer=%s disable_3d=%s scaling_3d=%.2f visible_draw_calls=%d visible_objects=%d visible_primitives=%d" % [
+		str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility")),
+		str(viewport.disable_3d) if is_instance_valid(viewport) else "unknown",
+		viewport.scaling_3d_scale if is_instance_valid(viewport) else -1.0,
+		visible_draw_calls, visible_objects, visible_primitives
+	])
 	print("[WorldRenderAudit] viewport=%s size=%s camera=%s camera_current=%s camera_world=%s presentation_world=%s parent_world=%s" % [
 		str(viewport.get_instance_id()) if is_instance_valid(viewport) else "none",
 		str(viewport.get_visible_rect().size) if is_instance_valid(viewport) else "none",
