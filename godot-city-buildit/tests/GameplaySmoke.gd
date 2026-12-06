@@ -2617,6 +2617,33 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._unhandled_input(release_first)
 	_check(not camera_rig._multi_touch_gesture_active, "The camera must release multi-touch ownership after both fingers are lifted.")
 
+	# With one finger held stationary, vertical movement of the other finger
+	# must tilt the camera rather than being misclassified as a pinch.
+	var pitch_before_anchor_drag: float = camera_rig._tilt_target_degrees
+	var anchor_touch := InputEventScreenTouch.new()
+	anchor_touch.index = 3
+	anchor_touch.position = center
+	anchor_touch.pressed = true
+	camera_rig._unhandled_input(anchor_touch)
+	var tilt_touch := InputEventScreenTouch.new()
+	tilt_touch.index = 4
+	tilt_touch.position = center + Vector2(50.0, 0.0)
+	tilt_touch.pressed = true
+	camera_rig._unhandled_input(tilt_touch)
+	var tilt_drag := InputEventScreenDrag.new()
+	tilt_drag.index = 4
+	tilt_drag.position = center + Vector2(50.0, -30.0)
+	camera_rig._unhandled_input(tilt_drag)
+	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "A stationary two-finger anchor plus vertical drag must raise the camera angle.")
+	var tilt_release := InputEventScreenTouch.new()
+	tilt_release.index = 4
+	tilt_release.pressed = false
+	camera_rig._unhandled_input(tilt_release)
+	var anchor_release := InputEventScreenTouch.new()
+	anchor_release.index = 3
+	anchor_release.pressed = false
+	camera_rig._unhandled_input(anchor_release)
+
 	camera_rig._zoom(10000.0)
 	_check(is_equal_approx(camera_rig.current_zoom, camera_rig.max_zoom), "Camera zoom must clamp at its maximum.")
 	camera_rig._zoom(-10000.0)
