@@ -3,6 +3,12 @@ extends Node3D
 func _ready() -> void:
 	call_deferred("_restore_city")
 
+func _report_startup_stage(progress: float, title: String, description: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinSetLoadingStage === 'function') window.mshinSetLoadingStage(%s, %s, %s);" % [
+			str(progress), JSON.stringify(title), JSON.stringify(description)
+		])
+
 func _restore_city() -> void:
 	var status = get_node_or_null("HUD/StatusLabel")
 	var account_ready: bool = await PlayerAccountManager.bootstrap()
@@ -58,8 +64,13 @@ func _restore_city() -> void:
 	if is_instance_valid(world_presentation):
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
+	_report_startup_stage(98, "بازیابی شهر ذخیره‌شده", "اطلاعات بازیکن و ذخیرهٔ شهر بارگذاری شد؛ مسیر آغازین و وضعیت سیستم‌ها بررسی شده‌اند.")
+	_report_startup_stage(99, "آماده‌سازی رابط کاربری", "رابط شهر، وضعیت آموزش و اطلاعات اولیه برای ورود آماده هستند.")
 	_notify_web_startup_ready()
 
 func _notify_web_startup_ready() -> void:
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinGameReady === 'function') window.mshinGameReady();")
+		JavaScriptBridge.eval("if (typeof window.mshinSetLoadingStage === 'function') window.mshinSetLoadingStage(100, %s, %s); if (typeof window.mshinGameReady === 'function') window.mshinGameReady();" % [
+			JSON.stringify("آمادهٔ ورود به شهر"),
+			JSON.stringify("تمام منابع و مراحل ضروری بازی بارگذاری شدند؛ شهر شما آمادهٔ بازی است.")
+		])
