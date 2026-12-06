@@ -279,11 +279,6 @@ static func should_reset_pointer_session(notification: int) -> bool:
 	return notification == NOTIFICATION_APPLICATION_FOCUS_OUT
 
 
-func _notification(what: int) -> void:
-	if should_reset_pointer_session(what):
-		_reset_interrupted_pointer_session()
-
-
 func _reset_interrupted_pointer_session() -> void:
 	# Losing app focus is an interruption, never a successful release/commit.
 	# Revert an in-progress building move and discard any unconfirmed road stroke.
@@ -506,18 +501,8 @@ func _clear_touch_pointer_state(pointer_id: int) -> void:
 		multi_touch_gesture = false
 
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_APPLICATION_FOCUS_OUT:
-		return
-	if BuildManager.is_moving:
-		BuildManager.cancel_move()
-	move_pointer_id = -999
-	pointer_start.clear()
-	pointer_moved.clear()
-	pointer_hold_elapsed.clear()
-	pointer_last_position.clear()
-	placement_rotate_pointer.clear()
-	_cancel_all_road_strokes()
-	multi_touch_gesture = false
+	if should_reset_pointer_session(what):
+		_reset_interrupted_pointer_session()
 
 func _is_road_mode() -> bool:
 	var scene = get_tree().current_scene
