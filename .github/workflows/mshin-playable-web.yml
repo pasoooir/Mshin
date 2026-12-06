@@ -292,6 +292,7 @@ jobs:
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 105, canvasBounds.y + canvasBounds.height * 0.52, { steps: 12 });
           await page.mouse.up({ button: 'middle' });
           await page.waitForTimeout(500);
+          await capture('artifacts/visual-acceptance/02-after-mouse-pan.png');
           const touchSession = await page.context().newCDPSession(page);
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
@@ -337,6 +338,8 @@ jobs:
             touchPoints: [touch(3, centerX + 36, centerY + 22)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          await page.waitForTimeout(350);
+          await capture('artifacts/visual-acceptance/05-after-one-finger-pan.png');
           // Move the real camera toward the highway gateway, then magnify the
           // interchange. This is a separate acceptance capture, not a crop.
           await touchSession.send('Input.dispatchTouchEvent', {
@@ -395,8 +398,10 @@ jobs:
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          if (captures.length !== 4) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom and highway-detail PNG captures; received ' + captures.length);
+          const requiredCaptures = ['01-overview.png', '02-near-zoom.png', '03-medium-zoom.png', '04-highway-detail.png'];
+          const missingCaptures = requiredCaptures.filter(name => !captures.includes(name));
+          if (missingCaptures.length > 0) {
+            throw new Error('Visual acceptance is missing required baseline PNG captures: ' + missingCaptures.join(', ') + '; received ' + captures.join(', '));
           }
           // SwiftShader can leave Chromium's GPU utility process alive after
           // the page has closed. All assertions and PNG writes are complete at
