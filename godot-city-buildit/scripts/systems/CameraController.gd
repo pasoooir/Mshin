@@ -12,7 +12,7 @@ extends Node3D
 @export var world_max_x: float = 60.0
 @export var world_min_z: float = -240.0
 @export var world_max_z: float = 240.0
-@export_range(20.0, 90.0, 1.0) var camera_pitch_degrees: float = 42.0
+@export_range(20.0, 90.0, 1.0) var camera_pitch_degrees: float = 25.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.85
@@ -33,8 +33,8 @@ var pan_velocity: Vector2 = Vector2.ZERO
 var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
 var is_focus_animating := false
-var _orbit_target_degrees: float = -45.0
-var _tilt_target_degrees: float = 42.0
+var _orbit_target_degrees: float = -60.0
+var _tilt_target_degrees: float = 25.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -48,13 +48,13 @@ const MAX_PAN_INERTIA_SPEED := 700.0
 
 func _ready() -> void:
 	rotation = Vector3.ZERO
-	orbit_pivot.rotation_degrees.y = -45.0
+	orbit_pivot.rotation_degrees.y = -60.0
 	_tilt_target_degrees = camera_pitch_degrees
 	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
-	# Frame the starter city, coastal edge and western motorway approach as one
-	# diagonal isometric composition. A -45 degree yaw exposes both city axes;
-	# looking straight down the X axis made the opening scene appear edge-on.
-	global_position = Vector3(25.0, 0.0, 0.0)
+	# Frame the western gateway, starter road, both city axes and Pacific shore
+	# together. A -60 degree yaw keeps a readable diagonal city view while
+	# retaining all four required landmarks inside the mobile overview.
+	global_position = Vector3(-52.0, 0.0, 0.0)
 	camera.fov = 62.0
 	# Explicitly retain a long world-view range for the 1,100 m offshore mesh.
 	# Godot 4.3 defaults to 4,000 m; do not reduce it for the mobile city camera.
@@ -241,10 +241,10 @@ func adjust_tilt(delta_degrees: float) -> void:
 	_refresh_processing()
 
 func reset_view() -> void:
-	focus_target = Vector3(25.0, 0.0, 0.0)
+	focus_target = Vector3(-52.0, 0.0, 0.0)
 	focus_zoom_target = 64.0
-	_orbit_target_degrees = -45.0
-	_tilt_target_degrees = 42.0
+	_orbit_target_degrees = -60.0
+	_tilt_target_degrees = 25.0
 	pan_velocity = Vector2.ZERO
 	is_focus_animating = true
 	_refresh_processing()
