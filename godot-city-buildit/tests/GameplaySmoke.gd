@@ -834,6 +834,7 @@ func _test_camera_gesture_math() -> void:
 	_check(float(low_graphics.get("scale", 1.0)) < float(balanced_graphics.get("scale", 0.0)), "Low graphics must render the 3D scene at a smaller internal resolution.")
 	_check(int(low_graphics.get("terrain_divisions", 0)) < int(high_graphics.get("terrain_divisions", 0)), "Low graphics must reduce terrain mesh complexity.")
 	_check(int(low_graphics.get("grass_instances", 0)) < int(high_graphics.get("grass_instances", 0)), "Low graphics must reduce ground-cover instance count.")
+	_check(float(low_graphics.get("tree_density", 0.0)) > 0.0 and float(low_graphics.get("tree_density", 1.0)) < float(balanced_graphics.get("tree_density", 0.0)), "Low graphics must retain a sparse, mobile-safe natural tree silhouette layer without enabling full foliage density.")
 	_check(not bool(low_graphics.get("shadows", true)), "Low graphics must disable real-time directional shadows to protect mobile GPUs.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.62, 24.0), 0.56), "Sustained low frame rate must lower 3D resolution without reducing UI resolution.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.50, 60.0), 0.52), "A sustained performance headroom signal must restore resolution gradually without exceeding the mobile baseline.")
