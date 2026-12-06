@@ -72,33 +72,45 @@ func _ready() -> void:
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
 	_presentation_started_msec = Time.get_ticks_msec()
+	_report_startup_stage(70, "ساخت محیط و آسمان", "نور، آسمان، مه و تنظیمات محیطی منطقه در حال آماده‌سازی است.")
 	_build_environment()
 	await _yield_startup_frame("environment")
+	_report_startup_stage(74, "بارگذاری زمین و بستر شهر", "سطح زمین، بافت‌های طبیعی و هندسهٔ اصلی شهر ساخته می‌شوند.")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
+	_report_startup_stage(78, "آماده‌سازی قطعات قابل گسترش", "محدوده‌های زمین، قطعات قابل خرید و نشانگرهای توسعه آماده می‌شوند.")
 	_build_land_expansion_markers()
 	await _yield_startup_frame("land-expansion")
+	_report_startup_stage(81, "ساخت شبکهٔ شهر", "شبکهٔ سلول‌بندی و محدودهٔ ساخت‌وساز شهر ایجاد می‌شود.")
 	_build_city_grid()
 	await _yield_startup_frame("city-grid")
+	_report_startup_stage(85, "ساخت بزرگراه و ورودی شهر", "هندسهٔ آسفالت بزرگراه، مسیر اتصال و ورودی شهر آماده می‌شود.")
 	_build_coastal_highway()
 	await _yield_startup_frame("highway")
+	_report_startup_stage(88, "بارگذاری سازه‌های شاخص", "جزئیات بصری و سازه‌های شاخص کنار بزرگراه ساخته می‌شوند.")
 	_build_highway_landmark_district()
 	await _yield_startup_frame("landmarks")
+	_report_startup_stage(90, "ساخت ساحل و خط ساحلی", "شن، لبهٔ آب و جزئیات اتصال خشکی به دریا آماده می‌شوند.")
 	_build_sandy_beach()
 	await _yield_startup_frame("beach")
-	# Keep the playable city visually clear and avoid hundreds of decorative
-	# MultiMesh instances on low-end phones. Beach palms remain as coastal landmarks.
-	# Retire the isolated timber strip; render a proper surf edge instead.
 	_build_shoreline_foam()
 	await _yield_startup_frame("shoreline")
+	_report_startup_stage(93, "بارگذاری جزئیات ساحلی", "نخل‌ها، جزئیات ساحل و جلوه‌های سطح آب ایجاد می‌شوند.")
 	_build_beach_palms()
 	_build_shoreline_details()
 	await _yield_startup_frame("coastal-details")
+	_report_startup_stage(96, "آماده‌سازی پوشش گیاهی و جزئیات نهایی", "مدل‌های گیاهی، کشتی، نورپردازی و تنظیمات کیفیت نهایی آماده می‌شوند.")
 	_build_cargo_ship_visual()
 	_build_sunlight()
 	_refresh_quality_scaled_nature()
 	await _yield_startup_frame("foliage")
 	_mark_presentation_ready()
+
+func _report_startup_stage(progress: float, title: String, description: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinSetLoadingStage === 'function') window.mshinSetLoadingStage(%s, %s, %s);" % [
+			str(progress), JSON.stringify(title), JSON.stringify(description)
+		])
 
 func _yield_startup_frame(stage: String) -> void:
 	# Record per-stage CPU time so future startup regressions can be attributed
@@ -115,6 +127,7 @@ func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
 	var startup_duration := Time.get_ticks_msec() - _presentation_started_msec if _presentation_started_msec > 0 else 0
 	print("[WorldPresentation] Presentation ready after %d ms" % startup_duration)
+	_report_startup_stage(97, "جهان بازی آماده شد", "زمین، شبکهٔ شهر، بزرگراه، ساحل و جزئیات محیطی ساخته شدند.")
 	presentation_ready.emit()
 
 
