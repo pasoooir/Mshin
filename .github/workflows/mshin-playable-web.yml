@@ -302,13 +302,15 @@ jobs:
               }
             }
             const greenClearRatio = greenClearPixels / pixelCount;
+            // Persist every frame before asserting so failed WebGL runs still
+            // upload the exact image that triggered the visibility failure.
+            await writeFile(path, png);
+            captures.push(path.split('/').pop());
+            console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
             console.log('[visual content check] ' + path + ' green-clear=' + (greenClearRatio * 100).toFixed(1) + '%');
             if (greenClearRatio > 0.55) {
               throw new Error('3D world visibility failed after camera interaction: green clear-color covers ' + (greenClearRatio * 100).toFixed(1) + '% of ' + path);
             }
-            await writeFile(path, png);
-            captures.push(path.split('/').pop());
-            console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
           // Dismiss first-run coaching before camera acceptance. The guide
