@@ -762,6 +762,53 @@ func _zoom(amount: float) -> void:
 		return
 	current_zoom = next_zoom
 	_update_camera_transform()
+	_log_webgl_zoom_diagnostic()
+
+func _log_webgl_zoom_diagnostic() -> void:
+	if not OS.has_feature("web") or not is_instance_valid(camera) or not camera.is_inside_tree():
+		return
+	var viewport := camera.get_viewport()
+	var active_camera := viewport.get_camera_3d()
+	var center := viewport.get_visible_rect().size * 0.5
+	var ray_origin := camera.project_ray_origin(center)
+	var ray_direction := camera.project_ray_normal(center)
+	var ground_distance := -ray_origin.y / ray_direction.y if absf(ray_direction.y) > 0.000001 else -1.0
+	var ground_hit := ray_origin + ray_direction * ground_distance if ground_distance >= 0.0 and is_finite(ground_distance) else Vector3(INF, INF, INF)
+	var target_screen := camera.unproject_position(global_position)
+	var visible_meshes := 0
+	var center_hits := 0
+	var aabb_corner_hits := 0
+	var scene := get_tree().current_scene
+	if is_instance_valid(scene):
+		for node in scene.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
+				continue
+			visible_meshes += 1
+			var bounds := mesh_instance.get_aabb()
+			var mesh_transform := mesh_instance.global_transform
+			var center_world := mesh_transform * bounds.get_center()
+			if camera.is_position_in_frustum(center_world):
+				center_hits += 1
+			var corner_hit := false
+			for x in [bounds.position.x, bounds.end.x]:
+				for y in [bounds.position.y, bounds.end.y]:
+					for z in [bounds.position.z, bounds.end.z]:
+						if camera.is_position_in_frustum(mesh_transform * Vector3(x, y, z)):
+							corner_hit = true
+			if corner_hit:
+				aabb_corner_hits += 1
+	var camera_transform := camera.global_transform
+	print("[WebGLZoomDiagnostic] zoom=%.3f rig=%s camera_local=%s camera_global=%s camera_rotation=%s basis_det=%.6f camera_current=%s active_match=%s projection=%d fov=%.3f size=%.3f near=%.3f far=%.1f target=%s target_screen=%s target_frustum=%s ray_origin=%s ray_direction=%s ground_hit=%s visible_meshes=%d centers_in_frustum=%d aabb_bounds_in_frustum=%d world_id=%d viewport_world_id=%d" % [
+		current_zoom, str(global_position), str(camera.position), str(camera.global_position),
+		str(camera.global_rotation_degrees), camera_transform.basis.determinant(),
+		str(camera.current), str(active_camera == camera), camera.projection, camera.fov,
+		camera.size, camera.near, camera.far, str(global_position), str(target_screen),
+		str(camera.is_position_in_frustum(global_position)), str(ray_origin), str(ray_direction),
+		str(ground_hit), visible_meshes, center_hits, aabb_corner_hits,
+		camera.get_world_3d().get_instance_id() if camera.get_world_3d() != null else 0,
+		viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0
+	])
 
 func _update_camera_transform() -> void:
 	if not is_instance_valid(camera):
