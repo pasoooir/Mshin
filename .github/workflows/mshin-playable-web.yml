@@ -280,6 +280,23 @@ jobs:
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
+          const frameCanvasInfo = await page.frameLocator('#game-frame').locator('canvas').evaluateAll(nodes => nodes.map((canvas, index) => {
+            const rect = canvas.getBoundingClientRect();
+            const style = getComputedStyle(canvas);
+            return { index, width: canvas.width, height: canvas.height, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, display: style.display, visibility: style.visibility, opacity: style.opacity, position: style.position, zIndex: style.zIndex };
+          }));
+          const topCanvasInfo = await page.locator('canvas').evaluateAll(nodes => nodes.map((canvas, index) => {
+            const rect = canvas.getBoundingClientRect();
+            const style = getComputedStyle(canvas);
+            return { index, width: canvas.width, height: canvas.height, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, display: style.display, visibility: style.visibility, opacity: style.opacity, position: style.position, zIndex: style.zIndex };
+          }));
+          console.log('[WebGLCanvasDiagnostic] iframe=' + JSON.stringify(frameCanvasInfo) + ' top=' + JSON.stringify(topCanvasInfo));
+          for (let index = 0; index < frameCanvasInfo.length; index += 1) {
+            const dataUrl = await page.frameLocator('#game-frame').locator('canvas').nth(index).evaluate(canvas => canvas.toDataURL('image/png'));
+            if (dataUrl.startsWith('data:image/png;base64,')) {
+              await writeFile('artifacts/visual-acceptance/canvas-' + index + '.png', Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64'));
+            }
+          }
           // Probe the actual WebGL 3D render pass independently of camera/world
           // setup. F9 toggles a high-contrast box at the opening focal point.
           await mobileCanvas.click({ position: { x: canvasBounds.width * 0.5, y: canvasBounds.height * 0.5 } });
