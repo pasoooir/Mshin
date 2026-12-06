@@ -86,3 +86,12 @@ Real-device testing must be reported separately from CI/headless results.
 - Pointer IDs, tap/hold timers, emulated mouse state, multi-touch ownership and road stroke state are cleared together.
 - Regression checks verify the focus-loss trigger, no-op behavior for ordinary notifications, move rollback, road preview cancellation, and placement-mode preservation.
 - This does not claim coverage of every platform-specific OS interruption; Chromium and Android runtime acceptance remain required.
+
+
+## Phase 7 — gameplay-owned touch isolation
+
+- Two-finger camera transforms are permitted only when CityInput does not report an active gameplay-owned mode.
+- Building placement, building movement, bulldoze modes and road construction must not be modified by a pinch/orbit/tilt gesture.
+- While gameplay owns the world, pending two-finger samples are discarded and the gesture baseline is refreshed. If ownership changes during a gesture, accumulated movement cannot produce a delayed camera jump.
+- Regression checks cover allowed two-finger input, blocked gameplay ownership, and rejection of one-pointer transform sessions.
+- This phase preserves normal map gestures when no gameplay tool owns the world; physical Android feel still requires device acceptance.
