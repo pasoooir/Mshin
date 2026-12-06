@@ -900,8 +900,8 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.adjust_tilt(-1000.0)
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
 	camera_probe.reset_view()
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the diagonal city-overview yaw and proven 42-degree coastal pitch targets.")
-	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 64.0), "Reset must restore the 64 m diagonal city-overview focus and zoom target.")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -60.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 25.0), "Reset must restore the diagonal -60-degree city-overview yaw and 25-degree coastal pitch targets.")
+	_check(camera_probe.focus_target.is_equal_approx(Vector3(-52.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 64.0), "Reset must restore the 64 m west-entry diagonal city-overview focus and zoom target.")
 	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
 
@@ -6372,9 +6372,9 @@ func _run_gameplay_test() -> void:
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
 	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 64.0), "The opening camera must use the 64 m first-run mobile framing for the coastal city overview.")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -45.0), "The opening camera must show both city axes, the western motorway approach and Pacific coast.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -60.0), "The opening camera must show both city axes, the western motorway approach and Pacific coast.")
 	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.get("_tilt_target_degrees")), 25.0), "The opening camera pitch must keep the beach and Pacific water inside the mobile overview.")
-	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(25.0, 0.0, 0.0)) < 0.1, "The opening camera target must frame the starter city, motorway approach and beach.")
+	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(-52.0, 0.0, 0.0)) < 0.1, "The opening camera target must frame the starter city, motorway approach and beach.")
 	var opening_camera := entry_camera_rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") as Camera3D if entry_camera_rig != null else null
 	if opening_camera != null:
 		var opening_viewport := get_viewport().get_visible_rect()
@@ -6398,8 +6398,8 @@ func _run_gameplay_test() -> void:
 		# Interaction fixtures use the same diagonal close-up angle they were
 		# authored against; do not let the production west-entry overview yaw
 		# change the screen-space ray used by long-press/move regression tests.
-		entry_camera_rig.orbit_pivot.rotation_degrees.y = -45.0
-		entry_camera_rig.set("_orbit_target_degrees", -45.0)
+		entry_camera_rig.orbit_pivot.rotation_degrees.y = -60.0
+		entry_camera_rig.set("_orbit_target_degrees", -60.0)
 		entry_camera_rig._update_camera_transform()
 	_test_persistence_event_signal_coverage()
 	_test_mayor_xp_progression()
