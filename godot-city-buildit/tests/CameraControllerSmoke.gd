@@ -32,7 +32,7 @@ func _run() -> void:
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
 
 	rig.call("adjust_orbit", 45.0)
-	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "orbit target update from west-entry default")
 	rig.call("adjust_tilt", 100.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 90.0) < 0.01, "top-down tilt bound")
 	rig.call("adjust_tilt", -1000.0)
