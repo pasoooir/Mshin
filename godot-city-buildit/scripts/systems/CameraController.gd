@@ -818,6 +818,9 @@ func _zoom(amount: float) -> void:
 		return
 	current_zoom = next_zoom
 	_update_camera_transform()
+	# Capture camera and world-frustum state immediately after wheel/pinch zoom.
+	# The browser regression currently loses the 3D world before any pan occurs.
+	_log_webgl_world_visibility_diagnostic()
 
 func _update_camera_transform() -> void:
 	if not is_instance_valid(camera):
