@@ -171,11 +171,26 @@ func _begin_move_from_screen(pointer_id: int, screen_position: Vector2) -> void:
 	if BuildManager.begin_move(building):
 		if BuildManager.is_placing:
 			BuildManager.cancel_placement()
+		_focus_camera_on_building(building)
 		move_pointer_id = int(pointer_id)
 		pointer_moved[pointer_id] = true
 		_set_status("Move mode: drag the highlighted building to a green valid plot. Release to place or press X to cancel.")
 	else:
 		_set_status("This building cannot be moved right now.")
+
+func _focus_camera_on_building(building: Building) -> void:
+	if not is_instance_valid(building) or not building.is_inside_tree():
+		return
+	var scene := get_tree().current_scene
+	var camera_rig = scene.get_node_or_null("CameraRig") if is_instance_valid(scene) else null
+	if is_instance_valid(camera_rig) and camera_rig.has_method("focus_on"):
+		camera_rig.call("focus_on", building.global_position, 18.0)
+
+func _restore_camera_focus() -> void:
+	var scene := get_tree().current_scene
+	var camera_rig = scene.get_node_or_null("CameraRig") if is_instance_valid(scene) else null
+	if is_instance_valid(camera_rig) and camera_rig.has_method("restore_focus"):
+		camera_rig.call("restore_focus")
 
 func _building_at_screen(screen_position: Vector2) -> Building:
 	_refresh_camera_reference()
@@ -325,6 +340,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_X:
 		if BuildManager.is_moving:
 			BuildManager.cancel_move()
+			_restore_camera_focus()
 			move_pointer_id = -999
 			pointer_start.clear()
 			pointer_moved.clear()
@@ -363,6 +379,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if BuildManager.is_moving and move_pointer_id == -1:
 				var moved_ok := BuildManager.finish_move()
 				_set_status("Building moved successfully." if moved_ok else "Invalid location. Building returned to its original location.")
+				_restore_camera_focus()
 				move_pointer_id = -999
 			elif road_stroke_active.has(-1):
 				_end_road_stroke(-1)
@@ -414,6 +431,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not should_commit_city_touch_release(event):
 				if BuildManager.is_moving and move_pointer_id == event.index:
 					BuildManager.cancel_move()
+					_restore_camera_focus()
 					move_pointer_id = -999
 					_set_status("Move cancelled. Building returned to its original location.")
 				_clear_road_stroke(event.index)
@@ -426,6 +444,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if BuildManager.is_moving and move_pointer_id == event.index:
 					var moved_ok := BuildManager.finish_move()
 					_set_status("Building moved successfully." if moved_ok else "Invalid location. Building returned to its original location.")
+					_restore_camera_focus()
 					move_pointer_id = -999
 				else:
 					var start: Vector2 = pointer_start[event.index]
@@ -485,6 +504,7 @@ func _notification(what: int) -> void:
 		return
 	if BuildManager.is_moving:
 		BuildManager.cancel_move()
+		_restore_camera_focus()
 	move_pointer_id = -999
 	pointer_start.clear()
 	pointer_moved.clear()
