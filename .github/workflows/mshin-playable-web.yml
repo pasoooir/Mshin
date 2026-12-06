@@ -296,12 +296,18 @@ jobs:
               let luminanceMin = 255;
               let luminanceMax = 0;
               let sampleCount = 0;
+              const probeColorCounts = { camera: 0, city: 0, road: 0, gateway: 0, coast: 0 };
               for (let y = 0; y < bottom - top; y += stepY) {
                 for (let x = 0; x < regionWidth; x += stepX) {
                   const offset = (y * regionWidth + x) * 4;
                   const red = pixels[offset];
                   const green = pixels[offset + 1];
                   const blue = pixels[offset + 2];
+                  if (red > 190 && green < 105 && blue > 150) probeColorCounts.camera++;
+                  if (red < 105 && green > 155 && blue > 175) probeColorCounts.city++;
+                  if (red > 180 && green > 95 && green < 205 && blue < 115) probeColorCounts.road++;
+                  if (red > 185 && green > 180 && blue < 115) probeColorCounts.gateway++;
+                  if (red > 185 && green > 45 && green < 165 && blue < 115) probeColorCounts.coast++;
                   colors.add(((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4));
                   const luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
                   luminanceSum += luminance;
@@ -318,10 +324,15 @@ jobs:
                 luminanceStdDev: Math.sqrt(luminanceVariance),
                 luminanceRange: luminanceMax - luminanceMin,
                 sampleCount,
+                probeColorCounts,
                 sampleRegion: [left, top, right, bottom]
               };
             });
             console.log('[world pixel diagnostics] ' + JSON.stringify(worldPixels));
+            const probeCounts = worldPixels.probeColorCounts;
+            if (probeCounts.camera < 8 || probeCounts.city < 8 || probeCounts.road < 8 || probeCounts.gateway < 8 || probeCounts.coast < 8) {
+              throw new Error('3D render probe failed: expected camera/world marker pixels are missing ' + JSON.stringify(probeCounts));
+            }
             if (worldPixels.distinctQuantizedColors < 24 || worldPixels.luminanceStdDev < 3.0) {
               throw new Error('World rendering acceptance failed: the HUD-free central 3D scene lacks visible world detail (' + worldPixels.distinctQuantizedColors + ' colors, luminance stddev ' + worldPixels.luminanceStdDev.toFixed(2) + ')');
             }
