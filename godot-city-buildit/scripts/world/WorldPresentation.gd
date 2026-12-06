@@ -6,7 +6,6 @@ var is_presentation_ready := false
 var _startup_stage_started_msec := 0
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
-var _webgl_debug_sentinel: MeshInstance3D
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
@@ -55,35 +54,6 @@ func _quality_preset() -> Dictionary:
 	return GraphicsSettingsManager.get_quality_preset(GraphicsSettingsManager.quality)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	# Temporary CI-only probe: F9 toggles a high-contrast 3D box at the opening
-	# camera focal point to distinguish a broken world render pass from missing
-	# or out-of-frame world geometry. Remove after WebGL diagnosis.
-	if not OS.has_feature("web") or not (event is InputEventKey):
-		return
-	var key_event := event as InputEventKey
-	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_F9:
-		return
-	if is_instance_valid(_webgl_debug_sentinel):
-		_webgl_debug_sentinel.queue_free()
-		_webgl_debug_sentinel = null
-		print("[WebGLWorldVisibilityDiagnostic] sentinel=hidden")
-		return
-	var box := BoxMesh.new()
-	box.size = Vector3(10.0, 3.0, 10.0)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.0, 1.0, 1.0)
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_webgl_debug_sentinel = MeshInstance3D.new()
-	_webgl_debug_sentinel.name = "WebGLWorldRenderSentinel"
-	_webgl_debug_sentinel.mesh = box
-	_webgl_debug_sentinel.material_override = material
-	_webgl_debug_sentinel.position = Vector3(-9.0, 1.5, 2.5)
-	add_child(_webgl_debug_sentinel)
-	print("[WebGLWorldVisibilityDiagnostic] sentinel=visible position=%s" % str(_webgl_debug_sentinel.global_position))
-
-
 func _ready() -> void:
 	# Headless CI validates simulation and placement logic, not GPU geometry.
 	# Preserve the stable scene contract with lightweight Node3D markers while
@@ -100,6 +70,7 @@ func _ready() -> void:
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
+	_startup_stage_started_msec = Time.get_ticks_msec()
 	_build_environment()
 	await _yield_startup_frame("environment")
 	_build_terrain()
@@ -141,50 +112,12 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
+	var startup_duration := Time.get_ticks_msec() - _startup_stage_started_msec if _startup_stage_started_msec > 0 else 0
+	print("[WorldPresentation] Presentation ready after %d ms" % startup_duration)
 	presentation_ready.emit()
 	# Diagnostics must never delay the game's readiness signal.
 	call_deferred("_log_webgl_visibility_diagnostic")
 
-
-func _log_webgl_visibility_diagnostic() -> void:
-	if not OS.has_feature("web"):
-		return
-	var mesh_nodes := find_children("*", "MeshInstance3D", true, false)
-	var multimesh_nodes := find_children("*", "MultiMeshInstance3D", true, false)
-	var visible_mesh_count := 0
-	var surface_count := 0
-	for candidate in mesh_nodes:
-		var mesh_instance := candidate as MeshInstance3D
-		if not is_instance_valid(mesh_instance) or not mesh_instance.is_visible_in_tree() or mesh_instance.mesh == null:
-			continue
-		visible_mesh_count += 1
-		surface_count += mesh_instance.mesh.get_surface_count()
-	var viewport := get_viewport()
-	var active_camera := viewport.get_camera_3d()
-	var presentation_world_id := get_world_3d().get_instance_id() if get_world_3d() != null else 0
-	var viewport_world_id := viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0
-	var render_objects := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)
-	var render_primitives := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
-	var render_draw_calls := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
-	print("[WebGLWorldVisibilityDiagnostic] presentation_visible=%s mesh_nodes=%d visible_meshes=%d surfaces=%d multimeshes=%d presentation_world=%d viewport_world=%d viewport_disable_3d=%s transparent_bg=%s msaa_3d=%d render_objects=%d render_primitives=%d render_draw_calls=%d renderer=%s" % [str(is_visible_in_tree()), mesh_nodes.size(), visible_mesh_count, surface_count, multimesh_nodes.size(), presentation_world_id, viewport_world_id, str(viewport.disable_3d), str(viewport.transparent_bg), viewport.msaa_3d, render_objects, render_primitives, render_draw_calls, str(ProjectSettings.get_setting("rendering/renderer/rendering_method"))])
-	if is_instance_valid(active_camera):
-		print("[WebGLWorldVisibilityDiagnostic] camera=%s current=%s cull_mask=%d camera_world=%d position=%s rotation=%s" % [str(active_camera.get_path()), str(active_camera.current), active_camera.cull_mask, active_camera.get_world_3d().get_instance_id() if active_camera.get_world_3d() != null else 0, str(active_camera.global_position), str(active_camera.global_rotation_degrees)])
-		var viewport_rect := Rect2(Vector2.ZERO, viewport.get_visible_rect().size)
-		for sample_point in [Vector3(0.0, 0.0, 0.0), Vector3(-45.0, 0.0, 0.0), Vector3(-85.0, 0.0, 0.0), Vector3(110.0, 0.0, 0.0)]:
-			var behind := active_camera.is_position_behind(sample_point)
-			var projected := active_camera.unproject_position(sample_point)
-			print("[WebGLWorldVisibilityDiagnostic] sample=%s behind=%s projected=%s in_view=%s" % [str(sample_point), str(behind), str(projected), str(not behind and viewport_rect.has_point(projected))])
-	for node_name in ["NaturalTerrain", "CoastalWater", "ShallowWater", "ContinuousSandyBeach", "LandExpansionMarkers", "CoastalHighway"]:
-		var node := get_node_or_null(node_name)
-		if not is_instance_valid(node):
-			print("[WebGLWorldVisibilityDiagnostic] node=%s missing" % node_name)
-			continue
-		if node is MeshInstance3D:
-			var mesh_instance := node as MeshInstance3D
-			var world_bounds := mesh_instance.global_transform * mesh_instance.get_aabb() if mesh_instance.mesh != null else AABB()
-			print("[WebGLWorldVisibilityDiagnostic] node=%s visible=%s layers=%d surfaces=%d bounds=%s" % [node_name, str(mesh_instance.is_visible_in_tree()), mesh_instance.layers, mesh_instance.mesh.get_surface_count() if mesh_instance.mesh != null else 0, str(world_bounds)])
-		else:
-			print("[WebGLWorldVisibilityDiagnostic] node=%s visible=%s children=%d" % [node_name, str(node.is_visible_in_tree()), node.get_child_count()])
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
