@@ -225,35 +225,39 @@ static func touch_pair_distance(first: Vector2, second: Vector2) -> float:
 static func touch_pair_angle(first: Vector2, second: Vector2) -> float:
 	return (second - first).angle()
 
-static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2) -> Vector2:
-	# A stationary finger is a valid pivot: use the moving finger's full delta.
-	# When both fingers move, use their mean so a coordinated drag remains stable.
-	var first_length := first_delta.length()
-	var second_length := second_delta.length()
-	var first_active := first_length >= TWO_FINGER_ANGLE_DEADZONE_PIXELS
-	var second_active := second_length >= TWO_FINGER_ANGLE_DEADZONE_PIXELS
-	if not first_active and not second_active:
-		return Vector2.ZERO
-	var screen_delta := Vector2.ZERO
-	if first_active and second_active:
-		screen_delta = (first_delta + second_delta) * 0.5
-	elif first_active:
-		screen_delta = first_delta
+static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2, sensitivity: float = 0.18) -> Vector2:
+	# Preserve the legacy gesture contract used by gameplay input tests:
+	# one finger may remain still as the pivot while the other controls yaw/pitch.
+	const FIXED_FINGER_EPSILON := 3.0
+	const MOVING_FINGER_DEADZONE := 3.5
+	var active_delta := Vector2.ZERO
+	if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
+		active_delta = second_delta
+	elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
+		active_delta = first_delta
 	else:
-		screen_delta = second_delta
-	return Vector2(screen_delta.x, -screen_delta.y) * TWO_FINGER_ANGLE_SENSITIVITY
+		return Vector2.ZERO
+	var factor := clampf(sensitivity, 0.01, 1.0)
+	return Vector2(active_delta.x * factor, -active_delta.y * factor)
 
 
-static func is_radial_two_finger_motion(previous_first: Vector2, previous_second: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
-	# Pinch is the relative movement projected onto the fingers' connecting
-	# axis. Tangential movement has approximately zero radial projection.
-	var previous_axis := previous_second - previous_first
-	var axis_length := previous_axis.length()
-	if axis_length <= 0.001:
+static func is_radial_two_finger_motion(first_position: Vector2, second_position: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
+	# Radial movement toward/away from the other finger is a pinch, even
+	# though touch events arrive one pointer at a time and the other delta is
+	# temporarily zero. Tangential movement remains the angle gesture.
+	const FIXED_FINGER_EPSILON := 3.0
+	const MOVING_FINGER_DEADZONE := 3.5
+	var axis := second_position - first_position
+	if axis.length_squared() <= 0.0001:
 		return false
-	var relative_delta := second_delta - first_delta
-	var radial_pixels := absf(relative_delta.dot(previous_axis / axis_length))
-	return radial_pixels >= TWO_FINGER_RADIAL_MIN_PIXELS
+	var active_delta := Vector2.ZERO
+	if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
+		active_delta = second_delta
+	elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
+		active_delta = first_delta
+	else:
+		return false
+	return absf(active_delta.normalized().dot(axis.normalized())) >= 0.72
 
 
 static func wrapped_touch_angle_delta(previous_angle: float, current_angle: float) -> float:
