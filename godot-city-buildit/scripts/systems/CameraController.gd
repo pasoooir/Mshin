@@ -42,6 +42,7 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
 var _webgl_gesture_diagnostic_count: int = 0
+var _webgl_world_visibility_diagnostic_count: int = 0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -731,6 +732,37 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 		var active_camera := get_viewport().get_camera_3d()
 		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s scaled=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
 		_webgl_pan_diagnostic_count += 1
+	_log_webgl_world_visibility_diagnostic()
+
+func _log_webgl_world_visibility_diagnostic() -> void:
+	if not OS.has_feature("web") or _webgl_world_visibility_diagnostic_count >= 8:
+		return
+	if not is_instance_valid(camera) or not camera.is_inside_tree():
+		return
+	var scene := get_tree().current_scene
+	if not is_instance_valid(scene):
+		return
+	var terrain_nodes := scene.find_children("NaturalTerrain", "MeshInstance3D", true, false)
+	var terrain_state := "MISSING"
+	if not terrain_nodes.is_empty():
+		var terrain := terrain_nodes[0] as MeshInstance3D
+		var bounds := terrain.get_aabb()
+		var terrain_center := terrain.global_transform * bounds.get_center()
+		terrain_state = "visible=%s global=%s center=%s center_behind=%s camera=%s" % [
+			str(terrain.is_visible_in_tree()),
+			str(terrain.global_position),
+			str(terrain_center),
+			str(camera.is_position_behind(terrain_center)),
+			str(camera.global_position)
+		]
+	print("[WebGLWorldVisibilityDiagnostic] sample=%d rig=%s pitch=%.2f zoom=%.2f terrain=%s" % [
+		_webgl_world_visibility_diagnostic_count,
+		str(global_position),
+		camera_pitch_degrees,
+		current_zoom,
+		terrain_state
+	])
+	_webgl_world_visibility_diagnostic_count += 1
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
