@@ -329,6 +329,22 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/03-medium-zoom.png');
+          // Coordinated vertical movement of both fingers is the dedicated tilt gesture.
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [touch(9, centerX - 62, centerY), touch(10, centerX + 62, centerY)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [touch(9, centerX - 62, centerY - 28), touch(10, centerX + 62, centerY - 28)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [touch(9, centerX - 62, centerY - 56), touch(10, centerX + 62, centerY - 56)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          await page.waitForTimeout(400);
+          await capture('artifacts/visual-acceptance/04-after-two-finger-tilt.png');
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
             touchPoints: [touch(3, centerX, centerY)]
@@ -369,7 +385,7 @@ jobs:
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 115, canvasBounds.y + canvasBounds.height * 0.52 + 8, { steps: 14 });
           await page.mouse.up({ button: 'middle' });
           await page.waitForTimeout(1500);
-          await capture('artifacts/visual-acceptance/04-highway-detail.png');
+          await capture('artifacts/visual-acceptance/05-highway-detail.png');
           await touchSession.detach();
           const captureHashes = await Promise.all(captures.map(async name => {
             const bytes = await (await import('node:fs/promises')).readFile('artifacts/visual-acceptance/' + name);
@@ -392,13 +408,13 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'dismiss first-run coach', 'mouse wheel zoom', 'middle-button camera pan', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'dismiss first-run coach', 'mouse wheel zoom', 'middle-button camera pan', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'two-finger coordinated vertical tilt', 'one-finger pan', 'highway gateway pan and pinch'],
             captureHashes,
             distinctCaptureCount,
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          const requiredCaptures = ['01-overview.png', '02-near-zoom.png', '03-medium-zoom.png', '04-highway-detail.png'];
+          const requiredCaptures = ['01-overview.png', '02-near-zoom.png', '03-medium-zoom.png', '04-after-two-finger-tilt.png', '05-highway-detail.png'];
           const missingCaptures = requiredCaptures.filter(name => !captures.includes(name));
           if (missingCaptures.length > 0) {
             throw new Error('Visual acceptance is missing required baseline PNG captures: ' + missingCaptures.join(', ') + '; received ' + captures.join(', '));
