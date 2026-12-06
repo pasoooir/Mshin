@@ -137,28 +137,13 @@ var crafted_items := {
 	"grilled_beef_plate": {"name":"Grilled Beef Plate", "time":3600.0, "time_sec":3600, "value":1650, "requires":{"beef":1,"vegetables":1,"herbs":1}, "level":6, "store":"restaurant_traditional", "source":"Mshin custom design"},
 	"cheese_pasta": {"name":"Cheese Pasta", "time":2700.0, "time_sec":2700, "value":2300, "requires":{"flour_bag":1,"cheese":1,"cream":1}, "level":8, "store":"restaurant_traditional", "source":"Mshin custom design"},
 	"berry_pie": {"name":"Berry Pie", "time":4500.0, "time_sec":4500, "value":2450, "requires":{"flour_bag":1,"fruit_berries":1,"cream":1}, "level":10, "store":"restaurant_traditional", "source":"Mshin custom design"},
+	# Mshin-designed playable variant: source table uses Textiles x4; references disagree on x3 vs x4.
+	"tapestries": {"name":"Tapestry", "time":12600.0, "time_sec":12600, "value":2560, "requires":{"textiles":4,"paint":2,"glue":2}, "level":12, "store":"restoration_office", "source":"Mshin custom design; Bureau table variant selected (Textiles x4); source conflict acknowledged"},
 
 }
 
-# Tapestry's current Bureau table documents Textiles x4, while its product page
-# still lists Textiles x3. Keep both candidates explicit and production disabled.
-var store_catalog := {
-	"restoration_office": [
-		{
-			"id":"tapestries",
-			"name":"Tapestry",
-			"time_sec":12600,
-			"value":2560,
-			"candidate_inputs":[
-				{"textiles":3,"paint":2,"glue":2},
-				{"textiles":4,"paint":2,"glue":2}
-			],
-			"recipe_conflict":true,
-			"unlock_level_verified":false,
-			"source":"Fandom 2024 Bureau table vs product page conflict: Textiles x3 vs x4; unlock level unresolved"
-		}
-	]
-}
+# Every commercial store currently has an active, selectable recipe set.
+var store_catalog := {}
 
 # Residential material plans below are Mshin fallback templates, not an exact
 # SimCity BuildIt plan-roll table. The reference system randomizes material type
