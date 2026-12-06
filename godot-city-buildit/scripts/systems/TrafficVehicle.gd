@@ -269,6 +269,8 @@ func _build_vehicle_mesh() -> void:
 		paint_material.albedo_color = body_color
 		paint_material.metallic = 0.42
 
+	var bus_length: float = 0.0
+
 	match vehicle_class:
 		"semi_truck":
 			vehicle_length = 16.0
@@ -307,7 +309,7 @@ func _build_vehicle_mesh() -> void:
 			_add_wheel_set(1.22, 0.42, [{"z": -2.7, "dual": false}, {"z": 2.25, "dual": true}, {"z": 3.15, "dual": true}], tire_material, rim_material)
 		"bus", "coach":
 			vehicle_length = 12.8 if vehicle_class == "coach" else 11.8
-			var bus_length := vehicle_length - 0.35
+			bus_length = vehicle_length - 0.35
 			_add_box("BusChassis", Vector3(2.38, 0.42, bus_length), Vector3(0.0, 0.66, 0.0), chassis_material)
 			_add_box("BusBody", Vector3(2.48, 2.85, bus_length), Vector3(0.0, 1.95, 0.0), paint_material)
 			_add_box("BusRoof", Vector3(2.42, 0.16, bus_length - 0.4), Vector3(0.0, 3.43, 0.0), paint_material)
