@@ -399,6 +399,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_single_touch_position = touch_points[remaining_ids[0]]
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
+			last_pinch_angle = 0.0
+			_two_finger_mode = &""
+			_two_finger_dirty_ids.clear()
+			_two_finger_applied_points.clear()
+			_two_finger_applied_distance = 0.0
+			if touch_points.size() >= 2:
+				_update_pinch_baseline()
 		_refresh_processing()
 	elif event is InputEventScreenDrag:
 		if not touch_points.has(event.index):
