@@ -96,6 +96,9 @@ func _on_node_added(node: Node) -> void:
 func _process(delta: float) -> void:
 	if quality != "low" or delta <= 0.0:
 		return
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	if renderer == "gl_compatibility":
+		return
 	_adaptive_sample_elapsed += delta
 	if _adaptive_sample_elapsed < ADAPTIVE_SAMPLE_SECONDS:
 		return
