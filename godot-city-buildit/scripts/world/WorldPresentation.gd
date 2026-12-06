@@ -122,7 +122,9 @@ func _log_world_render_contract() -> void:
 	var viewport := get_viewport()
 	var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
 	var presentation_world := get_world_3d()
-	var parent_world := get_parent().get_world_3d() if is_instance_valid(get_parent()) else null
+	var parent_world: World3D = null
+	if is_instance_valid(get_parent()):
+		parent_world = get_parent().get_world_3d()
 	print("[WorldRenderAudit] viewport=%s size=%s camera=%s camera_current=%s camera_world=%s presentation_world=%s parent_world=%s" % [
 		str(viewport.get_instance_id()) if is_instance_valid(viewport) else "none",
 		str(viewport.get_visible_rect().size) if is_instance_valid(viewport) else "none",
