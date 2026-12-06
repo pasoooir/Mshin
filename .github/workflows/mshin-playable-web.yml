@@ -272,6 +272,32 @@ jobs:
               throw new Error('WebGL canvas capture is empty or below the mobile acceptance resolution');
             }
             await writeFile(path, png);
+            const worldPixels = await mobileCanvas.evaluate(canvas => {
+              const probe = document.createElement('canvas');
+              probe.width = canvas.width;
+              probe.height = canvas.height;
+              const context = probe.getContext('2d', { willReadFrequently: true });
+              context.drawImage(canvas, 0, 0);
+              const left = Math.floor(canvas.width * 0.12);
+              const right = Math.ceil(canvas.width * 0.88);
+              const top = Math.floor(canvas.height * 0.20);
+              const bottom = Math.ceil(canvas.height * 0.78);
+              const stepX = Math.max(1, Math.floor((right - left) / 48));
+              const stepY = Math.max(1, Math.floor((bottom - top) / 28));
+              const colors = new Set();
+              for (let y = top; y < bottom; y += stepY) {
+                for (let x = left; x < right; x += stepX) {
+                  const offset = (y * canvas.width + x) * 4;
+                  const pixel = context.getImageData(x, y, 1, 1).data;
+                  colors.add(((pixel[0] >> 4) << 8) | ((pixel[1] >> 4) << 4) | (pixel[2] >> 4));
+                }
+              }
+              return { distinctQuantizedColors: colors.size, sampleRegion: [left, top, right, bottom] };
+            });
+            console.log('[world pixel diagnostics] ' + JSON.stringify(worldPixels));
+            if (worldPixels.distinctQuantizedColors < 24) {
+              throw new Error('World rendering acceptance failed: the central 3D scene is still a near-uniform clear/terrain color (' + worldPixels.distinctQuantizedColors + ' sampled colors)');
+            }
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
@@ -363,7 +389,7 @@ jobs:
           // corridor (world X=-85) after the touch gesture coverage.
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5, canvasBounds.y + canvasBounds.height * 0.52);
           await page.mouse.down({ button: 'middle' });
-          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 115, canvasBounds.y + canvasBounds.height * 0.52 + 8, { steps: 14 });
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 420, canvasBounds.y + canvasBounds.height * 0.52 + 8, { steps: 28 });
           await page.mouse.up({ button: 'middle' });
           await page.waitForTimeout(1500);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
@@ -374,8 +400,11 @@ jobs:
           }));
           const distinctCaptureCount = new Set(captureHashes.map(entry => entry[1])).size;
           console.log('[visual capture diagnostics] distinct PNG frames=' + distinctCaptureCount + '/' + captureHashes.length);
-          if (distinctCaptureCount < 2) {
-            throw new Error('Camera acceptance failed: overview and highway captures are pixel-identical; camera input did not visibly change the rendered world');
+          if (distinctCaptureCount < 3) {
+            throw new Error('Camera acceptance failed: fewer than three distinct camera views were captured');
+          }
+          if (captureHashes[2][1] === captureHashes[3][1]) {
+            throw new Error('Highway acceptance failed: the highway-detail capture is identical to medium zoom; the camera never reached a distinct motorway view');
           }
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
