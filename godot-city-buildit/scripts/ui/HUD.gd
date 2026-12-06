@@ -5491,11 +5491,9 @@ func _close_storage_panel() -> void:
 	storage_overlay = null
 	storage_panel = null
 
-func open_trade_panel(tab: String = "depot", building: Building = null) -> void:
+func open_trade_panel(tab: String = "depot") -> void:
 	BuildManager.cancel_placement()
 	_show_trade_panel(tab)
-	if is_instance_valid(building):
-		_focus_camera_on_building(building)
 
 func _close_trade_panel() -> void:
 	_restore_camera_focus()
