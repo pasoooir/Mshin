@@ -54,7 +54,7 @@ func _ready() -> void:
 	# Align the opening view with the west-to-east highway gateway, starter road,
 	# city plots and Pacific coastline. A -90 degree yaw looks along the X axis;
 	# the -36 m focus point keeps the gateway near the lower frame and the coast ahead.
-	global_position = Vector3(-36.0, 0.0, 0.0)
+	global_position = Vector3(-52.0, 0.0, 0.0)
 	camera.fov = 62.0
 	# Explicitly retain a long world-view range for the 1,100 m offshore mesh.
 	# Godot 4.3 defaults to 4,000 m; do not reduce it for the mobile city camera.
@@ -241,7 +241,7 @@ func adjust_tilt(delta_degrees: float) -> void:
 	_refresh_processing()
 
 func reset_view() -> void:
-	focus_target = Vector3(-36.0, 0.0, 0.0)
+	focus_target = Vector3(-52.0, 0.0, 0.0)
 	focus_zoom_target = 64.0
 	_orbit_target_degrees = -90.0
 	_tilt_target_degrees = 42.0
