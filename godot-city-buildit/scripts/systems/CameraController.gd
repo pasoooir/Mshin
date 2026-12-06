@@ -43,6 +43,8 @@ var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
 var _webgl_gesture_diagnostic_count: int = 0
 var _cached_pan_sensitivity: float = 0.85
+var _pending_pan_delta: Vector3 = Vector3.ZERO
+var _pan_update_queued: bool = false
 
 const BASE_CAMERA_DISTANCE := 70.0
 const BASE_CAMERA_FOV := 62.0
@@ -739,14 +741,42 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 	is_focus_animating = false
 	var world_delta: Vector3 = previous_ground - current_ground
 	var scaled_delta := scale_pan_delta(world_delta, _effective_pan_sensitivity())
-	global_position += scaled_delta
-	global_position.y = 0.0
-	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
-	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_queue_camera_pan(scaled_delta)
 	if OS.has_feature("web") and _webgl_pan_diagnostic_count < 16:
 		var active_camera := get_viewport().get_camera_3d()
-		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s scaled=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
+		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s queued=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
 		_webgl_pan_diagnostic_count += 1
+
+func _queue_camera_pan(delta: Vector3) -> void:
+	if not is_finite(delta.x) or not is_finite(delta.z):
+		return
+	_pending_pan_delta += Vector3(delta.x, 0.0, delta.z)
+	if _pan_update_queued:
+		return
+	_pan_update_queued = true
+	call_deferred("_apply_deferred_camera_pan")
+
+func _apply_deferred_camera_pan() -> void:
+	_pan_update_queued = false
+	if not is_inside_tree():
+		_pending_pan_delta = Vector3.ZERO
+		return
+	var delta := _pending_pan_delta
+	_pending_pan_delta = Vector3.ZERO
+	if not is_finite(delta.x) or not is_finite(delta.z):
+		return
+	var candidate := global_position + delta
+	candidate.x = clampf(candidate.x, world_min_x, world_max_x)
+	candidate.y = 0.0
+	candidate.z = clampf(candidate.z, world_min_z, world_max_z)
+	if not is_finite(candidate.x) or not is_finite(candidate.z):
+		return
+	global_position = candidate
+	force_update_transform()
+	if is_instance_valid(camera) and camera.is_inside_tree():
+		camera.force_update_transform()
+		if not camera.current:
+			camera.make_current()
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
