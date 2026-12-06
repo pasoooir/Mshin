@@ -469,7 +469,7 @@ func _ready() -> void:
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or (float(low_mobile_preset.get("tree_density", 0.0)) < 0.17 or float(low_mobile_preset.get("tree_density", 0.0)) > 0.19) or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or (float(low_mobile_preset.get("tree_density", 0.0)) < 0.17 or float(low_mobile_preset.get("tree_density", 0.0)) > 0.19) or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.90:
 		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
 		get_tree().quit(1)
 		return

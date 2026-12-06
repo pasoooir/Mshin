@@ -42,6 +42,7 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
 var _webgl_gesture_diagnostic_count: int = 0
+var _cached_pan_sensitivity: float = 0.85
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -80,6 +81,9 @@ func _ready() -> void:
 	camera.make_current()
 	call_deferred("_log_webgl_camera_diagnostics")
 	_ensure_camera_actions()
+	_refresh_cached_pan_sensitivity()
+	if GraphicsSettingsManager != null and not GraphicsSettingsManager.quality_changed.is_connected(_on_graphics_quality_changed):
+		GraphicsSettingsManager.quality_changed.connect(_on_graphics_quality_changed)
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	focus_target = global_position
@@ -197,12 +201,22 @@ static func scale_pan_delta(world_delta: Vector3, sensitivity: float) -> Vector3
 	return Vector3(world_delta.x * factor, 0.0, world_delta.z * factor)
 
 
-func _effective_pan_sensitivity() -> float:
+func _refresh_cached_pan_sensitivity() -> void:
+	_cached_pan_sensitivity = clampf(pan_screen_sensitivity, 0.1, 1.0)
 	if GraphicsSettingsManager != null:
 		var preset := GraphicsSettingsManager.get_quality_preset(GraphicsSettingsManager.quality)
 		if not preset.is_empty():
-			return float(preset.get("camera_pan_sensitivity", pan_screen_sensitivity))
-	return pan_screen_sensitivity
+			_cached_pan_sensitivity = clampf(float(preset.get("camera_pan_sensitivity", pan_screen_sensitivity)), 0.1, 1.0)
+
+
+func _on_graphics_quality_changed(_quality: String, settings: Dictionary) -> void:
+	# Quality changes are rare; refresh once here instead of duplicating the
+	# preset dictionary for every pointer-move event during camera panning.
+	_cached_pan_sensitivity = clampf(float(settings.get("camera_pan_sensitivity", pan_screen_sensitivity)), 0.1, 1.0)
+
+
+func _effective_pan_sensitivity() -> float:
+	return _cached_pan_sensitivity
 
 static func interpolate_focus(current: Vector3, target: Vector3, delta: float, smoothing: float) -> Vector3:
 	var weight := 1.0 - exp(-maxf(0.0, smoothing) * maxf(0.0, delta))

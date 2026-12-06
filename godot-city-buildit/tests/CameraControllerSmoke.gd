@@ -25,6 +25,7 @@ func _run() -> void:
 
 	_check(rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") == camera, "camera rig hierarchy")
 	_check(absf(float(rig.get("current_zoom")) - 70.0) < 0.01, "default camera distance")
+	_check(absf(float(rig.call("_effective_pan_sensitivity")) - 0.90) < 0.001, "low-tier camera pan sensitivity is cached and responsive")
 
 	rig.call("_zoom", 10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
