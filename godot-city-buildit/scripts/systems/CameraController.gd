@@ -310,10 +310,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_two_finger_mode = &""
 			_two_finger_dirty_ids.clear()
 			_two_finger_applied_points.clear()
-			if touch_points.size() >= 2:
-				_update_pinch_baseline()
-			last_pinch_angle = 0.0
-			_two_finger_mode = &""
+			_two_finger_applied_distance = 0.0
 			_last_single_touch_position = Vector2.ZERO
 			pan_velocity = Vector2.ZERO
 			is_mouse_panning = false
@@ -443,6 +440,7 @@ func _reset_touch_session() -> void:
 	_two_finger_mode = &""
 	_two_finger_dirty_ids.clear()
 	_two_finger_applied_points.clear()
+	_two_finger_applied_distance = 0.0
 	_last_single_touch_position = Vector2.ZERO
 	pan_velocity = Vector2.ZERO
 	is_mouse_panning = false
