@@ -372,6 +372,10 @@ func _ready() -> void:
 	# Compatibility/WebGL terrain uses authored, unshaded vertex colours so the palette
 	# is not washed out by stacked lighting or the old procedural spatial shader.
 	var terrain_material_source := world_source
+	if not world_source.contains("const CHUNK_COUNT := 4") or not world_source.contains("terrain_chunk.name = \"NaturalTerrainChunk_%d_%d\"") or not world_source.contains("terrain_root.add_child(terrain_chunk)"):
+		push_error("[VisualPresentationSmoke] Natural terrain must use bounded spatial chunks so WebGL frustum culling cannot hide the entire city ground")
+		get_tree().quit(1)
+		return
 	for required_terrain_layer in [
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
 		"var macro_field := sin(point.x * 0.019 + point.z * 0.015)",
