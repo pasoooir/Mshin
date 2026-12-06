@@ -29,15 +29,19 @@ func _run() -> void:
 	var stable_camera_position: Vector3 = camera.position
 	var default_camera_fov := camera.fov
 	rig.call("_zoom", -6.0)
+	await get_tree().process_frame
 	_check(camera.position.is_equal_approx(stable_camera_position), "perspective zoom preserves camera transform")
 	_check(camera.fov < default_camera_fov, "zoom-in narrows perspective FOV")
 	rig.call("_zoom", 6.0)
+	await get_tree().process_frame
 	_check(camera.position.is_equal_approx(stable_camera_position), "zoom-out preserves camera transform")
 	_check(absf(camera.fov - default_camera_fov) < 0.01, "default zoom restores baseline FOV")
 
 	rig.call("_zoom", 10000.0)
+	await get_tree().process_frame
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
+	await get_tree().process_frame
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
 
 	rig.call("adjust_orbit", 45.0)

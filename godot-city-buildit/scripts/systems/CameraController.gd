@@ -763,7 +763,18 @@ func _zoom(amount: float) -> void:
 	if not is_valid_camera_value(next_zoom):
 		return
 	current_zoom = next_zoom
+	# Apply projection changes at the deferred frame boundary, not while Godot
+	# is dispatching the wheel/pinch input event. Flush the transform explicitly
+	# so WebGL Compatibility receives one coherent camera state for the next draw.
+	call_deferred("_apply_deferred_camera_zoom")
+
+func _apply_deferred_camera_zoom() -> void:
+	if not is_instance_valid(camera) or not camera.is_inside_tree():
+		return
 	_update_camera_transform()
+	camera.force_update_transform()
+	if not camera.current:
+		camera.make_current()
 
 func _update_camera_transform() -> void:
 	if not is_instance_valid(camera):
