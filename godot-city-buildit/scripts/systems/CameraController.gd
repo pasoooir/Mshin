@@ -12,7 +12,7 @@ extends Node3D
 @export var world_max_x: float = 60.0
 @export var world_min_z: float = -240.0
 @export var world_max_z: float = 240.0
-@export_range(20.0, 90.0, 1.0) var camera_pitch_degrees: float = 25.0
+@export_range(20.0, 90.0, 1.0) var camera_pitch_degrees: float = 42.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.85
@@ -34,7 +34,7 @@ var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
 var is_focus_animating := false
 var _orbit_target_degrees: float = -45.0
-var _tilt_target_degrees: float = 25.0
+var _tilt_target_degrees: float = 42.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -244,7 +244,7 @@ func reset_view() -> void:
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 64.0
 	_orbit_target_degrees = -45.0
-	_tilt_target_degrees = 25.0
+	_tilt_target_degrees = 42.0
 	pan_velocity = Vector2.ZERO
 	is_focus_animating = true
 	_refresh_processing()
