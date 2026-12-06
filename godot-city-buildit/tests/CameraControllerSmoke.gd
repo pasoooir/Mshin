@@ -39,6 +39,7 @@ func _run() -> void:
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 20.0) < 0.01, "low-angle tilt bound")
 
 	rig.call("reset_view")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 90.0) < 0.01, "reset yaw returns to the west-entry highway-to-coast axis")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 42.0) < 0.01, "reset tilt target")
 	_check(absf(float(rig.get("focus_zoom_target")) - 64.0) < 0.01, "reset returns to starter-city framing distance")
