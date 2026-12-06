@@ -22,7 +22,7 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 - `CameraController`: single owner of camera motion, smoothing, bounds, reset/focus and desktop actions.
 - `CityInput`: retains taps, long-press, building placement/move and road strokes. A drag only transfers to camera after the existing tap slop; road-mode strokes remain exclusively owned by RoadSystem/CityInput.
 - HUD camera controls: compact translucent orbit/tilt/reset controls; no required stationary-finger gesture.
-- Two-finger mobile gesture: pinch zoom plus midpoint focal anchoring only. No twist or one-finger-anchor tilt inference.
+- Two-finger mobile gesture: pinch zoom with midpoint focal anchoring; when one finger remains stationary, vertical movement of the other adjusts camera pitch and tangential movement adjusts yaw. Radial movement remains a pinch.
 - Desktop InputMap: middle mouse pan, wheel zoom, configurable orbit/tilt actions and reset action.
 
 ## Gesture ownership table
@@ -33,7 +33,7 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 | Road construction mode | CityInput/RoadSystem | Road stroke; no camera takeover |
 | Building tap/hold | CityInput | Select/move contract preserved |
 | One-finger city drag after tap slop | CameraController | Pan until all pointers release/cancel |
-| Two-finger city gesture | CameraController | Pinch + focal midpoint; no twist/tilt |
+| Two-finger city gesture | CameraController | Pinch + focal midpoint; stationary-anchor vertical drag tilts; tangential drag orbits |
 | Desktop middle drag | CameraController | Pan |
 | Desktop wheel | CameraController | Zoom |
 | HUD camera controls / desktop actions | CameraController | Orbit, tilt, reset |

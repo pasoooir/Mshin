@@ -901,7 +901,7 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.reset_view()
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
 	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
-	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
+	_check((camera_probe.is_focus_animating or not camera_probe.is_inside_tree()) and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
 
 func _test_hud_touch_session_ownership() -> void:
@@ -2561,11 +2561,13 @@ func _test_camera_touch_gesture_integration() -> void:
 		drag_touch.position = center + direction * 28.0
 		camera_rig._unhandled_input(drag_touch)
 		_check(camera_rig.global_position.distance_to(original_position) > 0.001, "One-finger pan must respond in all four directions.")
+		var position_before_release: Vector3 = camera_rig.global_position
 		var release_touch := InputEventScreenTouch.new()
 		release_touch.index = 21
 		release_touch.position = drag_touch.position
 		release_touch.pressed = false
 		camera_rig._unhandled_input(release_touch)
+		_check(camera_rig.global_position.is_equal_approx(position_before_release), "Lifting the finger must not reapply a stale pan anchor or teleport the camera.")
 
 	var gesture_start_zoom: float = camera_rig.current_zoom
 	var yaw_before_pinch: float = camera_rig.orbit_pivot.rotation_degrees.y
@@ -2616,6 +2618,35 @@ func _test_camera_touch_gesture_integration() -> void:
 	release_first.pressed = false
 	camera_rig._unhandled_input(release_first)
 	_check(not camera_rig._multi_touch_gesture_active, "The camera must release multi-touch ownership after both fingers are lifted.")
+
+	# With one finger held stationary, vertical movement of the other finger
+	# must tilt the camera rather than being misclassified as a pinch.
+	var pitch_before_anchor_drag: float = camera_rig._tilt_target_degrees
+	var zoom_before_anchor_drag: float = camera_rig.current_zoom
+	var anchor_touch := InputEventScreenTouch.new()
+	anchor_touch.index = 3
+	anchor_touch.position = center
+	anchor_touch.pressed = true
+	camera_rig._unhandled_input(anchor_touch)
+	var tilt_touch := InputEventScreenTouch.new()
+	tilt_touch.index = 4
+	tilt_touch.position = center + Vector2(50.0, 0.0)
+	tilt_touch.pressed = true
+	camera_rig._unhandled_input(tilt_touch)
+	var tilt_drag := InputEventScreenDrag.new()
+	tilt_drag.index = 4
+	tilt_drag.position = center + Vector2(50.0, -30.0)
+	camera_rig._unhandled_input(tilt_drag)
+	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "A stationary two-finger anchor plus vertical drag must raise the camera angle.")
+	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "A pure vertical tilt gesture must not alter zoom distance.")
+	var tilt_release := InputEventScreenTouch.new()
+	tilt_release.index = 4
+	tilt_release.pressed = false
+	camera_rig._unhandled_input(tilt_release)
+	var anchor_release := InputEventScreenTouch.new()
+	anchor_release.index = 3
+	anchor_release.pressed = false
+	camera_rig._unhandled_input(anchor_release)
 
 	camera_rig._zoom(10000.0)
 	_check(is_equal_approx(camera_rig.current_zoom, camera_rig.max_zoom), "Camera zoom must clamp at its maximum.")

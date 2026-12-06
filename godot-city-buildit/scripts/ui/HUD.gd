@@ -2302,6 +2302,7 @@ func _on_roads_pressed() -> void:
 func open_construction_cancel_panel(building: Building) -> void:
 	if not is_instance_valid(building) or building.status != "constructing":
 		return
+	_focus_camera_on_building(building)
 	var refund_lines: Array[String] = []
 	var refund_total := 0
 	for item_id in building.construction_reserved_bom:
@@ -2318,7 +2319,9 @@ func open_construction_cancel_panel(building: Building) -> void:
 	dialog.get_ok_button().disabled = false
 	dialog.confirmed.connect(_cancel_construction_site.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
+	dialog.confirmed.connect(_restore_camera_focus)
 	dialog.canceled.connect(dialog.queue_free)
+	dialog.canceled.connect(_restore_camera_focus)
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(480, 300))
 
@@ -2342,6 +2345,7 @@ func _cancel_construction_site(building: Building) -> void:
 func open_building_upgrade_panel(building: Building) -> void:
 	if not is_instance_valid(building) or building.status != "completed":
 		return
+	_focus_camera_on_building(building)
 	var stage := int(building.upgrade_stage)
 	var cost := BuildManager.get_non_residential_upgrade_cost(building.building_type, stage)
 	var duration := BuildManager.get_non_residential_upgrade_duration_seconds(building.building_type, stage)
@@ -2378,7 +2382,9 @@ func open_building_upgrade_panel(building: Building) -> void:
 		dialog.get_ok_button().disabled = false
 		dialog.confirmed.connect(_start_non_residential_upgrade.bind(building))
 	dialog.confirmed.connect(dialog.queue_free)
+	dialog.confirmed.connect(_restore_camera_focus)
 	dialog.canceled.connect(dialog.queue_free)
+	dialog.canceled.connect(_restore_camera_focus)
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(480, 340))
 
@@ -2461,6 +2467,7 @@ func open_production_panel(building: Building) -> void:
 	_close_trade_panel()
 	_close_epic_project_panel()
 	_close_production_panel()
+	_focus_camera_on_building(building)
 	_production_building = building
 	_production_orbit_buttons.clear()
 	if is_instance_valid(_production_world_orbit):
@@ -4024,7 +4031,24 @@ func _update_production_timers() -> void:
 	if need_rebuild:
 		open_production_panel(_production_building)
 
+
+
+func _focus_camera_on_building(building: Building) -> void:
+	if not is_instance_valid(building) or not building.is_inside_tree():
+		return
+	var scene := get_tree().current_scene
+	var camera_rig = scene.get_node_or_null("CameraRig") if is_instance_valid(scene) else null
+	if is_instance_valid(camera_rig) and camera_rig.has_method("focus_on"):
+		camera_rig.call("focus_on", building.global_position, 18.0)
+
+func _restore_camera_focus() -> void:
+	var scene := get_tree().current_scene
+	var camera_rig = scene.get_node_or_null("CameraRig") if is_instance_valid(scene) else null
+	if is_instance_valid(camera_rig) and camera_rig.has_method("restore_focus"):
+		camera_rig.call("restore_focus")
+
 func _close_production_panel() -> void:
+	_restore_camera_focus()
 	_clear_production_timer_tracking()
 	_touch_selected_production_item = ""
 	_touch_selected_production_building_id = 0
@@ -4629,6 +4653,7 @@ func open_residential_panel(building: Building) -> void:
 	_close_storage_panel()
 	_close_trade_panel()
 	_close_epic_project_panel()
+	_focus_camera_on_building(building)
 	building.set_residential_plan_selected(true)
 	_residential_orbit_buttons.clear()
 	_residential_building = building
@@ -5169,6 +5194,7 @@ func _on_epic_project_state_changed() -> void:
 		_open_epic_project_panel(_epic_panel_building)
 
 func _close_epic_project_panel() -> void:
+	_restore_camera_focus()
 	if is_instance_valid(epic_project_overlay):
 		epic_project_overlay.queue_free()
 	epic_project_overlay = null
@@ -5201,6 +5227,7 @@ func _get_residential_utility_load_preview(building: Building) -> String:
 
 
 func _close_residential_panel() -> void:
+	_restore_camera_focus()
 	_residential_building = null
 	_residential_orbit_buttons.clear()
 	if is_instance_valid(_residential_world_orbit):
@@ -5469,6 +5496,7 @@ func open_trade_panel(tab: String = "depot") -> void:
 	_show_trade_panel(tab)
 
 func _close_trade_panel() -> void:
+	_restore_camera_focus()
 	if is_instance_valid(trade_overlay):
 		trade_overlay.queue_free()
 	trade_overlay = null
