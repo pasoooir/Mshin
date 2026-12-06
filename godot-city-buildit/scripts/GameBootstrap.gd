@@ -29,7 +29,7 @@ func _restore_city() -> void:
 
 	SaveManager.persistence_ready = true
 	var tutorial_guide = get_tree().current_scene.get_node_or_null("TutorialGuide") if get_tree().current_scene else null
-	var tutorial_is_active := is_instance_valid(tutorial_guide) and tutorial_guide.get("tutorial_enabled") == true and not tutorial_guide.get("completed") == true
+	var tutorial_is_active: bool = is_instance_valid(tutorial_guide) and (tutorial_guide.get("tutorial_enabled") == true) and (tutorial_guide.get("completed") != true)
 	if status and not account_ready and not tutorial_is_active:
 		status.text = "Your city is ready. Select Residential and place your first house beside a road."
 
