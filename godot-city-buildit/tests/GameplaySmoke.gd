@@ -8026,6 +8026,8 @@ func _test_world_presentation_mobile_shadow_budget() -> void:
 		# and visual acceptance remain in visual_presentation_smoke.gd.
 		var presentation_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 		var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
+		var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
+		_check(camera_source.contains("var current_zoom: float = 64.0") and camera_source.contains("focus_zoom_target = 64.0"), "The first-run mobile camera must frame the starter city instead of opening at distant zoom.")
 		_check(presentation_source.contains("func _build_tree_belts(") and presentation_source.contains("func _build_grass_detail("), "World presentation must retain its dedicated tree-belt and grass-detail builders.")
 		_check(foliage_source.contains("TreeCanopies_") and foliage_source.contains("TreeTrunks") and presentation_source.contains("TreeContactShadows"), "Foliage batches must retain separate canopy, trunk and contact-shadow layers.")
 		_check(foliage_source.contains("SHADOW_CASTING_SETTING_OFF") and foliage_source.contains("visibility_range_end"), "Foliage LOD must preserve its authored mobile shadow and visibility budgets.")
