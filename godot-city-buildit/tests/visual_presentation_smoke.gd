@@ -12,6 +12,15 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	if renderer == "gl_compatibility" and not is_equal_approx(float(GraphicsSettingsManager.get_quality_preset("low").get("scale", 0.0)), 0.54):
+		push_error("[VisualPresentationSmoke] Low preset must retain its mobile target scale in settings; renderer override is applied at runtime.")
+		get_tree().quit(1)
+		return
+	if not FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd").contains("var effective_scale := 1.0 if renderer == \"gl_compatibility\" else requested_scale"):
+		push_error("[VisualPresentationSmoke] GL Compatibility must render 3D at native resolution to avoid blank WebGL composition.")
+		get_tree().quit(1)
+		return
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
