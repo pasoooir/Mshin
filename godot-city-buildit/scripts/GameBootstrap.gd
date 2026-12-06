@@ -25,6 +25,14 @@ func _restore_city() -> void:
 			float(camera_rig.get("current_zoom")) if is_instance_valid(camera_rig) else -1.0,
 			str(world_presentation.is_visible_in_tree()) if is_instance_valid(world_presentation) else "missing"
 		])
+		if is_instance_valid(road_system):
+			print("[WebGLWorldBootstrapDiagnostic] road_system_visible=%s transform=%s" % [str(road_system.is_visible_in_tree()), str(road_system.global_transform)])
+			var road_chunks: Dictionary = road_system.get("_road_render_chunks")
+			for chunk_key in road_chunks.keys():
+				var chunk := road_chunks[chunk_key] as MeshInstance3D
+				if is_instance_valid(chunk):
+					var chunk_bounds := chunk.global_transform * chunk.get_aabb() if chunk.mesh != null else AABB()
+					print("[WebGLWorldBootstrapDiagnostic] road_chunk=%s visible=%s layers=%d surfaces=%d position=%s bounds=%s" % [str(chunk.name), str(chunk.is_visible_in_tree()), chunk.layers, chunk.mesh.get_surface_count() if chunk.mesh != null else 0, str(chunk.global_position), str(chunk_bounds)])
 
 	# Remove the old automatically-generated sample house from existing saves.
 	# The previous bootstrap always tried (0, 1) first on a fresh starter road.
