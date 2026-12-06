@@ -11,7 +11,7 @@ const QUALITY_PRESETS := {
 		"scale": 0.75,          # قبلاً 0.54 بود — حداقل امن برای GL Compatibility / WebGL
 		"msaa": Viewport.MSAA_DISABLED,
 		"shadows": false,
-		"camera_pan_sensitivity": 0.70,
+		"camera_pan_sensitivity": 0.90,
 		"terrain_divisions": 80,
 		"water_rows": 72,
 		"water_columns": 18,
