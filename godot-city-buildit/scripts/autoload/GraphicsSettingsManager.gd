@@ -113,7 +113,11 @@ func _process(delta: float) -> void:
 	if _slow_fps_windows >= 2 or _fast_fps_windows >= 8:
 		var viewport := get_tree().root
 		if viewport != null:
-			viewport.scaling_3d_scale = adaptive_low_scale(viewport.scaling_3d_scale, measured_fps)
+			var rendering_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+			var requested_scale := adaptive_low_scale(viewport.scaling_3d_scale, measured_fps)
+			var effective_scale := resolve_3d_scale(requested_scale, rendering_method)
+			viewport.scaling_3d_scale = effective_scale
+			print("[GraphicsSettingsManager] adaptive renderer=%s fps=%.1f requested_3d_scale=%.2f effective_3d_scale=%.2f" % [rendering_method, measured_fps, requested_scale, effective_scale])
 		_slow_fps_windows = 0
 		_fast_fps_windows = 0
 
