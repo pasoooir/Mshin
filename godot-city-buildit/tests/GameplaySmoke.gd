@@ -900,7 +900,7 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.adjust_tilt(-1000.0)
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
 	camera_probe.reset_view()
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 25.0), "Reset must restore the diagonal city-overview yaw and coastal-overview pitch targets.")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the diagonal city-overview yaw and proven 42-degree coastal pitch targets.")
 	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 64.0), "Reset must restore the 64 m diagonal city-overview focus and zoom target.")
 	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
