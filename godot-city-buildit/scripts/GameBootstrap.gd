@@ -137,7 +137,7 @@ func _create_webgl_render_acceptance_probes() -> void:
 	var camera_probe := MeshInstance3D.new()
 	camera_probe.name = "WebGLCameraRenderProbe"
 	var camera_box := BoxMesh.new()
-	camera_box.size = Vector3(1.8, 1.8, 1.8)
+	camera_box.size = Vector3(3.8, 3.8, 3.8)
 	camera_probe.mesh = camera_box
 	var camera_material := StandardMaterial3D.new()
 	camera_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -145,7 +145,7 @@ func _create_webgl_render_acceptance_probes() -> void:
 	camera_material.emission_enabled = true
 	camera_material.emission = Color("#FF00D4")
 	camera_probe.material_override = camera_material
-	camera_probe.position = Vector3(0.0, 0.0, -12.0)
+	camera_probe.position = Vector3(0.0, 0.0, -10.0)
 	camera_probe.layers = 1
 	camera.add_child(camera_probe)
 	var probe_specs := [
@@ -158,7 +158,7 @@ func _create_webgl_render_acceptance_probes() -> void:
 		var world_probe := MeshInstance3D.new()
 		world_probe.name = "WebGLWorldProbe" + str(spec["name"])
 		var probe_box := BoxMesh.new()
-		probe_box.size = Vector3(2.4, 2.4, 2.4)
+		probe_box.size = Vector3(3.6, 3.6, 3.6)
 		world_probe.mesh = probe_box
 		var probe_material := StandardMaterial3D.new()
 		probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
