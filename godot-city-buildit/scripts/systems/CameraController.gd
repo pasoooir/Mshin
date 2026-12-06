@@ -61,12 +61,27 @@ func _ready() -> void:
 	camera.near = 0.1
 	camera.far = 4000.0
 	_update_camera_transform()
+	camera.make_current()
+	call_deferred("_log_webgl_camera_diagnostics")
 	_ensure_camera_actions()
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	focus_target = global_position
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
+
+
+func _log_webgl_camera_diagnostics() -> void:
+	if not OS.has_feature("web"):
+		return
+	var viewport := get_viewport()
+	var active_camera := viewport.get_camera_3d()
+	var cameras := get_tree().root.find_children("*", "Camera3D", true, false)
+	print("[WebGLDiagnostic] viewport_size=%s world_3d_id=%d camera_count=%d" % [str(viewport.get_visible_rect().size), viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0, cameras.size()])
+	for candidate in cameras:
+		var candidate_camera := candidate as Camera3D
+		print("[WebGLDiagnostic] camera=%s current=%s inside_tree=%s position=%s rotation=%s near=%.3f far=%.1f" % [str(candidate_camera.get_path()), str(candidate_camera.current), str(candidate_camera.is_inside_tree()), str(candidate_camera.global_position), str(candidate_camera.global_rotation_degrees), candidate_camera.near, candidate_camera.far])
+	print("[WebGLDiagnostic] active_camera=%s rig=%s pitch=%.2f zoom=%.2f" % [str(active_camera.get_path()) if active_camera != null else "NONE", str(global_position), camera_pitch_degrees, current_zoom])
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
