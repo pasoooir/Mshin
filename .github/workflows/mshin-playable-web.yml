@@ -398,8 +398,10 @@ jobs:
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          if (captures.length !== 4) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom and highway-detail PNG captures; received ' + captures.length);
+          const requiredCaptures = ['01-overview.png', '02-near-zoom.png', '03-medium-zoom.png', '04-highway-detail.png'];
+          const missingCaptures = requiredCaptures.filter(name => !captures.includes(name));
+          if (missingCaptures.length > 0) {
+            throw new Error('Visual acceptance is missing required baseline PNG captures: ' + missingCaptures.join(', ') + '; received ' + captures.join(', '));
           }
           // SwiftShader can leave Chromium's GPU utility process alive after
           // the page has closed. All assertions and PNG writes are complete at
