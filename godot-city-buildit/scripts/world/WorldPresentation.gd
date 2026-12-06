@@ -135,8 +135,11 @@ func _log_webgl_visibility_diagnostic() -> void:
 	print("[WebGLWorldVisibilityDiagnostic] presentation_visible=%s mesh_nodes=%d visible_meshes=%d surfaces=%d multimeshes=%d presentation_world=%d viewport_world=%d" % [str(is_visible_in_tree()), mesh_nodes.size(), visible_mesh_count, surface_count, multimesh_nodes.size(), presentation_world_id, viewport_world_id])
 	if is_instance_valid(active_camera):
 		print("[WebGLWorldVisibilityDiagnostic] camera=%s current=%s cull_mask=%d camera_world=%d position=%s rotation=%s" % [str(active_camera.get_path()), str(active_camera.current), active_camera.cull_mask, active_camera.get_world_3d().get_instance_id() if active_camera.get_world_3d() != null else 0, str(active_camera.global_position), str(active_camera.global_rotation_degrees)])
+		var viewport_rect := Rect2(Vector2.ZERO, viewport.get_visible_rect().size)
 		for sample_point in [Vector3(0.0, 0.0, 0.0), Vector3(-45.0, 0.0, 0.0), Vector3(-85.0, 0.0, 0.0), Vector3(110.0, 0.0, 0.0)]:
-			print("[WebGLWorldVisibilityDiagnostic] sample=%s in_frustum=%s behind=%s" % [str(sample_point), str(active_camera.is_position_in_frustum(sample_point)), str(active_camera.is_position_behind(sample_point))])
+			var behind := active_camera.is_position_behind(sample_point)
+			var projected := active_camera.unproject_position(sample_point)
+			print("[WebGLWorldVisibilityDiagnostic] sample=%s behind=%s projected=%s in_view=%s" % [str(sample_point), str(behind), str(projected), str(not behind and viewport_rect.has_point(projected))])
 	for node_name in ["NaturalTerrain", "CoastalWater", "ShallowWater", "ContinuousSandyBeach", "LandExpansionMarkers", "CoastalHighway"]:
 		var node := get_node_or_null(node_name)
 		if not is_instance_valid(node):
