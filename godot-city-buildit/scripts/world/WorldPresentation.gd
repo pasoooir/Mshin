@@ -170,7 +170,7 @@ func _log_world_render_contract() -> void:
 					elif control is PanelContainer or control is Panel:
 						var panel_style := control.get_theme_stylebox("panel")
 						if panel_style is StyleBoxFlat:
-						background_description = str((panel_style as StyleBoxFlat).bg_color)
+							background_description = str((panel_style as StyleBoxFlat).bg_color)
 					elif control is TextureRect:
 						background_description = "texture=%s" % str((control as TextureRect).texture)
 					print("[CanvasAudit] name=%s type=%s rect=%s z=%d mouse_filter=%d background=%s" % [control.get_path(), control.get_class(), str(control_rect), control.z_index, control.mouse_filter, background_description])
