@@ -39,6 +39,7 @@ func _run() -> void:
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 20.0) < 0.01, "low-angle tilt bound")
 
 	rig.call("reset_view")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 42.0) < 0.01, "reset tilt target")
 	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
