@@ -43,6 +43,27 @@ func _run() -> void:
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 42.0) < 0.01, "reset tilt target")
 	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
 
+	# Focus must preserve the original overview across repeated object selections,
+	# then restore position, zoom, yaw and pitch as one interruptible transition.
+	rig.call("_cancel_focus_transition", true)
+	rig.global_position = Vector3(12.0, 0.0, -8.0)
+	rig.set("current_zoom", 54.0)
+	rig.get_node("OrbitPivot").rotation_degrees.y = 20.0
+	rig.set("camera_pitch_degrees", 50.0)
+	rig.call("_update_camera_transform")
+	var saved_position: Vector3 = rig.global_position
+	rig.call("focus_on", Vector3(40.0, 0.0, 20.0), 22.0)
+	_check(bool(rig.get("_saved_view_valid")), "object focus captures the overview camera state")
+	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "focus snapshot stores the original world position")
+	rig.call("focus_on", Vector3(55.0, 0.0, 30.0), 20.0)
+	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "switching focused objects does not overwrite the original overview")
+	rig.call("restore_focus")
+	_check((rig.get("focus_target") as Vector3).is_equal_approx(saved_position), "restore targets the exact saved camera position")
+	_check(absf(float(rig.get("focus_zoom_target")) - 54.0) < 0.01, "restore targets the saved zoom distance")
+	_check(bool(rig.get("_restore_after_focus_tween")), "restore transition owns snapshot cleanup")
+	rig.call("_cancel_focus_transition", true)
+	_check(not bool(rig.get("_saved_view_valid")), "manual camera takeover discards stale focus snapshot")
+
 	rig.set("camera_pitch_degrees", 90.0)
 	rig.call("_update_camera_transform")
 	_check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "top-down uses orthographic projection")
