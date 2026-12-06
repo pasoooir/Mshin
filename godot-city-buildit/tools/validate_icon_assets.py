@@ -9,6 +9,15 @@ ICON_ROOT = ROOT / "assets" / "icons"
 errors = []
 required = set()
 ICON_ALIASES = {
+    ("crafted", "art_canvas"): "tapestries",
+    ("crafted", "paint_brush_set"): "paint",
+    ("crafted", "ceramic_vase"): "garden_gnome",
+    ("crafted", "framed_artwork"): "stained_glass",
+    ("crafted", "stone_sculpture"): "cut_stone",
+    ("crafted", "vegetable_soup"): "vegetables",
+    ("crafted", "grilled_beef_plate"): "beef",
+    ("crafted", "cheese_pasta"): "pizza",
+    ("crafted", "berry_pie"): "cherry_cheesecake",
     ("residential", "la_glass_tower"): "residential_apartment",
     ("residential", "la_dome_tower"): "residential_2",
     ("residential", "la_modern_apartment"): "residential_apartment",
