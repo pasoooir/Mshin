@@ -123,7 +123,20 @@ var crafted_items := {
 	# Inputs, base time and reference value are documented; Mayor Level gate is still unknown.
 	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":0, "unlock_level_verified":false, "store":"sports_shop", "source":"Fandom 2024; unlock level unresolved"},
 	"kite": {"name":"Kite", "time":4500.0, "time_sec":4500, "value":1000, "requires":{"home_textiles":2,"planks":2,"paint":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
-	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"}
+	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
+	# Mshin-designed Art Supplies recipes. These are intentionally labelled as
+	# custom game-balance data, not presented as official SimCity BuildIt recipes.
+	"art_canvas": {"name":"Artist Canvas", "time":2400.0, "time_sec":2400, "value":1100, "requires":{"textiles":2,"planks":1,"glue":1}, "level":5, "store":"art_supplies", "source":"Mshin custom design"},
+	"paint_brush_set": {"name":"Paint Brush Set", "time":1800.0, "time_sec":1800, "value":620, "requires":{"wood":1,"metal":1,"paint":1}, "level":5, "store":"art_supplies", "source":"Mshin custom design"},
+	"ceramic_vase": {"name":"Ceramic Vase", "time":3600.0, "time_sec":3600, "value":1200, "requires":{"minerals":2,"paint":1,"glue":1}, "level":7, "store":"art_supplies", "source":"Mshin custom design"},
+	"framed_artwork": {"name":"Framed Artwork", "time":5400.0, "time_sec":5400, "value":1650, "requires":{"planks":2,"glass":1,"paint":1,"glue":1}, "level":9, "store":"art_supplies", "source":"Mshin custom design"},
+	"stone_sculpture": {"name":"Stone Sculpture", "time":7200.0, "time_sec":7200, "value":1800, "requires":{"minerals":4,"glue":2}, "level":12, "store":"art_supplies", "source":"Mshin custom design"},
+	# Mshin-designed Traditional Restaurant menu; all dishes use existing
+	# farm/factory supply chains and have explicit custom balance provenance.
+	"vegetable_soup": {"name":"Vegetable Soup", "time":1800.0, "time_sec":1800, "value":1050, "requires":{"vegetables":1,"cream":1,"herbs":1}, "level":4, "store":"restaurant_traditional", "source":"Mshin custom design"},
+	"grilled_beef_plate": {"name":"Grilled Beef Plate", "time":3600.0, "time_sec":3600, "value":1650, "requires":{"beef":1,"vegetables":1,"herbs":1}, "level":6, "store":"restaurant_traditional", "source":"Mshin custom design"},
+	"cheese_pasta": {"name":"Cheese Pasta", "time":2700.0, "time_sec":2700, "value":2300, "requires":{"flour_bag":1,"cheese":1,"cream":1}, "level":8, "store":"restaurant_traditional", "source":"Mshin custom design"},
+	"berry_pie": {"name":"Berry Pie", "time":4500.0, "time_sec":4500, "value":2450, "requires":{"flour_bag":1,"fruit_berries":1,"cream":1}, "level":10, "store":"restaurant_traditional", "source":"Mshin custom design"},
 
 }
 
