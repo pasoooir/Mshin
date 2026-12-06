@@ -21,6 +21,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] GL Compatibility must render 3D at native resolution to avoid blank WebGL composition.")
 		get_tree().quit(1)
 		return
+	var graphics_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
+	if not graphics_manager_source.contains('if renderer == "gl_compatibility":\n\t\treturn'):
+		push_error("[VisualPresentationSmoke] Adaptive low-quality sampling must not lower GL Compatibility from native 3D resolution.")
+		get_tree().quit(1)
+		return
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
