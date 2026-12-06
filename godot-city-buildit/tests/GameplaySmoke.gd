@@ -417,12 +417,12 @@ func _test_production_store_catalog_integrity() -> void:
 		"building_supplies": 6, "hardware_store": 6, "furniture_store": 5,
 		"farmers_market": 7, "donut_shop": 6, "home_appliances": 5,
 		"fast_food": 6, "gardening_supplies": 6, "fashion_store": 5,
-		"sports_shop": 5, "toy_store": 4, "restoration_office": 4,
+		"sports_shop": 5, "toy_store": 4, "restoration_office": 5,
 		"farmers_store": 3, "dessert_shop": 5, "art_supplies": 5, "restaurant_traditional": 4
 	}
 	var report: Dictionary = ProductionManager.get_recipe_validation_report()
 	_check(bool(report.get("valid", false)), "Commercial recipes must have valid source, timing, ingredients and exact supplier ownership: %s" % str(report.get("errors", [])))
-	_check(int(report.get("recipe_count", 0)) == 82, "The standard and Mshin-custom commercial catalog must contain 82 active recipes.")
+	_check(int(report.get("recipe_count", 0)) == 83, "The standard and Mshin-custom commercial catalog must contain 83 active recipes.")
 	for store_id_variant in expected_recipe_counts.keys():
 		var store_id := str(store_id_variant)
 		var recipe_ids: Array = ProductionManager.get_store_recipe_ids(store_id)
@@ -433,8 +433,10 @@ func _test_production_store_catalog_integrity() -> void:
 			_check(str(recipe.get("store", "")) == store_id, "%s must belong only to %s." % [item_id, store_id])
 			_check(float(recipe.get("time_sec", 0)) > 0.0 and is_equal_approx(float(recipe.get("time", 0)), float(recipe.get("time_sec", 0))), "%s must have one consistent positive base duration." % item_id)
 			_check(not str(recipe.get("source", "")).strip_edges().is_empty(), "%s must retain source provenance." % item_id)
-	_check(ProductionManager.get_store_catalog_ids("restoration_office").has("tapestries"), "Tapestry must remain visible only in the Restoration Office unresolved catalog.")
-	_check(ProductionManager.get_recipe("tapestries").is_empty(), "Unresolved Tapestry must not become an enabled recipe.")
+	var tapestry_recipe := ProductionManager.get_recipe("tapestries")
+	_check(not tapestry_recipe.is_empty() and tapestry_recipe.get("requires", {}) == {"textiles":4,"paint":2,"glue":2}, "Restoration Office Tapestry must be a fully enabled product with explicit ingredients.")
+	_check(int(tapestry_recipe.get("time_sec", 0)) == 12600 and int(tapestry_recipe.get("value", 0)) == 2560 and int(tapestry_recipe.get("level", 0)) == 12, "Tapestry must retain its reference duration/value and disclose its Mshin-designed level gate.")
+	_check(str(tapestry_recipe.get("source", "")).contains("Mshin custom design"), "Tapestry must disclose its playable recipe variant as Mshin custom design.")
 	_check(ProductionManager.get_store_recipe_ids("art_supplies").size() == 5, "Art Supplies must expose five purpose-built products.")
 	_check(ProductionManager.get_store_recipe_ids("restaurant_traditional").size() == 4, "Traditional Restaurant must expose four purpose-built dishes.")
 	for custom_store in ["art_supplies", "restaurant_traditional"]:
@@ -577,7 +579,7 @@ func _test_each_store_direct_production() -> void:
 			tested_recipe_ids[item_id] = true
 			component.queue_free()
 			await get_tree().process_frame
-	_check(tested_recipe_ids.size() >= 60, "The runtime audit must cover the verified majority of the 73-product catalog; tested %d." % tested_recipe_ids.size())
+	_check(tested_recipe_ids.size() >= 60, "The runtime audit must cover the verified majority of the 83-product catalog; tested %d." % tested_recipe_ids.size())
 	_check(not tested_recipe_ids.has("soccer_shoes") and not tested_recipe_ids.has("kite") and not tested_recipe_ids.has("teddy_bear"), "Products with unresolved Mayor Level gates must remain excluded from direct production.")
 	StorageManager.from_save_dict(previous_storage)
 	GameManager.level = previous_level
@@ -598,7 +600,7 @@ func _test_all_store_production_panels(hud: Node) -> void:
 		"building_supplies", "hardware_store", "farmers_market", "furniture_store",
 		"fast_food", "donut_shop", "home_appliances", "gardening_supplies",
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
-		"farmers_store", "dessert_shop"
+		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
 	for store_id in store_ids:
 		var definition: Dictionary = BuildManager.building_types.get(store_id, {})
@@ -648,9 +650,8 @@ func _test_all_store_production_panels(hud: Node) -> void:
 					var ingredients_label := child.find_child("Ingredients_%s" % rendered_id, true, false) as Label
 					_check(ingredients_label != null and not ingredients_label.text.is_empty(), "%s product %s must show ingredient requirements or an explicit unverified notice." % [store_id, rendered_id])
 					if store_id == "restoration_office" and rendered_id == "tapestries":
-						_check(not child.disabled, "Unverified Tapestry must remain tappable so its catalog conflict can be explained.")
-						var tapestry_state := overlay.find_child("StoreProductState_tapestries", true, false) as Label
-						_check(tapestry_state != null and tapestry_state.text.contains("Recipe data conflict"), "Tapestry card must explain its unresolved recipe conflict instead of hiding the product.")
+						_check(child.get_meta("production_item_id", "") == "tapestries", "Tapestry must be selectable from the Restoration Office product grid.")
+						_check(not child.disabled or GameManager.level < 12, "Tapestry may only be disabled by its explicit Mayor Level 12 gate.")
 					rendered_ids[rendered_id] = true
 			_check(rendered_ids.size() == expected_ids.size(), "%s panel must render every catalog product (%d expected, %d rendered)." % [store_id, expected_ids.size(), rendered_ids.size()])
 			for expected_id in expected_ids.keys():
@@ -2032,7 +2033,9 @@ func _test_storage_and_production_chain() -> void:
 	var stone_recipe := ProductionManager.get_recipe("cut_stone")
 	_check(not stone_recipe.is_empty() and stone_recipe.get("requires", {}) == {"hammer":2,"minerals":6,"drill":2}, "2024 Chiseled Stone recipe inputs must be exact.")
 	_check(int(stone_recipe.get("time_sec", 0)) == 9000 and int(stone_recipe.get("level", 0)) == 59, "Chiseled Stone must use its verified 150-minute base time and level 59.")
-	_check(ProductionManager.get_recipe("tapestries").is_empty(), "Tapestry must remain disabled while current community references disagree on its material quantities.")
+	var tapestry_recipe := ProductionManager.get_recipe("tapestries")
+	_check(not tapestry_recipe.is_empty() and tapestry_recipe.get("requires", {}) == {"textiles":4,"paint":2,"glue":2}, "Tapestry must use the Bureau table Textiles x4 variant as an explicitly Mshin-designed playable recipe.")
+	_check(int(tapestry_recipe.get("time_sec", 0)) == 12600 and int(tapestry_recipe.get("value", 0)) == 2560, "Tapestry must retain the sourced 210-minute duration and reference value.")
 	var stained_glass_recipe := ProductionManager.get_recipe("stained_glass")
 	_check(not stained_glass_recipe.is_empty() and stained_glass_recipe.get("requires", {}) == {"metal":5,"glass":6,"glue":2}, "2024 Stained Glass recipe inputs must be exact.")
 	_check(int(stained_glass_recipe.get("time_sec", 0)) == 14400 and int(stained_glass_recipe.get("required_stars", 0)) == 1, "Stained Glass must remain unavailable until the first store star and use the 4-hour base for its 3h36m one-star time.")
@@ -2050,9 +2053,8 @@ func _test_storage_and_production_chain() -> void:
 	_check(teddy_recipe.get("inputs", {}) == {"home_textiles":4,"plastic":2} and int(teddy_recipe.get("time_sec", 0)) == 3600 and int(teddy_recipe.get("value", 0)) == 600, "Teddy Bear must use its documented 60-minute time and source-backed inputs/value.")
 	_check(not bool(teddy_recipe.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("teddy_bear").contains("Level unlock not verified"), "Teddy Bear must remain locked while its exact item level is unknown.")
 	var tapestry_definition := ProductionManager.get_item_definition("tapestries")
-	_check(ProductionManager.get_recipe("tapestries").is_empty() and bool(tapestry_definition.get("recipe_conflict", false)), "Tapestry must remain disabled while current references disagree on Textiles quantity.")
-	_check(tapestry_definition.get("candidate_inputs", []).size() == 2 and int(tapestry_definition.get("time_sec", 0)) == 12600 and int(tapestry_definition.get("value", 0)) == 2560, "Tapestry must expose both conflicting ingredient candidates plus its sourced 210-minute time and reference value.")
-	_check(ProductionManager.get_recipe_lock_reason("tapestries").contains("conflict"), "Tapestry conflict must be explicit in its production lock reason.")
+	_check(tapestry_definition.get("requires", {}) == {"textiles":4,"paint":2,"glue":2} and int(tapestry_definition.get("time_sec", 0)) == 12600 and int(tapestry_definition.get("value", 0)) == 2560, "Tapestry must expose its complete selectable product specification.")
+	_check(str(tapestry_definition.get("source", "")).contains("Mshin custom design"), "Tapestry must disclose that its conflicting material quantity was resolved as a project-specific recipe.")
 	_check(not ProductionManager.get_available_crafted().has("soccer_shoes") and not ProductionManager.get_available_crafted().has("kite") and not ProductionManager.get_available_crafted().has("teddy_bear"), "Products with unresolved Mayor Level gates must not be treated as unlocked inventory offers.")
 	_check(not TradeManager.get_trade_eligible_item_ids().has("soccer_shoes") and not TradeManager.get_trade_eligible_item_ids().has("kite") and not TradeManager.get_trade_eligible_item_ids().has("teddy_bear"), "The shared trade-eligibility policy must exclude products with unverified unlock levels.")
 	var previous_market_offers: Array = TradeManager.market_offers.duplicate(true)
@@ -2070,7 +2072,7 @@ func _test_storage_and_production_chain() -> void:
 	_check(ProductionManager.get_item_value("missing_product") == 0 and is_zero_approx(ProductionManager.get_production_time("missing_product")), "Unknown item IDs must not receive fabricated fallback prices or production times.")
 	var economy_audit := ProductionManager.get_economy_catalog_audit()
 	_check(economy_audit.get("errors", []).is_empty(), "Economy catalog audit found invalid source values, times, stores or ingredient references: %s" % str(economy_audit.get("errors", [])))
-	_check(int(economy_audit.get("recipe_count", 0)) == 82 and int(economy_audit.get("catalog_only_count", 0)) == 1, "Economy audit must account for 73 recipe definitions plus one conflict-only catalog product.")
+	_check(int(economy_audit.get("recipe_count", 0)) == 83 and int(economy_audit.get("catalog_only_count", 0)) == 0, "Economy audit must account for all 83 active products and no store product left catalog-only.")
 	_check(economy_audit.get("negative_reference_spread_items", []).has("sports_drink") and economy_audit.get("negative_reference_spread_items", []).has("protein_bar"), "Economy audit must surface negative ingredient-to-output reference spreads instead of presenting those products as guaranteed profit.")
 	var backpack_economy := ProductionManager.get_recipe_economy_profile("backpack")
 	_check(int(backpack_economy.get("output_reference_value", 0)) == 430 and int(backpack_economy.get("production_seconds", 0)) == 7200 and backpack_economy.has("gross_reference_spread"), "Backpack economy profile must expose reference value, production duration and ingredient-value spread without claiming net profit.")
