@@ -48,7 +48,9 @@ func _log_world_render_diagnostics() -> void:
 	var road_system := get_node_or_null("World/RoadSystem")
 	var mesh_count := 0
 	var visible_mesh_count := 0
-	var mesh_stack: Array[Node] = [presentation] if is_instance_valid(presentation) else []
+	var mesh_stack: Array = []
+	if is_instance_valid(presentation):
+		mesh_stack.append(presentation)
 	while not mesh_stack.is_empty():
 		var node: Node = mesh_stack.pop_back()
 		if node is MeshInstance3D:
