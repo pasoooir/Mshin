@@ -753,8 +753,26 @@ func _log_webgl_world_visibility_diagnostic() -> void:
 		var target_direction := (target_point - camera.global_position).normalized()
 		var target_alignment := forward.dot(target_direction)
 		var target_in_frustum := camera.is_position_in_frustum(target_point)
+		var terrain_world := terrain.get_world_3d()
+		var camera_world := camera.get_world_3d()
+		var viewport := camera.get_viewport()
+		var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+		var corner_points := [
+			bounds.position,
+			bounds.position + Vector3(bounds.size.x, 0.0, 0.0),
+			bounds.position + Vector3(0.0, bounds.size.y, 0.0),
+			bounds.position + Vector3(0.0, 0.0, bounds.size.z),
+			bounds.position + Vector3(bounds.size.x, bounds.size.y, 0.0),
+			bounds.position + Vector3(bounds.size.x, 0.0, bounds.size.z),
+			bounds.position + Vector3(0.0, bounds.size.y, bounds.size.z),
+			bounds.position + bounds.size
+		]
+		var corners_in_frustum := 0
+		for corner in corner_points:
+			if camera.is_position_in_frustum(terrain.global_transform * corner):
+				corners_in_frustum += 1
 		var terrain_mesh := terrain.mesh
-		terrain_state = "visible=%s global=%s aabb=%s center=%s center_behind=%s target=%s target_behind=%s target_frustum=%s forward=%s target_dot=%.4f camera=%s cull_mask=%d layers=%d mesh_surfaces=%d" % [
+		terrain_state = "visible=%s global=%s aabb=%s center=%s center_behind=%s target=%s target_behind=%s target_frustum=%s forward=%s target_dot=%.4f camera=%s cull_mask=%d layers=%d mesh_surfaces=%d world_ids=%d/%d/%d active_camera_match=%s aabb_corners_in_frustum=%d" % [
 			str(terrain.is_visible_in_tree()),
 			str(terrain.global_position),
 			str(bounds.size),
@@ -768,7 +786,12 @@ func _log_webgl_world_visibility_diagnostic() -> void:
 			str(camera.global_position),
 			camera.cull_mask,
 			terrain.layers,
-			terrain_mesh.get_surface_count() if terrain_mesh != null else -1
+			terrain_mesh.get_surface_count() if terrain_mesh != null else -1,
+			terrain_world.get_instance_id() if terrain_world != null else 0,
+			camera_world.get_instance_id() if camera_world != null else 0,
+			viewport.world_3d.get_instance_id() if is_instance_valid(viewport) and viewport.world_3d != null else 0,
+			str(active_camera == camera),
+			corners_in_frustum
 		]
 	print("[WebGLWorldVisibilityDiagnostic] sample=%d rig=%s pitch=%.2f zoom=%.2f terrain=%s" % [
 		_webgl_world_visibility_diagnostic_count,
