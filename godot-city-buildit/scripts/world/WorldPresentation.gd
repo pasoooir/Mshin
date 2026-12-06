@@ -291,6 +291,24 @@ func _build_terrain() -> void:
 
 	# Both water bands follow the exact sampled coastline instead of using
 	# fixed rectangles. This keeps the beach and sea aligned to the sampled coastline
+	# without exposing terrain slivers or burying the shoreline.
+	var water := MeshInstance3D.new()
+	water.name = "CoastalWater"
+	var water_rows := int(_quality_preset().get("water_rows", 180))
+	var water_columns := int(_quality_preset().get("water_columns", 48))
+	water.mesh = _create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)
+	water.material_override = _create_water_material()
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+	var shallow_water := MeshInstance3D.new()
+	shallow_water.name = "ShallowWater"
+	shallow_water.mesh = _create_coastal_water_mesh(0.16, 34.0, water_rows, maxi(12, int(water_columns / 2)), 0.008)
+	shallow_water.material_override = _create_shallow_water_material()
+	shallow_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shallow_water)
+
+e
 
 func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int, columns: int, water_y: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
