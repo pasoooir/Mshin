@@ -141,8 +141,9 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
-	_log_webgl_visibility_diagnostic()
 	presentation_ready.emit()
+	# Diagnostics must never delay the game's readiness signal.
+	call_deferred("_log_webgl_visibility_diagnostic")
 
 
 func _log_webgl_visibility_diagnostic() -> void:
