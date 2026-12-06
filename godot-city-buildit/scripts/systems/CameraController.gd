@@ -33,6 +33,7 @@ var last_pinch_angle: float = 0.0
 var _two_finger_mode: StringName = &""
 var _two_finger_dirty_ids: Dictionary = {}
 var _two_finger_applied_points: Dictionary = {}
+var _two_finger_applied_distance: float = 0.0
 var pan_velocity: Vector2 = Vector2.ZERO
 var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
@@ -493,6 +494,7 @@ func _update_pinch_baseline() -> void:
 	ids.sort()
 	_two_finger_applied_points[ids[0]] = touch_points[ids[0]]
 	_two_finger_applied_points[ids[1]] = touch_points[ids[1]]
+	_two_finger_applied_distance = last_pinch_distance
 
 func _update_pinch(changed_pointer_id: int) -> void:
 	var ids: Array = touch_points.keys()
@@ -524,7 +526,7 @@ func _update_pinch(changed_pointer_id: int) -> void:
 			var first_delta := current_first - previous_first
 			var second_delta := current_second - previous_second
 			var angle_delta := two_finger_rotation_delta(previous_first, previous_second, current_first, current_second)
-			var is_tilt := classify_two_finger_tilt(first_delta, second_delta, last_pinch_distance, distance, angle_delta)
+			var is_tilt := classify_two_finger_tilt(first_delta, second_delta, _two_finger_applied_distance, distance, angle_delta)
 			if is_tilt:
 				_two_finger_mode = &"tilt"
 				var shared_vertical_delta := (first_delta.y + second_delta.y) * 0.5
@@ -545,6 +547,7 @@ func _update_pinch(changed_pointer_id: int) -> void:
 						_keep_ground_point_under_screen(focal_world, centroid)
 			_two_finger_applied_points[first_id] = current_first
 			_two_finger_applied_points[second_id] = current_second
+			_two_finger_applied_distance = distance
 			_two_finger_dirty_ids.clear()
 		pan_velocity = Vector2.ZERO
 	last_pinch_distance = distance
