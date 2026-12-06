@@ -725,10 +725,14 @@ func _build_land_expansion_markers() -> void:
 			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var x1 := x0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var z1 := z0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var a := Vector3(x0, 0.052, z0)
-			var b := Vector3(x1, 0.052, z0)
-			var c := Vector3(x1, 0.052, z1)
-			var d := Vector3(x0, 0.052, z1)
+			# Keep ownership tint conforming to the natural terrain, but below
+			# road asphalt and building foundations. The previous fixed Y=0.052
+			# placed this translucent overlay above the starter road (Y≈0.025),
+			# allowing the green parcel fill to hide the city in WebGL captures.
+			var a := Vector3(x0, _terrain_height(x0, z0) + 0.004, z0)
+			var b := Vector3(x1, _terrain_height(x1, z0) + 0.004, z0)
+			var c := Vector3(x1, _terrain_height(x1, z1) + 0.004, z1)
+			var d := Vector3(x0, _terrain_height(x0, z1) + 0.004, z1)
 			# Avoid per-parcel temporary Arrays: these loops run for every
 			# visible expansion tile and otherwise create thousands of short-lived
 			# Variant containers during the first frame.
@@ -740,10 +744,10 @@ func _build_land_expansion_markers() -> void:
 			fills.add_vertex(c)
 			fills.add_vertex(d)
 
-			var line_a := Vector3(x0, 0.061, z0)
-			var line_b := Vector3(x1, 0.061, z0)
-			var line_c := Vector3(x1, 0.061, z1)
-			var line_d := Vector3(x0, 0.061, z1)
+			var line_a := Vector3(x0, _terrain_height(x0, z0) + 0.012, z0)
+			var line_b := Vector3(x1, _terrain_height(x1, z0) + 0.012, z0)
+			var line_c := Vector3(x1, _terrain_height(x1, z1) + 0.012, z1)
+			var line_d := Vector3(x0, _terrain_height(x0, z1) + 0.012, z1)
 			lines.set_color(border)
 			lines.add_vertex(line_a)
 			lines.add_vertex(line_b)
