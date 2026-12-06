@@ -515,8 +515,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
-	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(25.0, 0.0, 0.0)") or not camera_source.contains("focus_target = Vector3(25.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0") or not camera_source.contains("_orbit_target_degrees: float = -45.0") or not camera_source.contains("camera_pitch_degrees: float = 42.0"):
-		push_error("[VisualPresentationSmoke] Opening camera must restore the validated isometric city-and-coast composition")
+	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(-52.0, 0.0, 0.0)") or not camera_source.contains("focus_target = Vector3(-52.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -60.0") or not camera_source.contains("_orbit_target_degrees: float = -60.0") or not camera_source.contains("camera_pitch_degrees: float = 25.0"):
+		push_error("[VisualPresentationSmoke] Opening camera must keep the gateway, starter road, city and Pacific coast in one diagonal mobile overview")
 		main_instance.free()
 		get_tree().quit(1)
 		return
