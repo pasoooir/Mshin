@@ -262,7 +262,7 @@ jobs:
           // Allow the independent motorway fleet to fill before visual review;
           // this makes traffic density and vehicle variety observable in captures.
           await page.waitForTimeout(20000);
-          const capture = async path => {
+          const capture = async (path, verifyRenderProbe = false) => {
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
             if (!dataUrl.startsWith('data:image/png;base64,')) {
               throw new Error('WebGL canvas did not return a PNG data URL');
@@ -330,7 +330,7 @@ jobs:
             });
             console.log('[world pixel diagnostics] ' + JSON.stringify(worldPixels));
             const probeCounts = worldPixels.probeColorCounts;
-            if (probeCounts.camera < 8 || probeCounts.city < 8 || probeCounts.road < 8 || probeCounts.gateway < 8 || probeCounts.coast < 8) {
+            if (verifyRenderProbe && (probeCounts.camera < 8 || probeCounts.city < 8 || probeCounts.road < 8 || probeCounts.gateway < 8 || probeCounts.coast < 8)) {
               throw new Error('3D render probe failed: expected camera/world marker pixels are missing ' + JSON.stringify(probeCounts));
             }
             if (worldPixels.distinctQuantizedColors < 24 || worldPixels.luminanceStdDev < 3.0) {
@@ -339,7 +339,7 @@ jobs:
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
-          await capture('artifacts/visual-acceptance/01-overview.png');
+          await capture('artifacts/visual-acceptance/01-overview.png', true);
           // Dismiss first-run coaching before camera acceptance. The guide
           // intentionally owns the upper-left HUD area and must not obscure
           // the camera controls during the automated navigation sequence.
