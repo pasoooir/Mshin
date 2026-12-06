@@ -148,7 +148,7 @@ func _apply_quality() -> void:
 	if viewport == null:
 		return
 	var preset := get_quality_preset(quality)
-	var rendering_method := RenderingServer.get_current_rendering_method()
+	var rendering_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
 	var requested_3d_scale := float(preset.get("scale", 1.0))
 	var effective_3d_scale := resolve_3d_scale(requested_3d_scale, rendering_method)
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
