@@ -55,8 +55,10 @@ func _run() -> void:
 	rig.call("focus_on", Vector3(40.0, 0.0, 20.0), 22.0)
 	_check(bool(rig.get("_saved_view_valid")), "object focus captures the overview camera state")
 	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "focus snapshot stores the original world position")
+	await get_tree().create_timer(0.1).timeout
 	rig.call("focus_on", Vector3(55.0, 0.0, 30.0), 20.0)
 	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "switching focused objects does not overwrite the original overview")
+	await get_tree().create_timer(0.1).timeout
 	rig.call("restore_focus")
 	_check((rig.get("focus_target") as Vector3).is_equal_approx(saved_position), "restore targets the exact saved camera position")
 	_check(absf(float(rig.get("focus_zoom_target")) - 54.0) < 0.01, "restore targets the saved zoom distance")
