@@ -33,7 +33,7 @@ var pan_velocity: Vector2 = Vector2.ZERO
 var focus_target: Vector3 = Vector3.ZERO
 var focus_zoom_target: float = -1.0
 var is_focus_animating := false
-var _orbit_target_degrees: float = -90.0
+var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 25.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
@@ -48,13 +48,13 @@ const MAX_PAN_INERTIA_SPEED := 700.0
 
 func _ready() -> void:
 	rotation = Vector3.ZERO
-	orbit_pivot.rotation_degrees.y = -90.0
+	orbit_pivot.rotation_degrees.y = -45.0
 	_tilt_target_degrees = camera_pitch_degrees
 	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
-	# Align the opening view with the west-to-east highway gateway, starter road,
-	# city plots and Pacific coastline. A -90 degree yaw looks along the X axis;
-	# the -36 m focus point keeps the gateway near the lower frame and the coast ahead.
-	global_position = Vector3(-52.0, 0.0, 0.0)
+	# Frame the starter city, coastal edge and western motorway approach as one
+	# diagonal isometric composition. A -45 degree yaw exposes both city axes;
+	# looking straight down the X axis made the opening scene appear edge-on.
+	global_position = Vector3(25.0, 0.0, 0.0)
 	camera.fov = 62.0
 	# Explicitly retain a long world-view range for the 1,100 m offshore mesh.
 	# Godot 4.3 defaults to 4,000 m; do not reduce it for the mobile city camera.
@@ -241,9 +241,9 @@ func adjust_tilt(delta_degrees: float) -> void:
 	_refresh_processing()
 
 func reset_view() -> void:
-	focus_target = Vector3(-52.0, 0.0, 0.0)
+	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 64.0
-	_orbit_target_degrees = -90.0
+	_orbit_target_degrees = -45.0
 	_tilt_target_degrees = 25.0
 	pan_velocity = Vector2.ZERO
 	is_focus_animating = true
