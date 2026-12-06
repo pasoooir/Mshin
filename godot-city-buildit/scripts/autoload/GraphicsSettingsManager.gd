@@ -113,11 +113,7 @@ func _process(delta: float) -> void:
 	if _slow_fps_windows >= 2 or _fast_fps_windows >= 8:
 		var viewport := get_tree().root
 		if viewport != null:
-			var rendering_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
-			var requested_scale := adaptive_low_scale(viewport.scaling_3d_scale, measured_fps)
-			var effective_scale := resolve_3d_scale(requested_scale, rendering_method)
-			viewport.scaling_3d_scale = effective_scale
-			print("[GraphicsSettingsManager] adaptive renderer=%s fps=%.1f requested_3d_scale=%.2f effective_3d_scale=%.2f" % [rendering_method, measured_fps, requested_scale, effective_scale])
+			viewport.scaling_3d_scale = adaptive_low_scale(viewport.scaling_3d_scale, measured_fps)
 		_slow_fps_windows = 0
 		_fast_fps_windows = 0
 
@@ -152,13 +148,9 @@ func _apply_quality() -> void:
 	if viewport == null:
 		return
 	var preset := get_quality_preset(quality)
-	var rendering_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
-	var requested_3d_scale := float(preset.get("scale", 1.0))
-	var effective_3d_scale := resolve_3d_scale(requested_3d_scale, rendering_method)
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = effective_3d_scale
+	viewport.scaling_3d_scale = float(preset.get("scale", 0.62))
 	viewport.msaa_3d = int(preset.get("msaa", Viewport.MSAA_DISABLED))
-	print("[GraphicsSettingsManager] renderer=%s quality=%s requested_3d_scale=%.2f effective_3d_scale=%.2f" % [rendering_method, quality, requested_3d_scale, effective_3d_scale])
 	Engine.max_fps = 60
 	_adaptive_sample_elapsed = 0.0
 	_slow_fps_windows = 0
@@ -208,16 +200,6 @@ func _save_settings() -> void:
 		push_warning("[GraphicsSettingsManager] Could not save graphics quality: %s" % error_string(error))
 	elif SaveManager.persistence_ready:
 		SaveManager.save_game()
-
-static func resolve_3d_scale(requested_scale: float, rendering_method: String) -> float:
-	# Godot 4.3 Compatibility/WebGL does not use the separate 3D render-buffer
-	# path used by Forward+/Mobile. Keep that renderer at native scale; low mode
-	# still saves GPU work through disabled shadows, reduced terrain tessellation,
-	# sparse foliage, and disabled MSAA.
-	if rendering_method == "gl_compatibility":
-		return 1.0
-	return clampf(requested_scale, 0.48, 1.0)
-
 
 static func get_quality_preset(value: String) -> Dictionary:
 	if not QUALITY_PRESETS.has(value):
