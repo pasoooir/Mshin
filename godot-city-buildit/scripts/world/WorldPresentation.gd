@@ -644,13 +644,12 @@ func _build_land_expansion_markers() -> void:
 			var is_owned := LandExpansionManager.is_tile_owned(tile)
 			var is_available := available.has(tile) and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
 			var is_level_locked := available.has(tile) and not is_available
-			# Normal city view: owned plots stay naturally bright; locked plots
-			# receive a muted deep-green veil (never brown/black). Amber is reserved
-			# for the explicit expansion preview and only marks purchasable plots.
-			var tint := Color(0.12, 0.24, 0.17, 0.25)
+
+			# رنگ‌ها کمی شفاف‌تر شده‌اند
+			var tint := Color(0.12, 0.24, 0.17, 0.18)
 			var border := Color(0.28, 0.43, 0.32, 0.18)
 			if is_owned:
-				tint = Color(0.78, 0.96, 0.72, 0.075)
+				tint = Color(0.78, 0.96, 0.72, 0.05)
 				border = Color(0.68, 0.84, 0.60, 0.22)
 			if _expansion_preview_active and is_available:
 				tint = Color(1.0, 0.69, 0.20, 0.19)
@@ -667,9 +666,7 @@ func _build_land_expansion_markers() -> void:
 			var b := Vector3(x1, 0.052, z0)
 			var c := Vector3(x1, 0.052, z1)
 			var d := Vector3(x0, 0.052, z1)
-			# Avoid per-parcel temporary Arrays: these loops run for every
-			# visible expansion tile and otherwise create thousands of short-lived
-			# Variant containers during the first frame.
+
 			fills.set_color(tint)
 			fills.add_vertex(a)
 			fills.add_vertex(b)
@@ -691,22 +688,34 @@ func _build_land_expansion_markers() -> void:
 			lines.add_vertex(line_d)
 			lines.add_vertex(line_d)
 			lines.add_vertex(line_a)
+
 	print("[WorldPresentation] Land overlay mesh: %d/%d parcels, build %d ms" % [rendered_count, candidate_count, int((Time.get_ticks_usec() - mesh_started_usec) / 1000)])
 
 	var commit_started_usec := Time.get_ticks_usec()
 	var marker_root := Node3D.new()
 	marker_root.name = "LandExpansionMarkers"
+
 	var fill_instance := MeshInstance3D.new()
 	fill_instance.name = "PlotOwnershipOverlay"
 	fill_instance.mesh = fills.commit()
+
 	var fill_material := StandardMaterial3D.new()
 	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fill_material.vertex_color_use_as_albedo = true
-	fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fill_material.no_depth_test = false
 	fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fill_material.render_priority = -10
+
+	# روی GL Compatibility از Alpha Scissor استفاده کن
+	if ProjectSettings.get_setting("rendering/renderer/rendering_method", "") == "gl_compatibility":
+		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		fill_material.alpha_scissor_threshold = 0.12
+	else:
+		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
 	fill_instance.material_override = fill_material
 	fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fill_instance.layers = 1
 	marker_root.add_child(fill_instance)
 
 	var border_instance := MeshInstance3D.new()
@@ -717,9 +726,12 @@ func _build_land_expansion_markers() -> void:
 	border_material.vertex_color_use_as_albedo = true
 	border_material.no_depth_test = false
 	border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	border_material.render_priority = -9
 	border_instance.material_override = border_material
 	border_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	border_instance.layers = 1
 	marker_root.add_child(border_instance)
+
 	marker_root.visible = true
 	add_child(marker_root)
 	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
