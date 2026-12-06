@@ -308,7 +308,6 @@ func _build_terrain() -> void:
 	shallow_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shallow_water)
 
-e
 
 func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int, columns: int, water_y: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
