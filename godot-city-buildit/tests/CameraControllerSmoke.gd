@@ -40,7 +40,7 @@ func _run() -> void:
 
 	rig.call("reset_view")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "reset yaw returns to the west-entry diagonal city overview")
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "reset yaw target")
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 25.0) < 0.01, "reset coastal overview tilt target")
 	_check(absf(float(rig.get("focus_zoom_target")) - 64.0) < 0.01, "reset returns to starter-city framing distance")
 
