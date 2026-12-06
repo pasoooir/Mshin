@@ -646,10 +646,10 @@ func _build_land_expansion_markers() -> void:
 			var is_level_locked := available.has(tile) and not is_available
 
 			# رنگ‌ها کمی شفاف‌تر شده‌اند
-			var tint := Color(0.12, 0.24, 0.17, 0.18)
+			var tint := Color(0.12, 0.24, 0.17, 0.25)
 			var border := Color(0.28, 0.43, 0.32, 0.18)
 			if is_owned:
-				tint = Color(0.78, 0.96, 0.72, 0.05)
+				tint = Color(0.78, 0.96, 0.72, 0.075)
 				border = Color(0.68, 0.84, 0.60, 0.22)
 			if _expansion_preview_active and is_available:
 				tint = Color(1.0, 0.69, 0.20, 0.19)
@@ -706,12 +706,10 @@ func _build_land_expansion_markers() -> void:
 	fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fill_material.render_priority = -10
 
-	# روی GL Compatibility از Alpha Scissor استفاده کن
-	if ProjectSettings.get_setting("rendering/renderer/rendering_method", "") == "gl_compatibility":
-		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		fill_material.alpha_scissor_threshold = 0.12
-	else:
-		fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Alpha Scissor converts the subtle ownership tint into opaque cutout pixels.
+	# Keep true alpha blending on every renderer so owned and locked parcels retain
+	# their authored low-opacity visual distinction in GL Compatibility as well.
+	fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	fill_instance.material_override = fill_material
 	fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
