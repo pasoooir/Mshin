@@ -153,6 +153,27 @@ func _log_world_render_contract() -> void:
 		viewport.scaling_3d_scale if is_instance_valid(viewport) else -1.0,
 		visible_draw_calls, visible_objects, visible_primitives
 	])
+	if is_instance_valid(viewport):
+		var scene_root := get_tree().current_scene
+		if is_instance_valid(scene_root):
+			for canvas_control in scene_root.find_children("*", "Control", true, false):
+				if not canvas_control is Control:
+					continue
+				var control := canvas_control as Control
+				if not control.is_visible_in_tree():
+					continue
+				var control_rect := control.get_global_rect()
+				if control_rect.size.x >= viewport.get_visible_rect().size.x * 0.45 and control_rect.size.y >= viewport.get_visible_rect().size.y * 0.45:
+					var background_description := "none"
+					if control is ColorRect:
+						background_description = str((control as ColorRect).color)
+					elif control is PanelContainer or control is Panel:
+						var panel_style := control.get_theme_stylebox("panel")
+						if panel_style is StyleBoxFlat:
+						background_description = str((panel_style as StyleBoxFlat).bg_color)
+					elif control is TextureRect:
+						background_description = "texture=%s" % str((control as TextureRect).texture)
+					print("[CanvasAudit] name=%s type=%s rect=%s z=%d mouse_filter=%d background=%s" % [control.get_path(), control.get_class(), str(control_rect), control.z_index, control.mouse_filter, background_description])
 	print("[WorldRenderAudit] viewport=%s size=%s camera=%s camera_current=%s camera_world=%s presentation_world=%s parent_world=%s" % [
 		str(viewport.get_instance_id()) if is_instance_valid(viewport) else "none",
 		str(viewport.get_visible_rect().size) if is_instance_valid(viewport) else "none",
