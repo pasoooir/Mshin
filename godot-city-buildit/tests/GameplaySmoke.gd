@@ -450,12 +450,13 @@ func _test_store_building_identity_contract() -> void:
 		"building_supplies", "hardware_store", "farmers_market", "furniture_store",
 		"fast_food", "donut_shop", "home_appliances", "gardening_supplies",
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
-		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
+		"farmers_store", "dessert_shop", "restaurant_traditional"
 	]
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
 	var identity_block := visual_source.substr(identity_start, identity_end - identity_start) if identity_start >= 0 and identity_end > identity_start else ""
+	_check(visual_source.contains("func _build_art_supplies_showcase("), "Art Supplies must keep its dedicated gallery-style building identity.")
 	for store_id in store_ids:
 		_check(BuildManager.building_types.has(store_id), "%s must have a placeable city building definition." % store_id)
 		if not BuildManager.building_types.has(store_id):
