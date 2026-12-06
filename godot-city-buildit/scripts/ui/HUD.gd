@@ -3007,7 +3007,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		var can_make := missing_count == 0 and lock_reason.is_empty() and inputs_unlocked and free_slot >= 0
 		var card := Button.new()
 		card.name = "Slot%d_%s" % [free_slot, item_id]
-		card.custom_minimum_size = Vector2(145, 154 if not compact else 148) * _ui_scale
+		card.custom_minimum_size = Vector2(145, 174 if not compact else 166) * _ui_scale
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
 		card.disabled = lock_reason.begins_with("Unlocks at Level")
@@ -3038,11 +3038,21 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		product_name.add_theme_color_override("font_color", Color("#203F50"))
 		card_content.add_child(product_name)
 		var duration := Label.new()
-		duration.text = _format_duration(int(ceil(component.get_item_production_time(item_id))))
+		duration.name = "Duration_%s" % item_id
+		duration.text = "PRODUCTION · " + _format_duration(int(ceil(component.get_item_production_time(item_id))))
 		duration.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		duration.add_theme_font_size_override("font_size", _popup_font_size(10))
 		duration.add_theme_color_override("font_color", Color("#5B7482"))
 		card_content.add_child(duration)
+		var trade_value := int(data.get("value", 0))
+		var trade_value_label := Label.new()
+		trade_value_label.name = "TradeValue_%s" % item_id
+		trade_value_label.text = "TRADE VALUE · §%s" % _format_count(trade_value) if trade_value > 0 else "TRADE VALUE · NOT VERIFIED"
+		trade_value_label.tooltip_text = "Reference Trade Depot value; not a guaranteed sale price."
+		trade_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		trade_value_label.add_theme_font_size_override("font_size", _popup_font_size(10))
+		trade_value_label.add_theme_color_override("font_color", Color("#8A641F"))
+		card_content.add_child(trade_value_label)
 		var ingredients := Label.new()
 		ingredients.name = "Ingredients_%s" % item_id
 		ingredients.text = ingredients_text if not ingredients_text.is_empty() else "Recipe inputs not verified"
