@@ -7,7 +7,7 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 ### Confirmed architectural issues
 
 - `CameraController` and `CityInput` both receive touch streams in `_unhandled_input` and coordinate through separate pointer dictionaries and takeover methods. This creates distributed gesture ownership and duplicated cancellation state.
-- The two-finger path combines pinch, centroid pan, twist orbit, and a stationary-finger pitch heuristic. A normal pinch can therefore compete with orbit, while tilt depends on a deliberately stationary finger.
+- The two-finger path previously inferred rotation/tilt from a stationary-finger heuristic. Since Godot delivers pointer drag events independently, this could misclassify the first half of a coordinated two-finger gesture.
 - The camera scene currently contains only `CameraRig -> Camera3D`; pan, yaw and pitch are implemented partly by mutating the rig and partly by directly positioning/aiming the camera.
 - Desktop support is based on raw mouse button constants (left drag and wheel). A complete, rebindable InputMap contract for pan/orbit/tilt/reset is not present in the inspected project configuration.
 - Existing city input deliberately preserves tap/hold building selection and gives road strokes priority. These gameplay contracts must remain intact.
@@ -22,7 +22,7 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 - `CameraController`: single owner of camera motion, smoothing, bounds, reset/focus and desktop actions.
 - `CityInput`: retains taps, long-press, building placement/move and road strokes. A drag only transfers to camera after the existing tap slop; road-mode strokes remain exclusively owned by RoadSystem/CityInput.
 - HUD camera controls: compact translucent orbit/tilt/reset controls; no required stationary-finger gesture.
-- Two-finger mobile gesture: pinch zoom plus midpoint focal anchoring only. No twist or one-finger-anchor tilt inference.
+- Two-finger mobile gesture: ratio-based pinch zoom, midpoint pan, rotation, and tilt are applied atomically from paired pointer samples after both touch IDs have advanced. Coordinated vertical movement with stable pair distance/angle selects tilt; otherwise pair twist selects yaw rotation. The world point under the gesture midpoint is re-anchored after camera transforms.
 - Desktop InputMap: middle mouse pan, wheel zoom, configurable orbit/tilt actions and reset action.
 
 ## Gesture ownership table
@@ -33,14 +33,14 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 | Road construction mode | CityInput/RoadSystem | Road stroke; no camera takeover |
 | Building tap/hold | CityInput | Select/move contract preserved |
 | One-finger city drag after tap slop | CameraController | Pan until all pointers release/cancel |
-| Two-finger city gesture | CameraController | Pinch + focal midpoint; no twist/tilt |
+| Two-finger city gesture | CameraController | Pinch + midpoint pan; paired rotation and coordinated vertical tilt |
 | Desktop middle drag | CameraController | Pan |
 | Desktop wheel | CameraController | Zoom |
 | HUD camera controls / desktop actions | CameraController | Orbit, tilt, reset |
 
 ## Verification plan
 
-Automated Godot tests will cover deterministic math, zoom bounds, pan bounds, pitch/yaw bounds, reset state, cancellation cleanup, and scene rig references. Gameplay smoke tests must continue to cover road drawing, building selection and move flows. Headless tests cannot prove Android touch feel, so a manual Android checklist remains mandatory.
+Automated Godot tests cover deterministic two-finger distance/centroid geometry, wrapped rotation angles, signed rotation, tilt classification, finite-value guards, zoom bounds, pitch/yaw bounds, reset state, cancellation cleanup, and scene rig references. Gameplay smoke tests must continue to cover road drawing, building selection and move flows. Headless tests cannot prove Android touch feel, so a manual Android checklist remains mandatory.
 
 ## Android manual acceptance checklist
 
@@ -55,3 +55,13 @@ Automated Godot tests will cover deterministic math, zoom bounds, pan bounds, pi
 9. Repeat on a low-end Android device with low-quality rendering enabled and check for visible frame-time spikes.
 
 Real-device testing must be reported separately from CI/headless results.
+
+
+## Implementation progress — 2026-12-06
+
+- Replaced the stationary-finger heuristic with paired-pointer sampling for rotation and coordinated vertical tilt.
+- Corrected pinch direction so increasing finger separation moves the camera closer (zoom in).
+- Preserved midpoint anchoring through zoom, pan, rotation, and tilt when the ground ray intersects the ground plane.
+- Added finite-value and ray-plane validation before applying focal corrections.
+- Added deterministic smoke assertions for two-finger geometry and gesture classification.
+- Not yet verified: Godot 4.3 parse/smoke execution, real Chromium WebGL multi-touch, Android hardware behavior, and visual screenshots.

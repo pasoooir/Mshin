@@ -51,6 +51,15 @@ func _run() -> void:
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "street-level view uses perspective projection")
 
 	_check(absf(CameraControllerScript.pinch_zoom_delta(100.0, 200.0, 0.045, 100.0)) > 0.0, "pinch distance scaling")
+
+	_check(absf(CameraControllerScript.touch_pair_distance(Vector2.ZERO, Vector2(30.0, 40.0)) - 50.0) < 0.001, "two-finger distance geometry")
+	_check(absf(CameraControllerScript.touch_centroid(Vector2(10.0, 20.0), Vector2(30.0, 40.0)).x - 20.0) < 0.001, "two-finger centroid geometry")
+	_check(absf(CameraControllerScript.wrapped_touch_angle_delta(deg_to_rad(179.0), deg_to_rad(-179.0)) - deg_to_rad(2.0)) < 0.001, "rotation angle wrap across pi")
+	_check(absf(CameraControllerScript.two_finger_rotation_delta(Vector2.ZERO, Vector2(20.0, 0.0), Vector2.ZERO, Vector2(0.0, 20.0)) - PI * 0.5) < 0.001, "two-finger signed rotation")
+	_check(CameraControllerScript.classify_two_finger_tilt(Vector2(0.0, 12.0), Vector2(0.0, 12.0), 100.0, 100.0, 0.0), "coordinated vertical motion classifies as tilt")
+	_check(not CameraControllerScript.classify_two_finger_tilt(Vector2(0.0, 12.0), Vector2(0.0, 12.0), 100.0, 125.0, 0.0), "pinch motion is not classified as tilt")
+	_check(CameraControllerScript.is_valid_camera_value(42.0), "finite camera values accepted")
+	_check(not CameraControllerScript.is_valid_camera_value(INF), "infinite camera values rejected")
 	_check(CameraControllerScript.is_cancelled_touch_release(_cancelled_release()), "cancelled touch release detection")
 	_check(CameraControllerScript.should_consume_blocked_world_input(InputEventMouseButton.new()), "blocked non-touch input consumption")
 
