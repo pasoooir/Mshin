@@ -81,7 +81,6 @@ func _process(delta: float) -> void:
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
-		is_focus_animating = false
 		_refresh_processing()
 		return
 	if _is_road_mode():
@@ -386,7 +385,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_last_single_touch_position = Vector2.ZERO
 			is_mouse_panning = false
 			pan_velocity = Vector2.ZERO
-			is_focus_animating = false
 			_refresh_processing()
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
@@ -431,6 +429,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			pan_velocity = Vector2.ZERO
 			if not touch_points.is_empty():
 				_multi_touch_gesture_active = true
+				_cancel_focus_transition(true)
 			touch_points[event.index] = event.position
 			if touch_points.size() == 1:
 				_last_single_touch_position = event.position
@@ -480,6 +479,7 @@ static func is_cancelled_touch_release(event: InputEvent) -> bool:
 	return event is InputEventScreenTouch and not event.pressed and event.canceled
 
 func _reset_touch_session() -> void:
+	_cancel_focus_transition(true)
 	touch_points.clear()
 	_multi_touch_gesture_active = false
 	last_pinch_distance = 0.0
@@ -487,8 +487,6 @@ func _reset_touch_session() -> void:
 	_last_single_touch_position = Vector2.ZERO
 	pan_velocity = Vector2.ZERO
 	is_mouse_panning = false
-	is_focus_animating = false
-	focus_zoom_target = -1.0
 	_refresh_processing()
 
 func _notification(what: int) -> void:
@@ -615,6 +613,7 @@ func _pan(screen_delta: Vector2) -> void:
 	_pan_between_screen_points(center, center + screen_delta)
 
 func _zoom(amount: float) -> void:
+	_cancel_focus_transition(true)
 	current_zoom = clampf(current_zoom + amount, min_zoom, max_zoom)
 	_update_camera_transform()
 
