@@ -699,7 +699,7 @@ func _test_startup_loading_contract() -> void:
 	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("window.mshinGameReady"), "Web loading must wait for both world presentation and save restoration.")
 	_check(shell_source.contains("mshinSetLoadingStage") and shell_source.contains("progress-value") and shell_source.contains("status-description"), "The browser loading overlay must expose a unified progress value and a visible explanation for each startup stage.")
 	_check(world_source.contains("_report_startup_stage(70") and world_source.contains("_report_startup_stage(96") and world_source.contains("JavaScriptBridge.eval"), "World generation must report real completed startup stages to the browser loader.")
-	_check(bootstrap_source.contains("_report_startup_stage(97") and bootstrap_source.contains("_report_startup_stage(99") and bootstrap_source.contains("window.mshinGameReady"), "The loading overlay must remain until save restoration and gameplay readiness are complete.")
+	_check(bootstrap_source.contains("_report_startup_stage(98") and bootstrap_source.contains("_report_startup_stage(99") and bootstrap_source.contains("window.mshinGameReady"), "The loading overlay must remain until save restoration and gameplay readiness are complete.")
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
