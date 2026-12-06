@@ -563,14 +563,31 @@ func _update_pinch_baseline() -> void:
 	_two_finger_applied_points[ids[1]] = touch_points[ids[1]]
 	_two_finger_applied_distance = last_pinch_distance
 
+static func should_apply_two_finger_gesture(camera_pan_blocked: bool, touch_count: int) -> bool:
+	return not camera_pan_blocked and touch_count >= 2
+
+
+func _suspend_two_finger_gesture() -> void:
+	# Discard accumulated motion while gameplay owns the world. Refreshing the
+	# baseline prevents a delayed zoom/orbit jump if the mode changes mid-touch.
+	_two_finger_dirty_ids.clear()
+	_update_pinch_baseline()
+
+
 func _update_pinch(changed_pointer_id: int) -> void:
 	if not touch_points.has(changed_pointer_id) or touch_points.size() < 2:
+		return
+	if not should_apply_two_finger_gesture(_is_camera_pan_blocked(), touch_points.size()):
+		_suspend_two_finger_gesture()
 		return
 	_two_finger_dirty_ids[changed_pointer_id] = true
 	_refresh_processing()
 
 
 func _apply_two_finger_gesture() -> void:
+	if not should_apply_two_finger_gesture(_is_camera_pan_blocked(), touch_points.size()):
+		_suspend_two_finger_gesture()
+		return
 	var ids: Array = touch_points.keys()
 	ids.sort()
 	if ids.size() < 2:
