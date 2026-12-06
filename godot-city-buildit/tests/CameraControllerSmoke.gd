@@ -24,7 +24,7 @@ func _run() -> void:
 	await get_tree().process_frame
 
 	_check(rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") == camera, "camera rig hierarchy")
-	_check(absf(float(rig.get("current_zoom")) - 110.0) < 0.01, "default camera distance")
+	_check(absf(float(rig.get("current_zoom")) - 64.0) < 0.01, "starter-city default camera distance")
 
 	rig.call("_zoom", 10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
@@ -32,16 +32,17 @@ func _run() -> void:
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
 
 	rig.call("adjust_orbit", 45.0)
-	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 15.0) < 0.01, "orbit target update from west-entry diagonal overview default")
 	rig.call("adjust_tilt", 100.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 90.0) < 0.01, "top-down tilt bound")
 	rig.call("adjust_tilt", -1000.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 20.0) < 0.01, "low-angle tilt bound")
 
 	rig.call("reset_view")
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 42.0) < 0.01, "reset tilt target")
-	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "reset yaw returns to the west-entry diagonal city overview")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "reset yaw target")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 25.0) < 0.01, "reset coastal overview tilt target")
+	_check(absf(float(rig.get("focus_zoom_target")) - 64.0) < 0.01, "reset returns to starter-city framing distance")
 
 	rig.set("camera_pitch_degrees", 90.0)
 	rig.call("_update_camera_transform")

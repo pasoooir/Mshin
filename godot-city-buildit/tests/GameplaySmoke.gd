@@ -834,6 +834,7 @@ func _test_camera_gesture_math() -> void:
 	_check(float(low_graphics.get("scale", 1.0)) < float(balanced_graphics.get("scale", 0.0)), "Low graphics must render the 3D scene at a smaller internal resolution.")
 	_check(int(low_graphics.get("terrain_divisions", 0)) < int(high_graphics.get("terrain_divisions", 0)), "Low graphics must reduce terrain mesh complexity.")
 	_check(int(low_graphics.get("grass_instances", 0)) < int(high_graphics.get("grass_instances", 0)), "Low graphics must reduce ground-cover instance count.")
+	_check(float(low_graphics.get("tree_density", 0.0)) > 0.0 and float(low_graphics.get("tree_density", 1.0)) < float(balanced_graphics.get("tree_density", 0.0)), "Low graphics must retain a sparse, mobile-safe natural tree silhouette layer without enabling full foliage density.")
 	_check(not bool(low_graphics.get("shadows", true)), "Low graphics must disable real-time directional shadows to protect mobile GPUs.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.62, 24.0), 0.56), "Sustained low frame rate must lower 3D resolution without reducing UI resolution.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.50, 60.0), 0.52), "A sustained performance headroom signal must restore resolution gradually without exceeding the mobile baseline.")
@@ -899,8 +900,8 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.adjust_tilt(-1000.0)
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
 	camera_probe.reset_view()
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
-	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -60.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 25.0), "Reset must restore the diagonal -60-degree city-overview yaw and 25-degree coastal pitch targets.")
+	_check(camera_probe.focus_target.is_equal_approx(Vector3(-52.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 64.0), "Reset must restore the 64 m west-entry diagonal city-overview focus and zoom target.")
 	_check(camera_probe.is_focus_animating and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
 
@@ -6370,9 +6371,23 @@ func _run_gameplay_test() -> void:
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 110.0), "The opening camera must frame the Pacific coast and green city overview.")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -45.0), "The opening camera must look from the landward side toward the Pacific ocean instead of placing the sea behind the camera.")
-	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(25.0, 0.0, 0.0)) < 0.1, "The opening camera target must balance the city grid and beach.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 64.0), "The opening camera must use the 64 m first-run mobile framing for the coastal city overview.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -60.0), "The opening camera must show both city axes, the western motorway approach and Pacific coast.")
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.get("_tilt_target_degrees")), 25.0), "The opening camera pitch must keep the beach and Pacific water inside the mobile overview.")
+	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(-52.0, 0.0, 0.0)) < 0.1, "The opening camera target must frame the starter city, motorway approach and beach.")
+	var opening_camera := entry_camera_rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") as Camera3D if entry_camera_rig != null else null
+	if opening_camera != null:
+		var opening_viewport := get_viewport().get_visible_rect()
+		var opening_targets := {
+			"highway gateway": Vector3(-85.0, 0.0, 0.0),
+			"starter road": Vector3(-45.0, 0.0, 0.0),
+			"starter city": Vector3.ZERO,
+			"Pacific coastline": Vector3(110.0, 0.0, 0.0)
+		}
+		for target_name in opening_targets:
+			var target_position: Vector3 = opening_targets[target_name]
+			var projected_position := opening_camera.unproject_position(target_position)
+			_check(not opening_camera.is_position_behind(target_position) and Rect2(Vector2.ZERO, opening_viewport.size).has_point(projected_position), "The opening camera must keep the %s inside the mobile viewport." % str(target_name))
 	if entry_camera_rig != null:
 		entry_camera_rig.current_zoom = 38.0
 		entry_camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)
@@ -6380,6 +6395,11 @@ func _run_gameplay_test() -> void:
 		entry_camera_rig.focus_zoom_target = -1.0
 		entry_camera_rig.is_focus_animating = false
 		entry_camera_rig.pan_velocity = Vector2.ZERO
+		# Interaction fixtures use the same diagonal close-up angle they were
+		# authored against; do not let the production west-entry overview yaw
+		# change the screen-space ray used by long-press/move regression tests.
+		entry_camera_rig.orbit_pivot.rotation_degrees.y = -60.0
+		entry_camera_rig.set("_orbit_target_degrees", -60.0)
 		entry_camera_rig._update_camera_transform()
 	_test_persistence_event_signal_coverage()
 	_test_mayor_xp_progression()
@@ -8026,6 +8046,8 @@ func _test_world_presentation_mobile_shadow_budget() -> void:
 		# and visual acceptance remain in visual_presentation_smoke.gd.
 		var presentation_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 		var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
+		var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
+		_check(camera_source.contains("var current_zoom: float = 64.0") and camera_source.contains("focus_zoom_target = 64.0"), "The first-run mobile camera must frame the starter city instead of opening at distant zoom.")
 		_check(presentation_source.contains("func _build_tree_belts(") and presentation_source.contains("func _build_grass_detail("), "World presentation must retain its dedicated tree-belt and grass-detail builders.")
 		_check(foliage_source.contains("TreeCanopies_") and foliage_source.contains("TreeTrunks") and presentation_source.contains("TreeContactShadows"), "Foliage batches must retain separate canopy, trunk and contact-shadow layers.")
 		_check(foliage_source.contains("SHADOW_CASTING_SETTING_OFF") and foliage_source.contains("visibility_range_end"), "Foliage LOD must preserve its authored mobile shadow and visibility budgets.")

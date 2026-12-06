@@ -42,7 +42,9 @@
   </main>
   <script>
     (() => {
-      const gameUrl = './game/__GAME_BUILD__/';
+      const renderProbe = new URLSearchParams(location.search).get('mshin_render_probe') === '1' ? '?mshin_render_probe=1' : '';
+      const gameUrl = './game/__GAME_BUILD__/' + renderProbe;
+      document.getElementById('direct-link').href = gameUrl;
       const play = document.getElementById('play');
       const hint = document.getElementById('hint');
 

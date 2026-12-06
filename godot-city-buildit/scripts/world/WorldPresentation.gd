@@ -959,6 +959,19 @@ func _build_tree_belts() -> void:
 				reduced_positions.append(positions[index])
 		positions = reduced_positions
 
+	# Low mode must still show that this is a living coastal city, not a bare
+	# green plane. Add a small, deterministic tree row along the western
+	# natural boundary, outside the owned starter plots and clear of roads.
+	# This fixed visual anchor is deliberately independent of the sparse
+	# random-density sample so every fresh install has visible world silhouettes.
+	if _is_low_graphics():
+		for index in range(10):
+			var anchor_x := -68.0 + sin(float(index) * 0.83) * 2.5
+			var anchor_z := -36.0 + float(index) * 8.0
+			if _is_natural_detail_position_allowed(anchor_x, anchor_z, 14.0):
+				positions.append(Vector3(anchor_x, _terrain_height(anchor_x, anchor_z), anchor_z))
+	print("[WorldPresentation] Natural tree anchors: quality=%s density=%.2f instances=%d" % [GraphicsSettingsManager.quality, tree_density, positions.size()])
+
 	var root_mesh := CylinderMesh.new()
 	root_mesh.top_radius = 0.24
 	root_mesh.bottom_radius = 0.34
