@@ -748,12 +748,27 @@ func _log_webgl_world_visibility_diagnostic() -> void:
 		var terrain := terrain_nodes[0] as MeshInstance3D
 		var bounds := terrain.get_aabb()
 		var terrain_center := terrain.global_transform * bounds.get_center()
-		terrain_state = "visible=%s global=%s center=%s center_behind=%s camera=%s" % [
+		var target_point := global_position + Vector3(0.0, 0.05, 0.0)
+		var forward := -camera.global_transform.basis.z
+		var target_direction := (target_point - camera.global_position).normalized()
+		var target_alignment := forward.dot(target_direction)
+		var target_in_frustum := camera.is_position_in_frustum(target_point)
+		var terrain_mesh := terrain.mesh
+		terrain_state = "visible=%s global=%s aabb=%s center=%s center_behind=%s target=%s target_behind=%s target_frustum=%s forward=%s target_dot=%.4f camera=%s cull_mask=%d layers=%d mesh_surfaces=%d" % [
 			str(terrain.is_visible_in_tree()),
 			str(terrain.global_position),
+			str(bounds.size),
 			str(terrain_center),
 			str(camera.is_position_behind(terrain_center)),
-			str(camera.global_position)
+			str(target_point),
+			str(camera.is_position_behind(target_point)),
+			str(target_in_frustum),
+			str(forward),
+			target_alignment,
+			str(camera.global_position),
+			camera.cull_mask,
+			terrain.layers,
+			terrain_mesh.get_surface_count() if terrain_mesh != null else -1
 		]
 	print("[WebGLWorldVisibilityDiagnostic] sample=%d rig=%s pitch=%.2f zoom=%.2f terrain=%s" % [
 		_webgl_world_visibility_diagnostic_count,
