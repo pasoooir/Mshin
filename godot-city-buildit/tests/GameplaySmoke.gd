@@ -418,11 +418,11 @@ func _test_production_store_catalog_integrity() -> void:
 		"farmers_market": 7, "donut_shop": 6, "home_appliances": 5,
 		"fast_food": 6, "gardening_supplies": 6, "fashion_store": 5,
 		"sports_shop": 5, "toy_store": 4, "restoration_office": 4,
-		"farmers_store": 3, "dessert_shop": 5
+		"farmers_store": 3, "dessert_shop": 5, "art_supplies": 5, "restaurant_traditional": 4
 	}
 	var report: Dictionary = ProductionManager.get_recipe_validation_report()
 	_check(bool(report.get("valid", false)), "Commercial recipes must have valid source, timing, ingredients and exact supplier ownership: %s" % str(report.get("errors", [])))
-	_check(int(report.get("recipe_count", 0)) == 73, "The audited standard-store catalog must contain 73 active recipes.")
+	_check(int(report.get("recipe_count", 0)) == 82, "The standard and Mshin-custom commercial catalog must contain 82 active recipes.")
 	for store_id_variant in expected_recipe_counts.keys():
 		var store_id := str(store_id_variant)
 		var recipe_ids: Array = ProductionManager.get_store_recipe_ids(store_id)
@@ -435,7 +435,12 @@ func _test_production_store_catalog_integrity() -> void:
 			_check(not str(recipe.get("source", "")).strip_edges().is_empty(), "%s must retain source provenance." % item_id)
 	_check(ProductionManager.get_store_catalog_ids("restoration_office").has("tapestries"), "Tapestry must remain visible only in the Restoration Office unresolved catalog.")
 	_check(ProductionManager.get_recipe("tapestries").is_empty(), "Unresolved Tapestry must not become an enabled recipe.")
-	_check(ProductionManager.get_store_recipe_ids("restaurant_traditional").is_empty() and ProductionManager.get_store_recipe_ids("art_supplies").is_empty(), "Mshin custom stores must not inherit recipes from standard SCBI stores.")
+	_check(ProductionManager.get_store_recipe_ids("art_supplies").size() == 5, "Art Supplies must expose five purpose-built products.")
+	_check(ProductionManager.get_store_recipe_ids("restaurant_traditional").size() == 4, "Traditional Restaurant must expose four purpose-built dishes.")
+	for custom_store in ["art_supplies", "restaurant_traditional"]:
+		for product_id in ProductionManager.get_store_recipe_ids(custom_store):
+			var custom_recipe: Dictionary = ProductionManager.get_recipe(product_id)
+			_check(str(custom_recipe.get("source", "")) == "Mshin custom design", "%s must disclose that its recipe is Mshin-designed rather than official SCBI data." % product_id)
 
 func _test_store_building_identity_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_store_building_identity_contract")
@@ -445,12 +450,13 @@ func _test_store_building_identity_contract() -> void:
 		"building_supplies", "hardware_store", "farmers_market", "furniture_store",
 		"fast_food", "donut_shop", "home_appliances", "gardening_supplies",
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
-		"farmers_store", "dessert_shop"
+		"farmers_store", "dessert_shop", "restaurant_traditional"
 	]
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
 	var identity_block := visual_source.substr(identity_start, identity_end - identity_start) if identity_start >= 0 and identity_end > identity_start else ""
+	_check(visual_source.contains("func _build_art_supplies_showcase("), "Art Supplies must keep its dedicated gallery-style building identity.")
 	for store_id in store_ids:
 		_check(BuildManager.building_types.has(store_id), "%s must have a placeable city building definition." % store_id)
 		if not BuildManager.building_types.has(store_id):
@@ -497,7 +503,7 @@ func _test_commercial_level_unlock_contract() -> void:
 
 func _test_each_store_direct_production() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_each_store_direct_production")
-	# Exercise every verified product in all 14 standard stores through the
+	# Exercise every enabled product in all 16 standard and custom stores through the
 	# real inventory -> enqueue -> timer -> READY -> collect lifecycle.
 	# Recipe inputs and quantities are read only from ProductionManager.
 	var previous_storage: Dictionary = StorageManager.to_save_dict()
@@ -510,7 +516,7 @@ func _test_each_store_direct_production() -> void:
 		"building_supplies", "hardware_store", "farmers_market", "furniture_store",
 		"fast_food", "donut_shop", "home_appliances", "gardening_supplies",
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
-		"farmers_store", "dessert_shop"
+		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
 	var tested_recipe_ids: Dictionary = {}
 	for store_id in store_ids:
@@ -2058,7 +2064,7 @@ func _test_storage_and_production_chain() -> void:
 	_check(ProductionManager.get_item_value("missing_product") == 0 and is_zero_approx(ProductionManager.get_production_time("missing_product")), "Unknown item IDs must not receive fabricated fallback prices or production times.")
 	var economy_audit := ProductionManager.get_economy_catalog_audit()
 	_check(economy_audit.get("errors", []).is_empty(), "Economy catalog audit found invalid source values, times, stores or ingredient references: %s" % str(economy_audit.get("errors", [])))
-	_check(int(economy_audit.get("recipe_count", 0)) == 73 and int(economy_audit.get("catalog_only_count", 0)) == 1, "Economy audit must account for 73 recipe definitions plus one conflict-only catalog product.")
+	_check(int(economy_audit.get("recipe_count", 0)) == 82 and int(economy_audit.get("catalog_only_count", 0)) == 1, "Economy audit must account for 73 recipe definitions plus one conflict-only catalog product.")
 	_check(economy_audit.get("negative_reference_spread_items", []).has("sports_drink") and economy_audit.get("negative_reference_spread_items", []).has("protein_bar"), "Economy audit must surface negative ingredient-to-output reference spreads instead of presenting those products as guaranteed profit.")
 	var backpack_economy := ProductionManager.get_recipe_economy_profile("backpack")
 	_check(int(backpack_economy.get("output_reference_value", 0)) == 430 and int(backpack_economy.get("production_seconds", 0)) == 7200 and backpack_economy.has("gross_reference_spread"), "Backpack economy profile must expose reference value, production duration and ingredient-value spread without claiming net profit.")
