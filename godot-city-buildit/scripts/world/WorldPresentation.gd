@@ -773,7 +773,15 @@ func _build_land_expansion_markers() -> void:
 	fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fill_instance.material_override = fill_material
 	fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The compatibility/WebGL path renders the large translucent parcel fill
+	# as an opaque green veil on some mobile GPUs. It spans 1,152 parcels and
+	# sits in front of starter roads, so keep the ownership border mesh but do
+	# not composite the full-area fill in this renderer.
+	var rendering_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	fill_instance.visible = rendering_method != "gl_compatibility"
 	marker_root.add_child(fill_instance)
+	if not fill_instance.visible:
+		print("[WorldPresentation] Plot ownership fill disabled for GL Compatibility; parcel borders remain visible")
 
 	var border_instance := MeshInstance3D.new()
 	border_instance.name = "PlotOwnershipBorders"
