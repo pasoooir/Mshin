@@ -641,6 +641,12 @@ func _test_all_store_production_panels(hud: Node) -> void:
 					var rendered_id := str(child.get_meta("production_item_id", ""))
 					_check(expected_ids.has(rendered_id), "%s panel must not render foreign product %s." % [store_id, rendered_id])
 					_check(not rendered_ids.has(rendered_id), "%s panel must not render duplicate product %s." % [store_id, rendered_id])
+					var trade_value_label := child.find_child("TradeValue_%s" % rendered_id, true, false) as Label
+					_check(trade_value_label != null and trade_value_label.text.contains("TRADE VALUE"), "%s product %s must show its reference Trade Depot value." % [store_id, rendered_id])
+					var duration_label := child.find_child("Duration_%s" % rendered_id, true, false) as Label
+					_check(duration_label != null and duration_label.text.begins_with("PRODUCTION"), "%s product %s must show its production duration." % [store_id, rendered_id])
+					var ingredients_label := child.find_child("Ingredients_%s" % rendered_id, true, false) as Label
+					_check(ingredients_label != null and not ingredients_label.text.is_empty(), "%s product %s must show ingredient requirements or an explicit unverified notice." % [store_id, rendered_id])
 					if store_id == "restoration_office" and rendered_id == "tapestries":
 						_check(not child.disabled, "Unverified Tapestry must remain tappable so its catalog conflict can be explained.")
 						var tapestry_state := overlay.find_child("StoreProductState_tapestries", true, false) as Label
