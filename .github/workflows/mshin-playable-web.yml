@@ -292,7 +292,7 @@ jobs:
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.5 + 105, canvasBounds.y + canvasBounds.height * 0.52, { steps: 12 });
           await page.mouse.up({ button: 'middle' });
           await page.waitForTimeout(500);
-          await capture('02-after-mouse-pan.png');
+          await capture('artifacts/visual-acceptance/02-after-mouse-pan.png');
           const touchSession = await page.context().newCDPSession(page);
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
@@ -339,7 +339,7 @@ jobs:
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
-          await capture('05-after-one-finger-pan.png');
+          await capture('artifacts/visual-acceptance/05-after-one-finger-pan.png');
           // Move the real camera toward the highway gateway, then magnify the
           // interchange. This is a separate acceptance capture, not a crop.
           await touchSession.send('Input.dispatchTouchEvent', {
