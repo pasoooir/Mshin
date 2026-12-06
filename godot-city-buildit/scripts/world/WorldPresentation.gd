@@ -119,16 +119,18 @@ func _mark_presentation_ready() -> void:
 		if is_instance_valid(probe_camera):
 			var probe := MeshInstance3D.new()
 			probe.name = "WebGLCameraRenderProbe"
-			var probe_mesh := BoxMesh.new()
-			probe_mesh.size = Vector3(8.0, 8.0, 1.0)
+			var probe_mesh := QuadMesh.new()
+			probe_mesh.size = Vector2(28.0, 18.0)
 			probe.mesh = probe_mesh
 			var probe_material := StandardMaterial3D.new()
 			probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			probe_material.albedo_color = Color("#FF00FF")
 			probe_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			probe_material.no_depth_test = true
+			probe_material.render_priority = 127
 			probe.material_override = probe_material
 			add_child(probe)
-			probe.global_transform = probe_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -12.0))
+			probe.global_transform = probe_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -18.0))
 			print("[WorldRenderProbe] camera-relative box added at %s" % str(probe.global_position))
 	presentation_ready.emit()
 
