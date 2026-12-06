@@ -42,6 +42,7 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
 var _webgl_gesture_diagnostic_count: int = 0
+var _webgl_zoom_diagnostic_count: int = 0
 var _cached_pan_sensitivity: float = 0.85
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
@@ -760,8 +761,56 @@ func _zoom(amount: float) -> void:
 	var next_zoom := clampf(current_zoom + amount, min_zoom, max_zoom)
 	if not is_valid_camera_value(next_zoom):
 		return
+	if OS.has_feature("web") and _webgl_zoom_diagnostic_count < 8:
+		print("[WebGLZoomDiagnostic] before amount=%.3f zoom=%.3f rig=%s camera_local=%s camera_global=%s camera_basis=%s projection=%d fov=%.2f size=%.2f near=%.3f far=%.1f" % [
+			amount, current_zoom, str(global_position), str(camera.position), str(camera.global_position),
+			str(camera.global_transform.basis), camera.projection, camera.fov, camera.size, camera.near, camera.far
+		])
 	current_zoom = next_zoom
 	_update_camera_transform()
+	if OS.has_feature("web") and _webgl_zoom_diagnostic_count < 8:
+		print("[WebGLZoomDiagnostic] after zoom=%.3f rig=%s camera_local=%s camera_global=%s camera_basis=%s projection=%d fov=%.2f size=%.2f near=%.3f far=%.1f current=%s" % [
+			current_zoom, str(global_position), str(camera.position), str(camera.global_position),
+			str(camera.global_transform.basis), camera.projection, camera.fov, camera.size, camera.near, camera.far,
+			str(get_viewport().get_camera_3d() == camera)
+		])
+		_log_webgl_zoom_visibility_diagnostic()
+		_webgl_zoom_diagnostic_count += 1
+
+func _log_webgl_zoom_visibility_diagnostic() -> void:
+	var scene := get_tree().current_scene
+	if not OS.has_feature("web") or not is_instance_valid(camera) or scene == null:
+		return
+	var viewport := camera.get_viewport()
+	var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+	var mesh_nodes := scene.find_children("*", "MeshInstance3D", true, false)
+	var visible_meshes := 0
+	var mesh_centers_in_frustum := 0
+	var mesh_bounds_corners_in_frustum := 0
+	for node in mesh_nodes:
+		var mesh_instance := node as MeshInstance3D
+		if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
+			continue
+		visible_meshes += 1
+		var bounds: AABB = mesh_instance.get_aabb()
+		var mesh_transform: Transform3D = mesh_instance.global_transform
+		var center: Vector3 = mesh_transform * bounds.get_center()
+		if camera.is_position_in_frustum(center):
+			mesh_centers_in_frustum += 1
+		for corner_x in [bounds.position.x, bounds.end.x]:
+			for corner_y in [bounds.position.y, bounds.end.y]:
+				for corner_z in [bounds.position.z, bounds.end.z]:
+					var corner := mesh_transform * Vector3(corner_x, corner_y, corner_z)
+					if camera.is_position_in_frustum(corner):
+						mesh_bounds_corners_in_frustum += 1
+	var world_id := camera.get_world_3d().get_instance_id() if camera.get_world_3d() != null else 0
+	var viewport_world_id := viewport.world_3d.get_instance_id() if is_instance_valid(viewport) and viewport.world_3d != null else 0
+	print("[WebGLZoomVisibility] zoom=%.3f rig=%s camera=%s active=%s projection=%d target=%s target_in_frustum=%s viewport=%s meshes=%d centers_in_frustum=%d bounds_corners_in_frustum=%d world_ids=%d/%d" % [
+		current_zoom, str(global_position), str(camera.global_position), str(active_camera == camera),
+		camera.projection, str(global_position), str(camera.is_position_in_frustum(global_position)),
+		str(viewport.get_visible_rect().size), visible_meshes, mesh_centers_in_frustum,
+		mesh_bounds_corners_in_frustum, world_id, viewport_world_id
+	])
 
 func _update_camera_transform() -> void:
 	if not is_instance_valid(camera):
