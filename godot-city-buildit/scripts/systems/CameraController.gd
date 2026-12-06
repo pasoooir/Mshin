@@ -35,6 +35,7 @@ var focus_zoom_target: float = -1.0
 var is_focus_animating := false
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
+var _webgl_pan_diagnostic_count: int = 0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -532,13 +533,21 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 	var previous_ground = _screen_to_ground(previous_position)
 	var current_ground = _screen_to_ground(current_position)
 	if previous_ground == null or current_ground == null:
+		if OS.has_feature("web") and _webgl_pan_diagnostic_count < 16:
+			print("[WebGLPanDiagnostic] rejected_ray previous_screen=%s current_screen=%s camera=%s rig=%s" % [str(previous_position), str(current_position), str(camera.global_position), str(global_position)])
+			_webgl_pan_diagnostic_count += 1
 		return
 	is_focus_animating = false
 	var world_delta: Vector3 = previous_ground - current_ground
-	global_position += scale_pan_delta(world_delta, _effective_pan_sensitivity())
+	var scaled_delta := scale_pan_delta(world_delta, _effective_pan_sensitivity())
+	global_position += scaled_delta
 	global_position.y = 0.0
 	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
 	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	if OS.has_feature("web") and _webgl_pan_diagnostic_count < 16:
+		var active_camera := get_viewport().get_camera_3d()
+		print("[WebGLPanDiagnostic] step=%d screen=%s->%s ground=%s->%s delta=%s scaled=%s rig=%s camera=%s active=%s zoom=%.2f pitch=%.2f" % [_webgl_pan_diagnostic_count, str(previous_position), str(current_position), str(previous_ground), str(current_ground), str(world_delta), str(scaled_delta), str(global_position), str(camera.global_position), str(active_camera.get_path()) if active_camera != null else "NONE", current_zoom, camera_pitch_degrees])
+		_webgl_pan_diagnostic_count += 1
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
