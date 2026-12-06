@@ -111,7 +111,57 @@ func _yield_startup_frame(stage: String) -> void:
 
 func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
+	_log_world_render_contract()
 	presentation_ready.emit()
+
+
+func _log_world_render_contract() -> void:
+	# Runtime evidence for the mobile WebGL blank-world regression. Node.visible
+	# alone is not proof of rendering: compare the active viewport camera's
+	# World3D with the actual world/mesh nodes and report their world bounds.
+	var viewport := get_viewport()
+	var active_camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+	var presentation_world := get_world_3d()
+	var parent_world := get_parent().get_world_3d() if is_instance_valid(get_parent()) else null
+	print("[WorldRenderAudit] viewport=%s size=%s camera=%s camera_current=%s camera_world=%s presentation_world=%s parent_world=%s" % [
+		str(viewport.get_instance_id()) if is_instance_valid(viewport) else "none",
+		str(viewport.get_visible_rect().size) if is_instance_valid(viewport) else "none",
+		str(active_camera.get_path()) if is_instance_valid(active_camera) else "none",
+		str(active_camera.current) if is_instance_valid(active_camera) else "false",
+		str(active_camera.get_world_3d().get_instance_id()) if is_instance_valid(active_camera) else "none",
+		str(presentation_world.get_instance_id()) if is_instance_valid(presentation_world) else "none",
+		str(parent_world.get_instance_id()) if is_instance_valid(parent_world) else "none"
+	])
+	if not is_instance_valid(active_camera):
+		push_warning("[WorldRenderAudit] Main viewport has no active Camera3D")
+		return
+	var camera_forward := -active_camera.global_transform.basis.z.normalized()
+	print("[WorldRenderAudit] camera_position=%s forward=%s near=%.3f far=%.1f cull_mask=%d" % [
+		str(active_camera.global_position), str(camera_forward),
+		active_camera.near, active_camera.far, active_camera.cull_mask
+	])
+	for node_path in ["NaturalTerrain", "CoastalWater", "ShallowWater", "ContinuousSandyBeach"]:
+		var visual := get_node_or_null(node_path) as MeshInstance3D
+		if not is_instance_valid(visual):
+			print("[WorldRenderAudit] mesh=%s missing" % node_path)
+			continue
+		var mesh_bounds := visual.get_aabb() if visual.mesh != null else AABB()
+		var world_bounds := mesh_bounds * visual.global_transform
+		print("[WorldRenderAudit] mesh=%s visible=%s layers=%d world=%s origin=%s bounds_position=%s bounds_size=%s" % [
+			node_path, str(visual.is_visible_in_tree()), visual.layers,
+			str(visual.get_world_3d().get_instance_id()), str(visual.global_position),
+			str(world_bounds.position), str(world_bounds.size)
+		])
+	for landmark in [
+		Vector3(-52.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(40.0, 0.0, 0.0),
+		Vector3(100.0, 0.0, 0.0)
+	]:
+		var projected := active_camera.unproject_position(landmark)
+		print("[WorldRenderAudit] landmark=%s behind=%s screen=%s" % [
+			str(landmark), str(active_camera.is_position_behind(landmark)), str(projected)
+		])
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
