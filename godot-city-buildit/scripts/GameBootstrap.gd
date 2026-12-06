@@ -14,6 +14,17 @@ func _restore_city() -> void:
 	# Keep the free starter road access, but never place a sample house.
 	if road_system and road_system.roads.is_empty():
 		road_system.seed_starter_access(true)
+	if OS.has_feature("web"):
+		var camera_rig := get_node_or_null("CameraRig")
+		var world_presentation := get_node_or_null("World/WorldPresentation")
+		print("[WebGLWorldBootstrapDiagnostic] road_system=%s road_tiles=%d render_chunks=%d camera=%s zoom=%.2f world_visible=%s" % [
+			str(is_instance_valid(road_system)),
+			road_system.roads.size() if is_instance_valid(road_system) else 0,
+			road_system.get("_road_render_chunks").size() if is_instance_valid(road_system) else 0,
+			str(camera_rig.global_position) if is_instance_valid(camera_rig) else "missing",
+			float(camera_rig.get("current_zoom")) if is_instance_valid(camera_rig) else -1.0,
+			str(world_presentation.is_visible_in_tree()) if is_instance_valid(world_presentation) else "missing"
+		])
 
 	# Remove the old automatically-generated sample house from existing saves.
 	# The previous bootstrap always tried (0, 1) first on a fresh starter road.
