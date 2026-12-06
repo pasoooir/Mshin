@@ -2590,10 +2590,10 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
-	# Two-pointer transforms are flushed once per frame so events from both IDs
-	# are combined without requiring both fingers to move on every frame.
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# Apply the accumulated pair sample directly in this synthetic input test.
+	# CameraControllerSmoke separately verifies that the normal process-frame
+	# scheduler flushes pending samples on live touch input.
+	camera_rig.call("_apply_two_finger_gesture")
 	var zoomed_out_distance: float = camera_rig.current_zoom
 	# Match Google Maps: bringing fingers together zooms out; spreading them apart zooms in.
 	_check(zoomed_out_distance > gesture_start_zoom, "Two-finger pinch inward must zoom out.")
@@ -2610,9 +2610,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	print("[GameplaySmoke] pinch diagnostic start=%.3f inward=%.3f outward=%.3f points=%s applied=%s dirty=%s" % [gesture_start_zoom, zoomed_out_distance, camera_rig.current_zoom, str(camera_rig.touch_points), str(camera_rig._two_finger_applied_points), str(camera_rig._two_finger_dirty_ids)])
+	camera_rig.call("_apply_two_finger_gesture")
 	_check(camera_rig.current_zoom < zoomed_out_distance, "Two-finger pinch outward must zoom in.")
 
 	var release_second := InputEventScreenTouch.new()
