@@ -941,6 +941,19 @@ func _build_tree_belts() -> void:
 			positions.append(Vector3(x, _terrain_height(x, z), z))
 
 
+	# Interior-city ornamental trees: deterministic irregular clusters are sampled
+	# only on still-locked natural cells. Owned/buildable plots, roads, asphalt and
+	# the beach are rejected by the same placement guard used by the outer tree belts.
+	# This adds visual depth inside the city boundary without changing the plot grid.
+	for index in range(84):
+		var angle := float(index) * 2.399963229728653
+		var radius := 7.0 + sqrt(float(index) / 84.0) * 19.0
+		var x := cos(angle) * radius + sin(float(index) * 0.37) * 1.8
+		var z := sin(angle) * radius * 0.82 + cos(float(index) * 0.29) * 1.8
+		if not _is_natural_detail_position_allowed(x, z, 10.0):
+			continue
+		positions.append(Vector3(x, _terrain_height(x, z), z))
+
 	# Dense secondary woodland layer fills the large empty lawn between the
 	# perimeter belts and the starter-city boundary. Deterministic low-discrepancy
 	# placement avoids clumps while preserving clear roads, beach and owned plots.
