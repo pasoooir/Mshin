@@ -22,7 +22,7 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 - `CameraController`: single owner of camera motion, smoothing, bounds, reset/focus and desktop actions.
 - `CityInput`: retains taps, long-press, building placement/move and road strokes. A drag only transfers to camera after the existing tap slop; road-mode strokes remain exclusively owned by RoadSystem/CityInput.
 - HUD camera controls: compact translucent orbit/tilt/reset controls; no required stationary-finger gesture.
-- Two-finger mobile gesture: ratio-based pinch zoom, midpoint pan, rotation, and tilt are applied atomically from paired pointer samples after both touch IDs have advanced. Coordinated vertical movement with stable pair distance/angle selects tilt; otherwise pair twist selects yaw rotation. The world point under the gesture midpoint is re-anchored after camera transforms.
+- Two-finger mobile gesture: pointer changes are accumulated and flushed once per frame. When both fingers move, radial distance change selects pinch, coordinated vertical motion selects tilt, and pair twist selects yaw. When one finger remains fixed, radial motion still pinches while tangential horizontal/vertical movement controls yaw/tilt around that pivot. The midpoint ground point is re-anchored after camera transforms, and any pending sample is flushed before touch release.
 - Desktop InputMap: middle mouse pan, wheel zoom, configurable orbit/tilt actions and reset action.
 
 ## Gesture ownership table
@@ -59,9 +59,10 @@ Real-device testing must be reported separately from CI/headless results.
 
 ## Implementation progress — 2026-12-06
 
-- Replaced the stationary-finger heuristic with paired-pointer sampling for rotation and coordinated vertical tilt.
+- Replaced the all-pointers-must-move gate with frame-batched pointer sampling, preserving coordinated two-finger gestures while supporting a stationary pivot.
 - Corrected pinch direction so increasing finger separation moves the camera closer (zoom in).
 - Preserved midpoint anchoring through zoom, pan, rotation, and tilt when the ground ray intersects the ground plane.
 - Added finite-value and ray-plane validation before applying focal corrections.
-- Added deterministic smoke assertions for two-finger geometry and gesture classification.
+- Added deterministic smoke assertions for two-finger geometry, stationary-pivot pinch, yaw and tilt, and frame-batched sampling.
+- Reframed the opening camera on the starter city (`(-9, 0, 2.5)`, zoom distance `70`) after the real WebGL capture showed the prior wide coastal view presented an almost uniform green field.
 - Not yet verified: Godot 4.3 parse/smoke execution, real Chromium WebGL multi-touch, Android hardware behavior, and visual screenshots.
