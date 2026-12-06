@@ -41,6 +41,7 @@ var is_focus_animating := false
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 var _webgl_pan_diagnostic_count: int = 0
+var _webgl_gesture_diagnostic_count: int = 0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
@@ -557,6 +558,10 @@ func _update_pinch(changed_pointer_id: int) -> void:
 	last_pinch_centroid = centroid
 	last_pinch_angle = touch_pair_angle(current_first, current_second)
 	pan_velocity = Vector2.ZERO
+	if OS.has_feature("web") and _webgl_gesture_diagnostic_count < 32:
+		var active_camera := get_viewport().get_camera_3d()
+		print("[WebGLGestureDiagnostic] sample=%d mode=%s touch_distance=%.2f zoom=%.2f yaw=%.2f pitch=%.2f rig=%s camera_current=%s" % [_webgl_gesture_diagnostic_count, str(_two_finger_mode), distance, current_zoom, orbit_pivot.rotation_degrees.y, camera_pitch_degrees, str(global_position), str(active_camera == camera)])
+		_webgl_gesture_diagnostic_count += 1
 	_refresh_processing()
 
 func _screen_to_ground(screen_position: Vector2) -> Variant:
