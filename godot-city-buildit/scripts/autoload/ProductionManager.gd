@@ -138,7 +138,7 @@ var crafted_items := {
 	"cheese_pasta": {"name":"Cheese Pasta", "time":2700.0, "time_sec":2700, "value":2300, "requires":{"flour_bag":1,"cheese":1,"cream":1}, "level":8, "store":"restaurant_traditional", "source":"Mshin custom design"},
 	"berry_pie": {"name":"Berry Pie", "time":4500.0, "time_sec":4500, "value":2450, "requires":{"flour_bag":1,"fruit_berries":1,"cream":1}, "level":10, "store":"restaurant_traditional", "source":"Mshin custom design"},
 	# Mshin-designed playable variant: source table uses Textiles x4; references disagree on x3 vs x4.
-	"tapestries": {"name":"Tapestry", "time":12600.0, "time_sec":12600, "value":2560, "requires":{"textiles":4,"paint":2,"glue":2}, "level":12, "store":"restoration_office", "source":"Mshin custom design; Bureau table variant selected (Textiles x4); project-specific input choice"},
+	"tapestries": {"name":"Tapestry", "time":12600.0, "time_sec":12600, "value":2560, "requires":{"textiles":4,"paint":2,"glue":2}, "level":12, "store":"restoration_office", "source":"Mshin custom design; Bureau table Textiles x4 selection; project-specific input choice"},
 
 }
 
