@@ -184,7 +184,7 @@ func _focus_camera_on_building(building: Building) -> void:
 	var scene := get_tree().current_scene
 	var camera_rig = scene.get_node_or_null("CameraRig") if is_instance_valid(scene) else null
 	if is_instance_valid(camera_rig) and camera_rig.has_method("focus_on"):
-		camera_rig.call("focus_on", building.global_position, 18.0)
+		camera_rig.focus_on(building.global_position, 18.0)
 
 func _restore_camera_focus() -> void:
 	var scene := get_tree().current_scene
@@ -1037,7 +1037,8 @@ func _try_interact_with_building(building: Building) -> void:
 	if trade_role != "":
 		var trade_hud := get_tree().current_scene.get_node_or_null("HUD")
 		if trade_hud and trade_hud.has_method("open_trade_panel"):
-			trade_hud.open_trade_panel(trade_role, building)
+			trade_hud.open_trade_panel(trade_role)
+			_focus_camera_on_building(building)
 		return
 
 	# Residential buildings open a full upgrade-plan panel. The city-wide
