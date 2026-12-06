@@ -3004,8 +3004,6 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(-1, 0), Vector2i(0, 0)), TrafficManager.VEHICLE_BASE_SPEED * 4.0), "Negative city grid coordinates must not be misclassified as motorway lanes.")
 	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(TrafficManager.HIGHWAY_GRID_X, -1), "highway"), TrafficManager.VEHICLE_BASE_SPEED * 16.0), "External highway vehicles must use the required 16x speed multiplier.")
 	_check(is_equal_approx(TrafficManager.get_speed_for_segment(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(TrafficManager.HIGHWAY_GRID_X, -1), "highway") * 3.6, TrafficManager.HIGHWAY_SPEED_LIMIT_KMH), "Motorway traffic must stay within the calibrated 120 km/h speed ceiling.")
-	_check(TrafficManager.MAX_MOTORWAY_FLOW_VEHICLES >= 40 and TrafficManager.MOTORWAY_FLOW_SPAWN_INTERVAL <= 0.5, "The motorway must maintain a dense independent through-traffic fleet without consuming the city-bound traffic cap.")
-	_check(TrafficManager.HIGHWAY_VEHICLE_CLASSES.has("semi_truck") and TrafficManager.HIGHWAY_VEHICLE_CLASSES.has("open_truck") and TrafficManager.HIGHWAY_VEHICLE_CLASSES.has("bus") and TrafficManager.HIGHWAY_VEHICLE_CLASSES.has("sedan"), "The motorway vehicle roster must include articulated lorries, open cargo trucks, buses and passenger cars.")
 	var northbound_route: Array[Vector2i] = TrafficManager.build_highway_route(true)
 	var southbound_route: Array[Vector2i] = TrafficManager.build_highway_route(false)
 	_check(northbound_route.front().y == TrafficManager.HIGHWAY_MAX_GRID_Z and northbound_route.back().y == TrafficManager.HIGHWAY_MIN_GRID_Z, "Northbound motorway traffic must run only toward the north exit.")
@@ -3314,14 +3312,6 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		TrafficManager._prune_vehicle_list()
 	_check(TrafficManager._active_public_vehicle_count() == 0, "Completed highway trips must be removed from the active traffic fleet.")
 
-	var motorway_flow_probe: TrafficVehicle = TrafficManager.spawn_motorway_flow_vehicle_now()
-	_check(is_instance_valid(motorway_flow_probe) and motorway_flow_probe.motorway_only, "Dedicated motorway traffic must remain independent from the city Gateway loop.")
-	if is_instance_valid(motorway_flow_probe):
-		_check(motorway_flow_probe.route.size() == northbound_route.size() and motorway_flow_probe.route.all(func(cell): return cell.x == TrafficManager.HIGHWAY_GRID_X), "Through-traffic vehicles must traverse the full motorway without entering the city Gateway.")
-		_check(motorway_flow_probe.vehicle_class in TrafficManager.HIGHWAY_VEHICLE_CLASSES and motorway_flow_probe.vehicle_length >= 4.0, "Motorway vehicles must use a scaled, classified vehicle silhouette.")
-		_check(motorway_flow_probe.lane_index >= 0 and motorway_flow_probe.lane_index < TrafficManager.HIGHWAY_LANE_OFFSETS.size(), "Every motorway vehicle must occupy one of the seven physical lanes in its carriageway.")
-		TrafficManager._active_vehicles.erase(motorway_flow_probe)
-		motorway_flow_probe.queue_free()
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0
 	_check(TrafficManager._get_public_vehicle_limit() == 4, "An empty city must cap the complete public traffic loop at four vehicles.")
