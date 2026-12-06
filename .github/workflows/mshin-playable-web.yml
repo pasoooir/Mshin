@@ -284,12 +284,13 @@ jobs:
               const bottom = Math.ceil(canvas.height * 0.78);
               const stepX = Math.max(1, Math.floor((right - left) / 48));
               const stepY = Math.max(1, Math.floor((bottom - top) / 28));
+              const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+              const regionWidth = right - left;
               const colors = new Set();
-              for (let y = top; y < bottom; y += stepY) {
-                for (let x = left; x < right; x += stepX) {
-                  const offset = (y * canvas.width + x) * 4;
-                  const pixel = context.getImageData(x, y, 1, 1).data;
-                  colors.add(((pixel[0] >> 4) << 8) | ((pixel[1] >> 4) << 4) | (pixel[2] >> 4));
+              for (let y = 0; y < bottom - top; y += stepY) {
+                for (let x = 0; x < regionWidth; x += stepX) {
+                  const offset = (y * regionWidth + x) * 4;
+                  colors.add(((pixels[offset] >> 4) << 8) | ((pixels[offset + 1] >> 4) << 4) | (pixels[offset + 2] >> 4));
                 }
               }
               return { distinctQuantizedColors: colors.size, sampleRegion: [left, top, right, bottom] };
