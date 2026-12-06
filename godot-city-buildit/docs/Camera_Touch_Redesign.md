@@ -33,7 +33,7 @@ The existing `CameraController.gd` already implements screen-ray pan, bounded zo
 | Road construction mode | CityInput/RoadSystem | Road stroke; no camera takeover |
 | Building tap/hold | CityInput | Select/move contract preserved |
 | One-finger city drag after tap slop | CameraController | Pan until all pointers release/cancel |
-| Two-finger city gesture | CameraController | Pinch + focal midpoint; no twist/tilt |
+| Two-finger city gesture | CameraController | Pinch + midpoint pan; paired rotation and coordinated vertical tilt |
 | Desktop middle drag | CameraController | Pan |
 | Desktop wheel | CameraController | Zoom |
 | HUD camera controls / desktop actions | CameraController | Orbit, tilt, reset |
