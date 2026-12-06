@@ -60,8 +60,65 @@ func _run() -> void:
 	_check(not CameraControllerScript.classify_two_finger_tilt(Vector2(0.0, 12.0), Vector2(0.0, 12.0), 100.0, 125.0, 0.0), "pinch motion is not classified as tilt")
 	_check(CameraControllerScript.is_valid_camera_value(42.0), "finite camera values accepted")
 	_check(not CameraControllerScript.is_valid_camera_value(INF), "infinite camera values rejected")
+	_check(CameraControllerScript.two_finger_angle_delta(Vector2.ZERO, Vector2(20.0, 0.0), 0.12).x > 2.0, "stationary-pivot horizontal gesture produces yaw input")
+	_check(CameraControllerScript.two_finger_angle_delta(Vector2.ZERO, Vector2(0.0, -20.0), 0.12).y > 2.0, "stationary-pivot vertical gesture produces tilt input")
+	_check(CameraControllerScript.is_radial_two_finger_motion(Vector2(100.0, 100.0), Vector2(200.0, 100.0), Vector2.ZERO, Vector2(20.0, 0.0)), "anchored radial motion is classified as pinch")
+	_check(not CameraControllerScript.is_radial_two_finger_motion(Vector2(100.0, 100.0), Vector2(200.0, 100.0), Vector2.ZERO, Vector2(0.0, 20.0)), "anchored tangential motion is not classified as pinch")
 	_check(CameraControllerScript.is_cancelled_touch_release(_cancelled_release()), "cancelled touch release detection")
 	_check(CameraControllerScript.should_consume_blocked_world_input(InputEventMouseButton.new()), "blocked non-touch input consumption")
+
+	# Exercise the real two-finger path with one stationary pivot. A vertical
+	# tangential drag must tilt instead of waiting forever for the fixed pointer.
+	rig.call("_reset_touch_session")
+	rig.set("camera_pitch_degrees", 42.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	rig.set("current_zoom", 100.0)
+	rig.call("_update_camera_transform")
+	var anchored_points := {1: Vector2(100.0, 100.0), 2: Vector2(200.0, 100.0)}
+	rig.set("touch_points", anchored_points)
+	rig.call("_update_pinch_baseline")
+	anchored_points[2] = Vector2(200.0, 70.0)
+	rig.set("touch_points", anchored_points)
+	rig.call("_update_pinch", 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(float(rig.get("camera_pitch_degrees")) > 42.0, "stationary-pivot vertical drag updates camera tilt")
+
+	# A radial drag from the same fixed pivot must zoom in, not rotate or tilt.
+	rig.call("_reset_touch_session")
+	rig.set("camera_pitch_degrees", 42.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	rig.set("current_zoom", 100.0)
+	rig.call("_update_camera_transform")
+	anchored_points = {1: Vector2(100.0, 100.0), 2: Vector2(200.0, 100.0)}
+	rig.set("touch_points", anchored_points)
+	rig.call("_update_pinch_baseline")
+	anchored_points[2] = Vector2(230.0, 100.0)
+	rig.set("touch_points", anchored_points)
+	rig.call("_update_pinch", 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(float(rig.get("current_zoom")) < 100.0, "stationary-pivot radial drag zooms in")
+
+	# With the finger pair vertical, a horizontal tangent around the fixed pivot
+	# must rotate yaw without changing the zoom distance.
+	rig.call("_reset_touch_session")
+	rig.set("camera_pitch_degrees", 42.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	rig.set("current_zoom", 100.0)
+	rig.get_node("OrbitPivot").rotation_degrees.y = 0.0
+	rig.set("_orbit_target_degrees", 0.0)
+	rig.call("_update_camera_transform")
+	anchored_points = {1: Vector2(100.0, 100.0), 2: Vector2(100.0, 200.0)}
+	rig.set("touch_points", anchored_points)
+	rig.call("_update_pinch_baseline")
+	anchored_points[2] = Vector2(130.0, 200.0)
+	rig.set("touch_points", anchored_points)
+	rig.call("_update_pinch", 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y)) > 1.0, "stationary-pivot tangential drag updates yaw")
+	_check(absf(float(rig.get("current_zoom")) - 100.0) < 0.01, "stationary-pivot tangential drag does not zoom")
 
 	var active_pointers: Dictionary = rig.get("touch_points")
 	active_pointers[42] = Vector2(12.0, 24.0)
