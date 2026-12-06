@@ -9,10 +9,6 @@ var route: Array[Vector2i] = []
 var speed: float = 2.0833333333
 var current_speed: float = -1.0
 var vehicle_kind: String = "civilian"
-var vehicle_class: String = "sedan"
-var motorway_only: bool = false
-var paint_color: Color = Color.WHITE
-var vehicle_length: float = 4.4
 var station_building_id: String = ""
 var origin_building_id: String = ""
 var route_key: String = ""
@@ -208,196 +204,61 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 
 func _build_vehicle_mesh() -> void:
 	var civilian_palette: Array[Color] = [
-		Color("#C5CCD3"), Color("#343B45"), Color("#1769AA"), Color("#A8202C"),
-		Color("#E8E7E1"), Color("#111820"), Color("#176B55"), Color("#A75B2A")
+		Color("#D94A3A"), Color("#2878B9"), Color("#E5B83D"),
+		Color("#E9E9E4"), Color("#3F8B68"), Color("#8B5CA8"),
+		Color("#D77C35"), Color("#394B5D")
 	]
 	var color_seed := origin_building_id if not origin_building_id.is_empty() else route_key
-	var body_color := paint_color if paint_color != Color.WHITE else civilian_palette[posmod(absi(hash(color_seed)), civilian_palette.size())]
-	var paint_material := StandardMaterial3D.new()
-	paint_material.albedo_color = body_color
-	paint_material.metallic = 0.78
-	paint_material.roughness = 0.24
-	paint_material.clearcoat_enabled = true
-	paint_material.clearcoat = 0.82
-	paint_material.clearcoat_roughness = 0.16
-	var trim_material := StandardMaterial3D.new()
-	trim_material.albedo_color = Color("#252B31")
-	trim_material.metallic = 0.35
-	trim_material.roughness = 0.34
+	var body_color := civilian_palette[posmod(absi(hash(color_seed)), civilian_palette.size())]
+	var glass_color := Color("#183A4A")
+	if vehicle_kind == "police":
+		body_color = Color("#F0F2F4")
+	elif vehicle_kind == "fire":
+		body_color = Color("#D5221E")
+	var body_material := StandardMaterial3D.new()
+	body_material.albedo_color = body_color
+	body_material.roughness = 0.48
 	var glass_material := StandardMaterial3D.new()
-	glass_material.albedo_color = Color("#153342")
-	glass_material.metallic = 0.28
-	glass_material.roughness = 0.16
+	glass_material.albedo_color = glass_color
+	glass_material.metallic = 0.12
+	glass_material.roughness = 0.22
 	var tire_material := StandardMaterial3D.new()
 	tire_material.albedo_color = Color("#090B0D")
-	tire_material.roughness = 0.92
-	var rim_material := StandardMaterial3D.new()
-	rim_material.albedo_color = Color("#AEB8C2")
-	rim_material.metallic = 0.86
-	rim_material.roughness = 0.22
 	var light_material := StandardMaterial3D.new()
-	light_material.albedo_color = Color("#FFF0C8")
+	light_material.albedo_color = Color("#FFE5A6")
 	light_material.emission_enabled = true
-	light_material.emission = Color("#E6B86A") * 0.7
-	var rear_light_material := StandardMaterial3D.new()
-	rear_light_material.albedo_color = Color("#C51F27")
-	rear_light_material.emission_enabled = true
-	rear_light_material.emission = Color("#8C1018") * 0.45
-	var chassis_material := StandardMaterial3D.new()
-	chassis_material.albedo_color = Color("#34383B")
-	chassis_material.roughness = 0.78
-	var cargo_material := StandardMaterial3D.new()
-	cargo_material.albedo_color = Color("#987044")
-	cargo_material.roughness = 0.88
-	var cargo_alt_material := StandardMaterial3D.new()
-	cargo_alt_material.albedo_color = Color("#6D8056")
-	cargo_alt_material.roughness = 0.9
-	var reflective_material := StandardMaterial3D.new()
-	reflective_material.albedo_color = Color("#D7DDE2")
-	reflective_material.metallic = 0.92
-	reflective_material.roughness = 0.18
-	var window_seal_material := StandardMaterial3D.new()
-	window_seal_material.albedo_color = Color("#11191E")
-	window_seal_material.roughness = 0.62
+	light_material.emission = Color("#D88A38")
+	var beacon_material := StandardMaterial3D.new()
+	beacon_material.albedo_color = Color("#F51F24") if vehicle_kind == "fire" else Color("#245BFF")
+	beacon_material.emission_enabled = true
+	beacon_material.emission = beacon_material.albedo_color * 1.8
 
-	if vehicle_kind == "police":
-		body_color = Color("#E9EDF0")
-		paint_material.albedo_color = body_color
-		paint_material.metallic = 0.38
-	elif vehicle_kind == "fire":
-		body_color = Color("#C91F27")
-		paint_material.albedo_color = body_color
-		paint_material.metallic = 0.42
-
-	var bus_length: float = 0.0
-
-	match vehicle_class:
-		"semi_truck":
-			vehicle_length = 16.0
-			_add_box("Chassis", Vector3(2.42, 0.42, 14.2), Vector3(0.0, 0.66, 0.55), chassis_material)
-			_add_box("SemiCab", Vector3(2.48, 2.95, 3.65), Vector3(0.0, 1.82, -4.25), paint_material)
-			_add_box("SemiCabRoof", Vector3(2.36, 0.22, 1.65), Vector3(0.0, 3.38, -4.48), paint_material)
-			_add_box("SemiWindshield", Vector3(2.16, 1.0, 0.045), Vector3(0.0, 2.55, -6.10), glass_material)
-			_add_box("SemiTrailer", Vector3(2.52, 3.35, 9.35), Vector3(0.0, 2.28, 2.25), paint_material)
-			_add_box("TrailerFrontTrim", Vector3(2.54, 0.12, 0.16), Vector3(0.0, 3.95, -2.42), rim_material)
-			_add_box("TrailerRearDoor", Vector3(2.36, 2.95, 0.06), Vector3(0.0, 2.26, 6.94), trim_material)
-			_add_box("TrailerSideRailL", Vector3(0.055, 0.11, 9.2), Vector3(-1.28, 0.72, 2.25), rim_material)
-			_add_box("TrailerSideRailR", Vector3(0.055, 0.11, 9.2), Vector3(1.28, 0.72, 2.25), rim_material)
-			_add_box("SemiGrille", Vector3(1.05, 0.58, 0.06), Vector3(0.0, 1.18, -6.10), rim_material)
-			_add_box("SemiBumper", Vector3(2.42, 0.18, 0.18), Vector3(0.0, 0.55, -6.15), trim_material)
-			_add_box("SemiHeadlights", Vector3(2.0, 0.22, 0.07), Vector3(0.0, 1.0, -6.14), light_material)
-			_add_wheel_set(1.25, 0.43, [
-				{"z": -5.05, "dual": false}, {"z": -2.10, "dual": true},
-				{"z": -0.75, "dual": true}, {"z": 4.85, "dual": true}, {"z": 6.15, "dual": true}
-			], tire_material, rim_material)
-		"open_truck":
-			vehicle_length = 8.7
-			_add_box("TruckChassis", Vector3(2.3, 0.42, 7.8), Vector3(0.0, 0.66, 0.2), chassis_material)
-			_add_box("TruckCab", Vector3(2.42, 2.45, 2.65), Vector3(0.0, 1.55, -2.65), paint_material)
-			_add_box("TruckCabRoof", Vector3(2.3, 0.18, 1.7), Vector3(0.0, 2.84, -2.82), paint_material)
-			_add_box("TruckWindshield", Vector3(2.12, 0.92, 0.05), Vector3(0.0, 2.02, -4.0), glass_material)
-			_add_box("OpenBedFloor", Vector3(2.38, 0.18, 4.7), Vector3(0.0, 1.02, 1.55), chassis_material)
-			_add_box("OpenBedLeftRail", Vector3(0.10, 0.72, 4.65), Vector3(-1.18, 1.38, 1.55), paint_material)
-			_add_box("OpenBedRightRail", Vector3(0.10, 0.72, 4.65), Vector3(1.18, 1.38, 1.55), paint_material)
-			_add_box("OpenBedFrontRail", Vector3(2.34, 0.72, 0.10), Vector3(0.0, 1.38, -0.78), paint_material)
-			_add_box("CargoCrateA", Vector3(0.88, 0.74, 1.0), Vector3(-0.55, 1.48, 0.25), cargo_material)
-			_add_box("CargoCrateB", Vector3(0.88, 0.82, 1.0), Vector3(0.48, 1.52, 0.35), cargo_alt_material)
-			_add_box("CargoCrateC", Vector3(0.92, 0.66, 1.15), Vector3(-0.48, 1.42, 1.55), cargo_alt_material)
-			_add_box("CargoCrateD", Vector3(0.86, 0.76, 1.0), Vector3(0.48, 1.48, 1.65), cargo_material)
-			_add_box("TruckGrille", Vector3(1.05, 0.48, 0.06), Vector3(0.0, 1.0, -4.0), rim_material)
-			_add_box("TruckBumper", Vector3(2.35, 0.18, 0.16), Vector3(0.0, 0.48, -4.05), trim_material)
-			_add_wheel_set(1.22, 0.42, [{"z": -2.7, "dual": false}, {"z": 2.25, "dual": true}, {"z": 3.15, "dual": true}], tire_material, rim_material)
-		"bus", "coach":
-			vehicle_length = 12.8 if vehicle_class == "coach" else 11.8
-			bus_length = vehicle_length - 0.35
-			_add_box("BusChassis", Vector3(2.38, 0.42, bus_length), Vector3(0.0, 0.66, 0.0), chassis_material)
-			_add_box("BusBody", Vector3(2.48, 2.85, bus_length), Vector3(0.0, 1.95, 0.0), paint_material)
-			_add_box("BusRoof", Vector3(2.42, 0.16, bus_length - 0.4), Vector3(0.0, 3.43, 0.0), paint_material)
-			_add_box("BusWindowBandL", Vector3(0.045, 1.05, bus_length - 1.25), Vector3(-1.25, 2.35, 0.0), glass_material)
-			_add_box("BusWindowBandR", Vector3(0.045, 1.05, bus_length - 1.25), Vector3(1.25, 2.35, 0.0), glass_material)
-			_add_box("BusWindshield", Vector3(2.14, 1.45, 0.05), Vector3(0.0, 2.45, -bus_length * 0.5), glass_material)
-			_add_box("BusRearWindow", Vector3(2.1, 1.1, 0.05), Vector3(0.0, 2.35, bus_length * 0.5), glass_material)
-			_add_box("BusFrontBumper", Vector3(2.35, 0.18, 0.16), Vector3(0.0, 0.55, -bus_length * 0.5 - 0.04), trim_material)
-			_add_box("BusHeadlights", Vector3(1.95, 0.2, 0.06), Vector3(0.0, 0.9, -bus_length * 0.5 - 0.04), light_material)
-			_add_wheel_set(1.24, 0.43, [{"z": -4.35, "dual": false}, {"z": 4.15, "dual": true}, {"z": 5.15, "dual": true}], tire_material, rim_material)
-		"pickup":
-			vehicle_length = 5.35
-			_add_box("PickupBody", Vector3(1.98, 0.88, 5.0), Vector3(0.0, 0.82, 0.0), paint_material)
-			_add_box("PickupCab", Vector3(1.82, 1.18, 2.35), Vector3(0.0, 1.72, -0.72), paint_material)
-			_add_box("PickupGlass", Vector3(1.62, 0.82, 0.05), Vector3(0.0, 1.92, -1.92), glass_material)
-			_add_box("PickupBed", Vector3(1.72, 0.12, 1.55), Vector3(0.0, 1.30, 1.48), chassis_material)
-			_add_box("PickupBedRailL", Vector3(0.10, 0.35, 1.65), Vector3(-0.88, 1.47, 1.48), paint_material)
-			_add_box("PickupBedRailR", Vector3(0.10, 0.35, 1.65), Vector3(0.88, 1.47, 1.48), paint_material)
-			_add_wheel_set(1.0, 0.37, [{"z": -1.55, "dual": false}, {"z": 1.55, "dual": false}], tire_material, rim_material)
-		"suv":
-			vehicle_length = 4.85
-			_add_box("SUVBody", Vector3(2.0, 1.45, 4.75), Vector3(0.0, 0.94, 0.0), paint_material)
-			_add_box("SUVCabin", Vector3(1.78, 1.18, 2.65), Vector3(0.0, 2.0, 0.05), paint_material)
-			_add_box("SUVGlass", Vector3(1.62, 0.86, 0.05), Vector3(0.0, 2.13, -1.31), glass_material)
-			_add_wheel_set(1.02, 0.39, [{"z": -1.55, "dual": false}, {"z": 1.55, "dual": false}], tire_material, rim_material)
-		_:
-			vehicle_class = "sedan"
-			vehicle_length = 4.45
-			_add_box("Body", Vector3(1.86, 1.18, 4.35), Vector3(0.0, 0.83, 0.0), paint_material)
-			_add_box("Cabin", Vector3(1.62, 1.0, 2.28), Vector3(0.0, 1.72, 0.08), paint_material)
-			_add_box("SedanWindshield", Vector3(1.48, 0.82, 0.05), Vector3(0.0, 1.82, -1.08), glass_material)
-			_add_box("SedanRearGlass", Vector3(1.45, 0.72, 0.05), Vector3(0.0, 1.78, 1.18), glass_material)
-			_add_wheel_set(0.94, 0.35, [{"z": -1.35, "dual": false}, {"z": 1.35, "dual": false}], tire_material, rim_material)
-
-
-	# Vehicle-specific side glazing, mirrors and road-visible trim make the
-	# silhouettes readable from the elevated motorway camera.
-	match vehicle_class:
-		"semi_truck":
-			for side in [-1.0, 1.0]:
-				_add_box("SemiSideWindow", Vector3(0.045, 0.86, 1.28), Vector3(side * 1.255, 2.45, -4.25), glass_material)
-				_add_box("SemiMirrorArm", Vector3(0.12, 0.10, 0.72), Vector3(side * 1.36, 2.12, -5.15), trim_material)
-				_add_box("SemiMirror", Vector3(0.10, 0.48, 0.34), Vector3(side * 1.42, 2.26, -5.48), reflective_material)
-				_add_box("TrailerReflectiveStripe", Vector3(0.045, 0.12, 8.6), Vector3(side * 1.285, 1.02, 2.25), reflective_material)
-				_add_box("TrailerSideMarker", Vector3(0.055, 0.14, 0.18), Vector3(side * 1.30, 0.92, 5.85), rear_light_material)
-		"open_truck":
-			for side in [-1.0, 1.0]:
-				_add_box("TruckSideWindow", Vector3(0.045, 0.78, 1.18), Vector3(side * 1.225, 2.03, -2.72), glass_material)
-				_add_box("TruckMirrorArm", Vector3(0.10, 0.09, 0.52), Vector3(side * 1.29, 1.92, -3.58), trim_material)
-				_add_box("TruckMirror", Vector3(0.09, 0.36, 0.26), Vector3(side * 1.34, 2.02, -3.82), reflective_material)
-				_add_box("BedReflectiveStrip", Vector3(0.045, 0.10, 3.9), Vector3(side * 1.205, 0.94, 1.55), reflective_material)
-		"bus", "coach":
-			for side in [-1.0, 1.0]:
-				_add_box("BusMirrorArm", Vector3(0.12, 0.10, 0.72), Vector3(side * 1.30, 2.65, -bus_length * 0.42), trim_material)
-				_add_box("BusMirror", Vector3(0.10, 0.42, 0.30), Vector3(side * 1.38, 2.75, -bus_length * 0.46), reflective_material)
-				_add_box("BusLowerTrim", Vector3(0.045, 0.12, vehicle_length - 1.05), Vector3(side * 1.255, 0.86, 0.0), trim_material)
-		"pickup":
-			for side in [-1.0, 1.0]:
-				_add_box("PickupSideWindow", Vector3(0.045, 0.72, 1.02), Vector3(side * 0.925, 1.98, -0.75), glass_material)
-				_add_box("PickupMirrorArm", Vector3(0.10, 0.08, 0.40), Vector3(side * 1.00, 1.82, -1.45), trim_material)
-				_add_box("PickupMirror", Vector3(0.08, 0.30, 0.22), Vector3(side * 1.04, 1.91, -1.68), reflective_material)
-		"suv":
-			for side in [-1.0, 1.0]:
-				_add_box("SUVSideWindow", Vector3(0.045, 0.78, 1.85), Vector3(side * 0.90, 2.16, 0.05), glass_material)
-				_add_box("SUVMirrorArm", Vector3(0.10, 0.08, 0.38), Vector3(side * 1.00, 1.96, -1.25), trim_material)
-				_add_box("SUVMirror", Vector3(0.08, 0.30, 0.22), Vector3(side * 1.04, 2.04, -1.46), reflective_material)
-		_:
-			for side in [-1.0, 1.0]:
-				_add_box("SedanSideWindow", Vector3(0.045, 0.66, 0.92), Vector3(side * 0.82, 1.94, -0.42), glass_material)
-				_add_box("SedanRearSideWindow", Vector3(0.045, 0.62, 0.70), Vector3(side * 0.82, 1.92, 0.62), glass_material)
-				_add_box("SedanMirrorArm", Vector3(0.10, 0.08, 0.34), Vector3(side * 0.94, 1.78, -1.12), trim_material)
-				_add_box("SedanMirror", Vector3(0.08, 0.28, 0.20), Vector3(side * 0.98, 1.86, -1.30), reflective_material)
-
+	_add_box("Body", Vector3(0.56, 0.34, 1.50), Vector3(0.0, 0.30, 0.0), body_material)
+	_add_box("Cabin", Vector3(0.46, 0.36, 0.78), Vector3(0.0, 0.63, 0.04), glass_material)
+	_add_box("FrontBumper", Vector3(0.54, 0.10, 0.10), Vector3(0.0, 0.20, -0.84), tire_material)
+	_add_box("RearBumper", Vector3(0.88, 0.10, 0.10), Vector3(0.0, 0.20, 0.84), tire_material)
+	_add_box("LeftHeadlight", Vector3(0.16, 0.09, 0.04), Vector3(-0.18, 0.34, -0.77), light_material)
+	_add_box("RightHeadlight", Vector3(0.16, 0.09, 0.04), Vector3(0.18, 0.34, -0.77), light_material)
 	if vehicle_kind == "police" or vehicle_kind == "fire":
-		var beacon_material := StandardMaterial3D.new()
-		beacon_material.albedo_color = Color("#F51F24") if vehicle_kind == "fire" else Color("#245BFF")
-		beacon_material.emission_enabled = true
-		beacon_material.emission = beacon_material.albedo_color * 1.8
-		_add_box("EmergencyLightbar", Vector3(0.72, 0.12, 0.2), Vector3(0.0, 2.38, 0.0), beacon_material)
+		_add_box("EmergencyLightbar", Vector3(0.56, 0.09, 0.16), Vector3(0.0, 0.86, 0.02), beacon_material)
 		if vehicle_kind == "fire":
-			_add_box("FireEquipment", Vector3(1.6, 0.42, 1.8), Vector3(0.0, 1.8, 0.8), paint_material)
-	else:
-		_add_box("FrontGrille", Vector3(0.72, 0.28, 0.055), Vector3(0.0, 0.72, -vehicle_length * 0.46), trim_material)
-		_add_box("FrontBumper", Vector3(1.7, 0.16, 0.12), Vector3(0.0, 0.38, -vehicle_length * 0.48), trim_material)
-		_add_box("Headlights", Vector3(1.42, 0.16, 0.05), Vector3(0.0, 0.82, -vehicle_length * 0.47), light_material)
-		_add_box("RearLights", Vector3(1.5, 0.13, 0.05), Vector3(0.0, 0.78, vehicle_length * 0.47), rear_light_material)
+			_add_box("FireEquipment", Vector3(0.54, 0.16, 0.72), Vector3(0.0, 0.86, 0.43), body_material)
 
-func _add_box(node_name: String, box_size: Vector3, local_position: Vector3, material: Material) -> MeshInstance3D:
+	var wheel_mesh := CylinderMesh.new()
+	wheel_mesh.top_radius = 0.17
+	wheel_mesh.bottom_radius = 0.17
+	wheel_mesh.height = 0.13
+	for x_sign in [-1.0, 1.0]:
+		for z_sign in [-1.0, 1.0]:
+			var wheel := MeshInstance3D.new()
+			wheel.name = "Wheel"
+			wheel.mesh = wheel_mesh
+			wheel.material_override = tire_material
+			wheel.rotation.z = PI * 0.5
+			wheel.position = Vector3(x_sign * 0.25, 0.17, z_sign * 0.48)
+			add_child(wheel)
+
+func _add_box(node_name: String, box_size: Vector3, local_position: Vector3, material: Material) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = box_size
 	var instance := MeshInstance3D.new()
@@ -405,54 +266,4 @@ func _add_box(node_name: String, box_size: Vector3, local_position: Vector3, mat
 	instance.mesh = mesh
 	instance.material_override = material
 	instance.position = local_position
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-	return instance
-
-func _add_wheel_set(half_width: float, wheel_radius: float, axles: Array, tire_material: Material, rim_material: Material) -> void:
-	var wheel_mesh := CylinderMesh.new()
-	wheel_mesh.top_radius = wheel_radius
-	wheel_mesh.bottom_radius = wheel_radius
-	wheel_mesh.height = 0.24
-	var wheel_batch := MultiMesh.new()
-	wheel_batch.transform_format = MultiMesh.TRANSFORM_3D
-	wheel_batch.mesh = wheel_mesh
-	var rim_mesh := CylinderMesh.new()
-	rim_mesh.top_radius = wheel_radius * 0.46
-	rim_mesh.bottom_radius = wheel_radius * 0.46
-	rim_mesh.height = 0.035
-	var rim_batch := MultiMesh.new()
-	rim_batch.transform_format = MultiMesh.TRANSFORM_3D
-	rim_batch.mesh = rim_mesh
-	var wheel_transforms: Array[Transform3D] = []
-	var rim_transforms: Array[Transform3D] = []
-	for axle_value in axles:
-		var axle: Dictionary = axle_value
-		var axle_z := float(axle.get("z", 0.0))
-		var dual := bool(axle.get("dual", false))
-		for side in [-1.0, 1.0]:
-			var outer_x := float(side) * (half_width + 0.12)
-			var tire_count := 2 if dual else 1
-			for tire_index in range(tire_count):
-				var dual_offset := float(side) * (0.15 if tire_index == 1 else 0.0)
-				var wheel_x := outer_x + dual_offset
-				var wheel_basis := Basis(Vector3(0.0, 0.0, 1.0), PI * 0.5)
-				wheel_transforms.append(Transform3D(wheel_basis, Vector3(wheel_x, wheel_radius, axle_z)))
-				rim_transforms.append(Transform3D(wheel_basis, Vector3(wheel_x + float(side) * 0.125, wheel_radius, axle_z)))
-	wheel_batch.instance_count = wheel_transforms.size()
-	rim_batch.instance_count = rim_transforms.size()
-	for index in range(wheel_transforms.size()):
-		wheel_batch.set_instance_transform(index, wheel_transforms[index])
-		rim_batch.set_instance_transform(index, rim_transforms[index])
-	var wheel_instance := MultiMeshInstance3D.new()
-	wheel_instance.name = "WheelSet"
-	wheel_instance.multimesh = wheel_batch
-	wheel_instance.material_override = tire_material
-	wheel_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(wheel_instance)
-	var rim_instance := MultiMeshInstance3D.new()
-	rim_instance.name = "MetalWheelHubs"
-	rim_instance.multimesh = rim_batch
-	rim_instance.material_override = rim_material
-	rim_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(rim_instance)
