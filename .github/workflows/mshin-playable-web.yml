@@ -263,6 +263,13 @@ jobs:
           // this makes traffic density and vehicle variety observable in captures.
           await page.waitForTimeout(20000);
           const capture = async path => {
+            // Compare WebGL readback with Chromium's composited capture. Some
+            // WebGL implementations expose a stale/partial drawing buffer to
+            // canvas.toDataURL even while the live canvas displays 3D correctly.
+            const compositedPath = path.replace(/\.png$/, '-composited.png');
+            const pagePath = path.replace(/\.png$/, '-page.png');
+            await mobileCanvas.screenshot({ path: compositedPath, type: 'png' });
+            await page.screenshot({ path: pagePath, fullPage: false, type: 'png' });
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
             if (!dataUrl.startsWith('data:image/png;base64,')) {
               throw new Error('WebGL canvas did not return a PNG data URL');
