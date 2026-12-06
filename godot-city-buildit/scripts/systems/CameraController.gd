@@ -508,56 +508,55 @@ func _update_pinch(changed_pointer_id: int) -> void:
 		return
 	var first_id = ids[0]
 	var second_id = ids[1]
+	_two_finger_dirty_ids[changed_pointer_id] = true
+	# Godot reports touch drags per pointer. Wait until both tracked IDs have
+	# advanced, then apply one coherent transform from the last paired sample.
+	# This prevents half-gestures from producing false zoom/rotation/tilt.
+	if not _two_finger_dirty_ids.has(first_id) or not _two_finger_dirty_ids.has(second_id):
+		return
+	var previous_first: Vector2 = _two_finger_applied_points.get(first_id, touch_points[first_id])
+	var previous_second: Vector2 = _two_finger_applied_points.get(second_id, touch_points[second_id])
 	var current_first: Vector2 = touch_points[first_id]
 	var current_second: Vector2 = touch_points[second_id]
+	var previous_distance := maxf(_two_finger_applied_distance, 0.001)
 	var distance := touch_pair_distance(current_first, current_second)
+	var previous_centroid := touch_centroid(previous_first, previous_second)
 	var centroid := touch_centroid(current_first, current_second)
-	if last_pinch_distance > 0.001:
-		var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
-		var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
-		if absf(distance_delta) >= PINCH_DEADZONE:
-			# Fingers spreading zooms in: reduce camera distance.
-			_zoom(-distance_delta)
-		# Midpoint translation pans the map under the paired fingers.
-		if focal_world != null:
-			_keep_ground_point_under_screen(focal_world, centroid)
-		_two_finger_dirty_ids[changed_pointer_id] = true
-		# Touch events are delivered one pointer at a time. Sample rotation and
-		# tilt only after both IDs have moved, avoiding false rotation from the
-		# first half of a coordinated two-finger gesture.
-		if _two_finger_dirty_ids.has(first_id) and _two_finger_dirty_ids.has(second_id):
-			var previous_first: Vector2 = _two_finger_applied_points.get(first_id, current_first)
-			var previous_second: Vector2 = _two_finger_applied_points.get(second_id, current_second)
-			var first_delta := current_first - previous_first
-			var second_delta := current_second - previous_second
-			var angle_delta := two_finger_rotation_delta(previous_first, previous_second, current_first, current_second)
-			var is_tilt := classify_two_finger_tilt(first_delta, second_delta, _two_finger_applied_distance, distance, angle_delta)
-			if is_tilt:
-				_two_finger_mode = &"tilt"
-				var shared_vertical_delta := (first_delta.y + second_delta.y) * 0.5
-				var next_pitch := clampf(camera_pitch_degrees - shared_vertical_delta * TWO_FINGER_TILT_SENSITIVITY, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
-				if is_valid_camera_value(next_pitch):
-					camera_pitch_degrees = next_pitch
-					_tilt_target_degrees = next_pitch
-					_update_camera_transform()
-					if focal_world != null:
-						_keep_ground_point_under_screen(focal_world, centroid)
-			elif absf(angle_delta) >= TWO_FINGER_ROTATION_DEADZONE:
-				_two_finger_mode = &"transform"
-				var next_yaw := wrapf(orbit_pivot.rotation_degrees.y + rad_to_deg(angle_delta), -180.0, 180.0)
-				if is_valid_camera_value(next_yaw):
-					orbit_pivot.rotation_degrees.y = next_yaw
-					_orbit_target_degrees = next_yaw
-					if focal_world != null:
-						_keep_ground_point_under_screen(focal_world, centroid)
-			_two_finger_applied_points[first_id] = current_first
-			_two_finger_applied_points[second_id] = current_second
-			_two_finger_applied_distance = distance
-			_two_finger_dirty_ids.clear()
-		pan_velocity = Vector2.ZERO
+	var first_delta := current_first - previous_first
+	var second_delta := current_second - previous_second
+	var angle_delta := two_finger_rotation_delta(previous_first, previous_second, current_first, current_second)
+	var focal_world: Variant = _screen_to_ground(previous_centroid)
+	var distance_delta := pinch_zoom_delta(previous_distance, distance, zoom_speed, current_zoom)
+	if absf(distance_delta) >= PINCH_DEADZONE:
+		# Fingers spreading zooms in: reduce camera distance.
+		_zoom(-distance_delta)
+	var is_tilt := classify_two_finger_tilt(first_delta, second_delta, previous_distance, distance, angle_delta)
+	if is_tilt:
+		_two_finger_mode = &"tilt"
+		var shared_vertical_delta := (first_delta.y + second_delta.y) * 0.5
+		var next_pitch := clampf(camera_pitch_degrees - shared_vertical_delta * TWO_FINGER_TILT_SENSITIVITY, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
+		if is_valid_camera_value(next_pitch):
+			camera_pitch_degrees = next_pitch
+			_tilt_target_degrees = next_pitch
+			_update_camera_transform()
+	elif absf(angle_delta) >= TWO_FINGER_ROTATION_DEADZONE:
+		_two_finger_mode = &"transform"
+		var next_yaw := wrapf(orbit_pivot.rotation_degrees.y + rad_to_deg(angle_delta), -180.0, 180.0)
+		if is_valid_camera_value(next_yaw):
+			orbit_pivot.rotation_degrees.y = next_yaw
+			_orbit_target_degrees = next_yaw
+	if focal_world != null:
+		# A single correction keeps the ground point under the gesture's
+		# previous midpoint at the new midpoint after all camera transforms.
+		_keep_ground_point_under_screen(focal_world, centroid)
+	_two_finger_applied_points[first_id] = current_first
+	_two_finger_applied_points[second_id] = current_second
+	_two_finger_applied_distance = distance
+	_two_finger_dirty_ids.clear()
 	last_pinch_distance = distance
 	last_pinch_centroid = centroid
 	last_pinch_angle = touch_pair_angle(current_first, current_second)
+	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func _screen_to_ground(screen_position: Vector2) -> Variant:
