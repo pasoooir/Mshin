@@ -2561,11 +2561,13 @@ func _test_camera_touch_gesture_integration() -> void:
 		drag_touch.position = center + direction * 28.0
 		camera_rig._unhandled_input(drag_touch)
 		_check(camera_rig.global_position.distance_to(original_position) > 0.001, "One-finger pan must respond in all four directions.")
+		var position_before_release: Vector3 = camera_rig.global_position
 		var release_touch := InputEventScreenTouch.new()
 		release_touch.index = 21
 		release_touch.position = drag_touch.position
 		release_touch.pressed = false
 		camera_rig._unhandled_input(release_touch)
+		_check(camera_rig.global_position.is_equal_approx(position_before_release), "Lifting the finger must not reapply a stale pan anchor or teleport the camera.")
 
 	var gesture_start_zoom: float = camera_rig.current_zoom
 	var yaw_before_pinch: float = camera_rig.orbit_pivot.rotation_degrees.y
@@ -2620,6 +2622,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	# With one finger held stationary, vertical movement of the other finger
 	# must tilt the camera rather than being misclassified as a pinch.
 	var pitch_before_anchor_drag: float = camera_rig._tilt_target_degrees
+	var zoom_before_anchor_drag: float = camera_rig.current_zoom
 	var anchor_touch := InputEventScreenTouch.new()
 	anchor_touch.index = 3
 	anchor_touch.position = center
@@ -2635,6 +2638,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	tilt_drag.position = center + Vector2(50.0, -30.0)
 	camera_rig._unhandled_input(tilt_drag)
 	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "A stationary two-finger anchor plus vertical drag must raise the camera angle.")
+	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "A pure vertical tilt gesture must not alter zoom distance.")
 	var tilt_release := InputEventScreenTouch.new()
 	tilt_release.index = 4
 	tilt_release.pressed = false
