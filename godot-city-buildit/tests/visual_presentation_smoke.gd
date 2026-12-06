@@ -467,6 +467,14 @@ func _ready() -> void:
 			return
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
+	if not is_equal_approx(GraphicsSettingsManager.resolve_3d_scale(0.54, "gl_compatibility"), 1.0):
+		push_error("[VisualPresentationSmoke] Compatibility/WebGL must keep native 3D render scale so the scene remains visible.")
+		get_tree().quit(1)
+		return
+	if not is_equal_approx(GraphicsSettingsManager.resolve_3d_scale(0.54, "mobile"), 0.54):
+		push_error("[VisualPresentationSmoke] Mobile renderer must retain its low-quality 3D resolution scale.")
+		get_tree().quit(1)
+		return
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
 	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 0.0)) <= 0.0 or float(low_mobile_preset.get("tree_density", 1.0)) >= float(balanced_nature_preset.get("tree_density", 0.0)) or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
