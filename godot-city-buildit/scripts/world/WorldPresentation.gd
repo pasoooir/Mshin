@@ -162,7 +162,7 @@ func _log_webgl_visibility_diagnostic() -> void:
 	var active_camera := viewport.get_camera_3d()
 	var presentation_world_id := get_world_3d().get_instance_id() if get_world_3d() != null else 0
 	var viewport_world_id := viewport.world_3d.get_instance_id() if viewport.world_3d != null else 0
-	print("[WebGLWorldVisibilityDiagnostic] presentation_visible=%s mesh_nodes=%d visible_meshes=%d surfaces=%d multimeshes=%d presentation_world=%d viewport_world=%d" % [str(is_visible_in_tree()), mesh_nodes.size(), visible_mesh_count, surface_count, multimesh_nodes.size(), presentation_world_id, viewport_world_id])
+	print("[WebGLWorldVisibilityDiagnostic] presentation_visible=%s mesh_nodes=%d visible_meshes=%d surfaces=%d multimeshes=%d presentation_world=%d viewport_world=%d viewport_disable_3d=%s transparent_bg=%s msaa_3d=%d" % [str(is_visible_in_tree()), mesh_nodes.size(), visible_mesh_count, surface_count, multimesh_nodes.size(), presentation_world_id, viewport_world_id, str(viewport.disable_3d), str(viewport.transparent_bg), viewport.msaa_3d])
 	if is_instance_valid(active_camera):
 		print("[WebGLWorldVisibilityDiagnostic] camera=%s current=%s cull_mask=%d camera_world=%d position=%s rotation=%s" % [str(active_camera.get_path()), str(active_camera.current), active_camera.cull_mask, active_camera.get_world_3d().get_instance_id() if active_camera.get_world_3d() != null else 0, str(active_camera.global_position), str(active_camera.global_rotation_degrees)])
 		var viewport_rect := Rect2(Vector2.ZERO, viewport.get_visible_rect().size)
