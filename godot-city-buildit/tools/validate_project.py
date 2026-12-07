@@ -1019,15 +1019,15 @@ for public_type, expected_category, expected_subtype in [
     ("botanical_garden", "park", "botanical_garden"),
     ("performing_arts_hall", "specialization", "performing_arts"),
 ]:
-    definition_match = re.search(rf'"{public_type}"\\s*:\\s*\\{{([^}}]+)\\}', build_manager)
-    if definition_match is None or f'"category":"{expected_category}"' not in definition_match.group(1) or f'"subtype":"{expected_subtype}"' not in definition_match.group(1):
+    definition_line = next((line for line in build_manager.splitlines() if line.strip().startswith(f'"{public_type}":')), "")
+    if not definition_line or f'"category":"{expected_category}"' not in definition_line or f'"subtype":"{expected_subtype}"' not in definition_line:
         errors.append(f"Public architecture catalog metadata is missing or incorrect: {public_type}")
 hud_catalog_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 for cultural_group_contract in [
-    '\\"id\\":\\"education\\", \\"label\\":\\"Education\\", \\"buildings\\":[\\"public_library\\"]',
-    '\\"id\\":\\"entertainment\\", \\"label\\":\\"Entertainment\\", \\"buildings\\":[\\"arts_center\\", \\"performing_arts_hall\\"]',
-    '\\"id\\":\\"landmarks\\", \\"label\\":\\"Landmarks\\", \\"buildings\\":[\\"city_museum\\", \\"historic_landmark\\"]',
-    '\\"id\\":\\"parks\\", \\"label\\":\\"Parks\\", \\"buildings\\":[\\"park_small\\", \\"public_plaza\\", \\"botanical_garden\\"]',
+    '"id":"education", "label":"Education", "buildings":["public_library"]',
+    '"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]',
+    '"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]',
+    '"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]',
 ]:
     if cultural_group_contract not in hud_catalog_source:
         errors.append(f"Historic/cultural specialization menu contract is missing: {cultural_group_contract}")
