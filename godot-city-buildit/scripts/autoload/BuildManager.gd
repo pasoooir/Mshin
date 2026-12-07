@@ -134,7 +134,11 @@ var building_types: Dictionary = {
 	"trade_depot": {"name":"Trade Depot", "category":"service", "service_group":"trade", "trade_role":"depot", "cost":15000, "size":Vector2i(3,2), "population":0, "population_required":8000, "build_time":8.0, "color":Color(0.30,0.62,0.78), "level":1},
 	"global_trade_hq": {"name":"Global Trade HQ", "category":"service", "service_group":"trade", "trade_role":"market", "cost":30000, "size":Vector2i(3,3), "population":0, "population_required":10000, "build_time":10.0, "color":Color(0.32,0.48,0.76), "level":1},
 	"cargo_port": {"name":"Cargo Port", "category":"service", "service_group":"trade", "trade_role":"ship", "cost":45000, "size":Vector2i(4,3), "population":0, "population_required":20000, "build_time":12.0, "color":Color(0.25,0.55,0.67), "level":1},
-	"park_small": {"name":"Small Park", "category":"park", "cost":300, "size":Vector2i(1,1), "population":0, "build_time":3.0, "color":Color(0.35,0.75,0.4), "level":3, "happiness":5}
+	"park_small": {"name":"Small Park", "category":"park", "cost":300, "size":Vector2i(1,1), "population":0, "build_time":3.0, "color":Color(0.35,0.75,0.4), "level":3, "happiness":5},
+	"city_museum": {"name":"City Museum", "category":"specialization", "subtype":"museum", "cost":18000, "size":Vector2i(3,2), "population":0, "build_time":10.0, "color":Color("#D7C6A4"), "level":18},
+	"public_library": {"name":"Public Library", "category":"specialization", "subtype":"library", "cost":12000, "size":Vector2i(2,2), "population":0, "build_time":8.0, "color":Color("#C8D6D1"), "level":14},
+	"arts_center": {"name":"Arts and Culture Center", "category":"specialization", "subtype":"arts_center", "cost":24000, "size":Vector2i(3,2), "population":0, "build_time":11.0, "color":Color("#B7A7C9"), "level":22},
+	"historic_landmark": {"name":"Historic Landmark", "category":"specialization", "subtype":"landmark", "cost":30000, "size":Vector2i(2,2), "population":0, "build_time":12.0, "color":Color("#C8A56B"), "level":26}
 }
 
 # Exact Mshin-only material bills for distinctive infrastructure tiers. These
@@ -180,7 +184,7 @@ const MOVABLE_BUILDING_TYPES := [
 	"art_supplies", "hardware_store", "farmers_market", "furniture_store", "la_office_tower", "la_commercial_arcade",
 	"factory_small", "factory_basic", "factory_mass", "factory_hightech", "factory_nano", "industrial_1", "industrial_2", "industrial_3", "coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove",
 	"power_wind", "power_coal", "power_wind_deluxe", "power_solar", "power_oil", "power_nuclear", "water_tower", "water_pump", "fire_station_small", "fire_station", "fire_station_deluxe", "police_station", "police_small", "police_basic", "police_precinct", "clinic_small", "clinic", "hospital", "sewage_small", "sewage_basic", "sewage_deluxe", "waste_dump_small", "waste_dump", "waste_incinerator", "waste_recycling", "town_hall", "epic_projects_department", "trade_depot", "global_trade_hq", "cargo_port",
-	"park_small"
+	"park_small", "city_museum", "public_library", "arts_center", "historic_landmark"
 ]
 
 func _ready() -> void:
