@@ -335,7 +335,13 @@ func _rebuild_gallery() -> void:
 	if is_instance_valid(_display_root):
 		for child in _display_root.get_children():
 			if child is Building:
+				_display_root.remove_child(child)
 				child.queue_free()
+	# queue_free() is deferred. Wait until the old instances have actually left
+	# the scene tree before creating same-named replacement previews.
+	await get_tree().process_frame
+	if generation != _rebuild_generation:
+		return
 	if _selected_type.is_empty() or not BuildManager.building_types.has(_selected_type):
 		_summary_label.text = "No buildable catalog entries exist in this family."
 		return
