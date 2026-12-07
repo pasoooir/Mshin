@@ -220,6 +220,22 @@ Popup/detail-window typography now has a 16 px minimum after UI scaling, rather 
 The public-architecture catalog now includes a Performing Arts Hall, Public Plaza and Botanical Garden. The hall has its own auditorium/fly-tower/foyer silhouette; the plaza has civic paving, a fountain, public art and an event pavilion; the botanical garden has a glasshouse, propagation wing, arboretum pergola and water garden. Each uses its own cumulative six-stage procedural builder and is exposed through the existing Entertainment or Parks specialization group. All three are movable, use the existing construction/upgrade/save systems and local materials, and have GameplaySmoke coverage for catalog metadata, menu membership, BOM/cost/duration and cumulative geometry generation. These are code-implemented, not visually accepted: fixed-camera all-stage gallery, plot-fit/overlap, Save/Load, mobile-scale and physical Android performance review remain required. No transport simulation or decorative transit station is introduced.
 
  
+## Building visual gallery and acceptance — phase 9
+
+- [x] Add an in-game Building Gallery entry under the existing More city options action; opening it overlays the current city rather than replacing the main scene or touching the save.
+- [x] Read the live BuildManager building_types catalog and filter by actual building family and exact type ID; no parallel or fabricated catalog is introduced.
+- [x] Render every actual upgrade stage side by side through the production Building.tscn and Building._create_visual() path, preserving each type's model/builder, materials and upgrade-stage input.
+- [x] Provide mouse/touch orbit, wheel/touch-drag zoom control, reset view, and fixed initial framing for repeatable comparisons.
+- [x] Capture a renderer-produced PNG plus a JSON evidence report under the app's user://visual_acceptance/ folder. The report includes exact type/category/footprint, stage mesh counts and transformed bounds, and explicitly remains visual_review_pending.
+- [x] Add GameplaySmoke source-contract checks for the gallery's production builder path, full-stage iteration, HUD entry point and evidence output.
+- [ ] Run Godot import/parse, GameplaySmoke, static validation, Web export and Chromium desktop/mobile workflows on this branch; report only observed results.
+- [ ] Review the generated PNGs for every catalog type and every real stage; mesh counts/bounds are diagnostics, not proof of attractive or readable architecture.
+- [ ] Add image-based visual regression thresholds after real baseline captures are reviewed and approved; do not auto-accept a stage from geometry count alone.
+- [ ] Complete rotated-footprint adjacency/overlap, rendered Save/Load, normal-camera readability and performance checks.
+- [ ] Complete a 30-second physical Android landscape review. Browser viewport tests are not physical-device acceptance.
+
+Evidence files are stored locally by the game in user://visual_acceptance/. Gallery opening does not save, reload, or mutate the active city.
+
 ## Building visual acceptance — phase 8 implementation
 
 - [x] Extend the renderer-backed public-architecture smoke test to measure generated mesh bounds against each type's occupied plot, for all six upgrade stages. A 0.65 m tolerance is reserved for intentional eaves/fascia; larger plot spill fails the check.
