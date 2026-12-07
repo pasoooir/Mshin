@@ -444,7 +444,7 @@ func _create_visual() -> void:
 			_build_industrial(w, d, height, color)
 		"service":
 			height = 2.2
-			_build_service(w, d, height, color)
+			_build_service(w, d, height, color, clampi(upgrade_stage, 1, 6))
 		"park":
 			_build_park(w, d, color)
 		_:
@@ -1443,7 +1443,7 @@ func _build_industrial_identity(w: float, d: float, body_h: float, stage: int) -
 			_add_box(Vector3(0.42, 0.08, d * 0.28), Vector3(-w * 0.28 + float(skylight) * w * 0.28, body_h + 0.68, -d * 0.08), Color(0.25,0.58,0.68))
 
 
-func _build_service(w: float, d: float, height: float, color: Color) -> void:
+func _build_service(w: float, d: float, height: float, color: Color, stage: int = 1) -> void:
 	var power = definition.get("power", 0)
 	var water = definition.get("water", 0)
 	if power > 0:
@@ -1457,7 +1457,7 @@ func _build_service(w: float, d: float, height: float, color: Color) -> void:
 		_add_box(Vector3(w * 0.95, 0.2, d * 0.95), Vector3(0, height + 0.35, 0), color.darkened(0.15))
 		_add_box(Vector3(0.5, 0.9, 0.1), Vector3(0, 0.7, d * 0.45), color.darkened(0.35))
 
-	_build_service_identity(w, d, height)
+	_build_service_identity(w, d, height, clampi(stage, 1, 6))
 
 
 func _build_service_identity(w: float, d: float, height: float, stage: int) -> void:
