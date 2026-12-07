@@ -35,6 +35,12 @@ var _selected_type := ""
 var _dragging := false
 var _max_visible_stage := 6
 var _stage_header_labels: Array[Label] = []
+var _stage_indicator: Label
+var _previous_stage_button: Button
+var _next_stage_button: Button
+var _selected_stage := 1
+var _mobile_layout := false
+var _compact_landscape := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,10 +50,13 @@ func _ready() -> void:
 	_populate_categories()
 	_populate_types()
 	_rebuild_gallery()
+	get_viewport().size_changed.connect(_on_viewport_resized)
 
 func _build_interface() -> void:
+	_mobile_layout = _is_mobile_layout()
+	_compact_landscape = get_viewport_rect().size.y <= 500.0
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.025, 0.045, 0.075, 0.94)
+	backdrop.color = Color(0.025, 0.045, 0.075, 0.97)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(backdrop)
@@ -55,65 +64,82 @@ func _build_interface() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "BuildingGalleryPanel"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = 18.0
-	panel.offset_top = 14.0
-	panel.offset_right = -18.0
-	panel.offset_bottom = -14.0
+	panel.offset_left = 8.0 if _mobile_layout else 22.0
+	panel.offset_top = 8.0 if _mobile_layout else 18.0
+	panel.offset_right = -8.0 if _mobile_layout else -22.0
+	panel.offset_bottom = -8.0 if _mobile_layout else -18.0
 	add_child(panel)
 
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 8)
+	outer.add_theme_constant_override("separation", 7 if _mobile_layout else 12)
 	panel.add_child(outer)
 
 	var header := HBoxContainer.new()
 	outer.add_child(header)
 	var heading := Label.new()
-	heading.text = "MSHIN · BUILDING VISUAL ACCEPTANCE"
+	heading.text = "BUILDING GALLERY"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("font_size", 22)
+	heading.add_theme_font_size_override("font_size", 18 if _mobile_layout else 24)
 	header.add_child(heading)
 	var close_button := Button.new()
-	close_button.text = "CLOSE"
+	close_button.text = "✕" if _mobile_layout else "CLOSE"
+	close_button.custom_minimum_size = Vector2(48, 44) if _mobile_layout else Vector2(86, 42)
 	close_button.pressed.connect(queue_free)
 	header.add_child(close_button)
 
-	var selectors := HBoxContainer.new()
-	selectors.add_theme_constant_override("separation", 12)
+	var selectors := VBoxContainer.new()
+	selectors.add_theme_constant_override("separation", 3)
 	outer.add_child(selectors)
 	var category_label := Label.new()
-	category_label.text = "FAMILY"
+	category_label.text = "BUILDING FAMILY"
+	category_label.add_theme_font_size_override("font_size", 12)
+	category_label.visible = not _compact_landscape
 	selectors.add_child(category_label)
 	_category_option = OptionButton.new()
-	_category_option.custom_minimum_size.x = 190.0
+	_category_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_category_option.custom_minimum_size.y = 36 if _compact_landscape else 44
 	_category_option.item_selected.connect(_on_category_selected)
 	selectors.add_child(_category_option)
 	var type_label := Label.new()
-	type_label.text = "BUILDING"
+	type_label.text = "BUILDING TYPE"
+	type_label.add_theme_font_size_override("font_size", 12)
+	type_label.visible = not _compact_landscape
 	selectors.add_child(type_label)
 	_type_option = OptionButton.new()
 	_type_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_type_option.custom_minimum_size.y = 36 if _compact_landscape else 44
 	_type_option.item_selected.connect(_on_type_selected)
 	selectors.add_child(_type_option)
-	var reset_button := Button.new()
-	reset_button.text = "RESET VIEW"
-	reset_button.pressed.connect(_reset_camera)
-	selectors.add_child(reset_button)
 
-	var stage_header := HBoxContainer.new()
-	stage_header.add_theme_constant_override("separation", 4)
-	outer.add_child(stage_header)
-	for stage in range(1, 7):
-		var stage_label := Label.new()
-		stage_label.text = "STAGE %d" % stage
-		stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stage_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		stage_label.add_theme_font_size_override("font_size", 14)
-		stage_header.add_child(stage_label)
-		_stage_header_labels.append(stage_label)
+	var stage_controls := HBoxContainer.new()
+	stage_controls.add_theme_constant_override("separation", 6)
+	outer.add_child(stage_controls)
+	_previous_stage_button = Button.new()
+	_previous_stage_button.text = "‹ PREV"
+	_previous_stage_button.custom_minimum_size = Vector2(76, 36) if _compact_landscape else Vector2(82, 42)
+	_previous_stage_button.pressed.connect(_change_stage.bind(-1))
+	stage_controls.add_child(_previous_stage_button)
+	_stage_indicator = Label.new()
+	_stage_indicator.text = "STAGE 1 / 6"
+	_stage_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_indicator.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stage_indicator.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage_indicator.add_theme_font_size_override("font_size", 15)
+	stage_controls.add_child(_stage_indicator)
+	_next_stage_button = Button.new()
+	_next_stage_button.text = "NEXT ›"
+	_next_stage_button.custom_minimum_size = Vector2(82, 42)
+	_next_stage_button.pressed.connect(_change_stage.bind(1))
+	stage_controls.add_child(_next_stage_button)
+	var reset_button := Button.new()
+	reset_button.text = "RESET"
+	reset_button.custom_minimum_size = Vector2(62, 36) if _compact_landscape else Vector2(68, 42)
+	reset_button.pressed.connect(_reset_camera)
+	stage_controls.add_child(reset_button)
 
 	_viewport_container = SubViewportContainer.new()
 	_viewport_container.name = "BuildingPreviewViewport"
-	_viewport_container.custom_minimum_size = Vector2(0.0, 390.0)
+	_viewport_container.custom_minimum_size = Vector2(0.0, 145.0 if _compact_landscape else (260.0 if _mobile_layout else 390.0))
 	_viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_viewport_container.stretch = true
@@ -122,19 +148,45 @@ func _build_interface() -> void:
 
 	_summary_label = Label.new()
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_summary_label.custom_minimum_size.y = 42.0
+	_summary_label.custom_minimum_size.y = 26.0 if _compact_landscape else 38.0
+	_summary_label.add_theme_font_size_override("font_size", 13)
 	outer.add_child(_summary_label)
 
-	var footer := HBoxContainer.new()
-	outer.add_child(footer)
-	_status_label = Label.new()
-	_status_label.text = "Drag to orbit · Mouse wheel to zoom · Capture stores a PNG and JSON report"
-	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(_status_label)
 	var capture_button := Button.new()
-	capture_button.text = "CAPTURE EVIDENCE"
+	capture_button.text = "SAVE VISUAL EVIDENCE"
+	capture_button.custom_minimum_size.y = 38 if _compact_landscape else 46
+	capture_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	capture_button.pressed.connect(_capture_evidence)
-	footer.add_child(capture_button)
+	outer.add_child(capture_button)
+
+	_status_label = Label.new()
+	_status_label.text = "Drag to rotate · Swipe vertically to zoom" if _mobile_layout else "Drag to rotate · Wheel to zoom"
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.add_theme_font_size_override("font_size", 11)
+	outer.add_child(_status_label)
+
+func _is_mobile_layout() -> bool:
+	return get_viewport_rect().size.x <= 900.0
+
+func _on_viewport_resized() -> void:
+	var should_be_mobile := _is_mobile_layout()
+	var should_be_compact := get_viewport_rect().size.y <= 500.0
+	if should_be_mobile != _mobile_layout or should_be_compact != _compact_landscape:
+		_mobile_layout = should_be_mobile
+		_compact_landscape = should_be_compact
+		for child in get_children():
+			child.queue_free()
+		_stage_header_labels.clear()
+		_build_interface()
+		_build_preview_world()
+		_populate_categories()
+		_populate_types()
+		_rebuild_gallery()
+
+func _change_stage(delta: int) -> void:
+	_selected_stage = clampi(_selected_stage + delta, 1, _max_visible_stage)
+	_rebuild_gallery()
 
 func _build_preview_world() -> void:
 	_viewport = SubViewport.new()
@@ -261,12 +313,22 @@ func _rebuild_gallery() -> void:
 	var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
 	var footprint_width := float(footprint.x) * BuildManager.GRID_SIZE
 	var footprint_depth := float(footprint.y) * BuildManager.GRID_SIZE
+	_selected_stage = clampi(_selected_stage, 1, _max_visible_stage)
 	var spacing := maxf(7.5, maxf(footprint_width, footprint_depth) + 2.6)
-	var total_width := float(_max_visible_stage - 1) * spacing + footprint_width
+	var first_stage := _selected_stage if _mobile_layout else 1
+	var last_stage := _selected_stage if _mobile_layout else _max_visible_stage
+	var visible_count := last_stage - first_stage + 1
+	var total_width := float(visible_count - 1) * spacing + footprint_width
 	_display_root.position = Vector3(-total_width * 0.5 + footprint_width * 0.5, 0.0, 0.0)
 	_display_root.rotation = Vector3.ZERO
+	_stage_indicator.text = "STAGE %d / %d" % [_selected_stage, _max_visible_stage]
+	_previous_stage_button.disabled = _selected_stage <= 1
+	_next_stage_button.disabled = _selected_stage >= _max_visible_stage
+	_previous_stage_button.visible = _mobile_layout
+	_next_stage_button.visible = _mobile_layout
+	_stage_indicator.visible = _mobile_layout
 
-	for stage in range(1, _max_visible_stage + 1):
+	for stage in range(first_stage, last_stage + 1):
 		var building := BuildingScene.instantiate() as Building
 		building.name = "Preview_%s_Stage_%d" % [_selected_type, stage]
 		building.building_id = "gallery_%s_%d" % [_selected_type, stage]
@@ -274,7 +336,7 @@ func _rebuild_gallery() -> void:
 		building.definition = definition.duplicate(true)
 		building.status = "completed"
 		building.upgrade_stage = stage
-		building.position = Vector3(float(stage - 1) * spacing, 0.0, 0.0)
+		building.position = Vector3(float(stage - first_stage) * spacing, 0.0, 0.0)
 		_display_root.add_child(building)
 		building._create_visual()
 		_displayed_buildings.append(building)
@@ -287,9 +349,14 @@ func _rebuild_gallery() -> void:
 	_status_label.text = "Same Building scene + procedural/model builder as gameplay. Drag to orbit; wheel to zoom."
 
 func _update_camera_fit(total_width: float, footprint_depth: float) -> void:
-	var viewport_size := Vector2(_viewport.size)
-	var aspect := maxf(1.0, viewport_size.x / maxf(1.0, viewport_size.y))
-	_camera.size = clampf(maxf(15.0, total_width / (2.0 * aspect) * 1.18), 15.0, 42.0)
+	var viewport_size := _viewport_container.size
+	if viewport_size.x < 1.0 or viewport_size.y < 1.0:
+		viewport_size = Vector2(_viewport.size)
+	_viewport.size = Vector2i(maxi(1, int(viewport_size.x)), maxi(1, int(viewport_size.y)))
+	_viewport.size_2d_override = _viewport.size
+	var aspect := maxf(0.65, viewport_size.x / maxf(1.0, viewport_size.y))
+	var fit_width := total_width / (2.0 * aspect) * (1.22 if _mobile_layout else 1.18)
+	_camera.size = clampf(maxf(10.0 if _mobile_layout else 15.0, fit_width), 10.0 if _mobile_layout else 15.0, 42.0)
 	var target := Vector3(0.0, 2.0, 0.0)
 	_camera.position = target + Vector3(0.0, _camera.size * 0.95, _camera.size * 1.35 + footprint_depth * 0.18)
 	_camera.look_at(target, Vector3.UP)
@@ -337,7 +404,7 @@ func _capture_evidence() -> void:
 	var stage_metrics: Array[Dictionary] = []
 	for index in range(_displayed_buildings.size()):
 		var metrics := _measure_building(_displayed_buildings[index])
-		metrics["stage"] = index + 1
+		metrics["stage"] = _selected_stage if _mobile_layout else index + 1
 		stage_metrics.append(metrics)
 	var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
 	var report := {

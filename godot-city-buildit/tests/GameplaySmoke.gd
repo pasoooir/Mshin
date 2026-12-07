@@ -5221,7 +5221,7 @@ func _test_building_gallery_contract() -> void:
 		"upgrade_stage = stage",
 		"SubViewport",
 		"InputEventScreenDrag",
-		"CAPTURE EVIDENCE",
+		"SAVE VISUAL EVIDENCE",
 		"save_png",
 		"visual_review_pending",
 		"bounds_min",
@@ -5229,7 +5229,7 @@ func _test_building_gallery_contract() -> void:
 	]:
 		_check(gallery_source.contains(contract), "Building gallery is missing renderer-backed evidence contract: %s" % contract)
 	_check(hud_source.contains("BuildingGalleryScript") and hud_source.contains("_open_building_gallery") and hud_source.contains("gallery_button.visible = true") and hud_source.contains("offset_top = 184.0 * _ui_scale"), "Building gallery must be reachable from the in-game HUD.")
-	_check(gallery_source.contains("for stage in range(1, _max_visible_stage + 1)"), "Gallery must instantiate every real progression stage in one comparison view.")
+	_check(gallery_source.contains("var first_stage := _selected_stage if _mobile_layout else 1") and gallery_source.contains("var last_stage := _selected_stage if _mobile_layout else _max_visible_stage") and gallery_source.contains("for stage in range(first_stage, last_stage + 1)"), "Gallery must show the selected real stage on mobile and all real progression stages together on desktop.")
 
 func _test_public_object_catalog_and_architecture() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_public_object_catalog_and_architecture")
