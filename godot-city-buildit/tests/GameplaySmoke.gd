@@ -92,6 +92,7 @@ func _ready() -> void:
 	_test_residential_construction_progress_math()
 	_test_residential_six_stage_visual_growth()
 	_test_public_object_catalog_and_architecture()
+	_test_building_gallery_contract()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
 
@@ -5208,6 +5209,27 @@ func _test_residential_six_stage_visual_growth() -> void:
 		probe.mesh_root.free()
 		probe.free()
 
+
+func _test_building_gallery_contract() -> void:
+	var gallery_source := FileAccess.get_file_as_string("res://scripts/ui/BuildingGallery.gd")
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(not gallery_source.is_empty(), "Building visual acceptance gallery script must exist.")
+	for contract in [
+		"res://scenes/buildings/Building.tscn",
+		"BuildManager.building_types",
+		"building._create_visual()",
+		"upgrade_stage = stage",
+		"SubViewport",
+		"InputEventScreenDrag",
+		"CAPTURE EVIDENCE",
+		"save_png",
+		"visual_review_pending",
+		"bounds_min",
+		"bounds_max"
+	]:
+		_check(gallery_source.contains(contract), "Building gallery is missing renderer-backed evidence contract: %s" % contract)
+	_check(hud_source.contains("BuildingGalleryScript") and hud_source.contains("_open_building_gallery"), "Building gallery must be reachable from the in-game HUD.")
+	_check(gallery_source.contains("for stage in range(1, _max_visible_stage + 1)"), "Gallery must instantiate every real progression stage in one comparison view.")
 
 func _test_public_object_catalog_and_architecture() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_public_object_catalog_and_architecture")
