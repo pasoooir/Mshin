@@ -70,7 +70,7 @@ func _run() -> void:
 	rig.call("focus_on", Vector3(55.0, 0.0, 30.0), 20.0)
 	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "switching focused objects does not overwrite the original overview")
 	await get_tree().create_timer(0.1).timeout
-	trig.call("restore_focus")
+	rig.call("restore_focus")
 	_check((rig.get("focus_target") as Vector3).is_equal_approx(saved_position), "restore targets the exact saved camera position")
 	_check(absf(float(rig.get("focus_zoom_target")) - 54.0) < 0.01, "restore targets the saved zoom distance")
 	_check(bool(rig.get("_restore_after_focus_tween")), "restore transition owns snapshot cleanup")
@@ -82,9 +82,9 @@ func _run() -> void:
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - 20.0) < 0.05, "completed restore returns to the exact original yaw")
 	_check(absf(float(rig.get("camera_pitch_degrees")) - 50.0) < 0.05, "completed restore returns to the exact original pitch")
 	_check(not bool(rig.get("_saved_view_valid")) and not bool(rig.get("is_focus_animating")), "completed restore releases the saved view and focus animation state")
-	trig.call("focus_on", Vector3(30.0, 0.0, 15.0), 24.0)
+	rig.call("focus_on", Vector3(30.0, 0.0, 15.0), 24.0)
 	_check(bool(rig.get("is_focus_animating")), "a new object focus starts after restore completes")
-	trig.call("adjust_orbit", 2.0)
+	rig.call("adjust_orbit", 2.0)
 	_check(not bool(rig.get("is_focus_animating")) and not bool(rig.get("_saved_view_valid")), "manual camera input interrupts object focus and clears its snapshot")
 
 	rig.set("camera_pitch_degrees", 90.0)
