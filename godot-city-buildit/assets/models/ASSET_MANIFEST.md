@@ -49,3 +49,8 @@ The first LA-inspired showcase pack adds six locally authored Godot scenes, all 
 | Coastal commercial arcade | commercial/la_commercial_arcade.tscn | la_commercial_arcade | Low retail pavilion, broad shopfront glazing, timber colonnade and shaded forecourt |
 
 Geometry is generated once when each building is instantiated. The pack uses simple box, cylinder and sphere primitives, shared cached local surface maps, no animated geometry, no dynamic lights, and no real-time shadow casters added by these scenes. It is a first architectural pack, not completion of the full per-catalog asset matrix. Web/CI performance and visual review are still required before claiming device-level acceptance.
+
+
+## Commercial upgrade progression — phase 2
+
+The five dedicated shop scenes remain the stage-1 trade-specific architectural bases. At upgrade stages 2–6, Building._build_commercial_scene_progression() adds connected architectural generations (side annex, upper floor, corner tower, rooftop terrace and glazed pavilion/crown). The same progression is applied to external commercial models and the procedural Building Supplies / Art Supplies showcases. This is a shared stage progression layer, not a replacement for trade-specific base architecture. All adjacent stages still require fixed-camera in-game gallery review and Save/Load verification before visual acceptance.
