@@ -50,7 +50,8 @@ const CONSTRUCTION_BOM_PROFILES := {
 	"commercial": {"nails": 2, "metal": 1},
 	"industrial": {"nails": 2, "metal": 2},
 	"service": {"nails": 1, "metal": 1},
-	"park": {"nails": 1, "wood": 1}
+	"park": {"nails": 1, "wood": 1},
+	"specialization": {"nails": 2, "metal": 1, "planks": 1}
 }
 const CONSTRUCTION_BOM_BOOTSTRAP_TYPES := ["residential_1", "residential_villa", "factory_small", "industrial_1", "building_supplies", "shop_chain", "power_wind", "water_tower"]
 
@@ -639,7 +640,7 @@ func get_non_residential_upgrade_bom(type_id: String, current_stage: int) -> Dic
 		return {}
 	var definition: Dictionary = building_types[type_id]
 	var category := str(definition.get("category", ""))
-	if category == "residential" or not ["commercial", "industrial", "service", "park"].has(category):
+	if category == "residential" or not ["commercial", "industrial", "service", "park", "specialization"].has(category):
 		return {}
 	var stage_profiles: Dictionary = definition.get("non_residential_upgrade_boms", {})
 	if stage_profiles.has(str(current_stage)):
@@ -705,7 +706,7 @@ func get_bom_catalog_audit() -> Dictionary:
 				elif int(item_definition.get("level", 1)) > int(definition.get("level", 1)):
 					errors.append("%s: construction material %s unlocks after the building" % [type_id, item_id])
 			construction_count += 1
-		if category in ["commercial", "industrial", "service", "park"]:
+		if category in ["commercial", "industrial", "service", "park", "specialization"]:
 			var stages: Dictionary = {}
 			for stage in range(1, 6):
 				var upgrade := get_non_residential_upgrade_bom(type_id, stage)
