@@ -328,18 +328,23 @@ func _apply_calm_first_entry_presentation() -> void:
 		more_button.visible = true
 
 func _add_building_gallery_action() -> void:
-	var actions := get_node_or_null("BottomActions") as HBoxContainer
-	if not is_instance_valid(actions) or is_instance_valid(actions.get_node_or_null("BuildingGalleryAction")):
+	if is_instance_valid(get_node_or_null("BuildingGalleryAction")):
 		return
 	var gallery_button := Button.new()
 	gallery_button.name = "BuildingGalleryAction"
-	gallery_button.text = "BUILDING GALLERY"
+	gallery_button.text = "3D GALLERY"
 	gallery_button.tooltip_text = "Inspect every real building upgrade stage"
-	gallery_button.custom_minimum_size = Vector2(150.0, 58.0) * _ui_scale
+	gallery_button.custom_minimum_size = Vector2(118.0, 46.0) * _ui_scale
 	gallery_button.focus_mode = Control.FOCUS_NONE
+	gallery_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	gallery_button.offset_left = 14.0 * _ui_scale
+	gallery_button.offset_top = 184.0 * _ui_scale
+	gallery_button.offset_right = 132.0 * _ui_scale
+	gallery_button.offset_bottom = 230.0 * _ui_scale
+	gallery_button.z_index = 40
 	gallery_button.visible = true
 	gallery_button.pressed.connect(_open_building_gallery)
-	actions.add_child(gallery_button)
+	add_child(gallery_button)
 
 func _open_building_gallery() -> void:
 	var existing := get_node_or_null("BuildingVisualAcceptanceGallery")
