@@ -218,3 +218,14 @@ Popup/detail-window typography now has a 16 px minimum after UI scaling, rather 
 ## Public architecture objects — phase 7
 
 The public-architecture catalog now includes a Performing Arts Hall, Public Plaza and Botanical Garden. The hall has its own auditorium/fly-tower/foyer silhouette; the plaza has civic paving, a fountain, public art and an event pavilion; the botanical garden has a glasshouse, propagation wing, arboretum pergola and water garden. Each uses its own cumulative six-stage procedural builder and is exposed through the existing Entertainment or Parks specialization group. All three are movable, use the existing construction/upgrade/save systems and local materials, and have GameplaySmoke coverage for catalog metadata, menu membership, BOM/cost/duration and cumulative geometry generation. These are code-implemented, not visually accepted: fixed-camera all-stage gallery, plot-fit/overlap, Save/Load, mobile-scale and physical Android performance review remain required. No transport simulation or decorative transit station is introduced.
+
+ 
+## Building visual acceptance — phase 8 implementation
+
+- [x] Extend the renderer-backed public-architecture smoke test to measure generated mesh bounds against each type's occupied plot, for all six upgrade stages. A 0.65 m tolerance is reserved for intentional eaves/fascia; larger plot spill fails the check.
+- [x] Add regression contracts proving region snapshots persist the exact upgrade stage and quarter-turn rotation, and restoration passes both values back into building placement.
+- [ ] Add and inspect fixed-camera comparison captures for every catalog type and every real upgrade stage; automated mesh bounds are not a substitute for image review.
+- [ ] Complete occupied-cell/adjacent-building overlap tests for every rotated footprint and type.
+- [ ] Run rendered Save/Load visual restoration, including representative stage 1, intermediate and maximum-stage buildings.
+- [ ] Review normal gameplay camera scale/readability and compare frame-time/memory budgets before and after the gallery run.
+- [ ] Complete a 30-second landscape test on a physical Android device. Chromium mobile viewport and CI are not physical-device acceptance.
