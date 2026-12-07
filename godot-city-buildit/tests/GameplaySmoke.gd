@@ -5243,6 +5243,7 @@ func _test_public_object_catalog_and_architecture() -> void:
 	_check(save_source.contains("\"stage\": int(building.upgrade_stage)"), "City snapshots must persist the actual architectural upgrade stage.")
 	_check(save_source.contains("\"rotation_quarters\": posmod(roundi(building.rotation.y / (PI * 0.5)), 4)"), "City snapshots must persist the building's quarter-turn orientation.")
 	_check(save_source.contains("int(saved_building.get(\"stage\", 1))") and save_source.contains("int(saved_building.get(\"rotation_quarters\", 0))"), "Region restoration must pass the saved stage and orientation back into placement.")
+	_check(FileAccess.file_exists("res://tests/public_architecture_visual_smoke.tscn"), "Rendered public architecture plot-fit test scene must be included in the project.")
 	if DisplayServer.get_name() == "headless":
 		return
 	var previous_counts := {"performing_arts_hall": 0, "public_plaza": 0, "botanical_garden": 0}
