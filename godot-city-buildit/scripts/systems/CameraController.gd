@@ -46,6 +46,10 @@ var _tilt_target_degrees: float = 42.0
 const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
 const MAX_TILT_DEGREES := 90.0
+const ORBIT_BASE_DEGREES := -45.0
+const ORBIT_HALF_RANGE_DEGREES := 85.0
+const ORBIT_MIN_DEGREES := ORBIT_BASE_DEGREES - ORBIT_HALF_RANGE_DEGREES
+const ORBIT_MAX_DEGREES := ORBIT_BASE_DEGREES + ORBIT_HALF_RANGE_DEGREES
 
 const PAN_INERTIA_STOP_SPEED := 6.0
 const PINCH_DEADZONE := 0.35
@@ -318,21 +322,37 @@ static func is_radial_two_finger_motion(first_position: Vector2, second_position
 
 
 static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: float) -> float:
-	# Yaw is normalized but never clamped, so repeated twists can complete full turns.
-	return wrapf(current_y_degrees + rad_to_deg(angle_delta_radians), -180.0, 180.0)
+	# Keep the yaw inside a 170-degree total arc around the default city view.
+	return clampf(
+		current_y_degrees + rad_to_deg(angle_delta_radians),
+		ORBIT_MIN_DEGREES,
+		ORBIT_MAX_DEGREES
+	)
 
 static func is_top_down_pitch(pitch_degrees: float) -> bool:
 	return pitch_degrees >= TOP_DOWN_PITCH_THRESHOLD
 
 func adjust_orbit(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
-	_orbit_target_degrees = wrapf(_orbit_target_degrees + delta_degrees, -180.0, 180.0)
+	# A bounded yaw prevents repeated touch gestures from rotating the city
+	# behind the player. Apply the accepted delta in the same input event so
+	# the camera never waits for touch release to catch up.
+	_orbit_target_degrees = clampf(
+		_orbit_target_degrees + delta_degrees,
+		ORBIT_MIN_DEGREES,
+		ORBIT_MAX_DEGREES
+	)
+	if is_instance_valid(orbit_pivot):
+		orbit_pivot.rotation_degrees.y = _orbit_target_degrees
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
+	# Apply tilt during the active gesture, not in a delayed post-release pass.
+	camera_pitch_degrees = _tilt_target_degrees
+	_update_camera_transform()
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
@@ -456,8 +476,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
 			touch_points.erase(event.index)
-			if _multi_touch_gesture_active:
-				pan_velocity = Vector2.ZERO
+			# Touch is direct manipulation, not an inertial fling: once the
+			# finger is lifted, stop at the exact position reached under the finger.
+			pan_velocity = Vector2.ZERO
 			_multi_touch_gesture_active = touch_points.size() >= 2
 			if touch_points.size() == 1:
 				var remaining_ids: Array = touch_points.keys()
@@ -476,11 +497,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			# A deliberate drag takes ownership from CityInput's pending tap/hold.
 			# This lets the map pan when the gesture starts on a building too.
 			if not _is_road_mode() and not BuildManager.is_moving and _city_input_allows_camera_drag(event.index, event.position):
+				# Apply the exact finger delta immediately. Ignore driver-reported
+				# fling velocity: it caused camera motion after the finger was lifted.
 				_pan_between_screen_points(previous_single_position, event.position)
-				var frame_delta := maxf(get_process_delta_time(), 1.0 / 120.0)
-				var measured_velocity: Vector2 = event.screen_velocity if event.screen_velocity.length_squared() > 0.0 else event.relative / frame_delta
-				# Smooth noisy touch-driver velocity before releasing into inertia.
-				pan_velocity = clamp_pan_velocity(pan_velocity.lerp(measured_velocity, 0.38))
+				pan_velocity = Vector2.ZERO
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
 			_update_pinch(previous_touch_points)
