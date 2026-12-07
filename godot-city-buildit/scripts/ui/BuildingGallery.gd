@@ -34,6 +34,7 @@ var _selected_category := "residential"
 var _selected_type := ""
 var _dragging := false
 var _max_visible_stage := 6
+var _stage_header_labels: Array[Label] = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -108,6 +109,7 @@ func _build_interface() -> void:
 		stage_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stage_label.add_theme_font_size_override("font_size", 14)
 		stage_header.add_child(stage_label)
+		_stage_header_labels.append(stage_label)
 
 	_viewport_container = SubViewportContainer.new()
 	_viewport_container.name = "BuildingPreviewViewport"
@@ -201,6 +203,14 @@ func _populate_categories() -> void:
 			break
 	_category_option.select(preferred_index)
 	_selected_category = str(_category_option.get_item_metadata(preferred_index))
+	_update_stage_tooltips()
+
+func _update_stage_tooltips() -> void:
+	var descriptions: Array = STAGE_DESCRIPTIONS.get(_selected_category, [])
+	for index in range(_stage_header_labels.size()):
+		var stage_number := index + 1
+		var description := str(descriptions[index]) if index < descriptions.size() else "Actual catalog upgrade stage"
+		_stage_header_labels[index].tooltip_text = "Stage %d · %s" % [stage_number, description]
 
 func _populate_types() -> void:
 	_type_option.clear()
@@ -228,6 +238,7 @@ func _populate_types() -> void:
 
 func _on_category_selected(index: int) -> void:
 	_selected_category = str(_category_option.get_item_metadata(index))
+	_update_stage_tooltips()
 	_selected_type = ""
 	_populate_types()
 	_rebuild_gallery()
@@ -350,20 +361,20 @@ func _capture_evidence() -> void:
 	_status_label.text = "Evidence saved: user://visual_acceptance/%s.png + .json" % stem
 
 func _measure_building(root: Node) -> Dictionary:
-	var bounds_min := Vector3(INF, INF, INF)
-	var bounds_max := Vector3(-INF, -INF, -INF)
+	var bounds_min := [INF, INF, INF]
+	var bounds_max := [-INF, -INF, -INF]
 	var mesh_count := [0]
 	_collect_mesh_metrics(root, bounds_min, bounds_max, mesh_count)
 	if mesh_count[0] == 0:
 		return {"mesh_instances": 0, "bounds": []}
 	return {
 		"mesh_instances": mesh_count[0],
-		"bounds_min": [bounds_min.x, bounds_min.y, bounds_min.z],
-		"bounds_max": [bounds_max.x, bounds_max.y, bounds_max.z],
-		"dimensions": [bounds_max.x - bounds_min.x, bounds_max.y - bounds_min.y, bounds_max.z - bounds_min.z]
+		"bounds_min": bounds_min,
+		"bounds_max": bounds_max,
+		"dimensions": [bounds_max[0] - bounds_min[0], bounds_max[1] - bounds_min[1], bounds_max[2] - bounds_min[2]]
 	}
 
-func _collect_mesh_metrics(node: Node, bounds_min: Vector3, bounds_max: Vector3, mesh_count: Array) -> void:
+func _collect_mesh_metrics(node: Node, bounds_min: Array, bounds_max: Array, mesh_count: Array) -> void:
 	if node is MeshInstance3D and node.mesh != null:
 		var local_bounds: AABB = node.mesh.get_aabb()
 		var transform_3d := (node as MeshInstance3D).global_transform
@@ -371,12 +382,12 @@ func _collect_mesh_metrics(node: Node, bounds_min: Vector3, bounds_max: Vector3,
 			for y in [local_bounds.position.y, local_bounds.position.y + local_bounds.size.y]:
 				for z in [local_bounds.position.z, local_bounds.position.z + local_bounds.size.z]:
 					var point := transform_3d * Vector3(x, y, z)
-					bounds_min.x = minf(bounds_min.x, point.x)
-					bounds_min.y = minf(bounds_min.y, point.y)
-					bounds_min.z = minf(bounds_min.z, point.z)
-					bounds_max.x = maxf(bounds_max.x, point.x)
-					bounds_max.y = maxf(bounds_max.y, point.y)
-					bounds_max.z = maxf(bounds_max.z, point.z)
+					bounds_min[0] = minf(bounds_min[0], point.x)
+					bounds_min[1] = minf(bounds_min[1], point.y)
+					bounds_min[2] = minf(bounds_min[2], point.z)
+					bounds_max[0] = maxf(bounds_max[0], point.x)
+					bounds_max[1] = maxf(bounds_max[1], point.y)
+					bounds_max[2] = maxf(bounds_max[2], point.z)
 		mesh_count[0] += 1
 	for child in node.get_children():
 		_collect_mesh_metrics(child, bounds_min, bounds_max, mesh_count)
