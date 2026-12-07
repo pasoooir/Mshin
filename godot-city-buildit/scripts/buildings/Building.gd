@@ -1721,24 +1721,24 @@ func _build_cultural_identity(w: float, d: float, height: float, color: Color, s
 			_add_box(Vector3(w * 0.82, height, d * 0.76), Vector3(0, height * 0.5 + 0.38, -d * 0.04), stone, "stone")
 			_add_box(Vector3(w * 0.72, 0.22, d * 0.20), Vector3(0, height + 0.54, -d * 0.18), pale_stone, "stone")
 			for column in range(5):
-				var x := -w * 0.32 + float(column) * w * 0.16
-				_add_box(Vector3(0.12, height * 0.72, 0.14), Vector3(x, height * 0.48 + 0.44, front - 0.04), pale_stone, "stone")
+				var museum_column_x := -w * 0.32 + float(column) * w * 0.16
+				_add_box(Vector3(0.12, height * 0.72, 0.14), Vector3(museum_column_x, height * 0.48 + 0.44, front - 0.04), pale_stone, "stone")
 			_add_box(Vector3(w * 0.76, 0.18, 0.20), Vector3(0, height + 0.72, front - 0.02), bronze, "metal")
 		"public_library":
 			_add_box(Vector3(w * 0.92, 0.24, d * 0.90), Vector3(0, 0.22, 0), dark_stone, "concrete")
 			_add_box(Vector3(w * 0.84, height, d * 0.80), Vector3(0, height * 0.5 + 0.34, 0), pale_stone, "stone")
 			for bay in range(4):
-				var x := -w * 0.30 + float(bay) * w * 0.20
-				_add_box(Vector3(w * 0.12, height * 0.66, 0.07), Vector3(x, height * 0.52 + 0.34, front + 0.02), glass, "glass")
-				_add_box(Vector3(0.07, height * 0.72, 0.10), Vector3(x + w * 0.07, height * 0.52 + 0.34, front + 0.02), bronze, "metal")
+				var library_bay_x := -w * 0.30 + float(bay) * w * 0.20
+				_add_box(Vector3(w * 0.12, height * 0.66, 0.07), Vector3(library_bay_x, height * 0.52 + 0.34, front + 0.02), glass, "glass")
+				_add_box(Vector3(0.07, height * 0.72, 0.10), Vector3(library_bay_x + w * 0.07, height * 0.52 + 0.34, front + 0.02), bronze, "metal")
 			_add_box(Vector3(w * 0.28, 0.62, 0.16), Vector3(0, height + 0.30, -d * 0.22), stone, "stone")
 		"arts_center":
 			_add_box(Vector3(w * 0.94, 0.24, d * 0.90), Vector3(0, 0.22, 0), dark_stone, "concrete")
 			_add_box(Vector3(w * 0.88, height, d * 0.78), Vector3(0, height * 0.5 + 0.34, 0), color, "concrete")
 			_add_box_rotated(Vector3(w * 0.92, 0.18, d * 0.82), Vector3(0, height + 0.46, 0), bronze, Vector3(deg_to_rad(-7.0), 0, 0), "metal")
 			for fin in range(5):
-				var x := -w * 0.34 + float(fin) * w * 0.17
-				_add_box(Vector3(0.10, height * 0.78, 0.12), Vector3(x, height * 0.52 + 0.34, front + 0.02), glass if fin % 2 == 0 else pale_stone, "glass")
+				var arts_fin_x := -w * 0.34 + float(fin) * w * 0.17
+				_add_box(Vector3(0.10, height * 0.78, 0.12), Vector3(arts_fin_x, height * 0.52 + 0.34, front + 0.02), glass if fin % 2 == 0 else pale_stone, "glass")
 		"historic_landmark":
 			_add_box(Vector3(w * 0.90, 0.22, d * 0.88), Vector3(0, 0.18, 0), dark_stone, "concrete")
 			_add_box(Vector3(w * 0.58, 0.48, d * 0.58), Vector3(0, 0.52, 0), stone, "stone")
@@ -1754,8 +1754,8 @@ func _build_cultural_identity(w: float, d: float, height: float, color: Color, s
 		_add_box(Vector3(w * 0.46, 0.72, 0.06), Vector3(-w * 0.08, height + 0.94, front - 0.06), glass, "glass")
 	if stage >= 4:
 		for col in range(3):
-			var x := -w * 0.26 + float(col) * w * 0.26
-			_add_box(Vector3(0.11, 1.48, 0.12), Vector3(x, 0.96, front - 0.12), bronze, "metal")
+			var colonnade_x := -w * 0.26 + float(col) * w * 0.26
+			_add_box(Vector3(0.11, 1.48, 0.12), Vector3(colonnade_x, 0.96, front - 0.12), bronze, "metal")
 		_add_box(Vector3(w * 0.82, 0.16, 0.24), Vector3(0, 1.78, front - 0.12), pale_stone, "stone")
 	if stage >= 5:
 		_add_box(Vector3(w * 0.48, 0.14, d * 0.38), Vector3(-w * 0.18, height + 1.14, -d * 0.18), bronze, "metal")
