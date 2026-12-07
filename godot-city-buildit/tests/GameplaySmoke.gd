@@ -5143,6 +5143,27 @@ func _test_residential_construction_progress_math() -> void:
 
 func _test_residential_six_stage_visual_growth() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_residential_six_stage_visual_growth")
+	# Legacy catalog IDs must preserve their actual architectural subtype.
+	var legacy_villa: Dictionary = BuildManager.building_types.get("residential_1", {})
+	var legacy_apartment: Dictionary = BuildManager.building_types.get("residential_2", {})
+	_check(str(legacy_villa.get("subtype", "")) == "villa", "Legacy Small House must explicitly retain the villa subtype.")
+	_check(str(legacy_apartment.get("subtype", "")) == "apartment", "Legacy Apartment must explicitly retain the apartment subtype instead of falling through to villa architecture.")
+	var valid_subtypes := ["villa", "apartment", "farm"]
+	for type_id_variant in BuildManager.building_types.keys():
+		var type_id := str(type_id_variant)
+		var definition: Dictionary = BuildManager.building_types[type_id]
+		if str(definition.get("category", "")) != "residential":
+			continue
+		_check(valid_subtypes.has(str(definition.get("subtype", ""))), "Residential catalog entry %s must declare one explicit architectural subtype." % type_id)
+	# Verify the actual six-stage floor profiles for all three residential families.
+	var profile_probe := Building.new()
+	var villa_floors := [1, 2, 3, 7, 9, 12]
+	var apartment_floors := [1, 3, 5, 7, 9, 12]
+	for stage in range(1, 7):
+		_check(profile_probe._get_residential_stage_floor_count(stage, "villa") == int(villa_floors[stage - 1]), "Villa stage %d must preserve its explicit floor profile." % stage)
+		_check(profile_probe._get_residential_stage_floor_count(stage, "apartment") == int(apartment_floors[stage - 1]), "Apartment stage %d must preserve its taller apartment floor profile." % stage)
+		_check(profile_probe._get_residential_stage_floor_count(stage, "farm") == 1, "Farm stage %d must remain a low-rise rural building." % stage)
+	profile_probe.free()
 	# Build the same procedural residential geometry used by the fallback path,
 	# then measure the real mesh bounds rather than trusting stage labels or source text.
 	var expected_floors := [1, 2, 3, 7, 9, 12]
