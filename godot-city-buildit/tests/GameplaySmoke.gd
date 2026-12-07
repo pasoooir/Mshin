@@ -5263,7 +5263,7 @@ func _test_public_object_catalog_and_architecture() -> void:
 				probe._build_cultural_identity(footprint_width, footprint_depth, 2.45 + float(stage - 1) * 0.18, definition.get("color", Color.WHITE), stage)
 			else:
 				probe._build_park(footprint_width, footprint_depth, definition.get("color", Color.WHITE), stage)
-			var mesh_nodes := probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
+			var mesh_nodes: Array[Node] = probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
 			var mesh_count := mesh_nodes.size()
 			_check(mesh_count > 0, "Public architecture stage must produce real mesh geometry: %s stage %d" % [type_id, stage])
 			# Measure generated geometry against the authored occupied plot.
@@ -5274,12 +5274,12 @@ func _test_public_object_catalog_and_architecture() -> void:
 				var mesh_instance := mesh_variant as MeshInstance3D
 				if mesh_instance == null or mesh_instance.mesh == null:
 					continue
-				var local_bounds: AABB = mesh_instance.mesh.get_aabb().transformed(mesh_instance.transform)
+				var local_bounds: AABB = mesh_instance.transform * mesh_instance.mesh.get_aabb()
 				mesh_bounds = local_bounds if not has_mesh_bounds else mesh_bounds.merge(local_bounds)
 				has_mesh_bounds = true
-			var footprint_size: Vector2i = definition.get("size", Vector2i.ZERO)
-			var footprint_width: float = float(footprint_size.x) * 1.7
-			var footprint_depth: float = float(footprint_size.y) * 1.7
+			var stage_footprint_size: Vector2i = definition.get("size", Vector2i.ZERO)
+			var footprint_width: float = float(stage_footprint_size.x) * 1.7
+			var footprint_depth: float = float(stage_footprint_size.y) * 1.7
 			var plot_overhang_tolerance := 0.65
 			_check(has_mesh_bounds, "Public architecture must expose measurable occupied geometry: %s stage %d" % [type_id, stage])
 			if has_mesh_bounds:
