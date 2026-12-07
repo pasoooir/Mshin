@@ -213,3 +213,8 @@ Popup/detail-window typography now has a 16 px minimum after UI scaling, rather 
 - [ ] Exact-branch Godot import/parse, visual/gameplay smoke, Android export and web deployment checks.
 - [ ] Inspect actual captures and test the opening composition on a physical Android device.
 
+
+
+## Public architecture objects — phase 7
+
+The public-architecture catalog now includes a Performing Arts Hall, Public Plaza and Botanical Garden. The hall has its own auditorium/fly-tower/foyer silhouette; the plaza has civic paving, a fountain, public art and an event pavilion; the botanical garden has a glasshouse, propagation wing, arboretum pergola and water garden. Each uses its own cumulative six-stage procedural builder and is exposed through the existing Entertainment or Parks specialization group. All three are movable, use the existing construction/upgrade/save systems and local materials, and have GameplaySmoke coverage for catalog metadata, menu membership, BOM/cost/duration and cumulative geometry generation. These are code-implemented, not visually accepted: fixed-camera all-stage gallery, plot-fit/overlap, Save/Load, mobile-scale and physical Android performance review remain required. No transport simulation or decorative transit station is introduced.
