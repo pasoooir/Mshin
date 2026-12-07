@@ -40,7 +40,7 @@ func _ready() -> void:
 				_fail("Unsupported public architecture category: " + type_id)
 				return
 
-			var mesh_nodes := probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
+			var mesh_nodes: Array[Node] = probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
 			if mesh_nodes.is_empty():
 				probe.mesh_root.free()
 				probe.free()
@@ -52,7 +52,7 @@ func _ready() -> void:
 				var mesh_instance := mesh_variant as MeshInstance3D
 				if mesh_instance == null or mesh_instance.mesh == null:
 					continue
-				var mesh_bounds: AABB = mesh_instance.mesh.get_aabb().transformed(mesh_instance.transform)
+				var mesh_bounds: AABB = mesh_instance.transform * mesh_instance.mesh.get_aabb()
 				bounds = mesh_bounds if not has_bounds else bounds.merge(mesh_bounds)
 				has_bounds = true
 			if not has_bounds:
