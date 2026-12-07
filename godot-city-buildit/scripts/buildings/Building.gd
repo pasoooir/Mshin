@@ -450,7 +450,7 @@ func _create_visual() -> void:
 			height = 2.2
 			_build_service(w, d, height, color, clampi(upgrade_stage, 1, 6))
 		"park":
-			_build_park(w, d, color)
+			_build_park(w, d, color, clampi(upgrade_stage, 1, 6))
 		_:
 			_add_box(Vector3(w * 0.9, height, d * 0.9), Vector3(0, height * 0.5 + 0.25, 0), color)
 
@@ -1658,6 +1658,49 @@ func _build_service_identity(w: float, d: float, height: float, stage: int) -> v
 		if service_stage >= 5:
 			_add_box(Vector3(w * 0.18, 1.10, d * 0.18), Vector3(w * 0.34, height + 0.78, -d * 0.28), Color(0.52,0.62,0.66))
 
+	_build_service_stage_architecture(w, d, height, service_stage)
+
+
+func _build_service_stage_architecture(w: float, d: float, height: float, stage: int) -> void:
+	var id := building_type
+	var steel := Color(0.48, 0.58, 0.63)
+	var glass := Color(0.28, 0.58, 0.70)
+	var concrete := Color(0.58, 0.60, 0.57)
+	# Utility structures that previously had no stage-specific form now gain connected infrastructure.
+	if id.begins_with("power_wind"):
+		if stage >= 2:
+			_add_box(Vector3(w * 0.48, 0.36, d * 0.42), Vector3(0, 0.34, 0), concrete)
+		if stage >= 3:
+			_add_box(Vector3(w * 0.36, 0.82, d * 0.30), Vector3(w * 0.28, 0.82, -d * 0.18), steel)
+		if stage >= 4:
+			_add_box(Vector3(w * 0.62, 0.18, d * 0.54), Vector3(0, 0.62, 0), steel)
+		if stage >= 5:
+			_add_box(Vector3(w * 0.28, 0.68, d * 0.26), Vector3(-w * 0.28, 0.72, -d * 0.18), glass)
+	elif id == "water_tower":
+		if stage >= 2:
+			_add_cylinder(0.56, 0.60, 0.16, Vector3(0, height + 0.48, 0), steel)
+		if stage >= 3:
+			_add_box(Vector3(w * 0.70, 0.12, 0.14), Vector3(0, height + 0.72, d * 0.30), steel)
+		if stage >= 4:
+			_add_cylinder(0.07, 0.08, height * 0.72, Vector3(w * 0.30, height * 0.48, 0), glass)
+		if stage >= 5:
+			_add_box(Vector3(w * 0.48, 0.16, d * 0.42), Vector3(0, 0.30, 0), concrete)
+	elif id == "water_pump" or id.begins_with("sewage") or id.begins_with("waste") or id.begins_with("power_"):
+		if stage >= 2:
+			_add_box(Vector3(w * 0.24, 0.88, d * 0.30), Vector3(-w * 0.34, 0.70, -d * 0.20), steel)
+		if stage >= 3:
+			_add_box(Vector3(w * 0.52, 0.14, d * 0.40), Vector3(0, height + 0.48, -d * 0.18), concrete)
+		if stage >= 4:
+			_add_cylinder(0.16, 0.20, 1.05, Vector3(w * 0.34, height + 0.62, -d * 0.28), steel)
+		if stage >= 5:
+			_add_box(Vector3(w * 0.32, 0.72, d * 0.28), Vector3(w * 0.30, 0.78, d * 0.18), glass)
+	# Level 6 is a clear architectural milestone for every service family: a connected elevated operations volume.
+	if stage >= 6:
+		var control_width := w * 0.42
+		_add_box(Vector3(control_width, 1.10, d * 0.38), Vector3(-w * 0.18, height + 1.12, -d * 0.16), steel)
+		_add_box(Vector3(control_width * 0.86, 0.70, 0.06), Vector3(-w * 0.18, height + 1.14, d * 0.04), glass)
+		_add_box(Vector3(control_width * 1.12, 0.14, d * 0.44), Vector3(-w * 0.18, height + 1.72, -d * 0.16), concrete)
+
 
 func _build_wind_turbine() -> void:
 	# A tapered tubular mast and layered nacelle give the generator a readable
@@ -1771,6 +1814,8 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 		_add_box(Vector3(w * 0.40, 0.12, d * 0.28), Vector3(-w * 0.28, 0.28, d * 0.30), Color(0.70,0.62,0.46))
 		for column in range(3):
 			_add_box(Vector3(0.08, 1.42, 0.08), Vector3(-w * 0.42 + float(column) * w * 0.14, 0.98, d * 0.30), Color(0.42,0.30,0.20))
+		_add_box(Vector3(w * 0.46, 0.14, d * 0.34), Vector3(-w * 0.28, 1.76, d * 0.30), Color(0.42,0.30,0.20))
+		_add_box(Vector3(w * 0.50, 0.10, 0.12), Vector3(-w * 0.28, 1.62, d * 0.48), Color(0.76,0.72,0.62))
 
 func _make_surface_material(color: Color, surface_hint: String = "") -> StandardMaterial3D:
 	var surface_type := BuildingSurfaceLibrary.surface_for_color(color, surface_hint)
