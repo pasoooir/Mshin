@@ -337,7 +337,7 @@ func _add_building_gallery_action() -> void:
 	gallery_button.tooltip_text = "Inspect every real building upgrade stage"
 	gallery_button.custom_minimum_size = Vector2(150.0, 58.0) * _ui_scale
 	gallery_button.focus_mode = Control.FOCUS_NONE
-	gallery_button.visible = false
+	gallery_button.visible = true
 	gallery_button.pressed.connect(_open_building_gallery)
 	actions.add_child(gallery_button)
 
