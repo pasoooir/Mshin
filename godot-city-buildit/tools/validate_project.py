@@ -995,6 +995,21 @@ for level_contract in [
     if level_contract not in building_source:
         errors.append(f"Residential level architecture contract is missing: {level_contract}")
 
+# Every residential catalog entry must explicitly identify its architectural subtype.
+for residential_id, expected_subtype in {"residential_1": "villa", "residential_2": "apartment"}.items():
+    pattern = rf'"{residential_id}"\s*:\s*\{{[^}}]*"subtype"\s*:\s*"{expected_subtype}"'
+    if not re.search(pattern, build_manager):
+        errors.append(f"Legacy residential catalog subtype is missing or incorrect: {residential_id} -> {expected_subtype}")
+residential_smoke_source = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
+for residential_contract in [
+    "Legacy Apartment must explicitly retain the apartment subtype",
+    "Apartment stage %d must preserve its taller apartment floor profile.",
+    "Farm stage %d must remain a low-rise rural building.",
+    "Residential catalog entry %s must declare one explicit architectural subtype.",
+]:
+    if residential_contract not in residential_smoke_source:
+        errors.append(f"Residential six-stage gameplay regression coverage is missing: {residential_contract}")
+
 # Historic and cultural specializations must be real catalog entries and reachable from the existing specialization groups.
 for cultural_type in ["city_museum", "public_library", "arts_center", "historic_landmark"]:
     if f'"{cultural_type}":' not in build_manager:
