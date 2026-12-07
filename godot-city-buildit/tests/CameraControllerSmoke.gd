@@ -23,6 +23,8 @@ func _run() -> void:
 	add_child(rig)
 	await get_tree().process_frame
 
+	await _test_touch_event_transitions(rig, camera)
+
 	_check(rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") == camera, "camera rig hierarchy")
 	_check(absf(float(rig.get("current_zoom")) - 110.0) < 0.01, "default camera distance")
 
@@ -99,6 +101,94 @@ func _run() -> void:
 	else:
 		push_error("[CameraControllerSmoke] FAILURES: %d" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
+	camera.make_current()
+	await get_tree().process_frame
+	var center := rig.get_viewport().get_visible_rect().size * 0.5
+
+	# One finger must pan on the live drag event and never seed touch inertia.
+	var initial_position := rig.global_position
+	var first_position := center + Vector2(0.0, -70.0)
+	_dispatch_touch_start(rig, 11, first_position)
+	_check((rig.get("touch_points") as Dictionary).size() == 1, "first touch acquires one-pointer ownership")
+	_dispatch_touch_drag(rig, 11, first_position + Vector2(24.0, 0.0))
+	_check(rig.global_position.distance_to(initial_position) > 0.01, "one-finger drag moves the camera before release")
+	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "live touch pan never accumulates release inertia")
+
+	# A stationary first finger and a moving second finger must rotate immediately.
+	var second_position := center + Vector2(0.0, 70.0)
+	_dispatch_touch_start(rig, 22, second_position)
+	_check(bool(rig.get("_multi_touch_gesture_active")), "second touch takes ownership of the multi-touch session")
+	var yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var zoom_before := float(rig.get("current_zoom"))
+	var pitch_before := float(rig.get("camera_pitch_degrees"))
+	_dispatch_touch_drag(rig, 22, second_position + Vector2(24.0, 0.0))
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - yaw_before) > 0.1, "fixed-first-finger orbit applies during the active drag event")
+	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential one-finger movement is not misclassified as pinch zoom")
+	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
+
+	# Releasing one pointer must establish a fresh baseline for the remaining finger.
+	_dispatch_touch_release(rig, 22)
+	var remaining_points: Dictionary = rig.get("touch_points")
+	_check(remaining_points.size() == 1 and not bool(rig.get("_multi_touch_gesture_active")), "two-to-one pointer transition restores single-touch ownership")
+	_check((rig.get("_last_single_touch_position") as Vector2).is_equal_approx(first_position), "remaining finger receives a fresh pan baseline")
+	var before_resume_pan := rig.global_position
+	_dispatch_touch_drag(rig, 11, first_position + Vector2(36.0, 0.0))
+	_check(rig.global_position.distance_to(before_resume_pan) > 0.001, "remaining finger can resume pan without a transition jump")
+	_dispatch_touch_release(rig, 11)
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
+	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "last pointer release leaves no residual camera motion")
+
+	# Radial movement with one stationary pointer must zoom, not orbit.
+	var pinch_first := center + Vector2(-60.0, 0.0)
+	var pinch_second := center + Vector2(60.0, 0.0)
+	_dispatch_touch_start(rig, 31, pinch_first)
+	_dispatch_touch_start(rig, 32, pinch_second)
+	var pinch_zoom_before := float(rig.get("current_zoom"))
+	var pinch_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	_dispatch_touch_drag(rig, 32, center + Vector2(75.0, 0.0))
+	_check(float(rig.get("current_zoom")) > pinch_zoom_before, "radial two-finger movement zooms during the active event")
+	_check(is_equal_approx(float(rig.get_node("OrbitPivot").rotation_degrees.y), pinch_yaw_before), "radial pinch does not rotate the camera")
+	rig.set("pan_velocity", Vector2(120.0, -80.0))
+	_dispatch_touch_release(rig, 32)
+	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "multi-touch release explicitly clears residual pan velocity")
+	_dispatch_touch_release(rig, 31)
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "pinch completion releases both pointer owners")
+
+	# OS cancellation must clear every pointer and every pending motion value.
+	_dispatch_touch_start(rig, 41, center)
+	rig.set("pan_velocity", Vector2(80.0, 40.0))
+	_dispatch_touch_release(rig, 41, true)
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "cancelled touch release clears all pointer ownership")
+	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "cancelled touch release clears all residual movement")
+
+
+func _dispatch_touch_start(controller: Node, pointer_id: int, position: Vector2) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = pointer_id
+	event.position = position
+	event.pressed = true
+	controller.call("_unhandled_input", event)
+
+
+func _dispatch_touch_drag(controller: Node, pointer_id: int, position: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = pointer_id
+	event.position = position
+	event.relative = Vector2.ZERO
+	event.velocity = Vector2(900.0, 900.0)
+	controller.call("_unhandled_input", event)
+
+
+func _dispatch_touch_release(controller: Node, pointer_id: int, cancelled: bool = false) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = pointer_id
+	event.pressed = false
+	event.canceled = cancelled
+	controller.call("_unhandled_input", event)
+
 
 func _cancelled_release() -> InputEventScreenTouch:
 	var event := InputEventScreenTouch.new()
