@@ -129,13 +129,18 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential one-finger movement is not misclassified as pinch zoom")
 	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
 
+	# The inverse ownership arrangement must work too: the second finger stays fixed.
+	var fixed_second_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	_dispatch_touch_drag(rig, 11, first_position + Vector2(44.0, 0.0))
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - fixed_second_yaw_before) > 0.1, "fixed-second-finger orbit applies during the active drag event")
+
 	# Releasing one pointer must establish a fresh baseline for the remaining finger.
 	_dispatch_touch_release(rig, 22)
 	var remaining_points: Dictionary = rig.get("touch_points")
 	_check(remaining_points.size() == 1 and not bool(rig.get("_multi_touch_gesture_active")), "two-to-one pointer transition restores single-touch ownership")
-	_check((rig.get("_last_single_touch_position") as Vector2).is_equal_approx(first_position + Vector2(24.0, 0.0)), "remaining finger receives a fresh pan baseline")
+	_check((rig.get("_last_single_touch_position") as Vector2).is_equal_approx(first_position + Vector2(44.0, 0.0)), "remaining finger receives a fresh pan baseline")
 	var before_resume_pan := rig.global_position
-	_dispatch_touch_drag(rig, 11, first_position + Vector2(36.0, 0.0))
+	_dispatch_touch_drag(rig, 11, first_position + Vector2(56.0, 0.0))
 	_check(rig.global_position.distance_to(before_resume_pan) > 0.001, "remaining finger can resume pan without a transition jump")
 	_dispatch_touch_release(rig, 11)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
