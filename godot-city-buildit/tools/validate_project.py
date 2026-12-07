@@ -964,7 +964,6 @@ for level_contract in [
     "# Utility structures that previously had no stage-specific form now gain connected infrastructure.",
     "# Level 6 is a clear architectural milestone for every service family: a connected elevated operations volume.",
     '_build_park(w, d, color, clampi(upgrade_stage, 1, 6))',
-    '_build_park(w, d, color)',
 
     'BuildingModelLoader.attach_model(mesh_root, model_path, model_scale) != null:',
     'match stage:',
