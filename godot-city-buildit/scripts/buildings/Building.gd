@@ -1708,7 +1708,7 @@ func _build_service_stage_architecture(w: float, d: float, height: float, stage:
 
 
 func _build_cultural_identity(w: float, d: float, height: float, color: Color, stage: int) -> void:
-	# Four distinct civic silhouettes with cumulative, connected architectural upgrades.
+	# Five distinct civic silhouettes with cumulative, connected architectural upgrades.
 	var stone := Color("#D8C8A8")
 	var pale_stone := Color("#E7DDC8")
 	var dark_stone := Color("#88765D")
@@ -1745,6 +1745,16 @@ func _build_cultural_identity(w: float, d: float, height: float, color: Color, s
 			_add_box(Vector3(w * 0.34, height * 0.72, d * 0.34), Vector3(0, height * 0.44 + 0.72, 0), pale_stone, "stone")
 			_add_cylinder(w * 0.10, w * 0.14, 0.28, Vector3(0, height + 0.34, 0), bronze, "metal")
 			_add_cylinder(w * 0.055, w * 0.08, 0.34, Vector3(0, height + 0.62, 0), stone, "stone")
+		"performing_arts_hall":
+			# Wide auditorium mass, raised fly tower and transparent public foyer.
+			_add_box(Vector3(w * 0.94, 0.26, d * 0.90), Vector3(0, 0.20, 0), dark_stone, "concrete")
+			_add_box(Vector3(w * 0.78, height, d * 0.66), Vector3(0, height * 0.5 + 0.34, -d * 0.08), stone, "stone")
+			_add_box(Vector3(w * 0.36, height * 0.72, d * 0.28), Vector3(0, height * 0.86 + 0.38, -d * 0.22), dark_stone, "concrete")
+			_add_box(Vector3(w * 0.72, height * 0.34, 0.08), Vector3(0, height * 0.34 + 0.34, front + 0.02), glass, "glass")
+			for foyer_column in range(4):
+				var hall_column_x := -w * 0.30 + float(foyer_column) * w * 0.20
+				_add_box(Vector3(0.10, height * 0.58, 0.12), Vector3(hall_column_x, height * 0.31 + 0.34, front + 0.10), bronze, "metal")
+			_add_box_rotated(Vector3(w * 0.90, 0.16, d * 0.72), Vector3(0, height + 0.48, -d * 0.08), bronze, Vector3(deg_to_rad(-5.0), 0, 0), "metal")
 		_:
 			return
 	if stage >= 2:
@@ -1773,6 +1783,10 @@ func _build_cultural_identity(w: float, d: float, height: float, color: Color, s
 			"historic_landmark":
 				_add_cylinder(w * 0.09, w * 0.13, 0.46, Vector3(0, height + 1.04, 0), bronze, "metal")
 				_add_cylinder(w * 0.05, w * 0.08, 0.40, Vector3(0, height + 1.46, 0), pale_stone, "stone")
+			"performing_arts_hall":
+				_add_box(Vector3(w * 0.32, height * 0.58, d * 0.28), Vector3(w * 0.18, height + 1.08, -d * 0.22), dark_stone, "concrete")
+				_add_box(Vector3(w * 0.84, 0.18, d * 0.70), Vector3(0, height + 1.56, -d * 0.08), bronze, "metal")
+				_add_box(Vector3(w * 0.52, 0.78, 0.07), Vector3(0, height + 1.94, front - 0.04), glass, "glass")
 
 
 func _build_wind_turbine() -> void:
@@ -1851,7 +1865,89 @@ func _build_wind_turbine() -> void:
 	_add_box(Vector3(0.22, 0.68, 0.035), Vector3(0, 1.05, 0.22), Color(0.25, 0.31, 0.35))
 
 
+func _build_botanical_garden(w: float, d: float, stage: int) -> void:
+	# A botanical garden is a curated conservatory campus, not a larger pocket park.
+	var paving := Color("#C7C2AE")
+	var stone := Color("#A99B7E")
+	var glass := Color("#8BBCC2")
+	var bronze := Color("#806B4A")
+	var planting := Color("#477B4B")
+	_add_box(Vector3(w * 0.96, 0.14, d * 0.96), Vector3(0, 0.10, 0), Color("#476D48"), "concrete")
+	_add_box(Vector3(w * 0.82, 0.07, 0.30), Vector3(0, 0.20, 0), paving, "stone")
+	_add_box(Vector3(0.30, 0.07, d * 0.82), Vector3(0, 0.22, 0), paving, "stone")
+	for bed_x in [-1.0, 1.0]:
+		for bed_z in [-1.0, 1.0]:
+			var bed_center := Vector3(bed_x * w * 0.30, 0.27, bed_z * d * 0.30)
+			_add_box(Vector3(w * 0.22, 0.18, d * 0.20), bed_center, stone, "stone")
+			_add_cylinder(0.22, 0.28, 0.38, bed_center + Vector3(0, 0.28, 0), planting, "wood")
+	# Central glasshouse with a pitched roof and visible entrance.
+	_add_box(Vector3(w * 0.38, 0.92, d * 0.28), Vector3(0, 0.72, -d * 0.20), glass, "glass")
+	_add_box_rotated(Vector3(w * 0.42, 0.14, d * 0.32), Vector3(0, 1.28, -d * 0.20), bronze, Vector3(deg_to_rad(18.0), 0, 0), "metal")
+	_add_box(Vector3(w * 0.12, 0.56, 0.06), Vector3(0, 0.66, -d * 0.04), Color("#E6E0D0"), "stone")
+	if stage >= 2:
+		_add_box(Vector3(w * 0.20, 0.74, d * 0.22), Vector3(w * 0.30, 0.62, -d * 0.18), glass, "glass")
+		_add_box(Vector3(w * 0.22, 0.12, d * 0.25), Vector3(w * 0.30, 1.04, -d * 0.18), bronze, "metal")
+	if stage >= 3:
+		_add_box(Vector3(w * 0.16, 0.10, d * 0.62), Vector3(-w * 0.34, 0.34, 0), paving, "stone")
+		for pergola_post in [-1.0, 1.0]:
+			_add_box(Vector3(0.08, 1.30, 0.08), Vector3(-w * 0.34, 0.98, pergola_post * d * 0.22), bronze, "wood")
+		_add_box(Vector3(0.14, 0.12, d * 0.54), Vector3(-w * 0.34, 1.66, 0), bronze, "wood")
+	if stage >= 4:
+		_add_box(Vector3(w * 0.28, 1.18, d * 0.24), Vector3(w * 0.28, 0.82, d * 0.22), glass, "glass")
+		_add_box_rotated(Vector3(w * 0.32, 0.14, d * 0.28), Vector3(w * 0.28, 1.48, d * 0.22), bronze, Vector3(deg_to_rad(-16.0), 0, 0), "metal")
+	if stage >= 5:
+		_add_box(Vector3(w * 0.28, 0.08, d * 0.20), Vector3(-w * 0.28, 0.20, d * 0.30), Color("#5A9BAA"), "glass")
+		_add_box(Vector3(w * 0.12, 0.18, d * 0.16), Vector3(-w * 0.28, 0.30, d * 0.30), planting, "wood")
+	if stage >= 6:
+		for pavilion_post in [-1.0, 1.0]:
+			_add_box(Vector3(0.10, 1.42, 0.10), Vector3(w * 0.32, 1.02, pavilion_post * d * 0.28), bronze, "metal")
+		_add_box(Vector3(w * 0.42, 0.16, d * 0.62), Vector3(w * 0.32, 1.78, 0), bronze, "metal")
+
+
+func _build_public_plaza(w: float, d: float, stage: int) -> void:
+	# A civic plaza is a hard-landscaped gathering space with a central fountain and public art.
+	var paving := Color("#D6D0C2")
+	var stone := Color("#9C927F")
+	var bronze := Color("#92734D")
+	_add_box(Vector3(w * 0.98, 0.16, d * 0.98), Vector3(0, 0.12, 0), paving, "stone")
+	_add_box(Vector3(w * 0.84, 0.06, 0.28), Vector3(0, 0.23, 0), Color("#B5AA94"), "stone")
+	_add_box(Vector3(0.28, 0.06, d * 0.84), Vector3(0, 0.24, 0), Color("#B5AA94"), "stone")
+	_add_cylinder(0.42, 0.50, 0.22, Vector3(0, 0.34, 0), Color("#689AA7"), "stone")
+	_add_cylinder(0.13, 0.18, 0.62, Vector3(0, 0.72, 0), Color("#E2E7E5"), "stone")
+	for planter_x in [-1.0, 1.0]:
+		for planter_z in [-1.0, 1.0]:
+			var planter_pos := Vector3(planter_x * w * 0.34, 0.28, planter_z * d * 0.34)
+			_add_box(Vector3(0.52, 0.18, 0.52), planter_pos, stone, "stone")
+			_add_cylinder(0.16, 0.22, 0.42, planter_pos + Vector3(0, 0.28, 0), Color("#4B7D4A"), "wood")
+	for bench_side in [-1.0, 1.0]:
+		_add_box(Vector3(0.68, 0.12, 0.18), Vector3(bench_side * w * 0.28, 0.42, d * 0.12), bronze, "wood")
+		_add_box(Vector3(0.68, 0.36, 0.08), Vector3(bench_side * w * 0.28, 0.64, d * 0.18), bronze, "wood")
+	if stage >= 2:
+		for col in range(3):
+			_add_box(Vector3(0.10, 1.24, 0.10), Vector3(-w * 0.34 + float(col) * w * 0.20, 0.86, -d * 0.34), bronze, "metal")
+		_add_box(Vector3(w * 0.54, 0.12, 0.14), Vector3(-w * 0.14, 1.52, -d * 0.34), stone, "stone")
+	if stage >= 3:
+		_add_box(Vector3(0.28, 1.18, 0.28), Vector3(0, 0.88, -d * 0.18), bronze, "metal")
+		_add_cylinder(0.08, 0.18, 0.42, Vector3(0, 1.64, -d * 0.18), stone, "stone")
+	if stage >= 4:
+		for canopy_post in [-1.0, 1.0]:
+			_add_box(Vector3(0.09, 1.48, 0.09), Vector3(w * 0.28, 1.00, canopy_post * d * 0.24), bronze, "metal")
+		_add_box(Vector3(w * 0.32, 0.12, d * 0.52), Vector3(w * 0.28, 1.78, 0), bronze, "metal")
+	if stage >= 5:
+		_add_box(Vector3(w * 0.20, 0.07, d * 0.22), Vector3(-w * 0.32, 0.20, d * 0.28), Color("#5D9DAD"), "glass")
+	if stage >= 6:
+		for pavilion_col in [-1.0, 1.0]:
+			_add_box(Vector3(0.10, 1.62, 0.10), Vector3(-w * 0.30, 1.08, pavilion_col * d * 0.24), bronze, "metal")
+		_add_box(Vector3(w * 0.36, 0.16, d * 0.54), Vector3(-w * 0.30, 1.92, 0), stone, "stone")
+
+
 func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
+	if building_type == "botanical_garden":
+		_build_botanical_garden(w, d, clampi(stage, 1, 6))
+		return
+	if building_type == "public_plaza":
+		_build_public_plaza(w, d, clampi(stage, 1, 6))
+		return
 	# A pocket park has a paved entry, crossing path, planted beds, seating and
 	# a small fountain; it is a miniature public space rather than a green cube.
 	_add_box(Vector3(w * 0.98, 0.15, d * 0.98), Vector3(0, 0.10, 0), Color(0.26,0.48,0.30))
