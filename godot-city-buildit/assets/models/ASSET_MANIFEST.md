@@ -59,3 +59,8 @@ The five dedicated shop scenes remain the stage-1 trade-specific architectural b
 ## Industrial upgrade progression — phase 3
 
 Industrial buildings keep their factory-tier identity while sharing a distinct upgrade-stage architecture layer. Stages 2–6 cumulatively add a side production annex, raised processing hall, twin storage silos, elevated pipe gantry, and glazed control room with a high exhaust stack. These additions are local procedural geometry and require six-stage in-game visual review for every factory type before acceptance.
+
+
+## Services and parks upgrade progression — phase 4
+
+Service buildings use a shared stage-aware architecture pass while retaining their individual fire, police, clinic, utility, sewage, waste and power identities. Wind-power and water-tower structures gain dedicated level milestones; all service families receive an elevated level-6 operations volume. Procedural parks now receive the actual upgrade stage and level 6 includes a roofed pavilion. All forms require in-game gallery and plot-fit review before visual acceptance.
