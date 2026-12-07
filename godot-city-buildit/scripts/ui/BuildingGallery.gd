@@ -183,6 +183,28 @@ func _on_viewport_resized() -> void:
 		_populate_categories()
 		_populate_types()
 		_rebuild_gallery()
+	else:
+		_refresh_preview_after_layout()
+
+func _refresh_preview_after_layout() -> void:
+	# Control containers resolve their final size after the resize notification.
+	# Wait for layout before resizing the SubViewport or fitting its camera.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(_viewport_container) or not is_instance_valid(_viewport) or not is_instance_valid(_camera):
+		return
+	if _selected_type.is_empty() or not BuildManager.building_types.has(_selected_type):
+		return
+	var definition: Dictionary = BuildManager.building_types[_selected_type]
+	var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
+	var width := float(footprint.x) * BuildManager.GRID_SIZE
+	var depth := float(footprint.y) * BuildManager.GRID_SIZE
+	var spacing := maxf(7.5, maxf(width, depth) + 2.6)
+	var visible_count := 1 if _mobile_layout else _max_visible_stage
+	var total_width := float(visible_count - 1) * spacing + width
+	_update_camera_fit(total_width, depth)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_camera.current = true
 
 func _change_stage(delta: int) -> void:
 	_selected_stage = clampi(_selected_stage + delta, 1, _max_visible_stage)
@@ -308,6 +330,7 @@ func _rebuild_gallery() -> void:
 		_summary_label.text = "No buildable catalog entries exist in this family."
 		return
 	await get_tree().process_frame
+	await get_tree().process_frame
 	var definition: Dictionary = BuildManager.building_types[_selected_type]
 	_max_visible_stage = clampi(int(definition.get("max_stage", 6)), 1, 6)
 	var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
@@ -352,8 +375,11 @@ func _update_camera_fit(total_width: float, footprint_depth: float) -> void:
 	var viewport_size := _viewport_container.size
 	if viewport_size.x < 1.0 or viewport_size.y < 1.0:
 		viewport_size = Vector2(_viewport.size)
+	if viewport_size.x < 32.0 or viewport_size.y < 32.0:
+		viewport_size = Vector2(1280.0, 600.0)
 	_viewport.size = Vector2i(maxi(1, int(viewport_size.x)), maxi(1, int(viewport_size.y)))
 	_viewport.size_2d_override = _viewport.size
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var aspect := maxf(0.65, viewport_size.x / maxf(1.0, viewport_size.y))
 	var fit_width := total_width / (2.0 * aspect) * (1.22 if _mobile_layout else 1.18)
 	_camera.size = clampf(maxf(10.0 if _mobile_layout else 15.0, fit_width), 10.0 if _mobile_layout else 15.0, 42.0)
