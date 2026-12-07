@@ -40,6 +40,7 @@ var _previous_stage_button: Button
 var _next_stage_button: Button
 var _selected_stage := 1
 var _mobile_layout := false
+var _compact_landscape := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -53,6 +54,7 @@ func _ready() -> void:
 
 func _build_interface() -> void:
 	_mobile_layout = _is_mobile_layout()
+	_compact_landscape = get_viewport_rect().size.y <= 500.0
 	var backdrop := ColorRect.new()
 	backdrop.color = Color(0.025, 0.045, 0.075, 0.97)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,19 +93,21 @@ func _build_interface() -> void:
 	var category_label := Label.new()
 	category_label.text = "BUILDING FAMILY"
 	category_label.add_theme_font_size_override("font_size", 12)
+	category_label.visible = not _compact_landscape
 	selectors.add_child(category_label)
 	_category_option = OptionButton.new()
 	_category_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_category_option.custom_minimum_size.y = 44
+	_category_option.custom_minimum_size.y = 36 if _compact_landscape else 44
 	_category_option.item_selected.connect(_on_category_selected)
 	selectors.add_child(_category_option)
 	var type_label := Label.new()
 	type_label.text = "BUILDING TYPE"
 	type_label.add_theme_font_size_override("font_size", 12)
+	type_label.visible = not _compact_landscape
 	selectors.add_child(type_label)
 	_type_option = OptionButton.new()
 	_type_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_type_option.custom_minimum_size.y = 44
+	_type_option.custom_minimum_size.y = 36 if _compact_landscape else 44
 	_type_option.item_selected.connect(_on_type_selected)
 	selectors.add_child(_type_option)
 
@@ -112,7 +116,7 @@ func _build_interface() -> void:
 	outer.add_child(stage_controls)
 	_previous_stage_button = Button.new()
 	_previous_stage_button.text = "‹ PREV"
-	_previous_stage_button.custom_minimum_size = Vector2(82, 42)
+	_previous_stage_button.custom_minimum_size = Vector2(76, 36) if _compact_landscape else Vector2(82, 42)
 	_previous_stage_button.pressed.connect(_change_stage.bind(-1))
 	stage_controls.add_child(_previous_stage_button)
 	_stage_indicator = Label.new()
@@ -129,13 +133,13 @@ func _build_interface() -> void:
 	stage_controls.add_child(_next_stage_button)
 	var reset_button := Button.new()
 	reset_button.text = "RESET"
-	reset_button.custom_minimum_size = Vector2(68, 42)
+	reset_button.custom_minimum_size = Vector2(62, 36) if _compact_landscape else Vector2(68, 42)
 	reset_button.pressed.connect(_reset_camera)
 	stage_controls.add_child(reset_button)
 
 	_viewport_container = SubViewportContainer.new()
 	_viewport_container.name = "BuildingPreviewViewport"
-	_viewport_container.custom_minimum_size = Vector2(0.0, 270.0 if _mobile_layout else 390.0)
+	_viewport_container.custom_minimum_size = Vector2(0.0, 145.0 if _compact_landscape else (260.0 if _mobile_layout else 390.0))
 	_viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_viewport_container.stretch = true
@@ -144,13 +148,13 @@ func _build_interface() -> void:
 
 	_summary_label = Label.new()
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_summary_label.custom_minimum_size.y = 38.0
+	_summary_label.custom_minimum_size.y = 26.0 if _compact_landscape else 38.0
 	_summary_label.add_theme_font_size_override("font_size", 13)
 	outer.add_child(_summary_label)
 
 	var capture_button := Button.new()
 	capture_button.text = "SAVE VISUAL EVIDENCE"
-	capture_button.custom_minimum_size.y = 46
+	capture_button.custom_minimum_size.y = 38 if _compact_landscape else 46
 	capture_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	capture_button.pressed.connect(_capture_evidence)
 	outer.add_child(capture_button)
@@ -163,12 +167,14 @@ func _build_interface() -> void:
 	outer.add_child(_status_label)
 
 func _is_mobile_layout() -> bool:
-	return get_viewport_rect().size.x <= 760.0
+	return get_viewport_rect().size.x <= 900.0
 
 func _on_viewport_resized() -> void:
 	var should_be_mobile := _is_mobile_layout()
-	if should_be_mobile != _mobile_layout:
+	var should_be_compact := get_viewport_rect().size.y <= 500.0
+	if should_be_mobile != _mobile_layout or should_be_compact != _compact_landscape:
 		_mobile_layout = should_be_mobile
+		_compact_landscape = should_be_compact
 		for child in get_children():
 			child.queue_free()
 		_stage_header_labels.clear()
@@ -343,7 +349,10 @@ func _rebuild_gallery() -> void:
 	_status_label.text = "Same Building scene + procedural/model builder as gameplay. Drag to orbit; wheel to zoom."
 
 func _update_camera_fit(total_width: float, footprint_depth: float) -> void:
-	var viewport_size := Vector2(_viewport.size)
+	var viewport_size := _viewport_container.size
+	if viewport_size.x < 1.0 or viewport_size.y < 1.0:
+		viewport_size = Vector2(_viewport.size)
+	_viewport.size = Vector2i(maxi(1, int(viewport_size.x)), maxi(1, int(viewport_size.y)))
 	var aspect := maxf(0.65, viewport_size.x / maxf(1.0, viewport_size.y))
 	var fit_width := total_width / (2.0 * aspect) * (1.22 if _mobile_layout else 1.18)
 	_camera.size = clampf(maxf(10.0 if _mobile_layout else 15.0, fit_width), 10.0 if _mobile_layout else 15.0, 42.0)
