@@ -208,6 +208,22 @@ This is a code-implemented progression path, not visual acceptance. Validate all
 Every industrial building now receives a shared six-stage architectural progression, including authored GLTF bases and procedural factories. Stage 2 adds a connected production annex and second loading bay; stage 3 adds a raised processing hall and clerestory; stage 4 adds twin storage silos; stage 5 links production and storage with an elevated pipe gantry; stage 6 adds a glazed control room and a high exhaust stack. Factory tier identity remains a separate layer and is not substituted for upgrade stage. This is code-implemented only: each factory type and all six levels require in-game gallery review, overlap/clipping checks, and Save/Load verification before visual acceptance.
 
 
+
+
+
+### Historic and cultural specialization architecture — phase 5 implementation
+
+Four real buildable specialization types are now registered and exposed through the existing catalog groups: Public Library (Education, Mayor Level 14), City Museum (Landmarks, Level 18), Arts and Culture Center (Entertainment, Level 22), and Historic Landmark (Landmarks, Level 26). Their category is `specialization`, not municipal service; they do not create artificial power/water/fire/police capacity or service prerequisites. Their material construction BOM and non-residential six-stage upgrade BOM use the existing Mshin construction system.
+
+| Type ID | Stage 1 identity | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |
+|---|---|---|---|---|---|---|
+| `city_museum` | Classical stone museum, broad plinth and columned entrance | Connected side wing | Raised gallery and glazed front | Monumental colonnade | Roof gallery / lantern volume | Distinctive museum dome/crown |
+| `public_library` | Civic reading hall, stone frame and repeated glazed bays | Connected reading wing | Upper reading gallery | Entrance colonnade | Roof lantern and glazed pavilion | Elevated glazed library crown |
+| `arts_center` | Contemporary performance hall, expressive roof and facade fins | Connected studio wing | Upper exhibition volume | Vertical entrance colonnade | Rooftop gallery pavilion | Sculptural roof canopy |
+| `historic_landmark` | Stone monument on stepped plinth | Connected visitor annex | Raised viewing/gallery volume | Formal columned arcade | Elevated lantern structure | Taller landmark finial / crown |
+
+All stages are cumulative and intended to change the massing or silhouette, not merely the palette. Stage profiles are code-implemented, but every type still requires a fixed-camera six-stage gallery, plot-boundary/overlap checks, adjacent-stage comparison, placement/rotation and Save/Load verification. Status remains `visual_review_pending`; no in-game or physical Android visual acceptance is claimed.
+
 ### Services and parks six-stage architecture — phase 4 implementation
 
 The procedural park path now receives the real upgrade stage, matching the authored-model path; this prevents procedural parks from remaining visually frozen at level 1. Park level 6 gains a roofed pavilion structure. Service facilities receive a shared stage-aware architecture pass, including dedicated additions for wind power and water towers that previously lacked a complete progression, plus a level-6 elevated operations/control volume across service families. Existing fire, police, clinic, water, sewage, waste, and power identities remain in place. Visual acceptance is pending a complete in-game gallery across every service type and park, with plot-boundary, overlap, camera-scale and Save/Load checks.
