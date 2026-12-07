@@ -5240,9 +5240,9 @@ func _test_public_object_catalog_and_architecture() -> void:
 		_check(building_source.contains(builder_contract), "Public architecture must retain its dedicated production builder: %s" % builder_contract)
 	# Save/Load contracts run in headless CI as well as renderer-backed runs.
 	var save_source := FileAccess.get_file_as_string("res://scripts/autoload/SaveManager.gd")
-	_check(save_source.contains("\\\"stage\\\": int(building.upgrade_stage)"), "City snapshots must persist the actual architectural upgrade stage.")
-	_check(save_source.contains("\\\"rotation_quarters\\\": posmod(roundi(building.rotation.y / (PI * 0.5)), 4)"), "City snapshots must persist the building's quarter-turn orientation.")
-	_check(save_source.contains("int(saved_building.get(\\\"stage\\\", 1))") and save_source.contains("int(saved_building.get(\\\"rotation_quarters\\\", 0))"), "Region restoration must pass the saved stage and orientation back into placement.")
+	_check(save_source.contains("\"stage\": int(building.upgrade_stage)"), "City snapshots must persist the actual architectural upgrade stage.")
+	_check(save_source.contains("\"rotation_quarters\": posmod(roundi(building.rotation.y / (PI * 0.5)), 4)"), "City snapshots must persist the building's quarter-turn orientation.")
+	_check(save_source.contains("int(saved_building.get(\"stage\", 1))") and save_source.contains("int(saved_building.get(\"rotation_quarters\", 0))"), "Region restoration must pass the saved stage and orientation back into placement.")
 	if DisplayServer.get_name() == "headless":
 		return
 	var previous_counts := {"performing_arts_hall": 0, "public_plaza": 0, "botanical_garden": 0}
@@ -5281,9 +5281,9 @@ func _test_public_object_catalog_and_architecture() -> void:
 			if has_mesh_bounds:
 				_check(
 					mesh_bounds.position.x >= -footprint_width * 0.5 - plot_overhang_tolerance
-					and mesh_bounds.end.x <= footprint_width * 0.5 + PLOT_OVERHANG_TOLERANCE
-					and mesh_bounds.position.z >= -footprint_depth * 0.5 - PLOT_OVERHANG_TOLERANCE
-					and mesh_bounds.end.z <= footprint_depth * 0.5 + PLOT_OVERHANG_TOLERANCE,
+					and mesh_bounds.end.x <= footprint_width * 0.5 + plot_overhang_tolerance
+					and mesh_bounds.position.z >= -footprint_depth * 0.5 - plot_overhang_tolerance
+					and mesh_bounds.end.z <= footprint_depth * 0.5 + plot_overhang_tolerance,
 					"Public architecture geometry must remain within its occupied plot plus eave tolerance: %s stage %d bounds=%s footprint=%sx%s" % [type_id, stage, str(mesh_bounds), str(footprint_width), str(footprint_depth)]
 				)
 			if stage > 1:
