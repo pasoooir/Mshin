@@ -24,6 +24,10 @@ ICON_ALIASES = {
     ("residential", "la_roof_garden_villa"): "residential_villa",
     ("commercial", "la_office_tower"): "restoration_office",
     ("commercial", "la_commercial_arcade"): "shop_chain",
+    ("specializations", "city_museum"): "group_landmarks",
+    ("specializations", "historic_landmark"): "group_landmarks",
+    ("specializations", "public_library"): "group_education",
+    ("specializations", "arts_center"): "group_entertainment",
 }
 if list(ICON_ROOT.rglob("*.svg")):
     errors.append("SVG files are not allowed under assets/icons; convert every icon to PNG.")
@@ -37,7 +41,7 @@ hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 
 # Every building definition is covered by its real catalog category and id.
 for icon_id, raw_category in re.findall(r'^\s*"([a-z0-9_]+)"\s*:\s*\{"name".*?"category":"([a-z]+)"', build_manager, re.M):
-    category = {"service": "services", "park": "specializations"}.get(raw_category, raw_category)
+    category = {"service": "services", "park": "specializations", "specialization": "specializations"}.get(raw_category, raw_category)
     require(category, icon_id)
 
 # Production catalogs are independent icon sources; check both raw and crafted IDs.
