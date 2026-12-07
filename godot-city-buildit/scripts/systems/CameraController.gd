@@ -476,8 +476,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
 			touch_points.erase(event.index)
-			# Touch is direct manipulation, not an inertial fling: once the
-			# finger is lifted, stop at the exact position reached under the finger.
+			# Preserve the explicit multi-touch release safety contract: pinch
+			# motion must never leave a residual pan velocity after release.
+			if _multi_touch_gesture_active:
+				pan_velocity = Vector2.ZERO
+			# Touch is direct manipulation, not an inertial fling. Also stop
+			# immediately after a one-finger release or pointer cancellation.
 			pan_velocity = Vector2.ZERO
 			_multi_touch_gesture_active = touch_points.size() >= 2
 			if touch_points.size() == 1:
