@@ -959,7 +959,11 @@ for level_contract in [
     "# Stage 6: a glazed control room and a high exhaust stack establish the final skyline.",
     '_build_industrial_identity(w, d, height, upgrade_stage)',
     '_build_service_identity(w, d, height, clampi(upgrade_stage, 1, 6))',
-    '_build_park(w, d, color)',
+    "	_build_service_stage_architecture(w, d, height, service_stage)",
+    "func _build_service_stage_architecture(w: float, d: float, height: float, stage: int) -> void:",
+    "# Utility structures that previously had no stage-specific form now gain connected infrastructure.",
+    "# Level 6 is a clear architectural milestone for every service family: a connected elevated operations volume.",
+    '_build_park(w, d, color, clampi(upgrade_stage, 1, 6))',
 
     'BuildingModelLoader.attach_model(mesh_root, model_path, model_scale) != null:',
     'match stage:',
@@ -1062,6 +1066,8 @@ for identity_contract in [
     '"sewage_small", "sewage_basic", "sewage_deluxe":',
     '"waste_dump_small", "waste_dump", "waste_incinerator", "waste_recycling":',
     'func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:',
+    "if stage >= 6:",
+    "_build_service_stage_architecture",
     'a paved entry, crossing path, planted beds, seating and',
 ]:
     if identity_contract not in building_source:
