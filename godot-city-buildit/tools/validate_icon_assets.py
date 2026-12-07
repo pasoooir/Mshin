@@ -28,6 +28,9 @@ ICON_ALIASES = {
     ("specializations", "historic_landmark"): "group_landmarks",
     ("specializations", "public_library"): "group_education",
     ("specializations", "arts_center"): "group_entertainment",
+    ("specializations", "performing_arts_hall"): "group_entertainment",
+    ("specializations", "public_plaza"): "group_parks",
+    ("specializations", "botanical_garden"): "group_parks",
 }
 if list(ICON_ROOT.rglob("*.svg")):
     errors.append("SVG files are not allowed under assets/icons; convert every icon to PNG.")
