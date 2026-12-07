@@ -222,7 +222,7 @@ The public-architecture catalog now includes a Performing Arts Hall, Public Plaz
  
 ## Building visual gallery and acceptance — phase 9
 
-- [x] Add an in-game Building Gallery entry under the existing More city options action; opening it overlays the current city rather than replacing the main scene or touching the save.
+- [x] Add a compact 3D Gallery action below the top-left HUD stats; its separate hit target does not alter the bottom action row or intercept central city gestures. Opening it overlays the current city rather than replacing the main scene or touching the save.
 - [x] Read the live BuildManager building_types catalog and filter by actual building family and exact type ID; no parallel or fabricated catalog is introduced.
 - [x] Render every actual upgrade stage side by side through the production Building.tscn and Building._create_visual() path, preserving each type's model/builder, materials and upgrade-stage input.
 - [x] Provide mouse/touch orbit, wheel/touch-drag zoom control, reset view, and fixed initial framing for repeatable comparisons.
