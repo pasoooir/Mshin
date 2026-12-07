@@ -5255,10 +5255,13 @@ func _test_public_object_catalog_and_architecture() -> void:
 			probe.definition = definition
 			probe.upgrade_stage = stage
 			probe.mesh_root = Node3D.new()
+			var footprint_size: Vector2i = definition.get("size", Vector2i.ZERO)
+			var footprint_width: float = float(footprint_size.x) * 1.7
+			var footprint_depth: float = float(footprint_size.y) * 1.7
 			if str(definition["category"]) == "specialization":
-				probe._build_cultural_identity(5.1, 3.4, 2.45 + float(stage - 1) * 0.18, definition.get("color", Color.WHITE), stage)
+				probe._build_cultural_identity(footprint_width, footprint_depth, 2.45 + float(stage - 1) * 0.18, definition.get("color", Color.WHITE), stage)
 			else:
-				probe._build_park(5.1, 5.1, definition.get("color", Color.WHITE), stage)
+				probe._build_park(footprint_width, footprint_depth, definition.get("color", Color.WHITE), stage)
 			var mesh_nodes := probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
 			var mesh_count := mesh_nodes.size()
 			_check(mesh_count > 0, "Public architecture stage must produce real mesh geometry: %s stage %d" % [type_id, stage])
