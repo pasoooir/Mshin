@@ -162,7 +162,7 @@ The repository-wide README contract now requires a real, camera-readable archite
 
 | Family | Current implementation evidence | Confirmed gap against the mandatory contract |
 |---|---|---|
-| Residential | `_build_residential_level_architecture()` has separate milestone branches for villa/apartment/farm progression; the procedural residential path also changes floor count, openings, roof and farm equipment. | Requires per-type, per-level in-game gallery and visual regression. Existing code presence does not prove all silhouettes pass at normal mobile zoom. |
+| Residential | `_build_residential_level_architecture()` has separate villa/apartment/farm paths and six-stage profiles; legacy `residential_1` and `residential_2` now declare explicit `villa` and `apartment` subtypes. | Code and catalog contract implemented; full per-type, per-level in-game gallery, plot-fit, overlap, Save/Load and physical mobile visual review remain pending. |
 | Commercial | `_build_commercial()` has per-stage procedural milestones. External commercial models now pass through `_build_commercial_scene_progression()`; authored `.tscn` assets retain their trade-specific base and receive connected annex, upper-floor, corner-tower, terrace and rooftop-pavilion generations at stages 2–6. Signature Building Supplies and Art Supplies models also receive this progression. | Code path is implemented in this phase; adjacent-stage gallery, silhouette comparison, Save/Load and physical mobile visual review remain pending. Do not mark the commercial family visually accepted until those checks pass. |
 | Industrial | `_build_industrial()` has stage-dependent massing/details and `_build_industrial_identity()` distinguishes factory tiers. | Tier identity and upgrade-stage identity are separate. The identity function's additional roof/skylight milestone begins at stage 4; all consecutive stages still require evidence of distinct architecture for every factory type. |
 | Services | `_build_service_identity()` is called without an upgrade-stage argument. | No stage-aware service identity exists in this path. Each real service upgrade stage must change the facility's functional massing/equipment, not only its base height or color. |
@@ -227,3 +227,15 @@ All stages are cumulative and intended to change the massing or silhouette, not 
 ### Services and parks six-stage architecture — phase 4 implementation
 
 The procedural park path now receives the real upgrade stage, matching the authored-model path; this prevents procedural parks from remaining visually frozen at level 1. Park level 6 gains a roofed pavilion structure. Service facilities receive a shared stage-aware architecture pass, including dedicated additions for wind power and water towers that previously lacked a complete progression, plus a level-6 elevated operations/control volume across service families. Existing fire, police, clinic, water, sewage, waste, and power identities remain in place. Visual acceptance is pending a complete in-game gallery across every service type and park, with plot-boundary, overlap, camera-scale and Save/Load checks.
+
+
+### Residential six-stage architecture — phase 6 implementation
+
+The live residential catalog now explicitly declares its architectural subtype for both legacy IDs as well as current entries: `residential_1` is `villa`, and `residential_2` is `apartment`. This prevents the legacy Apartment save/catalog ID from silently falling through to the villa builder. GameplaySmoke checks that every residential catalog entry declares one of the supported `villa`, `apartment` or `farm` identities.
+
+The stage profiles remain distinct by subtype:
+- Villa: 1, 2, 3, 7, 9 and 12 designed floors across stages 1–6, with the cumulative garage/roof wing, offset upper floor and balcony, glazed sunroom/pergola, split-level roof garden/solar canopy and premium penthouse progression.
+- Apartment: 1, 3, 5, 7, 9 and 12 designed floors, with podium, curtain-wall glazing, vertical mullions, roof terraces and a final Art Deco crown.
+- Farm: remains a one-storey rural home through all six stages; its visual progression is expressed through the barn, silo, greenhouse, expanded growing infrastructure and elevated farm canopy rather than conversion into an urban tower.
+
+The new regression coverage checks every residential catalog subtype and the six-stage floor profile for all three families. This is code/catalog/test implementation only. Do not mark the residential family visually accepted until every residential type has been captured at all six stages in the in-game gallery and reviewed for plot fit, overlap, adjacent-stage silhouette, placement/rotation, Save/Load and physical Android scale/performance.
