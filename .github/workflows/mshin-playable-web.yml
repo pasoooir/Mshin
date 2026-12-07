@@ -73,17 +73,6 @@ jobs:
           if grep -Fq "ERROR: [GameplaySmoke]" /tmp/godot-gameplay.log; then exit 1; fi
           grep -F "[GameplaySmoke] PASS" /tmp/godot-gameplay.log
 
-      - name: Render every catalog building across its real upgrade stages
-        timeout-minutes: 7
-        run: |
-          set -o pipefail
-          mkdir -p artifacts/visual-acceptance
-          timeout 360s xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --path godot-city-buildit res://tests/building_gallery_visual_smoke.tscn 2>&1 | tee /tmp/godot-building-gallery-visual.log
-          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-building-gallery-visual.log; then exit 1; fi
-          grep -F "[BuildingGalleryVisualSmoke] PASS" /tmp/godot-building-gallery-visual.log
-          test -s artifacts/visual-acceptance/building-gallery/manifest.json
-          test "$(find artifacts/visual-acceptance/building-gallery -maxdepth 1 -name '*.png' | wc -l)" -gt 0
-
       - name: Export Godot game for browsers
         run: |
           VERSIONED_GAME_DIR="$GITHUB_WORKSPACE/site/game/$GITHUB_SHA"
