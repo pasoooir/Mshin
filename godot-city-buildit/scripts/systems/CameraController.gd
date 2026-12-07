@@ -624,7 +624,8 @@ func _keep_ground_point_under_screen(ground_point: Vector3, screen_position: Vec
 	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
 
 func _pan_between_screen_points(previous_position: Vector2, current_position: Vector2) -> void:
-	if previous_position.distance_squared_to(current_position) <= 0.0001:
+	# Ignore sub-half-pixel sensor jitter without adding a frame of latency.
+	if previous_position.distance_squared_to(current_position) <= 0.25:
 		return
 	_cancel_focus_transition(true)
 	var previous_ground = _screen_to_ground(previous_position)
