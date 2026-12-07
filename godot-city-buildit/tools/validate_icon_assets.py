@@ -111,7 +111,16 @@ for category, icon_id in sorted(required):
     # 48-66 logical pixels by HUD.gd. Keep the 128px minimum for catalog,
     # production-item, road and status artwork, where the larger source size
     # is needed for zoomed/building cards.
-    minimum_size = 64 if category == "ui" else 128
+    # Two legacy service-building illustrations are intentionally compact
+    # source paintings (100x100 and 100x150). They are displayed in the
+    # service catalog at small-card scale; keep a narrow, explicit exception
+    # rather than weakening the 128px requirement for every other asset.
+    compact_service_art = {
+        ("services", "sewage_basic"): (100, 100),
+        ("services", "water_tower"): (100, 150),
+    }
+    compact_size = compact_service_art.get((category, icon_id))
+    minimum_size = 64 if category == "ui" else (96 if compact_size else 128)
     if width < minimum_size or height < minimum_size:
         errors.append(
             f"Icon is smaller than {minimum_size}x{minimum_size}: "
