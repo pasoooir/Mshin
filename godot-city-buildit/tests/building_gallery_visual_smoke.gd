@@ -6,6 +6,7 @@ const BuildingGalleryScript := preload("res://scripts/ui/BuildingGallery.gd")
 const MIN_CAPTURE_BYTES := 4096
 const PIXEL_DELTA_THRESHOLD := 0.08
 const MIN_VISIBLE_DELTA_RATIO := 0.001
+const MIN_RENDERED_GEOMETRY_PIXEL_RATIO := 0.002
 
 var _failures: Array[String] = []
 var _records: Array[Dictionary] = []
@@ -67,6 +68,9 @@ func _run_acceptance() -> void:
 		if image == null or image.is_empty() or image.get_width() < 640 or image.get_height() < 300:
 			_fail("%s: gallery viewport returned an empty or undersized image" % type_id)
 			continue
+		var rendered_geometry_ratio := _measure_non_background_pixel_ratio(image)
+		if rendered_geometry_ratio < MIN_RENDERED_GEOMETRY_PIXEL_RATIO:
+			_fail("%s: rendered viewport is effectively blank (non-background pixel ratio %.5f; required %.5f)" % [type_id, rendered_geometry_ratio, MIN_RENDERED_GEOMETRY_PIXEL_RATIO])
 		var png_path := output_dir.path_join(type_id + ".png")
 		var png_error := image.save_png(png_path)
 		if png_error != OK:
@@ -113,6 +117,7 @@ func _run_acceptance() -> void:
 			"footprint_cells": [footprint.x, footprint.y],
 			"max_stage": expected_stages,
 			"image_file": type_id + ".png",
+			"rendered_geometry_pixel_ratio": rendered_geometry_ratio,
 			"stages": stage_metrics,
 			"adjacent_stage_pixel_deltas": adjacent_deltas,
 			"stages_needing_manual_review": needs_review,
@@ -153,6 +158,23 @@ func _resolve_output_directory() -> String:
 	if not workspace.is_empty():
 		return workspace.path_join("artifacts/visual-acceptance/building-gallery")
 	return OS.get_user_data_dir().path_join("visual_acceptance/building-gallery")
+
+
+func _measure_non_background_pixel_ratio(image: Image) -> float:
+	if image.is_empty():
+		return 0.0
+	var background := Color("#B8CCD7")
+	var total := 0
+	var non_background := 0
+	# Sample at a fixed stride to keep the full 84-building sweep inexpensive.
+	for y in range(0, image.get_height(), 3):
+		for x in range(0, image.get_width(), 3):
+			var pixel := image.get_pixel(x, y)
+			var difference := maxf(absf(pixel.r - background.r), maxf(absf(pixel.g - background.g), absf(pixel.b - background.b)))
+			if difference > 0.035:
+				non_background += 1
+			total += 1
+	return float(non_background) / maxf(1.0, float(total))
 
 
 func _crop_stage(source: Image, center: Vector2, width: int, height: int) -> Image:
