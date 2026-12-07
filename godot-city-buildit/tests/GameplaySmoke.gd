@@ -5228,7 +5228,7 @@ func _test_building_gallery_contract() -> void:
 		"bounds_max"
 	]:
 		_check(gallery_source.contains(contract), "Building gallery is missing renderer-backed evidence contract: %s" % contract)
-	_check(hud_source.contains("BuildingGalleryScript") and hud_source.contains("_open_building_gallery") and hud_source.contains("gallery_button.visible = true"), "Building gallery must be reachable from the in-game HUD.")
+	_check(hud_source.contains("BuildingGalleryScript") and hud_source.contains("_open_building_gallery") and hud_source.contains("gallery_button.visible = true") and hud_source.contains("offset_top = 184.0 * _ui_scale"), "Building gallery must be reachable from the in-game HUD.")
 	_check(gallery_source.contains("for stage in range(1, _max_visible_stage + 1)"), "Gallery must instantiate every real progression stage in one comparison view.")
 
 func _test_public_object_catalog_and_architecture() -> void:
