@@ -122,6 +122,10 @@ For every finding record:
 - [ ] J8. Errors and network/offline states are recoverable and explained.
 
 ## Current audit notes (2026-11-22)
+- **Stage 5 browser acceptance — IMPLEMENTED IN PR (CI PENDING; physical Android NOT TESTED).**
+  - Adds Chromium CDP multi-touch against the measured on-screen Residential toolbar control at measured normalized canvas coordinates (collapsed: 0.526, 0.91; expanded: 0.711, 0.91), with a second pointer moving over the city.
+  - Exercises both pointer acquisition orders and both release orders (four combinations); checks that the HUD control visibly activates while the city view remains stable using separate HUD/world canvas pixel regions.
+  - Emits `05-mixed-hud-world-touch.png` and per-case pixel-delta metadata. This is browser hit-testing evidence, not physical Android acceptance.
 - **AUDIT-001 — Mixed HUD/world multi-touch isolation: PARTIAL; P1/P2 acceptance remains open.**
   - Implemented guard: HUD exposes `has_active_native_ui_touch()`; CameraController and CityInput block world interaction while HUD owns a pointer.
   - PR #656 adds a live-scene GameplaySmoke sequence for both HUD→world and world→HUD start orderings. It routes a real temporary HUD `Button` through `_route_native_ui_touch`, invokes both actual world handlers for the other pointer, and asserts that camera/city pointer state is cleared and a cancelled HUD release never activates the button.
