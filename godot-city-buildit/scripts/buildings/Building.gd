@@ -419,6 +419,7 @@ func _create_visual() -> void:
 				_build_commercial_scene_progression(w, d, upgrade_stage, color, maxf(height, 2.65))
 			elif category == "industrial":
 				_build_industrial_identity(w, d, height, upgrade_stage)
+				_build_industrial_stage_architecture(w, d, height, upgrade_stage)
 			elif category == "service":
 				_build_service_identity(w, d, height, clampi(upgrade_stage, 1, 6))
 			elif category == "park":
@@ -1442,15 +1443,59 @@ func _build_industrial(w: float, d: float, height: float, color: Color) -> void:
 	var stack_height := 1.35 + float(stage - 1) * 0.38
 	_add_cylinder(0.16 + float(stage - 1) * 0.018, 0.23 + float(stage - 1) * 0.02, stack_height, Vector3(w * 0.31, body_h + stack_height * 0.5 + 0.48, -d * 0.28), metal)
 	_add_cylinder(0.25 + float(stage - 1) * 0.02, 0.27 + float(stage - 1) * 0.02, 0.14, Vector3(w * 0.31, body_h + stack_height + 0.55, -d * 0.28), safety)
-	if stage >= 3:
-		_add_box(Vector3(w * 0.22, 0.42, d * 0.22), Vector3(-w * 0.28, body_h + 0.70, -d * 0.20), metal_mid)
-		_add_cylinder(0.09, 0.12, 1.0, Vector3(-w * 0.28, body_h + 1.35, -d * 0.20), metal)
-	if stage >= 5:
-		for pipe_index in range(3):
-			_add_cylinder(0.045, 0.055, d * 0.70, Vector3(w * (0.08 + float(pipe_index) * 0.12), body_h + 0.62, 0), safety if pipe_index == 0 else metal_light)
-		_add_box(Vector3(w * 0.96, 0.18, d * 0.94), Vector3(0, body_h + 0.62, 0), wall_shadow)
 
 	_build_industrial_identity(w, d, body_h, stage)
+	_build_industrial_stage_architecture(w, d, body_h, stage)
+
+
+func _build_industrial_stage_architecture(w: float, d: float, body_h: float, stage_value: int) -> void:
+	var stage := clampi(stage_value, 1, 6)
+	var steel := Color(0.31, 0.39, 0.43)
+	var steel_light := Color(0.62, 0.69, 0.70)
+	var glass := Color(0.16, 0.39, 0.48)
+	var safety := Color(0.91, 0.56, 0.14)
+	var concrete := Color(0.48, 0.49, 0.46)
+	# Stage 2: a physically connected side production bay and a second loading door.
+	if stage >= 2:
+		var annex_w := w * 0.34
+		var annex_h := maxf(1.05, body_h * 0.66)
+		_add_box(Vector3(annex_w, annex_h, d * 0.58), Vector3(-w * 0.31, annex_h * 0.5 + 0.42, -d * 0.08), steel)
+		_add_box(Vector3(annex_w * 0.74, 0.78, 0.07), Vector3(-w * 0.31, 0.82, d * 0.22), glass)
+		_add_box(Vector3(annex_w * 0.60, 0.76, 0.08), Vector3(-w * 0.31, 0.80, d * 0.30), safety.darkened(0.28))
+		_add_box(Vector3(annex_w * 0.82, 0.12, d * 0.64), Vector3(-w * 0.31, annex_h + 0.50, -d * 0.08), steel_light)
+	# Stage 3: a raised processing hall creates a clear second mass and clerestory band.
+	if stage >= 3:
+		var hall_w := w * 0.58
+		var hall_h := maxf(0.92, body_h * 0.48)
+		_add_box(Vector3(hall_w, hall_h, d * 0.50), Vector3(w * 0.13, body_h + hall_h * 0.5 + 0.42, -d * 0.16), steel)
+		_add_box(Vector3(hall_w * 0.90, 0.13, d * 0.54), Vector3(w * 0.13, body_h + hall_h + 0.50, -d * 0.16), steel_light)
+		for bay in range(4):
+			var bx := w * -0.10 + float(bay) * hall_w * 0.20
+			_add_box(Vector3(hall_w * 0.12, hall_h * 0.42, 0.055), Vector3(bx, body_h + hall_h * 0.55 + 0.42, d * 0.10), glass)
+	# Stage 4: twin vertical storage silos with collars and conical-looking cap tiers.
+	if stage >= 4:
+		for silo_index in range(2):
+			var sx := w * (0.29 + float(silo_index) * 0.22)
+			var silo_h := 1.75 + float(stage - 4) * 0.22
+			_add_cylinder(0.36, 0.40, silo_h, Vector3(sx, body_h + silo_h * 0.5 + 0.46, -d * 0.34), steel_light)
+			_add_cylinder(0.40, 0.43, 0.13, Vector3(sx, body_h + silo_h + 0.52, -d * 0.34), safety)
+			_add_cylinder(0.42, 0.42, 0.10, Vector3(sx, body_h + 0.48, -d * 0.34), steel)
+	# Stage 5: elevated pipe gantry links the processing hall to the storage silos.
+	if stage >= 5:
+		for post_x in [-w * 0.20, w * 0.34]:
+			_add_box(Vector3(0.11, 1.45, 0.11), Vector3(post_x, body_h + 1.18, -d * 0.02), steel)
+		for pipe_index in range(3):
+			var py := body_h + 1.65 + float(pipe_index) * 0.16
+			_add_cylinder(0.055, 0.065, w * 0.62, Vector3(w * 0.07, py, -d * 0.02), safety if pipe_index == 0 else steel_light)
+		_add_box(Vector3(w * 0.66, 0.10, 0.16), Vector3(w * 0.07, body_h + 1.05, -d * 0.02), concrete)
+	# Stage 6: a glazed control room and a high exhaust stack establish the final skyline.
+	if stage >= 6:
+		var control_w := w * 0.42
+		_add_box(Vector3(control_w, 1.12, d * 0.42), Vector3(w * 0.20, body_h + 1.12, d * 0.18), steel)
+		_add_box(Vector3(control_w * 0.88, 0.72, 0.055), Vector3(w * 0.20, body_h + 1.18, d * 0.40), glass)
+		_add_box(Vector3(control_w * 1.12, 0.13, d * 0.48), Vector3(w * 0.20, body_h + 1.76, d * 0.18), safety)
+		_add_cylinder(0.20, 0.24, 2.65, Vector3(-w * 0.40, body_h + 1.78, -d * 0.34), steel_light)
+		_add_cylinder(0.27, 0.29, 0.16, Vector3(-w * 0.40, body_h + 3.12, -d * 0.34), safety)
 
 
 func _build_industrial_identity(w: float, d: float, body_h: float, stage: int) -> void:

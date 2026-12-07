@@ -54,3 +54,8 @@ Geometry is generated once when each building is instantiated. The pack uses sim
 ## Commercial upgrade progression — phase 2
 
 The five dedicated shop scenes remain the stage-1 trade-specific architectural bases. At upgrade stages 2–6, Building._build_commercial_scene_progression() adds connected architectural generations (side annex, upper floor, corner tower, rooftop terrace and glazed pavilion/crown). The same progression is applied to external commercial models and the procedural Building Supplies / Art Supplies showcases. This is a shared stage progression layer, not a replacement for trade-specific base architecture. All adjacent stages still require fixed-camera in-game gallery review and Save/Load verification before visual acceptance.
+
+
+## Industrial upgrade progression — phase 3
+
+Industrial buildings keep their factory-tier identity while sharing a distinct upgrade-stage architecture layer. Stages 2–6 cumulatively add a side production annex, raised processing hall, twin storage silos, elevated pipe gantry, and glazed control room with a high exhaust stack. These additions are local procedural geometry and require six-stage in-game visual review for every factory type before acceptance.
