@@ -20,10 +20,10 @@ const SERVICE_GROUPS := [
 	{"id":"trade", "label":"Trade", "buildings":["trade_depot", "global_trade_hq", "cargo_port"]}
 ]
 const SPECIALIZATION_GROUPS := [
-	{"id":"parks", "label":"Parks", "buildings":["park_small"]},
+	{"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]},
 	{"id":"education", "label":"Education", "buildings":["public_library"]},
 	{"id":"transportation", "label":"Transportation", "buildings":[]},
-	{"id":"entertainment", "label":"Entertainment", "buildings":["arts_center"]},
+	{"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]},
 	{"id":"gambling", "label":"Gambling", "buildings":[]},
 	{"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]},
 	{"id":"worship", "label":"Worship", "buildings":[]}
