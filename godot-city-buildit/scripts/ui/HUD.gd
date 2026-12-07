@@ -1,7 +1,6 @@
 extends CanvasLayer
 
 const Icons = preload("res://scripts/ui/Icons.gd")
-const BuildingGalleryScript = preload("res://scripts/ui/BuildingGallery.gd")
 const LevelUpEffectScript = preload("res://scripts/ui/LevelUpEffect.gd")
 const LandExpansionPanelScript = preload("res://scripts/ui/LandExpansionPanel.gd")
 const CurrencyPanelsScript = preload("res://scripts/ui/CurrencyPanels.gd")
@@ -204,7 +203,6 @@ func _ready() -> void:
 	# The saved city is restored asynchronously by GameBootstrap. Do not decide
 	# whether this is a first-entry city until SaveManager has finished loading.
 	SaveManager.load_completed.connect(_on_city_load_completed)
-	call_deferred("_add_building_gallery_action")
 	# Keep the existing gameplay signal wiring intact.
 	PlayerAccountManager.session_changed.connect(_on_settings_account_session_changed)
 	PlayerAccountManager.profile_loaded.connect(_on_settings_profile_loaded)
@@ -326,33 +324,6 @@ func _apply_calm_first_entry_presentation() -> void:
 		more_button.pressed.connect(_toggle_starter_more_actions)
 		actions.add_child(more_button)
 		more_button.visible = true
-
-func _add_building_gallery_action() -> void:
-	if is_instance_valid(get_node_or_null("BuildingGalleryAction")):
-		return
-	var gallery_button := Button.new()
-	gallery_button.name = "BuildingGalleryAction"
-	gallery_button.text = "3D GALLERY"
-	gallery_button.tooltip_text = "Inspect every real building upgrade stage"
-	gallery_button.custom_minimum_size = Vector2(118.0, 46.0) * _ui_scale
-	gallery_button.focus_mode = Control.FOCUS_NONE
-	gallery_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	gallery_button.offset_left = 14.0 * _ui_scale
-	gallery_button.offset_top = 184.0 * _ui_scale
-	gallery_button.offset_right = 132.0 * _ui_scale
-	gallery_button.offset_bottom = 230.0 * _ui_scale
-	gallery_button.z_index = 40
-	gallery_button.visible = true
-	gallery_button.pressed.connect(_open_building_gallery)
-	add_child(gallery_button)
-
-func _open_building_gallery() -> void:
-	var existing := get_node_or_null("BuildingVisualAcceptanceGallery")
-	if is_instance_valid(existing):
-		existing.queue_free()
-	var gallery := BuildingGalleryScript.new()
-	gallery.name = "BuildingVisualAcceptanceGallery"
-	add_child(gallery)
 
 func _reveal_starter_build_categories() -> void:
 	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems") as VBoxContainer

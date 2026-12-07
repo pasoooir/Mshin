@@ -129,7 +129,7 @@ A shared procedural PBR surface library is now integrated into the procedural me
 7. Preserve gameplay data, save IDs, production recipes, service values, costs, unlock levels and placement footprints unless a separately scoped gameplay change is required.
 8. A missing/invalid model must be visible in validation and must not silently present as a white cube. In development builds show a clear diagnostic placeholder; do not mark the asset complete.
 9. Add automated checks for registry coverage, local file existence, GLTF import, non-empty meshes, material assignments, dimensions, and per-type uniqueness (with explicit allowlist only for legacy aliases).
-10. Add visual regression evidence from the actual game camera: one gallery/contact sheet covering every catalog item, plus mobile-sized screenshots at normal gameplay zoom. Automated import tests alone do not pass visual acceptance.
+10. Add visual regression evidence from the actual game camera: one gameplay-camera screenshot set covering every catalog item, plus mobile-sized screenshots at normal gameplay zoom. Automated import tests alone do not pass visual acceptance.
 11. Verify representative and then full catalog rendering on Web/Chromium mobile and desktop; benchmark draw calls, triangles, texture memory and frame time before expanding the city population.
 
 ## Acceptance checklist
@@ -139,7 +139,7 @@ A shared procedural PBR surface library is now integrated into the procedural me
 - [ ] No player-placeable building renders as a white cube or generic category fallback.
 - [ ] Every asset has recorded provenance/license and is packaged locally.
 - [ ] All models import in Godot and have valid meshes, materials, bounds, pivots and scale.
-- [ ] All catalog models are reviewed together in an in-game gallery/contact sheet.
+- [ ] All catalog models are reviewed together in an in-game gameplay-camera screenshot set.
 - [ ] Normal mobile gameplay camera shows recognizable silhouettes and readable color/material variation.
 - [ ] Mobile Web performance budget is measured and passes on the agreed target device.
 - [ ] README and implementation audit are updated only with evidence-backed statuses.
@@ -147,7 +147,7 @@ A shared procedural PBR surface library is now integrated into the procedural me
 ## Delivery sequencing
 
 1. Asset registry + automated catalog coverage audit; eliminate silent category-wide assignment.
-2. Residential showcase pack and in-game gallery.
+2. Residential showcase pack and gameplay-camera screenshots.
 3. Commercial pack (each trade-specific shop).
 4. Industrial pack (five distinct factory tiers).
 5. Civic/service pack (each facility and tier).
@@ -162,12 +162,12 @@ The repository-wide README contract now requires a real, camera-readable archite
 
 | Family | Current implementation evidence | Confirmed gap against the mandatory contract |
 |---|---|---|
-| Residential | `_build_residential_level_architecture()` has separate villa/apartment/farm paths and six-stage profiles; legacy `residential_1` and `residential_2` now declare explicit `villa` and `apartment` subtypes. | Code and catalog contract implemented; full per-type, per-level in-game gallery, plot-fit, overlap, Save/Load and physical mobile visual review remain pending. |
-| Commercial | `_build_commercial()` has per-stage procedural milestones. External commercial models now pass through `_build_commercial_scene_progression()`; authored `.tscn` assets retain their trade-specific base and receive connected annex, upper-floor, corner-tower, terrace and rooftop-pavilion generations at stages 2–6. Signature Building Supplies and Art Supplies models also receive this progression. | Code path is implemented in this phase; adjacent-stage gallery, silhouette comparison, Save/Load and physical mobile visual review remain pending. Do not mark the commercial family visually accepted until those checks pass. |
+| Residential | `_build_residential_level_architecture()` has separate villa/apartment/farm paths and six-stage profiles; legacy `residential_1` and `residential_2` now declare explicit `villa` and `apartment` subtypes. | Code and catalog contract implemented; full per-type, per-level gameplay-camera screenshots, plot-fit, overlap, Save/Load and physical mobile visual review remain pending. |
+| Commercial | `_build_commercial()` has per-stage procedural milestones. External commercial models now pass through `_build_commercial_scene_progression()`; authored `.tscn` assets retain their trade-specific base and receive connected annex, upper-floor, corner-tower, terrace and rooftop-pavilion generations at stages 2–6. Signature Building Supplies and Art Supplies models also receive this progression. | Code path is implemented in this phase; adjacent-stage screenshot review, silhouette comparison, Save/Load and physical mobile visual review remain pending. Do not mark the commercial family visually accepted until those checks pass. |
 | Industrial | `_build_industrial()` has stage-dependent massing/details and `_build_industrial_identity()` distinguishes factory tiers. | Tier identity and upgrade-stage identity are separate. The identity function's additional roof/skylight milestone begins at stage 4; all consecutive stages still require evidence of distinct architecture for every factory type. |
-| Services | `_build_service_identity()` receives the actual upgrade stage and applies a shared stage-aware architecture pass while preserving service-family identity. | Code-implemented; complete per-type gallery, footprint, overlap, Save/Load and physical mobile visual acceptance remain pending. |
-| Parks / public spaces | `_build_park()` dispatches to distinct pocket-park, public-plaza and botanical-garden builders; each public-space family has cumulative six-stage functional features. | Code-implemented for current catalog types; fixed-camera gallery, occupied-bounds, adjacent-stage and physical mobile review remain pending. |
-| Historic / cultural | Museum, library, arts center, historic landmark and performing-arts hall are buildable specialization types with dedicated procedural identities and six-stage architecture. | Code-implemented; all types and stages remain `visual_review_pending` until actual in-game gallery and device review. |
+| Services | `_build_service_identity()` receives the actual upgrade stage and applies a shared stage-aware architecture pass while preserving service-family identity. | Code-implemented; complete per-type gameplay-camera review, footprint, overlap, Save/Load and physical mobile visual acceptance remain pending. |
+| Parks / public spaces | `_build_park()` dispatches to distinct pocket-park, public-plaza and botanical-garden builders; each public-space family has cumulative six-stage functional features. | Code-implemented for current catalog types; fixed-camera gameplay screenshots, occupied-bounds, adjacent-stage and physical mobile review remain pending. |
+| Historic / cultural | Museum, library, arts center, historic landmark and performing-arts hall are buildable specialization types with dedicated procedural identities and six-stage architecture. | Code-implemented; all types and stages remain `visual_review_pending` until actual gameplay-camera screenshots and device review. |
 
 ### Mandatory visual progression profile
 
@@ -196,22 +196,13 @@ This audit must be refreshed from the live main-branch catalog before each asset
 
 
 
-### In-game gallery and visual evidence implementation — phase 9
+### Gameplay-camera visual evidence
 
-The in-game gallery is an overlay on the live city HUD, not a scene replacement. It reads the live BuildManager catalog, filters by category/type, and creates one preview per actual stage using the production Building scene and _create_visual() renderer path. The preview world is isolated in a SubViewport with fixed initial lighting/framing; mouse/touch drag orbits the display and wheel/touch drag adjusts zoom. It captures a PNG and a JSON report containing stage mesh counts and transformed mesh bounds under user://visual_acceptance/.
-
-The capture/report pipeline is evidence generation only. All types remain visual_review_pending until actual images are inspected at normal gameplay scale. No automated geometry count, bounds measurement or successful import may mark a building visually accepted. Image-difference thresholds must be established only after representative baseline captures have been reviewed and approved.
-
-### Commercial six-stage scene progression — phase 2 implementation
-
-The commercial scene path must never return immediately after attaching a fixed authored .tscn and thereby freeze the building's appearance. The new _build_commercial_scene_progression() adds cumulative architectural generations to external commercial models and the two procedural showcase shops: stage 2 adds a connected side annex; stage 3 adds a second-floor volume and glazing; stage 4 adds a vertical corner tower; stage 5 adds a rooftop terrace canopy; stage 6 adds a glazed rooftop pavilion and crown. The underlying authored scene remains responsible for the shop's trade identity.
-
-This is a code-implemented progression path, not visual acceptance. Validate all six levels for every commercial type, especially the five dedicated shop scenes and the two showcase shops, at normal gameplay camera scale. Confirm no overlap, floating geometry, clipping, old-stage residue, placement/rotation regression or Save/Load mismatch. Record failures per exact building ID before marking any type accepted.
-
+Building review uses the normal live city camera and actual gameplay screenshots. No separate gallery overlay or preview viewport is part of the game.
 
 ### Industrial six-stage architecture — phase 3 implementation
 
-Every industrial building now receives a shared six-stage architectural progression, including authored GLTF bases and procedural factories. Stage 2 adds a connected production annex and second loading bay; stage 3 adds a raised processing hall and clerestory; stage 4 adds twin storage silos; stage 5 links production and storage with an elevated pipe gantry; stage 6 adds a glazed control room and a high exhaust stack. Factory tier identity remains a separate layer and is not substituted for upgrade stage. This is code-implemented only: each factory type and all six levels require in-game gallery review, overlap/clipping checks, and Save/Load verification before visual acceptance.
+Every industrial building now receives a shared six-stage architectural progression, including authored GLTF bases and procedural factories. Stage 2 adds a connected production annex and second loading bay; stage 3 adds a raised processing hall and clerestory; stage 4 adds twin storage silos; stage 5 links production and storage with an elevated pipe gantry; stage 6 adds a glazed control room and a high exhaust stack. Factory tier identity remains a separate layer and is not substituted for upgrade stage. This is code-implemented only: each factory type and all six levels require gameplay-camera screenshots review, overlap/clipping checks, and Save/Load verification before visual acceptance.
 
 
 
@@ -228,11 +219,11 @@ Four real buildable specialization types are now registered and exposed through 
 | `arts_center` | Contemporary performance hall, expressive roof and facade fins | Connected studio wing | Upper exhibition volume | Vertical entrance colonnade | Rooftop gallery pavilion | Sculptural roof canopy |
 | `historic_landmark` | Stone monument on stepped plinth | Connected visitor annex | Raised viewing/gallery volume | Formal columned arcade | Elevated lantern structure | Taller landmark finial / crown |
 
-All stages are cumulative and intended to change the massing or silhouette, not merely the palette. Stage profiles are code-implemented, but every type still requires a fixed-camera six-stage gallery, plot-boundary/overlap checks, adjacent-stage comparison, placement/rotation and Save/Load verification. Status remains `visual_review_pending`; no in-game or physical Android visual acceptance is claimed.
+All stages are cumulative and intended to change the massing or silhouette, not merely the palette. Stage profiles are code-implemented, but every type still requires a gameplay-camera review of all six stages, plot-boundary/overlap checks, adjacent-stage comparison, placement/rotation and Save/Load verification. Status remains `visual_review_pending`; no in-game or physical Android visual acceptance is claimed.
 
 ### Services and parks six-stage architecture — phase 4 implementation
 
-The procedural park path now receives the real upgrade stage, matching the authored-model path; this prevents procedural parks from remaining visually frozen at level 1. Park level 6 gains a roofed pavilion structure. Service facilities receive a shared stage-aware architecture pass, including dedicated additions for wind power and water towers that previously lacked a complete progression, plus a level-6 elevated operations/control volume across service families. Existing fire, police, clinic, water, sewage, waste, and power identities remain in place. Visual acceptance is pending a complete in-game gallery across every service type and park, with plot-boundary, overlap, camera-scale and Save/Load checks.
+The procedural park path now receives the real upgrade stage, matching the authored-model path; this prevents procedural parks from remaining visually frozen at level 1. Park level 6 gains a roofed pavilion structure. Service facilities receive a shared stage-aware architecture pass, including dedicated additions for wind power and water towers that previously lacked a complete progression, plus a level-6 elevated operations/control volume across service families. Existing fire, police, clinic, water, sewage, waste, and power identities remain in place. Visual acceptance is pending a complete gameplay-camera screenshots across every service type and park, with plot-boundary, overlap, camera-scale and Save/Load checks.
 
 
 ### Residential six-stage architecture — phase 6 implementation
@@ -244,7 +235,7 @@ The stage profiles remain distinct by subtype:
 - Apartment: 1, 3, 5, 7, 9 and 12 designed floors, with podium, curtain-wall glazing, vertical mullions, roof terraces and a final Art Deco crown.
 - Farm: remains a one-storey rural home through all six stages; its visual progression is expressed through the barn, silo, greenhouse, expanded growing infrastructure and elevated farm canopy rather than conversion into an urban tower.
 
-The new regression coverage checks every residential catalog subtype and the six-stage floor profile for all three families. This is code/catalog/test implementation only. Do not mark the residential family visually accepted until every residential type has been captured at all six stages in the in-game gallery and reviewed for plot fit, overlap, adjacent-stage silhouette, placement/rotation, Save/Load and physical Android scale/performance.
+The new regression coverage checks every residential catalog subtype and the six-stage floor profile for all three families. This is code/catalog/test implementation only. Do not mark the residential family visually accepted until every residential type has been captured at all six stages in the gameplay-camera screenshots and reviewed for plot fit, overlap, adjacent-stage silhouette, placement/rotation, Save/Load and physical Android scale/performance.
 
 
 ### Public architecture objects — phase 7 implementation
@@ -264,13 +255,6 @@ These are local procedural builders using the existing PBR surface library and s
 
 Phase 8 adds renderer-backed plot-envelope checks for the three phase-7 public architecture types across all six actual upgrade stages. The test measures generated mesh bounds against the catalog footprint with a documented 0.65 m tolerance for eaves and fascia; it does not treat mesh-count growth alone as proof of plot fit. GameplaySmoke also locks the Save/Load contract: each building snapshot stores its exact `upgrade_stage` and quarter-turn rotation, and region restoration passes both values through the normal BuildManager placement path.
 
-**Acceptance status remains pending** for full-catalog fixed-camera captures, rotated occupied-cell collision/overlap review, rendered Save/Load comparison, normal-camera readability, performance comparison and physical Android testing. Passing source/catalog and renderer-backed checks is not equivalent to visual acceptance of every building family.
+**Acceptance status remains pending** for representative gameplay-camera captures, rotated occupied-cell collision/overlap review, rendered Save/Load comparison, normal-camera readability, performance comparison and physical Android testing. Passing source/catalog and renderer-backed checks is not equivalent to visual acceptance of every building family.
 
 
-### Full-catalog rendered gallery sweep — phase 10
-
-The automated acceptance runner instantiates the same in-game `BuildingGallery.gd` overlay and uses its production `Building.tscn` / `Building._create_visual()` path for every ID currently present in `BuildManager.building_types`. For each catalog type it renders every real stage up to the catalog's `max_stage`, exports a fixed-camera PNG, and writes a JSON manifest with category, footprint, per-stage transformed mesh bounds/counts, and adjacent-stage pixel-delta ratios.
-
-The workflow runs this sweep with Godot 4.3 GL Compatibility under Xvfb/software rendering and uploads the output alongside the existing browser visual evidence. Each record remains `visual_review_pending`. Pixel-delta ratios are diagnostic flags only: they are not image-quality scores and must not automatically set a building to `accepted`.
-
-Remaining acceptance work: inspect every PNG for silhouette, facade, roof, clipping and normal-camera readability; add rotated adjacency/overlap and rendered Save/Load visual checks; profile gallery/game frame time and memory; complete physical Android landscape review.

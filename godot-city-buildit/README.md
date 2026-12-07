@@ -78,9 +78,9 @@ Commercial buildings now have trade-specific silhouettes and props for restauran
 
 This is an implemented procedural visual foundation, **not** a claim that the full catalog has production GLB assets or exact replicas of named Los Angeles buildings. Commercial, industrial, civic/service and recreation assets still require their own type-specific models; residential stages remain subject to in-game visual review and physical mobile performance profiling. The automated validator checks that stage-specific architecture and service-gate paths remain present.
 
-The six-stage residential contract is now explicit across the complete live catalog: legacy `residential_1` is a villa and legacy `residential_2` is an apartment. This fixes the legacy Apartment fallback that previously treated it as a villa. GameplaySmoke verifies every residential catalog entry declares `villa`, `apartment` or `farm`, and checks the six-stage floor profiles independently for all three families. Farms remain low-rise while their barn, silo, greenhouse and growing infrastructure evolve. This is code and regression-test coverage, not visual acceptance; the fixed-camera six-stage gallery, plot-fit/overlap, Save/Load and physical Android review remain mandatory.
+The six-stage residential contract is now explicit across the complete live catalog: legacy `residential_1` is a villa and legacy `residential_2` is an apartment. This fixes the legacy Apartment fallback that previously treated it as a villa. GameplaySmoke verifies every residential catalog entry declares `villa`, `apartment` or `farm`, and checks the six-stage floor profiles independently for all three families. Farms remain low-rise while their barn, silo, greenhouse and growing infrastructure evolve. This is code and regression-test coverage, not visual acceptance; the normal gameplay-camera review of all six stages, plot-fit/overlap, Save/Load and physical Android review remain mandatory.
 
-The historic/cultural specialization catalog now includes a City Museum, Public Library, Arts and Culture Center and Historic Landmark, each with a distinct procedural base identity and cumulative six-stage architectural progression. They are reachable through the existing Landmarks, Education and Entertainment specialization groups. This is code-implemented only; the fixed-camera six-stage gallery, plot-fit/overlap, Save/Load, mobile-scale and physical Android visual acceptance remain pending.
+The historic/cultural specialization catalog now includes a City Museum, Public Library, Arts and Culture Center and Historic Landmark, each with a distinct procedural base identity and cumulative six-stage architectural progression. They are reachable through the existing Landmarks, Education and Entertainment specialization groups. This is code-implemented only; the normal gameplay-camera review of all six stages, plot-fit/overlap, Save/Load, mobile-scale and physical Android visual acceptance remain pending.
 
 ## Visual foundation — Phase 0.1 first slice
 
@@ -217,35 +217,16 @@ Popup/detail-window typography now has a 16 px minimum after UI scaling, rather 
 
 ## Public architecture objects — phase 7
 
-The public-architecture catalog now includes a Performing Arts Hall, Public Plaza and Botanical Garden. The hall has its own auditorium/fly-tower/foyer silhouette; the plaza has civic paving, a fountain, public art and an event pavilion; the botanical garden has a glasshouse, propagation wing, arboretum pergola and water garden. Each uses its own cumulative six-stage procedural builder and is exposed through the existing Entertainment or Parks specialization group. All three are movable, use the existing construction/upgrade/save systems and local materials, and have GameplaySmoke coverage for catalog metadata, menu membership, BOM/cost/duration and cumulative geometry generation. These are code-implemented, not visually accepted: fixed-camera all-stage gallery, plot-fit/overlap, Save/Load, mobile-scale and physical Android performance review remain required. No transport simulation or decorative transit station is introduced.
+The public-architecture catalog now includes a Performing Arts Hall, Public Plaza and Botanical Garden. The hall has its own auditorium/fly-tower/foyer silhouette; the plaza has civic paving, a fountain, public art and an event pavilion; the botanical garden has a glasshouse, propagation wing, arboretum pergola and water garden. Each uses its own cumulative six-stage procedural builder and is exposed through the existing Entertainment or Parks specialization group. All three are movable, use the existing construction/upgrade/save systems and local materials, and have GameplaySmoke coverage for catalog metadata, menu membership, BOM/cost/duration and cumulative geometry generation. These are code-implemented, not visually accepted: normal gameplay-camera review of all stages, plot-fit/overlap, Save/Load, mobile-scale and physical Android performance review remain required. No transport simulation or decorative transit station is introduced.
 
  
-## Building visual gallery and acceptance — phase 9
+## Building visual acceptance
 
-- [x] Add a compact 3D Gallery action below the top-left HUD stats; its separate hit target does not alter the bottom action row or intercept central city gestures. Opening it overlays the current city rather than replacing the main scene or touching the save.
-- [x] Read the live BuildManager building_types catalog and filter by actual building family and exact type ID; no parallel or fabricated catalog is introduced.
-- [x] Render every actual upgrade stage side by side through the production Building.tscn and Building._create_visual() path, preserving each type's model/builder, materials and upgrade-stage input.
-- [x] Provide mouse/touch orbit, wheel/touch-drag zoom control, reset view, and fixed initial framing for repeatable comparisons.
-- [x] Capture a renderer-produced PNG plus a JSON evidence report under the app's user://visual_acceptance/ folder. The report includes exact type/category/footprint, stage mesh counts and transformed bounds, and explicitly remains visual_review_pending.
-- [x] Add GameplaySmoke source-contract checks for the gallery's production builder path, full-stage iteration, HUD entry point and evidence output.
-- [ ] Run Godot import/parse, GameplaySmoke, static validation, Web export and Chromium desktop/mobile workflows on this branch; report only observed results.
-- [ ] Review the generated PNGs for every catalog type and every real stage; mesh counts/bounds are diagnostics, not proof of attractive or readable architecture.
-- [ ] Add image-based visual regression thresholds after real baseline captures are reviewed and approved; do not auto-accept a stage from geometry count alone.
-- [ ] Complete rotated-footprint adjacency/overlap, rendered Save/Load, normal-camera readability and performance checks.
-- [ ] Complete a 30-second physical Android landscape review. Browser viewport tests are not physical-device acceptance.
+The in-game 2D/3D building gallery feature has been removed. Building architecture remains part of normal gameplay and must be reviewed through the live city camera.
 
-Evidence files are stored locally by the game in user://visual_acceptance/. Gallery opening does not save, reload, or mutate the active city.
-
-## Building visual acceptance — phases 8–10
-
-- [x] Extend renderer-backed public-architecture tests to measure generated mesh bounds against occupied plots at all six stages, with a documented 0.65 m eaves/fascia tolerance.
-- [x] Lock Save/Load source contracts for exact upgrade stage and quarter-turn rotation.
-- [x] Add the in-game six-stage gallery overlay using the production Building scene and builder path; keep it isolated from active-city save/state.
-- [x] Add a renderer-backed full-catalog sweep that captures one fixed-camera PNG per buildable catalog type, records per-stage mesh counts/bounds and adjacent-stage pixel-delta ratios, and uploads a manifest plus images as a CI artifact.
-- [ ] Human-review every catalog PNG; low adjacent-stage pixel deltas are flagged for manual review, never auto-approved.
-- [ ] Complete occupied-cell/adjacent-building overlap tests for every rotated footprint and type.
-- [ ] Run rendered Save/Load visual restoration, including representative stage 1, intermediate and maximum-stage buildings.
-- [ ] Review normal gameplay camera scale/readability and compare frame-time/memory budgets before and after the gallery run.
-- [ ] Complete a 30-second landscape test on a physical Android device. Chromium mobile viewport and CI are not physical-device acceptance.
-
-The full-catalog renderer sweep is a screening and evidence-generation gate, not human visual approval. Its PNGs and `manifest.json` are uploaded in the `mshin-webgl-browser-acceptance-<commit>` artifact under `building-gallery/`.
+- [ ] Review representative building types at stages 1–6 at normal gameplay zoom on desktop and mobile.
+- [ ] Verify occupied-cell bounds, rotated placement, adjacent-building overlap and clipping.
+- [ ] Verify upgrade-stage persistence through Save/Load.
+- [ ] Capture actual gameplay screenshots for visual review; automated mesh counts are not visual approval.
+- [ ] Profile frame time and memory on the target Android device.
+- [ ] Complete a physical Android landscape review. Chromium viewport tests are not physical-device acceptance.

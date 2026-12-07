@@ -9,23 +9,6 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 errors = []
 
-building_gallery_path = ROOT / "scripts/ui/BuildingGallery.gd"
-if not building_gallery_path.is_file():
-    errors.append("In-game building visual acceptance gallery script is missing")
-else:
-    building_gallery_source = building_gallery_path.read_text(encoding="utf-8")
-    for contract in [
-        'res://scenes/buildings/Building.tscn',
-        'BuildManager.building_types',
-        'building._create_visual()',
-        'upgrade_stage = stage',
-        'SubViewport',
-        'save_png',
-        'visual_review_pending',
-    ]:
-        if contract not in building_gallery_source:
-            errors.append(f"Building visual gallery contract is missing: {contract}")
-
 def _resource_paths_from_load_calls(source: str) -> list[str]:
     """Return only literal project paths used by Godot resource-loading calls."""
     pattern = r'\b(?:preload|load|load_threaded_request)\s*\(\s*["\']res://([^"\']+)["\']'
