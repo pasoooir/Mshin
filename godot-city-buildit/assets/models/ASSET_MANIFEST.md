@@ -64,3 +64,18 @@ Industrial buildings keep their factory-tier identity while sharing a distinct u
 ## Services and parks upgrade progression — phase 4
 
 Service buildings use a shared stage-aware architecture pass while retaining their individual fire, police, clinic, utility, sewage, waste and power identities. Wind-power and water-tower structures gain dedicated level milestones; all service families receive an elevated level-6 operations volume. Procedural parks now receive the actual upgrade stage and level 6 includes a roofed pavilion. All forms require in-game gallery and plot-fit review before visual acceptance.
+
+
+
+## Historic and cultural specialization pack — phase 5
+
+Four procedural local building types now have independent civic identities and six-stage architectural progression. They are registered as `specialization` types and appear under the existing Education, Entertainment and Landmarks groups; they are not assigned a municipal service role.
+
+| Type | Footprint | Base architectural identity |
+|---|---:|---|
+| `public_library` | 2×2 | Civic stone reading hall with repeated glazed bays and a framed entrance |
+| `city_museum` | 3×2 | Classical museum plinth, columned frontage and stone gallery mass |
+| `arts_center` | 3×2 | Contemporary performance hall with expressive roof and alternating facade fins |
+| `historic_landmark` | 2×2 | Stepped stone monument with a vertical commemorative crown |
+
+Stages 2–6 add connected wings, upper galleries, colonnades, roof lanterns/pavilions and type-specific final crowns. The progression uses the existing local primitive/PBR material system and no runtime downloads. It is code-implemented only: six-stage in-game gallery, plot-fit, overlap, mobile camera-scale and Save/Load acceptance remain pending.
