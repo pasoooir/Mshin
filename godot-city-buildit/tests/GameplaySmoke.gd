@@ -896,7 +896,7 @@ func _test_camera_motion_limits() -> void:
 	_check(not CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(0.0, 20.0)), "Tangential single-finger movement must remain available for camera angle control.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(0.0, 120.0, 0.045)), "A missing pinch baseline must not generate a zoom jump.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(120.0, 0.0, 0.045)), "A zero current pinch distance must not generate an invalid zoom delta.")
-	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(179.0, deg_to_rad(5.0)), -176.0), "Orbit rotation must wrap continuously across the -180/180 degree boundary.")
+	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(39.0, deg_to_rad(5.0)), 40.0), "Orbit rotation must clamp at the +85-degree boundary from the default city heading.")
 
 	var camera_probe := CameraControllerScript.new()
 	camera_probe.current_zoom = 110.0
@@ -906,7 +906,7 @@ func _test_camera_motion_limits() -> void:
 	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.max_zoom), "Zoom-out must clamp at the configured maximum camera distance.")
 	camera_probe.set("_orbit_target_degrees", 170.0)
 	camera_probe.adjust_orbit(30.0)
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -160.0), "Repeated orbit input must wrap rather than accumulate an out-of-range yaw.")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), 40.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
 	camera_probe.adjust_tilt(1000.0)
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 90.0), "Tilt-up must stop at the true top-down limit.")
 	camera_probe.adjust_tilt(-1000.0)
@@ -2465,11 +2465,11 @@ func _test_camera_inertia_math() -> void:
 	var full_turn_yaw := 0.0
 	for _step in range(36):
 		full_turn_yaw = CameraControllerScript.apply_orbit_delta(full_turn_yaw, deg_to_rad(10.0))
-	_check(absf(full_turn_yaw) < 0.001, "Repeated explicit orbit increments must complete a continuous 360-degree turn and wrap to the starting heading.")
+	_check(is_equal_approx(full_turn_yaw, 40.0), "Repeated positive orbit increments must stop at the maximum permitted heading.")
 	var reverse_turn_yaw := 0.0
 	for _step in range(36):
 		reverse_turn_yaw = CameraControllerScript.apply_orbit_delta(reverse_turn_yaw, deg_to_rad(-10.0))
-	_check(absf(reverse_turn_yaw) < 0.001, "Explicit orbit controls must complete a continuous 360-degree turn in either direction.")
+	_check(is_equal_approx(reverse_turn_yaw, -130.0), "Repeated negative orbit increments must stop at the minimum permitted heading.")
 	var touch_order_rig := CameraControllerScript.new()
 	touch_order_rig.touch_points[9] = Vector2(300.0, 100.0)
 	touch_order_rig.touch_points[2] = Vector2(100.0, 100.0)

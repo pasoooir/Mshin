@@ -33,6 +33,12 @@ func _run() -> void:
 
 	rig.call("adjust_orbit", 45.0)
 	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
+	rig.call("adjust_orbit", 10000.0)
+	_check(absf(float(rig.get("_orbit_target_degrees")) - 40.0) < 0.01, "orbit upper limit is 85 degrees from default")
+	rig.call("adjust_orbit", -10000.0)
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 130.0) < 0.01, "orbit lower limit is 85 degrees from default")
+	rig.call("adjust_orbit", 85.0)
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit input applies in the same event")
 	rig.call("adjust_tilt", 100.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 90.0) < 0.01, "top-down tilt bound")
 	rig.call("adjust_tilt", -1000.0)
