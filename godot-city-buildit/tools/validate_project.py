@@ -943,7 +943,7 @@ for level_contract in [
     'elif category == "industrial":',
     '_build_commercial_identity(w, d, commercial_body_h, d * 0.5, upgrade_stage)',
     '_build_industrial_identity(w, d, height, upgrade_stage)',
-    '_build_service_identity(w, d, height)',
+    '_build_service_identity(w, d, height, clampi(upgrade_stage, 1, 6))',
     '_build_park(w, d, color)',
 
     'BuildingModelLoader.attach_model(mesh_root, model_path, model_scale) != null:',
@@ -1046,7 +1046,7 @@ for identity_contract in [
     '"clinic_small", "clinic", "hospital":',
     '"sewage_small", "sewage_basic", "sewage_deluxe":',
     '"waste_dump_small", "waste_dump", "waste_incinerator", "waste_recycling":',
-    'func _build_park(w: float, d: float, color: Color) -> void:',
+    'func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:',
     'a paved entry, crossing path, planted beds, seating and',
 ]:
     if identity_contract not in building_source:
