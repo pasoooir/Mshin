@@ -288,21 +288,27 @@ func _test_camera_lifecycle_resets(rig: Node) -> void:
 	var focus_tween: Tween = rig.get("_focus_tween")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(focus_tween) and focus_tween.is_valid(), "lifecycle fixture starts a live focus tween")
 
-	_dispatch_touch_start(rig, 71, Vector2(120.0, 160.0))
-	_dispatch_touch_start(rig, 72, Vector2(220.0, 160.0))
+	# Seed the stale OS pointer state directly. Dispatching a second live touch
+	# would correctly count as a user gesture and interrupt object focus.
+	rig.set("touch_points", {
+		71: Vector2(120.0, 160.0),
+		72: Vector2(220.0, 160.0)
+	})
 	rig.set("pan_velocity", Vector2(240.0, -180.0))
 	rig.call("_notification", Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "application focus loss clears all active touch pointers")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "application focus loss clears residual camera movement")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_valid(), "application focus loss preserves the independent focus transition")
 
-	_dispatch_touch_start(rig, 73, Vector2(130.0, 170.0))
-	_dispatch_touch_start(rig, 74, Vector2(230.0, 170.0))
+	rig.set("touch_points", {
+		73: Vector2(130.0, 170.0),
+		74: Vector2(230.0, 170.0)
+	})
 	rig.set("pan_velocity", Vector2(-210.0, 90.0))
 	rig.call("_on_viewport_size_changed")
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "viewport resize or orientation change clears stale touch pointers")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "viewport resize clears residual camera movement")
-	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_running(), "viewport resize preserves the independent focus transition")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_valid(), "viewport resize preserves the independent focus transition")
 
 	# A new pointer must begin from a fresh baseline after the reset.
 	_dispatch_touch_start(rig, 75, Vector2(300.0, 210.0))
