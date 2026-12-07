@@ -105,6 +105,13 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-visual-presentation.log; then exit 1; fi
           grep -F "[VisualPresentationSmoke] PASS" /tmp/godot-visual-presentation.log
 
+      - name: Rendered public architecture plot-fit smoke test
+        run: |
+          set -o pipefail
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/public_architecture_visual_smoke.tscn 2>&1 | tee /tmp/godot-public-architecture-visual.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-public-architecture-visual.log; then exit 1; fi
+          grep -F "[PublicArchitectureVisualSmoke] PASS" /tmp/godot-public-architecture-visual.log
+
       - name: Stylized foliage geometry, LOD and seasonal smoke test
         run: |
           set -o pipefail
