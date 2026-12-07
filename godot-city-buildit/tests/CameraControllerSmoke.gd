@@ -24,6 +24,7 @@ func _run() -> void:
 	await get_tree().process_frame
 
 	await _test_touch_event_transitions(rig, camera)
+	_test_camera_lifecycle_resets(rig)
 
 	_check(rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") == camera, "camera rig hierarchy")
 	_check(absf(float(rig.get("current_zoom")) - 110.0) < 0.01, "default camera distance")
@@ -277,3 +278,36 @@ func _check(condition: bool, label: String) -> void:
 		return
 	failures += 1
 	push_error("[CameraControllerSmoke] %s" % label)
+
+
+func _test_camera_lifecycle_resets(rig: Node) -> void:
+	# Losing app focus and changing viewport geometry must clear stale screen-space
+	# pointers and inertia, but must not destroy an in-progress focus/restore tween.
+	rig.call("_cancel_focus_transition", true)
+	rig.call("focus_on", Vector3(44.0, 0.0, 26.0), 36.0)
+	var focus_tween: Tween = rig.get("_focus_tween")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(focus_tween) and focus_tween.is_running(), "lifecycle fixture starts a live focus tween")
+
+	_dispatch_touch_start(rig, 71, Vector2(120.0, 160.0))
+	_dispatch_touch_start(rig, 72, Vector2(220.0, 160.0))
+	rig.set("pan_velocity", Vector2(240.0, -180.0))
+	rig.call("_notification", Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "application focus loss clears all active touch pointers")
+	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "application focus loss clears residual camera movement")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_running(), "application focus loss preserves the independent focus transition")
+
+	_dispatch_touch_start(rig, 73, Vector2(130.0, 170.0))
+	_dispatch_touch_start(rig, 74, Vector2(230.0, 170.0))
+	rig.set("pan_velocity", Vector2(-210.0, 90.0))
+	rig.call("_on_viewport_size_changed")
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "viewport resize or orientation change clears stale touch pointers")
+	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "viewport resize clears residual camera movement")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_running(), "viewport resize preserves the independent focus transition")
+
+	# A new pointer must begin from a fresh baseline after the reset.
+	_dispatch_touch_start(rig, 75, Vector2(300.0, 210.0))
+	_check((rig.get("touch_points") as Dictionary).has(75), "new touch is accepted after lifecycle reset")
+	_check((rig.get("touch_points") as Dictionary).size() == 1, "post-reset touch starts a fresh single-pointer session")
+	_dispatch_touch_release(rig, 75)
+	rig.call("_cancel_focus_transition", true)
+	_check(not bool(rig.get("is_focus_animating")) and not bool(rig.get("_saved_view_valid")), "lifecycle regression fixture cleans up focus state")
