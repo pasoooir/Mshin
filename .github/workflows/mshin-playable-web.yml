@@ -340,6 +340,100 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
+
+          // Stage 5: exercise the real first Residential HUD button at its
+          // measured responsive position while a second pointer moves on the
+          // city. The city finger must never leak into camera navigation.
+          const hudButtonX = canvasBounds.x + canvasBounds.width * 0.965;
+          const hudButtonY = canvasBounds.y + canvasBounds.height * 0.36;
+          const worldTouchX = canvasBounds.x + canvasBounds.width * 0.46;
+          const worldTouchY = canvasBounds.y + canvasBounds.height * 0.30;
+          const mixedTouchResults = [];
+          const refreshMixedTouchPixels = async (initialize = false) => mobileCanvas.evaluate((canvas, reset) => {
+            const scratch = document.createElement('canvas');
+            scratch.width = canvas.width;
+            scratch.height = canvas.height;
+            const context = scratch.getContext('2d', { willReadFrequently: true });
+            if (!context) throw new Error('Unable to allocate the mixed-touch pixel probe');
+            context.drawImage(canvas, 0, 0);
+            const current = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            const previous = window.__mshinMixedTouchBaseline;
+            window.__mshinMixedTouchBaseline = current;
+            if (reset || !previous || previous.length !== current.length) return null;
+            const changedRatio = (leftRatio, topRatio, rightRatio, bottomRatio) => {
+              const left = Math.floor(canvas.width * leftRatio);
+              const top = Math.floor(canvas.height * topRatio);
+              const right = Math.ceil(canvas.width * rightRatio);
+              const bottom = Math.ceil(canvas.height * bottomRatio);
+              let changed = 0;
+              let total = 0;
+              for (let y = top; y < bottom; y++) {
+                for (let x = left; x < right; x++) {
+                  const offset = (y * canvas.width + x) * 4;
+                  const difference = Math.max(
+                    Math.abs(current[offset] - previous[offset]),
+                    Math.abs(current[offset + 1] - previous[offset + 1]),
+                    Math.abs(current[offset + 2] - previous[offset + 2])
+                  );
+                  if (difference > 40) changed++;
+                  total++;
+                }
+              }
+              return total > 0 ? changed / total : 0;
+            };
+            return {
+              worldChangedRatio: changedRatio(0.20, 0.12, 0.75, 0.46),
+              hudMenuChangedRatio: changedRatio(0.15, 0.52, 0.95, 0.94)
+            };
+          }, initialize);
+
+          const dispatchMixedTouch = async (type, points) => {
+            await touchSession.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+            await page.waitForTimeout(90);
+          };
+          const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = false) => {
+            await refreshMixedTouchPixels(true);
+            const hudPointer = touch(101, hudButtonX, hudButtonY);
+            const worldPointer = touch(102, worldTouchX, worldTouchY);
+            if (hudFirst) {
+              await dispatchMixedTouch('touchStart', [hudPointer]);
+              await dispatchMixedTouch('touchStart', [hudPointer, worldPointer]);
+            } else {
+              await dispatchMixedTouch('touchStart', [worldPointer]);
+              await dispatchMixedTouch('touchStart', [worldPointer, hudPointer]);
+            }
+            const movedWorldPointer = touch(102, worldTouchX + 72, worldTouchY + 18);
+            await dispatchMixedTouch('touchMove', [hudPointer, movedWorldPointer]);
+            if (hudReleaseFirst) {
+              // Release the HUD control first; the still-held city pointer is
+              // moved again to prove that it cannot resume a stale camera drag.
+              await dispatchMixedTouch('touchEnd', [movedWorldPointer]);
+              await dispatchMixedTouch('touchMove', [touch(102, worldTouchX + 108, worldTouchY + 26)]);
+              await dispatchMixedTouch('touchEnd', []);
+            } else {
+              // Release the city pointer first while the HUD still owns the
+              // physical session, then release the HUD control to activate it.
+              await dispatchMixedTouch('touchEnd', [hudPointer]);
+              await dispatchMixedTouch('touchEnd', []);
+            }
+            await page.waitForTimeout(320);
+            const diff = await refreshMixedTouchPixels(false);
+            if (!diff) throw new Error('Mixed HUD/world touch pixel baseline was not available');
+            if (diff.worldChangedRatio > 0.18) {
+              throw new Error(label + ' leaked the city pointer into camera navigation; world pixel delta=' + diff.worldChangedRatio.toFixed(4));
+            }
+            if (diff.hudMenuChangedRatio < 0.01) {
+              throw new Error(label + ' did not activate the measured Residential HUD control; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4));
+            }
+            mixedTouchResults.push({ label, hudFirst, hudReleaseFirst, ...diff });
+            if (firstCase) await capture('artifacts/visual-acceptance/05-mixed-hud-world-touch.png');
+          };
+
+          // Cover both pointer acquisition orders and both release orders.
+          await runMixedTouchCase('HUD-first / city-release-first', true, false, true);
+          await runMixedTouchCase('world-first / HUD-release-first', false, true);
+          await runMixedTouchCase('HUD-first / HUD-release-first', true, true);
+          await runMixedTouchCase('world-first / city-release-first', false, false);
           await touchSession.detach();
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
@@ -353,12 +447,13 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders'],
+            mixedHudWorldTouch: { hudControl: 'Tool_Residential', normalizedPosition: { x: 0.965, y: 0.36 }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          if (captures.length !== 4) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom and highway-detail PNG captures; received ' + captures.length);
+          if (captures.length !== 5) {
+            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail and mixed HUD/world PNG captures; received ' + captures.length);
           }
           // SwiftShader can leave Chromium's GPU utility process alive after
           // the page has closed. All assertions and PNG writes are complete at
