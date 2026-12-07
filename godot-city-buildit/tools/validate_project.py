@@ -940,7 +940,7 @@ for level_contract in [
     'var is_villa_tower := str(definition.get("subtype", "")) == "villa" and upgrade_stage >= 4',
     'return not is_starter_villa and not is_villa_tower',
     'elif category == "commercial":',
-    'if not model_path.ends_with(".tscn"): ',
+    'if not model_path.ends_with(".tscn"):',
     'elif category == "industrial":',
     '_build_commercial_identity(w, d, commercial_body_h, d * 0.5, upgrade_stage)',
     '_build_commercial_scene_progression(w, d, upgrade_stage, color, maxf(height, 2.65))',
