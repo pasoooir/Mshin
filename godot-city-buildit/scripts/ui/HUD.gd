@@ -3531,7 +3531,7 @@ func _input(event: InputEvent) -> void:
 		if is_instance_valid(product_grid):
 			for child in product_grid.get_children():
 				var button := child as Button
-				if not is_instance_valid(button) or not button.is_visible_in_tree() or button.disabled or not button.get_global_rect().has_point(event.position):
+				if not is_instance_valid(button) or not button.is_visible_in_tree() or button.disabled or not _native_ui_control_has_point(button, event.position):
 					continue
 				var target_item_id := str(button.get_meta("production_item_id", ""))
 				if target_item_id.is_empty() or int(button.get_meta("production_building_id", 0)) != _production_building.get_instance_id():
@@ -3625,7 +3625,7 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 			return false
 		var target := _native_ui_touch_targets[touch_index] as Control
 		var dragged := bool(_native_ui_touch_dragged.get(touch_index, false))
-		if should_activate_native_ui_touch(event, dragged) and is_instance_valid(target) and target.is_visible_in_tree() and target.get_global_rect().has_point(event.position) and target is BaseButton:
+		if should_activate_native_ui_touch(event, dragged) and is_instance_valid(target) and target.is_visible_in_tree() and _native_ui_control_has_point(target, event.position) and target is BaseButton:
 			var button := target as BaseButton
 			if not button.disabled:
 				if button.toggle_mode:
@@ -3650,6 +3650,16 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 		return true
 	return false
 
+# ScreenTouch positions arrive in viewport coordinates. Convert them through
+# the Control's complete canvas transform before testing local bounds; comparing
+# them directly with get_global_rect() can miss real HUD targets after WebGL
+# stretch/aspect scaling on mobile landscape.
+func _native_ui_control_has_point(control: Control, viewport_position: Vector2) -> bool:
+	if not is_instance_valid(control) or not control.is_visible_in_tree():
+		return false
+	var local_position := control.get_global_transform_with_canvas().affine_inverse() * viewport_position
+	return Rect2(Vector2.ZERO, control.size).has_point(local_position)
+
 func _find_native_ui_touch_target(screen_position: Vector2) -> Control:
 	var scene := get_tree().current_scene
 	if scene == null:
@@ -3657,7 +3667,7 @@ func _find_native_ui_touch_target(screen_position: Vector2) -> Control:
 	var controls := scene.find_children("*", "Control", true, false)
 	for index in range(controls.size() - 1, -1, -1):
 		var control := controls[index] as Control
-		if not is_instance_valid(control) or not control.is_visible_in_tree() or not control.get_global_rect().has_point(screen_position):
+		if not is_instance_valid(control) or not control.is_visible_in_tree() or not _native_ui_control_has_point(control, screen_position):
 			continue
 		var ancestor: Node = control
 		while ancestor != null:
