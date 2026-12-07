@@ -170,6 +170,19 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "cancelled touch release clears all residual movement")
 
 
+	# Restore the fixture so the pre-existing camera tests still start from the
+	# documented opening view and remain independent of this event-level suite.
+	rig.call("_reset_touch_session")
+	rig.global_position = Vector3(25.0, 0.0, 0.0)
+	rig.set("current_zoom", 110.0)
+	rig.set("camera_pitch_degrees", 42.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	rig.set("_orbit_target_degrees", -45.0)
+	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
+	rig.call("_update_camera_transform")
+	rig.call("_refresh_processing")
+
+
 func _dispatch_touch_start(controller: Node, pointer_id: int, position: Vector2) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = pointer_id
