@@ -440,8 +440,8 @@ jobs:
           await dispatchMixedTouch('touchEnd', []);
           await page.waitForTimeout(320);
           const hudTapCalibration = await refreshMixedTouchPixels(false);
-          if (!hudTapCalibration || hudTapCalibration.hudMenuChangedRatio < 0.01) {
-            throw new Error('Measured Residential HUD tap did not activate its visible menu; position=' + JSON.stringify({ x: hudButtonX, y: hudButtonY, canvas: canvasBounds }) + ' pixelDelta=' + JSON.stringify(hudTapCalibration));
+          if (!hudTapCalibration || hudTapCalibration.hudMenuChangedRatio < 0.01 || hudTapCalibration.worldChangedRatio > 0.18) {
+            throw new Error('Measured MoreActionsButton tap was not isolated to the HUD; position=' + JSON.stringify({ x: hudButtonX(), y: hudButtonY, canvas: canvasBounds }) + ' pixelDelta=' + JSON.stringify(hudTapCalibration));
           }
           console.log('[mixed-touch calibration] ' + JSON.stringify({ position: { x: hudButtonX(), y: hudButtonY }, pixelDelta: hudTapCalibration }));
           hudActionsExpanded = true;
