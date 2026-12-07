@@ -206,3 +206,8 @@ This is a code-implemented progression path, not visual acceptance. Validate all
 ### Industrial six-stage architecture — phase 3 implementation
 
 Every industrial building now receives a shared six-stage architectural progression, including authored GLTF bases and procedural factories. Stage 2 adds a connected production annex and second loading bay; stage 3 adds a raised processing hall and clerestory; stage 4 adds twin storage silos; stage 5 links production and storage with an elevated pipe gantry; stage 6 adds a glazed control room and a high exhaust stack. Factory tier identity remains a separate layer and is not substituted for upgrade stage. This is code-implemented only: each factory type and all six levels require in-game gallery review, overlap/clipping checks, and Save/Load verification before visual acceptance.
+
+
+### Services and parks six-stage architecture — phase 4 implementation
+
+The procedural park path now receives the real upgrade stage, matching the authored-model path; this prevents procedural parks from remaining visually frozen at level 1. Park level 6 gains a roofed pavilion structure. Service facilities receive a shared stage-aware architecture pass, including dedicated additions for wind power and water towers that previously lacked a complete progression, plus a level-6 elevated operations/control volume across service families. Existing fire, police, clinic, water, sewage, waste, and power identities remain in place. Visual acceptance is pending a complete in-game gallery across every service type and park, with plot-boundary, overlap, camera-scale and Save/Load checks.
