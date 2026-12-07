@@ -162,6 +162,19 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 31)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "pinch completion releases both pointer owners")
 
+	# With a horizontal finger baseline, vertical motion must tilt rather than zoom.
+	var tilt_first := center + Vector2(-70.0, 0.0)
+	var tilt_second := center + Vector2(70.0, 0.0)
+	_dispatch_touch_start(rig, 51, tilt_first)
+	_dispatch_touch_start(rig, 52, tilt_second)
+	var pitch_before_tilt := float(rig.get("camera_pitch_degrees"))
+	var zoom_before_tilt := float(rig.get("current_zoom"))
+	_dispatch_touch_drag(rig, 52, tilt_second + Vector2(0.0, 20.0))
+	_check(absf(float(rig.get("camera_pitch_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt applies during the active drag event")
+	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "tangential vertical movement is not misclassified as pinch zoom")
+	_dispatch_touch_release(rig, 52)
+	_dispatch_touch_release(rig, 51)
+
 	# OS cancellation must clear every pointer and every pending motion value.
 	_dispatch_touch_start(rig, 41, center)
 	rig.set("pan_velocity", Vector2(80.0, 40.0))
