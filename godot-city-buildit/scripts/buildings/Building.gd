@@ -410,10 +410,13 @@ func _create_visual() -> void:
 					Color(0.88, 0.82, 0.69), Color(0.24, 0.43, 0.54),
 					is_apartment, is_farm
 				)
-			elif category == "commercial" and not model_path.ends_with(".tscn"):
-				var commercial_floors := 1 if upgrade_stage < 3 else (2 if upgrade_stage < 5 else 3)
-				var commercial_body_h := height if commercial_floors == 1 else maxf(height, 2.0 + float(commercial_floors - 1) * 1.25)
-				_build_commercial_identity(w, d, commercial_body_h, d * 0.5, upgrade_stage)
+			elif category == "commercial":
+				# Fixed authored scenes must not freeze the visual upgrade path.
+				if not model_path.ends_with(".tscn"):
+					var commercial_floors := 1 if upgrade_stage < 3 else (2 if upgrade_stage < 5 else 3)
+					var commercial_body_h := height if commercial_floors == 1 else maxf(height, 2.0 + float(commercial_floors - 1) * 1.25)
+					_build_commercial_identity(w, d, commercial_body_h, d * 0.5, upgrade_stage)
+				_build_commercial_scene_progression(w, d, upgrade_stage, color, maxf(height, 2.65))
 			elif category == "industrial":
 				_build_industrial_identity(w, d, height, upgrade_stage)
 			elif category == "service":
@@ -966,9 +969,11 @@ func _build_commercial(w: float, d: float, height: float, color: Color) -> void:
 	var is_food := subtype.contains("restaurant") or subtype.contains("fast_food") or building_type.contains("fast_food")
 	if building_type == "building_supplies" or subtype == "building_supplies":
 		_build_building_supplies_showcase(w, d, height, color)
+		_build_commercial_scene_progression(w, d, stage, color, maxf(height, 2.15))
 		return
 	if building_type == "art_supplies" or subtype == "art":
 		_build_art_supplies_showcase(w, d, height, color)
+		_build_commercial_scene_progression(w, d, stage, color, maxf(height, 2.25))
 		return
 	var wall := Color(0.73, 0.59, 0.43).lerp(color, 0.20)
 	var wall_shadow := wall.darkened(0.19)
@@ -1039,6 +1044,50 @@ func _build_commercial(w: float, d: float, height: float, color: Color) -> void:
 		6:
 			_add_box(Vector3(w * 0.48, 0.82, d * 0.42), Vector3(0, body_h + 0.94, -d * 0.16), glass)
 			_add_box(Vector3(w * 0.56, 0.14, d * 0.50), Vector3(0, body_h + 1.42, -d * 0.16), roof)
+
+
+func _build_commercial_scene_progression(
+	w: float, d: float, stage_value: int, base_color: Color, base_height: float
+) -> void:
+	# Fixed authored shop scenes remain the trade-specific base. These connected
+	# architectural additions create a measurable new generation at every level.
+	var stage := clampi(stage_value, 1, 6)
+	if stage < 2:
+		return
+	var wall := base_color.lightened(0.10)
+	var wall_shadow := base_color.darkened(0.20)
+	var glass := Color(0.16, 0.38, 0.48)
+	var trim := Color(0.84, 0.78, 0.64)
+	var roof := Color(0.28, 0.32, 0.34)
+	var upper_y := maxf(base_height, 2.65)
+
+	if stage >= 2:
+		# Level 2: connected side annex with its own street-facing glazing.
+		_add_box(Vector3(w * 0.34, 1.42, d * 0.48), Vector3(w * 0.31, 1.05, -d * 0.10), wall)
+		_add_box(Vector3(w * 0.30, 0.72, 0.055), Vector3(w * 0.31, 1.02, d * 0.145), glass)
+		_add_box(Vector3(w * 0.38, 0.12, d * 0.52), Vector3(w * 0.31, 1.82, -d * 0.10), trim)
+	if stage >= 3:
+		# Level 3: a distinct upper-floor volume, not merely a taller sign band.
+		_add_box(Vector3(w * 0.68, 0.92, d * 0.52), Vector3(-w * 0.06, upper_y + 0.46, -d * 0.18), wall_shadow)
+		for bay in range(3):
+			var x := -w * 0.28 + float(bay) * w * 0.22
+			_add_box(Vector3(w * 0.14, 0.48, 0.065), Vector3(x, upper_y + 0.48, d * 0.09), glass)
+		_add_box(Vector3(w * 0.72, 0.12, d * 0.56), Vector3(-w * 0.06, upper_y + 0.96, -d * 0.18), trim)
+	if stage >= 4:
+		# Level 4: a vertical corner stair/tower changes the overall silhouette.
+		_add_box(Vector3(w * 0.22, 1.48, d * 0.24), Vector3(-w * 0.34, upper_y + 0.70, -d * 0.28), wall)
+		_add_box(Vector3(w * 0.25, 0.14, d * 0.28), Vector3(-w * 0.34, upper_y + 1.48, -d * 0.28), roof)
+		_add_box(Vector3(w * 0.10, 0.82, 0.06), Vector3(-w * 0.34, upper_y + 0.68, -d * 0.145), glass)
+	if stage >= 5:
+		# Level 5: usable rooftop terrace with a clearly framed canopy.
+		for side in [-1.0, 1.0]:
+			_add_box(Vector3(0.075, 0.92, 0.075), Vector3(side * w * 0.22, upper_y + 1.62, d * 0.18), trim)
+		_add_box(Vector3(w * 0.52, 0.10, d * 0.34), Vector3(0, upper_y + 2.10, d * 0.18), roof)
+	if stage >= 6:
+		# Level 6: glazed rooftop pavilion and a projecting architectural crown.
+		_add_box(Vector3(w * 0.46, 0.68, d * 0.38), Vector3(0, upper_y + 2.48, -d * 0.18), glass)
+		_add_box(Vector3(w * 0.54, 0.16, d * 0.46), Vector3(0, upper_y + 2.90, -d * 0.18), trim)
+		_add_box(Vector3(w * 0.70, 0.10, d * 0.62), Vector3(0, upper_y + 3.02, -d * 0.18), roof)
 
 
 func _build_commercial_identity(w: float, d: float, body_h: float, front: float, stage: int) -> void:
