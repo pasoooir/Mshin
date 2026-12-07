@@ -155,3 +155,42 @@ A shared procedural PBR surface library is now integrated into the procedural me
 7. Full mobile visual/performance validation and evidence-backed README update.
 
 This is a multi-stage asset production milestone. A planning document or successful importer test is not completion of the visual work.
+
+## Mandatory per-Level architectural progression audit — 2026-12-07
+
+The repository-wide README contract now requires a real, camera-readable architectural change at every actual upgrade level. This section records the baseline findings from the current `Building.gd`; it is not a visual-completion claim.
+
+| Family | Current implementation evidence | Confirmed gap against the mandatory contract |
+|---|---|---|
+| Residential | `_build_residential_level_architecture()` has separate milestone branches for villa/apartment/farm progression; the procedural residential path also changes floor count, openings, roof and farm equipment. | Requires per-type, per-level in-game gallery and visual regression. Existing code presence does not prove all silhouettes pass at normal mobile zoom. |
+| Commercial | `_build_commercial()` uses six stages, but its main floor-count bands are 1 floor for stages 1–2, 2 floors for 3–4, and 3 floors for 5–6. `_build_commercial_identity()` adds trade-specific elements and later roof additions. | Stages within each pair do not have a guaranteed distinct architectural generation. Dedicated `.tscn` shop models also need an explicit stage-variation path; attaching a fixed scene is not evidence of level progression. |
+| Industrial | `_build_industrial()` has stage-dependent massing/details and `_build_industrial_identity()` distinguishes factory tiers. | Tier identity and upgrade-stage identity are separate. The identity function's additional roof/skylight milestone begins at stage 4; all consecutive stages still require evidence of distinct architecture for every factory type. |
+| Services | `_build_service_identity()` is called without an upgrade-stage argument. | No stage-aware service identity exists in this path. Each real service upgrade stage must change the facility's functional massing/equipment, not only its base height or color. |
+| Parks | `_build_park()` builds a fixed pocket-park composition and receives no upgrade stage. | No stage-aware park evolution is implemented. Park family expansion (larger parks, botanical gardens and recreation spaces) is also not confirmed in the current catalog. |
+| Historic / cultural | No dedicated buildable museum, library, arts/cultural center, performing-arts venue or historic landmark family is confirmed by the current inventory. | Catalog, placement definitions, local assets/builders, persistence and gameplay integration are still required before these can be called implemented. |
+
+### Mandatory visual progression profile
+
+For every buildable type, create a profile keyed by exact building type ID and actual progression stage. Each stage record must state:
+
+- the architectural intent and a one-sentence description of the new generation;
+- the intended silhouette and massing change;
+- facade/opening and roof treatment;
+- functional equipment/props specific to the building's use;
+- materials and authored palette;
+- footprint, scale, pivot and placement/rotation compatibility;
+- model/scene/builder source and local asset provenance;
+- expected visible difference from the immediately preceding stage.
+
+A stage is incomplete until its profile is implemented and its in-game output is reviewed. Recoloring, scaling, a sign swap, or a few unrelated props cannot be the sole difference.
+
+### Visual evidence and regression gate
+
+- Capture all real upgrade stages from a fixed game camera, fixed lighting and fixed grid scale.
+- Compare adjacent stages, including silhouettes and occupied bounds; do not rely on source-code string checks as proof of visual difference.
+- Verify that upgrade completion swaps/rebuilds the correct visual, that no old-stage geometry remains, and that Save/Load restores the exact stage.
+- Keep a clear status per type: `not_started`, `in_progress`, `code_implemented`, `visual_review_pending`, or `accepted`. Only the last status means visually accepted.
+- Record screenshots, test runs and performance measurements. Chromium viewport checks are not physical Android acceptance.
+
+This audit must be refreshed from the live main-branch catalog before each asset-production phase. Never infer completion from an old PR, a planning document, a registry entry, or a successful headless test alone.
+
