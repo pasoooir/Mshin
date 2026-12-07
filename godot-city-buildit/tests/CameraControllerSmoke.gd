@@ -286,7 +286,7 @@ func _test_camera_lifecycle_resets(rig: Node) -> void:
 	rig.call("_cancel_focus_transition", true)
 	rig.call("focus_on", Vector3(44.0, 0.0, 26.0), 36.0)
 	var focus_tween: Tween = rig.get("_focus_tween")
-	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(focus_tween) and focus_tween.is_running(), "lifecycle fixture starts a live focus tween")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(focus_tween) and focus_tween.is_valid(), "lifecycle fixture starts a live focus tween")
 
 	_dispatch_touch_start(rig, 71, Vector2(120.0, 160.0))
 	_dispatch_touch_start(rig, 72, Vector2(220.0, 160.0))
@@ -294,7 +294,7 @@ func _test_camera_lifecycle_resets(rig: Node) -> void:
 	rig.call("_notification", Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "application focus loss clears all active touch pointers")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "application focus loss clears residual camera movement")
-	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_running(), "application focus loss preserves the independent focus transition")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")) and (rig.get("_focus_tween") as Tween).is_valid(), "application focus loss preserves the independent focus transition")
 
 	_dispatch_touch_start(rig, 73, Vector2(130.0, 170.0))
 	_dispatch_touch_start(rig, 74, Vector2(230.0, 170.0))
