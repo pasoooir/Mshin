@@ -236,12 +236,16 @@ The public-architecture catalog now includes a Performing Arts Hall, Public Plaz
 
 Evidence files are stored locally by the game in user://visual_acceptance/. Gallery opening does not save, reload, or mutate the active city.
 
-## Building visual acceptance — phase 8 implementation
+## Building visual acceptance — phases 8–10
 
-- [x] Extend the renderer-backed public-architecture smoke test to measure generated mesh bounds against each type's occupied plot, for all six upgrade stages. A 0.65 m tolerance is reserved for intentional eaves/fascia; larger plot spill fails the check.
-- [x] Add regression contracts proving region snapshots persist the exact upgrade stage and quarter-turn rotation, and restoration passes both values back into building placement.
-- [ ] Add and inspect fixed-camera comparison captures for every catalog type and every real upgrade stage; automated mesh bounds are not a substitute for image review.
+- [x] Extend renderer-backed public-architecture tests to measure generated mesh bounds against occupied plots at all six stages, with a documented 0.65 m eaves/fascia tolerance.
+- [x] Lock Save/Load source contracts for exact upgrade stage and quarter-turn rotation.
+- [x] Add the in-game six-stage gallery overlay using the production Building scene and builder path; keep it isolated from active-city save/state.
+- [x] Add a renderer-backed full-catalog sweep that captures one fixed-camera PNG per buildable catalog type, records per-stage mesh counts/bounds and adjacent-stage pixel-delta ratios, and uploads a manifest plus images as a CI artifact.
+- [ ] Human-review every catalog PNG; low adjacent-stage pixel deltas are flagged for manual review, never auto-approved.
 - [ ] Complete occupied-cell/adjacent-building overlap tests for every rotated footprint and type.
 - [ ] Run rendered Save/Load visual restoration, including representative stage 1, intermediate and maximum-stage buildings.
 - [ ] Review normal gameplay camera scale/readability and compare frame-time/memory budgets before and after the gallery run.
 - [ ] Complete a 30-second landscape test on a physical Android device. Chromium mobile viewport and CI are not physical-device acceptance.
+
+The full-catalog renderer sweep is a screening and evidence-generation gate, not human visual approval. Its PNGs and `manifest.json` are uploaded in the `mshin-webgl-browser-acceptance-<commit>` artifact under `building-gallery/`.

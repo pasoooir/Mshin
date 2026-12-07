@@ -265,3 +265,12 @@ These are local procedural builders using the existing PBR surface library and s
 Phase 8 adds renderer-backed plot-envelope checks for the three phase-7 public architecture types across all six actual upgrade stages. The test measures generated mesh bounds against the catalog footprint with a documented 0.65 m tolerance for eaves and fascia; it does not treat mesh-count growth alone as proof of plot fit. GameplaySmoke also locks the Save/Load contract: each building snapshot stores its exact `upgrade_stage` and quarter-turn rotation, and region restoration passes both values through the normal BuildManager placement path.
 
 **Acceptance status remains pending** for full-catalog fixed-camera captures, rotated occupied-cell collision/overlap review, rendered Save/Load comparison, normal-camera readability, performance comparison and physical Android testing. Passing source/catalog and renderer-backed checks is not equivalent to visual acceptance of every building family.
+
+
+### Full-catalog rendered gallery sweep — phase 10
+
+The automated acceptance runner instantiates the same in-game `BuildingGallery.gd` overlay and uses its production `Building.tscn` / `Building._create_visual()` path for every ID currently present in `BuildManager.building_types`. For each catalog type it renders every real stage up to the catalog's `max_stage`, exports a fixed-camera PNG, and writes a JSON manifest with category, footprint, per-stage transformed mesh bounds/counts, and adjacent-stage pixel-delta ratios.
+
+The workflow runs this sweep with Godot 4.3 GL Compatibility under Xvfb/software rendering and uploads the output alongside the existing browser visual evidence. Each record remains `visual_review_pending`. Pixel-delta ratios are diagnostic flags only: they are not image-quality scores and must not automatically set a building to `accepted`.
+
+Remaining acceptance work: inspect every PNG for silhouette, facade, roof, clipping and normal-camera readability; add rotated adjacency/overlap and rendered Save/Load visual checks; profile gallery/game frame time and memory; complete physical Android landscape review.
