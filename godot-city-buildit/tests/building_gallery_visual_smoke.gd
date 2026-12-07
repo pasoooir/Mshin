@@ -60,8 +60,14 @@ func _run_acceptance() -> void:
 		await get_tree().process_frame
 
 		var expected_stages := clampi(int(definition.get("max_stage", 6)), 1, 6)
-		if _gallery._displayed_buildings.size() != expected_stages:
-			_fail("%s: expected %d stage previews, rendered %d" % [type_id, expected_stages, _gallery._displayed_buildings.size()])
+		var scene_preview_count := 0
+		for child in _gallery._display_root.get_children():
+			if str(child.name).begins_with("Preview_"):
+				scene_preview_count += 1
+		if _gallery._displayed_buildings.size() != expected_stages or scene_preview_count != expected_stages:
+			_fail("%s: expected %d stage previews, tracked %d and present in scene %d" % [
+				type_id, expected_stages, _gallery._displayed_buildings.size(), scene_preview_count
+			])
 			continue
 
 		var image: Image = _gallery._viewport.get_texture().get_image()
