@@ -5254,13 +5254,42 @@ func _test_public_object_catalog_and_architecture() -> void:
 				probe._build_cultural_identity(5.1, 3.4, 2.45 + float(stage - 1) * 0.18, definition.get("color", Color.WHITE), stage)
 			else:
 				probe._build_park(5.1, 5.1, definition.get("color", Color.WHITE), stage)
-			var mesh_count := probe.mesh_root.find_children("*", "MeshInstance3D", true, false).size()
+			var mesh_nodes := probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
+			var mesh_count := mesh_nodes.size()
 			_check(mesh_count > 0, "Public architecture stage must produce real mesh geometry: %s stage %d" % [type_id, stage])
+			# Measure generated geometry against the authored occupied plot.
+			# The small tolerance permits eaves/fascia, not a second plot's worth of spill.
+			var mesh_bounds := AABB()
+			var has_mesh_bounds := false
+			for mesh_variant in mesh_nodes:
+				var mesh_instance := mesh_variant as MeshInstance3D
+				if mesh_instance == null or mesh_instance.mesh == null:
+					continue
+				var local_bounds: AABB = mesh_instance.mesh.get_aabb().transformed(mesh_instance.transform)
+				mesh_bounds = local_bounds if not has_mesh_bounds else mesh_bounds.merge(local_bounds)
+				has_mesh_bounds = true
+			var footprint_width := float(definition["size"].x) * 1.7
+			var footprint_depth := float(definition["size"].y) * 1.7
+			const PLOT_OVERHANG_TOLERANCE := 0.65
+			_check(has_mesh_bounds, "Public architecture must expose measurable occupied geometry: %s stage %d" % [type_id, stage])
+			if has_mesh_bounds:
+				_check(
+					mesh_bounds.position.x >= -footprint_width * 0.5 - PLOT_OVERHANG_TOLERANCE
+					and mesh_bounds.end.x <= footprint_width * 0.5 + PLOT_OVERHANG_TOLERANCE
+					and mesh_bounds.position.z >= -footprint_depth * 0.5 - PLOT_OVERHANG_TOLERANCE
+					and mesh_bounds.end.z <= footprint_depth * 0.5 + PLOT_OVERHANG_TOLERANCE,
+					"Public architecture geometry must remain within its occupied plot plus eave tolerance: %s stage %d bounds=%s footprint=%sx%s" % [type_id, stage, str(mesh_bounds), str(footprint_width), str(footprint_depth)]
+				)
 			if stage > 1:
 				_check(mesh_count > int(previous_counts[type_id]), "Public architecture stage must add a distinct cumulative structural feature: %s stage %d" % [type_id, stage])
 			previous_counts[type_id] = mesh_count
 			probe.mesh_root.free()
 			probe.free()
+	# Save/Load must persist both the architectural generation and its rotation.
+	var save_source := FileAccess.get_file_as_string("res://scripts/autoload/SaveManager.gd")
+	_check(save_source.contains("\\\"stage\\\": int(building.upgrade_stage)"), "City snapshots must persist the actual architectural upgrade stage.")
+	_check(save_source.contains("\\\"rotation_quarters\\\": posmod(roundi(building.rotation.y / (PI * 0.5)), 4)"), "City snapshots must persist the building's quarter-turn orientation.")
+	_check(save_source.contains("int(saved_building.get(\\\"stage\\\", 1))") and save_source.contains("int(saved_building.get(\\\"rotation_quarters\\\", 0))"), "Region restoration must pass the saved stage and orientation back into placement.")
 
 
 func _test_regional_building_and_material_gates() -> void:
