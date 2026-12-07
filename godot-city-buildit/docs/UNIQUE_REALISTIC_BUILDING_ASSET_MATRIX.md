@@ -196,6 +196,12 @@ This audit must be refreshed from the live main-branch catalog before each asset
 
 
 
+### In-game gallery and visual evidence implementation — phase 9
+
+The in-game gallery is an overlay on the live city HUD, not a scene replacement. It reads the live BuildManager catalog, filters by category/type, and creates one preview per actual stage using the production Building scene and _create_visual() renderer path. The preview world is isolated in a SubViewport with fixed initial lighting/framing; mouse/touch drag orbits the display and wheel/touch drag adjusts zoom. It captures a PNG and a JSON report containing stage mesh counts and transformed mesh bounds under user://visual_acceptance/.
+
+The capture/report pipeline is evidence generation only. All types remain visual_review_pending until actual images are inspected at normal gameplay scale. No automated geometry count, bounds measurement or successful import may mark a building visually accepted. Image-difference thresholds must be established only after representative baseline captures have been reviewed and approved.
+
 ### Commercial six-stage scene progression — phase 2 implementation
 
 The commercial scene path must never return immediately after attaching a fixed authored .tscn and thereby freeze the building's appearance. The new _build_commercial_scene_progression() adds cumulative architectural generations to external commercial models and the two procedural showcase shops: stage 2 adds a connected side annex; stage 3 adds a second-floor volume and glazing; stage 4 adds a vertical corner tower; stage 5 adds a rooftop terrace canopy; stage 6 adds a glazed rooftop pavilion and crown. The underlying authored scene remains responsible for the shop's trade identity.
