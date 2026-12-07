@@ -41,6 +41,7 @@ var _next_stage_button: Button
 var _selected_stage := 1
 var _mobile_layout := false
 var _compact_landscape := false
+var _rebuild_generation := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -217,6 +218,10 @@ func _build_preview_world() -> void:
 	_viewport.size_2d_override = Vector2i(1280, 600)
 	_viewport.size_2d_override_stretch = true
 	_viewport.own_world_3d = true
+	# Create and assign the preview world explicitly. This avoids relying on the
+	# SubViewportContainer parent-world inheritance path in browser/mobile builds.
+	_viewport.world_3d = World3D.new()
+	_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_viewport_container.add_child(_viewport)
 
@@ -322,15 +327,30 @@ func _on_type_selected(index: int) -> void:
 	_rebuild_gallery()
 
 func _rebuild_gallery() -> void:
-	for building in _displayed_buildings:
-		if is_instance_valid(building):
-			building.queue_free()
+	# Every rebuild supersedes the previous asynchronous build. This prevents
+	# overlapping category/type changes from appending duplicate stage previews.
+	_rebuild_generation += 1
+	var generation := _rebuild_generation
 	_displayed_buildings.clear()
+	if is_instance_valid(_display_root):
+		for child in _display_root.get_children():
+			if child is Building:
+				_display_root.remove_child(child)
+				child.queue_free()
+	# queue_free() is deferred. Wait until the old instances have actually left
+	# the scene tree before creating same-named replacement previews.
+	await get_tree().process_frame
+	if generation != _rebuild_generation:
+		return
 	if _selected_type.is_empty() or not BuildManager.building_types.has(_selected_type):
 		_summary_label.text = "No buildable catalog entries exist in this family."
 		return
 	await get_tree().process_frame
+	if generation != _rebuild_generation:
+		return
 	await get_tree().process_frame
+	if generation != _rebuild_generation:
+		return
 	var definition: Dictionary = BuildManager.building_types[_selected_type]
 	_max_visible_stage = clampi(int(definition.get("max_stage", 6)), 1, 6)
 	var footprint: Vector2i = definition.get("size", Vector2i(2, 2))
@@ -361,6 +381,17 @@ func _rebuild_gallery() -> void:
 		building.upgrade_stage = stage
 		building.position = Vector3(float(stage - first_stage) * spacing, 0.0, 0.0)
 		_display_root.add_child(building)
+		# Wait until @onready references and the production scene are fully ready
+		# before invoking the procedural visual builder.
+		await get_tree().process_frame
+		if generation != _rebuild_generation:
+			return
+		if not is_instance_valid(building):
+			continue
+		building.visible = true
+		if is_instance_valid(building.mesh_root):
+			building.mesh_root.visible = true
+			building.mesh_root.scale = Vector3.ONE
 		building._create_visual()
 		_displayed_buildings.append(building)
 	_update_camera_fit(total_width, footprint_depth)
@@ -369,7 +400,18 @@ func _rebuild_gallery() -> void:
 		category_name, str(definition.get("name", _selected_type)),
 		footprint.x, footprint.y, _max_visible_stage
 	]
-	_status_label.text = "Same Building scene + procedural/model builder as gameplay. Drag to orbit; wheel to zoom."
+	await RenderingServer.frame_post_draw
+	if generation != _rebuild_generation:
+		return
+	var visible_mesh_count := 0
+	for preview in _displayed_buildings:
+		if is_instance_valid(preview):
+			visible_mesh_count += preview.find_children("*", "MeshInstance3D", true, false).size()
+	if visible_mesh_count <= 0:
+		_status_label.text = "PREVIEW ERROR: no building geometry was generated. Re-select this type to retry."
+		push_error("[BuildingGallery] Preview produced no MeshInstance3D nodes for %s" % _selected_type)
+	else:
+		_status_label.text = "Preview ready · %d mesh parts · Drag to rotate; swipe to zoom." % visible_mesh_count
 
 func _update_camera_fit(total_width: float, footprint_depth: float) -> void:
 	var viewport_size := _viewport_container.size
@@ -377,8 +419,8 @@ func _update_camera_fit(total_width: float, footprint_depth: float) -> void:
 		viewport_size = Vector2(_viewport.size)
 	if viewport_size.x < 32.0 or viewport_size.y < 32.0:
 		viewport_size = Vector2(1280.0, 600.0)
-	_viewport.size = Vector2i(maxi(1, int(viewport_size.x)), maxi(1, int(viewport_size.y)))
-	_viewport.size_2d_override = _viewport.size
+	# SubViewportContainer.stretch owns the SubViewport dimensions. Do not
+	# assign SubViewport.size here: Godot rejects manual sizing while stretch is on.
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var aspect := maxf(0.65, viewport_size.x / maxf(1.0, viewport_size.y))
 	var fit_width := total_width / (2.0 * aspect) * (1.22 if _mobile_layout else 1.18)
