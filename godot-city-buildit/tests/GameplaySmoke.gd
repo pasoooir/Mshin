@@ -5277,17 +5277,17 @@ func _test_public_object_catalog_and_architecture() -> void:
 				var local_bounds: AABB = mesh_instance.transform * mesh_instance.mesh.get_aabb()
 				mesh_bounds = local_bounds if not has_mesh_bounds else mesh_bounds.merge(local_bounds)
 				has_mesh_bounds = true
-			var stage_footprint_size: Vector2i = definition.get("size", Vector2i.ZERO)
-			var footprint_width: float = float(stage_footprint_size.x) * 1.7
-			var footprint_depth: float = float(stage_footprint_size.y) * 1.7
+			var measured_plot_size: Vector2i = definition.get("size", Vector2i.ZERO)
+			var measured_plot_width: float = float(measured_plot_size.x) * 1.7
+			var measured_plot_depth: float = float(measured_plot_size.y) * 1.7
 			var plot_overhang_tolerance := 0.65
 			_check(has_mesh_bounds, "Public architecture must expose measurable occupied geometry: %s stage %d" % [type_id, stage])
 			if has_mesh_bounds:
 				_check(
-					mesh_bounds.position.x >= -footprint_width * 0.5 - plot_overhang_tolerance
-					and mesh_bounds.end.x <= footprint_width * 0.5 + plot_overhang_tolerance
-					and mesh_bounds.position.z >= -footprint_depth * 0.5 - plot_overhang_tolerance
-					and mesh_bounds.end.z <= footprint_depth * 0.5 + plot_overhang_tolerance,
+					mesh_bounds.position.x >= -measured_plot_width * 0.5 - plot_overhang_tolerance
+					and mesh_bounds.end.x <= measured_plot_width * 0.5 + plot_overhang_tolerance
+					and mesh_bounds.position.z >= -measured_plot_depth * 0.5 - plot_overhang_tolerance
+					and mesh_bounds.end.z <= measured_plot_depth * 0.5 + plot_overhang_tolerance,
 					"Public architecture geometry must remain within its occupied plot plus eave tolerance: %s stage %d bounds=%s footprint=%sx%s" % [type_id, stage, str(mesh_bounds), str(footprint_width), str(footprint_depth)]
 				)
 			if stage > 1:
