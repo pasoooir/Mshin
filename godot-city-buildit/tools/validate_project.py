@@ -964,6 +964,9 @@ for level_contract in [
     "# Utility structures that previously had no stage-specific form now gain connected infrastructure.",
     "# Level 6 is a clear architectural milestone for every service family: a connected elevated operations volume.",
     '_build_park(w, d, color, clampi(upgrade_stage, 1, 6))',
+    '"specialization":',
+    '_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))',
+    'func _build_cultural_identity(w: float, d: float, height: float, color: Color, stage: int) -> void:',
 
     'BuildingModelLoader.attach_model(mesh_root, model_path, model_scale) != null:',
     'match stage:',
@@ -991,6 +994,19 @@ for level_contract in [
 ]:
     if level_contract not in building_source:
         errors.append(f"Residential level architecture contract is missing: {level_contract}")
+
+# Historic and cultural specializations must be real catalog entries and reachable from the existing specialization groups.
+for cultural_type in ["city_museum", "public_library", "arts_center", "historic_landmark"]:
+    if f'"{cultural_type}":' not in build_manager:
+        errors.append(f"Historic/cultural building catalog entry is missing: {cultural_type}")
+hud_catalog_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
+for cultural_group_contract in [
+    '\"id\":\"education\", \"label\":\"Education\", \"buildings\":[\"public_library\"]',
+    '\"id\":\"entertainment\", \"label\":\"Entertainment\", \"buildings\":[\"arts_center\"]',
+    '\"id\":\"landmarks\", \"label\":\"Landmarks\", \"buildings\":[\"city_museum\", \"historic_landmark\"]',
+]:
+    if cultural_group_contract not in hud_catalog_source:
+        errors.append(f"Historic/cultural specialization menu contract is missing: {cultural_group_contract}")
 
 # Residential service coverage is advisory for upgrades, while road access,
 # construction state and physical materials remain hard prerequisites.
