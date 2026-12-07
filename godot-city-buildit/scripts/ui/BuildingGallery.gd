@@ -181,9 +181,9 @@ func _build_preview_world() -> void:
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = 23.0
 	_camera.position = Vector3(0.0, 24.0, 34.0)
+	_viewport.add_child(_camera)
 	_camera.look_at(Vector3(0.0, 2.0, 0.0), Vector3.UP)
 	_camera.current = true
-	_viewport.add_child(_camera)
 
 func _populate_categories() -> void:
 	_category_option.clear()
