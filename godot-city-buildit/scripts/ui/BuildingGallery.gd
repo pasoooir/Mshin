@@ -353,6 +353,7 @@ func _update_camera_fit(total_width: float, footprint_depth: float) -> void:
 	if viewport_size.x < 1.0 or viewport_size.y < 1.0:
 		viewport_size = Vector2(_viewport.size)
 	_viewport.size = Vector2i(maxi(1, int(viewport_size.x)), maxi(1, int(viewport_size.y)))
+	_viewport.size_2d_override = _viewport.size
 	var aspect := maxf(0.65, viewport_size.x / maxf(1.0, viewport_size.y))
 	var fit_width := total_width / (2.0 * aspect) * (1.22 if _mobile_layout else 1.18)
 	_camera.size = clampf(maxf(10.0 if _mobile_layout else 15.0, fit_width), 10.0 if _mobile_layout else 15.0, 42.0)
