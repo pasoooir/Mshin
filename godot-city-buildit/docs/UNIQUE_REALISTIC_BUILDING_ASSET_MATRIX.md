@@ -252,3 +252,10 @@ Phase 7 fills the remaining public-space and civic-venue gaps without introducin
 | `botanical_garden` | park / 3×3 | Curated planting beds, cross paths and central glasshouse | Propagation wing, arboretum pergola, second conservatory, reflecting pool and open public pavilion |
 
 These are local procedural builders using the existing PBR surface library and standard placement/save systems. They add no runtime downloads, new service capacity, transit simulation or changes to existing building costs/unlocks. The three new catalog entries use explicit Mshin-only balance values. Code/catalog/menu/icon/move/BOM regression coverage is added; actual six-stage in-game screenshots, plot-boundary and collision review, Save/Load visual restoration, normal-camera readability and physical Android performance remain pending.
+
+ 
+### Final visual acceptance — phase 8
+
+Phase 8 adds renderer-backed plot-envelope checks for the three phase-7 public architecture types across all six actual upgrade stages. The test measures generated mesh bounds against the catalog footprint with a documented 0.65 m tolerance for eaves and fascia; it does not treat mesh-count growth alone as proof of plot fit. GameplaySmoke also locks the Save/Load contract: each building snapshot stores its exact `upgrade_stage` and quarter-turn rotation, and region restoration passes both values through the normal BuildManager placement path.
+
+**Acceptance status remains pending** for full-catalog fixed-camera captures, rotated occupied-cell collision/overlap review, rendered Save/Load comparison, normal-camera readability, performance comparison and physical Android testing. Passing source/catalog and renderer-backed checks is not equivalent to visual acceptance of every building family.
