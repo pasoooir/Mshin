@@ -972,6 +972,7 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 	probe_button.text = "TEST"
 	probe_button.position = Vector2(12.0, 12.0)
 	probe_button.size = Vector2(76.0, 76.0)
+	probe_button.scale = Vector2(1.15, 0.90)
 	probe_button.z_index = 4096
 	probe_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud.add_child(probe_button)
@@ -979,6 +980,9 @@ func _test_mixed_hud_world_touch_isolation(city_input: Node, camera: Node) -> vo
 	probe_button.pressed.connect(func(): activation_count[0] += 1)
 	await get_tree().process_frame
 	var ui_position: Vector2 = probe_button.get_global_transform_with_canvas() * (probe_button.size * 0.5)
+	_check(bool(hud.call("_native_ui_control_has_point", probe_button, ui_position)), "HUD hit-testing must map transformed Control bounds into viewport coordinates.")
+	var outside_ui_position: Vector2 = probe_button.get_global_transform_with_canvas() * Vector2(probe_button.size.x + 5.0, probe_button.size.y * 0.5)
+	_check(not bool(hud.call("_native_ui_control_has_point", probe_button, outside_ui_position)), "HUD hit-testing must reject points outside the transformed Control bounds.")
 	var world_position := get_viewport().get_visible_rect().size * Vector2(0.5, 0.56)
 
 	# Order 1: HUD finger first, then a second finger on the world. The world
