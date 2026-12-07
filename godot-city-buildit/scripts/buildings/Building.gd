@@ -417,9 +417,9 @@ func _create_visual() -> void:
 			elif category == "industrial":
 				_build_industrial_identity(w, d, height, upgrade_stage)
 			elif category == "service":
-				_build_service_identity(w, d, height)
+				_build_service_identity(w, d, height, clampi(upgrade_stage, 1, 6))
 			elif category == "park":
-				_build_park(w, d, color)
+				_build_park(w, d, color, clampi(upgrade_stage, 1, 6))
 			return
 
 	match category:
@@ -981,7 +981,7 @@ func _build_commercial(w: float, d: float, height: float, color: Color) -> void:
 	var sign_edge := sign.lightened(0.22)
 	var stone := Color(0.40, 0.37, 0.32)
 	var roof := Color(0.31, 0.29, 0.26)
-	var floors := 1 if stage < 3 else (2 if stage < 5 else 3)
+	var floors := 1 if stage < 2 else (2 if stage < 4 else (3 if stage < 6 else 4))
 	var body_h := height if floors == 1 else maxf(height, 2.0 + float(floors - 1) * 1.25)
 	_add_box(Vector3(w * 1.02, 0.30, d * 1.02), Vector3(0, 0.15, 0), stone)
 	_add_box(Vector3(w * 0.94, 0.10, d * 0.94), Vector3(0, 0.34, 0), trim_shadow)
@@ -1019,6 +1019,26 @@ func _build_commercial(w: float, d: float, height: float, color: Color) -> void:
 		_add_box(Vector3(w * 0.98, 0.12, d * 0.94), Vector3(0, body_h + 0.49, 0), roof)
 
 	_build_commercial_identity(w, d, body_h, d * 0.5, stage)
+	# Give every intermediate level a distinct architectural milestone.
+	match stage:
+		2:
+			_add_box(Vector3(w * 0.24, body_h * 0.58, d * 0.30), Vector3(w * 0.34, body_h * 0.62, -d * 0.24), wall_light)
+			_add_box(Vector3(w * 0.28, 0.12, d * 0.34), Vector3(w * 0.34, body_h + 0.18, -d * 0.24), trim)
+		3:
+			for balcony_side in [-1.0, 1.0]:
+				_add_box(Vector3(w * 0.30, 0.10, 0.34), Vector3(balcony_side * w * 0.28, body_h * 0.76, d * 0.48), trim_shadow)
+				_add_box(Vector3(w * 0.28, 0.055, 0.055), Vector3(balcony_side * w * 0.28, body_h * 0.88, d * 0.56), trim)
+		4:
+			_add_box(Vector3(w * 0.18, body_h * 0.92, d * 0.20), Vector3(-w * 0.36, body_h * 0.54, -d * 0.30), wall_shadow)
+			_add_box(Vector3(w * 0.22, 0.16, d * 0.24), Vector3(-w * 0.36, body_h + 0.12, -d * 0.30), roof)
+		5:
+			_add_box(Vector3(w * 0.72, 0.12, d * 0.62), Vector3(0, body_h + 0.62, 0), wall_shadow)
+			for pergola_post in [-1.0, 1.0]:
+				_add_box(Vector3(0.08, 0.82, 0.08), Vector3(pergola_post * w * 0.28, body_h + 1.04, -d * 0.22), trim)
+			_add_box(Vector3(w * 0.66, 0.08, d * 0.50), Vector3(0, body_h + 1.46, -d * 0.22), trim)
+		6:
+			_add_box(Vector3(w * 0.48, 0.82, d * 0.42), Vector3(0, body_h + 0.94, -d * 0.16), glass)
+			_add_box(Vector3(w * 0.56, 0.14, d * 0.50), Vector3(0, body_h + 1.42, -d * 0.16), roof)
 
 
 func _build_commercial_identity(w: float, d: float, body_h: float, front: float, stage: int) -> void:
@@ -1440,7 +1460,7 @@ func _build_service(w: float, d: float, height: float, color: Color) -> void:
 	_build_service_identity(w, d, height)
 
 
-func _build_service_identity(w: float, d: float, height: float) -> void:
+func _build_service_identity(w: float, d: float, height: float, stage: int) -> void:
 	var id := building_type
 	var red := Color(0.82, 0.16, 0.12)
 	var blue := Color(0.12, 0.30, 0.62)
@@ -1503,6 +1523,46 @@ func _build_service_identity(w: float, d: float, height: float) -> void:
 			_add_box(Vector3(0.08, 1.15, 0.08), Vector3(0, height + 1.70, -d * 0.12), Color(0.88,0.78,0.42))
 		_:
 			pass
+
+	# Service facilities gain functional capacity and a new architectural volume
+	# as they advance. Keep the additions use-specific and confined to their plot.
+	var service_stage := clampi(stage, 1, 6)
+	if id.begins_with("fire_station"):
+		if service_stage >= 2:
+			_add_box(Vector3(w * 0.26, 1.45, d * 0.34), Vector3(-w * 0.34, 0.82, -d * 0.22), red.darkened(0.12))
+		if service_stage >= 3:
+			_add_box(Vector3(w * 0.14, 2.15, d * 0.16), Vector3(w * 0.38, height + 1.10, -d * 0.28), red)
+		if service_stage >= 4:
+			_add_box(Vector3(w * 0.38, 0.18, d * 0.30), Vector3(0, height + 0.68, -d * 0.30), white)
+		if service_stage >= 5:
+			_add_box(Vector3(w * 0.62, 0.14, d * 0.34), Vector3(0, height + 1.62, -d * 0.22), red)
+	elif id.begins_with("police"):
+		if service_stage >= 2:
+			_add_box(Vector3(w * 0.30, 1.12, d * 0.38), Vector3(-w * 0.34, 0.88, -d * 0.18), white)
+		if service_stage >= 3:
+			_add_box(Vector3(0.12, 1.55, 0.12), Vector3(w * 0.34, height + 1.15, -d * 0.26), blue)
+		if service_stage >= 4:
+			_add_box(Vector3(w * 0.58, 0.18, d * 0.22), Vector3(0, height + 0.48, -d * 0.34), blue.darkened(0.18))
+		if service_stage >= 5:
+			_add_box(Vector3(w * 0.48, 0.72, d * 0.26), Vector3(w * 0.24, height + 0.80, -d * 0.20), white)
+	elif id.begins_with("clinic") or id == "hospital":
+		if service_stage >= 2:
+			_add_box(Vector3(w * 0.28, 1.18, d * 0.40), Vector3(-w * 0.34, 0.94, -d * 0.18), white)
+		if service_stage >= 3:
+			_add_box(Vector3(w * 0.56, 0.18, d * 0.48), Vector3(0, height + 0.52, -d * 0.16), Color(0.72,0.82,0.84))
+		if service_stage >= 4:
+			_add_box(Vector3(w * 0.38, 0.16, d * 0.26), Vector3(0, height + 0.68, front + 0.12), red)
+		if service_stage >= 5:
+			_add_box(Vector3(w * 0.32, 0.10, d * 0.30), Vector3(w * 0.28, height + 0.82, -d * 0.22), Color(0.82,0.86,0.88))
+	elif id != "power_wind" and id != "power_wind_deluxe" and id != "water_tower":
+		if service_stage >= 2:
+			_add_box(Vector3(w * 0.28, 0.92, d * 0.32), Vector3(-w * 0.34, 0.66, -d * 0.20), Color(0.68,0.76,0.76))
+		if service_stage >= 3:
+			_add_cylinder(0.20, 0.24, 0.72, Vector3(w * 0.32, height + 0.48, -d * 0.24), Color(0.48,0.62,0.66))
+		if service_stage >= 4:
+			_add_box(Vector3(w * 0.56, 0.14, d * 0.24), Vector3(0, height + 0.54, -d * 0.32), Color(0.34,0.48,0.54))
+		if service_stage >= 5:
+			_add_box(Vector3(w * 0.18, 1.10, d * 0.18), Vector3(w * 0.34, height + 0.78, -d * 0.28), Color(0.52,0.62,0.66))
 
 
 func _build_wind_turbine() -> void:
@@ -1581,7 +1641,7 @@ func _build_wind_turbine() -> void:
 	_add_box(Vector3(0.22, 0.68, 0.035), Vector3(0, 1.05, 0.22), Color(0.25, 0.31, 0.35))
 
 
-func _build_park(w: float, d: float, color: Color) -> void:
+func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 	# A pocket park has a paved entry, crossing path, planted beds, seating and
 	# a small fountain; it is a miniature public space rather than a green cube.
 	_add_box(Vector3(w * 0.98, 0.15, d * 0.98), Vector3(0, 0.10, 0), Color(0.26,0.48,0.30))
@@ -1596,6 +1656,27 @@ func _build_park(w: float, d: float, color: Color) -> void:
 	for seat in [-1.0, 1.0]:
 		_add_box(Vector3(0.62, 0.12, 0.20), Vector3(seat * w * 0.30, 0.44, d * 0.30), Color(0.48,0.27,0.14))
 		_add_box(Vector3(0.62, 0.38, 0.08), Vector3(seat * w * 0.30, 0.66, d * 0.39), Color(0.48,0.27,0.14))
+	# Park upgrades evolve the public-space layout and its usable features.
+	if stage >= 2:
+		_add_box(Vector3(w * 0.12, 0.10, d * 0.76), Vector3(-w * 0.34, 0.24, 0), Color(0.76,0.72,0.62))
+		_add_box(Vector3(0.10, 0.72, 0.10), Vector3(-w * 0.40, 0.58, d * 0.34), Color(0.42,0.30,0.20))
+		_add_box(Vector3(0.10, 0.72, 0.10), Vector3(-w * 0.40, 0.58, d * 0.34 - 0.68), Color(0.42,0.30,0.20))
+	if stage >= 3:
+		_add_box(Vector3(w * 0.52, 0.10, d * 0.16), Vector3(w * 0.20, 1.58, -d * 0.28), Color(0.42,0.30,0.20))
+		for post_x in [-1.0, 1.0]:
+			_add_box(Vector3(0.09, 1.38, 0.09), Vector3(w * 0.20 + post_x * w * 0.24, 0.92, -d * 0.28), Color(0.42,0.30,0.20))
+	if stage >= 4:
+		_add_box(Vector3(w * 0.28, 0.12, d * 0.24), Vector3(-w * 0.22, 0.30, -d * 0.28), Color(0.88,0.66,0.22))
+		for play_post in [-1.0, 1.0]:
+			_add_box(Vector3(0.10, 0.88, 0.10), Vector3(-w * 0.22 + play_post * 0.42, 0.82, -d * 0.28), Color(0.82,0.34,0.18))
+		_add_box(Vector3(w * 0.32, 0.10, 0.10), Vector3(-w * 0.22, 1.28, -d * 0.28), Color(0.82,0.34,0.18))
+	if stage >= 5:
+		_add_cylinder(0.40, 0.46, 0.16, Vector3(w * 0.30, 0.30, -d * 0.30), Color(0.22,0.55,0.72))
+		_add_cylinder(0.12, 0.16, 0.42, Vector3(w * 0.30, 0.58, -d * 0.30), Color(0.78,0.90,0.94))
+	if stage >= 6:
+		_add_box(Vector3(w * 0.40, 0.12, d * 0.28), Vector3(-w * 0.28, 0.28, d * 0.30), Color(0.70,0.62,0.46))
+		for column in range(3):
+			_add_box(Vector3(0.08, 1.42, 0.08), Vector3(-w * 0.42 + float(column) * w * 0.14, 0.98, d * 0.30), Color(0.42,0.30,0.20))
 
 func _make_surface_material(color: Color, surface_hint: String = "") -> StandardMaterial3D:
 	var surface_type := BuildingSurfaceLibrary.surface_for_color(color, surface_hint)
