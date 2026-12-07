@@ -424,6 +424,8 @@ func _create_visual() -> void:
 				_build_service_identity(w, d, height, clampi(upgrade_stage, 1, 6))
 			elif category == "park":
 				_build_park(w, d, color, clampi(upgrade_stage, 1, 6))
+			elif category == "specialization":
+				_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))
 			return
 
 	match category:
@@ -451,6 +453,9 @@ func _create_visual() -> void:
 			_build_service(w, d, height, color, clampi(upgrade_stage, 1, 6))
 		"park":
 			_build_park(w, d, color, clampi(upgrade_stage, 1, 6))
+		"specialization":
+			height = 2.45 + float(clampi(upgrade_stage - 1, 0, 5)) * 0.18
+			_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))
 		_:
 			_add_box(Vector3(w * 0.9, height, d * 0.9), Vector3(0, height * 0.5 + 0.25, 0), color)
 
@@ -1702,6 +1707,74 @@ func _build_service_stage_architecture(w: float, d: float, height: float, stage:
 		_add_box(Vector3(control_width * 1.12, 0.14, d * 0.44), Vector3(-w * 0.18, height + 1.72, -d * 0.16), concrete)
 
 
+func _build_cultural_identity(w: float, d: float, height: float, color: Color, stage: int) -> void:
+	# Four distinct civic silhouettes with cumulative, connected architectural upgrades.
+	var stone := Color("#D8C8A8")
+	var pale_stone := Color("#E7DDC8")
+	var dark_stone := Color("#88765D")
+	var glass := Color("#78AEBB")
+	var bronze := Color("#A77A43")
+	var front := d * 0.46
+	match building_type:
+		"city_museum":
+			_add_box(Vector3(w * 0.94, 0.28, d * 0.90), Vector3(0, 0.24, 0), dark_stone, "concrete")
+			_add_box(Vector3(w * 0.82, height, d * 0.76), Vector3(0, height * 0.5 + 0.38, -d * 0.04), stone, "stone")
+			_add_box(Vector3(w * 0.72, 0.22, d * 0.20), Vector3(0, height + 0.54, -d * 0.18), pale_stone, "stone")
+			for column in range(5):
+				var museum_column_x := -w * 0.32 + float(column) * w * 0.16
+				_add_box(Vector3(0.12, height * 0.72, 0.14), Vector3(museum_column_x, height * 0.48 + 0.44, front - 0.04), pale_stone, "stone")
+			_add_box(Vector3(w * 0.76, 0.18, 0.20), Vector3(0, height + 0.72, front - 0.02), bronze, "metal")
+		"public_library":
+			_add_box(Vector3(w * 0.92, 0.24, d * 0.90), Vector3(0, 0.22, 0), dark_stone, "concrete")
+			_add_box(Vector3(w * 0.84, height, d * 0.80), Vector3(0, height * 0.5 + 0.34, 0), pale_stone, "stone")
+			for bay in range(4):
+				var library_bay_x := -w * 0.30 + float(bay) * w * 0.20
+				_add_box(Vector3(w * 0.12, height * 0.66, 0.07), Vector3(library_bay_x, height * 0.52 + 0.34, front + 0.02), glass, "glass")
+				_add_box(Vector3(0.07, height * 0.72, 0.10), Vector3(library_bay_x + w * 0.07, height * 0.52 + 0.34, front + 0.02), bronze, "metal")
+			_add_box(Vector3(w * 0.28, 0.62, 0.16), Vector3(0, height + 0.30, -d * 0.22), stone, "stone")
+		"arts_center":
+			_add_box(Vector3(w * 0.94, 0.24, d * 0.90), Vector3(0, 0.22, 0), dark_stone, "concrete")
+			_add_box(Vector3(w * 0.88, height, d * 0.78), Vector3(0, height * 0.5 + 0.34, 0), color, "concrete")
+			_add_box_rotated(Vector3(w * 0.92, 0.18, d * 0.82), Vector3(0, height + 0.46, 0), bronze, Vector3(deg_to_rad(-7.0), 0, 0), "metal")
+			for fin in range(5):
+				var arts_fin_x := -w * 0.34 + float(fin) * w * 0.17
+				_add_box(Vector3(0.10, height * 0.78, 0.12), Vector3(arts_fin_x, height * 0.52 + 0.34, front + 0.02), glass if fin % 2 == 0 else pale_stone, "glass")
+		"historic_landmark":
+			_add_box(Vector3(w * 0.90, 0.22, d * 0.88), Vector3(0, 0.18, 0), dark_stone, "concrete")
+			_add_box(Vector3(w * 0.58, 0.48, d * 0.58), Vector3(0, 0.52, 0), stone, "stone")
+			_add_box(Vector3(w * 0.34, height * 0.72, d * 0.34), Vector3(0, height * 0.44 + 0.72, 0), pale_stone, "stone")
+			_add_cylinder(w * 0.10, w * 0.14, 0.28, Vector3(0, height + 0.34, 0), bronze, "metal")
+			_add_cylinder(w * 0.055, w * 0.08, 0.34, Vector3(0, height + 0.62, 0), stone, "stone")
+		_:
+			return
+	if stage >= 2:
+		_add_box(Vector3(w * 0.22, height * 0.72, d * 0.34), Vector3(w * 0.34, height * 0.38 + 0.34, -d * 0.18), pale_stone, "stone")
+	if stage >= 3:
+		_add_box(Vector3(w * 0.54, 0.18, d * 0.46), Vector3(-w * 0.08, height + 0.52, -d * 0.16), stone, "stone")
+		_add_box(Vector3(w * 0.46, 0.72, 0.06), Vector3(-w * 0.08, height + 0.94, front - 0.06), glass, "glass")
+	if stage >= 4:
+		for col in range(3):
+			var colonnade_x := -w * 0.26 + float(col) * w * 0.26
+			_add_box(Vector3(0.11, 1.48, 0.12), Vector3(colonnade_x, 0.96, front - 0.12), bronze, "metal")
+		_add_box(Vector3(w * 0.82, 0.16, 0.24), Vector3(0, 1.78, front - 0.12), pale_stone, "stone")
+	if stage >= 5:
+		_add_box(Vector3(w * 0.48, 0.14, d * 0.38), Vector3(-w * 0.18, height + 1.14, -d * 0.18), bronze, "metal")
+		_add_box(Vector3(w * 0.36, 0.58, d * 0.28), Vector3(-w * 0.18, height + 1.48, -d * 0.18), glass, "glass")
+	if stage >= 6:
+		match building_type:
+			"city_museum":
+				_add_cylinder(w * 0.20, w * 0.24, 0.32, Vector3(-w * 0.18, height + 1.92, -d * 0.18), bronze, "metal")
+				_add_cylinder(w * 0.16, w * 0.20, 0.24, Vector3(-w * 0.18, height + 2.18, -d * 0.18), pale_stone, "stone")
+			"public_library":
+				_add_box(Vector3(w * 0.26, 1.42, d * 0.30), Vector3(-w * 0.18, height + 1.18, -d * 0.18), glass, "glass")
+				_add_box(Vector3(w * 0.32, 0.14, d * 0.36), Vector3(-w * 0.18, height + 1.94, -d * 0.18), bronze, "metal")
+			"arts_center":
+				_add_box_rotated(Vector3(w * 0.70, 0.20, d * 0.62), Vector3(0, height + 1.20, -d * 0.16), bronze, Vector3(deg_to_rad(12.0), 0, deg_to_rad(-8.0)), "metal")
+			"historic_landmark":
+				_add_cylinder(w * 0.09, w * 0.13, 0.46, Vector3(0, height + 1.04, 0), bronze, "metal")
+				_add_cylinder(w * 0.05, w * 0.08, 0.40, Vector3(0, height + 1.46, 0), pale_stone, "stone")
+
+
 func _build_wind_turbine() -> void:
 	# A tapered tubular mast and layered nacelle give the generator a readable
 	# silhouette before the rotor begins its continuous, low-cost animation.
@@ -1916,6 +1989,8 @@ func _create_scaffold() -> void:
 			structure_height = 2.2
 		"park":
 			structure_height = 1.4
+		"specialization":
+			structure_height = 2.4
 	structure_height = maxf(structure_height, 1.4)
 
 	var metal := Color(0.55, 0.58, 0.62)

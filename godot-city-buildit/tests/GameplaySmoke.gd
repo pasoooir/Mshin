@@ -7064,9 +7064,11 @@ func _run_gameplay_test() -> void:
 	mouse_up.position = home_center_screen
 	input_node._unhandled_input(mouse_up)
 	_check(home.grid_pos == Vector2i(-4, 2), "Mouse release did not commit the valid building move.")
-	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == 67, "Move whitelist must include all 67 supported building types.")
+	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == BuildManager.building_types.size(), "Move whitelist must include every supported building type in the live catalog.")
 	for movable_type in BuildManager.MOVABLE_BUILDING_TYPES:
 		_check(BuildManager.building_types.has(movable_type), "Move whitelist references missing building type: %s" % movable_type)
+	for supported_type in BuildManager.building_types.keys():
+		_check(BuildManager.MOVABLE_BUILDING_TYPES.has(str(supported_type)), "Supported building type is missing from the move whitelist: %s" % supported_type)
 
 	# Production acceptance uses real SCBI durations and advances timestamps in
 	# the test fixture rather than sleeping for minutes.

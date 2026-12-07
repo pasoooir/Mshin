@@ -12,7 +12,7 @@ const RESIDENTIAL_IDS := ["residential_1", "residential_2", "residential_villa",
 const COMMERCIAL_IDS := ["building_supplies", "shop_chain", "restaurant_traditional", "fast_food", "art_supplies", "hardware_store", "farmers_market", "furniture_store", "la_office_tower", "la_commercial_arcade", "gardening_supplies", "donut_shop", "home_appliances", "fashion_store", "sports_shop", "toy_store", "restoration_office", "farmers_store", "dessert_shop"]
 const INDUSTRIAL_IDS := ["factory_small", "factory_basic", "factory_mass", "factory_hightech", "factory_nano", "industrial_1", "industrial_2", "industrial_3", "coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove"]
 const SERVICE_IDS := ["power_wind", "power_coal", "power_wind_deluxe", "power_solar", "power_oil", "power_nuclear", "water_tower", "water_pump", "sewage_small", "sewage_basic", "sewage_deluxe", "waste_dump_small", "waste_dump", "waste_incinerator", "waste_recycling", "fire_station_small", "fire_station", "fire_station_deluxe", "police_station", "police_small", "police_basic", "police_precinct", "clinic_small", "clinic", "hospital", "town_hall", "epic_projects_department", "trade_depot", "global_trade_hq", "cargo_port"]
-const SPECIALIZATION_IDS := ["park_small"]
+const SPECIALIZATION_IDS := ["park_small", "city_museum", "public_library", "arts_center", "historic_landmark"]
 const SERVICE_GROUP_IDS := ["power", "water", "sewage", "waste", "fire", "police", "health", "government", "trade"]
 const SPECIALIZATION_GROUP_IDS := ["parks", "education", "transportation", "entertainment", "gambling", "landmarks", "worship"]
 const UI_IDS := ["placeholder", "storage", "trade", "save", "achievements", "regions", "cancel", "close", "collect", "lock", "back", "confirm", "bulldoze", "build_menu", "settings", "info", "plus", "city_needs", "money", "population", "happiness", "level", "warning", "check", "arrow_left", "arrow_right", "services", "commercial", "industrial", "road", "residential", "parks", "hard_hat", "simoleons", "golden_key", "fire", "power", "water", "park", "police", "health", "sewage", "waste", "government", "education", "transportation", "entertainment", "gambling", "beach", "mountain", "landmark", "global_trade", "epic", "regions", "fallback"]
@@ -33,6 +33,13 @@ static func path(category: String, id: String) -> String:
 		icon_id = {
 			"la_office_tower": "restoration_office",
 			"la_commercial_arcade": "shop_chain"
+		}.get(id, id)
+	elif category == "specializations":
+		icon_id = {
+			"city_museum": "group_landmarks",
+			"historic_landmark": "group_landmarks",
+			"public_library": "group_education",
+			"arts_center": "group_entertainment"
 		}.get(id, id)
 	elif category == "crafted":
 		# Custom Mshin products reuse the closest existing local artwork until dedicated art assets are added.

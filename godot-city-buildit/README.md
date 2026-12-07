@@ -78,6 +78,8 @@ Commercial buildings now have trade-specific silhouettes and props for restauran
 
 This is an implemented procedural visual foundation, **not** a claim that the full catalog has production GLB assets or exact replicas of named Los Angeles buildings. Commercial, industrial, civic/service and recreation assets still require their own type-specific models; residential stages remain subject to in-game visual review and physical mobile performance profiling. The automated validator checks that stage-specific architecture and service-gate paths remain present.
 
+The historic/cultural specialization catalog now includes a City Museum, Public Library, Arts and Culture Center and Historic Landmark, each with a distinct procedural base identity and cumulative six-stage architectural progression. They are reachable through the existing Landmarks, Education and Entertainment specialization groups. This is code-implemented only; the fixed-camera six-stage gallery, plot-fit/overlap, Save/Load, mobile-scale and physical Android visual acceptance remain pending.
+
 ## Visual foundation — Phase 0.1 first slice
 
 The coastal environment uses local procedural assets only (no runtime downloads): multi-palette terrain vertex colors, instanced grass blades and varied tree crowns, a layered beach/shallow-water transition, animated blue/turquoise water shader, locally generated asphalt grain, raised curbs and sidewalks. Building facades include framed windows, doors, awnings, roof details, signs and industrial vents; construction completion uses a lightweight sparkle burst. Warm directional fill and atmospheric fog are configured for the GL Compatibility renderer.
