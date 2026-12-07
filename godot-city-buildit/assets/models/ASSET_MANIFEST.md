@@ -79,3 +79,14 @@ Four procedural local building types now have independent civic identities and s
 | `historic_landmark` | 2×2 | Stepped stone monument with a vertical commemorative crown |
 
 Stages 2–6 add connected wings, upper galleries, colonnades, roof lanterns/pavilions and type-specific final crowns. The progression uses the existing local primitive/PBR material system and no runtime downloads. It is code-implemented only: six-stage in-game gallery, plot-fit, overlap, mobile camera-scale and Save/Load acceptance remain pending.
+
+
+## Public architecture objects — phase 7
+
+| Type ID | Local builder | Category | Footprint | Architectural identity | Status |
+|---|---|---|---:|---|---|
+| `performing_arts_hall` | `Building._build_cultural_identity()` | specialization | 3×2 | Auditorium mass, fly tower, glazed foyer and stage-specific roof/canopy | `code_implemented`; visual review pending |
+| `public_plaza` | `Building._build_public_plaza()` | park | 2×2 | Civic paving, fountain, planted corners, public art and event pavilion | `code_implemented`; visual review pending |
+| `botanical_garden` | `Building._build_botanical_garden()` | park | 3×3 | Conservatory, propagation wing, arboretum pergola, water garden and pavilion | `code_implemented`; visual review pending |
+
+The Transportation specialization group remains intentionally unimplemented: no buildable transit station is added until a real transportation gameplay system, access rules and persistence contract exist. The new objects reuse local procedural geometry and existing construction, upgrade, move, placement and save systems; they do not add runtime network dependencies.

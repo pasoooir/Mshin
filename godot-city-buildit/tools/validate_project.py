@@ -1011,17 +1011,37 @@ for residential_contract in [
         errors.append(f"Residential six-stage gameplay regression coverage is missing: {residential_contract}")
 
 # Historic and cultural specializations must be real catalog entries and reachable from the existing specialization groups.
-for cultural_type in ["city_museum", "public_library", "arts_center", "historic_landmark"]:
+for cultural_type in ["city_museum", "public_library", "arts_center", "historic_landmark", "performing_arts_hall"]:
     if f'"{cultural_type}":' not in build_manager:
         errors.append(f"Historic/cultural building catalog entry is missing: {cultural_type}")
+for public_type, expected_category, expected_subtype in [
+    ("public_plaza", "park", "public_plaza"),
+    ("botanical_garden", "park", "botanical_garden"),
+    ("performing_arts_hall", "specialization", "performing_arts"),
+]:
+    definition_line = next((line for line in build_manager.splitlines() if line.strip().startswith(f'"{public_type}":')), "")
+    if not definition_line or f'"category":"{expected_category}"' not in definition_line or f'"subtype":"{expected_subtype}"' not in definition_line:
+        errors.append(f"Public architecture catalog metadata is missing or incorrect: {public_type}")
 hud_catalog_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 for cultural_group_contract in [
-    '\"id\":\"education\", \"label\":\"Education\", \"buildings\":[\"public_library\"]',
-    '\"id\":\"entertainment\", \"label\":\"Entertainment\", \"buildings\":[\"arts_center\"]',
-    '\"id\":\"landmarks\", \"label\":\"Landmarks\", \"buildings\":[\"city_museum\", \"historic_landmark\"]',
+    '"id":"education", "label":"Education", "buildings":["public_library"]',
+    '"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]',
+    '"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]',
+    '"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]',
 ]:
     if cultural_group_contract not in hud_catalog_source:
         errors.append(f"Historic/cultural specialization menu contract is missing: {cultural_group_contract}")
+
+public_architecture_smoke = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
+for public_contract in [
+    "_test_public_object_catalog_and_architecture()",
+    "Public architecture subtype must be explicit",
+    "Public architecture stage must add a distinct cumulative structural feature",
+    "func _build_botanical_garden(",
+    "func _build_public_plaza(",
+]:
+    if public_contract not in public_architecture_smoke and public_contract not in building_source:
+        errors.append(f"Public architecture phase-7 regression coverage is missing: {public_contract}")
 
 # Residential service coverage is advisory for upgrades, while road access,
 # construction state and physical materials remain hard prerequisites.
@@ -1378,7 +1398,7 @@ required_movable_types = {
     "industrial_1", "industrial_2", "industrial_3",
     "power_wind", "power_coal", "power_wind_deluxe", "power_solar", "power_oil", "power_nuclear",
     "water_tower", "water_pump", "fire_station_small", "fire_station", "fire_station_deluxe", "police_station", "police_small", "police_basic", "police_precinct", "clinic_small", "clinic", "hospital", "sewage_small", "sewage_basic", "sewage_deluxe", "waste_dump_small", "waste_dump", "waste_incinerator", "waste_recycling", "town_hall",
-    "park_small"
+    "park_small", "public_plaza", "botanical_garden", "performing_arts_hall"
 }
 move_list_match = re.search(r"const MOVABLE_BUILDING_TYPES := \[(.*?)\]", build_manager_source, re.S)
 move_types = set(re.findall(r'"([a-z0-9_]+)"', move_list_match.group(1))) if move_list_match else set()

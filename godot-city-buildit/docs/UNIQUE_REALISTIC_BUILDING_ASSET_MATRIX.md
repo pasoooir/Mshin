@@ -165,9 +165,9 @@ The repository-wide README contract now requires a real, camera-readable archite
 | Residential | `_build_residential_level_architecture()` has separate villa/apartment/farm paths and six-stage profiles; legacy `residential_1` and `residential_2` now declare explicit `villa` and `apartment` subtypes. | Code and catalog contract implemented; full per-type, per-level in-game gallery, plot-fit, overlap, Save/Load and physical mobile visual review remain pending. |
 | Commercial | `_build_commercial()` has per-stage procedural milestones. External commercial models now pass through `_build_commercial_scene_progression()`; authored `.tscn` assets retain their trade-specific base and receive connected annex, upper-floor, corner-tower, terrace and rooftop-pavilion generations at stages 2–6. Signature Building Supplies and Art Supplies models also receive this progression. | Code path is implemented in this phase; adjacent-stage gallery, silhouette comparison, Save/Load and physical mobile visual review remain pending. Do not mark the commercial family visually accepted until those checks pass. |
 | Industrial | `_build_industrial()` has stage-dependent massing/details and `_build_industrial_identity()` distinguishes factory tiers. | Tier identity and upgrade-stage identity are separate. The identity function's additional roof/skylight milestone begins at stage 4; all consecutive stages still require evidence of distinct architecture for every factory type. |
-| Services | `_build_service_identity()` is called without an upgrade-stage argument. | No stage-aware service identity exists in this path. Each real service upgrade stage must change the facility's functional massing/equipment, not only its base height or color. |
-| Parks | `_build_park()` builds a fixed pocket-park composition and receives no upgrade stage. | No stage-aware park evolution is implemented. Park family expansion (larger parks, botanical gardens and recreation spaces) is also not confirmed in the current catalog. |
-| Historic / cultural | No dedicated buildable museum, library, arts/cultural center, performing-arts venue or historic landmark family is confirmed by the current inventory. | Catalog, placement definitions, local assets/builders, persistence and gameplay integration are still required before these can be called implemented. |
+| Services | `_build_service_identity()` receives the actual upgrade stage and applies a shared stage-aware architecture pass while preserving service-family identity. | Code-implemented; complete per-type gallery, footprint, overlap, Save/Load and physical mobile visual acceptance remain pending. |
+| Parks / public spaces | `_build_park()` dispatches to distinct pocket-park, public-plaza and botanical-garden builders; each public-space family has cumulative six-stage functional features. | Code-implemented for current catalog types; fixed-camera gallery, occupied-bounds, adjacent-stage and physical mobile review remain pending. |
+| Historic / cultural | Museum, library, arts center, historic landmark and performing-arts hall are buildable specialization types with dedicated procedural identities and six-stage architecture. | Code-implemented; all types and stages remain `visual_review_pending` until actual in-game gallery and device review. |
 
 ### Mandatory visual progression profile
 
@@ -239,3 +239,16 @@ The stage profiles remain distinct by subtype:
 - Farm: remains a one-storey rural home through all six stages; its visual progression is expressed through the barn, silo, greenhouse, expanded growing infrastructure and elevated farm canopy rather than conversion into an urban tower.
 
 The new regression coverage checks every residential catalog subtype and the six-stage floor profile for all three families. This is code/catalog/test implementation only. Do not mark the residential family visually accepted until every residential type has been captured at all six stages in the in-game gallery and reviewed for plot fit, overlap, adjacent-stage silhouette, placement/rotation, Save/Load and physical Android scale/performance.
+
+
+### Public architecture objects — phase 7 implementation
+
+Phase 7 fills the remaining public-space and civic-venue gaps without introducing simulated transport or other unsupported gameplay systems. The existing Transportation specialization group remains empty until a real transport system is designed; no decorative station is presented as operational transit.
+
+| Type ID | Category / footprint | Dedicated stage-one identity | Cumulative stage progression |
+|---|---|---|---|
+| `performing_arts_hall` | specialization / 3×2 | Wide auditorium, raised fly tower, glazed public foyer and bronze roof canopy | Connected venue wing, upper balcony/gallery, entrance colonnade, glazed roof lantern and final fly-tower/canopy composition |
+| `public_plaza` | park / 2×2 | Stone civic forecourt, central fountain, planted corners and seating | Formal colonnade, public-art marker, shaded seating bay, reflecting-water axis and roofed event pavilion |
+| `botanical_garden` | park / 3×3 | Curated planting beds, cross paths and central glasshouse | Propagation wing, arboretum pergola, second conservatory, reflecting pool and open public pavilion |
+
+These are local procedural builders using the existing PBR surface library and standard placement/save systems. They add no runtime downloads, new service capacity, transit simulation or changes to existing building costs/unlocks. The three new catalog entries use explicit Mshin-only balance values. Code/catalog/menu/icon/move/BOM regression coverage is added; actual six-stage in-game screenshots, plot-boundary and collision review, Save/Load visual restoration, normal-camera readability and physical Android performance remain pending.

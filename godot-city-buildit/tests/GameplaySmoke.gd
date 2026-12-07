@@ -91,6 +91,7 @@ func _ready() -> void:
 	_test_residential_reward_contract()
 	_test_residential_construction_progress_math()
 	_test_residential_six_stage_visual_growth()
+	_test_public_object_catalog_and_architecture()
 	await _test_each_store_direct_production()
 	call_deferred("_run_gameplay_test")
 
@@ -5206,6 +5207,60 @@ func _test_residential_six_stage_visual_growth() -> void:
 			_check(crown_box != null and is_equal_approx(crown_box.size.y, 0.10), "Stage 6 villa must end with the Art Deco crown's narrow cap detail.")
 		probe.mesh_root.free()
 		probe.free()
+
+
+func _test_public_object_catalog_and_architecture() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_public_object_catalog_and_architecture")
+	var public_types := {
+		"performing_arts_hall": {"category": "specialization", "subtype": "performing_arts"},
+		"public_plaza": {"category": "park", "subtype": "public_plaza"},
+		"botanical_garden": {"category": "park", "subtype": "botanical_garden"}
+	}
+	for type_variant in public_types.keys():
+		var type_id := str(type_variant)
+		var expected: Dictionary = public_types[type_id]
+		var definition: Dictionary = BuildManager.building_types.get(type_id, {})
+		_check(not definition.is_empty(), "Public architecture catalog entry must exist: %s" % type_id)
+		_check(str(definition.get("category", "")) == str(expected["category"]), "Public architecture category must remain correct: %s" % type_id)
+		_check(str(definition.get("subtype", "")) == str(expected["subtype"]), "Public architecture subtype must be explicit: %s" % type_id)
+		_check(BuildManager.MOVABLE_BUILDING_TYPES.has(type_id), "Public architecture must support the existing move workflow: %s" % type_id)
+		var footprint: Vector2i = definition.get("size", Vector2i.ZERO)
+		_check(footprint.x > 0 and footprint.y > 0, "Public architecture must have a positive placement footprint: %s" % type_id)
+		for stage in range(1, 6):
+			_check(not BuildManager.get_non_residential_upgrade_bom(type_id, stage).is_empty(), "Public architecture must retain a real upgrade BOM: %s stage %d" % [type_id, stage])
+			_check(BuildManager.get_non_residential_upgrade_cost(type_id, stage) > 0 and BuildManager.get_non_residential_upgrade_duration_seconds(type_id, stage) > 0, "Public architecture upgrade cost and duration must be valid: %s stage %d" % [type_id, stage])
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(hud_source.contains('"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Parks group must expose the civic plaza and botanical garden.")
+	_check(hud_source.contains('"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]'), "Entertainment group must expose the performing arts hall.")
+	var icon_source := FileAccess.get_file_as_string("res://scripts/ui/Icons.gd")
+	for icon_id in ["performing_arts_hall", "public_plaza", "botanical_garden"]:
+		_check(icon_source.contains('"' + icon_id + '"'), "Public architecture must be present in the local icon catalog: %s" % icon_id)
+	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	for builder_contract in ["func _build_botanical_garden(", "func _build_public_plaza(", '"performing_arts_hall":']:
+		_check(building_source.contains(builder_contract), "Public architecture must retain its dedicated production builder: %s" % builder_contract)
+	if DisplayServer.get_name() == "headless":
+		return
+	var previous_counts := {"performing_arts_hall": 0, "public_plaza": 0, "botanical_garden": 0}
+	for stage in range(1, 7):
+		for type_id_variant in public_types.keys():
+			var type_id := str(type_id_variant)
+			var definition: Dictionary = BuildManager.building_types[type_id]
+			var probe := Building.new()
+			probe.building_type = type_id
+			probe.definition = definition
+			probe.upgrade_stage = stage
+			probe.mesh_root = Node3D.new()
+			if str(definition["category"]) == "specialization":
+				probe._build_cultural_identity(5.1, 3.4, 2.45 + float(stage - 1) * 0.18, definition.get("color", Color.WHITE), stage)
+			else:
+				probe._build_park(5.1, 5.1, definition.get("color", Color.WHITE), stage)
+			var mesh_count := probe.mesh_root.find_children("*", "MeshInstance3D", true, false).size()
+			_check(mesh_count > 0, "Public architecture stage must produce real mesh geometry: %s stage %d" % [type_id, stage])
+			if stage > 1:
+				_check(mesh_count > int(previous_counts[type_id]), "Public architecture stage must add a distinct cumulative structural feature: %s stage %d" % [type_id, stage])
+			previous_counts[type_id] = mesh_count
+			probe.mesh_root.free()
+			probe.free()
 
 
 func _test_regional_building_and_material_gates() -> void:
