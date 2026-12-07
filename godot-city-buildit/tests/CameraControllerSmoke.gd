@@ -162,6 +162,41 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 31)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "pinch completion releases both pointer owners")
 
+	# Pinch zoom must preserve the world point beneath the old centroid, then
+	# move that same point under the new centroid when the two fingers translate.
+	var anchor_screen := center + Vector2(58.0, -34.0)
+	var anchor_before: Variant = rig.call("_screen_to_ground", anchor_screen)
+	_check(anchor_before != null, "perspective focal anchor intersects the ground plane")
+	if anchor_before != null:
+		var anchor_world: Vector3 = anchor_before
+		rig.call("_zoom", -16.0)
+		rig.call("_keep_ground_point_under_screen", anchor_world, anchor_screen)
+		var projected_anchor := camera.unproject_position(anchor_world)
+		_check(projected_anchor.distance_to(anchor_screen) <= 1.0, "perspective zoom preserves the exact ground focal point")
+
+		var moved_centroid := anchor_screen + Vector2(26.0, 18.0)
+		var translated_anchor: Variant = rig.call("_screen_to_ground", anchor_screen)
+		if translated_anchor != null:
+			var translated_world: Vector3 = translated_anchor
+			rig.call("_zoom", -10.0)
+			rig.call("_keep_ground_point_under_screen", translated_world, moved_centroid)
+			var translated_projection := camera.unproject_position(translated_world)
+			_check(translated_projection.distance_to(moved_centroid) <= 1.0, "pinch centroid translation keeps its world anchor beneath the new midpoint")
+
+	# The same focal-anchor contract must remain valid in orthographic top-down mode.
+	rig.set("camera_pitch_degrees", 90.0)
+	rig.call("_update_camera_transform")
+	var top_down_screen := center + Vector2(-42.0, 31.0)
+	var top_down_anchor: Variant = rig.call("_screen_to_ground", top_down_screen)
+	_check(top_down_anchor != null, "orthographic top-down focal anchor intersects the ground plane")
+	if top_down_anchor != null:
+		var top_down_world: Vector3 = top_down_anchor
+		rig.call("_zoom", -8.0)
+		rig.call("_keep_ground_point_under_screen", top_down_world, top_down_screen)
+		_check(camera.unproject_position(top_down_world).distance_to(top_down_screen) <= 1.0, "orthographic zoom preserves the exact ground focal point")
+	rig.set("camera_pitch_degrees", 42.0)
+	rig.call("_update_camera_transform")
+
 	# With a horizontal finger baseline, vertical motion must tilt rather than zoom.
 	var tilt_first := center + Vector2(-70.0, 0.0)
 	var tilt_second := center + Vector2(70.0, 0.0)
