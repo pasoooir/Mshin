@@ -21,11 +21,11 @@ const SERVICE_GROUPS := [
 ]
 const SPECIALIZATION_GROUPS := [
 	{"id":"parks", "label":"Parks", "buildings":["park_small"]},
-	{"id":"education", "label":"Education", "buildings":[]},
+	{"id":"education", "label":"Education", "buildings":["public_library"]},
 	{"id":"transportation", "label":"Transportation", "buildings":[]},
-	{"id":"entertainment", "label":"Entertainment", "buildings":[]},
+	{"id":"entertainment", "label":"Entertainment", "buildings":["arts_center"]},
 	{"id":"gambling", "label":"Gambling", "buildings":[]},
-	{"id":"landmarks", "label":"Landmarks", "buildings":[]},
+	{"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]},
 	{"id":"worship", "label":"Worship", "buildings":[]}
 ]
 
