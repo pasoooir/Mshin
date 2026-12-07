@@ -219,7 +219,7 @@ Four real buildable specialization types are now registered and exposed through 
 | `arts_center` | Contemporary performance hall, expressive roof and facade fins | Connected studio wing | Upper exhibition volume | Vertical entrance colonnade | Rooftop gallery pavilion | Sculptural roof canopy |
 | `historic_landmark` | Stone monument on stepped plinth | Connected visitor annex | Raised viewing/gallery volume | Formal columned arcade | Elevated lantern structure | Taller landmark finial / crown |
 
-All stages are cumulative and intended to change the massing or silhouette, not merely the palette. Stage profiles are code-implemented, but every type still requires a fixed-camera six-stage gallery, plot-boundary/overlap checks, adjacent-stage comparison, placement/rotation and Save/Load verification. Status remains `visual_review_pending`; no in-game or physical Android visual acceptance is claimed.
+All stages are cumulative and intended to change the massing or silhouette, not merely the palette. Stage profiles are code-implemented, but every type still requires a gameplay-camera review of all six stages, plot-boundary/overlap checks, adjacent-stage comparison, placement/rotation and Save/Load verification. Status remains `visual_review_pending`; no in-game or physical Android visual acceptance is claimed.
 
 ### Services and parks six-stage architecture — phase 4 implementation
 
