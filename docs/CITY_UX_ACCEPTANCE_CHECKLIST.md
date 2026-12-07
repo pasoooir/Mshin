@@ -122,6 +122,10 @@ For every finding record:
 - [ ] J8. Errors and network/offline states are recoverable and explained.
 
 ## Current audit notes (2026-11-22)
+- **Stage 6 camera lifecycle regression — IMPLEMENTED IN PR (CI PENDING; physical Android NOT TESTED).**
+  - Covers app focus loss and viewport resize/orientation changes while multiple touch pointers and residual pan velocity are active.
+  - Verifies pointer ownership and inertia are cleared, the in-progress object-focus Tween remains intact, and a fresh touch starts from a clean baseline.
+  - This is automated Godot lifecycle coverage; it does not claim physical-device validation or measured FPS.
 - **Stage 5 browser acceptance — IMPLEMENTED IN PR (CI PENDING; physical Android NOT TESTED).**
   - Adds Chromium CDP multi-touch against the measured on-screen Residential toolbar control at measured normalized canvas coordinates (collapsed: 0.526, 0.91; expanded: 0.711, 0.91), with a second pointer moving over the city.
   - Exercises both pointer acquisition orders and both release orders (four combinations); checks that the HUD control visibly activates while the city view remains stable using separate HUD/world canvas pixel regions.
