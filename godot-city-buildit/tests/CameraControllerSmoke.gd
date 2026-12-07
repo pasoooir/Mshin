@@ -133,7 +133,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 22)
 	var remaining_points: Dictionary = rig.get("touch_points")
 	_check(remaining_points.size() == 1 and not bool(rig.get("_multi_touch_gesture_active")), "two-to-one pointer transition restores single-touch ownership")
-	_check((rig.get("_last_single_touch_position") as Vector2).is_equal_approx(first_position), "remaining finger receives a fresh pan baseline")
+	_check((rig.get("_last_single_touch_position") as Vector2).is_equal_approx(first_position + Vector2(24.0, 0.0)), "remaining finger receives a fresh pan baseline")
 	var before_resume_pan := rig.global_position
 	_dispatch_touch_drag(rig, 11, first_position + Vector2(36.0, 0.0))
 	_check(rig.global_position.distance_to(before_resume_pan) > 0.001, "remaining finger can resume pan without a transition jump")
