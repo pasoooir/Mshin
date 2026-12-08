@@ -5392,7 +5392,7 @@ func _show_storage_panel() -> void:
 	for item_id in StorageManager.STORAGE_ITEM_IDS:
 		var item_row := HBoxContainer.new()
 		item_row.name = "StorageSpecialItem_" + item_id
-		layout.add_child(item_row)
+		content.add_child(item_row)
 		var item_label := Label.new()
 		item_label.name = "StorageSpecialItemCount_" + item_id
 		item_label.text = "%s  ×%d" % [str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), StorageManager.get_count(item_id)]
