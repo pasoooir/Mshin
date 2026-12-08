@@ -5281,8 +5281,8 @@ func _show_storage_panel() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	storage_overlay.add_child(shade)
 
-	var panel_width := minf(440.0 * _ui_scale, viewport_size.x * 0.82)
-	var panel_height := minf(570.0 * _ui_scale, viewport_size.y * 0.88)
+	var panel_width := minf(620.0 * _ui_scale, viewport_size.x * 0.92)
+	var panel_height := minf(680.0 * _ui_scale, viewport_size.y * 0.92)
 	storage_panel = PanelContainer.new()
 	storage_panel.name = "CityStoragePanel"
 	storage_panel.anchor_left = 0.5
@@ -5366,30 +5366,41 @@ func _show_storage_panel() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "StorageItemsScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	layout.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.name = "StorageScrollableContent"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	scroll.add_child(content)
 	var grid := GridContainer.new()
 	grid.name = "StorageItemsGrid"
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 12)
-	scroll.add_child(grid)
+	content.add_child(grid)
 
 	var special_heading := Label.new()
 	special_heading.name = "StorageSpecialItemsHeading"
 	special_heading.text = "STORAGE SPECIAL ITEMS · 18 SIMCASH EACH"
 	special_heading.add_theme_font_size_override("font_size", _popup_font_size(17))
 	special_heading.add_theme_color_override("font_color", Color("#28799C"))
-	layout.add_child(special_heading)
+	content.add_child(special_heading)
 	for item_id in StorageManager.STORAGE_ITEM_IDS:
 		var item_row := HBoxContainer.new()
 		item_row.name = "StorageSpecialItem_" + item_id
-		layout.add_child(item_row)
+		content.add_child(item_row)
 		var item_label := Label.new()
+		item_label.name = "StorageSpecialItemCount_" + item_id
 		item_label.text = "%s  ×%d" % [str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), StorageManager.get_count(item_id)]
 		item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_label.add_theme_font_size_override("font_size", _popup_font_size(15))
+		item_label.add_theme_color_override("font_color", Color("#243B4A"))
+		item_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item_row.custom_minimum_size.y = 42.0 * _ui_scale
 		item_row.add_child(item_label)
 		var buy_item := Button.new()
 		buy_item.name = "Buy_" + item_id
@@ -5397,13 +5408,19 @@ func _show_storage_panel() -> void:
 		buy_item.custom_minimum_size = Vector2(112, 42) * _ui_scale
 		buy_item.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL
 		buy_item.pressed.connect(_on_buy_storage_special_item.bind(item_id))
+		buy_item.add_theme_font_size_override("font_size", _popup_font_size(14))
+		buy_item.add_theme_color_override("font_color", Color("#17344A"))
+		buy_item.add_theme_color_override("font_disabled_color", Color("#647987"))
+		buy_item.add_theme_stylebox_override("disabled", _toolbar_style(Color("#DCE5EA"), Color("#B9C9D2")))
 		item_row.add_child(buy_item)
 	var required_each := StorageManager.get_next_storage_upgrade_requirement()
 	var requirement := Label.new()
 	requirement.name = "StorageUpgradeRequirement"
 	requirement.text = "Next upgrade: +5 capacity · %d of each Storage Bar, Lock and Camera" % required_each
 	requirement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layout.add_child(requirement)
+	requirement.add_theme_font_size_override("font_size", _popup_font_size(14))
+	requirement.add_theme_color_override("font_color", Color("#29495B"))
+	content.add_child(requirement)
 	var upgrade := Button.new()
 	upgrade.name = "ConfirmStorageSpecialItemUpgrade"
 	upgrade.text = "CONFIRM CAPACITY UPGRADE (+5)"
@@ -5461,6 +5478,20 @@ func _refresh_storage_panel() -> void:
 	for child in grid.get_children():
 		grid.remove_child(child)
 		child.queue_free()
+	for item_id in StorageManager.STORAGE_ITEM_IDS:
+		var special_label := storage_panel.find_child("StorageSpecialItemCount_" + str(item_id), true, false) as Label
+		if is_instance_valid(special_label):
+			special_label.text = "%s  ×%d" % [str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), StorageManager.get_count(str(item_id))]
+		var buy_button := storage_panel.find_child("Buy_" + str(item_id), true, false) as Button
+		if is_instance_valid(buy_button):
+			buy_button.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.get_free() < 1
+	var required_each := StorageManager.get_next_storage_upgrade_requirement()
+	var requirement_label := storage_panel.find_child("StorageUpgradeRequirement", true, false) as Label
+	if is_instance_valid(requirement_label):
+		requirement_label.text = "Next upgrade: +5 capacity · %d of each Storage Bar, Lock and Camera" % required_each
+	var upgrade_button := storage_panel.find_child("ConfirmStorageSpecialItemUpgrade", true, false) as Button
+	if is_instance_valid(upgrade_button):
+		upgrade_button.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY
 	var items := StorageManager.get_all_items()
 	if items.is_empty():
 		var empty_label := Label.new()
