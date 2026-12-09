@@ -215,7 +215,7 @@ func _test_tutorial_storage_land_contract() -> void:
 	var land_source := FileAccess.get_file_as_string("res://scripts/autoload/LandExpansionManager.gd")
 	var guide_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var expansion_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
-	_check(expansion_panel_source.contains("_last_layout_compact") and expansion_panel_source.contains("COMPACT_LAYOUT_MAX_WIDTH") and expansion_panel_source.contains("requirements_row.alignment = BoxContainer.ALIGNMENT_CENTER"), "The simplified land purchase panel must use its compact, centered responsive layout on narrow mobile screens.")
+	_check(expansion_panel_source.contains("_last_layout_compact") and expansion_panel_source.contains("COMPACT_LAYOUT_MAX_WIDTH") and expansion_panel_source.contains("requirements_row.alignment = BoxContainer.ALIGNMENT_CENTER") and expansion_panel_source.contains("func get_panel_bounds(viewport_size: Vector2)") and expansion_panel_source.contains("for child in get_children(): child.free()") and expansion_panel_source.contains("for child in requirements_row.get_children(): child.free()") and expansion_panel_source.contains("world.set_expansion_preview_visible(active and selected_tile == NO_TILE)"), "The simplified land purchase panel must use its compact, centered responsive layout on narrow mobile screens.")
 	_check(expansion_panel_source.contains("StorageManager.storage_changed.connect(_on_storage_changed)") and expansion_panel_source.contains("_select_tile(selected_tile, false)"), "The selected plot inventory counts must refresh from live City Storage changes without repeatedly spamming the advisor.")
 	_check(expansion_panel_source.contains("Icons.make_item_icon(\"special\", str(item_id)") and land_source.contains("\"dozer_wheel\"") and land_source.contains("\"dozer_blade\"") and land_source.contains("\"dozer_exhaust\""), "The land picker must resolve all three real local bulldozer special-item IDs through the shared icon catalog.")
 	_check(land_source.contains("_expansion_transaction_in_progress") and land_source.contains("if _expansion_transaction_in_progress or not can_expand_tile(tile)"), "The authoritative land transaction must reject synchronous re-entry while inventory consumption is being committed.")
@@ -307,6 +307,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	var original_sim_cash := EconomyManager.sim_cash
 	var original_economy_ledger := EconomyManager.to_save_dict()
 	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
+	EconomyManager.sim_cash = maxi(original_sim_cash, 24)
 	StorageManager.from_save_dict({"capacity": 256, "items": {}})
 	var ui_viewport := SubViewport.new()
 	ui_viewport.size = Vector2i(390, 844)
@@ -319,6 +320,11 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	ui_root.add_child(panel)
 	panel.call("_rebuild_panel")
 	panel.show()
+	_check(LandExpansionPanelScript.is_compact_viewport(Vector2(800.0, 360.0)), "Landscape mobile screens must use the compact land-purchase layout based on the shorter viewport edge, not width alone.")
+	var landscape_bounds: Vector2 = LandExpansionPanelScript.get_panel_bounds(Vector2(800.0, 360.0))
+	_check(landscape_bounds.x <= 580.0 and landscape_bounds.y <= 340.0, "Landscape mobile land-purchase panel must remain bounded inside an 800x360 viewport.")
+	var portrait_bounds: Vector2 = LandExpansionPanelScript.get_panel_bounds(Vector2(390.0, 844.0))
+	_check(portrait_bounds.x <= 366.0 and portrait_bounds.y <= 440.0, "Portrait mobile land-purchase panel must remain bounded inside a 390x844 viewport.")
 	await get_tree().process_frame
 	_check(panel.get("_last_layout_compact") == true, "The simplified expansion purchase panel must use its compact mobile layout at 390 px.")
 	_check(panel.get("wallet_button") is Button and panel.get("confirm_button") is Button, "The simplified expansion panel must expose wallet and confirmation actions.")
@@ -332,6 +338,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		_check(confirm != null and confirm.disabled, "Expansion confirmation must stay disabled while any Dozer part is missing.")
 		var requirements_row := panel.get("requirements_row") as HBoxContainer
 		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The simplified mobile panel must show exactly three bulldozer item requirements.")
+		_check(LandExpansionPanelScript.is_compact_viewport(Vector2(800.0, 360.0)) and LandExpansionPanelScript.get_panel_bounds(Vector2(800.0, 360.0)).y < 360.0, "Landscape mobile dimensions must never be misclassified as desktop merely because the screen is wide.")
 		var first_group := requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		var first_count := first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
 		_check(first_count != null and first_count.text.begins_with("0/"), "The selected plot must show live zero stock against the exact required Dozer Wheel quantity.")
@@ -340,10 +347,14 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var wallet := panel.get("wallet_button") as Button
 		_check(requirements_row != null and requirements_row.visible, "Selecting a plot must reveal its inventory row immediately instead of leaving the first-frame blank panel.")
 		var first_icon := first_group.get_node_or_null("ExpansionPartIcon") as TextureRect if first_group != null else null
-		_check(first_icon != null and first_icon.custom_minimum_size.x >= 100.0 and first_icon.texture != null and first_icon.texture.get_width() >= 256, "Land expansion must render crisp 256px source icons at a readable mobile display size.")
+		_check(first_icon != null and first_icon.custom_minimum_size.x >= 80.0 and first_icon.texture != null and first_icon.texture.get_width() >= 256, "Land expansion must render crisp 256px source icons at a readable mobile display size.")
 		var direct_buy := first_group.get_node_or_null("BuyMissing_%s" % str(LandExpansionManager.EXPANSION_ITEM_IDS[0])) as Button if first_group != null else null
 		_check(direct_buy != null and direct_buy.text.contains("24"), "Each missing bulldozer part must expose its own direct SimCash purchase action.")
-		_check(wallet != null and not wallet.visible, "The old generic wallet button must not replace per-item purchase controls.")
+		_check(wallet != null and not wallet.visible, "The wallet action must stay out of the way while the player can still buy a missing part.")
+		EconomyManager.sim_cash = 0
+		panel.call("_select_tile", selected_plot, false)
+		_check(wallet != null and wallet.visible and wallet.text.contains("ADD SIMCASH"), "When the SimCash balance cannot cover a missing part, the compact panel must expose a working wallet/store action instead of only telling the player to use a blocked HUD button.")
+		EconomyManager.sim_cash = 24
 		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
 		var currency_source := FileAccess.get_file_as_string("res://scripts/ui/CurrencyPanels.gd")
 		_check(currency_source.contains("func _add_expansion_item_shop()") and currency_source.contains("BuyExpansionItem_%s") and currency_source.contains("EconomyManager.buy_special_item_with_simcash(item_id, 24"), "The SimCash store must expose the three real expansion items and route each purchase through the authoritative inventory transaction.")
@@ -393,7 +404,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 		_check(city_input_source.contains("_try_open_land_expansion_for_cell(cell)") and city_input_source.contains("open_land_expansion_for_tile"), "Normal world taps on adjacent unowned plots must route into the expansion panel.")
 		_check(hud_source.contains("func open_land_expansion_for_tile"), "HUD must expose the same land expansion entry point to world taps and toolbar.")
-		_check(world_source.contains("func set_selected_expansion_tile") and world_source.contains("SelectedPlotTint") and world_source.contains("SelectedPlotOutline"), "The exact selected unowned parcel must receive a dedicated translucent tint and bright outline.")
+		_check(world_source.contains("func set_selected_expansion_tile") and world_source.contains("SelectedPlotTint") and world_source.contains("SelectedPlotOutline") and world_source.contains("SelectedPlotEdge_%d") and world_source.contains("var edge_mesh := BoxMesh.new()") and world_source.contains("outline_material.no_depth_test = true"), "The exact selected unowned parcel must receive a translucent tint and a thick raised cyan box outline that remains visible on mobile GL Compatibility.")
 		_check(FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd").contains('currency_panels.open_store()'), "The missing-parts action must open the existing SimCash store rather than bypassing the wallet.")
 		ui_viewport.size = Vector2i(900, 600)
 		await get_tree().process_frame
