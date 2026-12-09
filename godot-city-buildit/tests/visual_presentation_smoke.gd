@@ -562,11 +562,10 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Ground-cover PNG must contain transparent background and visible texture pixels: " + texture_path)
 			get_tree().quit(1)
 			return
-	# Parcel PNGs contain transparent cut-outs. They are validated as authored
-	# assets above, but must never be stretched once per tile: that exposes the
-	# beige terrain and makes the city look like a grid of disconnected islands.
-	if world_visual_source.contains("func _build_plot_ground_texture_layers()") or world_visual_source.contains("OwnedActiveGround") or world_visual_source.contains("UnownedDeactiveGround"):
-		push_error("[VisualPresentationSmoke] Ground cover must use a continuous lawn substrate, not repeated transparent parcel cards")
+	# Continuous opaque lawn is the substrate; the transparent ownership
+	# PNGs are layered above it so their alpha cannot reveal bare terrain.
+	if not world_visual_source.contains("func _build_plot_ground_texture_layers()") or not world_visual_source.contains('"name": "OwnedActiveGround"') or not world_visual_source.contains('"name": "UnownedDeactiveGround"'):
+		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must map to owned and unpurchased land over the continuous lawn")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("var deep_lawn := Color") or not world_visual_source.contains("var shore_blend :="):
@@ -577,7 +576,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] The authored meadow foliage textures must be integrated through the quality-scaled world presentation system")
 		get_tree().quit(1)
 		return
-	for texture_name in ["Grass1.png", "Grass2.png", "Grass3.png"]:
+	for texture_name in ["Grass1.png", "Grass2.png", "Grass3.png", "active.png", "deactive.png"]:
 		if not world_visual_source.contains("res://assets/texture/" + texture_name):
 			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
 			get_tree().quit(1)
