@@ -543,7 +543,7 @@ func _ready() -> void:
 	]
 	for texture_path in authored_grass_paths:
 		var authored_image := Image.load_from_file(texture_path)
-		if authored_image == null or authored_image.is_empty() or not authored_image.has_alpha():
+		if authored_image == null or authored_image.is_empty() or authored_image.detect_used_channels() != Image.USED_CHANNELS_RGBA:
 			push_error("[VisualPresentationSmoke] Authored ground-cover texture must be a readable RGBA PNG: " + texture_path)
 			get_tree().quit(1)
 			return
