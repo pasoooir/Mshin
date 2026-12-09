@@ -570,8 +570,23 @@ func _ready() -> void:
 	var startup_ready_source := ""
 	if startup_ready_start >= 0 and startup_ready_end > startup_ready_start:
 		startup_ready_source = world_visual_source.substr(startup_ready_start, startup_ready_end - startup_ready_start)
-	if not world_visual_source.contains("func _build_plot_ground_texture_layers()") or not world_visual_source.contains('"name": "OwnedActiveGround"') or not world_visual_source.contains('"name": "UnownedDeactiveGround"') or not startup_ready_source.contains("_build_plot_ground_texture_layers()"):
-		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must be built on startup and map to owned/unpurchased land over the continuous lawn")
+	for parcel_blend_contract in [
+		"func _build_plot_ground_texture_layers()",
+		'"name": "OwnedActiveGround"',
+		'"name": "UnownedDeactiveGround"',
+		"const SUBDIVISIONS := 8",
+		"var texture_world_span := tile_world_size * 4.0",
+		"func _add_parcel_overlay_vertex(",
+		"var edge_alpha := smoothstep(0.0, 2.4, edge_distance)",
+		"material.vertex_color_use_as_albedo = true"
+	]:
+		if not world_visual_source.contains(parcel_blend_contract):
+			push_error("[VisualPresentationSmoke] Seamless active/deactive parcel texture blending is incomplete: " + parcel_blend_contract)
+			get_tree().quit(1)
+			return
+	if not startup_ready_source.contains("_build_plot_ground_texture_layers()"):
+		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must be built on startup over the continuous lawn")
+
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("var deep_lawn := Color") or not world_visual_source.contains("var shore_blend :="):
