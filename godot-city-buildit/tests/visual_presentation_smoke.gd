@@ -15,7 +15,7 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var grass_count := 40000 if quality == \"low\" else (80000 if quality == \"balanced\" else 120000)",
+		"var grass_count := 24000 if quality == \"low\" else (48000 if quality == \"balanced\" else 72000)",
 		"func _scatter_plot_grass(target_count: int)",
 		"func _is_plot_grass_position_allowed(x: float, z: float)",
 		"Grass_Common_Short",
