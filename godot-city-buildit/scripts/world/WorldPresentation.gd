@@ -926,7 +926,7 @@ func _is_natural_detail_position_allowed(x: float, z: float, coast_clearance: fl
 	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
 		return false
-	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+	if _is_owned_plot_or_terrain_buffer(x, z):
 		return false
 	if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 		return false
@@ -962,7 +962,7 @@ func _build_tree_belts() -> void:
 	for index in range(216):
 		var x := -116.0 + fposmod(float(index) * 29.17, 188.0)
 		var z := -86.0 + fposmod(float(index) * 43.71, 172.0)
-		if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		if _is_owned_plot_or_terrain_buffer(x, z):
 			continue
 		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0:
 			continue
@@ -1659,7 +1659,7 @@ func _build_grass_detail() -> void:
 	for index in range(grass_instance_count):
 		var x := -118.0 + fposmod(float(index) * 19.37, 194.0)
 		var z := -88.0 + fposmod(float(index) * 31.73, 176.0)
-		if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		if _is_owned_plot_or_terrain_buffer(x, z):
 			continue
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
