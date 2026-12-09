@@ -235,8 +235,8 @@ func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
 
 
 func _refresh_quality_scaled_nature() -> void:
-	# Rebuild only the optional natural detail tier. Low remains genuinely empty
-	# of decorative foliage; balanced/high use batched instances outside owned land.
+	# Rebuild optional natural detail and authored ground-cover tiers. Low uses
+	# fewer transparent texture instances; denser mesh foliage stays quality-scaled.
 	for node_name in ["TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "AuthoredGrassTextureCover"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
