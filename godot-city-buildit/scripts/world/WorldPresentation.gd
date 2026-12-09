@@ -1852,7 +1852,7 @@ func _build_authored_grass_texture_cover() -> void:
 		"res://assets/texture/Tree4.png"
 	]
 	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 3600 if quality == "low" else (5400 if quality == "balanced" else 7200)
+	var grass_count := 7200 if quality == "low" else (10800 if quality == "balanced" else 14400)
 	var tree_count := 150 if quality == "low" else (240 if quality == "balanced" else 360)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
@@ -1897,7 +1897,7 @@ func _build_authored_grass_texture_cover() -> void:
 			var width_variation: float = patch["width_variation"]
 			var width_scale := height_scale * clampf(image_aspect, 0.48, 1.35) * width_variation
 			if not is_tree:
-				width_scale *= 1.18
+				width_scale *= 1.42
 			for cross_index in range(2):
 				var crossed_basis := Basis(Vector3.UP, yaw + float(cross_index) * PI * 0.5)
 				crossed_basis = crossed_basis.scaled(Vector3(width_scale, height_scale, 1.0))
