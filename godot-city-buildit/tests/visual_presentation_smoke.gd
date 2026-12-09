@@ -193,6 +193,11 @@ func _ready() -> void:
 	# neighboring plot or allowing decorative vegetation to overlap the seam.
 	var original_land_snapshot := LandExpansionManager.to_save_dict()
 	var natural_neighbor_height := presentation._terrain_height(66.0, 8.0)
+	var negative_edge_distance := presentation._owned_plot_edge_distance(-49.0, 8.0)
+	if not is_equal_approx(negative_edge_distance, 1.0):
+		push_error("[VisualPresentationSmoke] Negative-coordinate parcel edges must use floor-correct neighbor lookup")
+		get_tree().quit(1)
+		return
 	var expanded_land_snapshot := original_land_snapshot.duplicate(true)
 	var expanded_tiles: Array = expanded_land_snapshot.get("owned_tiles", []).duplicate(true)
 	var target_plot_already_owned := false
