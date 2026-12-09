@@ -612,7 +612,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains("var grass_count := 7200 if quality == \"low\" else (10800 if quality == \"balanced\" else 14400)") or not world_visual_source.contains("var tree_count := 150 if quality == \"low\" else (240 if quality == \"balanced\" else 360)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
+	if not world_visual_source.contains("var grass_count := 21600 if quality == \"low\" else (32400 if quality == \"balanced\" else 43200)") or not world_visual_source.contains("var tree_count := 300 if quality == \"low\" else (480 if quality == \"balanced\" else 720)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
 		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
 		get_tree().quit(1)
 		return
@@ -622,7 +622,14 @@ func _ready() -> void:
 		"var eligible_positions: Array[Vector2] = []",
 		"var sample_index := mini(",
 		"float(eligible_positions.size()) / float(placed)",
-		"Vector3(x, _terrain_height(x, z) + 0.015, z)",
+		"Vector3(x, _terrain_mesh_surface_height(x, z) + 0.003, z)",
+		"func _terrain_mesh_surface_height(x: float, z: float) -> float:",
+		"if u + v <= 1.0:",
+		"return h10 * (1.0 - v) + h01 * (1.0 - u) + h11 * (u + v - 1.0)",
+		"var x_origin := LandExpansionManager.TERRAIN_LEFT",
+		"var x_span := LandExpansionManager.COASTLINE_BASE_X + 18.0 - x_origin",
+		"var z_span := TERRAIN_HALF_DEPTH * 2.0",
+		"var x := x_origin + (float(column) + 0.5) * x_step + rng.randf_range(-x_step * 0.28, x_step * 0.28)",
 		"var spacing := sqrt((x_span * z_span) / float(candidate_budget))",
 		"var x_step := x_span / float(columns)",
 		"var z_step := z_span / float(rows)",

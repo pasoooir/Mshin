@@ -649,6 +649,33 @@ func _is_owned_plot_or_terrain_buffer(x: float, z: float) -> bool:
 	return _owned_plot_edge_distance(x, z) >= 0.0
 
 
+func _terrain_mesh_surface_height(x: float, z: float) -> float:
+	# Match the exact coarse terrain triangles used by _build_terrain rather
+	# than placing foliage on the unsampled analytic height field. This keeps
+	# crossed-card roots seated on the rendered surface at every terrain LOD.
+	var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
+	var row_position := clampf((z + TERRAIN_HALF_DEPTH) / (TERRAIN_HALF_DEPTH * 2.0) * float(divisions), 0.0, float(divisions) - 0.0001)
+	var row_index := floori(row_position)
+	var v := row_position - float(row_index)
+	var z0 := -TERRAIN_HALF_DEPTH + (float(row_index) / float(divisions)) * TERRAIN_HALF_DEPTH * 2.0
+	var z1 := -TERRAIN_HALF_DEPTH + (float(row_index + 1) / float(divisions)) * TERRAIN_HALF_DEPTH * 2.0
+	var coast0 := _coastline(z0)
+	var coast1 := _coastline(z1)
+	var coast_at_z := lerpf(coast0, coast1, v)
+	var u := clampf((x - TERRAIN_LEFT) / maxf(coast_at_z - TERRAIN_LEFT, 0.001), 0.0, 1.0)
+	var x00 := lerpf(TERRAIN_LEFT, coast0, 0.0)
+	var x10 := lerpf(TERRAIN_LEFT, coast0, 1.0)
+	var x01 := lerpf(TERRAIN_LEFT, coast1, 0.0)
+	var x11 := lerpf(TERRAIN_LEFT, coast1, 1.0)
+	var h00 := _terrain_height(x00, z0)
+	var h10 := _terrain_height(x10, z0)
+	var h01 := _terrain_height(x01, z1)
+	var h11 := _terrain_height(x11, z1)
+	if u + v <= 1.0:
+		return h00 * (1.0 - u - v) + h01 * v + h10 * u
+	return h10 * (1.0 - v) + h01 * (1.0 - u) + h11 * (u + v - 1.0)
+
+
 func _terrain_height(x: float, z: float) -> float:
 	# Every purchased plot is a level construction surface. The transition
 	# outside its boundary fades back to the natural terrain over three metres,
@@ -1792,8 +1819,9 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 	# Scan the complete meadow first. Selecting from the full eligible set avoids
 	# the row-major early-exit bias that can leave later inactive parcels empty.
 	var per_texture_target := int(ceil(float(target_total) / float(texture_count)))
-	var x_span := 250.0
-	var z_span := TERRAIN_HALF_DEPTH * 0.84
+	var x_origin := LandExpansionManager.TERRAIN_LEFT
+	var x_span := LandExpansionManager.COASTLINE_BASE_X + 18.0 - x_origin
+	var z_span := TERRAIN_HALF_DEPTH * 2.0
 	var candidate_budget := maxi(target_total * 14, 1)
 	var spacing := sqrt((x_span * z_span) / float(candidate_budget))
 	var columns := ceili(x_span / spacing)
@@ -1803,7 +1831,7 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 	var eligible_positions: Array[Vector2] = []
 	for row in range(rows):
 		for column in range(columns):
-			var x := -150.0 + (float(column) + 0.5) * x_step + rng.randf_range(-x_step * 0.28, x_step * 0.28)
+			var x := x_origin + (float(column) + 0.5) * x_step + rng.randf_range(-x_step * 0.28, x_step * 0.28)
 			var z := -z_span * 0.5 + (float(row) + 0.5) * z_step + rng.randf_range(-z_step * 0.28, z_step * 0.28)
 			if _is_authored_grass_texture_position_allowed(x, z):
 				eligible_positions.append(Vector2(x, z))
@@ -1832,7 +1860,7 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 		if is_tree:
 			height_scale *= 1.0 + float(chosen_texture - first_texture_index) * 0.075
 		groups[chosen_texture].append({
-			"position": Vector3(x, _terrain_height(x, z) + 0.015, z),
+			"position": Vector3(x, _terrain_mesh_surface_height(x, z) + 0.003, z),
 			"height": height_scale,
 			"rotation": rng.randf_range(0.0, TAU),
 			"width_variation": rng.randf_range(0.82, 1.18)
@@ -1857,8 +1885,8 @@ func _build_authored_grass_texture_cover() -> void:
 		"res://assets/texture/Tree4.png"
 	]
 	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 7200 if quality == "low" else (10800 if quality == "balanced" else 14400)
-	var tree_count := 150 if quality == "low" else (240 if quality == "balanced" else 360)
+	var grass_count := 21600 if quality == "low" else (32400 if quality == "balanced" else 43200)
+	var tree_count := 300 if quality == "low" else (480 if quality == "balanced" else 720)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
 	var groups: Array[Array] = []
