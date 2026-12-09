@@ -532,6 +532,58 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Coastal city ground is missing a required near-camera feature: " + required_visual_feature)
 			get_tree().quit(1)
 			return
+	# Every supplied ground-cover PNG must remain a genuine RGBA asset with
+	# both transparent and visible pixels; this catches accidental matte exports.
+	var authored_grass_paths: Array[String] = [
+		"res://assets/texture/Grass1.png",
+		"res://assets/texture/Grass2.png",
+		"res://assets/texture/Grass3.png",
+		"res://assets/texture/active.png",
+		"res://assets/texture/deactive.png"
+	]
+	for texture_path in authored_grass_paths:
+		var authored_image := Image.load_from_file(texture_path)
+		if authored_image == null or authored_image.is_empty() or not authored_image.has_alpha():
+			push_error("[VisualPresentationSmoke] Authored ground-cover texture must be a readable RGBA PNG: " + texture_path)
+			get_tree().quit(1)
+			return
+		var found_transparent := false
+		var found_visible := false
+		var sample_step_x := maxi(1, authored_image.get_width() / 64)
+		var sample_step_y := maxi(1, authored_image.get_height() / 64)
+		for sample_y in range(0, authored_image.get_height(), sample_step_y):
+			for sample_x in range(0, authored_image.get_width(), sample_step_x):
+				var alpha := authored_image.get_pixel(sample_x, sample_y).a
+				found_transparent = found_transparent or alpha <= 0.01
+				found_visible = found_visible or alpha >= 0.99
+			if found_transparent and found_visible:
+				break
+		if not found_transparent or not found_visible:
+			push_error("[VisualPresentationSmoke] Ground-cover PNG must contain transparent background and visible texture pixels: " + texture_path)
+			get_tree().quit(1)
+			return
+	if not world_visual_source.contains("func _build_authored_grass_texture_cover()") or not world_visual_source.contains("func _is_authored_grass_texture_position_allowed("):
+		push_error("[VisualPresentationSmoke] The five authored ground-cover textures must be integrated through the quality-scaled world presentation system")
+		get_tree().quit(1)
+		return
+	for texture_name in ["Grass1.png", "Grass2.png", "Grass3.png", "active.png", "deactive.png"]:
+		if not world_visual_source.contains("res://assets/texture/" + texture_name):
+			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
+			get_tree().quit(1)
+			return
+	if not world_visual_source.contains("var total_instances := 180 if quality == \"low\" else (1050 if quality == \"balanced\" else 1650)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
+		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
+		get_tree().quit(1)
+		return
+	if presentation._is_authored_grass_texture_position_allowed(0.0, 0.0):
+		push_error("[VisualPresentationSmoke] Authored ground cover must leave the starter city clear")
+		get_tree().quit(1)
+		return
+	var creek_clearance_x := 36.0 + sin(0.0) * 2.0
+	if presentation._is_authored_grass_texture_position_allowed(creek_clearance_x, 0.0):
+		push_error("[VisualPresentationSmoke] Authored ground cover must leave the creek corridor clear")
+		get_tree().quit(1)
+		return
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
