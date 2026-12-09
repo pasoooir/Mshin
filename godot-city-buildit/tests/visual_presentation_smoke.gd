@@ -622,7 +622,7 @@ func _ready() -> void:
 		"var eligible_positions: Array[Vector2] = []",
 		"var sample_index := mini(",
 		"float(eligible_positions.size()) / float(placed)",
-		"Vector3(x, _terrain_height(x, z) + 0.015, z)",
+		"Vector3(x, _terrain_height(x, z) + 0.003, z)",
 		"var spacing := sqrt((x_span * z_span) / float(candidate_budget))",
 		"var x_step := x_span / float(columns)",
 		"var z_step := z_span / float(rows)",
