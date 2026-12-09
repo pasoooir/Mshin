@@ -608,26 +608,35 @@ func _owned_plot_edge_distance(x: float, z: float) -> float:
 	var plot_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 	var local_x := fposmod(x, plot_world_size)
 	var local_z := fposmod(z, plot_world_size)
+	var left_distance := local_x
+	var right_distance := plot_world_size - local_x
+	var north_distance := local_z
+	var south_distance := plot_world_size - local_z
+	var blend_width := OWNED_PLOT_TERRAIN_BLEND_WIDTH
+	# Most terrain samples are well inside a plot. Avoid allocating a neighbor
+	# Array or doing dictionary lookups unless a sample is actually near an edge.
+	if left_distance > blend_width and right_distance > blend_width and north_distance > blend_width and south_distance > blend_width:
+		return -1.0
 	var nearest_distance := INF
-	for offset in [
-		Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
-		Vector2i(-1, 0), Vector2i(1, 0),
-		Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)
-	]:
-		if not LandExpansionManager.is_tile_owned(tile + offset):
-			continue
-		var distance_x := 0.0
-		var distance_z := 0.0
-		if offset.x < 0:
-			distance_x = local_x
-		elif offset.x > 0:
-			distance_x = plot_world_size - local_x
-		if offset.y < 0:
-			distance_z = local_z
-		elif offset.y > 0:
-			distance_z = plot_world_size - local_z
-		nearest_distance = minf(nearest_distance, Vector2(distance_x, distance_z).length())
-	if nearest_distance <= OWNED_PLOT_TERRAIN_BLEND_WIDTH:
+	if left_distance <= blend_width:
+		if LandExpansionManager.is_tile_owned(tile + Vector2i(-1, 0)):
+			nearest_distance = minf(nearest_distance, left_distance)
+		if north_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(-1, -1)):
+			nearest_distance = minf(nearest_distance, Vector2(left_distance, north_distance).length())
+		if south_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(-1, 1)):
+			nearest_distance = minf(nearest_distance, Vector2(left_distance, south_distance).length())
+	if right_distance <= blend_width:
+		if LandExpansionManager.is_tile_owned(tile + Vector2i(1, 0)):
+			nearest_distance = minf(nearest_distance, right_distance)
+		if north_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(1, -1)):
+			nearest_distance = minf(nearest_distance, Vector2(right_distance, north_distance).length())
+		if south_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(1, 1)):
+			nearest_distance = minf(nearest_distance, Vector2(right_distance, south_distance).length())
+	if north_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(0, -1)):
+		nearest_distance = minf(nearest_distance, north_distance)
+	if south_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(0, 1)):
+		nearest_distance = minf(nearest_distance, south_distance)
+	if nearest_distance <= blend_width:
 		return nearest_distance
 	return -1.0
 
