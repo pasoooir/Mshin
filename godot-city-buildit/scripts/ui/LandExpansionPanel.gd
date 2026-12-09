@@ -269,6 +269,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 	if notify_advisor and error.begins_with("Reach Mayor Level"):
 		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 	wallet_button.visible = not all_items_ready and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL and EconomyManager.sim_cash < SIMCASH_ITEM_PRICE
+	status_label.visible = not wallet_button.visible
 	wallet_button.text = "ADD SIMCASH  ·  BALANCE %d" % EconomyManager.sim_cash
 	confirm_button.disabled = selected_tile == Vector2i(999, 999)
 	confirm_button.disabled = confirm_button.disabled or not LandExpansionManager.can_expand_tile(selected_tile)
