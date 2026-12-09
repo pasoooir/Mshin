@@ -96,8 +96,10 @@ func _scatter_plot_grass(target_count: int) -> void:
 			_batches_by_model[path] = []
 		var terrain_y := float(_world.call("_terrain_height", point.x, point.y))
 		var scale_value := _rng.randf_range(0.82, 1.24)
+		var horizontal_scale := scale_value * 2.35
 		var yaw := _rng.randf_range(0.0, TAU)
-		var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, terrain_y + 0.018, point.y))
+		var base_basis := Basis(Vector3.UP, yaw).scaled(Vector3(horizontal_scale, scale_value, horizontal_scale))
+		var base := Transform3D(base_basis, Vector3(point.x, terrain_y + 0.018, point.y))
 		(_batches_by_model[path] as Array).append(base)
 
 
