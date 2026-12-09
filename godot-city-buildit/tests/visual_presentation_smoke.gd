@@ -571,6 +571,10 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
 			get_tree().quit(1)
 			return
+	if not world_visual_source.contains("var is_upright_grass := group_index == 1 or group_index == 2") or not world_visual_source.contains("vertical_basis = vertical_basis.scaled") or not world_visual_source.contains("ground_basis = ground_basis.scaled"):
+		push_error("[VisualPresentationSmoke] Upright grass silhouettes and horizontal turf mats must use different world orientations")
+		get_tree().quit(1)
+		return
 	if not world_visual_source.contains("var total_instances := 180 if quality == \"low\" else (1050 if quality == \"balanced\" else 1650)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
 		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
 		get_tree().quit(1)
@@ -589,11 +593,11 @@ func _ready() -> void:
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
 	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
-		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove ground-cover and minimize terrain tessellation")
+		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove expensive mesh foliage and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
 	if int(balanced_nature_preset.get("grass_instances", 0)) <= 0 or int(balanced_nature_preset.get("shrub_clusters", 0)) <= 0 or float(balanced_nature_preset.get("tree_density", 0.0)) <= 0.0 or int(high_nature_preset.get("grass_instances", 0)) < int(balanced_nature_preset.get("grass_instances", 0)):
-		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore quality-scaled grass, clustered shrubs and tree belts while Low stays clear")
+		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore quality-scaled mesh grass, clustered shrubs and tree belts while Low keeps only lightweight authored texture cover")
 		get_tree().quit(1)
 		return
 	var ready_block_start := world_visual_source.find("func _ready() -> void:")
