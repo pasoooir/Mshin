@@ -132,8 +132,8 @@ func _rebuild_panel() -> void:
 	header.add_child(title)
 	var close := Button.new()
 	close.text = "×"
-	close.custom_minimum_size = Vector2(44, 42)
-	close.add_theme_font_size_override("font_size", 30)
+	close.custom_minimum_size = Vector2(38, 34) if compact else Vector2(44, 42)
+	close.add_theme_font_size_override("font_size", 26 if compact else 30)
 	close.pressed.connect(_close_panel)
 	header.add_child(close)
 	selection_label = Label.new()
@@ -160,7 +160,7 @@ func _rebuild_panel() -> void:
 	status_label.name = "ExpansionStatus"
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 11 if compact and viewport_size.x >= viewport_size.y else (12 if compact else 15))
+	status_label.add_theme_font_size_override("font_size", 10 if compact and viewport_size.x >= viewport_size.y else (12 if compact else 15))
 	status_label.add_theme_color_override("font_color", Color("#405B6C"))
 	layout.add_child(status_label)
 	wallet_button = Button.new()
@@ -173,7 +173,7 @@ func _rebuild_panel() -> void:
 	confirm_button = Button.new()
 	confirm_button.name = "ConfirmLandExpansion"
 	confirm_button.text = "✓   EXPAND"
-	confirm_button.custom_minimum_size.y = 42 if compact else 58
+	confirm_button.custom_minimum_size.y = 38 if compact else 58
 	confirm_button.add_theme_font_size_override("font_size", 18 if compact else 21)
 	confirm_button.pressed.connect(_confirm_expansion)
 	layout.add_child(confirm_button)
@@ -209,20 +209,20 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		group.name = "ExpansionRequirement_%s" % str(item_id)
 		group.alignment = BoxContainer.ALIGNMENT_CENTER
 		group.add_theme_constant_override("separation", 3)
-		var item_icon := Icons.make_item_icon("special", str(item_id), Vector2(68, 68) if _last_layout_compact and get_viewport_rect().size.x >= get_viewport_rect().size.y else (Vector2(88, 88) if _last_layout_compact else Vector2(128, 128)))
+		var item_icon := Icons.make_item_icon("special", str(item_id), Vector2(64, 64) if _last_layout_compact and get_viewport_rect().size.x >= get_viewport_rect().size.y else (Vector2(84, 84) if _last_layout_compact else Vector2(128, 128)))
 		item_icon.name = "ExpansionPartIcon"
 		group.add_child(item_icon)
 		var count := Label.new()
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		count.text = "%d/%d" % [mini(owned, required), required]
-		count.add_theme_font_size_override("font_size", 16 if _last_layout_compact else 19)
+		count.add_theme_font_size_override("font_size", 14 if _last_layout_compact else 19)
 		count.add_theme_color_override("font_color", Color("#17364A") if owned >= required else Color("#C45D58"))
 		group.add_child(count)
 		var check := Label.new()
 		check.name = "RequirementCheck"
 		check.text = "✓" if owned >= required else "＋"
 		check.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		check.add_theme_font_size_override("font_size", 27)
+		check.add_theme_font_size_override("font_size", 23 if _last_layout_compact else 27)
 		check.add_theme_color_override("font_color", Color("#66B83F") if owned >= required else Color("#D59A2A"))
 		group.add_child(check)
 		if owned < required and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL:
