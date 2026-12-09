@@ -18,6 +18,7 @@ var status_label: Label
 var requirements_row: HBoxContainer
 var wallet_button: Button
 var _last_layout_compact := false
+var _selected_plot_refresh_scheduled := false
 
 static func is_compact_viewport(viewport_size: Vector2) -> bool:
 	return minf(viewport_size.x, viewport_size.y) < 600.0 or viewport_size.x < COMPACT_LAYOUT_MAX_WIDTH
@@ -65,9 +66,20 @@ func _close_panel() -> void:
 	hide()
 
 func _on_storage_changed() -> void:
-	if is_visible_in_tree() and selected_tile != NO_TILE: _select_tile(selected_tile, false)
+	_schedule_selected_plot_refresh()
 func _on_sim_cash_changed(_new_amount: int) -> void:
-	if is_visible_in_tree() and selected_tile != NO_TILE: _select_tile(selected_tile, false)
+	_schedule_selected_plot_refresh()
+
+func _schedule_selected_plot_refresh() -> void:
+	if not is_visible_in_tree() or selected_tile == NO_TILE or _selected_plot_refresh_scheduled:
+		return
+	_selected_plot_refresh_scheduled = true
+	call_deferred("_refresh_selected_plot_after_signals")
+
+func _refresh_selected_plot_after_signals() -> void:
+	_selected_plot_refresh_scheduled = false
+	if is_visible_in_tree() and selected_tile != NO_TILE:
+		_select_tile(selected_tile, false)
 func _on_level_changed(_level: int) -> void:
 	if is_visible_in_tree(): _rebuild_preserving_selection()
 func _on_land_changed() -> void:
