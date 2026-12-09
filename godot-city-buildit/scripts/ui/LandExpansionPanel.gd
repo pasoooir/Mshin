@@ -102,7 +102,7 @@ func _rebuild_preserving_selection() -> void:
 		_select_tile(previous, false)
 	else:
 		selected_tile = NO_TILE
-		_set_world_expansion_preview(true)
+		_set_world_expansion_preview(false)
 
 func _rebuild_panel() -> void:
 	_last_layout_compact = is_compact_viewport(get_viewport_rect().size)
@@ -315,6 +315,6 @@ func _confirm_expansion() -> void:
 		return
 	selected_tile = NO_TILE
 	_rebuild_panel()
-	_set_world_expansion_preview(true)
+	_set_world_expansion_preview(false)
 	status_label.text = "LAND EXPANDED SUCCESSFULLY"
 	confirm_button.disabled = true
