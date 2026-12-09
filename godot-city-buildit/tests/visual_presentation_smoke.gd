@@ -619,6 +619,10 @@ func _ready() -> void:
 	for distribution_contract in [
 		"func _populate_authored_vegetation_groups(",
 		"var candidate_budget := maxi(target_total * 14, 1)",
+		"var eligible_positions: Array[Vector2] = []",
+		"var sample_index := mini(",
+		"float(eligible_positions.size()) / float(placed)",
+		"Vector3(x, _terrain_height(x, z) + 0.015, z)",
 		"var spacing := sqrt((x_span * z_span) / float(candidate_budget))",
 		"var x_step := x_span / float(columns)",
 		"var z_step := z_span / float(rows)",

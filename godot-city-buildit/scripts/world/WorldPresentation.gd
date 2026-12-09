@@ -1789,49 +1789,54 @@ func _is_authored_grass_texture_position_allowed(x: float, z: float) -> bool:
 
 
 func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_index: int, texture_count: int, target_total: int, is_tree: bool, rng: RandomNumberGenerator) -> int:
-	# Jittered strata distribute instances across the whole meadow without the
-	# clumps and empty pockets produced by independent uniform random samples.
-	# A small per-cell offset keeps the pattern irregular while retaining a
-	# predictable minimum separation and a bounded candidate count.
+	# Scan the complete meadow first. Selecting from the full eligible set avoids
+	# the row-major early-exit bias that can leave later inactive parcels empty.
 	var per_texture_target := int(ceil(float(target_total) / float(texture_count)))
 	var x_span := 250.0
 	var z_span := TERRAIN_HALF_DEPTH * 0.84
-	# Preserve the previous 14-candidate search budget while spreading those
-	# candidates evenly over the complete meadow sampling bounds.
 	var candidate_budget := maxi(target_total * 14, 1)
 	var spacing := sqrt((x_span * z_span) / float(candidate_budget))
 	var columns := ceili(x_span / spacing)
 	var rows := ceili(z_span / spacing)
 	var x_step := x_span / float(columns)
 	var z_step := z_span / float(rows)
-	var placed := 0
+	var eligible_positions: Array[Vector2] = []
 	for row in range(rows):
 		for column in range(columns):
-			if placed >= target_total:
-				return placed
 			var x := -150.0 + (float(column) + 0.5) * x_step + rng.randf_range(-x_step * 0.28, x_step * 0.28)
 			var z := -z_span * 0.5 + (float(row) + 0.5) * z_step + rng.randf_range(-z_step * 0.28, z_step * 0.28)
-			if not _is_authored_grass_texture_position_allowed(x, z):
-				continue
-			var chosen_texture := -1
-			var preferred_texture := rng.randi_range(0, texture_count - 1)
-			for offset in range(texture_count):
-				var candidate_texture := first_texture_index + (preferred_texture + offset) % texture_count
-				if groups[candidate_texture].size() < per_texture_target:
-					chosen_texture = candidate_texture
-					break
-			if chosen_texture < 0:
-				continue
-			var height_scale := rng.randf_range(9.0, 15.0) if is_tree else rng.randf_range(2.8, 6.0)
-			if is_tree:
-				height_scale *= 1.0 + float(chosen_texture - first_texture_index) * 0.075
-			groups[chosen_texture].append({
-				"position": Vector3(x, _terrain_height(x, z) + 0.035, z),
-				"height": height_scale,
-				"rotation": rng.randf_range(0.0, TAU),
-				"width_variation": rng.randf_range(0.82, 1.18)
-			})
-			placed += 1
+			if _is_authored_grass_texture_position_allowed(x, z):
+				eligible_positions.append(Vector2(x, z))
+
+	var placed := mini(target_total, eligible_positions.size())
+	for placement_index in range(placed):
+		# Evenly sample the complete eligible set so all valid meadow regions
+		# contribute, even when some regions contain more excluded footprints.
+		var sample_index := mini(
+			int(floor((float(placement_index) + 0.5) * float(eligible_positions.size()) / float(placed))),
+			eligible_positions.size() - 1
+		)
+		var sample_position := eligible_positions[sample_index]
+		var chosen_texture := -1
+		var preferred_texture := rng.randi_range(0, texture_count - 1)
+		for offset in range(texture_count):
+			var candidate_texture := first_texture_index + (preferred_texture + offset) % texture_count
+			if groups[candidate_texture].size() < per_texture_target:
+				chosen_texture = candidate_texture
+				break
+		if chosen_texture < 0:
+			continue
+		var x := sample_position.x
+		var z := sample_position.y
+		var height_scale := rng.randf_range(9.0, 15.0) if is_tree else rng.randf_range(2.8, 6.0)
+		if is_tree:
+			height_scale *= 1.0 + float(chosen_texture - first_texture_index) * 0.075
+		groups[chosen_texture].append({
+			"position": Vector3(x, _terrain_height(x, z) + 0.015, z),
+			"height": height_scale,
+			"rotation": rng.randf_range(0.0, TAU),
+			"width_variation": rng.randf_range(0.82, 1.18)
+		})
 	return placed
 
 
