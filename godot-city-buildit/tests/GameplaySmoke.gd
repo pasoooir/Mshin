@@ -325,7 +325,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	var available_tiles := LandExpansionManager.get_available_expansion_tiles()
 	if not available_tiles.is_empty():
 		var selected_plot: Vector2i = available_tiles[0]
-		panel.call("_select_tile", selected_plot, false)
+		panel.call("open_panel", selected_plot)
 		await get_tree().process_frame
 		var requirements_row := panel.get("requirements_row") as HBoxContainer
 		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The mobile land picker must render all three local bulldozer item icons and quantities.")
