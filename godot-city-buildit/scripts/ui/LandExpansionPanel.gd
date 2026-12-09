@@ -2,6 +2,8 @@ extends Control
 const Icons = preload("res://scripts/ui/Icons.gd")
 const NO_TILE := Vector2i(999, 999)
 const COMPACT_LAYOUT_MAX_WIDTH := 720.0
+const PANEL_MAX_WIDTH := 820.0
+const PANEL_MAX_HEIGHT := 500.0
 const SIMCASH_ITEM_PRICE := 24
 signal advisor_requested(item_title: String, reason: String, next_step: String)
 var selected_tile := NO_TILE
@@ -26,10 +28,13 @@ func _ready() -> void:
 func open_panel(tile: Vector2i = NO_TILE) -> void:
 	selected_tile = NO_TILE
 	_rebuild_panel()
-	show()
-	_set_world_expansion_preview(true)
+	# Populate all selected-plot data and create its world highlight before the
+	# dialog becomes visible, avoiding the blank first-frame panel.
 	if tile != NO_TILE and LandExpansionManager.get_tile_state(tile) in ["available", "level_locked"]:
 		_select_tile(tile)
+	else:
+		_set_world_expansion_preview(true)
+	show()
 	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		advisor_requested.emit("City Land Expansion", "Land expansion unlocks at Mayor Level %d. Your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 
@@ -73,10 +78,17 @@ func _rebuild_panel() -> void:
 	add_child(shade)
 	var panel := PanelContainer.new()
 	panel.name = "LandExpansionDialog"
-	panel.anchor_left = 0.06
-	panel.anchor_right = 0.94
-	panel.anchor_top = 0.18 if compact else 0.20
-	panel.anchor_bottom = 0.84 if compact else 0.82
+	var viewport_size := get_viewport_rect().size
+	var panel_width := minf(viewport_size.x - (28.0 if compact else 48.0), PANEL_MAX_WIDTH)
+	var panel_height := minf(viewport_size.y - (32.0 if compact else 56.0), PANEL_MAX_HEIGHT)
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -panel_width * 0.5
+	panel.offset_right = panel_width * 0.5
+	panel.offset_top = -panel_height * 0.5
+	panel.offset_bottom = panel_height * 0.5
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#F2F8FC")
@@ -85,21 +97,21 @@ func _rebuild_panel() -> void:
 	style.set_corner_radius_all(24)
 	style.shadow_color = Color(0.0, 0.02, 0.05, 0.42)
 	style.shadow_size = 18
-	style.content_margin_left = 18 if compact else 30
-	style.content_margin_right = 18 if compact else 30
-	style.content_margin_top = 14 if compact else 22
-	style.content_margin_bottom = 16 if compact else 22
+	style.content_margin_left = 14 if compact else 24
+	style.content_margin_right = 14 if compact else 24
+	style.content_margin_top = 10 if compact else 16
+	style.content_margin_bottom = 10 if compact else 16
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 10 if compact else 16)
+	layout.add_theme_constant_override("separation", 7 if compact else 11)
 	panel.add_child(layout)
 	var header := HBoxContainer.new()
 	layout.add_child(header)
 	var title := Label.new()
 	title.text = "EXPAND CITY AREA"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 22 if compact else 30)
+	title.add_theme_font_size_override("font_size", 19 if compact else 25)
 	title.add_theme_color_override("font_color", Color("#7398AD"))
 	header.add_child(title)
 	var close := Button.new()
@@ -126,7 +138,7 @@ func _rebuild_panel() -> void:
 	requirements_row.name = "ExpansionItemInventory"
 	requirements_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	requirements_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	requirements_row.add_theme_constant_override("separation", 12 if compact else 28)
+	requirements_row.add_theme_constant_override("separation", 10 if compact else 24)
 	layout.add_child(requirements_row)
 	status_label = Label.new()
 	status_label.name = "ExpansionStatus"
@@ -165,6 +177,10 @@ func _refresh_empty_state() -> void:
 
 func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 	selected_tile = tile
+	# Render the inventory row on the first frame after a plot is selected.
+	requirements_row.show()
+	requirement_label.show()
+	wallet_button.hide()
 	var cost: Dictionary = LandExpansionManager.get_tile_cost(tile)
 	selection_label.text = "PLOT  %d, %d     ·     %d m²" % [tile.x, tile.y, LandExpansionManager.get_tile_area_square_meters()]
 	requirement_label.text = "BULLDOZER PARTS  ·  IN STORAGE / REQUIRED"
@@ -177,7 +193,9 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		group.name = "ExpansionRequirement_%s" % str(item_id)
 		group.alignment = BoxContainer.ALIGNMENT_CENTER
 		group.add_theme_constant_override("separation", 3)
-		group.add_child(Icons.make_item_icon("special", str(item_id), Vector2(58, 58) if _last_layout_compact else Vector2(76, 76)))
+		var item_icon := Icons.make_item_icon("special", str(item_id), Vector2(104, 104) if _last_layout_compact else Vector2(128, 128))
+		item_icon.name = "ExpansionPartIcon"
+		group.add_child(item_icon)
 		var count := Label.new()
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		count.text = "%d/%d" % [mini(owned, required), required]
@@ -191,6 +209,14 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		check.add_theme_font_size_override("font_size", 27)
 		check.add_theme_color_override("font_color", Color("#66B83F") if owned >= required else Color("#D59A2A"))
 		group.add_child(check)
+		if owned < required and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL:
+			var buy_one := Button.new()
+			buy_one.name = "BuyMissing_%s" % str(item_id)
+			buy_one.text = "+ 24"
+			buy_one.tooltip_text = "Buy one %s for 24 SimCash" % str(item_id).replace("_", " ")
+			buy_one.custom_minimum_size = Vector2(76, 34)
+			buy_one.pressed.connect(_buy_missing_part.bind(str(item_id)))
+			group.add_child(buy_one)
 		requirements_row.add_child(group)
 		all_items_ready = all_items_ready and owned >= required
 	var error := LandExpansionManager.get_tile_error(tile)
@@ -202,11 +228,34 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		status_label.text = "Get missing parts with SimCash or through Global Trade."
 	if notify_advisor and error.begins_with("Reach Mayor Level"):
 		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
-	wallet_button.visible = not all_items_ready and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
+	wallet_button.visible = false
 	wallet_button.text = "GET MISSING PARTS  ·  %d SIMCASH EACH  ·  BALANCE %d" % [SIMCASH_ITEM_PRICE, EconomyManager.sim_cash]
 	confirm_button.disabled = selected_tile == Vector2i(999, 999)
 	confirm_button.disabled = confirm_button.disabled or not LandExpansionManager.can_expand_tile(selected_tile)
 	_set_world_expansion_preview(true)
+
+func _buy_missing_part(item_id: String) -> void:
+	if selected_tile == NO_TILE or GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
+		return
+	var cost: Dictionary = LandExpansionManager.get_tile_cost(selected_tile)
+	var required := int(cost.get(item_id, 0))
+	var owned := StorageManager.get_count(item_id)
+	if required <= owned:
+		_select_tile(selected_tile, false)
+		return
+	var result: Dictionary = EconomyManager.buy_special_item_with_simcash(item_id, SIMCASH_ITEM_PRICE, LandExpansionManager.MIN_EXPANSION_LEVEL)
+	if not bool(result.get("success", false)):
+		var reason := "Unable to purchase this part."
+		match str(result.get("reason", "")):
+			"insufficient_simcash":
+				reason = "Not enough SimCash. Open the wallet using the + button."
+			"warehouse_capacity":
+				reason = "City Storage is full. Free one slot before purchasing."
+			"item_locked":
+				reason = "Reach Mayor Level %d to purchase expansion parts." % LandExpansionManager.MIN_EXPANSION_LEVEL
+		advisor_requested.emit("Bulldozer part", reason, "Resolve the requirement and try again.")
+		return
+	_select_tile(selected_tile, false)
 
 func _open_wallet() -> void:
 	var hud := get_parent()
