@@ -359,9 +359,13 @@ func _on_land_expansion_advisor_requested(item_title: String, reason: String, ne
 	_show_unlock_advisor(item_title, reason, next_step)
 
 func _on_land_expansion_pressed() -> void:
+	open_land_expansion_for_tile()
+
+
+func open_land_expansion_for_tile(tile: Vector2i = Vector2i(999, 999)) -> void:
 	var panel := get_node_or_null("LandExpansionPanel")
 	if is_instance_valid(panel) and panel.has_method("open_panel"):
-		panel.open_panel()
+		panel.call("open_panel", tile)
 
 func _on_viewport_size_changed() -> void:
 	_apply_responsive_layout()

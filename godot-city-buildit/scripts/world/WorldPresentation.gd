@@ -212,6 +212,10 @@ func refresh_region_appearance() -> void:
 
 
 func _on_land_expansion_changed() -> void:
+	# Headless UI/gameplay tests intentionally use marker-only world nodes.
+	# Never rebuild renderer resources from save/ownership signals in this mode.
+	if DisplayServer.get_name() == "headless":
+		return
 	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -789,6 +793,11 @@ func _build_land_expansion_markers() -> void:
 	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
 
 func set_expansion_preview_visible(active: bool) -> void:
+	# UI tests may open the expansion panel under the dummy renderer. Keep the
+	# preview state inert there; _ready() deliberately creates marker-only nodes.
+	if DisplayServer.get_name() == "headless":
+		_expansion_preview_active = active
+		return
 	if _expansion_preview_active == active:
 		return
 	_expansion_preview_active = active

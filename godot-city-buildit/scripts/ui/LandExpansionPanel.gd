@@ -28,11 +28,15 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	hide()
 
-func open_panel() -> void:
+func open_panel(tile: Vector2i = Vector2i(999, 999)) -> void:
 	selected_tile = Vector2i(999, 999)
 	_rebuild_panel()
 	show()
 	_set_world_expansion_preview(true)
+	if tile != Vector2i(999, 999):
+		var tile_state := LandExpansionManager.get_tile_state(tile)
+		if tile_state == "available" or tile_state == "level_locked":
+			_select_tile(tile)
 	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		advisor_requested.emit("City Land Expansion", "Land expansion unlocks at Mayor Level %d. Your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Level %d. Expansion plots will then become claimable." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 
@@ -248,7 +252,9 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		var next_step := "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL if error.begins_with("Reach Mayor Level") else ("Collect the missing expansion equipment through production/trade, then try this plot again." if error.begins_with("Missing expansion items:") else "Choose an adjacent, available plot within the buildable coastal boundary.")
 		if notify_advisor:
 			advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, next_step)
-	confirm_button.disabled = selected_tile == Vector2i(999, 999)
+	# Claiming must remain impossible until level, adjacency and every inventory
+	# requirement are satisfied. Selection alone is never authorization.
+	confirm_button.disabled = selected_tile == Vector2i(999, 999) or not LandExpansionManager.can_expand_tile(selected_tile)
 
 func _confirm_expansion() -> void:
 	if selected_tile == Vector2i(999, 999):
