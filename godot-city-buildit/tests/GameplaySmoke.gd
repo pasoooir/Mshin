@@ -307,6 +307,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	var original_sim_cash := EconomyManager.sim_cash
 	var original_economy_ledger := EconomyManager.to_save_dict()
 	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
+	EconomyManager.sim_cash = maxi(original_sim_cash, 24)
 	StorageManager.from_save_dict({"capacity": 256, "items": {}})
 	var ui_viewport := SubViewport.new()
 	ui_viewport.size = Vector2i(390, 844)
