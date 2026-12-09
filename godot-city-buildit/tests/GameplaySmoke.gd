@@ -338,7 +338,12 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var first_check := first_group.get_node_or_null("RequirementCheck") as Label if first_group != null else null
 		_check(first_check != null and first_check.text == "＋", "A missing bulldozer item must show a pending marker instead of a green check.")
 		var wallet := panel.get("wallet_button") as Button
-		_check(wallet != null and wallet.visible and wallet.text.contains("SIMCASH"), "Missing expansion parts must expose the SimCash wallet action.")
+		_check(requirements_row != null and requirements_row.visible, "Selecting a plot must reveal its inventory row immediately instead of leaving the first-frame blank panel.")
+		var first_icon := first_group.get_node_or_null("ExpansionPartIcon") as TextureRect if first_group != null else null
+		_check(first_icon != null and first_icon.custom_minimum_size.x >= 100.0 and first_icon.texture != null and first_icon.texture.get_width() >= 256, "Land expansion must render crisp 256px source icons at a readable mobile display size.")
+		var direct_buy := first_group.get_node_or_null("BuyMissing_%s" % str(LandExpansionManager.EXPANSION_ITEM_IDS[0])) as Button if first_group != null else null
+		_check(direct_buy != null and direct_buy.text.contains("24"), "Each missing bulldozer part must expose its own direct SimCash purchase action.")
+		_check(wallet != null and not wallet.visible, "The old generic wallet button must not replace per-item purchase controls.")
 		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
 		var currency_source := FileAccess.get_file_as_string("res://scripts/ui/CurrencyPanels.gd")
 		_check(currency_source.contains("func _add_expansion_item_shop()") and currency_source.contains("BuyExpansionItem_%s") and currency_source.contains("EconomyManager.buy_special_item_with_simcash(item_id, 24"), "The SimCash store must expose the three real expansion items and route each purchase through the authoritative inventory transaction.")
