@@ -1957,7 +1957,7 @@ func _add_parcel_overlay_vertex(surface: SurfaceTool, point: Vector3, uv: Vector
 	# Fade 2.4 world units back to the continuous meadow so adjacent parcel
 	# textures never form hard rectangular borders.
 	var edge_distance := minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) * tile_world_size
-	var edge_alpha := smoothstep(0.0, 8.0, edge_distance)
+	var edge_alpha := smoothstep(0.0, 2.4, edge_distance)
 	surface.set_uv(uv)
 	surface.set_color(Color(1.0, 1.0, 1.0, edge_alpha))
 	surface.add_vertex(point)
