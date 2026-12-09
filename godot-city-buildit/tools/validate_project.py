@@ -2291,7 +2291,8 @@ for contract in [
     'LandExpansionManager.from_save_dict(land_expansion_data)',
     'LandExpansionManager.get_owned_tiles()',
     '_build_city_grid()',
-    'color = color.lerp(Color("#78835E"), 0.05)',
+    "func _build_city_grid() -> void:",
+    "for tile in LandExpansionManager.get_owned_tiles():",
 ]:
     if contract not in build_manager and contract not in save_manager_source and contract not in world_source:
         errors.append(f"Land ownership persistence/visual contract is missing: {contract}")
