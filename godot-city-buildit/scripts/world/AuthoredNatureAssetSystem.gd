@@ -135,6 +135,30 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		(_batches_by_model[path] as Array).append(base)
 
 
+func _target_model_height(path: String) -> float:
+	# glTF packs often mix very different authoring units and pivot conventions.
+	# Normalize each imported model to a category-appropriate world height so
+	# tiny flowers/grass and full-size trees remain readable in the same scene.
+	var variation := float(abs(path.hash()) % 1000) / 999.0
+	if path.contains("DeadTree"):
+		return lerpf(4.2, 6.8, variation)
+	if path.contains("Tree") or path.contains("Pine"):
+		return lerpf(5.8, 9.2, variation)
+	if path.contains("Bush"):
+		return lerpf(1.0, 2.1, variation)
+	if path.contains("Grass") or path.contains("Clover") or path.contains("Fern"):
+		return lerpf(0.35, 1.05, variation)
+	if path.contains("Flower") or path.contains("Petal") or path.contains("Plant"):
+		return lerpf(0.45, 1.35, variation)
+	if path.contains("Mushroom"):
+		return lerpf(0.18, 0.58, variation)
+	if path.contains("Pebble"):
+		return lerpf(0.12, 0.42, variation)
+	if path.contains("Rock"):
+		return lerpf(0.35, 1.6, variation)
+	return 0.8
+
+
 func _flush_model_batches() -> void:
 	var paths: Array = _batches_by_model.keys()
 	paths.sort()
@@ -174,6 +198,7 @@ func _flush_model_batches() -> void:
 			continue
 		var source_parts: Array[Dictionary] = []
 		var lowest_y := 0.0
+		var highest_y := 0.0
 		for mesh_node in mesh_nodes:
 			var source_mesh := mesh_node as MeshInstance3D
 			if source_mesh.mesh == null or not source_mesh.visible:
@@ -186,7 +211,9 @@ func _flush_model_batches() -> void:
 					mesh_bounds.position.y if (corner_index & 2) == 0 else mesh_bounds.end.y,
 					mesh_bounds.position.z if (corner_index & 4) == 0 else mesh_bounds.end.z
 				)
-				lowest_y = minf(lowest_y, (local_transform * corner).y)
+				var transformed_y := (local_transform * corner).y
+				lowest_y = minf(lowest_y, transformed_y)
+				highest_y = maxf(highest_y, transformed_y)
 			source_parts.append({
 				"mesh": source_mesh.mesh,
 				"transform": local_transform,
@@ -196,6 +223,9 @@ func _flush_model_batches() -> void:
 		if source_parts.is_empty():
 			source_root.free()
 			continue
+		var source_height := maxf(highest_y - lowest_y, 0.001)
+		var target_height := _target_model_height(path)
+		var model_normalization := clampf(target_height / source_height, 0.01, 100.0)
 		var model_root := Node3D.new()
 		model_root.name = path.get_file().get_basename()
 		add_child(model_root)
@@ -210,6 +240,7 @@ func _flush_model_batches() -> void:
 			multimesh.instance_count = transforms.size()
 			for instance_index in range(transforms.size()):
 				var placement: Transform3D = transforms[instance_index]
+				placement.basis = placement.basis.scaled(Vector3.ONE * model_normalization)
 				placement.origin.y += ground_offset * placement.basis.get_scale().y + 0.015
 				multimesh.set_instance_transform(instance_index, placement * local_transform)
 			var batch := MultiMeshInstance3D.new()
