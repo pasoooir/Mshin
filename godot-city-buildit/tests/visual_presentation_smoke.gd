@@ -15,7 +15,7 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var grass_count := 60000 if quality == \"low\" else (90000 if quality == \"balanced\" else 120000)",
+		"var grass_count := 30000 if quality == \"low\" else (45000 if quality == \"balanced\" else 60000)",
 		"func _scatter_plot_grass(target_count: int)",
 		"func _is_plot_grass_position_allowed(x: float, z: float)",
 		"Grass_Common_Short",
@@ -315,7 +315,7 @@ func _ready() -> void:
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
 		"_is_city_road_footprint",
 		"var candidate_budget := target_count * 3",
-		"var horizontal_scale := scale_value * 2.8",
+		"var horizontal_scale := scale_value * 3.0",
 		"multimesh.instance_count = transforms.size()",
 		"return lerpf(0.72, 0.92, variation)",
 		"return lerpf(0.95, 1.25, variation)"
