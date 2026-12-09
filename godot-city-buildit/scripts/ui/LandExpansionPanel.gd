@@ -28,10 +28,13 @@ func _ready() -> void:
 func open_panel(tile: Vector2i = NO_TILE) -> void:
 	selected_tile = NO_TILE
 	_rebuild_panel()
-	show()
-	_set_world_expansion_preview(true)
+	# Populate all selected-plot data and create its world highlight before the
+	# dialog becomes visible, avoiding the blank first-frame panel.
 	if tile != NO_TILE and LandExpansionManager.get_tile_state(tile) in ["available", "level_locked"]:
 		_select_tile(tile)
+	else:
+		_set_world_expansion_preview(true)
+	show()
 	if GameManager.level < LandExpansionManager.MIN_EXPANSION_LEVEL:
 		advisor_requested.emit("City Land Expansion", "Land expansion unlocks at Mayor Level %d. Your current Level is %d." % [LandExpansionManager.MIN_EXPANSION_LEVEL, GameManager.level], "Earn XP to reach Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
 
