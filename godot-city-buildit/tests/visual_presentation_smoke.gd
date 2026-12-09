@@ -443,11 +443,12 @@ func _ready() -> void:
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
 		"var macro_field := sin(point.x * 0.019 + point.z * 0.015)",
 		"var secondary_field := sin(point.x * 0.043 - point.z * 0.037)",
+		"var medium_noise := sin(point.x * 0.19 - point.z * 0.16)",
 		"var biome_soil_mask := smoothstep(0.58, 0.88, soil_field)",
 		"Color(\"#987B5D\")",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)",
+		"var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07 + medium_noise * 0.035, 0.0, 1.0)",
 		"var meadow_sage := Color(\"#89966D\")",
 		"var sunlit_straw := Color(\"#B5A071\")",
 		"material.vertex_color_use_as_albedo = true",
@@ -562,23 +563,38 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Ground-cover PNG must contain transparent background and visible texture pixels: " + texture_path)
 			get_tree().quit(1)
 			return
-	if not world_visual_source.contains("func _build_plot_ground_texture_layers()") or not world_visual_source.contains('"name": "OwnedActiveGround"') or not world_visual_source.contains('"name": "UnownedDeactiveGround"'):
-		push_error("[VisualPresentationSmoke] Active and deactive turf textures must be assigned to owned and unpurchased land parcels respectively")
+	# Continuous opaque lawn is the substrate; the transparent ownership
+	# PNGs are layered above it so their alpha cannot reveal bare terrain.
+	var startup_ready_start := world_visual_source.find("func _ready() -> void:")
+	var startup_ready_end := world_visual_source.find("func _yield_startup_frame(")
+	var startup_ready_source := ""
+	if startup_ready_start >= 0 and startup_ready_end > startup_ready_start:
+		startup_ready_source = world_visual_source.substr(startup_ready_start, startup_ready_end - startup_ready_start)
+	for parcel_blend_contract in [
+		"func _build_plot_ground_texture_layers()",
+		'"name": "OwnedActiveGround"',
+		'"name": "UnownedDeactiveGround"',
+		"const SUBDIVISIONS := 8",
+		"var texture_world_span := tile_world_size * 4.0",
+		"func _add_parcel_overlay_vertex(",
+		"var edge_alpha := smoothstep(0.0, 2.4, edge_distance)",
+		"material.vertex_color_use_as_albedo = true"
+	]:
+		if not world_visual_source.contains(parcel_blend_contract):
+			push_error("[VisualPresentationSmoke] Seamless active/deactive parcel texture blending is incomplete: " + parcel_blend_contract)
+			get_tree().quit(1)
+			return
+	if not startup_ready_source.contains("_build_plot_ground_texture_layers()"):
+		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must be built on startup over the continuous lawn")
+
 		get_tree().quit(1)
 		return
-	var plot_turf_start := world_visual_source.find("func _build_authored_grass_texture_cover()")
-	var plot_turf_end := world_visual_source.find("func _build_plot_ground_texture_layers()", plot_turf_start)
-	var meadow_texture_scatter := world_visual_source.substr(plot_turf_start, plot_turf_end - plot_turf_start) if plot_turf_start >= 0 and plot_turf_end > plot_turf_start else ""
-	if meadow_texture_scatter.contains("active.png") or meadow_texture_scatter.contains("deactive.png"):
-		push_error("[VisualPresentationSmoke] Parcel ownership turf textures must not be randomly scattered across the natural meadow")
-		get_tree().quit(1)
-		return
-	if not world_visual_source.contains('_build_plot_ground_texture_layers()') or not world_visual_source.contains('LandExpansionManager.is_tile_owned(tile)'):
-		push_error("[VisualPresentationSmoke] Parcel turf must be rebuilt from the authoritative land ownership state")
+	if not world_visual_source.contains("var deep_lawn := Color") or not world_visual_source.contains("var shore_blend :="):
+		push_error("[VisualPresentationSmoke] Continuous lawn colors and a world-space coastal transition must be present in the terrain vertex material")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("func _build_authored_grass_texture_cover()") or not world_visual_source.contains("func _is_authored_grass_texture_position_allowed("):
-		push_error("[VisualPresentationSmoke] The five authored ground-cover textures must be integrated through the quality-scaled world presentation system")
+		push_error("[VisualPresentationSmoke] The authored meadow foliage textures must be integrated through the quality-scaled world presentation system")
 		get_tree().quit(1)
 		return
 	for texture_name in ["Grass1.png", "Grass2.png", "Grass3.png", "active.png", "deactive.png"]:
@@ -586,8 +602,8 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
 			get_tree().quit(1)
 			return
-	if not world_visual_source.contains("var is_upright_grass := group_index == 1 or group_index == 2") or not world_visual_source.contains("vertical_basis = vertical_basis.scaled") or not world_visual_source.contains("ground_basis = ground_basis.scaled"):
-		push_error("[VisualPresentationSmoke] Upright grass silhouettes and horizontal turf mats must use different world orientations")
+	if not world_visual_source.contains("var is_upright_grass := group_index == 1 or group_index == 2") or not world_visual_source.contains("vertical_basis = vertical_basis.scaled"):
+		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("var total_instances := 180 if quality == \"low\" else (1050 if quality == \"balanced\" else 1650)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
