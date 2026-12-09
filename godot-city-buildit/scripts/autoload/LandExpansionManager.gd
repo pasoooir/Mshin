@@ -34,6 +34,7 @@ var owned_tiles: Dictionary = {}
 # Coastal parcel geometry is immutable; cache each result so the world overlay
 # and purchase panel share one boundary evaluation per plot.
 var _tile_bounds_cache: Dictionary = {}
+var _expansion_transaction_in_progress := false
 
 func _ready() -> void:
 	_register_expansion_items()
@@ -241,12 +242,18 @@ func can_expand_tile(tile: Vector2i) -> bool:
 	return get_tile_error(tile).is_empty()
 
 func expand_tile(tile: Vector2i) -> bool:
-	if not can_expand_tile(tile):
+	# StorageManager emits storage_changed synchronously during item removal.
+	# Guard the complete transaction so a listener cannot re-enter and claim
+	# the same plot (or another plot) before the first ownership commit finishes.
+	if _expansion_transaction_in_progress or not can_expand_tile(tile):
 		return false
+	_expansion_transaction_in_progress = true
 	var cost := get_tile_cost(tile)
 	if not StorageManager.remove_items(cost):
+		_expansion_transaction_in_progress = false
 		return false
 	owned_tiles[_tile_key(tile)] = true
+	_expansion_transaction_in_progress = false
 	land_changed.emit()
 	tile_expanded.emit(tile)
 	return true

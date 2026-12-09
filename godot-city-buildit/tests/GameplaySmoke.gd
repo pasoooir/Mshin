@@ -27,9 +27,14 @@ const ProductionCapacitySimulatorScript = preload("res://scripts/economy/Product
 const PerformanceMonitorScript = preload("res://scripts/autoload/PerformanceMonitor.gd")
 
 var _tutorial_land_expansion_events: Array[Vector2i] = []
+var _land_reentry_attempt_tile := Vector2i.ZERO
+var _land_reentry_attempt_result := true
 
 func _record_tutorial_land_expansion(tile: Vector2i) -> void:
 	_tutorial_land_expansion_events.append(tile)
+
+func _attempt_reentrant_land_expansion() -> void:
+	_land_reentry_attempt_result = LandExpansionManager.expand_tile(_land_reentry_attempt_tile)
 
 
 class FireHazardTestBuilding extends Node3D:
@@ -80,6 +85,7 @@ func _ready() -> void:
 	_test_factory_production_tutorial_contract()
 	_test_upgrade_tutorial_contract()
 	_test_tutorial_storage_land_contract()
+	_test_land_expansion_transaction_contract()
 	_test_road_preview_asphalt_material()
 	_test_road_upgrade_capacity_labels()
 	_test_camera_gesture_math()
@@ -206,6 +212,11 @@ func _test_tutorial_storage_land_contract() -> void:
 	var storage_source := FileAccess.get_file_as_string("res://scripts/autoload/StorageManager.gd")
 	var land_source := FileAccess.get_file_as_string("res://scripts/autoload/LandExpansionManager.gd")
 	var guide_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
+	var expansion_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
+	_check(expansion_panel_source.contains("tile_grid.columns = 1 if compact_layout else 2") and expansion_panel_source.contains("COMPACT_LAYOUT_MAX_WIDTH"), "Land expansion plot cards must collapse to a single responsive column on narrow mobile screens.")
+	_check(expansion_panel_source.contains("StorageManager.storage_changed.connect(_on_storage_changed)") and expansion_panel_source.contains("_select_tile(selected_tile, false)"), "The selected plot inventory counts must refresh from live City Storage changes without repeatedly spamming the advisor.")
+	_check(expansion_panel_source.contains("Icons.make_item_icon(\"special\", str(item_id)") and land_source.contains("\"dozer_wheel\"") and land_source.contains("\"dozer_blade\"") and land_source.contains("\"dozer_exhaust\""), "The land picker must resolve all three real local bulldozer special-item IDs through the shared icon catalog.")
+	_check(land_source.contains("_expansion_transaction_in_progress") and land_source.contains("if _expansion_transaction_in_progress or not can_expand_tile(tile)"), "The authoritative land transaction must reject synchronous re-entry while inventory consumption is being committed.")
 	var storage_event := storage_source.find("storage_upgraded.emit(capacity, previous_capacity)")
 	var storage_capacity_change := storage_source.find("capacity = mini(STORAGE_MAX_CAPACITY")
 	_check(storage_event > storage_capacity_change and storage_event >= 0, "Storage completion must be emitted only after the successful capacity transaction.")
@@ -228,6 +239,63 @@ func _test_tutorial_storage_land_contract() -> void:
 	_check(bool(tutorial_restored.milestones.get("storage_upgrade", false)) and bool(tutorial_restored.milestones.get("land_expansion", false)) and int(tutorial_restored.current_step) == 10, "New storage and land milestones must survive the TutorialGuide Save/Load round trip.")
 	tutorial_round_trip.free()
 	tutorial_restored.free()
+
+
+func _test_land_expansion_transaction_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_land_expansion_transaction_contract")
+	var original_land := LandExpansionManager.to_save_dict()
+	var original_storage := StorageManager.to_save_dict()
+	var original_level := GameManager.level
+	var adjacent_plot := Vector2i(3, 0)
+	_tutorial_land_expansion_events.clear()
+	LandExpansionManager.from_save_dict({"owned_tiles": []})
+	StorageManager.from_save_dict({"capacity": 256, "items": {}})
+	_check(LandExpansionManager.get_owned_tile_count() == 36, "A new city must begin with the existing 6x6 free starter district.")
+	_check(LandExpansionManager.get_tile_area_square_meters() == 256, "Each expansion plot must remain 8x8 cells at 2 m per cell (256 m²).")
+	_check(LandExpansionManager.get_tile_for_cell(Vector2i(-1, -1)) == Vector2i(-1, -1), "Negative world cells must map to the correct plot using floor division.")
+	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL - 1
+	_check(LandExpansionManager.get_tile_state(adjacent_plot) == "level_locked", "An adjacent valid plot must remain level-locked before the expansion unlock.")
+	_check(not LandExpansionManager.expand_tile(adjacent_plot), "A plot must not be claimable before the authoritative Mayor Level gate.")
+	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
+	var required: Dictionary = LandExpansionManager.get_tile_cost(adjacent_plot)
+	var partial_inventory: Dictionary = {}
+	for item_id in LandExpansionManager.EXPANSION_ITEM_IDS:
+		partial_inventory[str(item_id)] = int(required[item_id])
+	partial_inventory["dozer_blade"] = maxi(0, int(partial_inventory["dozer_blade"]) - 1)
+	StorageManager.from_save_dict({"capacity": 256, "items": partial_inventory})
+	var inventory_before_failed_claim := StorageManager.get_all_items()
+	_check(LandExpansionManager.get_tile_error(adjacent_plot).begins_with("Missing expansion items:"), "The plot must explain exactly when one or more bulldozer parts are missing.")
+	_check(not LandExpansionManager.expand_tile(adjacent_plot), "A plot with incomplete bulldozer equipment must not be claimed.")
+	_check(StorageManager.get_all_items() == inventory_before_failed_claim and not LandExpansionManager.is_tile_owned(adjacent_plot), "A failed expansion must not consume any partial item set or change ownership.")
+	StorageManager.from_save_dict({"capacity": 256, "items": required})
+	_land_reentry_attempt_tile = adjacent_plot
+	_land_reentry_attempt_result = true
+	StorageManager.storage_changed.connect(_attempt_reentrant_land_expansion)
+	LandExpansionManager.tile_expanded.connect(_record_tutorial_land_expansion)
+	var claimed := LandExpansionManager.expand_tile(adjacent_plot)
+	StorageManager.storage_changed.disconnect(_attempt_reentrant_land_expansion)
+	LandExpansionManager.tile_expanded.disconnect(_record_tutorial_land_expansion)
+	_check(claimed, "A valid adjacent plot with all three required items must be claimable.")
+	_check(not _land_reentry_attempt_result, "Synchronous storage listeners must not re-enter the expansion transaction before ownership commits.")
+	_check(LandExpansionManager.is_tile_owned(adjacent_plot), "A successful claim must commit ownership after consuming the complete item set.")
+	_check(StorageManager.get_count("dozer_wheel") == 0 and StorageManager.get_count("dozer_blade") == 0 and StorageManager.get_count("dozer_exhaust") == 0, "A successful claim must consume the exact required quantities of all three bulldozer items.")
+	_check(_tutorial_land_expansion_events.size() == 1 and _tutorial_land_expansion_events[0] == adjacent_plot, "A successful claim must emit exactly one tile_expanded event.")
+	var inventory_after_claim := StorageManager.get_all_items()
+	_check(not LandExpansionManager.expand_tile(adjacent_plot), "A previously claimed plot must not be purchased a second time.")
+	_check(StorageManager.get_all_items() == inventory_after_claim and _tutorial_land_expansion_events.size() == 1, "A duplicate claim must neither consume inventory nor emit another completion event.")
+	var land_round_trip := LandExpansionManager.to_save_dict()
+	LandExpansionManager.from_save_dict(land_round_trip)
+	_check(LandExpansionManager.is_tile_owned(adjacent_plot), "Purchased land ownership must survive the existing save/load round trip.")
+	_check(_tutorial_land_expansion_events.size() == 1, "Restoring a save must not impersonate a new land purchase event.")
+	_check(LandExpansionManager.get_tile_state(Vector2i(-5, 0)) == "unavailable", "The permanent highway reserve must remain unavailable for new ownership.")
+	_check(LandExpansionManager.get_tile_state(Vector2i(3, 3)) == "locked", "Diagonal contact alone must not satisfy four-direction plot connectivity.")
+	LandExpansionManager.from_save_dict({"owned_tiles": []})
+	LandExpansionManager.migrate_legacy_land([[32, 0]], [])
+	_check(LandExpansionManager.is_tile_owned(Vector2i(4, 0)), "Legacy road cells must migrate their existing plot into owned land before restoration.")
+	_check(_tutorial_land_expansion_events.size() == 1, "Legacy ownership migration must not emit a player-purchase event.")
+	LandExpansionManager.from_save_dict(original_land)
+	StorageManager.from_save_dict(original_storage)
+	GameManager.level = original_level
 
 
 func _test_factory_production_tutorial_contract() -> void:
