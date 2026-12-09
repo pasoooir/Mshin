@@ -100,11 +100,11 @@ func _scatter_plot_grass(target_count: int) -> void:
 		var path := GLTF_ROOT + model_name + ".gltf"
 		if not _batches_by_model.has(path):
 			_batches_by_model[path] = []
-			var terrain_y := float(_world.call("_terrain_height", point.x, point.y))
-			var scale_value := _rng.randf_range(0.82, 1.24)
-			var yaw := _rng.randf_range(0.0, TAU)
-			var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, terrain_y + 0.018, point.y))
-			(_batches_by_model[path] as Array).append(base)
+		var terrain_y := float(_world.call("_terrain_height", point.x, point.y))
+		var scale_value := _rng.randf_range(0.82, 1.24)
+		var yaw := _rng.randf_range(0.0, TAU)
+		var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, terrain_y + 0.018, point.y))
+		(_batches_by_model[path] as Array).append(base)
 
 
 func _is_plot_grass_position_allowed(x: float, z: float) -> bool:
