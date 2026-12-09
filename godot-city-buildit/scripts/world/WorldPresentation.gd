@@ -207,6 +207,7 @@ func refresh_region_appearance() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
+	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
