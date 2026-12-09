@@ -2,6 +2,7 @@ extends Node3D
 
 var _road_system_cache: Node
 var _expansion_preview_active := false
+var _selected_expansion_tile := Vector2i(999, 999)
 var is_presentation_ready := false
 var _startup_stage_started_msec := 0
 signal presentation_ready
@@ -805,6 +806,57 @@ func set_expansion_preview_visible(active: bool) -> void:
 	if is_instance_valid(marker):
 		marker.free()
 	_build_land_expansion_markers()
+
+
+func set_selected_expansion_tile(tile: Vector2i) -> void:
+	_selected_expansion_tile = tile
+	if DisplayServer.get_name() == "headless":
+		return
+	var previous := get_node_or_null("SelectedExpansionPlot")
+	if is_instance_valid(previous):
+		previous.queue_free()
+	if tile == Vector2i(999, 999) or not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager.is_tile_owned(tile):
+		return
+	var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	var extent := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	var selected := Node3D.new()
+	selected.name = "SelectedExpansionPlot"
+	var fill := MeshInstance3D.new()
+	fill.name = "SelectedPlotTint"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(extent, extent)
+	fill.mesh = quad
+	fill.rotation_degrees.x = -90.0
+	fill.position = Vector3(x0 + extent * 0.5, PLOT_FILL_SURFACE_Y + 0.035, z0 + extent * 0.5)
+	var tint := StandardMaterial3D.new()
+	tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tint.albedo_color = Color(0.10, 0.76, 1.0, 0.34)
+	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fill.material_override = tint
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	selected.add_child(fill)
+	var border := SurfaceTool.new()
+	border.begin(Mesh.PRIMITIVE_LINES)
+	border.set_color(Color(0.36, 0.94, 1.0, 1.0))
+	var y := PLOT_BORDER_SURFACE_Y + 0.05
+	var a := Vector3(x0, y, z0)
+	var b := Vector3(x0 + extent, y, z0)
+	var c := Vector3(x0 + extent, y, z0 + extent)
+	var d := Vector3(x0, y, z0 + extent)
+	for point in [a, b, b, c, c, d, d, a]:
+		border.add_vertex(point)
+	var outline := MeshInstance3D.new()
+	outline.name = "SelectedPlotOutline"
+	outline.mesh = border.commit()
+	var outline_material := StandardMaterial3D.new()
+	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_material.vertex_color_use_as_albedo = true
+	outline.material_override = outline_material
+	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	selected.add_child(outline)
+	add_child(selected)
 
 func _build_city_grid() -> void:
 	var lines := SurfaceTool.new()
