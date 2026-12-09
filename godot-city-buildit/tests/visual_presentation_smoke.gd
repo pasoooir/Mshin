@@ -315,6 +315,7 @@ func _ready() -> void:
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
 		"_is_city_road_footprint",
 		"var candidate_budget := target_count * 3",
+		"var horizontal_scale := scale_value * 2.35",
 		"multimesh.instance_count = transforms.size()",
 		"return lerpf(0.72, 0.92, variation)",
 		"return lerpf(0.95, 1.25, variation)"
