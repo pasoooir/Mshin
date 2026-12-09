@@ -1852,7 +1852,7 @@ func _build_plot_ground_texture_layers() -> void:
 		mesh_instance.mesh = (layer["surface"] as SurfaceTool).commit()
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color(1.0, 1.0, 1.0, 0.26)
+		material.albedo_color = Color.WHITE
 		material.vertex_color_use_as_albedo = true
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
