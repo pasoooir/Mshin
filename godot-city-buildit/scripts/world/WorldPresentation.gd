@@ -633,7 +633,7 @@ func _owned_plot_edge_distance(x: float, z: float) -> float:
 
 
 func _is_owned_plot_or_terrain_buffer(x: float, z: float) -> bool:
-	if _is_owned_plot_or_terrain_buffer(x, z):
+	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return true
 	return _owned_plot_edge_distance(x, z) >= 0.0
 
@@ -643,7 +643,7 @@ func _terrain_height(x: float, z: float) -> float:
 	# outside its boundary fades back to the natural terrain over three metres,
 	# preventing a hard vertical lip where the coarse terrain mesh samples the
 	# owned/unowned cell boundary.
-	if _is_owned_plot_or_terrain_buffer(x, z):
+	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return 0.0
 	if _is_permanent_highway_footprint(x, z):
 		return 0.0
@@ -1571,7 +1571,7 @@ func _build_shrubland_detail() -> void:
 			var radius := rng.randf_range(0.0, 3.8)
 			var x := center_x + cos(angle) * radius
 			var z := center_z + sin(angle) * radius * 0.78
-			if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+			if _is_owned_plot_or_terrain_buffer(x, z):
 				continue
 			if x > _coastline(z) - BEACH_WIDTH - 15.0 or _is_city_road_footprint(x, z):
 				continue
