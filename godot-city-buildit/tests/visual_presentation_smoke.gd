@@ -565,8 +565,13 @@ func _ready() -> void:
 			return
 	# Continuous opaque lawn is the substrate; the transparent ownership
 	# PNGs are layered above it so their alpha cannot reveal bare terrain.
-	if not world_visual_source.contains("func _build_plot_ground_texture_layers()") or not world_visual_source.contains('"name": "OwnedActiveGround"') or not world_visual_source.contains('"name": "UnownedDeactiveGround"'):
-		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must map to owned and unpurchased land over the continuous lawn")
+	var startup_ready_start := world_visual_source.find("func _ready() -> void:")
+	var startup_ready_end := world_visual_source.find("func _yield_startup_frame(")
+	var startup_ready_source := ""
+	if startup_ready_start >= 0 and startup_ready_end > startup_ready_start:
+		startup_ready_source = world_visual_source.substr(startup_ready_start, startup_ready_end - startup_ready_start)
+	if not world_visual_source.contains("func _build_plot_ground_texture_layers()") or not world_visual_source.contains('"name": "OwnedActiveGround"') or not world_visual_source.contains('"name": "UnownedDeactiveGround"') or not startup_ready_source.contains("_build_plot_ground_texture_layers()"):
+		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must be built on startup and map to owned/unpurchased land over the continuous lawn")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("var deep_lawn := Color") or not world_visual_source.contains("var shore_blend :="):
