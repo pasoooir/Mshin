@@ -157,6 +157,11 @@ func _flush_model_batches() -> void:
 			push_warning("[AuthoredNature] glTF root is not Node3D: " + path)
 			source_root.free()
 			continue
+		# Node3D.global_transform is only valid after entering the SceneTree.
+		# Keep the imported hierarchy hidden while reading its world-space part
+		# transforms, then detach it before building the MultiMesh batches.
+		source_root.visible = false
+		add_child(source_root)
 		var source_root_3d := source_root as Node3D
 		var mesh_nodes: Array[Node] = []
 		if source_root is MeshInstance3D:
@@ -186,6 +191,7 @@ func _flush_model_batches() -> void:
 				"transform": local_transform,
 				"material": source_mesh.material_override
 			})
+		remove_child(source_root)
 		if source_parts.is_empty():
 			source_root.free()
 			continue
