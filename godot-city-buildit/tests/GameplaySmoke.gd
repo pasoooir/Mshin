@@ -327,6 +327,20 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var selected_plot: Vector2i = available_tiles[0]
 		panel.call("open_panel", selected_plot)
 		await get_tree().process_frame
+		_check(panel.get("selected_tile") == selected_plot, "Tapping an adjacent free plot must preselect that exact plot.")
+		var confirm := panel.get("confirm_button") as Button
+		_check(confirm != null and confirm.disabled, "Expansion confirmation must stay disabled while any Dozer part is missing.")
+		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
+		for item_id in LandExpansionManager.EXPANSION_ITEM_IDS:
+			var item_name := str(item_id)
+			_check(StorageManager.add_item(item_name, int(required[item_name])), "The test must add the exact required expansion stock.")
+		await get_tree().process_frame
+		confirm = panel.get("confirm_button") as Button
+		_check(confirm != null and not confirm.disabled, "Expansion confirmation must enable only after all three live inventory requirements are met.")
+		var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+		var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+		_check(city_input_source.contains("_try_open_land_expansion_for_cell(cell)") and city_input_source.contains("open_land_expansion_for_tile"), "Normal world taps on adjacent unowned plots must route into the expansion panel.")
+		_check(hud_source.contains("func open_land_expansion_for_tile"), "HUD must expose the same land expansion entry point to world taps and toolbar.")
 		var requirements_row := panel.get("requirements_row") as HBoxContainer
 		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The mobile land picker must render all three local bulldozer item icons and quantities.")
 		var first_group := requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
