@@ -1871,18 +1871,18 @@ func _build_authored_grass_texture_cover() -> void:
 
 
 func _build_plot_ground_texture_layers() -> void:
-	# Ownership PNGs are transparent overlays, never the ground substrate.
-	# The continuous opaque lawn below them guarantees that transparent pixels
-	# reveal grass rather than beige terrain. Active and deactive retain their
-	# authoritative purchased/unpurchased meaning.
+	# Ownership PNGs are soft overlays over the continuous lawn, not separate
+	# square ground cards. World-space UVs prevent each parcel restarting the
+	# same texture pattern; a vertex-alpha perimeter fade hides tile boundaries.
 	var active_surface := SurfaceTool.new()
 	active_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var deactive_surface := SurfaceTool.new()
 	deactive_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var active_tiles := 0
 	var deactive_tiles := 0
-	const SUBDIVISIONS := 4
+	const SUBDIVISIONS := 8
 	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	var texture_world_span := tile_world_size * 4.0
 	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
 		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
 			var tile := Vector2i(tile_x, tile_z)
@@ -1906,22 +1906,20 @@ func _build_plot_ground_texture_layers() -> void:
 					var x_b := x0 + u1 * tile_world_size
 					var z_a := z0 + v0 * tile_world_size
 					var z_b := z0 + v1 * tile_world_size
-					var p00 := Vector3(x_a, _terrain_height(x_a, z_a) + 0.008, z_a)
-					var p01 := Vector3(x_a, _terrain_height(x_a, z_b) + 0.008, z_b)
-					var p10 := Vector3(x_b, _terrain_height(x_b, z_a) + 0.008, z_a)
-					var p11 := Vector3(x_b, _terrain_height(x_b, z_b) + 0.008, z_b)
-					target_surface.set_uv(Vector2(u0, v0))
-					target_surface.add_vertex(p00)
-					target_surface.set_uv(Vector2(u0, v1))
-					target_surface.add_vertex(p01)
-					target_surface.set_uv(Vector2(u1, v0))
-					target_surface.add_vertex(p10)
-					target_surface.set_uv(Vector2(u1, v0))
-					target_surface.add_vertex(p10)
-					target_surface.set_uv(Vector2(u0, v1))
-					target_surface.add_vertex(p01)
-					target_surface.set_uv(Vector2(u1, v1))
-					target_surface.add_vertex(p11)
+					var p00 := Vector3(x_a, _terrain_height(x_a, z_a) + 0.012, z_a)
+					var p01 := Vector3(x_a, _terrain_height(x_a, z_b) + 0.012, z_b)
+					var p10 := Vector3(x_b, _terrain_height(x_b, z_a) + 0.012, z_a)
+					var p11 := Vector3(x_b, _terrain_height(x_b, z_b) + 0.012, z_b)
+					var uv00 := Vector2(x_a / texture_world_span, z_a / texture_world_span)
+					var uv01 := Vector2(x_a / texture_world_span, z_b / texture_world_span)
+					var uv10 := Vector2(x_b / texture_world_span, z_a / texture_world_span)
+					var uv11 := Vector2(x_b / texture_world_span, z_b / texture_world_span)
+					_add_parcel_overlay_vertex(target_surface, p00, uv00, u0, v0, tile_world_size)
+					_add_parcel_overlay_vertex(target_surface, p01, uv01, u0, v1, tile_world_size)
+					_add_parcel_overlay_vertex(target_surface, p10, uv10, u1, v0, tile_world_size)
+					_add_parcel_overlay_vertex(target_surface, p10, uv10, u1, v0, tile_world_size)
+					_add_parcel_overlay_vertex(target_surface, p01, uv01, u0, v1, tile_world_size)
+					_add_parcel_overlay_vertex(target_surface, p11, uv11, u1, v1, tile_world_size)
 	var root := Node3D.new()
 	root.name = "PlotGroundTextureLayers"
 	for layer in [
@@ -1940,7 +1938,8 @@ func _build_plot_ground_texture_layers() -> void:
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.albedo_texture = texture
-		material.albedo_color = Color.WHITE
+		material.albedo_color = Color(1.0, 1.0, 1.0, 0.62)
+		material.vertex_color_use_as_albedo = true
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1952,6 +1951,16 @@ func _build_plot_ground_texture_layers() -> void:
 		root.add_child(mesh_instance)
 	add_child(root)
 	print("[WorldPresentation] Parcel turf overlays: %d active, %d unpurchased" % [active_tiles, deactive_tiles])
+
+
+func _add_parcel_overlay_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2, u: float, v: float, tile_world_size: float) -> void:
+	# Fade 2.4 world units back to the continuous meadow so adjacent parcel
+	# textures never form hard rectangular borders.
+	var edge_distance := minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) * tile_world_size
+	var edge_alpha := smoothstep(0.0, 2.4, edge_distance)
+	surface.set_uv(uv)
+	surface.set_color(Color(1.0, 1.0, 1.0, edge_alpha))
+	surface.add_vertex(point)
 
 
 func _create_meadow_grass_clump_mesh() -> ArrayMesh:
