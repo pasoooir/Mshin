@@ -78,6 +78,7 @@ func _ready() -> void:
 	_build_environment()
 	await _yield_startup_frame("environment")
 	_build_terrain()
+	_build_plot_ground_texture_layers()
 	await _yield_startup_frame("terrain")
 	_build_land_expansion_markers()
 	await _yield_startup_frame("land-expansion")
@@ -201,11 +202,12 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
+	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
@@ -217,13 +219,14 @@ func _on_land_expansion_changed() -> void:
 	# Never rebuild renderer resources from save/ownership signals in this mode.
 	if DisplayServer.get_name() == "headless":
 		return
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
 	# The coastline is immutable across land purchases. Rebuild only the
 	# terrain/ownership meshes; keep both expensive water meshes alive.
 	_build_terrain(false)
+	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
@@ -1800,15 +1803,13 @@ func _build_authored_grass_texture_cover() -> void:
 	var texture_paths: Array[String] = [
 		"res://assets/texture/Grass1.png",
 		"res://assets/texture/Grass2.png",
-		"res://assets/texture/Grass3.png",
-		"res://assets/texture/active.png",
-		"res://assets/texture/deactive.png"
+		"res://assets/texture/Grass3.png"
 	]
 	var quality := str(GraphicsSettingsManager.quality)
 	var total_instances := 180 if quality == "low" else (1050 if quality == "balanced" else 1650)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
-	var groups: Array[Array] = [[], [], [], [], []]
+	var groups: Array[Array] = [[], [], []]
 	var attempts := total_instances * 6
 	for attempt in range(attempts):
 		var x := rng.randf_range(-150.0, 100.0)
@@ -1822,7 +1823,7 @@ func _build_authored_grass_texture_cover() -> void:
 			"scale": patch_scale,
 			"rotation": rng.randf_range(0.0, TAU)
 		})
-		if groups[0].size() + groups[1].size() + groups[2].size() + groups[3].size() + groups[4].size() >= total_instances:
+		if groups[0].size() + groups[1].size() + groups[2].size() >= total_instances:
 			break
 
 	var cover_root := Node3D.new()
@@ -1873,6 +1874,89 @@ func _build_authored_grass_texture_cover() -> void:
 		cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cover.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		cover_root.add_child(cover)
+
+
+func _build_plot_ground_texture_layers() -> void:
+	# active.png and deactive.png describe parcel ownership, not meadow scatter.
+	# Build a terrain-conforming, UV-mapped surface for every valid expansion tile.
+	# Four subdivisions per 16 m parcel follow the natural relief outside owned land
+	# while keeping the mesh to two draw calls and avoiding per-frame work.
+	var active_surface := SurfaceTool.new()
+	active_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var deactive_surface := SurfaceTool.new()
+	deactive_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var active_tiles := 0
+	var deactive_tiles := 0
+	const SUBDIVISIONS := 4
+	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
+		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
+			var tile := Vector2i(tile_x, tile_z)
+			if not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager._is_reserved_highway_tile(tile):
+				continue
+			var target_surface: SurfaceTool = active_surface if LandExpansionManager.is_tile_owned(tile) else deactive_surface
+			if LandExpansionManager.is_tile_owned(tile):
+				active_tiles += 1
+			else:
+				deactive_tiles += 1
+			var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+			for iz in range(SUBDIVISIONS):
+				for ix in range(SUBDIVISIONS):
+					var u0 := float(ix) / float(SUBDIVISIONS)
+					var u1 := float(ix + 1) / float(SUBDIVISIONS)
+					var v0 := float(iz) / float(SUBDIVISIONS)
+					var v1 := float(iz + 1) / float(SUBDIVISIONS)
+					var x_a := x0 + u0 * tile_world_size
+					var x_b := x0 + u1 * tile_world_size
+					var z_a := z0 + v0 * tile_world_size
+					var z_b := z0 + v1 * tile_world_size
+					var p00 := Vector3(x_a, _terrain_height(x_a, z_a) + 0.008, z_a)
+					var p01 := Vector3(x_a, _terrain_height(x_a, z_b) + 0.008, z_b)
+					var p10 := Vector3(x_b, _terrain_height(x_b, z_a) + 0.008, z_a)
+					var p11 := Vector3(x_b, _terrain_height(x_b, z_b) + 0.008, z_b)
+					target_surface.set_uv(Vector2(u0, v0))
+					target_surface.add_vertex(p00)
+					target_surface.set_uv(Vector2(u0, v1))
+					target_surface.add_vertex(p01)
+					target_surface.set_uv(Vector2(u1, v0))
+					target_surface.add_vertex(p10)
+					target_surface.set_uv(Vector2(u1, v0))
+					target_surface.add_vertex(p10)
+					target_surface.set_uv(Vector2(u0, v1))
+					target_surface.add_vertex(p01)
+					target_surface.set_uv(Vector2(u1, v1))
+					target_surface.add_vertex(p11)
+	var root := Node3D.new()
+	root.name = "PlotGroundTextureLayers"
+	for layer in [
+		{"name": "OwnedActiveGround", "surface": active_surface, "path": "res://assets/texture/active.png", "count": active_tiles},
+		{"name": "UnownedDeactiveGround", "surface": deactive_surface, "path": "res://assets/texture/deactive.png", "count": deactive_tiles}
+	]:
+		if int(layer["count"]) == 0:
+			continue
+		var texture := load(str(layer["path"])) as Texture2D
+		if texture == null:
+			push_warning("[WorldPresentation] Could not load parcel ground texture: " + str(layer["path"]))
+			continue
+		var mesh_instance := MeshInstance3D.new()
+		mesh_instance.name = str(layer["name"])
+		mesh_instance.mesh = (layer["surface"] as SurfaceTool).commit()
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_texture = texture
+		material.albedo_color = Color.WHITE
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.roughness = 1.0
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		mesh_instance.material_override = material
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		root.add_child(mesh_instance)
+	add_child(root)
+	print("[WorldPresentation] Parcel turf layers: %d active, %d unpurchased" % [active_tiles, deactive_tiles])
 
 
 func _create_meadow_grass_clump_mesh() -> ArrayMesh:
