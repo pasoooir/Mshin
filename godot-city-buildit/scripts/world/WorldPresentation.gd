@@ -1805,8 +1805,8 @@ func _build_authored_grass_texture_cover() -> void:
 		"res://assets/texture/Tree4.png"
 	]
 	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 900 if quality == "low" else (1800 if quality == "balanced" else 2600)
-	var tree_count := 90 if quality == "low" else (180 if quality == "balanced" else 300)
+	var grass_count := 3600 if quality == "low" else (5400 if quality == "balanced" else 7200)
+	var tree_count := 150 if quality == "low" else (240 if quality == "balanced" else 360)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
 	var groups: Array[Array] = []
