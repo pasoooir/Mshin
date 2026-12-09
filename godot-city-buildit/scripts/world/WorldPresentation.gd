@@ -1841,7 +1841,9 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 		if is_tree:
 			height_scale *= 1.0 + float(chosen_texture - first_texture_index) * 0.075
 		groups[chosen_texture].append({
-			"position": Vector3(x, _terrain_height(x, z) + 0.015, z),
+			# NaturalTerrain is a flat mesh at y=0; use its actual surface height
+			# rather than the separate ownership-overlay relief approximation.
+			"position": Vector3(x, 0.015, z),
 			"height": height_scale,
 			"rotation": rng.randf_range(0.0, TAU),
 			"width_variation": rng.randf_range(0.82, 1.18)
