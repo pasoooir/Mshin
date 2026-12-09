@@ -59,11 +59,17 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 
 	_scatter_models(TREE_MODELS, tree_count, 14.0, Vector2(1.0, 1.32), "trees")
 	_scatter_models(SHRUB_MODELS, shrub_count, 11.0, Vector2(0.85, 1.35), "shrubs")
+	# Keep the meadow carpet low and continuous; tall silhouettes and larger
+	# plants are separate, sparse accents rather than equally common grass.
 	_scatter_models([
-		"Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Short",
-		"Grass_Wispy_Tall", "Clover_1", "Clover_2", "Fern_1",
+		"Grass_Common_Short", "Grass_Wispy_Short", "Clover_1", "Clover_2"
+	], int(round(float(grass_count) * 0.85)), 9.0, Vector2(0.85, 1.30), "short_ground")
+	_scatter_models([
+		"Grass_Common_Tall", "Grass_Wispy_Tall", "Fern_1"
+	], int(round(float(grass_count) * 0.10)), 9.0, Vector2(0.85, 1.30), "tall_ground")
+	_scatter_models([
 		"Plant_1", "Plant_7", "Plant_1_Big", "Plant_7_Big"
-	], grass_count, 9.0, Vector2(0.85, 1.30), "ground")
+	], int(round(float(grass_count) * 0.05)), 9.0, Vector2(0.85, 1.30), "accent_plants")
 	_scatter_models([
 		"Flower_3_Group", "Flower_3_Single", "Flower_4_Group", "Flower_4_Single",
 		"Petal_1", "Petal_2", "Petal_3", "Petal_4", "Petal_5"
@@ -147,13 +153,19 @@ func _target_model_height(path: String) -> float:
 	if path.contains("Bush"):
 		return lerpf(1.0, 2.1, variation)
 	if path.contains("Grass"):
-		return lerpf(0.24, 0.58, variation)
-	if path.contains("Clover") or path.contains("Fern"):
-		return lerpf(0.28, 0.72, variation)
+		if path.contains("Tall"):
+			return lerpf(0.22, 0.38, variation)
+		return lerpf(0.14, 0.25, variation)
+	if path.contains("Clover"):
+		return lerpf(0.14, 0.24, variation)
+	if path.contains("Fern"):
+		return lerpf(0.22, 0.40, variation)
 	if path.contains("Flower") or path.contains("Petal"):
-		return lerpf(0.30, 0.82, variation)
+		return lerpf(0.26, 0.68, variation)
 	if path.contains("Plant"):
-		return lerpf(0.36, 0.92, variation)
+		if path.contains("Big"):
+			return lerpf(0.32, 0.52, variation)
+		return lerpf(0.20, 0.38, variation)
 	if path.contains("Mushroom"):
 		return lerpf(0.18, 0.58, variation)
 	if path.contains("Pebble"):
@@ -201,8 +213,8 @@ func _flush_model_batches() -> void:
 			source_root.free()
 			continue
 		var source_parts: Array[Dictionary] = []
-		var lowest_y := 0.0
-		var highest_y := 0.0
+		var lowest_y := INF
+		var highest_y := -INF
 		for mesh_node in mesh_nodes:
 			var source_mesh := mesh_node as MeshInstance3D
 			if source_mesh.mesh == null or not source_mesh.visible:
