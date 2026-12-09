@@ -50,42 +50,85 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_rng.seed = 20261209
 	var quality := str(GraphicsSettingsManager.quality)
-	var tree_count := 320 if quality == "low" else (480 if quality == "balanced" else 650)
-	var shrub_count := 220 if quality == "low" else (360 if quality == "balanced" else 480)
-	var grass_count := 1600 if quality == "low" else (2600 if quality == "balanced" else 3800)
-	var flower_count := 420 if quality == "low" else (650 if quality == "balanced" else 900)
-	var rock_count := 160 if quality == "low" else (260 if quality == "balanced" else 380)
-	var mushroom_count := 28 if quality == "low" else (48 if quality == "balanced" else 72)
-
-	_scatter_models(TREE_MODELS, tree_count, 14.0, Vector2(1.0, 1.32), "trees")
-	_scatter_models(SHRUB_MODELS, shrub_count, 11.0, Vector2(0.85, 1.35), "shrubs")
-	# Keep the meadow carpet low and continuous; tall silhouettes and larger
-	# plants are separate, sparse accents rather than equally common grass.
-	_scatter_models([
-		"Grass_Common_Short", "Grass_Wispy_Short", "Clover_1", "Clover_2"
-	], int(round(float(grass_count) * 0.85)), 9.0, Vector2(0.85, 1.30), "short_ground")
-	_scatter_models([
-		"Grass_Common_Tall", "Grass_Wispy_Tall", "Fern_1"
-	], int(round(float(grass_count) * 0.10)), 9.0, Vector2(0.85, 1.30), "tall_ground")
-	_scatter_models([
-		"Plant_1", "Plant_7", "Plant_1_Big", "Plant_7_Big"
-	], int(round(float(grass_count) * 0.05)), 9.0, Vector2(0.85, 1.30), "accent_plants")
-	_scatter_models([
-		"Flower_3_Group", "Flower_3_Single", "Flower_4_Group", "Flower_4_Single",
-		"Petal_1", "Petal_2", "Petal_3", "Petal_4", "Petal_5"
-	], flower_count, 9.0, Vector2(0.80, 1.25), "flowers")
-	_scatter_models([
-		"Pebble_Round_1", "Pebble_Round_2", "Pebble_Round_3", "Pebble_Round_4", "Pebble_Round_5",
-		"Pebble_Square_1", "Pebble_Square_2", "Pebble_Square_3", "Pebble_Square_4", "Pebble_Square_5", "Pebble_Square_6",
-		"Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3",
-		"RockPath_Round_Small_1", "RockPath_Round_Small_2", "RockPath_Round_Small_3",
-		"RockPath_Round_Thin", "RockPath_Round_Wide",
-		"RockPath_Square_Small_1", "RockPath_Square_Small_2", "RockPath_Square_Small_3",
-		"RockPath_Square_Thin", "RockPath_Square_Wide"
-	], rock_count, 8.0, Vector2(0.65, 1.20), "rocks")
-	_scatter_models(["Mushroom_Common", "Mushroom_Laetiporus"], mushroom_count, 9.0, Vector2(0.80, 1.20), "mushrooms")
+	var grass_count := 40000 if quality == "low" else (80000 if quality == "balanced" else 120000)
+	_scatter_plot_grass(grass_count)
 	_flush_model_batches()
-	print("[AuthoredNature] Registered %d glTF models; loaded %d model batches for %s quality" % [get_model_catalog_paths().size(), get_child_count(), quality])
+	print("[AuthoredNature] Built %d imported 3D grass instances across active and inactive land (%s quality)" % [grass_count, quality])
+
+
+func _scatter_plot_grass(target_count: int) -> void:
+	# Grass is the only natural detail in this pass. It spans both owned
+	# (active) and unowned (inactive) build parcels, while occupied footprints,
+	# roads, sidewalks, creek and beach remain clear.
+	var model_names: Array[String] = [
+		"Grass_Common_Short",
+		"Grass_Wispy_Short",
+		"Grass_Common_Tall",
+		"Grass_Wispy_Tall"
+	]
+	var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0
+	var x_max := LandExpansionManager.COASTLINE_BASE_X - 16.0
+	var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0
+	var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0
+	var x_span := x_max - x_min
+	var z_span := z_max - z_min
+	var candidate_budget := target_count * 3
+	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * x_span / z_span)))
+	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
+	var eligible: Array[Vector2] = []
+	for row in range(rows):
+		for column in range(columns):
+			var x := lerpf(x_min, x_max, (float(column) + _rng.randf_range(0.18, 0.82)) / float(columns))
+			var z := lerpf(z_min, z_max, (float(row) + _rng.randf_range(0.18, 0.82)) / float(rows))
+			if _is_plot_grass_position_allowed(x, z):
+				eligible.append(Vector2(x, z))
+	if eligible.is_empty():
+		push_warning("[AuthoredNature] No eligible plot-grass positions were found")
+		return
+	var placed := mini(target_count, eligible.size())
+	for index in range(placed):
+		var sample_index := mini(int(floor((float(index) + 0.5) * float(eligible.size()) / float(placed))), eligible.size() - 1)
+		var point: Vector2 = eligible[sample_index]
+		var roll := _rng.randf()
+		var model_name := "Grass_Common_Short"
+		if roll >= 0.60 and roll < 0.88:
+			model_name = "Grass_Wispy_Short"
+		elif roll >= 0.88 and roll < 0.96:
+			model_name = "Grass_Common_Tall"
+		elif roll >= 0.96:
+			model_name = "Grass_Wispy_Tall"
+		var path := GLTF_ROOT + model_name + ".gltf"
+		if not _batches_by_model.has(path):
+			_batches_by_model[path] = []
+			var terrain_y := float(_world.call("_terrain_height", point.x, point.y))
+			var scale_value := _rng.randf_range(0.82, 1.24)
+			var yaw := _rng.randf_range(0.0, TAU)
+			var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, terrain_y + 0.018, point.y))
+			(_batches_by_model[path] as Array).append(base)
+
+
+func _is_plot_grass_position_allowed(x: float, z: float) -> bool:
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return false
+	if LandExpansionManager._is_reserved_highway_tile(LandExpansionManager.get_tile_for_cell(cell)):
+		return false
+	# Never place grass through a building footprint; a one-cell safety ring
+	# keeps blades away from foundations and narrow service clearances.
+	for offset_z in range(-1, 2):
+		for offset_x in range(-1, 2):
+			if is_instance_valid(BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))):
+				return false
+	if _world.has_method("_is_permanent_highway_footprint") and bool(_world.call("_is_permanent_highway_footprint", x, z)):
+		return false
+	if _world.has_method("_is_city_road_footprint") and bool(_world.call("_is_city_road_footprint", x, z)):
+		return false
+	var creek_x := 36.0 + sin(z * 0.045) * 2.0
+	if absf(x - creek_x) < 8.0:
+		return false
+	if x > float(_world.call("_coastline", z)) - 16.0:
+		return false
+	return true
 
 
 func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
@@ -154,7 +197,7 @@ func _target_model_height(path: String) -> float:
 		return lerpf(1.0, 2.1, variation)
 	if path.contains("Grass"):
 		if path.contains("Tall"):
-			return lerpf(0.14, 0.24, variation)
+			return lerpf(0.28, 0.42, variation)
 		return lerpf(0.08, 0.16, variation)
 	if path.contains("Clover"):
 		return lerpf(0.08, 0.15, variation)
