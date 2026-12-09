@@ -616,6 +616,21 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
 		get_tree().quit(1)
 		return
+	for distribution_contract in [
+		"func _populate_authored_vegetation_groups(",
+		"var candidate_budget := maxi(target_total * 14, 1)",
+		"var spacing := sqrt((x_span * z_span) / float(candidate_budget))",
+		"var x_step := x_span / float(columns)",
+		"var z_step := z_span / float(rows)",
+		"rng.randf_range(-x_step * 0.28, x_step * 0.28)",
+		"rng.randf_range(-z_step * 0.28, z_step * 0.28)",
+		"_populate_authored_vegetation_groups(groups, 0, 5, grass_count, false, rng)",
+		"_populate_authored_vegetation_groups(groups, 5, 4, tree_count, true, rng)"
+	]:
+		if not world_visual_source.contains(distribution_contract):
+			push_error("[VisualPresentationSmoke] Authored vegetation must use bounded jittered-strata placement: " + distribution_contract)
+			get_tree().quit(1)
+			return
 	if presentation._is_authored_grass_texture_position_allowed(0.0, 0.0):
 		push_error("[VisualPresentationSmoke] Authored ground cover must leave the starter city clear")
 		get_tree().quit(1)
