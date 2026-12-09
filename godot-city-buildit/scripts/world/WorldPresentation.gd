@@ -840,25 +840,33 @@ func set_selected_expansion_tile(tile: Vector2i) -> void:
 	fill.material_override = tint
 	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	selected.add_child(fill)
-	var border := SurfaceTool.new()
-	border.begin(Mesh.PRIMITIVE_LINES)
-	border.set_color(Color(0.36, 0.94, 1.0, 1.0))
-	var y := PLOT_BORDER_SURFACE_Y + 0.05
-	var a := Vector3(x0, y, z0)
-	var b := Vector3(x0 + extent, y, z0)
-	var c := Vector3(x0 + extent, y, z0 + extent)
-	var d := Vector3(x0, y, z0 + extent)
-	for point in [a, b, b, c, c, d, d, a]:
-		border.add_vertex(point)
-	var outline := MeshInstance3D.new()
+	# Use raised, thick box edges instead of one-pixel GL line primitives.
+	# Thin lines disappear at mobile zoom levels and can be missed on GL Compatibility.
+	var outline := Node3D.new()
 	outline.name = "SelectedPlotOutline"
-	outline.mesh = border.commit()
 	var outline_material := StandardMaterial3D.new()
 	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outline_material.vertex_color_use_as_albedo = true
+	outline_material.albedo_color = Color(0.18, 0.92, 1.0, 1.0)
 	outline_material.no_depth_test = true
-	outline.material_override = outline_material
-	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var edge_height := 0.16
+	var edge_width := 0.24
+	var edge_y := PLOT_BORDER_SURFACE_Y + edge_height * 0.5 + 0.04
+	var edge_specs := [
+		{"size": Vector3(extent + edge_width, edge_height, edge_width), "position": Vector3(x0 + extent * 0.5, edge_y, z0)},
+		{"size": Vector3(extent + edge_width, edge_height, edge_width), "position": Vector3(x0 + extent * 0.5, edge_y, z0 + extent)},
+		{"size": Vector3(edge_width, edge_height, extent + edge_width), "position": Vector3(x0, edge_y, z0 + extent * 0.5)},
+		{"size": Vector3(edge_width, edge_height, extent + edge_width), "position": Vector3(x0 + extent, edge_y, z0 + extent * 0.5)}
+	]
+	for edge_index in range(edge_specs.size()):
+		var edge := MeshInstance3D.new()
+		edge.name = "SelectedPlotEdge_%d" % edge_index
+		var edge_mesh := BoxMesh.new()
+		edge_mesh.size = edge_specs[edge_index].size
+		edge.mesh = edge_mesh
+		edge.position = edge_specs[edge_index].position
+		edge.material_override = outline_material
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		outline.add_child(edge)
 	selected.add_child(outline)
 	add_child(selected)
 
