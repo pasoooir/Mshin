@@ -22,8 +22,8 @@ func _ready() -> void:
 		"Grass_Wispy_Short",
 		"Grass_Common_Tall",
 		"Grass_Wispy_Tall",
-		"return lerpf(0.28, 0.42, variation)",
-		"return lerpf(0.42, 0.62, variation)"
+		"return lerpf(0.72, 0.92, variation)",
+		"return lerpf(0.95, 1.25, variation)"
 	]:
 		if not imported_nature_source.contains(nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
@@ -316,8 +316,8 @@ func _ready() -> void:
 		"_is_city_road_footprint",
 		"var candidate_budget := target_count * 3",
 		"multimesh.instance_count = transforms.size()",
-		"return lerpf(0.28, 0.42, variation)",
-		"return lerpf(0.42, 0.62, variation)"
+		"return lerpf(0.72, 0.92, variation)",
+		"return lerpf(0.95, 1.25, variation)"
 	]:
 		if not nature_system_source.contains(required_nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF plot-grass batching is incomplete: " + required_nature_contract)
