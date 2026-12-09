@@ -181,8 +181,8 @@ func _rebuild_panel() -> void:
 	wallet_button = Button.new()
 	wallet_button.name = "OpenExpansionWallet"
 	wallet_button.text = "GET MISSING PARTS  ·  SIMCASH"
-	wallet_button.custom_minimum_size.y = 42 if compact else 48
-	wallet_button.add_theme_font_size_override("font_size", 14 if compact else 16)
+	wallet_button.custom_minimum_size.y = 32 if compact else 48
+	wallet_button.add_theme_font_size_override("font_size", 12 if compact else 16)
 	wallet_button.pressed.connect(_open_wallet)
 	layout.add_child(wallet_button)
 	confirm_button = Button.new()
