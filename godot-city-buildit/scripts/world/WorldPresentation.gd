@@ -79,6 +79,10 @@ func _ready() -> void:
 	await _yield_startup_frame("environment")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
+	# Apply the authored ownership textures on first launch as well as after
+	# later land changes. Transparent pixels reveal the continuous lawn below.
+	_build_plot_ground_texture_layers()
+	await _yield_startup_frame("land-ground")
 	_build_land_expansion_markers()
 	await _yield_startup_frame("land-expansion")
 	_build_city_grid()
