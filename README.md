@@ -2224,3 +2224,13 @@ Final `main` SHA: `62cce5346eed6226fde16d1c921188be9f717709`.
 **Manual device gate:** physical Android-device visual acceptance was not performed in this automated run. APK export/signature and Chromium mobile emulation passed, but they are not represented as a real-device test.
 
 **Release rule:** stages 7–11 are merged and automated release gates are green. Physical Android-device acceptance remains a separate manual follow-up and is not claimed complete.
+
+
+## Land expansion purchase UI and selected parcel feedback — 2026-12-09
+
+- The land-expansion purchase surface must remain compact and focused on the exact plot selected directly in the world; do not bring back a large plot-picker list inside the purchase dialog.
+- Show the three real bulldozer Special Item icons with live owned/required quantities. Display a green check only for a fully satisfied item requirement. Keep the final Expand action disabled until the authoritative land manager confirms every gate.
+- If parts are missing, provide a direct hand-off to the existing SimCash store. Do not grant items or bypass the existing level, balance, storage-capacity, inventory-consumption or atomic-claim checks.
+- A tapped unowned expansion parcel must be unmistakably highlighted in the world with a translucent fill and clear outline. Keep the highlight synchronized with the exact selected tile and clear it when selection/panel closes.
+- Preserve mobile readability, GL Compatibility, WebGL and low-end device budgets. Keep selection feedback as a small isolated mesh; do not rebuild the entire land overlay for every selection change.
+- Validate the complete interaction in GameplaySmoke and exact-head Godot, Android, WebGL/Chromium visual acceptance and JS/YAML CI. Never merge the PR without the user's explicit request.
