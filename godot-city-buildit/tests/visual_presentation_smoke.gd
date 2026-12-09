@@ -574,7 +574,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("func _build_authored_grass_texture_cover()") or not world_visual_source.contains("func _is_authored_grass_texture_position_allowed("):
-		push_error("[VisualPresentationSmoke] The five authored ground-cover textures must be integrated through the quality-scaled world presentation system")
+		push_error("[VisualPresentationSmoke] The authored meadow foliage textures must be integrated through the quality-scaled world presentation system")
 		get_tree().quit(1)
 		return
 	for texture_name in ["Grass1.png", "Grass2.png", "Grass3.png"]:
@@ -583,7 +583,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if not world_visual_source.contains("var is_upright_grass := group_index == 1 or group_index == 2") or not world_visual_source.contains("vertical_basis = vertical_basis.scaled"):
-		push_error("[VisualPresentationSmoke] Upright grass silhouettes and horizontal turf mats must use different world orientations")
+		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("var total_instances := 180 if quality == \"low\" else (1050 if quality == \"balanced\" else 1650)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
