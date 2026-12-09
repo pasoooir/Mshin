@@ -272,6 +272,7 @@ jobs:
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
+          console.log('[acceptance stage] overview capture complete');
           const touchSession = await page.context().newCDPSession(page);
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
@@ -296,6 +297,7 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/02-near-zoom.png');
+          console.log('[acceptance stage] near zoom complete');
           // Reverse pinch to capture the medium/overview transition.
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
@@ -308,6 +310,7 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/03-medium-zoom.png');
+          console.log('[acceptance stage] medium zoom complete');
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
             touchPoints: [touch(3, centerX, centerY)]
@@ -340,6 +343,7 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
+          console.log('[acceptance stage] highway detail complete');
 
           // Stage 5: exercise the real first Residential HUD button at its
           // measured responsive position while a second pointer moves on the
@@ -370,8 +374,10 @@ jobs:
               const bottom = Math.ceil(canvas.height * bottomRatio);
               let changed = 0;
               let total = 0;
-              for (let y = top; y < bottom; y++) {
-                for (let x = left; x < right; x++) {
+              // A 4px grid retains a representative pixel-delta ratio while
+              // avoiding millions of per-pixel JS operations on SwiftShader.
+              for (let y = top; y < bottom; y += 4) {
+                for (let x = left; x < right; x += 4) {
                   const offset = (y * canvas.width + x) * 4;
                   const difference = Math.max(
                     Math.abs(current[offset] - previous[offset]),
@@ -429,6 +435,7 @@ jobs:
               throw new Error(label + ' leaked the city pointer into camera navigation; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
             }
             mixedTouchResults.push({ label, hudFirst, hudReleaseFirst, hudActionsExpandedBefore: hudActionsExpanded, ...diff });
+            console.log('[acceptance stage] mixed touch complete: ' + label);
             hudActionsExpanded = !hudActionsExpanded;
             if (firstCase) await capture('artifacts/visual-acceptance/05-mixed-hud-world-touch.png');
           };
@@ -451,6 +458,7 @@ jobs:
           await runMixedTouchCase('world-first / HUD-release-first', false, true, true);
           await runMixedTouchCase('HUD-first / HUD-release-first', true, true);
           await runMixedTouchCase('world-first / city-release-first', false, false);
+          console.log('[acceptance stage] all mixed touch cases complete');
           await touchSession.detach();
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
