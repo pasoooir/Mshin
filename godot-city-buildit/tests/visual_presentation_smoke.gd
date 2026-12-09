@@ -608,7 +608,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
 			get_tree().quit(1)
 			return
-	if not world_visual_source.contains("var multimesh.instance_count = groups[texture_index].size() * 2") or not world_visual_source.contains("crossed_basis = crossed_basis.scaled") or not world_visual_source.contains("var card_position := position + Vector3(0.0, height_scale * 0.5, 0.0)"):
+	if not world_visual_source.contains("multimesh.instance_count = groups[texture_index].size() * 2") or not world_visual_source.contains("crossed_basis = crossed_basis.scaled") or not world_visual_source.contains("var card_position := position + Vector3(0.0, height_scale * 0.5, 0.0)"):
 		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
