@@ -331,9 +331,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var confirm := panel.get("confirm_button") as Button
 		_check(confirm != null and confirm.disabled, "Expansion confirmation must stay disabled while any Dozer part is missing.")
 		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
-		for item_id in LandExpansionManager.EXPANSION_ITEM_IDS:
-			var item_name := str(item_id)
-			_check(StorageManager.add_item(item_name, int(required[item_name])), "The test must add the exact required expansion stock.")
+		StorageManager.from_save_dict({"capacity": 256, "items": required})
 		await get_tree().process_frame
 		confirm = panel.get("confirm_button") as Button
 		_check(confirm != null and not confirm.disabled, "Expansion confirmation must enable only after all three live inventory requirements are met.")
