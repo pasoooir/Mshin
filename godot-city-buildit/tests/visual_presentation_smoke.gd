@@ -222,6 +222,13 @@ func _ready() -> void:
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
+	var road_placement_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	var building_placement_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	if not road_placement_source.contains('land_manager.call("is_cell_unlocked", cell)') or not road_placement_source.contains('land_manager.call("is_cell_road_buildable", cell)') or not building_placement_source.contains("LandExpansionManager.is_cell_buildable(cell)"):
+		push_error("[VisualPresentationSmoke] Road and building placement must consume the same authoritative owned-land boundary")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
 	if LandExpansionManager.is_cell_buildable(Vector2i(32, 4)) or LandExpansionManager.is_cell_road_buildable(Vector2i(32, 4)):
 		push_error("[VisualPresentationSmoke] Terrain edge blending must never unlock the adjacent unowned plot")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
