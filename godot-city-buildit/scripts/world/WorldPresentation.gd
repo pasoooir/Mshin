@@ -1781,10 +1781,21 @@ func _build_grass_detail() -> void:
 	add_child(grass)
 
 
+func _is_authored_grass_texture_position_allowed(x: float, z: float) -> bool:
+	# Reuse the canonical natural-meadow contract so parcels, owned plots,
+	# roads, highway, coastal boundary and beach are excluded consistently.
+	if not _is_natural_detail_position_allowed(x, z, 14.0):
+		return false
+	if absf(x) < 29.0 and absf(z) < 29.0:
+		return false
+	var creek_x := 36.0 + sin(z * 0.045) * 2.0
+	return absf(x - creek_x) >= 7.0
+
+
 func _build_authored_grass_texture_cover() -> void:
 	# Authored transparent ground-cover PNGs are instanced as low-profile XZ
 	# decals. One MultiMesh per source texture keeps draw-call cost bounded.
-	# Plot buffers, roads, the starter build area, creek and beach stay clear.
+	# Placement shares the canonical natural-meadow exclusion contract.
 	var texture_paths: Array[String] = [
 		"res://assets/texture/Grass1.png",
 		"res://assets/texture/Grass2.png",
@@ -1793,7 +1804,7 @@ func _build_authored_grass_texture_cover() -> void:
 		"res://assets/texture/deactive.png"
 	]
 	var quality := str(GraphicsSettingsManager.quality)
-	var total_instances := 360 if quality == "low" else (1050 if quality == "balanced" else 1650)
+	var total_instances := 180 if quality == "low" else (1050 if quality == "balanced" else 1650)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
 	var groups: Array[Array] = [[], [], [], [], []]
@@ -1801,14 +1812,7 @@ func _build_authored_grass_texture_cover() -> void:
 	for attempt in range(attempts):
 		var x := rng.randf_range(-150.0, 100.0)
 		var z := rng.randf_range(-TERRAIN_HALF_DEPTH * 0.42, TERRAIN_HALF_DEPTH * 0.42)
-		if _is_owned_plot_or_terrain_buffer(x, z):
-			continue
-		if absf(x) < 29.0 and absf(z) < 29.0:
-			continue
-		if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
-			continue
-		var creek_x := 36.0 + sin(z * 0.045) * 2.0
-		if absf(x - creek_x) < 6.0 or x > _coastline(z) - BEACH_WIDTH - 12.0:
+		if not _is_authored_grass_texture_position_allowed(x, z):
 			continue
 		var group_index := rng.randi_range(0, texture_paths.size() - 1)
 		var patch_scale := rng.randf_range(2.2, 5.2)
