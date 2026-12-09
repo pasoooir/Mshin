@@ -1814,7 +1814,7 @@ func _build_authored_grass_texture_cover() -> void:
 		groups.append([])
 	for texture_index in range(texture_paths.size()):
 		var is_tree := texture_index >= 5
-		var target_count := tree_count if is_tree else int(grass_count / 5)
+		var target_count := int(tree_count / 4) if is_tree else int(grass_count / 5)
 		var attempts := target_count * 14
 		for attempt in range(attempts):
 			if groups[texture_index].size() >= target_count:
