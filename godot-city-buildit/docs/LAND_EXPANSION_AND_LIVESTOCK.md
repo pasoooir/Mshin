@@ -78,3 +78,13 @@ The existing progression contract remains authoritative: Mayor Level 10, adjacen
 - The picker continues to use the shared `Icons` catalog and the original local PNG files: `dozer_wheel.png`, `dozer_blade.png`, and `dozer_exhaust.png`. No replacement or remote artwork is introduced.
 - GameplaySmoke now exercises the real manager transaction: starter ownership and plot area, negative-cell floor mapping, level gating, partial-inventory failure without consumption, successful exact consumption, synchronous re-entry rejection, duplicate-claim rejection, save/restore without a purchase event, highway reserve exclusion, four-direction adjacency, and legacy road ownership migration.
 - These changes harden and validate Phase 1 only. Terrain meshes, world geometry, camera behavior, RoadSystem construction behavior and the existing batched ownership overlay are not redesigned in this phase.
+
+## Phase 2 — purchased-land terrain and road integration
+
+- Purchased plots remain level construction surfaces at the existing world build datum. The surrounding unowned terrain now transitions back to its natural relief over a 3 m buffer, including diagonal parcel corners, so coarse terrain triangles do not create a sharp lip or isolated spikes at plot boundaries.
+- The transition buffer is visual-only. It does not change `LandExpansionManager.is_cell_unlocked()`, `is_cell_buildable()` or `is_cell_road_buildable()`; adjacent unowned plots remain unavailable to building and road placement.
+- Tree, shrub and ground-cover placement excludes both owned plots and the terrain transition buffer. The buffer must remain visually clear so vegetation does not grow through the newly levelled edge.
+- Existing `BuildManager` and `RoadSystem` continue to consume the same authoritative LandExpansionManager checks. No second road/buildable-area map is introduced.
+- A land-ownership change rebuilds the terrain, ownership overlay, plot grid and natural-detail batches, but does not recreate the coastline's unchanged `CoastalWater` and `ShallowWater` meshes. Region changes still rebuild the complete climate/coast presentation.
+- VisualPresentationSmoke checks the exact purchased-plot center and edge heights, adjacent transition falloff, visual-only buffer behavior, foliage clearance, building/road eligibility and the land-change water-mesh preservation contract.
+- No changes are made to road width, road topology, Gateway geometry, camera controls, starter-city terrain or the existing asphalt materials.
