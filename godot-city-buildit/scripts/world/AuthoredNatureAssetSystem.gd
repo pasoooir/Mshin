@@ -60,12 +60,6 @@ func _scatter_plot_grass(target_count: int) -> void:
 	# Grass is the only natural detail in this pass. It spans both owned
 	# (active) and unowned (inactive) build parcels, while occupied footprints,
 	# roads, sidewalks, creek and beach remain clear.
-	var model_names: Array[String] = [
-		"Grass_Common_Short",
-		"Grass_Wispy_Short",
-		"Grass_Common_Tall",
-		"Grass_Wispy_Tall"
-	]
 	var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0
 	var x_max := LandExpansionManager.COASTLINE_BASE_X - 16.0
 	var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0
@@ -197,8 +191,8 @@ func _target_model_height(path: String) -> float:
 		return lerpf(1.0, 2.1, variation)
 	if path.contains("Grass"):
 		if path.contains("Tall"):
-			return lerpf(0.42, 0.62, variation)
-		return lerpf(0.28, 0.42, variation)
+			return lerpf(0.95, 1.25, variation)
+		return lerpf(0.72, 0.92, variation)
 	if path.contains("Clover"):
 		return lerpf(0.08, 0.15, variation)
 	if path.contains("Fern"):
