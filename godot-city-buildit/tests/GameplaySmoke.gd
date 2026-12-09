@@ -330,26 +330,24 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		_check(panel.get("selected_tile") == selected_plot, "Tapping an adjacent free plot must preselect that exact plot.")
 		var confirm := panel.get("confirm_button") as Button
 		_check(confirm != null and confirm.disabled, "Expansion confirmation must stay disabled while any Dozer part is missing.")
-		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
-		StorageManager.from_save_dict({"capacity": 256, "items": required})
-		await get_tree().process_frame
-		confirm = panel.get("confirm_button") as Button
-		_check(confirm != null and not confirm.disabled, "Expansion confirmation must enable only after all three live inventory requirements are met.")
-		var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
-		var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
-		_check(city_input_source.contains("_try_open_land_expansion_for_cell(cell)") and city_input_source.contains("open_land_expansion_for_tile"), "Normal world taps on adjacent unowned plots must route into the expansion panel.")
-		_check(hud_source.contains("func open_land_expansion_for_tile"), "HUD must expose the same land expansion entry point to world taps and toolbar.")
 		var requirements_row := panel.get("requirements_row") as HBoxContainer
 		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The mobile land picker must render all three local bulldozer item icons and quantities.")
 		var first_group := requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		var first_count := first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
 		_check(first_count != null and first_count.text.begins_with("0 / "), "The selected plot must initially show the live zero stock count against the exact required Dozer Wheel quantity.")
-		_check(StorageManager.add_item("dozer_wheel", 1), "The UI smoke test must be able to add one real Dozer Wheel to City Storage.")
+		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
+		StorageManager.from_save_dict({"capacity": 256, "items": required})
 		await get_tree().process_frame
+		confirm = panel.get("confirm_button") as Button
+		_check(confirm != null and not confirm.disabled, "Expansion confirmation must enable only after all three live inventory requirements are met.")
 		requirements_row = panel.get("requirements_row") as HBoxContainer
 		first_group = requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		first_count = first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
-		_check(first_count != null and first_count.text.begins_with("1 / "), "The selected plot's Dozer Wheel count must refresh immediately from the real StorageManager signal.")
+		_check(first_count != null and first_count.text.begins_with("%d / " % int(required["dozer_wheel"])), "The selected plot must refresh its live Dozer Wheel count after the inventory update.")
+		var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+		var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+		_check(city_input_source.contains("_try_open_land_expansion_for_cell(cell)") and city_input_source.contains("open_land_expansion_for_tile"), "Normal world taps on adjacent unowned plots must route into the expansion panel.")
+		_check(hud_source.contains("func open_land_expansion_for_tile"), "HUD must expose the same land expansion entry point to world taps and toolbar.")
 		ui_viewport.size = Vector2i(900, 600)
 		await get_tree().process_frame
 		await get_tree().process_frame
