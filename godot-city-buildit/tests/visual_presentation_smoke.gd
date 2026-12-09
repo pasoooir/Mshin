@@ -13,6 +13,19 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
+	for nature_contract in [
+		"var tree_count := 320 if quality == \"low\" else (480 if quality == \"balanced\" else 650)",
+		"var shrub_count := 220 if quality == \"low\" else (360 if quality == \"balanced\" else 480)",
+		"var grass_count := 1600 if quality == \"low\" else (2600 if quality == \"balanced\" else 3800)",
+		"return lerpf(0.08, 0.16, variation)",
+		"return lerpf(0.14, 0.24, variation)",
+		"return lerpf(0.08, 0.15, variation)"
+	]:
+		if not imported_nature_source.contains(nature_contract):
+			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
+			get_tree().quit(1)
+			return
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
@@ -298,10 +311,10 @@ func _ready() -> void:
 		"int(round(float(grass_count) * 0.85))",
 		"int(round(float(grass_count) * 0.10))",
 		"int(round(float(grass_count) * 0.05))",
-		"return lerpf(0.14, 0.25, variation)",
-		"return lerpf(0.22, 0.38, variation)",
-		"var tree_count := 150 if quality == \"low\" else (260 if quality == \"balanced\" else 400)",
-		"var grass_count := 2000 if quality == \"low\" else (3600 if quality == \"balanced\" else 5500)",
+		"return lerpf(0.08, 0.16, variation)",
+		"return lerpf(0.14, 0.24, variation)",
+		"var tree_count := 320 if quality == \"low\" else (480 if quality == \"balanced\" else 650)",
+		"var grass_count := 1600 if quality == \"low\" else (2600 if quality == \"balanced\" else 3800)",
 		"if category == \"trees\" and _rng.randf() < 0.05",
 		"batch.visibility_range_end = 520.0 if path.contains(\"Tree\") or path.contains(\"Pine\") else 300.0"
 	]:
