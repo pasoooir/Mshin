@@ -169,6 +169,7 @@ func _flush_model_batches() -> void:
 		mesh_nodes.append_array(source_root.find_children("*", "MeshInstance3D", true, false))
 		if mesh_nodes.is_empty():
 			push_warning("[AuthoredNature] glTF has no MeshInstance3D: " + path)
+			remove_child(source_root)
 			source_root.free()
 			continue
 		var source_parts: Array[Dictionary] = []
