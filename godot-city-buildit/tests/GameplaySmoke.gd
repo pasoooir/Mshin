@@ -297,8 +297,6 @@ func _test_land_expansion_transaction_contract() -> void:
 	_check(_tutorial_land_expansion_events.size() == 1, "Legacy ownership migration must not emit a player-purchase event.")
 	LandExpansionManager.from_save_dict(original_land)
 	StorageManager.from_save_dict(original_storage)
-	EconomyManager.sim_cash = original_sim_cash
-	EconomyManager.from_save_dict(original_economy_ledger)
 	GameManager.level = original_level
 
 
@@ -405,6 +403,8 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	ui_viewport.queue_free()
 	await get_tree().process_frame
 	StorageManager.from_save_dict(original_storage)
+	EconomyManager.sim_cash = original_sim_cash
+	EconomyManager.from_save_dict(original_economy_ledger)
 	GameManager.level = original_level
 
 
