@@ -1,6 +1,7 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
@@ -282,26 +283,42 @@ func _ready() -> void:
 		presentation.free()
 		get_tree().quit(1)
 		return
-	for required_foliage_integration in [
-		"StylizedFoliageSystemScript",
-		"foliage_system.configure_tree_positions(positions, 2026, bark_material.albedo_texture, _is_low_graphics())",
-		"TreeRootBases"
+	var nature_system_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
+	for required_nature_contract in [
+		"const TREE_MODELS: Array[String]",
+		"const SHRUB_MODELS: Array[String]",
+		"const GROUND_MODELS: Array[String]",
+		"const ROCK_MODELS: Array[String]",
+		"MultiMesh.new()",
+		"ResourceLoader.exists(path)",
+		"placement * local_transform",
+		"ground_offset",
+		"var tree_count := 150 if quality == \"low\" else (260 if quality == \"balanced\" else 400)",
+		"var grass_count := 2000 if quality == \"low\" else (3600 if quality == \"balanced\" else 5500)",
+		"if category == \"trees\" and _rng.randf() < 0.05",
+		"batch.visibility_range_end = 520.0 if path.contains(\"Tree\") or path.contains(\"Pine\") else 300.0"
 	]:
-		if not world_source.contains(required_foliage_integration):
-			push_error("[VisualPresentationSmoke] Stylized foliage integration is incomplete: " + required_foliage_integration)
+		if not nature_system_source.contains(required_nature_contract):
+			push_error("[VisualPresentationSmoke] Imported glTF nature batching is incomplete: " + required_nature_contract)
 			get_tree().quit(1)
 			return
-	var trunk_foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
-	for required_trunk_contract in [
-		"func _build_chunk_trunks(",
-		"_trunk_material.albedo_texture = bark_texture",
-		"func _get_tree_crown_height(species_id: int, stable_random: float) -> float:",
-		"trunks.set_instance_transform("
-	]:
-		if not trunk_foliage_source.contains(required_trunk_contract):
-			push_error("[VisualPresentationSmoke] Crown-aligned batched tree trunks are incomplete: " + required_trunk_contract)
+	var nature_model_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
+	if nature_model_paths.size() != 68:
+		push_error("[VisualPresentationSmoke] The complete 68-model authored glTF catalog must be registered; found %d" % nature_model_paths.size())
+		get_tree().quit(1)
+		return
+	for model_path in nature_model_paths:
+		if not FileAccess.file_exists(model_path):
+			push_error("[VisualPresentationSmoke] An authored glTF model is missing: " + model_path)
 			get_tree().quit(1)
 			return
+	var nature_refresh_start := world_source.find("func _refresh_quality_scaled_nature()")
+	var nature_refresh_end := world_source.find("func _build_terrain", nature_refresh_start)
+	var nature_refresh_block := world_source.substr(nature_refresh_start, nature_refresh_end - nature_refresh_start)
+	if not nature_refresh_block.contains("AuthoredNatureAssetSystemScript.new()") or nature_refresh_block.contains("_build_tree_belts()") or nature_refresh_block.contains("_build_authored_grass_texture_cover()"):
+		push_error("[VisualPresentationSmoke] Legacy PNG/procedural vegetation must be replaced by imported glTF nature assets")
+		get_tree().quit(1)
+		return
 
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
