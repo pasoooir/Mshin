@@ -524,15 +524,22 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	# Keep variation in world space so the grass never forms visible tile seams.
 	surface.set_uv(Vector2(point.x * 0.16, point.z * 0.16))
 	var coast := _coastline(point.z)
-	var broad_noise := sin(point.x * 0.071 + point.z * 0.047) * cos(point.z * 0.083 - point.x * 0.052)
-	var medium_noise := sin(point.x * 0.19 - point.z * 0.16) * cos(point.z * 0.21 + point.x * 0.13)
+	var macro_field := sin(point.x * 0.019 + point.z * 0.015) * cos(point.z * 0.022 - point.x * 0.017)
+	var secondary_field := sin(point.x * 0.043 - point.z * 0.037) * cos(point.z * 0.051 + point.x * 0.029)
 	var fine_noise := sin(point.x * 0.73 + point.z * 0.91) * cos(point.z * 0.67 - point.x * 0.58)
-	var variation := clampf(0.50 + broad_noise * 0.25 + medium_noise * 0.16 + fine_noise * 0.09, 0.0, 1.0)
-	var deep_lawn := Color("#47723D")
+	var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)
+	var meadow_sage := Color("#89966D")
 	var healthy_lawn := Color("#638E49")
-	var sunlit_grass := Color("#83A95A")
-	var color := deep_lawn.lerp(healthy_lawn, smoothstep(0.08, 0.68, variation))
-	color = color.lerp(sunlit_grass, smoothstep(0.68, 0.98, variation) * 0.42)
+	var sunlit_straw := Color("#B5A071")
+	var deep_lawn := Color("#47723D")
+	var color := deep_lawn.lerp(healthy_lawn, smoothstep(0.08, 0.68, field_mix))
+	color = color.lerp(meadow_sage, smoothstep(0.28, 0.76, field_mix) * 0.22)
+	color = color.lerp(sunlit_straw, smoothstep(0.82, 0.99, field_mix) * 0.055)
+	color = color.lerp(color * (0.94 + fine_noise * 0.06), 0.22)
+	var soil_field := sin(point.x * 0.057 + point.z * 0.041) * cos(point.z * 0.073 - point.x * 0.049)
+	var biome_soil_mask := smoothstep(0.58, 0.88, soil_field) * (0.68 + smoothstep(-0.1, 0.85, macro_field) * 0.32)
+	# Keep soil contribution nearly imperceptible: the lawn remains continuous and opaque.
+	color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.012)
 
 	# A soft, noisy coastal transition blends the maintained lawn into the
 	# existing continuous sandy ribbon. The transition is world-space, not tiled.
