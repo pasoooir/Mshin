@@ -211,8 +211,9 @@ func _ready() -> void:
 	LandExpansionManager.from_save_dict(expanded_land_snapshot)
 	var claimed_plot_center_height := presentation._terrain_height(56.0, 8.0)
 	var claimed_plot_east_edge_height := presentation._terrain_height(64.0, 8.0)
+	var claimed_plot_diagonal_corner_height := presentation._terrain_height(64.0, 16.0)
 	var claimed_plot_transition_height := presentation._terrain_height(66.0, 8.0)
-	if absf(claimed_plot_center_height) > 0.01 or absf(claimed_plot_east_edge_height) > 0.01:
+	if absf(claimed_plot_center_height) > 0.01 or absf(claimed_plot_east_edge_height) > 0.01 or absf(claimed_plot_diagonal_corner_height) > 0.01:
 		push_error("[VisualPresentationSmoke] Newly owned plot interior and exact parcel edge must remain level at the build datum")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
