@@ -536,9 +536,15 @@ func _ready() -> void:
 	# Every supplied ground-cover PNG must remain a genuine RGBA asset with
 	# both transparent and visible pixels; this catches accidental matte exports.
 	var authored_grass_paths: Array[String] = [
+		"res://assets/texture/Gras_new.png",
 		"res://assets/texture/Grass1.png",
 		"res://assets/texture/Grass2.png",
 		"res://assets/texture/Grass3.png",
+		"res://assets/texture/Grassnew.png",
+		"res://assets/texture/Tree1.png",
+		"res://assets/texture/Tree2.png",
+		"res://assets/texture/Tree3.png",
+		"res://assets/texture/Tree4.png",
 		"res://assets/texture/active.png",
 		"res://assets/texture/deactive.png"
 	]
@@ -597,12 +603,12 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] The authored meadow foliage textures must be integrated through the quality-scaled world presentation system")
 		get_tree().quit(1)
 		return
-	for texture_name in ["Grass1.png", "Grass2.png", "Grass3.png", "active.png", "deactive.png"]:
+	for texture_name in ["Gras_new.png", "Grass1.png", "Grass2.png", "Grass3.png", "Grassnew.png", "Tree1.png", "Tree2.png", "Tree3.png", "Tree4.png", "active.png", "deactive.png"]:
 		if not world_visual_source.contains("res://assets/texture/" + texture_name):
 			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
 			get_tree().quit(1)
 			return
-	if not world_visual_source.contains("var is_upright_grass := group_index == 1 or group_index == 2") or not world_visual_source.contains("vertical_basis = vertical_basis.scaled"):
+	if not world_visual_source.contains("var multimesh.instance_count = groups[texture_index].size() * 2") or not world_visual_source.contains("crossed_basis = crossed_basis.scaled") or not world_visual_source.contains("var card_position := position + Vector3(0.0, height_scale * 0.5, 0.0)"):
 		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
