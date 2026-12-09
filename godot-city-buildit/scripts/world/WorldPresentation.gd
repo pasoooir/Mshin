@@ -814,7 +814,9 @@ func set_selected_expansion_tile(tile: Vector2i) -> void:
 		return
 	var previous := get_node_or_null("SelectedExpansionPlot")
 	if is_instance_valid(previous):
-		previous.queue_free()
+		# Remove synchronously so rapid taps cannot leave duplicate nodes with
+		# the same name or a stale outline for the previously selected parcel.
+		previous.free()
 	if tile == Vector2i(999, 999) or not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager.is_tile_owned(tile):
 		return
 	var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
@@ -833,6 +835,7 @@ func set_selected_expansion_tile(tile: Vector2i) -> void:
 	tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tint.albedo_color = Color(0.10, 0.76, 1.0, 0.34)
 	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tint.no_depth_test = true
 	tint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fill.material_override = tint
 	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -853,6 +856,7 @@ func set_selected_expansion_tile(tile: Vector2i) -> void:
 	var outline_material := StandardMaterial3D.new()
 	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	outline_material.vertex_color_use_as_albedo = true
+	outline_material.no_depth_test = true
 	outline.material_override = outline_material
 	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	selected.add_child(outline)
