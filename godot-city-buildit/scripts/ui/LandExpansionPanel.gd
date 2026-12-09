@@ -57,8 +57,16 @@ func open_panel(tile: Vector2i = NO_TILE) -> void:
 
 func _set_world_expansion_preview(active: bool) -> void:
 	var world := get_tree().root.get_node_or_null("Main/World/WorldPresentation")
-	if is_instance_valid(world) and world.has_method("set_expansion_preview_visible"): world.set_expansion_preview_visible(active)
-	if is_instance_valid(world) and world.has_method("set_selected_expansion_tile"): world.set_selected_expansion_tile(selected_tile if active else NO_TILE)
+	if not is_instance_valid(world):
+		return
+	# The ownership/availability mesh is already built during world startup.
+	# Rebuilding every parcel just to select a directly tapped tile caused
+	# multi-second stalls on mobile. A selected plot gets its own lightweight
+	# highlight; only the empty toolbar picker needs the global amber preview.
+	if world.has_method("set_expansion_preview_visible") and (not active or selected_tile == NO_TILE):
+		world.set_expansion_preview_visible(active and selected_tile == NO_TILE)
+	if world.has_method("set_selected_expansion_tile"):
+		world.set_selected_expansion_tile(selected_tile if active else NO_TILE)
 
 func _close_panel() -> void:
 	_set_world_expansion_preview(false)
