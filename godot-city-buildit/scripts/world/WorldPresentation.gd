@@ -649,6 +649,33 @@ func _is_owned_plot_or_terrain_buffer(x: float, z: float) -> bool:
 	return _owned_plot_edge_distance(x, z) >= 0.0
 
 
+func _terrain_mesh_surface_height(x: float, z: float) -> float:
+	# Match the exact coarse terrain triangles used by _build_terrain rather
+	# than placing foliage on the unsampled analytic height field. This keeps
+	# crossed-card roots seated on the rendered surface at every terrain LOD.
+	var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
+	var row_position := clampf((z + TERRAIN_HALF_DEPTH) / (TERRAIN_HALF_DEPTH * 2.0) * float(divisions), 0.0, float(divisions) - 0.0001)
+	var row_index := floori(row_position)
+	var v := row_position - float(row_index)
+	var z0 := -TERRAIN_HALF_DEPTH + (float(row_index) / float(divisions)) * TERRAIN_HALF_DEPTH * 2.0
+	var z1 := -TERRAIN_HALF_DEPTH + (float(row_index + 1) / float(divisions)) * TERRAIN_HALF_DEPTH * 2.0
+	var coast0 := _coastline(z0)
+	var coast1 := _coastline(z1)
+	var coast_at_z := lerpf(coast0, coast1, v)
+	var u := clampf((x - TERRAIN_LEFT) / maxf(coast_at_z - TERRAIN_LEFT, 0.001), 0.0, 1.0)
+	var x00 := lerpf(TERRAIN_LEFT, coast0, 0.0)
+	var x10 := lerpf(TERRAIN_LEFT, coast0, 1.0)
+	var x01 := lerpf(TERRAIN_LEFT, coast1, 0.0)
+	var x11 := lerpf(TERRAIN_LEFT, coast1, 1.0)
+	var h00 := _terrain_height(x00, z0)
+	var h10 := _terrain_height(x10, z0)
+	var h01 := _terrain_height(x01, z1)
+	var h11 := _terrain_height(x11, z1)
+	if u + v <= 1.0:
+		return h00 * (1.0 - u - v) + h01 * v + h10 * u
+	return h10 * (1.0 - v) + h01 * (1.0 - u) + h11 * (u + v - 1.0)
+
+
 func _terrain_height(x: float, z: float) -> float:
 	# Every purchased plot is a level construction surface. The transition
 	# outside its boundary fades back to the natural terrain over three metres,
@@ -1833,7 +1860,7 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 		if is_tree:
 			height_scale *= 1.0 + float(chosen_texture - first_texture_index) * 0.075
 		groups[chosen_texture].append({
-			"position": Vector3(x, _terrain_height(x, z) + 0.003, z),
+			"position": Vector3(x, _terrain_mesh_surface_height(x, z) + 0.003, z),
 			"height": height_scale,
 			"rotation": rng.randf_range(0.0, TAU),
 			"width_variation": rng.randf_range(0.82, 1.18)
