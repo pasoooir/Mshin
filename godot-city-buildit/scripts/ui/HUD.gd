@@ -2218,6 +2218,7 @@ func _on_sim_cash_changed(amount: int) -> void:
 	if simcash_label:
 		simcash_label.text = str(amount)
 		_last_simcash_value = amount
+	_refresh_storage_panel()
 
 
 func _build_placement_controls() -> void:
