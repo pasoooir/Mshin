@@ -201,12 +201,11 @@ func refresh_region_appearance() -> void:
 		var sky_material := world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 		if is_instance_valid(sky_material):
 			_apply_region_climate(sky_material, world_environment.environment)
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
-	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
@@ -218,14 +217,13 @@ func _on_land_expansion_changed() -> void:
 	# Never rebuild renderer resources from save/ownership signals in this mode.
 	if DisplayServer.get_name() == "headless":
 		return
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "PlotGroundTextureLayers", "BuildablePlotGrid", "RoadPlacementGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
 	# The coastline is immutable across land purchases. Rebuild only the
 	# terrain/ownership meshes; keep both expensive water meshes alive.
 	_build_terrain(false)
-	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
