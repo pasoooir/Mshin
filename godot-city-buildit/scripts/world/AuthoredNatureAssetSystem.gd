@@ -50,7 +50,7 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_rng.seed = 20261209
 	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 24000 if quality == "low" else (48000 if quality == "balanced" else 72000)
+	var grass_count := 60000 if quality == "low" else (90000 if quality == "balanced" else 120000)
 	_scatter_plot_grass(grass_count)
 	_flush_model_batches()
 	print("[AuthoredNature] Built %d imported 3D grass instances across active and inactive land (%s quality)" % [grass_count, quality])
@@ -96,7 +96,7 @@ func _scatter_plot_grass(target_count: int) -> void:
 			_batches_by_model[path] = []
 		var terrain_y := float(_world.call("_terrain_height", point.x, point.y))
 		var scale_value := _rng.randf_range(0.82, 1.24)
-		var horizontal_scale := scale_value * 2.35
+		var horizontal_scale := scale_value * 2.8
 		var yaw := _rng.randf_range(0.0, TAU)
 		var base_basis := Basis(Vector3.UP, yaw).scaled(Vector3(horizontal_scale, scale_value, horizontal_scale))
 		var base := Transform3D(base_basis, Vector3(point.x, terrain_y + 0.018, point.y))
