@@ -22,6 +22,8 @@ func _ready() -> void:
 		StorageManager.storage_changed.connect(_on_storage_changed)
 	if not GameManager.level_changed.is_connected(_on_level_changed):
 		GameManager.level_changed.connect(_on_level_changed)
+	if not LandExpansionManager.land_changed.is_connected(_on_land_changed):
+		LandExpansionManager.land_changed.connect(_on_land_changed)
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	hide()
@@ -49,11 +51,26 @@ func _on_storage_changed() -> void:
 
 func _on_level_changed(_level: int) -> void:
 	if is_visible_in_tree():
-		_rebuild_panel()
+		_rebuild_preserving_selection()
+
+func _on_land_changed() -> void:
+	if is_visible_in_tree():
+		_rebuild_preserving_selection()
 
 func _on_viewport_size_changed() -> void:
 	if is_visible_in_tree():
-		call_deferred("_rebuild_panel")
+		call_deferred("_rebuild_preserving_selection")
+
+func _rebuild_preserving_selection() -> void:
+	var previous_selection := selected_tile
+	_rebuild_panel()
+	if previous_selection == Vector2i(999, 999):
+		return
+	var state := LandExpansionManager.get_tile_state(previous_selection)
+	if state == "available" or state == "level_locked":
+		_select_tile(previous_selection, false)
+	else:
+		selected_tile = Vector2i(999, 999)
 
 func _rebuild_panel() -> void:
 	var viewport_width := get_viewport_rect().size.x
