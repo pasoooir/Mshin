@@ -1794,15 +1794,19 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 	# A small per-cell offset keeps the pattern irregular while retaining a
 	# predictable minimum separation and a bounded candidate count.
 	var per_texture_target := int(ceil(float(target_total) / float(texture_count)))
-	var columns := ceili(250.0 / spacing)
-	var rows := ceili((TERRAIN_HALF_DEPTH * 0.84) / spacing)
+	var x_span := 250.0
+	var z_span := TERRAIN_HALF_DEPTH * 0.84
+	var columns := ceili(x_span / spacing)
+	var rows := ceili(z_span / spacing)
+	var x_step := x_span / float(columns)
+	var z_step := z_span / float(rows)
 	var placed := 0
 	for row in range(rows):
 		for column in range(columns):
 			if placed >= target_total:
 				return placed
-			var x := -150.0 + (float(column) + 0.5) * spacing + rng.randf_range(-spacing * 0.28, spacing * 0.28)
-			var z := -TERRAIN_HALF_DEPTH * 0.42 + (float(row) + 0.5) * spacing + rng.randf_range(-spacing * 0.28, spacing * 0.28)
+			var x := -150.0 + (float(column) + 0.5) * x_step + rng.randf_range(-x_step * 0.28, x_step * 0.28)
+			var z := -z_span * 0.5 + (float(row) + 0.5) * z_step + rng.randf_range(-z_step * 0.28, z_step * 0.28)
 			if not _is_authored_grass_texture_position_allowed(x, z):
 				continue
 			var chosen_texture := -1
