@@ -78,7 +78,6 @@ func _ready() -> void:
 	_build_environment()
 	await _yield_startup_frame("environment")
 	_build_terrain()
-	_build_plot_ground_texture_layers()
 	await _yield_startup_frame("terrain")
 	_build_land_expansion_markers()
 	await _yield_startup_frame("land-expansion")
@@ -519,71 +518,51 @@ func _build_meadow_biome_overlays() -> void:
 
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
-	# Stable world-space texture scale plus restrained relief outside the build grid.
+	# A continuous, opaque lawn is the ground substrate. Authored parcel PNGs
+	# contain transparent cut-outs and must not be repeated once per parcel:
+	# doing so exposes the beige terrain between square texture islands.
+	# Keep variation in world space so the grass never forms visible tile seams.
 	surface.set_uv(Vector2(point.x * 0.16, point.z * 0.16))
 	var coast := _coastline(point.z)
 	var broad_noise := sin(point.x * 0.071 + point.z * 0.047) * cos(point.z * 0.083 - point.x * 0.052)
+	var medium_noise := sin(point.x * 0.19 - point.z * 0.16) * cos(point.z * 0.21 + point.x * 0.13)
 	var fine_noise := sin(point.x * 0.73 + point.z * 0.91) * cos(point.z * 0.67 - point.x * 0.58)
-	var blend := clampf((broad_noise * 0.78 + fine_noise * 0.22 + 1.0) * 0.5, 0.0, 1.0)
-	var color: Color
-	if point.x > coast - 3.0:
-		color = Color("#B79A68").lerp(Color("#E7D2A2"), blend)
-	elif point.x > coast - BEACH_WIDTH:
-		color = Color("#C2AA78").lerp(Color("#E2CB98"), blend * 0.62)
-	elif point.x > coast - 26.0:
-		# The inner brown coastal field is playable city land, not beach.
-		# Only the final 8 m dry-sand ribbon remains reserved for the shore.
-		color = Color("#A18A61").lerp(Color("#B0A174"), blend * 0.38)
-	else:
-		# Bake large, continuous biome fields into vertex colors so the authored
-		# palette survives Godot Compatibility and WebGL lighting unchanged.
-		# The macro field controls 150-250 m landscape regions; a restrained
-		# secondary field softens boundaries without producing camouflage specks.
-		var macro_field := sin(point.x * 0.019 + point.z * 0.015) * cos(point.z * 0.022 - point.x * 0.017)
-		var secondary_field := sin(point.x * 0.043 - point.z * 0.037) * cos(point.z * 0.051 + point.x * 0.029)
-		var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07, 0.0, 1.0)
-		var shaded_sage := Color("#829067")
-		var meadow_sage := Color("#89966D")
-		var dry_olive := Color("#A9956B")
-		var sunlit_straw := Color("#B5A071")
-		var meadow_color := shaded_sage.lerp(meadow_sage, smoothstep(0.12, 0.40, field_mix))
-		meadow_color = meadow_color.lerp(dry_olive, smoothstep(0.40, 0.70, field_mix))
-		meadow_color = meadow_color.lerp(sunlit_straw, smoothstep(0.68, 0.94, field_mix))
-		color = meadow_color
-		# Exposed soil is a secondary material, never a broad dark-green substitute.
-		var soil_field := sin(point.x * 0.057 + point.z * 0.041) * cos(point.z * 0.073 - point.x * 0.049)
-		var biome_soil_mask := smoothstep(0.58, 0.88, soil_field) * (0.68 + smoothstep(-0.1, 0.85, macro_field) * 0.32)
-		color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.18)
-	# Warm dry-grass accents stay subordinate to the broad sage/olive/straw fields.
-	var rock_field := sin(point.x * 0.067 + point.z * 0.051) * cos(point.z * 0.083 - point.x * 0.063)
-	var dry_patch_mask := smoothstep(0.50, 0.84, rock_field) * smoothstep(24.0, 66.0, absf(point.z))
-	color = color.lerp(Color("#B5A071"), dry_patch_mask * 0.16)
+	var variation := clampf(0.50 + broad_noise * 0.25 + medium_noise * 0.16 + fine_noise * 0.09, 0.0, 1.0)
+	var deep_lawn := Color("#47723D")
+	var healthy_lawn := Color("#638E49")
+	var sunlit_grass := Color("#83A95A")
+	var color := deep_lawn.lerp(healthy_lawn, smoothstep(0.08, 0.68, variation))
+	color = color.lerp(sunlit_grass, smoothstep(0.68, 0.98, variation) * 0.42)
+
+	# A soft, noisy coastal transition blends the maintained lawn into the
+	# existing continuous sandy ribbon. The transition is world-space, not tiled.
+	var shore_distance := coast - point.x
+	var shore_noise := sin(point.z * 0.21 + point.x * 0.08) * 0.85 + cos(point.z * 0.09 - point.x * 0.13) * 0.55
+	var shore_blend := 1.0 - smoothstep(BEACH_WIDTH - 2.0 + shore_noise, BEACH_WIDTH + 2.0 + shore_noise, shore_distance)
+	var coastal_grass := Color("#73945A")
+	color = color.lerp(coastal_grass, shore_blend * 0.28)
+
 	var climate := str(RegionManager.get_active_region().get("climate", "temperate"))
 	match climate:
 		"arctic":
-			color = color.lerp(Color("#DCE7EC"), 0.72)
+			color = color.lerp(Color("#DCE7EC"), 0.58)
 		"desert":
-			color = color.lerp(Color("#B58B55"), 0.68)
+			color = color.lerp(Color("#B58B55"), 0.42)
 		"tropical":
-			color = color.lerp(Color("#A5AD7B"), 0.16)
+			color = color.lerp(Color("#8FB65B"), 0.18)
 		"lush":
-			color = color.lerp(Color("#A0AD78"), 0.18)
+			color = color.lerp(Color("#7FAE58"), 0.22)
 		"mediterranean":
-			color = color.lerp(Color("#8C875B"), 0.38)
-	var park_edge := smoothstep(48.0, 82.0, absf(point.z))
-	if point.x < 58.0 and point.x > -112.0:
-		color = color.lerp(Color("#587244"), 0.12 + park_edge * 0.08)
-	if not LandExpansionManager.is_world_position_unlocked(point):
-		color = color.lerp(Color("#78835E"), 0.05)
-	# The motorway corridor must read as a maintained coastal verge, not as the
-	# surrounding dry straw/soil biome. Asphalt and gravel meshes sit above this
-	# level ground; this green base also removes tan terrain slivers at their edges.
+			color = color.lerp(Color("#A1A05D"), 0.20)
+
+	# Roads retain a maintained verge; parcel ownership remains indicated by
+	# the dedicated, subtle ownership overlay rather than rectangular turf cards.
 	if _is_permanent_highway_footprint(point.x, point.z):
 		var verge_variation := 0.5 + 0.5 * sin(point.z * 0.037 + point.x * 0.021)
-		color = Color("#607F49").lerp(Color("#789253"), verge_variation * 0.38)
+		color = Color("#587B43").lerp(Color("#789253"), verge_variation * 0.34)
+
 	var terrain_point := point
 	terrain_point.y = _terrain_height(point.x, point.z)
-	# Compatibility-safe baked-style cavity shading: preserve a perfectly level build zone.
 	color *= _terrain_vertex_ao(point.x, point.z)
 	surface.set_color(color)
 	surface.add_vertex(terrain_point)
@@ -1874,89 +1853,6 @@ func _build_authored_grass_texture_cover() -> void:
 		cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cover.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		cover_root.add_child(cover)
-
-
-func _build_plot_ground_texture_layers() -> void:
-	# active.png and deactive.png describe parcel ownership, not meadow scatter.
-	# Build a terrain-conforming, UV-mapped surface for every valid expansion tile.
-	# Four subdivisions per 16 m parcel follow the natural relief outside owned land
-	# while keeping the mesh to two draw calls and avoiding per-frame work.
-	var active_surface := SurfaceTool.new()
-	active_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var deactive_surface := SurfaceTool.new()
-	deactive_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var active_tiles := 0
-	var deactive_tiles := 0
-	const SUBDIVISIONS := 4
-	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
-		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
-			var tile := Vector2i(tile_x, tile_z)
-			if not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager._is_reserved_highway_tile(tile):
-				continue
-			var target_surface: SurfaceTool = active_surface if LandExpansionManager.is_tile_owned(tile) else deactive_surface
-			if LandExpansionManager.is_tile_owned(tile):
-				active_tiles += 1
-			else:
-				deactive_tiles += 1
-			var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			for iz in range(SUBDIVISIONS):
-				for ix in range(SUBDIVISIONS):
-					var u0 := float(ix) / float(SUBDIVISIONS)
-					var u1 := float(ix + 1) / float(SUBDIVISIONS)
-					var v0 := float(iz) / float(SUBDIVISIONS)
-					var v1 := float(iz + 1) / float(SUBDIVISIONS)
-					var x_a := x0 + u0 * tile_world_size
-					var x_b := x0 + u1 * tile_world_size
-					var z_a := z0 + v0 * tile_world_size
-					var z_b := z0 + v1 * tile_world_size
-					var p00 := Vector3(x_a, _terrain_height(x_a, z_a) + 0.008, z_a)
-					var p01 := Vector3(x_a, _terrain_height(x_a, z_b) + 0.008, z_b)
-					var p10 := Vector3(x_b, _terrain_height(x_b, z_a) + 0.008, z_a)
-					var p11 := Vector3(x_b, _terrain_height(x_b, z_b) + 0.008, z_b)
-					target_surface.set_uv(Vector2(u0, v0))
-					target_surface.add_vertex(p00)
-					target_surface.set_uv(Vector2(u0, v1))
-					target_surface.add_vertex(p01)
-					target_surface.set_uv(Vector2(u1, v0))
-					target_surface.add_vertex(p10)
-					target_surface.set_uv(Vector2(u1, v0))
-					target_surface.add_vertex(p10)
-					target_surface.set_uv(Vector2(u0, v1))
-					target_surface.add_vertex(p01)
-					target_surface.set_uv(Vector2(u1, v1))
-					target_surface.add_vertex(p11)
-	var root := Node3D.new()
-	root.name = "PlotGroundTextureLayers"
-	for layer in [
-		{"name": "OwnedActiveGround", "surface": active_surface, "path": "res://assets/texture/active.png", "count": active_tiles},
-		{"name": "UnownedDeactiveGround", "surface": deactive_surface, "path": "res://assets/texture/deactive.png", "count": deactive_tiles}
-	]:
-		if int(layer["count"]) == 0:
-			continue
-		var texture := load(str(layer["path"])) as Texture2D
-		if texture == null:
-			push_warning("[WorldPresentation] Could not load parcel ground texture: " + str(layer["path"]))
-			continue
-		var mesh_instance := MeshInstance3D.new()
-		mesh_instance.name = str(layer["name"])
-		mesh_instance.mesh = (layer["surface"] as SurfaceTool).commit()
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_texture = texture
-		material.albedo_color = Color.WHITE
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.roughness = 1.0
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-		mesh_instance.material_override = material
-		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		root.add_child(mesh_instance)
-	add_child(root)
-	print("[WorldPresentation] Parcel turf layers: %d active, %d unpurchased" % [active_tiles, deactive_tiles])
 
 
 func _create_meadow_grass_clump_mesh() -> ArrayMesh:
