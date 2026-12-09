@@ -346,6 +346,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		_check(currency_source.contains("func _add_expansion_item_shop()") and currency_source.contains("BuyExpansionItem_%s") and currency_source.contains("EconomyManager.buy_special_item_with_simcash(item_id, 24"), "The SimCash store must expose the three real expansion items and route each purchase through the authoritative inventory transaction.")
 		_check(currency_source.contains("if StorageManager.get_free() < 1") and currency_source.contains("if EconomyManager.sim_cash < 24"), "Expansion-item purchases must reject insufficient SimCash and a full warehouse before charging the wallet.")
 		var first_item_id := str(LandExpansionManager.EXPANSION_ITEM_IDS[0])
+		EconomyManager.sim_cash = 0
 		var insufficient_wallet := EconomyManager.buy_special_item_with_simcash(first_item_id, 24, LandExpansionManager.MIN_EXPANSION_LEVEL)
 		_check(not bool(insufficient_wallet.get("success", false)) and str(insufficient_wallet.get("reason", "")) == "insufficient_simcash", "A dozer-part purchase must fail without charging or granting an item when SimCash is insufficient.")
 		_check(StorageManager.get_count(first_item_id) == 0, "A failed insufficient-wallet purchase must leave the expansion inventory unchanged.")
