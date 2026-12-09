@@ -50,7 +50,7 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_rng.seed = 20261209
 	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 40000 if quality == "low" else (80000 if quality == "balanced" else 120000)
+	var grass_count := 24000 if quality == "low" else (48000 if quality == "balanced" else 72000)
 	_scatter_plot_grass(grass_count)
 	_flush_model_batches()
 	print("[AuthoredNature] Built %d imported 3D grass instances across active and inactive land (%s quality)" % [grass_count, quality])
