@@ -399,7 +399,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 		_check(city_input_source.contains("_try_open_land_expansion_for_cell(cell)") and city_input_source.contains("open_land_expansion_for_tile"), "Normal world taps on adjacent unowned plots must route into the expansion panel.")
 		_check(hud_source.contains("func open_land_expansion_for_tile"), "HUD must expose the same land expansion entry point to world taps and toolbar.")
-		_check(world_source.contains("func set_selected_expansion_tile") and world_source.contains("SelectedPlotTint") and world_source.contains("SelectedPlotOutline"), "The exact selected unowned parcel must receive a dedicated translucent tint and bright outline.")
+		_check(world_source.contains("func set_selected_expansion_tile") and world_source.contains("SelectedPlotTint") and world_source.contains("SelectedPlotOutline") and world_source.contains("SelectedPlotEdge_%d") and world_source.contains("var edge_mesh := BoxMesh.new()") and world_source.contains("outline_material.no_depth_test = true"), "The exact selected unowned parcel must receive a translucent tint and a thick raised cyan box outline that remains visible on mobile GL Compatibility.")
 		_check(FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd").contains('currency_panels.open_store()'), "The missing-parts action must open the existing SimCash store rather than bypassing the wallet.")
 		ui_viewport.size = Vector2i(900, 600)
 		await get_tree().process_frame
