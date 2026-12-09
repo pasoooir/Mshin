@@ -598,11 +598,14 @@ func _ready() -> void:
 	plot_grass_system.name = "PlotGrassSmokeSystem"
 	add_child(plot_grass_system)
 	plot_grass_system._world = presentation
-	if plot_grass_system._is_plot_grass_position_allowed(0.0, 0.0):
-		push_error("[VisualPresentationSmoke] Plot grass must not cover an occupied starter-city building cell")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
+	if not BuildManager.building_cells.is_empty():
+		var occupied_cell: Vector2i = BuildManager.building_cells.keys()[0]
+		var occupied_world := BuildManager.grid_to_world(occupied_cell)
+		if plot_grass_system._is_plot_grass_position_allowed(occupied_world.x, occupied_world.z):
+			push_error("[VisualPresentationSmoke] Plot grass must not cover an occupied building footprint")
+			plot_grass_system.free()
+			get_tree().quit(1)
+			return
 	plot_grass_system.free()
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
