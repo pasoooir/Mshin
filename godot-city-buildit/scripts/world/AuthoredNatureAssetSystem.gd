@@ -8,7 +8,9 @@ const GLTF_ROOT := "res://assets/3d/glTF/"
 const TREE_MODELS: Array[String] = [
 	"CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5",
 	"Pine_1", "Pine_2", "Pine_3", "Pine_4", "Pine_5",
-	"TwistedTree_1", "TwistedTree_2", "TwistedTree_3", "TwistedTree_4", "TwistedTree_5",
+	"TwistedTree_1", "TwistedTree_2", "TwistedTree_3", "TwistedTree_4", "TwistedTree_5"
+]
+const DEAD_TREE_MODELS: Array[String] = [
 	"DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_4", "DeadTree_5"
 ]
 const SHRUB_MODELS: Array[String] = ["Bush_Common", "Bush_Common_Flowers"]
@@ -39,7 +41,7 @@ var _batches_by_model: Dictionary = {}
 
 static func get_model_catalog_paths() -> Array[String]:
 	var paths: Array[String] = []
-	for model_name in TREE_MODELS + SHRUB_MODELS + GROUND_MODELS + ROCK_MODELS:
+	for model_name in TREE_MODELS + DEAD_TREE_MODELS + SHRUB_MODELS + GROUND_MODELS + ROCK_MODELS:
 		paths.append(GLTF_ROOT + model_name + ".gltf")
 	return paths
 
@@ -48,24 +50,24 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_rng.seed = 20261209
 	var quality := str(GraphicsSettingsManager.quality)
-	var tree_count := 120 if quality == "low" else (210 if quality == "balanced" else 320)
-	var shrub_count := 100 if quality == "low" else (170 if quality == "balanced" else 250)
-	var grass_count := 1500 if quality == "low" else (2600 if quality == "balanced" else 3900)
-	var flower_count := 260 if quality == "low" else (460 if quality == "balanced" else 700)
-	var rock_count := 180 if quality == "low" else (300 if quality == "balanced" else 460)
+	var tree_count := 150 if quality == "low" else (260 if quality == "balanced" else 400)
+	var shrub_count := 130 if quality == "low" else (220 if quality == "balanced" else 320)
+	var grass_count := 2000 if quality == "low" else (3600 if quality == "balanced" else 5500)
+	var flower_count := 320 if quality == "low" else (560 if quality == "balanced" else 820)
+	var rock_count := 200 if quality == "low" else (330 if quality == "balanced" else 480)
 	var mushroom_count := 24 if quality == "low" else (48 if quality == "balanced" else 72)
 
-	_scatter_models(TREE_MODELS, tree_count, 14.0, Vector2(0.82, 1.16), "trees")
-	_scatter_models(SHRUB_MODELS, shrub_count, 11.0, Vector2(0.72, 1.28), "shrubs")
+	_scatter_models(TREE_MODELS, tree_count, 14.0, Vector2(1.0, 1.32), "trees")
+	_scatter_models(SHRUB_MODELS, shrub_count, 11.0, Vector2(0.85, 1.35), "shrubs")
 	_scatter_models([
 		"Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Short",
 		"Grass_Wispy_Tall", "Clover_1", "Clover_2", "Fern_1",
 		"Plant_1", "Plant_7", "Plant_1_Big", "Plant_7_Big"
-	], grass_count, 9.0, Vector2(0.72, 1.20), "ground")
+	], grass_count, 9.0, Vector2(0.85, 1.30), "ground")
 	_scatter_models([
 		"Flower_3_Group", "Flower_3_Single", "Flower_4_Group", "Flower_4_Single",
 		"Petal_1", "Petal_2", "Petal_3", "Petal_4", "Petal_5"
-	], flower_count, 9.0, Vector2(0.72, 1.18), "flowers")
+	], flower_count, 9.0, Vector2(0.80, 1.25), "flowers")
 	_scatter_models([
 		"Pebble_Round_1", "Pebble_Round_2", "Pebble_Round_3", "Pebble_Round_4", "Pebble_Round_5",
 		"Pebble_Square_1", "Pebble_Square_2", "Pebble_Square_3", "Pebble_Square_4", "Pebble_Square_5", "Pebble_Square_6",
@@ -74,8 +76,8 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 		"RockPath_Round_Thin", "RockPath_Round_Wide",
 		"RockPath_Square_Small_1", "RockPath_Square_Small_2", "RockPath_Square_Small_3",
 		"RockPath_Square_Thin", "RockPath_Square_Wide"
-	], rock_count, 8.0, Vector2(0.55, 1.12), "rocks")
-	_scatter_models(["Mushroom_Common", "Mushroom_Laetiporus"], mushroom_count, 9.0, Vector2(0.72, 1.20), "mushrooms")
+	], rock_count, 8.0, Vector2(0.65, 1.20), "rocks")
+	_scatter_models(["Mushroom_Common", "Mushroom_Laetiporus"], mushroom_count, 9.0, Vector2(0.80, 1.20), "mushrooms")
 	_flush_model_batches()
 	print("[AuthoredNature] Registered %d glTF models; loaded %d model batches for %s quality" % [get_model_catalog_paths().size(), get_child_count(), quality])
 
@@ -119,7 +121,11 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 	for index in range(placed):
 		var sample_index := mini(int(floor((float(index) + 0.5) * float(eligible.size()) / float(placed))), eligible.size() - 1)
 		var point: Vector2 = eligible[sample_index]
-		var model_name := str(model_names[_rng.randi_range(0, model_names.size() - 1)])
+		var model_name: String
+		if category == "trees" and _rng.randf() < 0.05:
+			model_name = DEAD_TREE_MODELS[_rng.randi_range(0, DEAD_TREE_MODELS.size() - 1)]
+		else:
+			model_name = str(model_names[_rng.randi_range(0, model_names.size() - 1)])
 		var path := GLTF_ROOT + model_name + ".gltf"
 		if not _batches_by_model.has(path):
 			_batches_by_model[path] = []
@@ -206,7 +212,7 @@ func _flush_model_batches() -> void:
 				batch.material_override = part["material"]
 			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			batch.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-			batch.visibility_range_end = 420.0 if path.contains("Tree") or path.contains("Pine") else 190.0
+			batch.visibility_range_end = 520.0 if path.contains("Tree") or path.contains("Pine") else 300.0
 			batch.visibility_range_end_margin = 28.0
 			batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			model_root.add_child(batch)
