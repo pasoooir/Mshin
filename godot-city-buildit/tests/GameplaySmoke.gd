@@ -322,7 +322,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	panel.show()
 	_check(LandExpansionPanelScript.is_compact_viewport(Vector2(800.0, 360.0)), "Landscape mobile screens must use the compact land-purchase layout based on the shorter viewport edge, not width alone.")
 	var landscape_bounds: Vector2 = LandExpansionPanelScript.get_panel_bounds(Vector2(800.0, 360.0))
-	_check(landscape_bounds.x <= 680.0 and landscape_bounds.y <= 340.0, "Landscape mobile land-purchase panel must remain bounded inside an 800x360 viewport.")
+	_check(landscape_bounds.x <= 580.0 and landscape_bounds.y <= 340.0, "Landscape mobile land-purchase panel must remain bounded inside an 800x360 viewport.")
 	var portrait_bounds: Vector2 = LandExpansionPanelScript.get_panel_bounds(Vector2(390.0, 844.0))
 	_check(portrait_bounds.x <= 366.0 and portrait_bounds.y <= 440.0, "Portrait mobile land-purchase panel must remain bounded inside a 390x844 viewport.")
 	await get_tree().process_frame
