@@ -1788,7 +1788,7 @@ func _is_authored_grass_texture_position_allowed(x: float, z: float) -> bool:
 	return absf(x - creek_x) >= 7.0
 
 
-func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_index: int, texture_count: int, target_total: int, spacing: float, is_tree: bool, rng: RandomNumberGenerator) -> int:
+func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_index: int, texture_count: int, target_total: int, is_tree: bool, rng: RandomNumberGenerator) -> int:
 	# Jittered strata distribute instances across the whole meadow without the
 	# clumps and empty pockets produced by independent uniform random samples.
 	# A small per-cell offset keeps the pattern irregular while retaining a
@@ -1796,6 +1796,10 @@ func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_in
 	var per_texture_target := int(ceil(float(target_total) / float(texture_count)))
 	var x_span := 250.0
 	var z_span := TERRAIN_HALF_DEPTH * 0.84
+	# Preserve the previous 14-candidate search budget while spreading those
+	# candidates evenly over the complete meadow sampling bounds.
+	var candidate_budget := maxi(target_total * 14, 1)
+	var spacing := sqrt((x_span * z_span) / float(candidate_budget))
 	var columns := ceili(x_span / spacing)
 	var rows := ceili(z_span / spacing)
 	var x_step := x_span / float(columns)
@@ -1855,8 +1859,8 @@ func _build_authored_grass_texture_cover() -> void:
 	var groups: Array[Array] = []
 	for texture_index in range(texture_paths.size()):
 		groups.append([])
-	var placed_grass := _populate_authored_vegetation_groups(groups, 0, 5, grass_count, 2.2, false, rng)
-	var placed_trees := _populate_authored_vegetation_groups(groups, 5, 4, tree_count, 7.2, true, rng)
+	var placed_grass := _populate_authored_vegetation_groups(groups, 0, 5, grass_count, false, rng)
+	var placed_trees := _populate_authored_vegetation_groups(groups, 5, 4, tree_count, true, rng)
 	if placed_grass < grass_count or placed_trees < tree_count:
 		push_warning("[WorldPresentation] Authored vegetation placement reached %d/%d grass and %d/%d trees after applying terrain exclusions" % [placed_grass, grass_count, placed_trees, tree_count])
 
