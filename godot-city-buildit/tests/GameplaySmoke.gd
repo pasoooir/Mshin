@@ -304,6 +304,8 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_land_expansion_panel_mobile_contract")
 	var original_level := GameManager.level
 	var original_storage := StorageManager.to_save_dict()
+	var original_sim_cash := EconomyManager.sim_cash
+	var original_economy_ledger := EconomyManager.to_save_dict()
 	GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
 	StorageManager.from_save_dict({"capacity": 256, "items": {}})
 	var ui_viewport := SubViewport.new()
@@ -338,16 +340,49 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var wallet := panel.get("wallet_button") as Button
 		_check(wallet != null and wallet.visible and wallet.text.contains("SIMCASH"), "Missing expansion parts must expose the SimCash wallet action.")
 		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
-		StorageManager.from_save_dict({"capacity": 256, "items": required})
+		var currency_source := FileAccess.get_file_as_string("res://scripts/ui/CurrencyPanels.gd")
+		_check(currency_source.contains("func _add_expansion_item_shop()") and currency_source.contains("BuyExpansionItem_%s") and currency_source.contains("EconomyManager.buy_special_item_with_simcash(item_id, 24"), "The SimCash store must expose the three real expansion items and route each purchase through the authoritative inventory transaction.")
+		_check(currency_source.contains("if StorageManager.get_free() < 1") and currency_source.contains("if EconomyManager.sim_cash < 24"), "Expansion-item purchases must reject insufficient SimCash and a full warehouse before charging the wallet.")
+		var first_item_id := str(LandExpansionManager.EXPANSION_ITEM_IDS[0])
+		EconomyManager.sim_cash = 0
+		var insufficient_wallet := EconomyManager.buy_special_item_with_simcash(first_item_id, 24, LandExpansionManager.MIN_EXPANSION_LEVEL)
+		_check(not bool(insufficient_wallet.get("success", false)) and str(insufficient_wallet.get("reason", "")) == "insufficient_simcash", "A dozer-part purchase must fail without charging or granting an item when SimCash is insufficient.")
+		_check(StorageManager.get_count(first_item_id) == 0, "A failed insufficient-wallet purchase must leave the expansion inventory unchanged.")
+		EconomyManager.sim_cash = 24
+		StorageManager.from_save_dict({"capacity": 1, "items": {"metal": 1}})
+		var full_warehouse := EconomyManager.buy_special_item_with_simcash(first_item_id, 24, LandExpansionManager.MIN_EXPANSION_LEVEL)
+		_check(not bool(full_warehouse.get("success", false)) and str(full_warehouse.get("reason", "")) == "warehouse_capacity", "A dozer-part purchase must fail safely when City Storage has no free slot.")
+		_check(EconomyManager.sim_cash == 24 and StorageManager.get_count(first_item_id) == 0, "A full-warehouse rejection must not spend SimCash or add an expansion part.")
+		GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL - 1
+		var locked_item := EconomyManager.buy_special_item_with_simcash(first_item_id, 24, LandExpansionManager.MIN_EXPANSION_LEVEL)
+		_check(not bool(locked_item.get("success", false)) and str(locked_item.get("reason", "")) == "item_locked", "Dozer parts must remain locked below the land-expansion unlock level.")
+		GameManager.level = LandExpansionManager.MIN_EXPANSION_LEVEL
+		StorageManager.from_save_dict({"capacity": 256, "items": {}})
+		var total_parts := 0
+		for item_id_variant in LandExpansionManager.EXPANSION_ITEM_IDS:
+			total_parts += int(required[str(item_id_variant)])
+		EconomyManager.sim_cash = total_parts * 24
+		var purchase_balance_before := EconomyManager.sim_cash
+		for item_id_variant in LandExpansionManager.EXPANSION_ITEM_IDS:
+			var item_id := str(item_id_variant)
+			for _unit in range(int(required[item_id])):
+				var purchase := EconomyManager.buy_special_item_with_simcash(item_id, 24, LandExpansionManager.MIN_EXPANSION_LEVEL)
+				_check(bool(purchase.get("success", false)), "Every required dozer part must be purchasable through the SimCash inventory transaction.")
+		_check(StorageManager.has_items(required), "Successful SimCash purchases must add the exact required bulldozer parts to City Storage.")
+		_check(EconomyManager.sim_cash == purchase_balance_before - total_parts * 24 and EconomyManager.sim_cash == 0, "Each successfully purchased dozer part must deduct exactly 24 SimCash.")
 		await get_tree().process_frame
 		confirm = panel.get("confirm_button") as Button
-		_check(confirm != null and not confirm.disabled, "Expansion confirmation must enable only after all three live inventory requirements are met.")
+		_check(confirm != null and not confirm.disabled, "Expansion confirmation must enable only after all three live inventory requirements are met through actual item purchases.")
 		requirements_row = panel.get("requirements_row") as HBoxContainer
 		first_group = requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		first_count = first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
 		first_check = first_group.get_node_or_null("RequirementCheck") as Label if first_group != null else null
-		_check(first_count != null and first_count.text.begins_with("%d/" % int(required["dozer_wheel"])), "The selected plot must refresh its live Dozer Wheel count after inventory changes.")
+		_check(first_count != null and first_count.text.begins_with("%d/" % int(required["dozer_wheel"])), "The selected plot must refresh its live Dozer Wheel count after inventory purchases.")
 		_check(first_check != null and first_check.text == "✓", "A fully stocked bulldozer item must display its green completion check.")
+		for requirement_index in range(requirements_row.get_child_count()):
+			var requirement_group := requirements_row.get_child(requirement_index) as VBoxContainer
+			var requirement_check := requirement_group.get_node_or_null("RequirementCheck") as Label if requirement_group != null else null
+			_check(requirement_check != null and requirement_check.text == "✓", "Every fully purchased bulldozer requirement must display its green completion check.")
 		var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 		var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 		var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
@@ -368,6 +403,8 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	ui_viewport.queue_free()
 	await get_tree().process_frame
 	StorageManager.from_save_dict(original_storage)
+	EconomyManager.sim_cash = original_sim_cash
+	EconomyManager.from_save_dict(original_economy_ledger)
 	GameManager.level = original_level
 
 
