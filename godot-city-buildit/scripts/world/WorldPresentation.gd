@@ -237,7 +237,7 @@ func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
 func _refresh_quality_scaled_nature() -> void:
 	# Rebuild only the optional natural detail tier. Low remains genuinely empty
 	# of decorative foliage; balanced/high use batched instances outside owned land.
-	for node_name in ["TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem", "CoastalMeadowShrubClusters", "ColorfulGrassDetail"]:
+	for node_name in ["TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "AuthoredGrassTextureCover"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
@@ -248,6 +248,7 @@ func _refresh_quality_scaled_nature() -> void:
 		_build_shrubland_detail()
 	if int(preset.get("grass_instances", 0)) > 0:
 		_build_grass_detail()
+	_build_authored_grass_texture_cover()
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
@@ -1778,6 +1779,81 @@ func _build_grass_detail() -> void:
 	grass.visibility_range_end_margin = ENVIRONMENT_SMALL_DETAIL_MARGIN
 	grass.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(grass)
+
+
+func _build_authored_grass_texture_cover() -> void:
+	# Authored transparent ground-cover PNGs are instanced as low-profile XZ
+	# decals. One MultiMesh per source texture keeps draw-call cost bounded.
+	# Plot buffers, roads, the starter build area, creek and beach stay clear.
+	var texture_paths: Array[String] = [
+		"res://assets/texture/Grass1.png",
+		"res://assets/texture/Grass2.png",
+		"res://assets/texture/Grass3.png",
+		"res://assets/texture/active.png",
+		"res://assets/texture/deactive.png"
+	]
+	var quality := str(GraphicsSettingsManager.quality)
+	var total_instances := 360 if quality == "low" else (1050 if quality == "balanced" else 1650)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261209
+	var groups: Array[Array] = [[], [], [], [], []]
+	var attempts := total_instances * 5
+	for attempt in range(attempts):
+		var x := rng.randf_range(-150.0, 100.0)
+		var z := rng.randf_range(-TERRAIN_HALF_DEPTH * 0.42, TERRAIN_HALF_DEPTH * 0.42)
+		if _is_owned_plot_or_terrain_buffer(x, z):
+			continue
+		if absf(x) < 29.0 and absf(z) < 29.0:
+			continue
+		if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
+			continue
+		var creek_x := 36.0 + sin(z * 0.045) * 2.0
+		if absf(x - creek_x) < 6.0 or x > _coastline(z) - BEACH_WIDTH - 12.0:
+			continue
+		var group_index := rng.randi_range(0, texture_paths.size() - 1)
+		var patch_scale := rng.randf_range(2.2, 5.2)
+		groups[group_index].append({
+			"position": Vector3(x, _terrain_height(x, z) + 0.045, z),
+			"scale": patch_scale,
+			"rotation": rng.randf_range(0.0, TAU)
+		})
+		if groups[0].size() + groups[1].size() + groups[2].size() + groups[3].size() + groups[4].size() >= total_instances:
+			break
+
+	var cover_root := Node3D.new()
+	cover_root.name = "AuthoredGrassTextureCover"
+	add_child(cover_root)
+	for group_index in range(texture_paths.size()):
+		var texture := load(texture_paths[group_index]) as Texture2D
+		if texture == null or groups[group_index].is_empty():
+			continue
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.0, 1.0)
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = texture
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		material.roughness = 1.0
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+		quad.material = material
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = quad
+		multimesh.instance_count = groups[group_index].size()
+		for instance_index in range(groups[group_index].size()):
+			var patch: Dictionary = groups[group_index][instance_index]
+			var patch_scale: float = patch["scale"]
+			var basis := Basis(Vector3.UP, float(patch["rotation"])) * Basis(Vector3.RIGHT, -PI * 0.5)
+			basis = basis.scaled(Vector3(patch_scale, 1.0, patch_scale))
+			multimesh.set_instance_transform(instance_index, Transform3D(basis, patch["position"]))
+		var cover := MultiMeshInstance3D.new()
+		cover.name = "GrassTextureLayer%d" % group_index
+		cover.multimesh = multimesh
+		cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cover.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		cover_root.add_child(cover)
 
 
 func _create_meadow_grass_clump_mesh() -> ArrayMesh:
