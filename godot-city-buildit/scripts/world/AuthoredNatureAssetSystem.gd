@@ -71,11 +71,13 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 		"Pebble_Square_1", "Pebble_Square_2", "Pebble_Square_3", "Pebble_Square_4", "Pebble_Square_5", "Pebble_Square_6",
 		"Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3",
 		"RockPath_Round_Small_1", "RockPath_Round_Small_2", "RockPath_Round_Small_3",
-		"RockPath_Square_Small_1", "RockPath_Square_Small_2", "RockPath_Square_Small_3"
+		"RockPath_Round_Thin", "RockPath_Round_Wide",
+		"RockPath_Square_Small_1", "RockPath_Square_Small_2", "RockPath_Square_Small_3",
+		"RockPath_Square_Thin", "RockPath_Square_Wide"
 	], rock_count, 8.0, Vector2(0.55, 1.12), "rocks")
 	_scatter_models(["Mushroom_Common", "Mushroom_Laetiporus"], mushroom_count, 9.0, Vector2(0.72, 1.20), "mushrooms")
 	_flush_model_batches()
-	print("[AuthoredNature] Imported glTF nature: %d models, %d instanced batches" % [get_model_catalog_paths().size(), get_child_count()])
+	print("[AuthoredNature] Registered %d glTF models; loaded %d model batches for %s quality" % [get_model_catalog_paths().size(), get_child_count(), quality])
 
 
 func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
@@ -145,6 +147,11 @@ func _flush_model_batches() -> void:
 		var source_root := packed.instantiate()
 		if source_root == null:
 			continue
+		if not source_root is Node3D:
+			push_warning("[AuthoredNature] glTF root is not Node3D: " + path)
+			source_root.free()
+			continue
+		var source_root_3d := source_root as Node3D
 		var mesh_nodes: Array[Node] = []
 		if source_root is MeshInstance3D:
 			mesh_nodes.append(source_root)
@@ -159,7 +166,7 @@ func _flush_model_batches() -> void:
 			var source_mesh := mesh_node as MeshInstance3D
 			if source_mesh.mesh == null or not source_mesh.visible:
 				continue
-			var local_transform := source_mesh.transform
+			var local_transform := source_root_3d.global_transform.affine_inverse() * source_mesh.global_transform
 			var mesh_bounds := source_mesh.mesh.get_aabb()
 			for corner_index in range(8):
 				var corner := Vector3(
