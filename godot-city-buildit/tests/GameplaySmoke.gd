@@ -349,7 +349,11 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		_check(first_icon != null and first_icon.custom_minimum_size.x >= 80.0 and first_icon.texture != null and first_icon.texture.get_width() >= 256, "Land expansion must render crisp 256px source icons at a readable mobile display size.")
 		var direct_buy := first_group.get_node_or_null("BuyMissing_%s" % str(LandExpansionManager.EXPANSION_ITEM_IDS[0])) as Button if first_group != null else null
 		_check(direct_buy != null and direct_buy.text.contains("24"), "Each missing bulldozer part must expose its own direct SimCash purchase action.")
-		_check(wallet != null and not wallet.visible, "The old generic wallet button must not replace per-item purchase controls.")
+		_check(wallet != null and not wallet.visible, "The wallet action must stay out of the way while the player can still buy a missing part.")
+		EconomyManager.sim_cash = 0
+		panel.call("_select_tile", selected_plot, false)
+		_check(wallet != null and wallet.visible and wallet.text.contains("ADD SIMCASH"), "When the SimCash balance cannot cover a missing part, the compact panel must expose a working wallet/store action instead of only telling the player to use a blocked HUD button.")
+		EconomyManager.sim_cash = 24
 		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
 		var currency_source := FileAccess.get_file_as_string("res://scripts/ui/CurrencyPanels.gd")
 		_check(currency_source.contains("func _add_expansion_item_shop()") and currency_source.contains("BuyExpansionItem_%s") and currency_source.contains("EconomyManager.buy_special_item_with_simcash(item_id, 24"), "The SimCash store must expose the three real expansion items and route each purchase through the authoritative inventory transaction.")
