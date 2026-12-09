@@ -1190,7 +1190,7 @@ for visual_contract in [
     "var medium_noise :=",
     "var shore_noise :=",
     "render_mode unshaded, cull_disabled;",
-    "var shore_blend :="
+    "var shore_blend :=",
     'var deep_lawn := Color("#47723D")',
     "func _build_plot_ground_texture_layers() -> void:",
     '"name": "OwnedActiveGround"',
