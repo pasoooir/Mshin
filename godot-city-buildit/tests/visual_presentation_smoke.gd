@@ -392,7 +392,10 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Owned land must remain subtly brighter and locked land darker in normal play; expansion preview must retain its separate highlights")
 		get_tree().quit(1)
 		return
-	if not expansion_panel_source.contains('Icons.make_item_icon("special"') or not expansion_panel_source.contains("ExpansionItemInventory") or not expansion_panel_source.contains("ExpansionPlotCard_"):
+	if not expansion_panel_source.contains('Icons.make_item_icon("special"') or not expansion_panel_source.contains("ExpansionItemInventory") or not expansion_panel_source.contains("RequirementCheck") or not expansion_panel_source.contains('count.text = "%d/%d"'):
+		push_error("[VisualPresentationSmoke] Land expansion selection must show the three distinct bulldozer item PNGs, per-plot quantities and completion checks")
+		get_tree().quit(1)
+		return
 		push_error("[VisualPresentationSmoke] Land expansion selection must show distinct item PNGs and per-plot quantities")
 		get_tree().quit(1)
 		return

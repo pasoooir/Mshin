@@ -88,3 +88,14 @@ The existing progression contract remains authoritative: Mayor Level 10, adjacen
 - A land-ownership change rebuilds the terrain, ownership overlay, plot grid and natural-detail batches, but does not recreate the coastline's unchanged `CoastalWater` and `ShallowWater` meshes. Region changes still rebuild the complete climate/coast presentation.
 - VisualPresentationSmoke checks the exact purchased-plot center and edge heights, adjacent transition falloff, visual-only buffer behavior, foliage clearance, building/road eligibility and the land-change water-mesh preservation contract.
 - No changes are made to road width, road topology, Gateway geometry, camera controls, starter-city terrain or the existing asphalt materials.
+
+
+## Phase 3 — compact purchase panel and exact plot selection feedback
+
+- The land purchase panel is a focused confirmation surface, not a plot browser: the player chooses a specific available parcel directly in the world and the panel shows only that parcel's three bulldozer requirements.
+- Each of the three local Special Item icons displays live City Storage stock versus the exact required quantity. A green check appears only when that item's requirement is satisfied; incomplete items remain visibly pending.
+- The Expand action stays disabled until the authoritative LandExpansionManager.can_expand_tile() check passes, including Mayor Level, four-direction adjacency, valid coastal bounds and all three inventory quantities.
+- The missing-parts action opens the existing SimCash store. The existing per-item purchase transaction remains authoritative: it checks unlock level, SimCash balance and free City Storage capacity, then adds the actual item to storage. The land purchase itself still consumes the complete required set atomically.
+- The selected parcel receives a dedicated cyan translucent surface tint and bright perimeter outline in the world. The highlight tracks the exact selected tile, is removed when the panel closes or selection is cleared, and is rebuilt on selection changes without rebuilding the complete parcel ownership mesh.
+- Responsive layout keeps the three item indicators and both actions legible on narrow mobile screens; it does not introduce a second ownership model or modify build/road eligibility.
+- GameplaySmoke verifies the live item counts, pending/complete check states, wallet-store handoff, disabled/enabled purchase state, selected-plot highlight contract and mobile/wide layout transition.

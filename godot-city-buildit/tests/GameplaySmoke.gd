@@ -215,7 +215,7 @@ func _test_tutorial_storage_land_contract() -> void:
 	var land_source := FileAccess.get_file_as_string("res://scripts/autoload/LandExpansionManager.gd")
 	var guide_source := FileAccess.get_file_as_string("res://scripts/ui/TutorialGuide.gd")
 	var expansion_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
-	_check(expansion_panel_source.contains("tile_grid.columns = 1 if compact_layout else 2") and expansion_panel_source.contains("COMPACT_LAYOUT_MAX_WIDTH"), "Land expansion plot cards must collapse to a single responsive column on narrow mobile screens.")
+	_check(expansion_panel_source.contains("_last_layout_compact") and expansion_panel_source.contains("COMPACT_LAYOUT_MAX_WIDTH") and expansion_panel_source.contains("requirements_row.alignment = BoxContainer.ALIGNMENT_CENTER"), "The simplified land purchase panel must use its compact, centered responsive layout on narrow mobile screens.")
 	_check(expansion_panel_source.contains("StorageManager.storage_changed.connect(_on_storage_changed)") and expansion_panel_source.contains("_select_tile(selected_tile, false)"), "The selected plot inventory counts must refresh from live City Storage changes without repeatedly spamming the advisor.")
 	_check(expansion_panel_source.contains("Icons.make_item_icon(\"special\", str(item_id)") and land_source.contains("\"dozer_wheel\"") and land_source.contains("\"dozer_blade\"") and land_source.contains("\"dozer_exhaust\""), "The land picker must resolve all three real local bulldozer special-item IDs through the shared icon catalog.")
 	_check(land_source.contains("_expansion_transaction_in_progress") and land_source.contains("if _expansion_transaction_in_progress or not can_expand_tile(tile)"), "The authoritative land transaction must reject synchronous re-entry while inventory consumption is being committed.")
@@ -315,13 +315,11 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	ui_viewport.add_child(ui_root)
 	var panel := LandExpansionPanelScript.new()
 	ui_root.add_child(panel)
-	# Rebuild the picker directly instead of opening the world preview. This
-	# keeps the headless UI test isolated from the renderer-only terrain overlay.
 	panel.call("_rebuild_panel")
 	panel.show()
 	await get_tree().process_frame
-	var tile_grid := panel.get("tile_grid") as GridContainer
-	_check(tile_grid != null and tile_grid.columns == 1, "The land picker must render one full-width plot column at a 390 px mobile viewport.")
+	_check(panel.get("_last_layout_compact") == true, "The simplified expansion purchase panel must use its compact mobile layout at 390 px.")
+	_check(panel.get("wallet_button") is Button and panel.get("confirm_button") is Button, "The simplified expansion panel must expose wallet and confirmation actions.")
 	var available_tiles := LandExpansionManager.get_available_expansion_tiles()
 	if not available_tiles.is_empty():
 		var selected_plot: Vector2i = available_tiles[0]
@@ -331,10 +329,14 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		var confirm := panel.get("confirm_button") as Button
 		_check(confirm != null and confirm.disabled, "Expansion confirmation must stay disabled while any Dozer part is missing.")
 		var requirements_row := panel.get("requirements_row") as HBoxContainer
-		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The mobile land picker must render all three local bulldozer item icons and quantities.")
+		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The simplified mobile panel must show exactly three bulldozer item requirements.")
 		var first_group := requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		var first_count := first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
-		_check(first_count != null and first_count.text.begins_with("0 / "), "The selected plot must initially show the live zero stock count against the exact required Dozer Wheel quantity.")
+		_check(first_count != null and first_count.text.begins_with("0/"), "The selected plot must show live zero stock against the exact required Dozer Wheel quantity.")
+		var first_check := first_group.get_node_or_null("RequirementCheck") as Label if first_group != null else null
+		_check(first_check != null and first_check.text == "＋", "A missing bulldozer item must show a pending marker instead of a green check.")
+		var wallet := panel.get("wallet_button") as Button
+		_check(wallet != null and wallet.visible and wallet.text.contains("SIMCASH"), "Missing expansion parts must expose the SimCash wallet action.")
 		var required: Dictionary = LandExpansionManager.get_tile_cost(selected_plot)
 		StorageManager.from_save_dict({"capacity": 256, "items": required})
 		await get_tree().process_frame
@@ -343,22 +345,24 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		requirements_row = panel.get("requirements_row") as HBoxContainer
 		first_group = requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		first_count = first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
-		_check(first_count != null and first_count.text.begins_with("%d / " % int(required["dozer_wheel"])), "The selected plot must refresh its live Dozer Wheel count after the inventory update.")
+		first_check = first_group.get_node_or_null("RequirementCheck") as Label if first_group != null else null
+		_check(first_count != null and first_count.text.begins_with("%d/" % int(required["dozer_wheel"])), "The selected plot must refresh its live Dozer Wheel count after inventory changes.")
+		_check(first_check != null and first_check.text == "✓", "A fully stocked bulldozer item must display its green completion check.")
 		var city_input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 		var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+		var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 		_check(city_input_source.contains("_try_open_land_expansion_for_cell(cell)") and city_input_source.contains("open_land_expansion_for_tile"), "Normal world taps on adjacent unowned plots must route into the expansion panel.")
 		_check(hud_source.contains("func open_land_expansion_for_tile"), "HUD must expose the same land expansion entry point to world taps and toolbar.")
+		_check(world_source.contains("func set_selected_expansion_tile") and world_source.contains("SelectedPlotTint") and world_source.contains("SelectedPlotOutline"), "The exact selected unowned parcel must receive a dedicated translucent tint and bright outline.")
+		_check(FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd").contains('currency_panels.open_store()'), "The missing-parts action must open the existing SimCash store rather than bypassing the wallet.")
 		ui_viewport.size = Vector2i(900, 600)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		tile_grid = panel.get("tile_grid") as GridContainer
-		_check(tile_grid != null and tile_grid.columns == 2, "The expansion picker must return to two columns on a wide viewport without losing its selected plot.")
-		_check(panel.get("selected_tile") == selected_plot, "Changing viewport width must preserve a still-valid selected plot.")
+		_check(panel.get("_last_layout_compact") == false and panel.get("selected_tile") == selected_plot, "The purchase panel must adapt to wide viewports without losing its selected plot.")
 		ui_viewport.size = Vector2i(390, 844)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		tile_grid = panel.get("tile_grid") as GridContainer
-		_check(tile_grid != null and tile_grid.columns == 1, "Rotating back to mobile width must restore the compact single-column layout.")
+		_check(panel.get("_last_layout_compact") == true, "Rotating back to mobile width must restore the compact purchase panel.")
 	panel.hide()
 	panel.queue_free()
 	ui_viewport.queue_free()
