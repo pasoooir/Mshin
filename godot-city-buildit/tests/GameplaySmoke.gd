@@ -85,6 +85,7 @@ func _ready() -> void:
 	_test_camera_gesture_math()
 	_test_camera_motion_limits()
 	_test_hud_touch_session_ownership()
+	_test_storage_panel_layout_contract()
 	_test_production_store_catalog_integrity()
 	_test_store_building_identity_contract()
 	_test_commercial_level_unlock_contract()
@@ -917,6 +918,24 @@ func _test_camera_motion_limits() -> void:
 	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
 	_check((camera_probe.is_focus_animating or not camera_probe.is_inside_tree()) and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
+
+func _test_storage_panel_layout_contract() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_storage_panel_layout_contract")
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	var storage_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/StorageManager.gd")
+	var storage_panel_start := hud_source.find("func _show_storage_panel() -> void:")
+	var storage_panel_end := hud_source.find("\nfunc _on_buy_storage_special_item", storage_panel_start)
+	var storage_panel_block := hud_source.substr(storage_panel_start, storage_panel_end - storage_panel_start) if storage_panel_start >= 0 and storage_panel_end > storage_panel_start else ""
+	var refresh_start := hud_source.find("func _refresh_storage_panel() -> void:")
+	var refresh_end := hud_source.find("\nfunc _close_storage_panel", refresh_start)
+	var refresh_block := hud_source.substr(refresh_start, refresh_end - refresh_start) if refresh_start >= 0 and refresh_end > refresh_start else ""
+	_check(storage_panel_block.contains("content.add_child(upgrade)") and not storage_panel_block.contains("layout.add_child(upgrade)"), "The storage capacity upgrade action must remain inside the scrollable content so it cannot be clipped on short mobile screens.")
+	_check(storage_panel_block.contains("layout.add_child(scroll)") and storage_panel_block.contains("scroll.add_child(content)") and storage_panel_block.contains("content.add_child(requirement)"), "The complete variable-height storage form must share one vertical scroll container.")
+	_check(refresh_block.contains("StorageManager.can_upgrade_storage_with_items()"), "The capacity-upgrade button must only enable when all required special items and unlock conditions are satisfied.")
+	_check(refresh_block.contains("EconomyManager.sim_cash < StorageManager.STORAGE_ITEM_SIMCASH_PRICE"), "Special-item purchase buttons must reflect the current SimCash balance.")
+	_check(hud_source.contains("if is_instance_valid(storage_panel):\n\t\t_show_storage_panel()"), "An open storage panel must rebuild responsively when the viewport changes.")
+	_check(storage_manager_source.contains("func can_upgrade_storage_with_items() -> bool:"), "Storage upgrade eligibility must use the authoritative StorageManager rule.")
+
 
 func _test_hud_touch_session_ownership() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_hud_touch_session_ownership")
