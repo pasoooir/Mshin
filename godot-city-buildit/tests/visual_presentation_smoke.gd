@@ -292,7 +292,11 @@ func _ready() -> void:
 		"MultiMesh.new()",
 		"ResourceLoader.exists(path)",
 		"placement * local_transform",
-		"ground_offset"
+		"ground_offset",
+		"var tree_count := 150 if quality == \"low\" else (260 if quality == \"balanced\" else 400)",
+		"var grass_count := 2000 if quality == \"low\" else (3600 if quality == \"balanced\" else 5500)",
+		"if category == \"trees\" and _rng.randf() < 0.05",
+		"batch.visibility_range_end = 520.0 if path.contains(\"Tree\") or path.contains(\"Pine\") else 300.0"
 	]:
 		if not nature_system_source.contains(required_nature_contract):
 			push_error("[VisualPresentationSmoke] Imported glTF nature batching is incomplete: " + required_nature_contract)
