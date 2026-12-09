@@ -1846,7 +1846,7 @@ func _build_authored_grass_texture_cover() -> void:
 			var patch: Dictionary = groups[group_index][instance_index]
 			var patch_scale: float = patch["scale"]
 			var basis := Basis(Vector3.UP, float(patch["rotation"])) * Basis(Vector3.RIGHT, -PI * 0.5)
-			basis = basis.scaled(Vector3(patch_scale, 1.0, patch_scale))
+			basis = basis.scaled(Vector3(patch_scale, patch_scale, 1.0))
 			multimesh.set_instance_transform(instance_index, Transform3D(basis, patch["position"]))
 		var cover := MultiMeshInstance3D.new()
 		cover.name = "GrassTextureLayer%d" % group_index
