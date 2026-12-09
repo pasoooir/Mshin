@@ -969,7 +969,26 @@ func _handle_tap(screen_position: Vector2) -> void:
 		else:
 			_set_status("Cannot build here: use an empty plot beside a road. Red preview means blocked or not connected.")
 		return
+	if _try_open_land_expansion_for_cell(cell):
+		return
 	_try_interact(world_position)
+
+
+func _try_open_land_expansion_for_cell(cell: Vector2i) -> bool:
+	var tile := LandExpansionManager.get_tile_for_cell(cell)
+	if LandExpansionManager.is_tile_owned(tile):
+		return false
+	var tile_state := LandExpansionManager.get_tile_state(tile)
+	if tile_state != "available" and tile_state != "level_locked":
+		return false
+	var scene := get_tree().current_scene
+	var hud := scene.get_node_or_null("HUD") if is_instance_valid(scene) else null
+	if not is_instance_valid(hud) or not hud.has_method("open_land_expansion_for_tile"):
+		return false
+	hud.call("open_land_expansion_for_tile", tile)
+	_set_status("Land plot selected. Review the three Dozer parts to claim this expansion.")
+	return true
+
 
 func _visible_building_for_tap(screen_position: Vector2) -> Building:
 	var building := _building_at_screen(screen_position)
