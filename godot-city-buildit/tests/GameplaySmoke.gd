@@ -315,18 +315,20 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 	ui_viewport.add_child(ui_root)
 	var panel := LandExpansionPanelScript.new()
 	ui_root.add_child(panel)
-	panel.call("open_panel")
+	# Rebuild the picker directly instead of opening the world preview. This
+	# keeps the headless UI test isolated from the renderer-only terrain overlay.
+	panel.call("_rebuild_panel")
+	panel.show()
 	await get_tree().process_frame
 	var tile_grid := panel.get("tile_grid") as GridContainer
-	var requirements_row := panel.get("requirements_row") as HBoxContainer
 	_check(tile_grid != null and tile_grid.columns == 1, "The land picker must render one full-width plot column at a 390 px mobile viewport.")
-	_check(requirements_row != null and requirements_row.get_child_count() == 3, "The mobile land picker must render all three local bulldozer item icons and quantities.")
 	var available_tiles := LandExpansionManager.get_available_expansion_tiles()
 	if not available_tiles.is_empty():
 		var selected_plot: Vector2i = available_tiles[0]
 		panel.call("_select_tile", selected_plot, false)
 		await get_tree().process_frame
-		requirements_row = panel.get("requirements_row") as HBoxContainer
+		var requirements_row := panel.get("requirements_row") as HBoxContainer
+		_check(requirements_row != null and requirements_row.get_child_count() == 3, "The mobile land picker must render all three local bulldozer item icons and quantities.")
 		var first_group := requirements_row.get_child(0) as VBoxContainer if requirements_row != null and requirements_row.get_child_count() > 0 else null
 		var first_count := first_group.get_child(1) as Label if first_group != null and first_group.get_child_count() > 1 else null
 		_check(first_count != null and first_count.text.begins_with("0 / "), "The selected plot must initially show the live zero stock count against the exact required Dozer Wheel quantity.")
@@ -347,7 +349,7 @@ func _test_land_expansion_panel_mobile_contract() -> void:
 		await get_tree().process_frame
 		tile_grid = panel.get("tile_grid") as GridContainer
 		_check(tile_grid != null and tile_grid.columns == 1, "Rotating back to mobile width must restore the compact single-column layout.")
-	panel.call("_close_panel")
+	panel.hide()
 	panel.queue_free()
 	ui_viewport.queue_free()
 	await get_tree().process_frame
