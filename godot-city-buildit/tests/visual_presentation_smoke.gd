@@ -612,7 +612,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains("var grass_count := 180 if quality == \"low\" else (1050 if quality == \"balanced\" else 1650)") or not world_visual_source.contains("var tree_count := 28 if quality == \"low\" else (150 if quality == \"balanced\" else 260)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
+	if not world_visual_source.contains("var grass_count := 180 if quality == \"low\" else (1800 if quality == \"balanced\" else 2600)") or not world_visual_source.contains("var tree_count := 28 if quality == \"low\" else (180 if quality == \"balanced\" else 300)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
 		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
 		get_tree().quit(1)
 		return
