@@ -371,6 +371,8 @@ func _on_viewport_size_changed() -> void:
 		if is_instance_valid(form_scroll):
 			var viewport_height := get_viewport().get_visible_rect().size.y
 			form_scroll.custom_minimum_size.y = minf(420.0, maxf(100.0, viewport_height * 0.72))
+	if is_instance_valid(storage_panel):
+		_show_storage_panel()
 	if is_instance_valid(production_panel) and is_instance_valid(_production_building):
 		open_production_panel(_production_building)
 
@@ -5429,7 +5431,7 @@ func _show_storage_panel() -> void:
 	upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#83D900"), Color("#B7F44C")))
 	upgrade.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY
 	upgrade.pressed.connect(_on_storage_capacity_upgrade_pressed)
-	layout.add_child(upgrade)
+	content.add_child(upgrade)
 	_refresh_storage_panel()
 
 
@@ -5484,14 +5486,18 @@ func _refresh_storage_panel() -> void:
 			special_label.text = "%s  ×%d" % [str(StorageManager.item_definitions.get(item_id, {}).get("name", item_id)), StorageManager.get_count(str(item_id))]
 		var buy_button := storage_panel.find_child("Buy_" + str(item_id), true, false) as Button
 		if is_instance_valid(buy_button):
-			buy_button.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.get_free() < 1
+			buy_button.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.get_free() < 1 or EconomyManager.sim_cash < StorageManager.STORAGE_ITEM_SIMCASH_PRICE
 	var required_each := StorageManager.get_next_storage_upgrade_requirement()
 	var requirement_label := storage_panel.find_child("StorageUpgradeRequirement", true, false) as Label
 	if is_instance_valid(requirement_label):
 		requirement_label.text = "Next upgrade: +5 capacity · %d of each Storage Bar, Lock and Camera" % required_each
 	var upgrade_button := storage_panel.find_child("ConfirmStorageSpecialItemUpgrade", true, false) as Button
 	if is_instance_valid(upgrade_button):
-		upgrade_button.disabled = GameManager.level < StorageManager.STORAGE_UNLOCK_LEVEL or StorageManager.capacity >= StorageManager.STORAGE_MAX_CAPACITY
+		upgrade_button.disabled = not StorageManager.can_upgrade_storage_with_items()
+		upgrade_button.tooltip_text = "Collect %d of each Storage Bar, Storage Lock and Storage Camera to upgrade." % required_each
+	var special_heading := storage_panel.find_child("StorageSpecialItemsHeading", true, false) as Label
+	if is_instance_valid(special_heading):
+		special_heading.text = "STORAGE SPECIAL ITEMS · %d SIMCASH EACH" % StorageManager.STORAGE_ITEM_SIMCASH_PRICE
 	var items := StorageManager.get_all_items()
 	if items.is_empty():
 		var empty_label := Label.new()
