@@ -36,6 +36,7 @@ func _ready() -> void:
 	z_index = 180
 	if not StorageManager.storage_changed.is_connected(_on_storage_changed): StorageManager.storage_changed.connect(_on_storage_changed)
 	if not GameManager.level_changed.is_connected(_on_level_changed): GameManager.level_changed.connect(_on_level_changed)
+	if not EconomyManager.sim_cash_changed.is_connected(_on_sim_cash_changed): EconomyManager.sim_cash_changed.connect(_on_sim_cash_changed)
 	if not LandExpansionManager.land_changed.is_connected(_on_land_changed): LandExpansionManager.land_changed.connect(_on_land_changed)
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed): get_viewport().size_changed.connect(_on_viewport_size_changed)
 	hide()
@@ -64,6 +65,8 @@ func _close_panel() -> void:
 	hide()
 
 func _on_storage_changed() -> void:
+	if is_visible_in_tree() and selected_tile != NO_TILE: _select_tile(selected_tile, false)
+func _on_sim_cash_changed(_new_amount: int) -> void:
 	if is_visible_in_tree() and selected_tile != NO_TILE: _select_tile(selected_tile, false)
 func _on_level_changed(_level: int) -> void:
 	if is_visible_in_tree(): _rebuild_preserving_selection()
@@ -245,8 +248,8 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		status_label.text = "Get missing parts with SimCash or through Global Trade."
 	if notify_advisor and error.begins_with("Reach Mayor Level"):
 		advisor_requested.emit("Land plot (%d, %d)" % [tile.x, tile.y], error, "Earn XP to reach Mayor Level %d." % LandExpansionManager.MIN_EXPANSION_LEVEL)
-	wallet_button.visible = false
-	wallet_button.text = "GET MISSING PARTS  ·  %d SIMCASH EACH  ·  BALANCE %d" % [SIMCASH_ITEM_PRICE, EconomyManager.sim_cash]
+	wallet_button.visible = not all_items_ready and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL and EconomyManager.sim_cash < SIMCASH_ITEM_PRICE
+	wallet_button.text = "ADD SIMCASH  ·  BALANCE %d" % EconomyManager.sim_cash
 	confirm_button.disabled = selected_tile == Vector2i(999, 999)
 	confirm_button.disabled = confirm_button.disabled or not LandExpansionManager.can_expand_tile(selected_tile)
 	_set_world_expansion_preview(true)
