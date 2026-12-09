@@ -197,8 +197,8 @@ func _target_model_height(path: String) -> float:
 		return lerpf(1.0, 2.1, variation)
 	if path.contains("Grass"):
 		if path.contains("Tall"):
-			return lerpf(0.28, 0.42, variation)
-		return lerpf(0.08, 0.16, variation)
+			return lerpf(0.42, 0.62, variation)
+		return lerpf(0.28, 0.42, variation)
 	if path.contains("Clover"):
 		return lerpf(0.08, 0.15, variation)
 	if path.contains("Fern"):
