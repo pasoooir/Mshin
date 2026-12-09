@@ -313,8 +313,8 @@ func _ready() -> void:
 		"int(round(float(grass_count) * 0.05))",
 		"return lerpf(0.08, 0.16, variation)",
 		"return lerpf(0.14, 0.24, variation)",
-		"var tree_count := 150 if quality == \"low\" else (260 if quality == \"balanced\" else 400)",
-		"var grass_count := 2000 if quality == \"low\" else (3600 if quality == \"balanced\" else 5500)",
+		"var tree_count := 320 if quality == \"low\" else (480 if quality == \"balanced\" else 650)",
+		"var grass_count := 1600 if quality == \"low\" else (2600 if quality == \"balanced\" else 3800)",
 		"if category == \"trees\" and _rng.randf() < 0.05",
 		"batch.visibility_range_end = 520.0 if path.contains(\"Tree\") or path.contains(\"Pine\") else 300.0"
 	]:
