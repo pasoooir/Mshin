@@ -612,20 +612,26 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains("var grass_count := 7200 if quality == \"low\" else (10800 if quality == \"balanced\" else 14400)") or not world_visual_source.contains("var tree_count := 150 if quality == \"low\" else (240 if quality == \"balanced\" else 360)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
+	if not world_visual_source.contains("var grass_count := 28800 if quality == \"low\" else (43200 if quality == \"balanced\" else 57600)") or not world_visual_source.contains("var tree_count := 150 if quality == \"low\" else (240 if quality == \"balanced\" else 360)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
 		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
 		get_tree().quit(1)
 		return
 	for distribution_contract in [
 		"func _populate_authored_vegetation_groups(",
-		"var candidate_budget := maxi(target_total * 14, 1)",
+		"var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0",
+		"var x_max := LandExpansionManager.COASTLINE_BASE_X + 18.0",
+		"var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0",
+		"var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0",
+		"var candidate_budget := maxi(target_total * 5, 1)",
 		"var eligible_positions: Array[Vector2] = []",
 		"var sample_index := mini(",
 		"float(eligible_positions.size()) / float(placed)",
 		"Vector3(x, _terrain_height(x, z) + 0.015, z)",
 		"var spacing := sqrt((x_span * z_span) / float(candidate_budget))",
 		"var x_step := x_span / float(columns)",
+		"var x := x_min + (float(column) + 0.5) * x_step",
 		"var z_step := z_span / float(rows)",
+		"var z := z_min + (float(row) + 0.5) * z_step",
 		"rng.randf_range(-x_step * 0.28, x_step * 0.28)",
 		"rng.randf_range(-z_step * 0.28, z_step * 0.28)",
 		"_populate_authored_vegetation_groups(groups, 0, 5, grass_count, false, rng)",
