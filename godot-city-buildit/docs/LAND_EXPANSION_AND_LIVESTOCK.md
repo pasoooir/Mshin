@@ -69,3 +69,12 @@ The existing progression contract remains authoritative: Mayor Level 10, adjacen
 - Equipment requirements remain location-based: the ring distance from the free starter district drives the item counts. The player can only claim a plot adjacent to currently owned land, so the city grows as a connected network.
 - Plot ownership, expansion purchases, legacy migration, and build/road placement validation continue to use the same authoritative LandExpansionManager state. The overlay is a view of that state, not a second ownership database.
 - Automated regression coverage now checks owned/available/locked classification, the 256 m² parcel size, and the presence of the batched ownership overlay.
+
+## Phase 1 ownership and transaction hardening
+
+- The existing `LandExpansionManager` remains the sole owner of plot state. The claim path now rejects synchronous re-entry while `StorageManager.remove_items()` emits its inventory-change signal, preventing a listener from starting a second claim before the first ownership commit.
+- The mobile plot picker switches to a single column below 720 logical pixels, reduces margins and typography, and lets plot cards fill the available width rather than forcing two 250 px cards into a narrow viewport.
+- The selected plot's three equipment counts refresh immediately when City Storage changes. This refresh does not repeatedly trigger advisor messages. Level, ownership and viewport-size changes rebuild the list while retaining a still-valid selection.
+- The picker continues to use the shared `Icons` catalog and the original local PNG files: `dozer_wheel.png`, `dozer_blade.png`, and `dozer_exhaust.png`. No replacement or remote artwork is introduced.
+- GameplaySmoke now exercises the real manager transaction: starter ownership and plot area, negative-cell floor mapping, level gating, partial-inventory failure without consumption, successful exact consumption, synchronous re-entry rejection, duplicate-claim rejection, save/restore without a purchase event, highway reserve exclusion, four-direction adjacency, and legacy road ownership migration.
+- These changes harden and validate Phase 1 only. Terrain meshes, world geometry, camera behavior, RoadSystem construction behavior and the existing batched ownership overlay are not redesigned in this phase.
