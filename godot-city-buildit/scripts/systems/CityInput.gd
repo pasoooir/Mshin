@@ -1028,7 +1028,9 @@ func _raycast_ground(screen_position: Vector2) -> Variant:
 	if distance < 0.0:
 		return null
 	var hit: Vector3 = ray_origin + ray_direction * distance
-	if absf(hit.x) > 80.0 or absf(hit.z) > 80.0:
+	# Land expansion spans the full authored terrain, not only the 80 m starter core.
+	# Keep world taps available across the buildable inland map while rejecting ocean/outside hits.
+	if hit.x < LandExpansionManager.TERRAIN_LEFT - BuildManager.GRID_SIZE or hit.x > LandExpansionManager.COASTLINE_BASE_X + 24.0 or absf(hit.z) > LandExpansionManager.TERRAIN_HALF_DEPTH + BuildManager.GRID_SIZE:
 		return null
 	return hit
 
