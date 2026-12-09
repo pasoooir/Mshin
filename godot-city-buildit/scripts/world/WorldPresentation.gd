@@ -1793,9 +1793,10 @@ func _is_authored_grass_texture_position_allowed(x: float, z: float) -> bool:
 
 
 func _build_authored_grass_texture_cover() -> void:
-	# Authored transparent ground-cover PNGs are instanced as low-profile XZ
-	# decals. One MultiMesh per source texture keeps draw-call cost bounded.
-	# Placement shares the canonical natural-meadow exclusion contract.
+	# The supplied PNGs are not interchangeable: Grass1 is a low lawn island,
+	# Grass2/3 are upright grass silhouettes, and active/deactive are turf mats.
+	# Keep ground mats horizontal and render the silhouettes as crossed vertical
+	# cards. One MultiMesh per source image bounds draw-call overhead.
 	var texture_paths: Array[String] = [
 		"res://assets/texture/Grass1.png",
 		"res://assets/texture/Grass2.png",
@@ -1808,14 +1809,14 @@ func _build_authored_grass_texture_cover() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
 	var groups: Array[Array] = [[], [], [], [], []]
-	var attempts := total_instances * 5
+	var attempts := total_instances * 6
 	for attempt in range(attempts):
 		var x := rng.randf_range(-150.0, 100.0)
 		var z := rng.randf_range(-TERRAIN_HALF_DEPTH * 0.42, TERRAIN_HALF_DEPTH * 0.42)
 		if not _is_authored_grass_texture_position_allowed(x, z):
 			continue
 		var group_index := rng.randi_range(0, texture_paths.size() - 1)
-		var patch_scale := rng.randf_range(2.2, 5.2)
+		var patch_scale := rng.randf_range(2.4, 5.4)
 		groups[group_index].append({
 			"position": Vector3(x, _terrain_height(x, z) + 0.045, z),
 			"scale": patch_scale,
@@ -1842,16 +1843,30 @@ func _build_authored_grass_texture_cover() -> void:
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 		quad.material = material
+		var is_upright_grass := group_index == 1 or group_index == 2
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.mesh = quad
-		multimesh.instance_count = groups[group_index].size()
+		multimesh.instance_count = groups[group_index].size() * (2 if is_upright_grass else 1)
 		for instance_index in range(groups[group_index].size()):
 			var patch: Dictionary = groups[group_index][instance_index]
 			var patch_scale: float = patch["scale"]
-			var basis := Basis(Vector3.UP, float(patch["rotation"])) * Basis(Vector3.RIGHT, -PI * 0.5)
-			basis = basis.scaled(Vector3(patch_scale, patch_scale, 1.0))
-			multimesh.set_instance_transform(instance_index, Transform3D(basis, patch["position"]))
+			var position: Vector3 = patch["position"]
+			var yaw: float = patch["rotation"]
+			if is_upright_grass:
+				# Grass2 is a tall single tuft; Grass3 is a wider meadow clump.
+				var width_scale := patch_scale * (0.72 if group_index == 1 else 1.45)
+				var height_scale := patch_scale * (1.42 if group_index == 1 else 0.92)
+				for cross_index in range(2):
+					var vertical_basis := Basis(Vector3.UP, yaw + float(cross_index) * PI * 0.5)
+					vertical_basis = vertical_basis.scaled(Vector3(width_scale, height_scale, 1.0))
+					var vertical_position := position + Vector3(0.0, height_scale * 0.48, 0.0)
+					multimesh.set_instance_transform(instance_index * 2 + cross_index, Transform3D(vertical_basis, vertical_position))
+			else:
+				# Grass1, active and deactive are viewed as low ground patches.
+				var ground_basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI * 0.5)
+				ground_basis = ground_basis.scaled(Vector3(patch_scale, patch_scale, 1.0))
+				multimesh.set_instance_transform(instance_index, Transform3D(ground_basis, position))
 		var cover := MultiMeshInstance3D.new()
 		cover.name = "GrassTextureLayer%d" % group_index
 		cover.multimesh = multimesh
