@@ -861,9 +861,10 @@ func set_selected_expansion_tile(tile: Vector2i) -> void:
 		var edge := MeshInstance3D.new()
 		edge.name = "SelectedPlotEdge_%d" % edge_index
 		var edge_mesh := BoxMesh.new()
-		edge_mesh.size = edge_specs[edge_index].size
+		var edge_spec: Dictionary = edge_specs[edge_index]
+		edge_mesh.size = edge_spec["size"]
 		edge.mesh = edge_mesh
-		edge.position = edge_specs[edge_index].position
+		edge.position = edge_spec["position"]
 		edge.material_override = outline_material
 		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.add_child(edge)
