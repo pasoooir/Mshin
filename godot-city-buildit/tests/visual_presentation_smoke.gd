@@ -1,6 +1,7 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
