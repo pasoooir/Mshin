@@ -13,7 +13,7 @@ const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
-const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
+const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
@@ -241,20 +241,21 @@ func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
 
 
 func _refresh_quality_scaled_nature() -> void:
-	# Rebuild optional natural detail and authored ground-cover tiers. Low uses
-	# fewer transparent texture instances; denser mesh foliage stays quality-scaled.
-	for node_name in ["TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "AuthoredGrassTextureCover"]:
+	# Replace the legacy PNG billboard cards and procedural placeholder foliage
+	# with the authored glTF models. Ground-cover ownership/road/coast exclusions
+	# are shared with the existing natural-detail placement contract.
+	for node_name in [
+		"TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem",
+		"CoastalMeadowShrubClusters", "ColorfulGrassDetail",
+		"AuthoredGrassTextureCover", "ImportedNatureAssets"
+	]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
-	var preset := _quality_preset()
-	if float(preset.get("tree_density", 0.0)) > 0.0:
-		_build_tree_belts()
-	if int(preset.get("shrub_clusters", 0)) > 0:
-		_build_shrubland_detail()
-	if int(preset.get("grass_instances", 0)) > 0:
-		_build_grass_detail()
-	_build_authored_grass_texture_cover()
+	var nature_system := AuthoredNatureAssetSystemScript.new()
+	nature_system.name = "ImportedNatureAssets"
+	add_child(nature_system)
+	nature_system.build(self, _quality_preset())
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
