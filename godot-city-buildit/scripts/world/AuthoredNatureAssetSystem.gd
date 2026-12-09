@@ -50,12 +50,12 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_rng.seed = 20261209
 	var quality := str(GraphicsSettingsManager.quality)
-	var tree_count := 150 if quality == "low" else (260 if quality == "balanced" else 400)
-	var shrub_count := 130 if quality == "low" else (220 if quality == "balanced" else 320)
-	var grass_count := 2000 if quality == "low" else (3600 if quality == "balanced" else 5500)
-	var flower_count := 320 if quality == "low" else (560 if quality == "balanced" else 820)
-	var rock_count := 200 if quality == "low" else (330 if quality == "balanced" else 480)
-	var mushroom_count := 24 if quality == "low" else (48 if quality == "balanced" else 72)
+	var tree_count := 320 if quality == "low" else (480 if quality == "balanced" else 650)
+	var shrub_count := 220 if quality == "low" else (360 if quality == "balanced" else 480)
+	var grass_count := 1600 if quality == "low" else (2600 if quality == "balanced" else 3800)
+	var flower_count := 420 if quality == "low" else (650 if quality == "balanced" else 900)
+	var rock_count := 160 if quality == "low" else (260 if quality == "balanced" else 380)
+	var mushroom_count := 28 if quality == "low" else (48 if quality == "balanced" else 72)
 
 	_scatter_models(TREE_MODELS, tree_count, 14.0, Vector2(1.0, 1.32), "trees")
 	_scatter_models(SHRUB_MODELS, shrub_count, 11.0, Vector2(0.85, 1.35), "shrubs")
@@ -154,12 +154,12 @@ func _target_model_height(path: String) -> float:
 		return lerpf(1.0, 2.1, variation)
 	if path.contains("Grass"):
 		if path.contains("Tall"):
-			return lerpf(0.22, 0.38, variation)
-		return lerpf(0.14, 0.25, variation)
+			return lerpf(0.08, 0.15, variation)
+		return lerpf(0.08, 0.16, variation)
 	if path.contains("Clover"):
 		return lerpf(0.14, 0.24, variation)
 	if path.contains("Fern"):
-		return lerpf(0.22, 0.40, variation)
+		return lerpf(0.12, 0.22, variation)
 	if path.contains("Flower") or path.contains("Petal"):
 		return lerpf(0.26, 0.68, variation)
 	if path.contains("Plant"):
