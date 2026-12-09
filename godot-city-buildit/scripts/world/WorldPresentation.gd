@@ -80,8 +80,8 @@ func _ready() -> void:
 	await _yield_startup_frame("environment")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
-	# Apply the authored ownership textures on first launch as well as after
-	# later land changes. Transparent pixels reveal the continuous lawn below.
+	# Build active/inactive parcel color fields; imported 3D grass is added
+	# separately by the quality-scaled plot-grass system.
 	_build_plot_ground_texture_layers()
 	await _yield_startup_frame("land-ground")
 	_build_land_expansion_markers()
@@ -242,9 +242,8 @@ func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
 
 
 func _refresh_quality_scaled_nature() -> void:
-	# Replace the legacy PNG billboard cards and procedural placeholder foliage
-	# with the authored glTF models. Ground-cover ownership/road/coast exclusions
-	# are shared with the existing natural-detail placement contract.
+	# Build only imported 3D grass for active and inactive parcels in this pass.
+	# Trees, shrubs and decorative vegetation are intentionally deferred.
 	for node_name in [
 		"TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem",
 		"CoastalMeadowShrubClusters", "ColorfulGrassDetail",
@@ -1605,9 +1604,14 @@ func _is_city_road_footprint(x: float, z: float) -> bool:
 		_road_system_cache = scene.find_child("RoadSystem", true, false)
 	if not is_instance_valid(_road_system_cache):
 		return false
-	# Keep decorative ground-cover out of the complete visible street corridor.
-	if _road_system_cache.has_method("is_cell_covered_by_road_surface"):
-		return bool(_road_system_cache.call("is_cell_covered_by_road_surface", cell))
+	# Keep grass clear of asphalt, sidewalks and a one-cell safety margin.
+	for offset_z in range(-1, 2):
+		for offset_x in range(-1, 2):
+			var sample_cell := cell + Vector2i(offset_x, offset_z)
+			if _road_system_cache.has_method("is_cell_covered_by_road_surface") and bool(_road_system_cache.call("is_cell_covered_by_road_surface", sample_cell)):
+				return true
+			if _road_system_cache.has_method("is_cell_covered_by_pedestrian_surface") and bool(_road_system_cache.call("is_cell_covered_by_pedestrian_surface", sample_cell)):
+				return true
 	return bool(_road_system_cache.call("has_road", cell)) if _road_system_cache.has_method("has_road") else false
 
 
@@ -1790,150 +1794,9 @@ func _is_authored_grass_texture_position_allowed(x: float, z: float) -> bool:
 	return absf(x - creek_x) >= 7.0
 
 
-func _populate_authored_vegetation_groups(groups: Array[Array], first_texture_index: int, texture_count: int, target_total: int, is_tree: bool, rng: RandomNumberGenerator) -> int:
-	# Scan the complete meadow first. Selecting from the full eligible set avoids
-	# the row-major early-exit bias that can leave later inactive parcels empty.
-	var per_texture_target := int(ceil(float(target_total) / float(texture_count)))
-	# Expansion land extends from the western terrain edge to the curved coast
-	# and across the full north/south playable boundary. Do not crop the meadow
-	# to the starter-city camera footprint.
-	var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0
-	var x_max := LandExpansionManager.COASTLINE_BASE_X + 18.0
-	var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0
-	var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0
-	var x_span := x_max - x_min
-	var z_span := z_max - z_min
-	# A five-times candidate oversample retains a jittered, evenly distributed
-	# grid without spending excessive startup time scanning rejected positions.
-	var candidate_budget := maxi(target_total * 5, 1)
-	var spacing := sqrt((x_span * z_span) / float(candidate_budget))
-	var columns := ceili(x_span / spacing)
-	var rows := ceili(z_span / spacing)
-	var x_step := x_span / float(columns)
-	var z_step := z_span / float(rows)
-	var eligible_positions: Array[Vector2] = []
-	for row in range(rows):
-		for column in range(columns):
-			var x := x_min + (float(column) + 0.5) * x_step + rng.randf_range(-x_step * 0.28, x_step * 0.28)
-			var z := z_min + (float(row) + 0.5) * z_step + rng.randf_range(-z_step * 0.28, z_step * 0.28)
-			if _is_authored_grass_texture_position_allowed(x, z):
-				eligible_positions.append(Vector2(x, z))
-
-	var placed := mini(target_total, eligible_positions.size())
-	for placement_index in range(placed):
-		# Evenly sample the complete eligible set so all valid meadow regions
-		# contribute, even when some regions contain more excluded footprints.
-		var sample_index := mini(
-			int(floor((float(placement_index) + 0.5) * float(eligible_positions.size()) / float(placed))),
-			eligible_positions.size() - 1
-		)
-		var sample_position := eligible_positions[sample_index]
-		var chosen_texture := -1
-		var preferred_texture := rng.randi_range(0, texture_count - 1)
-		for offset in range(texture_count):
-			var candidate_texture := first_texture_index + (preferred_texture + offset) % texture_count
-			if groups[candidate_texture].size() < per_texture_target:
-				chosen_texture = candidate_texture
-				break
-		if chosen_texture < 0:
-			continue
-		var x := sample_position.x
-		var z := sample_position.y
-		var height_scale := rng.randf_range(9.0, 15.0) if is_tree else rng.randf_range(2.8, 6.0)
-		if is_tree:
-			height_scale *= 1.0 + float(chosen_texture - first_texture_index) * 0.075
-		groups[chosen_texture].append({
-			# NaturalTerrain is a flat mesh at y=0; use its actual surface height
-			# rather than the separate ownership-overlay relief approximation.
-			"position": Vector3(x, 0.015, z),
-			"height": height_scale,
-			"rotation": rng.randf_range(0.0, TAU),
-			"width_variation": rng.randf_range(0.82, 1.18)
-		})
-	return placed
-
-
-func _build_authored_grass_texture_cover() -> void:
-	# All nine user-supplied transparent PNGs are rendered as upright 3D
-	# crossed cards. Ground ownership textures remain a separate horizontal layer.
-	# Existing placement rules exclude purchased plots, roads, the city core,
-	# creek and beach, so these cards only populate unpurchased/deactive land.
-	var texture_paths: Array[String] = [
-		"res://assets/texture/Gras_new.png",
-		"res://assets/texture/Grass1.png",
-		"res://assets/texture/Grass2.png",
-		"res://assets/texture/Grass3.png",
-		"res://assets/texture/Grassnew.png",
-		"res://assets/texture/Tree1.png",
-		"res://assets/texture/Tree2.png",
-		"res://assets/texture/Tree3.png",
-		"res://assets/texture/Tree4.png"
-	]
-	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 28800 if quality == "low" else (43200 if quality == "balanced" else 57600)
-	var tree_count := 150 if quality == "low" else (240 if quality == "balanced" else 360)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261209
-	var groups: Array[Array] = []
-	for texture_index in range(texture_paths.size()):
-		groups.append([])
-	var placed_grass := _populate_authored_vegetation_groups(groups, 0, 5, grass_count, false, rng)
-	var placed_trees := _populate_authored_vegetation_groups(groups, 5, 4, tree_count, true, rng)
-	if placed_grass < grass_count or placed_trees < tree_count:
-		push_warning("[WorldPresentation] Authored vegetation placement reached %d/%d grass and %d/%d trees after applying terrain exclusions" % [placed_grass, grass_count, placed_trees, tree_count])
-
-	var cover_root := Node3D.new()
-	cover_root.name = "AuthoredGrassTextureCover"
-	add_child(cover_root)
-	for texture_index in range(texture_paths.size()):
-		var texture := load(texture_paths[texture_index]) as Texture2D
-		if texture == null or groups[texture_index].is_empty():
-			continue
-		var is_tree := texture_index >= 5
-		var image_aspect := float(texture.get_width()) / maxf(1.0, float(texture.get_height()))
-		var quad := QuadMesh.new()
-		quad.size = Vector2(1.0, 1.0)
-		var material := StandardMaterial3D.new()
-		material.albedo_texture = texture
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		material.roughness = 1.0
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-		quad.material = material
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = quad
-		multimesh.instance_count = groups[texture_index].size() * 2
-		for instance_index in range(groups[texture_index].size()):
-			var patch: Dictionary = groups[texture_index][instance_index]
-			var position: Vector3 = patch["position"]
-			var height_scale: float = patch["height"]
-			var yaw: float = patch["rotation"]
-			var width_variation: float = patch["width_variation"]
-			var width_scale := height_scale * clampf(image_aspect, 0.48, 1.35) * width_variation
-			if not is_tree:
-				width_scale *= 1.42
-			for cross_index in range(2):
-				var crossed_basis := Basis(Vector3.UP, yaw + float(cross_index) * PI * 0.5)
-				crossed_basis = crossed_basis.scaled(Vector3(width_scale, height_scale, 1.0))
-				var card_position := position + Vector3(0.0, height_scale * 0.5, 0.0)
-				multimesh.set_instance_transform(instance_index * 2 + cross_index, Transform3D(crossed_basis, card_position))
-		var cover := MultiMeshInstance3D.new()
-		cover.name = "AuthoredVegetation_%s" % texture_paths[texture_index].get_file().get_basename()
-		cover.multimesh = multimesh
-		cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cover.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		cover_root.add_child(cover)
-	print("[WorldPresentation] Authored 3D vegetation: %d grass cards and %d tree cards" % [grass_count, tree_count])
-
-
 func _build_plot_ground_texture_layers() -> void:
-	# Ownership PNGs are soft overlays over the continuous lawn, not separate
-	# square ground cards. World-space UVs prevent each parcel restarting the
-	# same texture pattern; a vertex-alpha perimeter fade hides tile boundaries.
+	# Active and inactive land use distinct procedural color fields instead
+	# of ownership PNG overlays. Both remain continuous and softly blended.
 	var active_surface := SurfaceTool.new()
 	active_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var deactive_surface := SurfaceTool.new()
@@ -1942,7 +1805,6 @@ func _build_plot_ground_texture_layers() -> void:
 	var deactive_tiles := 0
 	const SUBDIVISIONS := 8
 	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-	var texture_world_span := tile_world_size * 4.0
 	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
 		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
 			var tile := Vector2i(tile_x, tile_z)
@@ -1950,6 +1812,7 @@ func _build_plot_ground_texture_layers() -> void:
 				continue
 			var owned := LandExpansionManager.is_tile_owned(tile)
 			var target_surface: SurfaceTool = active_surface if owned else deactive_surface
+			var tint := Color("#8BAF63") if owned else Color("#668A4D")
 			if owned:
 				active_tiles += 1
 			else:
@@ -1970,56 +1833,43 @@ func _build_plot_ground_texture_layers() -> void:
 					var p01 := Vector3(x_a, _terrain_height(x_a, z_b) + 0.012, z_b)
 					var p10 := Vector3(x_b, _terrain_height(x_b, z_a) + 0.012, z_a)
 					var p11 := Vector3(x_b, _terrain_height(x_b, z_b) + 0.012, z_b)
-					var uv00 := Vector2(x_a / texture_world_span, z_a / texture_world_span)
-					var uv01 := Vector2(x_a / texture_world_span, z_b / texture_world_span)
-					var uv10 := Vector2(x_b / texture_world_span, z_a / texture_world_span)
-					var uv11 := Vector2(x_b / texture_world_span, z_b / texture_world_span)
-					_add_parcel_overlay_vertex(target_surface, p00, uv00, u0, v0, tile_world_size)
-					_add_parcel_overlay_vertex(target_surface, p01, uv01, u0, v1, tile_world_size)
-					_add_parcel_overlay_vertex(target_surface, p10, uv10, u1, v0, tile_world_size)
-					_add_parcel_overlay_vertex(target_surface, p10, uv10, u1, v0, tile_world_size)
-					_add_parcel_overlay_vertex(target_surface, p01, uv01, u0, v1, tile_world_size)
-					_add_parcel_overlay_vertex(target_surface, p11, uv11, u1, v1, tile_world_size)
+					_add_parcel_overlay_vertex(target_surface, p00, u0, v0, tile_world_size, tint)
+					_add_parcel_overlay_vertex(target_surface, p01, u0, v1, tile_world_size, tint)
+					_add_parcel_overlay_vertex(target_surface, p10, u1, v0, tile_world_size, tint)
+					_add_parcel_overlay_vertex(target_surface, p10, u1, v0, tile_world_size, tint)
+					_add_parcel_overlay_vertex(target_surface, p01, u0, v1, tile_world_size, tint)
+					_add_parcel_overlay_vertex(target_surface, p11, u1, v1, tile_world_size, tint)
 	var root := Node3D.new()
 	root.name = "PlotGroundTextureLayers"
 	for layer in [
-		{"name": "OwnedActiveGround", "surface": active_surface, "path": "res://assets/texture/active.png", "count": active_tiles},
-		{"name": "UnownedDeactiveGround", "surface": deactive_surface, "path": "res://assets/texture/deactive.png", "count": deactive_tiles}
+		{"name": "OwnedActiveGround", "surface": active_surface, "count": active_tiles},
+		{"name": "UnownedDeactiveGround", "surface": deactive_surface, "count": deactive_tiles}
 	]:
 		if int(layer["count"]) == 0:
-			continue
-		var texture := load(str(layer["path"])) as Texture2D
-		if texture == null:
-			push_warning("[WorldPresentation] Could not load parcel ground texture: " + str(layer["path"]))
 			continue
 		var mesh_instance := MeshInstance3D.new()
 		mesh_instance.name = str(layer["name"])
 		mesh_instance.mesh = (layer["surface"] as SurfaceTool).commit()
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_texture = texture
-		material.albedo_color = Color(1.0, 1.0, 1.0, 0.20)
+		material.albedo_color = Color(1.0, 1.0, 1.0, 0.26)
 		material.vertex_color_use_as_albedo = true
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.roughness = 1.0
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		mesh_instance.material_override = material
 		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		root.add_child(mesh_instance)
 	add_child(root)
-	print("[WorldPresentation] Parcel turf overlays: %d active, %d unpurchased" % [active_tiles, deactive_tiles])
+	print("[WorldPresentation] Procedural parcel grass base: %d active, %d inactive" % [active_tiles, deactive_tiles])
 
 
-func _add_parcel_overlay_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2, u: float, v: float, tile_world_size: float) -> void:
-	# Fade 2.4 world units back to the continuous meadow so adjacent parcel
-	# textures never form hard rectangular borders.
+func _add_parcel_overlay_vertex(surface: SurfaceTool, point: Vector3, u: float, v: float, tile_world_size: float, tint: Color) -> void:
+	# Fade the ownership tint at parcel edges; 3D grass itself remains continuous.
 	var edge_distance := minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) * tile_world_size
-	var edge_alpha := smoothstep(0.0, 2.4, edge_distance)
-	surface.set_uv(uv)
-	surface.set_color(Color(1.0, 1.0, 1.0, edge_alpha))
+	var edge_alpha := smoothstep(0.0, 2.4, edge_distance) * 0.26
+	surface.set_color(Color(tint.r, tint.g, tint.b, edge_alpha))
 	surface.add_vertex(point)
 
 
