@@ -4,6 +4,10 @@ const NO_TILE := Vector2i(999, 999)
 const COMPACT_LAYOUT_MAX_WIDTH := 720.0
 const PANEL_MAX_WIDTH := 820.0
 const PANEL_MAX_HEIGHT := 500.0
+const MOBILE_LANDSCAPE_MAX_WIDTH := 680.0
+const MOBILE_LANDSCAPE_MAX_HEIGHT := 340.0
+const MOBILE_PORTRAIT_MAX_WIDTH := 430.0
+const MOBILE_PORTRAIT_MAX_HEIGHT := 440.0
 const SIMCASH_ITEM_PRICE := 24
 signal advisor_requested(item_title: String, reason: String, next_step: String)
 var selected_tile := NO_TILE
@@ -14,6 +18,17 @@ var status_label: Label
 var requirements_row: HBoxContainer
 var wallet_button: Button
 var _last_layout_compact := false
+
+static func is_compact_viewport(viewport_size: Vector2) -> bool:
+	return minf(viewport_size.x, viewport_size.y) < 600.0 or viewport_size.x < COMPACT_LAYOUT_MAX_WIDTH
+
+static func get_panel_bounds(viewport_size: Vector2) -> Vector2:
+	var compact := is_compact_viewport(viewport_size)
+	if not compact:
+		return Vector2(minf(viewport_size.x - 48.0, PANEL_MAX_WIDTH), minf(viewport_size.y - 56.0, PANEL_MAX_HEIGHT))
+	if viewport_size.x >= viewport_size.y:
+		return Vector2(minf(viewport_size.x - 24.0, MOBILE_LANDSCAPE_MAX_WIDTH), minf(viewport_size.y - 16.0, MOBILE_LANDSCAPE_MAX_HEIGHT))
+	return Vector2(minf(viewport_size.x - 24.0, MOBILE_PORTRAIT_MAX_WIDTH), minf(viewport_size.y - 24.0, MOBILE_PORTRAIT_MAX_HEIGHT))
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -67,8 +82,8 @@ func _rebuild_preserving_selection() -> void:
 		_set_world_expansion_preview(true)
 
 func _rebuild_panel() -> void:
-	_last_layout_compact = get_viewport_rect().size.x < COMPACT_LAYOUT_MAX_WIDTH
-	for child in get_children(): child.queue_free()
+	_last_layout_compact = is_compact_viewport(get_viewport_rect().size)
+	for child in get_children(): child.free()
 	var compact := _last_layout_compact
 	var shade := ColorRect.new()
 	shade.name = "LandExpansionBackdrop"
@@ -79,8 +94,9 @@ func _rebuild_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "LandExpansionDialog"
 	var viewport_size := get_viewport_rect().size
-	var panel_width := minf(viewport_size.x - (28.0 if compact else 48.0), PANEL_MAX_WIDTH)
-	var panel_height := minf(viewport_size.y - (32.0 if compact else 56.0), PANEL_MAX_HEIGHT)
+	var panel_bounds := get_panel_bounds(viewport_size)
+	var panel_width := panel_bounds.x
+	var panel_height := panel_bounds.y
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
@@ -104,7 +120,7 @@ func _rebuild_panel() -> void:
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 7 if compact else 11)
+	layout.add_theme_constant_override("separation", 5 if compact else 11)
 	panel.add_child(layout)
 	var header := HBoxContainer.new()
 	layout.add_child(header)
@@ -137,14 +153,14 @@ func _rebuild_panel() -> void:
 	requirements_row = HBoxContainer.new()
 	requirements_row.name = "ExpansionItemInventory"
 	requirements_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	requirements_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	requirements_row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	requirements_row.add_theme_constant_override("separation", 10 if compact else 24)
 	layout.add_child(requirements_row)
 	status_label = Label.new()
 	status_label.name = "ExpansionStatus"
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 13 if compact else 15)
+	status_label.add_theme_font_size_override("font_size", 11 if compact and viewport_size.x >= viewport_size.y else (12 if compact else 15))
 	status_label.add_theme_color_override("font_color", Color("#405B6C"))
 	layout.add_child(status_label)
 	wallet_button = Button.new()
@@ -157,7 +173,7 @@ func _rebuild_panel() -> void:
 	confirm_button = Button.new()
 	confirm_button.name = "ConfirmLandExpansion"
 	confirm_button.text = "✓   EXPAND"
-	confirm_button.custom_minimum_size.y = 50 if compact else 58
+	confirm_button.custom_minimum_size.y = 42 if compact else 58
 	confirm_button.add_theme_font_size_override("font_size", 18 if compact else 21)
 	confirm_button.pressed.connect(_confirm_expansion)
 	layout.add_child(confirm_button)
@@ -184,7 +200,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 	var cost: Dictionary = LandExpansionManager.get_tile_cost(tile)
 	selection_label.text = "PLOT  %d, %d     ·     %d m²" % [tile.x, tile.y, LandExpansionManager.get_tile_area_square_meters()]
 	requirement_label.text = "BULLDOZER PARTS  ·  IN STORAGE / REQUIRED"
-	for child in requirements_row.get_children(): child.queue_free()
+	for child in requirements_row.get_children(): child.free()
 	var all_items_ready := true
 	for item_id in LandExpansionManager.EXPANSION_ITEM_IDS:
 		var required := int(cost[item_id])
@@ -193,7 +209,7 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 		group.name = "ExpansionRequirement_%s" % str(item_id)
 		group.alignment = BoxContainer.ALIGNMENT_CENTER
 		group.add_theme_constant_override("separation", 3)
-		var item_icon := Icons.make_item_icon("special", str(item_id), Vector2(104, 104) if _last_layout_compact else Vector2(128, 128))
+		var item_icon := Icons.make_item_icon("special", str(item_id), Vector2(68, 68) if _last_layout_compact and get_viewport_rect().size.x >= get_viewport_rect().size.y else (Vector2(88, 88) if _last_layout_compact else Vector2(128, 128)))
 		item_icon.name = "ExpansionPartIcon"
 		group.add_child(item_icon)
 		var count := Label.new()
@@ -214,7 +230,8 @@ func _select_tile(tile: Vector2i, notify_advisor: bool = true) -> void:
 			buy_one.name = "BuyMissing_%s" % str(item_id)
 			buy_one.text = "+ 24"
 			buy_one.tooltip_text = "Buy one %s for 24 SimCash" % str(item_id).replace("_", " ")
-			buy_one.custom_minimum_size = Vector2(76, 34)
+			buy_one.custom_minimum_size = Vector2(64, 26) if _last_layout_compact else Vector2(76, 34)
+			buy_one.add_theme_font_size_override("font_size", 12 if _last_layout_compact else 14)
 			buy_one.pressed.connect(_buy_missing_part.bind(str(item_id)))
 			group.add_child(buy_one)
 		requirements_row.add_child(group)
