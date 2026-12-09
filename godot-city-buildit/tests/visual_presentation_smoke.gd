@@ -187,6 +187,75 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Outer meadow must have visible but restrained rolling terrain relief; sampled height=%s" % outer_meadow_height)
 		get_tree().quit(1)
 		return
+
+	# A purchased plot must become a level, road/building-ready 3D surface.
+	# Its outside edge blends back into natural relief without unlocking the
+	# neighboring plot or allowing decorative vegetation to overlap the seam.
+	var original_land_snapshot := LandExpansionManager.to_save_dict()
+	var natural_neighbor_height := presentation._terrain_height(66.0, 8.0)
+	var negative_edge_distance := presentation._owned_plot_edge_distance(-49.0, 8.0)
+	if not is_equal_approx(negative_edge_distance, 1.0):
+		push_error("[VisualPresentationSmoke] Negative-coordinate parcel edges must use floor-correct neighbor lookup")
+		get_tree().quit(1)
+		return
+	var expanded_land_snapshot := original_land_snapshot.duplicate(true)
+	var expanded_tiles: Array = expanded_land_snapshot.get("owned_tiles", []).duplicate(true)
+	var target_plot_already_owned := false
+	for saved_tile in expanded_tiles:
+		if saved_tile is Array and saved_tile.size() == 2 and int(saved_tile[0]) == 3 and int(saved_tile[1]) == 0:
+			target_plot_already_owned = true
+			break
+	if not target_plot_already_owned:
+		expanded_tiles.append([3, 0])
+	expanded_land_snapshot["owned_tiles"] = expanded_tiles
+	LandExpansionManager.from_save_dict(expanded_land_snapshot)
+	var claimed_plot_center_height := presentation._terrain_height(56.0, 8.0)
+	var claimed_plot_east_edge_height := presentation._terrain_height(64.0, 8.0)
+	var claimed_plot_diagonal_corner_height := presentation._terrain_height(64.0, 16.0)
+	var claimed_plot_transition_height := presentation._terrain_height(66.0, 8.0)
+	if absf(claimed_plot_center_height) > 0.01 or absf(claimed_plot_east_edge_height) > 0.01 or absf(claimed_plot_diagonal_corner_height) > 0.01:
+		push_error("[VisualPresentationSmoke] Newly owned plot interior and exact parcel edge must remain level at the build datum")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	if absf(natural_neighbor_height) < 0.25 or absf(claimed_plot_transition_height) >= absf(natural_neighbor_height) * 0.85:
+		push_error("[VisualPresentationSmoke] Unowned terrain beside a purchased plot must smoothly blend from the flat parcel boundary")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	if not LandExpansionManager.is_cell_buildable(Vector2i(26, 4)) or not LandExpansionManager.is_cell_road_buildable(Vector2i(26, 4)):
+		push_error("[VisualPresentationSmoke] The interior of newly owned land must immediately become valid for buildings and roads")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	var road_placement_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	var building_placement_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
+	if not road_placement_source.contains('land_manager.call("is_cell_unlocked", cell)') or not road_placement_source.contains('land_manager.call("is_cell_road_buildable", cell)') or not building_placement_source.contains("LandExpansionManager.is_cell_buildable(cell)"):
+		push_error("[VisualPresentationSmoke] Road and building placement must consume the same authoritative owned-land boundary")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	if LandExpansionManager.is_cell_buildable(Vector2i(32, 4)) or LandExpansionManager.is_cell_road_buildable(Vector2i(32, 4)):
+		push_error("[VisualPresentationSmoke] Terrain edge blending must never unlock the adjacent unowned plot")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	if not presentation._is_owned_plot_or_terrain_buffer(66.0, 8.0) or presentation._is_natural_detail_position_allowed(66.0, 8.0):
+		push_error("[VisualPresentationSmoke] Trees, shrubs and ground cover must stay outside the purchased-plot terrain transition")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	var terrain_rebuild_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var land_change_start := terrain_rebuild_source.find("func _on_land_expansion_changed()")
+	var land_change_end := terrain_rebuild_source.find("func _on_quality_changed", land_change_start)
+	var land_change_block := terrain_rebuild_source.substr(land_change_start, land_change_end - land_change_start) if land_change_start >= 0 and land_change_end > land_change_start else ""
+	if not land_change_block.contains("_build_terrain(false)") or land_change_block.contains("CoastalWater") or land_change_block.contains("ShallowWater"):
+		push_error("[VisualPresentationSmoke] Claiming land must rebuild terrain/ownership meshes without recreating the unchanged coastal water meshes")
+		LandExpansionManager.from_save_dict(original_land_snapshot)
+		get_tree().quit(1)
+		return
+	LandExpansionManager.from_save_dict(original_land_snapshot)
+
 	var ocean_mesh := presentation._create_coastal_water_mesh(8.0, 159.0, 24, 4, -0.055)
 	var ocean_bounds := ocean_mesh.get_aabb()
 	if ocean_mesh.get_surface_count() != 1 or ocean_bounds.position.x < 45.0 or ocean_bounds.end.x < 158.9:

@@ -25,6 +25,7 @@ const TERRAIN_DIVISIONS := 192
 # terrain cells. The terrain is a coarse triangulated mesh, so a vertex-only
 # zero-height boundary can still interpolate a raised triangle over the asphalt.
 const TERRAIN_INTERPOLATION_MARGIN := 12.0
+const OWNED_PLOT_TERRAIN_BLEND_WIDTH := 3.0
 const CITY_HALF_EXTENT := 40
 # Ownership tint and parcel borders must remain safely below road asphalt.
 const PLOT_FILL_SURFACE_Y: float = 0.012
@@ -211,11 +212,13 @@ func refresh_region_appearance() -> void:
 
 
 func _on_land_expansion_changed() -> void:
-	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "CoastalWater", "ShallowWater", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
+	for node_name in ["NaturalTerrain", "MeadowBiomePatches", "LandExpansionMarkers", "BuildablePlotGrid", "RoadPlacementGrid"]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
-	_build_terrain()
+	# The coastline is immutable across land purchases. Rebuild only the
+	# terrain/ownership meshes; keep both expensive water meshes alive.
+	_build_terrain(false)
 	_build_meadow_biome_overlays()
 	_build_land_expansion_markers()
 	_build_city_grid()
@@ -242,7 +245,7 @@ func _refresh_quality_scaled_nature() -> void:
 		_build_grass_detail()
 
 
-func _build_terrain() -> void:
+func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
@@ -272,6 +275,8 @@ func _build_terrain() -> void:
 	terrain.material_override = terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
+	if not rebuild_coastal_water:
+		return
 
 	# Both water bands follow the exact sampled coastline instead of using
 	# fixed rectangles. This keeps the beach and sea aligned to the sampled coastline
@@ -592,27 +597,78 @@ func _terrain_vertex_ao(x: float, z: float) -> float:
 	return clampf(1.0 - cavity * 0.10 - slope * 0.012, 0.86, 1.0)
 
 
+func _owned_plot_edge_distance(x: float, z: float) -> float:
+	# Return the shortest distance to an owned plot edge from an unowned point.
+	# Include diagonal neighbors so four-plot corners do not expose tiny terrain
+	# spikes. Negative coordinates are handled with floor-based tile mapping.
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	var tile := LandExpansionManager.get_tile_for_cell(cell)
+	if LandExpansionManager.is_tile_owned(tile):
+		return -1.0
+	var plot_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	var local_x := fposmod(x, plot_world_size)
+	var local_z := fposmod(z, plot_world_size)
+	var left_distance := local_x
+	var right_distance := plot_world_size - local_x
+	var north_distance := local_z
+	var south_distance := plot_world_size - local_z
+	var blend_width := OWNED_PLOT_TERRAIN_BLEND_WIDTH
+	# Most terrain samples are well inside a plot. Avoid allocating a neighbor
+	# Array or doing dictionary lookups unless a sample is actually near an edge.
+	if left_distance > blend_width and right_distance > blend_width and north_distance > blend_width and south_distance > blend_width:
+		return -1.0
+	var nearest_distance := INF
+	if left_distance <= blend_width:
+		if LandExpansionManager.is_tile_owned(tile + Vector2i(-1, 0)):
+			nearest_distance = minf(nearest_distance, left_distance)
+		if north_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(-1, -1)):
+			nearest_distance = minf(nearest_distance, Vector2(left_distance, north_distance).length())
+		if south_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(-1, 1)):
+			nearest_distance = minf(nearest_distance, Vector2(left_distance, south_distance).length())
+	if right_distance <= blend_width:
+		if LandExpansionManager.is_tile_owned(tile + Vector2i(1, 0)):
+			nearest_distance = minf(nearest_distance, right_distance)
+		if north_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(1, -1)):
+			nearest_distance = minf(nearest_distance, Vector2(right_distance, north_distance).length())
+		if south_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(1, 1)):
+			nearest_distance = minf(nearest_distance, Vector2(right_distance, south_distance).length())
+	if north_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(0, -1)):
+		nearest_distance = minf(nearest_distance, north_distance)
+	if south_distance <= blend_width and LandExpansionManager.is_tile_owned(tile + Vector2i(0, 1)):
+		nearest_distance = minf(nearest_distance, south_distance)
+	if nearest_distance <= blend_width:
+		return nearest_distance
+	return -1.0
+
+
+func _is_owned_plot_or_terrain_buffer(x: float, z: float) -> bool:
+	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		return true
+	return _owned_plot_edge_distance(x, z) >= 0.0
+
+
 func _terrain_height(x: float, z: float) -> float:
-	# Every purchased plot becomes a level construction surface. This keeps
-	# roads and buildings stable as the city expands toward the coastal fields.
+	# Every purchased plot is a level construction surface. The transition
+	# outside its boundary fades back to the natural terrain over three metres,
+	# preventing a hard vertical lip where the coarse terrain mesh samples the
+	# owned/unowned cell boundary.
 	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return 0.0
-	# The starter city is 48 x 48 m. Keep it level, then blend into rolling land.
 	if _is_permanent_highway_footprint(x, z):
 		return 0.0
 	var distance_from_city := maxf(absf(x) - 24.0, absf(z) - 24.0)
 	var relief_mask := smoothstep(-1.0, 9.0, distance_from_city)
-	# Stronger, still gentle relief makes the surrounding meadow read as land,
-	# while the owned starter plots, highway corridor and beach remain level.
 	var broad := sin(x * 0.071 + z * 0.049) * 1.62
 	var cross := cos(z * 0.113 - x * 0.087) * 0.82
 	var rolling := sin(x * 0.19 - z * 0.16) * cos(z * 0.21 + x * 0.13) * 0.34
 	var fine := sin(x * 0.61 + z * 0.47) * 0.13
 	var natural_relief := (broad + cross + rolling + fine) * relief_mask
-	# The last 14 m of beach gently settle to the sea datum. The water mesh
-	# begins just offshore, so neither land nor ocean floats above the other.
 	var beach_fade := smoothstep(0.0, 30.0, _coastline(z) - x)
-	return natural_relief * beach_fade
+	var natural_height := natural_relief * beach_fade
+	var edge_distance := _owned_plot_edge_distance(x, z)
+	if edge_distance >= 0.0:
+		natural_height *= smoothstep(0.0, OWNED_PLOT_TERRAIN_BLEND_WIDTH, edge_distance)
+	return natural_height
 
 func _coastline(z: float) -> float:
 	return COASTLINE_BASE_X + sin(z * 0.032) * 7.0 + sin(z * 0.071) * 3.2 + sin(z * 0.013) * 4.0
@@ -879,7 +935,7 @@ func _is_natural_detail_position_allowed(x: float, z: float, coast_clearance: fl
 	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
 		return false
-	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+	if _is_owned_plot_or_terrain_buffer(x, z):
 		return false
 	if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 		return false
@@ -915,7 +971,7 @@ func _build_tree_belts() -> void:
 	for index in range(216):
 		var x := -116.0 + fposmod(float(index) * 29.17, 188.0)
 		var z := -86.0 + fposmod(float(index) * 43.71, 172.0)
-		if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		if _is_owned_plot_or_terrain_buffer(x, z):
 			continue
 		if _is_permanent_highway_footprint(x, z) or x > _coastline(z) - BEACH_WIDTH - 8.0:
 			continue
@@ -932,7 +988,7 @@ func _build_tree_belts() -> void:
 			var x := center.x + cos(angle) * radius
 			var z := center.y + sin(angle) * radius * 0.82
 			var point := Vector3(x, 0.0, z)
-			if LandExpansionManager.is_world_position_unlocked(point) or _is_permanent_highway_footprint(x, z):
+			if _is_owned_plot_or_terrain_buffer(x, z) or _is_permanent_highway_footprint(x, z):
 				continue
 			if x > _coastline(z) - BEACH_WIDTH - 10.0 or _is_city_road_footprint(x, z):
 				continue
@@ -954,7 +1010,7 @@ func _build_tree_belts() -> void:
 		if _is_city_road_footprint(x, z):
 			continue
 		var candidate := Vector3(x, 0.0, z)
-		if LandExpansionManager.is_world_position_unlocked(candidate):
+		if _is_owned_plot_or_terrain_buffer(x, z):
 			continue
 		positions.append(Vector3(x, _terrain_height(x, z), z))
 
@@ -1507,7 +1563,7 @@ func _build_shrubland_detail() -> void:
 	for cluster_index in range(cluster_count):
 		var center_x := rng.randf_range(-116.0, 88.0)
 		var center_z := rng.randf_range(-136.0, 136.0)
-		if LandExpansionManager.is_world_position_unlocked(Vector3(center_x, 0.0, center_z)):
+		if _is_owned_plot_or_terrain_buffer(center_x, center_z):
 			continue
 		if absf(center_x) < 31.0 and absf(center_z) < 31.0:
 			continue
@@ -1524,7 +1580,7 @@ func _build_shrubland_detail() -> void:
 			var radius := rng.randf_range(0.0, 3.8)
 			var x := center_x + cos(angle) * radius
 			var z := center_z + sin(angle) * radius * 0.78
-			if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+			if _is_owned_plot_or_terrain_buffer(x, z):
 				continue
 			if x > _coastline(z) - BEACH_WIDTH - 15.0 or _is_city_road_footprint(x, z):
 				continue
@@ -1612,7 +1668,7 @@ func _build_grass_detail() -> void:
 	for index in range(grass_instance_count):
 		var x := -118.0 + fposmod(float(index) * 19.37, 194.0)
 		var z := -88.0 + fposmod(float(index) * 31.73, 176.0)
-		if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		if _is_owned_plot_or_terrain_buffer(x, z):
 			continue
 		if absf(x) < 26.0 and absf(z) < 26.0:
 			continue
