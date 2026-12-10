@@ -214,37 +214,54 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 
 
 func _target_model_height(path: String) -> float:
-	# glTF packs often mix very different authoring units and pivot conventions.
-	# Normalize each imported model to a category-appropriate world height so
-	# tiny flowers/grass and full-size trees remain readable in the same scene.
-	var variation := float(abs(path.hash()) % 1000) / 999.0
-	if path.contains("DeadTree"):
-		return lerpf(4.2, 6.8, variation)
-	if path.contains("Tree") or path.contains("Pine"):
-		return lerpf(5.8, 9.2, variation)
-	if path.contains("Bush"):
-		return lerpf(1.0, 2.1, variation)
-	if path.contains("Grass"):
-		if path.contains("Tall"):
-			return lerpf(0.95, 1.25, variation)
-		return lerpf(0.72, 0.92, variation)
-	if path.contains("Clover"):
-		return lerpf(0.08, 0.15, variation)
-	if path.contains("Fern"):
-		return lerpf(0.12, 0.22, variation)
-	if path.contains("Flower") or path.contains("Petal"):
-		return lerpf(0.26, 0.68, variation)
-	if path.contains("Plant"):
-		if path.contains("Big"):
-			return lerpf(0.32, 0.52, variation)
-		return lerpf(0.20, 0.38, variation)
-	if path.contains("Mushroom"):
-		return lerpf(0.18, 0.58, variation)
-	if path.contains("Pebble"):
+	# Explicit species tiers preserve a readable real-world size hierarchy.
+	# The small deterministic variation prevents catalog assets from looking
+	# mechanically identical without allowing one class to overlap another.
+	var model_name := path.get_file().get_basename()
+	var variation := float(abs(model_name.hash()) % 1000) / 999.0
+	if model_name.begins_with("Pine_"):
+		return lerpf(8.0, 10.0, variation)
+	if model_name.begins_with("CommonTree_"):
+		return lerpf(6.0, 8.0, variation)
+	if model_name.begins_with("TwistedTree_"):
+		return lerpf(4.8, 6.8, variation)
+	if model_name.begins_with("DeadTree_"):
+		return lerpf(4.5, 6.5, variation)
+	if model_name == "Bush_Common_Flowers":
+		return lerpf(0.75, 1.15, variation)
+	if model_name == "Bush_Common":
+		return lerpf(1.0, 1.5, variation)
+	if model_name.begins_with("Grass_"):
+		return lerpf(0.65, 0.95, variation) if model_name.contains("Tall") else lerpf(0.38, 0.58, variation)
+	if model_name.begins_with("Clover_"):
+		return lerpf(0.10, 0.18, variation)
+	if model_name.begins_with("Fern_"):
+		return lerpf(0.28, 0.55, variation)
+	if model_name.begins_with("Flower_"):
+		return lerpf(0.30, 0.62, variation) if model_name.contains("Group") else lerpf(0.20, 0.42, variation)
+	if model_name.begins_with("Petal_"):
+		return lerpf(0.06, 0.12, variation)
+	if model_name.begins_with("Plant_"):
+		return lerpf(0.65, 0.95, variation) if model_name.contains("Big") else lerpf(0.35, 0.65, variation)
+	if model_name.begins_with("Mushroom_"):
 		return lerpf(0.12, 0.42, variation)
-	if path.contains("Rock"):
-		return lerpf(0.35, 1.6, variation)
+	if model_name.begins_with("Pebble_"):
+		return lerpf(0.08, 0.22, variation)
+	if model_name.begins_with("RockPath_"):
+		return lerpf(0.10, 0.32, variation)
+	if model_name.begins_with("Rock_Medium_"):
+		return lerpf(0.35, 1.10, variation)
 	return 0.8
+
+
+static func _build_model_normalization_transform(source_lowest_y: float, model_normalization: float) -> Transform3D:
+	# Apply normalization and ground-pivot correction in source-model space,
+	# before the imported node hierarchy transforms. This keeps every mesh part
+	# aligned to the same ground plane even when the glTF uses nested pivots.
+	return Transform3D(
+		Basis.IDENTITY.scaled(Vector3.ONE * model_normalization),
+		Vector3(0.0, -source_lowest_y * model_normalization, 0.0)
+	)
 
 
 func _flush_model_batches() -> void:
@@ -318,7 +335,7 @@ func _flush_model_batches() -> void:
 		model_root.name = path.get_file().get_basename()
 		add_child(model_root)
 		_loaded_model_paths.append(path)
-		var ground_offset := -lowest_y
+		var normalized_source_transform := _build_model_normalization_transform(lowest_y, model_normalization)
 		for part_index in range(source_parts.size()):
 			var part: Dictionary = source_parts[part_index]
 			var source_mesh: Mesh = part["mesh"]
@@ -330,8 +347,9 @@ func _flush_model_batches() -> void:
 			for instance_index in range(transforms.size()):
 				var placement: Transform3D = transforms[instance_index]
 				placement.basis = placement.basis.scaled(Vector3.ONE * model_normalization)
-				placement.origin.y += ground_offset * placement.basis.get_scale().y + 0.015
-				multimesh.set_instance_transform(instance_index, placement * local_transform)
+				# Keep the tiny ground clearance outside the source pivot correction.
+				placement.origin.y += 0.015
+				multimesh.set_instance_transform(instance_index, placement * normalized_source_transform * local_transform)
 			var batch := MultiMeshInstance3D.new()
 			batch.name = "MeshPart_%d" % part_index
 			batch.multimesh = multimesh
