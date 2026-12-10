@@ -779,7 +779,9 @@ func _ready() -> void:
 		return
 	var main_instance := main_scene.instantiate()
 	add_child(main_instance)
-	await get_tree().process_frame
+	# Wait for the same save-restoration boundary used by live startup before
+	# validating production vegetation placement against occupied parcels.
+	await main_instance.city_restored
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
@@ -963,6 +965,8 @@ func _ready() -> void:
 	var previous_quality := GraphicsSettingsManager.quality
 	GraphicsSettingsManager.quality = "low"
 	var production_world := main_instance.get_node("World/WorldPresentation") as Node3D
+	if not bool(production_world.get("is_presentation_ready")):
+		await production_world.presentation_ready
 	var imported_render_probe := AuthoredNatureAssetSystemScript.new()
 	imported_render_probe.name = "ImportedNatureProductionSmokeProbe"
 	add_child(imported_render_probe)
