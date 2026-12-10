@@ -399,8 +399,8 @@ func _ready() -> void:
 		"const ROCK_MODELS: Array[String]",
 		"MultiMesh.new()",
 		"ResourceLoader.exists(path)",
-		"placement * local_transform",
-		"ground_offset",
+		"placement * normalized_source_transform * local_transform",
+		"_build_model_normalization_transform(lowest_y, model_normalization)",
 		"var lowest_y := INF",
 		"var highest_y := -INF",
 		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
@@ -416,8 +416,8 @@ func _ready() -> void:
 		"_scatter_models(ROCK_MODELS, rock_count",
 		"HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS",
 		"multimesh.instance_count = transforms.size()",
-		"return lerpf(0.72, 0.92, variation)",
-		"return lerpf(0.95, 1.25, variation)"
+		"return lerpf(0.38, 0.58, variation)",
+		"return lerpf(0.65, 0.95, variation)"
 	]:
 		if not nature_system_source.contains(required_nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF plot-grass batching is incomplete: " + required_nature_contract)
