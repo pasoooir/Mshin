@@ -2864,6 +2864,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
+	camera_rig.call("_process", 1.0 / 60.0)
 	var zoomed_in_distance: float = camera_rig.current_zoom
 	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
@@ -2879,6 +2880,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
+	camera_rig.call("_process", 1.0 / 60.0)
 	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
@@ -2909,6 +2911,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	tilt_drag.index = 4
 	tilt_drag.position = center + Vector2(50.0, -30.0)
 	camera_rig._unhandled_input(tilt_drag)
+	camera_rig.call("_process", 1.0 / 60.0)
 	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "A stationary two-finger anchor plus vertical drag must raise the camera angle.")
 	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "A pure vertical tilt gesture must not alter zoom distance.")
 	var tilt_release := InputEventScreenTouch.new()
@@ -2945,6 +2948,9 @@ func _test_camera_touch_gesture_integration() -> void:
 
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
+	camera_rig._gesture_pointer_ids.clear()
+	camera_rig._gesture_last_positions.clear()
+	camera_rig._multi_touch_update_pending = false
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = original_position
