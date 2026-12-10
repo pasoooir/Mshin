@@ -15,11 +15,11 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var tree_count := 15 if quality == \"low\" else (24 if quality == \"balanced\" else 30)",
-		"var dead_tree_count := 5",
-		"var shrub_count := 2 if quality == \"low\" else (8 if quality == \"balanced\" else 12)",
-		"var ground_count := 22 if quality == \"low\" else (88 if quality == \"balanced\" else 132)",
-		"var rock_count := 24 if quality == \"low\" else (32 if quality == \"balanced\" else 48)",
+		"var tree_count := 72 if quality == \"low\" else (108 if quality == \"balanced\" else 144)",
+		"var dead_tree_count := 10 if quality == \"low\" else (15 if quality == \"balanced\" else 20)",
+		"var shrub_count := 24 if quality == \"low\" else (40 if quality == \"balanced\" else 56)",
+		"var ground_count := 170 if quality == \"low\" else (250 if quality == \"balanced\" else 330)",
+		"var rock_count := 84 if quality == \"low\" else (127 if quality == \"balanced\" else 170)",
 		"_scatter_models(TREE_MODELS, tree_count",
 		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
 		"_scatter_models(SHRUB_MODELS, shrub_count",
@@ -53,12 +53,12 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
 			get_tree().quit(1)
 			return
-	# The intended Low tier is one carefully spaced instance per imported
-	# catalog model (15 trees + 5 dead trees + 2 shrubs + 22 ground plants + 24 rocks).
-	# This replaces the obsolete 30k/45k/60k grass carpet contract.
-	var low_nature_instance_budget := 15 + 5 + 2 + 22 + 24
-	if low_nature_instance_budget != AuthoredNatureAssetSystemScript.get_model_catalog_paths().size():
-		push_error("[VisualPresentationSmoke] Low-tier imported nature budget must place each of the 68 catalog models exactly once")
+	# Low quality is the fresh-install mobile default. It must still look like a
+	# living landscape: keep every authored species visible and repeat them enough
+	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
+	var low_nature_instance_budget := 72 + 10 + 24 + 170 + 84
+	if low_nature_instance_budget != 360:
+		push_error("[VisualPresentationSmoke] Low-tier vegetation budget must retain 360 visible 3D instances")
 		get_tree().quit(1)
 		return
 	var nature_height_probe := AuthoredNatureAssetSystemScript.new()
@@ -778,6 +778,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var main_instance := main_scene.instantiate()
+	add_child(main_instance)
+	# Wait for the same save-restoration boundary used by live startup before
+	# validating production vegetation placement against occupied parcels.
+	await main_instance.city_restored
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
@@ -808,13 +812,20 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	presentation.call("_build_sandy_beach")
-	var sandy_beach := presentation.get_node_or_null("ContinuousSandyBeach") as MeshInstance3D
-	if sandy_beach == null or sandy_beach.mesh == null or sandy_beach.mesh.get_surface_count() == 0:
+	var sandy_beach_mesh := presentation._create_sandy_beach_mesh() as ArrayMesh
+	if sandy_beach_mesh == null or sandy_beach_mesh.get_surface_count() == 0 or sandy_beach_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] A continuous visible sandy beach mesh must cover the full coastline")
-	presentation.call("_build_shoreline_foam")
-	if presentation.get_node_or_null("PacificShoreFoam") == null:
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	var shoreline_foam_mesh := presentation._create_shoreline_foam_mesh() as ArrayMesh
+	if shoreline_foam_mesh == null or shoreline_foam_mesh.get_surface_count() == 0 or shoreline_foam_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] The beach must have a visible irregular surf/foam edge")
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	if not ocean_source.contains("beach.mesh = _create_sandy_beach_mesh()") or not ocean_source.contains("foam.mesh = _create_shoreline_foam_mesh()"):
+		push_error("[VisualPresentationSmoke] Production beach and surf builders must attach the tested mesh geometry")
 		main_instance.free()
 		get_tree().quit(1)
 		return
@@ -823,7 +834,8 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	main_instance.free()
+	# Keep the real main-scene WorldPresentation and RoadSystem alive for
+	# the production vegetation scatter acceptance test below.
 
 	var canopy: ArrayMesh = presentation._create_clustered_canopy_mesh()
 	var conifer_canopy: ArrayMesh = presentation._create_conifer_canopy_mesh()
@@ -885,6 +897,10 @@ func _ready() -> void:
 
 	var positions: Array[Vector3] = [Vector3.ZERO, Vector3(5.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)]
 	var tree_batch: MultiMeshInstance3D = presentation._create_tree_multimesh("TreeCanopies", canopy, positions, 2.55)
+	# Register the MultiMeshInstance in the SceneTree so RenderingServer owns
+	# its lifecycle; freeing a detached GeometryInstance triggers dummy-renderer
+	# mesh queries against an already released RID during headless teardown.
+	presentation.add_child(tree_batch)
 	if tree_batch.multimesh == null or tree_batch.multimesh.instance_count != positions.size():
 		push_error("[VisualPresentationSmoke] Tree crowns must remain batched in a MultiMesh")
 		tree_batch.free()
@@ -954,68 +970,120 @@ func _ready() -> void:
 		return
 	warm_fill_light.free()
 
-	# Stage 5: load every imported GLTF through the production batching path.
-	# Catalog existence alone is insufficient: each of the 68 source scenes must
-	# import at least one visible mesh and produce a real MultiMesh batch.
+	# Stage 5: exercise the actual production scatter/build path on the live
+	# main-scene WorldPresentation. This verifies accepted positions, exclusions,
+	# spatial coverage and real MultiMesh instance counts—not hand-filled batches.
+	var previous_quality := GraphicsSettingsManager.quality
+	GraphicsSettingsManager.quality = "low"
+	var production_world := main_instance.get_node("World/WorldPresentation") as Node3D
+	if not bool(production_world.get("is_presentation_ready")):
+		await production_world.presentation_ready
 	var imported_render_probe := AuthoredNatureAssetSystemScript.new()
-	imported_render_probe.name = "ImportedNatureRenderSmokeProbe"
+	imported_render_probe.name = "ImportedNatureProductionSmokeProbe"
 	add_child(imported_render_probe)
+	imported_render_probe.build(production_world, GraphicsSettingsManager.get_quality_preset("low"))
+	GraphicsSettingsManager.quality = previous_quality
+
 	var catalog_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
-	for model_index in range(catalog_paths.size()):
-		var model_path: String = catalog_paths[model_index]
-		var placement := Transform3D(
-			Basis.IDENTITY,
-			Vector3(float(model_index % 8) * 18.0, 0.0, float(model_index / 8) * 18.0)
-		)
-		imported_render_probe._batches_by_model[model_path] = [placement]
-	imported_render_probe._flush_model_batches()
 	var loaded_model_paths: Array = imported_render_probe.get("_loaded_model_paths")
-	if loaded_model_paths.size() != 68:
-		push_error("[VisualPresentationSmoke] Production GLTF batching imported %d of 68 vegetation models" % loaded_model_paths.size())
-		imported_render_probe.free()
-		tree_batch.free()
-		presentation.free()
+	if loaded_model_paths.size() != catalog_paths.size():
+		push_error("[VisualPresentationSmoke] Production scatter loaded %d/%d distinct GLTF models" % [loaded_model_paths.size(), catalog_paths.size()])
 		get_tree().quit(1)
 		return
+	var placed_positions: Array = imported_render_probe.get("_placed_positions")
+	var placed_clearances: Array = imported_render_probe.get("_placed_position_coast_clearances")
+	if placed_positions.size() != low_nature_instance_budget or placed_clearances.size() != placed_positions.size():
+		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances with incomplete exclusion metadata" % [placed_positions.size(), low_nature_instance_budget])
+		get_tree().quit(1)
+		return
+	var covered_sectors: Dictionary = {}
+	for point_index in range(placed_positions.size()):
+		var point: Vector2 = placed_positions[point_index]
+		var coast_clearance := float(placed_clearances[point_index])
+		var point_cell := Vector2i(floori(point.x / BuildManager.GRID_SIZE), floori(point.y / BuildManager.GRID_SIZE))
+		var point_inside_boundary := LandExpansionManager.is_cell_inside_coastal_build_boundary(point_cell)
+		var point_unlocked := LandExpansionManager.is_cell_unlocked(point_cell)
+		var point_has_building_buffer := false
+		for offset_z in range(-1, 2):
+			for offset_x in range(-1, 2):
+				if is_instance_valid(BuildManager.building_at_cell(point_cell + Vector2i(offset_x, offset_z))):
+					point_has_building_buffer = true
+		var point_natural_allowed := bool(production_world.call("_is_natural_detail_position_allowed", point.x, point.y, coast_clearance))
+		var point_road_overlap := bool(production_world.call("_is_city_road_footprint", point.x, point.y))
+		if not imported_render_probe._is_plot_grass_position_allowed(point.x, point.y, coast_clearance):
+			push_error("[VisualPresentationSmoke] Production vegetation exclusion mismatch at (%.2f, %.2f): clearance=%.1f boundary=%s unlocked=%s building_buffer=%s natural=%s road=%s" % [point.x, point.y, coast_clearance, point_inside_boundary, point_unlocked, point_has_building_buffer, point_natural_allowed, point_road_overlap])
+			get_tree().quit(1)
+			return
+		var sector_key := Vector2i(
+			clampi(floori((point.x + 96.0) / 184.0 * 4.0), 0, 3),
+			clampi(floori((point.y + 136.0) / 272.0 * 4.0), 0, 3)
+		)
+		covered_sectors[sector_key] = true
+	if covered_sectors.size() != 16:
+		push_error("[VisualPresentationSmoke] Production vegetation is spatially concentrated in only %d/16 nature sectors; all 16 must receive placements" % covered_sectors.size())
+		get_tree().quit(1)
+		return
+
 	var renderable_model_count := 0
+	var total_rendered_instances := 0
 	for model_path_value in catalog_paths:
 		var model_path := str(model_path_value)
 		var model_root := imported_render_probe.get_node_or_null(model_path.get_file().get_basename()) as Node3D
 		if model_root == null:
-			push_error("[VisualPresentationSmoke] Imported GLTF model has no production batch root: " + model_path)
-			imported_render_probe.free()
-			tree_batch.free()
-			presentation.free()
+			push_error("[VisualPresentationSmoke] Production scatter omitted imported model root: " + model_path)
 			get_tree().quit(1)
 			return
 		var mesh_batches := model_root.find_children("*", "MultiMeshInstance3D", true, false)
 		if mesh_batches.is_empty():
-			push_error("[VisualPresentationSmoke] Imported GLTF model produced no visible MultiMesh geometry: " + model_path)
-			imported_render_probe.free()
-			tree_batch.free()
-			presentation.free()
+			push_error("[VisualPresentationSmoke] Production scatter produced no visible MultiMesh geometry: " + model_path)
 			get_tree().quit(1)
 			return
+		var model_instance_count := 0
 		for mesh_batch_node in mesh_batches:
 			var mesh_batch := mesh_batch_node as MultiMeshInstance3D
-			if mesh_batch.multimesh == null or mesh_batch.multimesh.mesh == null or mesh_batch.multimesh.instance_count != 1:
-				push_error("[VisualPresentationSmoke] Imported GLTF batch is missing its mesh or placed instance: " + model_path)
-				imported_render_probe.free()
-				tree_batch.free()
-				presentation.free()
+			if mesh_batch.multimesh == null or mesh_batch.multimesh.mesh == null:
+				push_error("[VisualPresentationSmoke] Production model batch lost its mesh resource: " + model_path)
 				get_tree().quit(1)
 				return
+			model_instance_count = maxi(model_instance_count, mesh_batch.multimesh.instance_count)
+		if model_instance_count <= 0:
+			push_error("[VisualPresentationSmoke] Imported GLTF model has no accepted production placements: " + model_path)
+			get_tree().quit(1)
+			return
+		total_rendered_instances += model_instance_count
 		renderable_model_count += 1
-	if renderable_model_count != 68:
-		push_error("[VisualPresentationSmoke] Expected 68 distinct renderable imported GLTF models, found %d" % renderable_model_count)
-		imported_render_probe.free()
-		tree_batch.free()
-		presentation.free()
+	if renderable_model_count != 68 or total_rendered_instances != low_nature_instance_budget:
+		push_error("[VisualPresentationSmoke] Production vegetation rendered %d/68 models and %d/%d instances" % [renderable_model_count, total_rendered_instances, low_nature_instance_budget])
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Imported GLTF runtime batches: %d/68 models renderable" % renderable_model_count)
-	imported_render_probe.free()
-	print("[VisualPresentationSmoke] PASS: coastal city without mountain backdrop, shoreline continuity, clustered canopy geometry, tree batching, beach detail and all 68 imported GLTF batches")
-	tree_batch.free()
-	presentation.free()
+	print("[VisualPresentationSmoke] Production vegetation: %d/68 species, %d instances, %d/16 spatial sectors" % [renderable_model_count, total_rendered_instances, covered_sectors.size()])
+	print("[VisualPresentationSmoke] PASS: production GLTF vegetation scatter, exclusion rules, spatial coverage and MultiMesh rendering")
+
+	imported_render_probe.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: imported nature released")
+	# Inspect and release each generated presentation child independently so
+	# any dummy-renderer teardown error can be attributed to its exact mesh node.
+	for presentation_child in presentation.get_children():
+		var child_name := str(presentation_child.name)
+		if presentation_child is MeshInstance3D:
+			var child_mesh: Mesh = presentation_child.mesh
+			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [child_name, "valid" if child_mesh != null else "NULL"])
+			# Release the RenderingServer mesh RID explicitly before the node is
+			# freed; the headless dummy renderer otherwise queries a null mesh RID.
+			presentation_child.mesh = null
+			child_mesh = null
+		presentation_child.queue_free()
+		await get_tree().process_frame
+		print("[VisualPresentationSmoke] cleanup child released: " + child_name)
+	presentation.queue_free()
+	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
+	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: presentation released")
+	main_instance.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: main scene released")
 	get_tree().quit(0)

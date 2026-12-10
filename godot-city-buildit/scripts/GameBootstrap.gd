@@ -1,5 +1,8 @@
 extends Node3D
 
+signal city_restored
+var is_city_restored := false
+
 func _ready() -> void:
 	call_deferred("_restore_city")
 
@@ -28,6 +31,8 @@ func _restore_city() -> void:
 		SaveManager.save_game()
 
 	SaveManager.persistence_ready = true
+	is_city_restored = true
+	city_restored.emit()
 	var tutorial_guide = get_tree().current_scene.get_node_or_null("TutorialGuide") if get_tree().current_scene else null
 	var tutorial_is_active := is_instance_valid(tutorial_guide) and bool(tutorial_guide.get("tutorial_enabled")) and not bool(tutorial_guide.get("completed"))
 	if status and not account_ready and not tutorial_is_active:
@@ -37,6 +42,10 @@ func _restore_city() -> void:
 	# local save restoration have both completed. Native exports ignore this hook.
 	var world_presentation := get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(world_presentation):
+		if not bool(world_presentation.get("is_world_geometry_ready")):
+			await world_presentation.world_geometry_ready
+		if world_presentation.has_method("build_authored_nature_after_restore"):
+			world_presentation.build_authored_nature_after_restore()
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
 	_notify_web_startup_ready()

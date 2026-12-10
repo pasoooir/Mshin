@@ -1,7 +1,7 @@
 extends Node
 
-const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const PassengerFerryScript = preload("res://scripts/world/CargoShipVisual.gd")
+const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 
 
 func _ready() -> void:
@@ -9,18 +9,32 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var presentation := WorldPresentationScript.new()
-	presentation.call("_build_passenger_harbor")
-	var harbor := presentation.get_node_or_null("PassengerHarbor")
-	if harbor == null:
-		_fail("The live world must build the passenger pier.")
+	# Validate the same data-only layout consumed by the production pier builder.
+	# Avoid creating 90 renderer-backed MeshInstance3D nodes on Godot's dummy
+	# headless renderer, which reports null mesh RIDs during node teardown.
+	var pier_layout := CoastalPierScript.get_layout_descriptors()
+	if pier_layout.size() != 91:
+		_fail("The timber pier layout must contain all 91 authored geometry pieces; found %d." % pier_layout.size())
 		return
+	var pier_names: Dictionary = {}
+	var plank_count := 0
+	var pile_count := 0
+	var edge_post_count := 0
+	for piece in pier_layout:
+		var piece_name := str(piece.get("name", ""))
+		pier_names[piece_name] = true
+		if piece_name.begins_with("DeckPlank_"):
+			plank_count += 1
+		elif piece_name.begins_with("TimberPile_"):
+			pile_count += 1
+		elif piece_name.begins_with("TimberEdgePost_"):
+			edge_post_count += 1
 	for required_node in ["ShoreAccessRamp", "PierDeck", "OuterBerthDeck", "FerryGangway", "FerryTerminal"]:
-		if harbor.get_node_or_null(required_node) == null:
-			_fail("The timber pier is missing " + required_node)
+		if not pier_names.has(required_node):
+			_fail("The timber pier layout is missing " + required_node)
 			return
-	if harbor.get_child_count() < 45:
-		_fail("The pier must contain repeated deck planks, timber piles and edge posts.")
+	if plank_count != 42 or pile_count != 24 or edge_post_count != 18:
+		_fail("The pier must preserve 42 planks, 24 timber piles and 18 edge posts.")
 		return
 
 	var pier_source := FileAccess.get_file_as_string("res://scripts/world/CoastalPier.gd")
@@ -34,7 +48,11 @@ func _run() -> void:
 		'const DECK_LIGHT := "#C39A68"',
 		'const DECK_GOLDEN := "#A97B4D"',
 		'const BEAM_WALNUT := "#76543A"',
-		'const PILE_WEATHERED := "#594331"'
+		'const PILE_WEATHERED := "#594331"',
+		"static func get_layout_descriptors() -> Array[Dictionary]:",
+		"for piece in get_layout_descriptors():",
+		"_add_box(",
+		"_add_cylinder("
 	]:
 		if not pier_source.contains(required):
 			_fail("The timber pier geometry or natural wood palette is incomplete: " + required)
@@ -81,7 +99,7 @@ func _run() -> void:
 
 	print("[HarborWaterSmoke] PASS: natural timber pier palette, shoreline connection, and 8-passenger ferry cycle")
 	ferry.queue_free()
-	presentation.free()
+	await get_tree().process_frame
 	get_tree().quit(0)
 
 

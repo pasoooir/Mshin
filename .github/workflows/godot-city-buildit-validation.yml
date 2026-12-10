@@ -95,7 +95,10 @@ jobs:
           timeout 90s godot --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
           if grep -q "SCRIPT ERROR" /tmp/godot-gameplay.log; then exit 1; fi
           if grep -Fq "ERROR: [GameplaySmoke]" /tmp/godot-gameplay.log; then exit 1; fi
-          if grep -E 'ERROR: Parameter "m" is null[.]' /tmp/godot-gameplay.log; then exit 1; fi
+          if grep -E '^ERROR:' /tmp/godot-gameplay.log; then
+            echo "::error::Gameplay smoke test emitted a Godot engine error."
+            exit 1
+          fi
           grep -F "[GameplaySmoke] PASS" /tmp/godot-gameplay.log
 
       - name: City visual presentation geometry smoke test
@@ -103,6 +106,10 @@ jobs:
           set -o pipefail
           timeout 60s godot --headless --path godot-city-buildit res://tests/visual_presentation_smoke.tscn 2>&1 | tee /tmp/godot-visual-presentation.log
           if grep -q "SCRIPT ERROR" /tmp/godot-visual-presentation.log; then exit 1; fi
+          if grep -Fq "ERROR:" /tmp/godot-visual-presentation.log; then
+            echo "::error::Visual presentation smoke test emitted a Godot engine error."
+            exit 1
+          fi
           grep -F "[VisualPresentationSmoke] PASS" /tmp/godot-visual-presentation.log
 
       - name: Rendered public architecture plot-fit smoke test
@@ -124,6 +131,10 @@ jobs:
           set -o pipefail
           timeout 60s godot --headless --path godot-city-buildit res://tests/harbor_water_smoke.tscn 2>&1 | tee /tmp/godot-harbor-water.log
           if grep -q "SCRIPT ERROR" /tmp/godot-harbor-water.log; then exit 1; fi
+          if grep -Fq "ERROR:" /tmp/godot-harbor-water.log; then
+            echo "::error::Harbor water smoke test emitted a Godot engine error."
+            exit 1
+          fi
           grep -F "[HarborWaterSmoke] PASS" /tmp/godot-harbor-water.log
 
       - name: Currency conversion and sandbox purchase smoke test

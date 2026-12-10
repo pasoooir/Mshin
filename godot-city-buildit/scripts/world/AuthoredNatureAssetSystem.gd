@@ -44,6 +44,9 @@ var _world: Node3D
 var _rng := RandomNumberGenerator.new()
 var _batches_by_model: Dictionary = {}
 var _loaded_model_paths: Array[String] = []
+# Keep source Mesh resources alive for the lifetime of their MultiMesh batches.
+# The dummy renderer otherwise may release a mesh RID before its batch is freed.
+var _retained_source_meshes: Array[Mesh] = []
 
 
 static func get_model_catalog_paths() -> Array[String]:
@@ -80,24 +83,31 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_batches_by_model.clear()
 	_placed_positions.clear()
+	_placed_position_coast_clearances.clear()
 	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
-	# Restrained, quality-first vegetation budgets. Even Low uses the authored
-	# species catalog once each; higher tiers add controlled repeats, not carpet.
-	var tree_count := 15 if quality == "low" else (24 if quality == "balanced" else 30)
-	var dead_tree_count := 5
-	var shrub_count := 2 if quality == "low" else (8 if quality == "balanced" else 12)
-	var ground_count := 22 if quality == "low" else (88 if quality == "balanced" else 132)
-	var rock_count := 24 if quality == "low" else (32 if quality == "balanced" else 48)
-	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
+	# Quality-scaled MultiMesh budgets. Every tier keeps all 68 authored
+	# species in rotation; Low repeats each family enough to read as real
+	# vegetation without falling back to a dense grass carpet.
+	var tree_count := 72 if quality == "low" else (108 if quality == "balanced" else 144)
+	var dead_tree_count := 10 if quality == "low" else (15 if quality == "balanced" else 20)
+	var shrub_count := 24 if quality == "low" else (40 if quality == "balanced" else 56)
+	var ground_count := 170 if quality == "low" else (250 if quality == "balanced" else 330)
+	var rock_count := 84 if quality == "low" else (127 if quality == "balanced" else 170)
+	# Place the sparse dead-tree species before the broadleaf/conifer canopy
+	# pass. Both are large props and share the global spacing ledger; placing
+	# all live trees first can consume every valid 18 m dead-tree candidate,
+	# leaving all five dead-tree GLTFs without instances in the production batch.
 	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.82, 1.04), "dead_trees")
+	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
 	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.86, 1.14), "shrubs")
 	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.84, 1.16), "ground")
 	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
 	_flush_model_batches()
-	var total_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
-	print("[AuthoredNature] Placed %d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [total_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
+	var target_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
+	var placed_instances := _placed_positions.size()
+	print("[AuthoredNature] Placed %d/%d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [placed_instances, target_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
 	if _loaded_model_paths.size() != get_model_catalog_paths().size():
 		push_warning("[AuthoredNature] Only %d of 68 catalog models produced renderable mesh batches" % _loaded_model_paths.size())
 
@@ -118,12 +128,16 @@ func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float 
 
 
 var _placed_positions: Array[Vector2] = []
+var _placed_position_coast_clearances: Array[float] = []
 
 
 func _minimum_spacing_for_category(category: String) -> float:
 	match category:
 		"trees":
-			return 16.0
+			# The 16 m pass exhausted the available accepted points at 68/72
+			# after dead-tree exclusions. 13.5 m retains clear canopy spacing
+			# while allowing the full low-tier species rotation to fit.
+			return 13.5
 		"dead_trees":
 			return 18.0
 		"shrubs":
@@ -197,6 +211,8 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 	var x_max := NATURE_BELT_MAX_X
 	var z_min := -NATURE_BELT_HALF_DEPTH
 	var z_max := NATURE_BELT_HALF_DEPTH
+	# A denser deterministic candidate lattice reduces false shortages
+	# caused by sampling gaps around parcels, roads and the creek.
 	var candidate_budget := target_count * 32
 	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * (x_max - x_min) / (z_max - z_min))))
 	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
@@ -236,6 +252,7 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, 0.015, point.y))
 		(_batches_by_model[path] as Array).append(base)
 		_placed_positions.append(point)
+		_placed_position_coast_clearances.append(coast_clearance)
 		placed += 1
 	if placed < target_count:
 		push_warning("[AuthoredNature] %s placed %d/%d instances after spacing and exclusion rules" % [category, placed, target_count])
@@ -367,6 +384,8 @@ func _flush_model_batches() -> void:
 		for part_index in range(source_parts.size()):
 			var part: Dictionary = source_parts[part_index]
 			var source_mesh: Mesh = part["mesh"]
+			if not _retained_source_meshes.has(source_mesh):
+				_retained_source_meshes.append(source_mesh)
 			var local_transform: Transform3D = part["transform"]
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
