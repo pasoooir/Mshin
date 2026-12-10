@@ -44,6 +44,9 @@ var _world: Node3D
 var _rng := RandomNumberGenerator.new()
 var _batches_by_model: Dictionary = {}
 var _loaded_model_paths: Array[String] = []
+# Keep source Mesh resources alive for the lifetime of their MultiMesh batches.
+# The dummy renderer otherwise may release a mesh RID before its batch is freed.
+var _retained_source_meshes: Array[Mesh] = []
 
 
 static func get_model_catalog_paths() -> Array[String]:
@@ -371,6 +374,8 @@ func _flush_model_batches() -> void:
 		for part_index in range(source_parts.size()):
 			var part: Dictionary = source_parts[part_index]
 			var source_mesh: Mesh = part["mesh"]
+			if not _retained_source_meshes.has(source_mesh):
+				_retained_source_meshes.append(source_mesh)
 			var local_transform: Transform3D = part["transform"]
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
