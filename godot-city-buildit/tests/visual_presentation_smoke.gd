@@ -126,7 +126,8 @@ func _ready() -> void:
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_",
 		"AuthoredNatureAssetSystem.new()",
-		"build_landmark_tree_replacements(tree_positions)",
+		"const LANDMARK_TREE_MODELS: Array[String] = [",
+		"build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)",
 		"CommonTree_2", "Pine_2", "TwistedTree_3",
 		"CommonTree_4", "Pine_4", "CommonTree_5"
 	]:
@@ -139,7 +140,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Procedural placeholder landscaping remains in the landmark district: " + obsolete_placeholder)
 			get_tree().quit(1)
 			return
-	if not landmark_source.contains("ImportedLandmarkTrees") or not landmark_source.contains("build_landmark_tree_replacements(tree_positions)"):
+	if not landmark_source.contains("ImportedLandmarkTrees") or not landmark_source.contains("build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)"):
 		push_error("[VisualPresentationSmoke] Landmark trees must use imported GLTF vegetation")
 		get_tree().quit(1)
 		return
