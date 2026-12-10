@@ -36,12 +36,14 @@ static func build(parent: Node3D) -> Node3D:
 		var piece_position: Vector3 = piece["position"]
 		match str(piece["kind"]):
 			"box":
+				var dimensions: Vector3 = piece["dimensions"]
+				var box_material: Material = materials[str(piece["material"])]
 				_add_box(
 					harbor,
 					piece_name,
 					piece_position,
-					piece["dimensions"],
-					materials[str(piece["material"])],
+					dimensions,
+					box_material,
 					float(piece.get("z_rotation", 0.0))
 				)
 			"cylinder":
