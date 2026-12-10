@@ -37,6 +37,7 @@ const CREEK_CLEARANCE := 7.0
 var _world: Node3D
 var _rng := RandomNumberGenerator.new()
 var _batches_by_model: Dictionary = {}
+var _loaded_model_paths: Array[String] = []
 
 
 static func get_model_catalog_paths() -> Array[String]:
@@ -48,89 +49,76 @@ static func get_model_catalog_paths() -> Array[String]:
 
 func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
-	_rng.seed = 20261209
+	_batches_by_model.clear()
+	_placed_positions.clear()
+	_loaded_model_paths.clear()
+	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
-	var grass_count := 30000 if quality == "low" else (45000 if quality == "balanced" else 60000)
-	_scatter_plot_grass(grass_count)
+	# Restrained, quality-first vegetation budgets. Even Low uses the authored
+	# species catalog once each; higher tiers add controlled repeats, not carpet.
+	var tree_count := 15 if quality == "low" else (24 if quality == "balanced" else 30)
+	var dead_tree_count := 5
+	var shrub_count := 2 if quality == "low" else (8 if quality == "balanced" else 12)
+	var ground_count := 22 if quality == "low" else (88 if quality == "balanced" else 132)
+	var rock_count := 24 if quality == "low" else (32 if quality == "balanced" else 48)
+	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
+	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.82, 1.04), "dead_trees")
+	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.86, 1.14), "shrubs")
+	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.84, 1.16), "ground")
+	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
 	_flush_model_batches()
-	print("[AuthoredNature] Built %d imported 3D grass instances across active and inactive land (%s quality)" % [grass_count, quality])
-
-
-func _scatter_plot_grass(target_count: int) -> void:
-	# Grass is the only natural detail in this pass. It spans both owned
-	# (active) and unowned (inactive) build parcels, while occupied footprints,
-	# roads, sidewalks, creek and beach remain clear.
-	var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0
-	var x_max := LandExpansionManager.COASTLINE_BASE_X - 16.0
-	var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0
-	var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0
-	var x_span := x_max - x_min
-	var z_span := z_max - z_min
-	var candidate_budget := target_count * 3
-	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * x_span / z_span)))
-	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
-	var eligible: Array[Vector2] = []
-	for row in range(rows):
-		for column in range(columns):
-			var x := lerpf(x_min, x_max, (float(column) + _rng.randf_range(0.18, 0.82)) / float(columns))
-			var z := lerpf(z_min, z_max, (float(row) + _rng.randf_range(0.18, 0.82)) / float(rows))
-			if _is_plot_grass_position_allowed(x, z):
-				eligible.append(Vector2(x, z))
-	if eligible.is_empty():
-		push_warning("[AuthoredNature] No eligible plot-grass positions were found")
-		return
-	var placed := mini(target_count, eligible.size())
-	for index in range(placed):
-		var sample_index := mini(int(floor((float(index) + 0.5) * float(eligible.size()) / float(placed))), eligible.size() - 1)
-		var point: Vector2 = eligible[sample_index]
-		var roll := _rng.randf()
-		var model_name := "Grass_Common_Short"
-		if roll >= 0.60 and roll < 0.88:
-			model_name = "Grass_Wispy_Short"
-		elif roll >= 0.88 and roll < 0.96:
-			model_name = "Grass_Common_Tall"
-		elif roll >= 0.96:
-			model_name = "Grass_Wispy_Tall"
-		var path := GLTF_ROOT + model_name + ".gltf"
-		if not _batches_by_model.has(path):
-			_batches_by_model[path] = []
-		var terrain_y := float(_world.call("_terrain_height", point.x, point.y))
-		var scale_value := _rng.randf_range(0.82, 1.24)
-		var horizontal_scale := scale_value * 3.0
-		var yaw := _rng.randf_range(0.0, TAU)
-		var base_basis := Basis(Vector3.UP, yaw).scaled(Vector3(horizontal_scale, scale_value, horizontal_scale))
-		var base := Transform3D(base_basis, Vector3(point.x, terrain_y + 0.018, point.y))
-		(_batches_by_model[path] as Array).append(base)
+	var total_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
+	print("[AuthoredNature] Placed %d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [total_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
+	if _loaded_model_paths.size() != get_model_catalog_paths().size():
+		push_warning("[AuthoredNature] Only %d of 68 catalog models produced renderable mesh batches" % _loaded_model_paths.size())
 
 
 func _is_plot_grass_position_allowed(x: float, z: float) -> bool:
+	# Compatibility helper used by smoke tests: vegetation is forbidden on every
+	# owned/buildable plot, not merely on occupied building footprints.
 	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
 		return false
-	if LandExpansionManager._is_reserved_highway_tile(LandExpansionManager.get_tile_for_cell(cell)):
+	if LandExpansionManager.is_cell_unlocked(cell):
 		return false
-	# Never place grass through a building footprint; a one-cell safety ring
-	# keeps blades away from foundations and narrow service clearances.
 	for offset_z in range(-1, 2):
 		for offset_x in range(-1, 2):
 			if is_instance_valid(BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))):
 				return false
-	if _world.has_method("_is_permanent_highway_footprint") and bool(_world.call("_is_permanent_highway_footprint", x, z)):
-		return false
-	if _world.has_method("_is_city_road_footprint") and bool(_world.call("_is_city_road_footprint", x, z)):
-		return false
-	var creek_x := 36.0 + sin(z * 0.045) * 2.0
-	if absf(x - creek_x) < 8.0:
-		return false
-	if x > float(_world.call("_coastline", z)) - 16.0:
-		return false
-	return true
+	return _is_position_allowed(x, z, 16.0)
 
+
+var _placed_positions: Array[Vector2] = []
+
+
+func _minimum_spacing_for_category(category: String) -> float:
+	match category:
+		"trees":
+			return 16.0
+		"dead_trees":
+			return 18.0
+		"shrubs":
+			return 7.0
+		"ground":
+			return 3.4
+		"rocks":
+			return 7.5
+		_:
+			return 5.0
 
 func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
 	if not _world.has_method("_is_natural_detail_position_allowed"):
 		return false
 	if not bool(_world.call("_is_natural_detail_position_allowed", x, z, coast_clearance)):
+		return false
+	# Recheck the live road surface contract at the placement point. The shared
+	# eligibility helper also excludes roads, but this explicit guard prevents
+	# future helper refactors from placing nature on planned/committed streets.
+	if _world.has_method("_is_city_road_footprint") and bool(_world.call("_is_city_road_footprint", x, z)):
+		return false
+	# The system-built motorway landmark campus (including all three towers,
+	# forecourt and landscaped perimeter) is a hard no-vegetation zone.
+	if absf(x - HighwayLandmarkDistrict.DISTRICT_CENTER.x) <= HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS.x + 14.0 and absf(z - HighwayLandmarkDistrict.DISTRICT_CENTER.z) <= HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS.y + 14.0:
 		return false
 	# Keep the starter-city footprint visually open even before adjacent parcels
 	# are purchased. Creek banks remain clear for the dedicated water/stone pass.
@@ -149,7 +137,7 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 	var x_max := LandExpansionManager.COASTLINE_BASE_X + 18.0
 	var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0
 	var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0
-	var candidate_budget := target_count * 5
+	var candidate_budget := target_count * 12
 	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * (x_max - x_min) / (z_max - z_min))))
 	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
 	var eligible: Array[Vector2] = []
@@ -159,18 +147,25 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 			var z := lerpf(z_min, z_max, (float(row) + _rng.randf_range(0.18, 0.82)) / float(rows))
 			if _is_position_allowed(x, z, coast_clearance):
 				eligible.append(Vector2(x, z))
+	eligible.shuffle()
 	if eligible.is_empty():
 		push_warning("[AuthoredNature] No eligible positions for category: " + category)
 		return
-	var placed := mini(target_count, eligible.size())
-	for index in range(placed):
-		var sample_index := mini(int(floor((float(index) + 0.5) * float(eligible.size()) / float(placed))), eligible.size() - 1)
-		var point: Vector2 = eligible[sample_index]
-		var model_name: String
-		if category == "trees" and _rng.randf() < 0.05:
-			model_name = DEAD_TREE_MODELS[_rng.randi_range(0, DEAD_TREE_MODELS.size() - 1)]
-		else:
-			model_name = str(model_names[_rng.randi_range(0, model_names.size() - 1)])
+	var minimum_spacing := _minimum_spacing_for_category(category)
+	var placed := 0
+	for point in eligible:
+		if placed >= target_count:
+			break
+		var spaced := true
+		for previous in _placed_positions:
+			if point.distance_to(previous) < minimum_spacing:
+				spaced = false
+				break
+		if not spaced:
+			continue
+		# Round-robin selection guarantees every catalog model in each category
+		# gets a real instance before any model is repeated.
+		var model_name := str(model_names[placed % model_names.size()])
 		var path := GLTF_ROOT + model_name + ".gltf"
 		if not _batches_by_model.has(path):
 			_batches_by_model[path] = []
@@ -178,6 +173,10 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		var yaw := _rng.randf_range(0.0, TAU)
 		var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, 0.015, point.y))
 		(_batches_by_model[path] as Array).append(base)
+		_placed_positions.append(point)
+		placed += 1
+	if placed < target_count:
+		push_warning("[AuthoredNature] %s placed %d/%d instances after spacing and exclusion rules" % [category, placed, target_count])
 
 
 func _target_model_height(path: String) -> float:
@@ -284,6 +283,7 @@ func _flush_model_batches() -> void:
 		var model_root := Node3D.new()
 		model_root.name = path.get_file().get_basename()
 		add_child(model_root)
+		_loaded_model_paths.append(path)
 		var ground_offset := -lowest_y
 		for part_index in range(source_parts.size()):
 			var part: Dictionary = source_parts[part_index]
