@@ -6,7 +6,7 @@ extends Node3D
 ## Camera3D owns only projection and distance.
 
 @export var zoom_speed: float = 0.045
-@export var min_zoom: float = 20.0
+@export var min_zoom: float = 35.0
 @export var max_zoom: float = 150.0
 @export var world_min_x: float = -300.0
 @export var world_max_x: float = 60.0
