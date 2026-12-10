@@ -105,8 +105,9 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.84, 1.16), "ground")
 	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
 	_flush_model_batches()
-	var total_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
-	print("[AuthoredNature] Placed %d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [total_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
+	var target_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
+	var placed_instances := _placed_positions.size()
+	print("[AuthoredNature] Placed %d/%d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [placed_instances, target_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
 	if _loaded_model_paths.size() != get_model_catalog_paths().size():
 		push_warning("[AuthoredNature] Only %d of 68 catalog models produced renderable mesh batches" % _loaded_model_paths.size())
 
@@ -133,7 +134,10 @@ var _placed_position_coast_clearances: Array[float] = []
 func _minimum_spacing_for_category(category: String) -> float:
 	match category:
 		"trees":
-			return 16.0
+			# The 16 m pass exhausted the available accepted points at 68/72
+			# after dead-tree exclusions. 13.5 m retains clear canopy spacing
+			# while allowing the full low-tier species rotation to fit.
+			return 13.5
 		"dead_trees":
 			return 18.0
 		"shrubs":
@@ -207,7 +211,9 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 	var x_max := NATURE_BELT_MAX_X
 	var z_min := -NATURE_BELT_HALF_DEPTH
 	var z_max := NATURE_BELT_HALF_DEPTH
-	var candidate_budget := target_count * 32
+	# A denser deterministic candidate lattice reduces false shortages
+	# caused by sampling gaps around parcels, roads and the creek.
+	var candidate_budget := target_count * 64
 	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * (x_max - x_min) / (z_max - z_min))))
 	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
 	var eligible: Array[Vector2] = []
