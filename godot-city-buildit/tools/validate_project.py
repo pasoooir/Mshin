@@ -1175,10 +1175,11 @@ if "Vector3(0.0, 0.018, 0.0)" not in world_source:
 if "multimesh.use_colors = true" not in world_source:
     errors.append("Tree instances must use per-instance natural color variation")
 
-# Compatibility-renderer meadow must retain its authored light palette. Guard
-# against the old double-darkening path and camouflage-like biome island meshes.
-if "Broad biome fields are baked into the terrain itself" not in world_source:
-    errors.append("Meadow biome overlays must remain disabled until continuous field rendering is restored")
+# The city floor must not include the retired biome-patch generator at all.
+# Ground colour and height are supplied only by the single flat terrain surface;
+# imported grass remains separate 3D geometry in AuthoredNatureAssetSystem.
+if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_meadow_biome_overlays()" in world_source:
+    errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
