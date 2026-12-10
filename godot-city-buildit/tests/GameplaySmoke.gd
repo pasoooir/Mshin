@@ -1109,6 +1109,7 @@ func _test_camera_motion_limits() -> void:
 	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(169.0, deg_to_rad(5.0)), 170.0), "Orbit rotation must clamp at the absolute +170-degree safety boundary.")
 
 	var camera_probe := CameraControllerScript.new()
+	add_child(camera_probe)
 	camera_probe.current_zoom = 110.0
 	camera_probe._zoom(-1000.0)
 	_check(is_equal_approx(camera_probe.current_zoom, 20.0), "Zoom-in must stop at the safer 20 m minimum camera distance.")
@@ -3350,8 +3351,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	leader.lane_direction = Vector2i(1, 0)
 	follower.route_distance = 8.0
 	leader.route_distance = 9.5
-	follower.global_position = Vector3.ZERO
-	leader.global_position = Vector3(1.5, 0.0, 0.0)
+	follower.position = Vector3.ZERO
+	leader.position = Vector3(1.5, 0.0, 0.0)
 	var previous_fleet: Array[TrafficVehicle] = TrafficManager._active_vehicles.duplicate()
 	TrafficManager._active_vehicles.clear()
 	TrafficManager._active_vehicles.append(follower)
@@ -3383,7 +3384,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(TrafficManager.is_frontmost_vehicle_in_lane(leader), "The leading vehicle with no vehicle ahead in its lane must be eligible for the four-second release.")
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must stop when the same-lane vehicle ahead is inside the minimum safe gap.")
 	leader.route_distance = 1.0
-	leader.global_position = Vector3(0.5, 0.0, 0.0)
+	leader.position = Vector3(0.5, 0.0, 0.0)
 	leader.current_speed = 0.0
 	_check(not TrafficManager._can_overtake_on_right(follower, leader), "A local street with one lane per direction must never permit passing within its narrow carriageway.")
 	TrafficManager._update_city_overtake_state(follower)
@@ -3583,7 +3584,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		_check(highway_vehicle.route.has(road_system.GATEWAY_ROAD_CELL), "Motorway vehicle routes must enter the city through the permanent Gateway.")
 		_check(highway_vehicle.route.any(func(cell): return cell.x > TrafficManager.HIGHWAY_GRID_X), "Motorway vehicle routes must continue beyond the highway boundary into the city road network.")
 		var expected_highway_start := highway_vehicle._lane_position(highway_vehicle.route[0], highway_vehicle.route[1] - highway_vehicle.route[0])
-		_check(highway_vehicle.global_position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
+		_check(highway_vehicle.position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
 		_check(highway_vehicle.route.front() == highway_vehicle.route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
 		highway_vehicle._segment_index = highway_vehicle.route.size() - 1
 		highway_vehicle._process(0.0)
