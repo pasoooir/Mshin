@@ -296,6 +296,31 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Runtime acceptance for the actual imported vegetation placements.
+	# Inspect every real MultiMesh instance and re-run the active-plot eligibility
+	# contract against its world placement; a source-only assertion is insufficient.
+	var nature_system := scene.get_node_or_null("World/WorldPresentation/ImportedNatureAssets") as Node3D
+	if nature_system == null:
+		push_error("[RoadVisualSmoke] Live world is missing ImportedNatureAssets.")
+		await _finish(1, scene, road_system)
+		return
+	var checked_nature_instances := 0
+	for batch_node in nature_system.find_children("*", "MultiMeshInstance3D", true, false):
+		var nature_batch := batch_node as MultiMeshInstance3D
+		if nature_batch.multimesh == null:
+			continue
+		for instance_index in range(nature_batch.multimesh.instance_count):
+			var nature_position := nature_batch.multimesh.get_instance_transform(instance_index).origin
+			if not nature_system.call("_is_plot_grass_position_allowed", nature_position.x, nature_position.z, 0.0):
+				push_error("[RoadVisualSmoke] Imported vegetation occupies an active/buildable plot or its safety buffer at " + str(nature_position))
+				await _finish(1, scene, road_system)
+				return
+			checked_nature_instances += 1
+	if checked_nature_instances <= 0:
+		push_error("[RoadVisualSmoke] No imported nature instances were available for active-plot runtime verification.")
+		await _finish(1, scene, road_system)
+		return
+
 	# Runtime acceptance for the system-built western motorway landmark.
 	# Source-text checks alone cannot prove that the imported GLTF meshes were
 	# instantiated and rendered in the actual game scene.
@@ -389,7 +414,7 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	print("[RoadVisualSmoke] PASS: road rendering and all six imported landmark GLTF trees instantiated with renderable MultiMesh batches; obsolete artificial tree nodes absent.")
+	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
