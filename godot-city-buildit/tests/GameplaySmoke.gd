@@ -2701,10 +2701,10 @@ func _test_camera_inertia_math() -> void:
 	var pinch_out := CameraControllerScript.pinch_zoom_delta(120.0, 180.0, 0.045)
 	_check(pinch_in < 0.0 and pinch_out > 0.0, "Pinching two fingers inward must decrease camera distance (zoom in), while spreading them must increase distance (zoom out).")
 	var zoom_rig := CameraControllerScript.new()
-	zoom_rig.current_zoom = 30.0
+	zoom_rig.current_zoom = 50.0
 	zoom_rig._zoom(pinch_in)
 	var zoomed_in_distance := zoom_rig.current_zoom
-	_check(zoomed_in_distance < 30.0, "Inward pinch must move the camera closer to the city target (zoom in).")
+	_check(zoomed_in_distance < 50.0, "Inward pinch must move the camera closer to the city target (zoom in) while respecting the 35 m minimum.")
 	zoom_rig._zoom(pinch_out)
 	_check(zoom_rig.current_zoom > zoomed_in_distance, "Outward pinch must move the camera farther from the city target (zoom out).")
 	zoom_rig.free()
