@@ -105,6 +105,20 @@ func _run() -> void:
 	rig.call("_on_viewport_size_changed")
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "viewport resize clears stale touch ownership")
 
+	# The startup fly-in must begin from a wider coastal overview, settle on the
+	# documented city framing, and remain immediately interruptible by the player.
+	rig.call("play_startup_intro")
+	_check(bool(rig.get("_startup_intro_played")), "startup camera intro is marked as played")
+	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "startup camera intro uses the existing interruptible tween")
+	_check(rig.global_position.is_equal_approx(Vector3(10.0, 0.0, 14.0)), "startup intro begins from its elevated wide-view ground target")
+	_check(is_equal_approx(float(rig.get("current_zoom")), 145.0), "startup intro begins at the wide overview distance")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(rig.get("_tilt_target_degrees")), 42.0), "startup intro targets the standard city yaw and pitch")
+	_check(rig.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(rig.get("focus_zoom_target")), 110.0), "startup intro settles on the standard city overview")
+	rig.call("adjust_orbit", 1.0)
+	_check(not bool(rig.get("is_focus_animating")), "manual orbit input interrupts the startup intro immediately")
+	rig.call("play_startup_intro")
+	_check(not bool(rig.get("is_focus_animating")), "startup intro cannot replay twice in one scene session")
+
 	rig.queue_free()
 	await get_tree().process_frame
 	if failures == 0:
