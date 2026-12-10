@@ -150,8 +150,8 @@ func _build_landscaping() -> void:
 		Vector3(-216.0, 0.0, -38.0),
 		Vector3(-216.0, 0.0, 0.0),
 		Vector3(-216.0, 0.0, 38.0),
-		Vector3(-112.0, 0.0, -38.0),
-		Vector3(-112.0, 0.0, 0.0),
-		Vector3(-112.0, 0.0, 38.0)
+		Vector3(-200.0, 0.0, 68.0),
+		Vector3(-164.0, 0.0, 68.0),
+		Vector3(-128.0, 0.0, 68.0)
 	]
 	imported_trees.build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)
