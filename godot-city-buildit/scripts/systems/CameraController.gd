@@ -28,6 +28,8 @@ var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
 var _gesture_pointer_ids: Array[int] = []
+var _gesture_last_positions: Dictionary = {}
+var _multi_touch_update_pending: bool = false
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -97,6 +99,11 @@ func _process(delta: float) -> void:
 			_refresh_processing()
 			return
 		is_focus_animating = false
+	if _multi_touch_update_pending and touch_points.size() >= 2:
+		_multi_touch_update_pending = false
+		_update_pinch(_gesture_last_positions)
+	elif touch_points.size() < 2:
+		_multi_touch_update_pending = false
 	var angle_weight := 1.0 - exp(-CAMERA_ANGLE_SMOOTHING * step_delta)
 	var current_yaw := orbit_pivot.rotation_degrees.y
 	var yaw_error := wrapf(_orbit_target_degrees - current_yaw, -180.0, 180.0)
@@ -124,6 +131,7 @@ func _refresh_processing() -> void:
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or angle_pending
+		or _multi_touch_update_pending
 	)
 
 func play_startup_intro() -> void:
@@ -512,9 +520,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_single_touch_position = touch_points[remaining_ids[0]]
 			if touch_points.size() >= 2:
 				_gesture_pointer_ids.clear()
+				_multi_touch_update_pending = false
 				_update_pinch_baseline()
 			else:
 				_gesture_pointer_ids.clear()
+				_gesture_last_positions.clear()
+				_multi_touch_update_pending = false
 				last_pinch_distance = 0.0
 				last_pinch_centroid = Vector2.ZERO
 		_refresh_processing()
@@ -535,7 +546,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_velocity = Vector2.ZERO
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
-			_update_pinch(previous_touch_points)
+			# Defer the two-finger transform until _process so all pointer
+			# updates delivered in this frame are evaluated as one gesture.
+			_multi_touch_update_pending = true
 		_refresh_processing()
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
@@ -549,6 +562,8 @@ func _reset_touch_session() -> void:
 	touch_points.clear()
 	_multi_touch_gesture_active = false
 	_gesture_pointer_ids.clear()
+	_gesture_last_positions.clear()
+	_multi_touch_update_pending = false
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -604,6 +619,11 @@ func _update_pinch_baseline() -> void:
 		_gesture_pointer_ids = [available_ids[0], available_ids[1]]
 	var first: Vector2 = touch_points[_gesture_pointer_ids[0]]
 	var second: Vector2 = touch_points[_gesture_pointer_ids[1]]
+	_gesture_last_positions = {
+		_gesture_pointer_ids[0]: first,
+		_gesture_pointer_ids[1]: second
+	}
+	_multi_touch_update_pending = false
 	last_pinch_distance = first.distance_to(second)
 	last_pinch_centroid = touch_centroid(first, second)
 
@@ -649,6 +669,10 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 			if focal_world != null:
 				_keep_ground_point_under_screen(focal_world, centroid)
 		pan_velocity = Vector2.ZERO
+	_gesture_last_positions = {
+		first_id: first,
+		second_id: second
+	}
 	last_pinch_distance = distance
 	last_pinch_centroid = centroid
 
