@@ -992,7 +992,8 @@ func _ready() -> void:
 		return
 	var placed_positions: Array = imported_render_probe.get("_placed_positions")
 	var placed_clearances: Array = imported_render_probe.get("_placed_position_coast_clearances")
-	if placed_positions.size() != low_nature_instance_budget or placed_clearances.size() != placed_positions.size():
+	var placed_spacings: Array = imported_render_probe.get("_placed_position_minimum_spacings")
+	if placed_positions.size() != low_nature_instance_budget or placed_clearances.size() != placed_positions.size() or placed_spacings.size() != placed_positions.size():
 		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances with incomplete exclusion metadata" % [placed_positions.size(), low_nature_instance_budget])
 		get_tree().quit(1)
 		return
@@ -1000,6 +1001,14 @@ func _ready() -> void:
 	for point_index in range(placed_positions.size()):
 		var point: Vector2 = placed_positions[point_index]
 		var coast_clearance := float(placed_clearances[point_index])
+		var point_spacing := float(placed_spacings[point_index])
+		for previous_index in range(point_index):
+			var previous_point: Vector2 = placed_positions[previous_index]
+			var previous_spacing := float(placed_spacings[previous_index])
+			if point.distance_to(previous_point) + 0.001 < maxf(point_spacing, previous_spacing):
+				push_error("[VisualPresentationSmoke] Production vegetation violates symmetric category spacing between placements %d and %d" % [previous_index, point_index])
+				get_tree().quit(1)
+				return
 		var point_cell := Vector2i(floori(point.x / BuildManager.GRID_SIZE), floori(point.y / BuildManager.GRID_SIZE))
 		var point_inside_boundary := LandExpansionManager.is_cell_inside_coastal_build_boundary(point_cell)
 		var point_unlocked := LandExpansionManager.is_cell_unlocked(point_cell)
