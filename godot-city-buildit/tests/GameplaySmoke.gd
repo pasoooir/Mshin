@@ -1620,11 +1620,14 @@ func _wait_seconds(seconds: float) -> void:
 func _finger_points_to_control(finger: Control, target: Control) -> bool:
 	if not is_instance_valid(finger) or not is_instance_valid(target) or not target.is_visible_in_tree() or not finger.visible:
 		return false
-	var finger_anchor_in_viewport := finger.get_global_transform_with_canvas().origin
+	# Measure the pointer's transformed centre, not its unscaled top-left origin.
+	# TutorialPointerVisual animates scale around its 32px pivot, so the origin
+	# legitimately moves during the tap pulse even while the pointing tip stays
+	# aligned with the target.
+	var finger_center_in_viewport := finger.get_global_transform_with_canvas() * (finger.size * 0.5)
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
 	var expected_pointer_center := target_anchor_in_viewport + Vector2(0.0, 27.0)
-	var expected_anchor_in_viewport := expected_pointer_center - finger.size * 0.5
-	return finger_anchor_in_viewport.distance_to(expected_anchor_in_viewport) <= 8.0
+	return finger_center_in_viewport.distance_to(expected_pointer_center) <= 8.0
 
 
 func _tap_native_control(control: Control) -> void:
