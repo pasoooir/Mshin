@@ -593,6 +593,14 @@ func _ordered_touch_ids() -> Array[int]:
 	return ids
 
 
+# Preserve the ordered-position helper used by validation and camera probes.
+func _ordered_touch_positions() -> Array:
+	var positions: Array = []
+	for pointer_id in _ordered_touch_ids():
+		positions.append(touch_points[pointer_id])
+	return positions
+
+
 func _update_pinch_baseline() -> void:
 	if _gesture_pointer_ids.size() != 2 or not touch_points.has(_gesture_pointer_ids[0]) or not touch_points.has(_gesture_pointer_ids[1]):
 		_gesture_pointer_ids.clear()
