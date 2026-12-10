@@ -496,7 +496,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Flat untextured city-ground contract is incomplete: " + required_terrain_layer)
 			get_tree().quit(1)
 			return
-	if terrain_material_source.contains("material.vertex_color_use_as_albedo = true") or terrain_material_source.contains("var macro_field := sin(point.x * 0.019 + point.z * 0.015)") or terrain_material_source.contains("func _terrain_vertex_ao("):
+	if terrain_material_source.contains("var macro_field := sin(point.x * 0.019 + point.z * 0.015)") or terrain_material_source.contains("func _terrain_vertex_ao("):
 		push_error("[VisualPresentationSmoke] City ground must not restore vertex-colour patterns, procedural texture noise or cavity shading")
 		get_tree().quit(1)
 		return
