@@ -372,6 +372,23 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Produce a second clean landmark evidence image with the HUD/tutorial
+	# overlays hidden and a more northerly angle, so the complete perimeter
+	# arrangement can be inspected without UI occlusion.
+	for overlay_name in ["HUD", "TutorialGuide", "CitizenFeedback"]:
+		var overlay := scene.get_node_or_null(overlay_name)
+		if overlay != null:
+			overlay.visible = false
+	camera_rig.current_zoom = 118.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -20.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("08-landmark-trees-clean.png"):
+		await _finish(1, scene, road_system)
+		return
+
 	print("[RoadVisualSmoke] PASS: road rendering and all six imported landmark GLTF trees instantiated with renderable MultiMesh batches; obsolete artificial tree nodes absent.")
 	await _finish(0, scene, road_system)
 
