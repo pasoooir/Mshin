@@ -11,6 +11,9 @@ signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 var _authored_nature_initialized := false
 var _nature_refresh_queued := false
+# Keep generated ArrayMesh resources alive until their MultiMeshInstance3D
+# children are released; the dummy renderer otherwise drops their mesh RID early.
+var _retained_generated_meshes: Array[Mesh] = []
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
@@ -994,6 +997,8 @@ func _tree_instance_transform(index: int, position: Vector3, height_offset: floa
 	return Transform3D(basis, origin)
 
 func _create_tree_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], height_offset: float) -> MultiMeshInstance3D:
+	if not _retained_generated_meshes.has(mesh):
+		_retained_generated_meshes.append(mesh)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
