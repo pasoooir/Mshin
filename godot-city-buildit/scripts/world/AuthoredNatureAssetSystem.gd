@@ -95,8 +95,12 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	var shrub_count := 24 if quality == "low" else (40 if quality == "balanced" else 56)
 	var ground_count := 170 if quality == "low" else (250 if quality == "balanced" else 330)
 	var rock_count := 84 if quality == "low" else (127 if quality == "balanced" else 170)
-	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
+	# Place the sparse dead-tree species before the broadleaf/conifer canopy
+	# pass. Both are large props and share the global spacing ledger; placing
+	# all live trees first can consume every valid 18 m dead-tree candidate,
+	# leaving all five dead-tree GLTFs without instances in the production batch.
 	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.82, 1.04), "dead_trees")
+	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
 	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.86, 1.14), "shrubs")
 	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.84, 1.16), "ground")
 	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
