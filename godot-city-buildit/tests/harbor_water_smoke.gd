@@ -10,6 +10,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var presentation := WorldPresentationScript.new()
+	get_tree().root.add_child(presentation)
 	presentation.call("_build_passenger_harbor")
 	var harbor := presentation.get_node_or_null("PassengerHarbor")
 	if harbor == null:
@@ -81,7 +82,10 @@ func _run() -> void:
 
 	print("[HarborWaterSmoke] PASS: natural timber pier palette, shoreline connection, and 8-passenger ferry cycle")
 	ferry.queue_free()
-	presentation.free()
+	presentation.queue_free()
+	# Let SceneTree detach every generated MeshInstance before the dummy
+	# RenderingServer releases the imported/generated mesh resources.
+	await get_tree().process_frame
 	get_tree().quit(0)
 
 
