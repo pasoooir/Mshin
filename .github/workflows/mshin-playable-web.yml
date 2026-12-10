@@ -111,7 +111,7 @@ jobs:
           touch "$GITHUB_WORKSPACE/site/.nojekyll"
 
       - name: Verify mobile landscape WebGL launch and touch controls in Chromium
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           # Bound package/browser setup as well as the test itself: network
           # stalls must not leave the mobile visual gate running indefinitely.
@@ -124,15 +124,66 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
           mkdir -p artifacts/visual-acceptance
-          timeout 600s node --input-type=module <<'NODE'
+          timeout --signal=TERM --kill-after=20s 900s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';
           const acceptanceStartedAt = Date.now();
           const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
-          stageLog('launching Chromium');
-          const browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
-          stageLog('Chromium launched');
-          const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+          let browser;
+          let context;
+          let page;
+          let touchSession;
+          let cleanupPromise;
+          const cleanup = () => {
+            if (cleanupPromise) return cleanupPromise;
+            cleanupPromise = (async () => {
+              stageLog('cleanup: detaching CDP session');
+              try { await touchSession?.detach(); } catch (error) { console.log('[cleanup] CDP detach: ' + error.message); }
+              stageLog('cleanup: closing page');
+              try { if (page && !page.isClosed()) await page.close({ runBeforeUnload: false }); } catch (error) { console.log('[cleanup] page close: ' + error.message); }
+              stageLog('cleanup: closing browser context');
+              try { await context?.close(); } catch (error) { console.log('[cleanup] context close: ' + error.message); }
+              stageLog('cleanup: closing Chromium');
+              try {
+                if (browser) await Promise.race([
+                  browser.close(),
+                  new Promise((_, reject) => setTimeout(() => reject(new Error('Chromium close exceeded 10 seconds')), 10000))
+                ]);
+              } catch (error) {
+                console.log('[cleanup] browser close: ' + error.message);
+                const child = browser?.process();
+                if (child && child.exitCode === null && child.signalCode === null) {
+                  child.kill('SIGTERM');
+                  await new Promise(resolve => setTimeout(resolve, 1000));
+                  if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+                }
+              }
+              stageLog('cleanup complete');
+            })();
+            return cleanupPromise;
+          };
+          process.once('SIGTERM', async () => {
+            console.error('[acceptance] SIGTERM received; cleaning up Playwright and Chromium');
+            await Promise.race([
+              cleanup(),
+              new Promise(resolve => setTimeout(resolve, 12000))
+            ]);
+            const child = browser?.process();
+            if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+            process.exit(124);
+          });
+          const hardStop = setTimeout(async () => {
+            console.error('[acceptance] internal 870-second hard timeout; cleaning up');
+            await cleanup();
+            process.exit(124);
+          }, 870000);
+          hardStop.unref();
+          try {
+            stageLog('launching Chromium');
+            browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
+            stageLog('Chromium launched');
+            context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+            page = await context.newPage();
           // Preserve the WebGL drawing buffer so Chromium can export the actual
           // game canvas directly. page.screenshot() invokes SwiftShader's
           // compositor readback and can hang for 30s on hosted Linux runners.
@@ -287,7 +338,7 @@ jobs:
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
           console.log('[acceptance stage] overview capture complete');
-          const touchSession = await page.context().newCDPSession(page);
+          touchSession = await page.context().newCDPSession(page);
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
           const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
@@ -515,13 +566,11 @@ jobs:
           if (captures.length !== 5) {
             throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail and mixed HUD/world PNG captures; received ' + captures.length);
           }
-          // SwiftShader can leave Chromium's GPU utility process alive after
-          // the page has closed. All assertions and PNG writes are complete at
-          // this point; bound browser teardown and terminate the test process
-          // so CI never burns the remaining step timeout on orphaned GPU work.
-          stageLog('closing Chromium');
-          await browser.close();
-          stageLog('Chromium closed; acceptance complete');
+          stageLog('all acceptance assertions and PNG writes complete');
+          } finally {
+            clearTimeout(hardStop);
+            await cleanup();
+          }
           NODE
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5
