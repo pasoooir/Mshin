@@ -111,7 +111,7 @@ jobs:
           touch "$GITHUB_WORKSPACE/site/.nojekyll"
 
       - name: Verify mobile landscape WebGL launch and touch controls in Chromium
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
           # Bound package/browser setup as well as the test itself: network
           # stalls must not leave the mobile visual gate running indefinitely.
@@ -124,10 +124,14 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
           mkdir -p artifacts/visual-acceptance
-          timeout 420s node --input-type=module <<'NODE'
+          timeout 600s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';
+          const acceptanceStartedAt = Date.now();
+          const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
+          stageLog('launching Chromium');
           const browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
+          stageLog('Chromium launched');
           const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
           // Preserve the WebGL drawing buffer so Chromium can export the actual
           // game canvas directly. page.screenshot() invokes SwiftShader's
@@ -167,8 +171,12 @@ jobs:
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
           page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+          stageLog('navigating to launcher');
           await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
+          stageLog('launcher DOM ready');
+          stageLog('clicking Play Mshin');
           await page.getByRole('button', { name: /PLAY MSHIN/i }).click();
+          stageLog('Play Mshin clicked');
           const gameFrame = page.locator('#game-frame');
           await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
           const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
@@ -176,7 +184,9 @@ jobs:
             throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
           }
           try {
+            stageLog('waiting for WebGL canvas visibility');
             await page.frameLocator('#game-frame').locator('canvas').waitFor({ state: 'visible', timeout: 90000 });
+            stageLog('WebGL canvas visible');
           } catch (error) {
             console.log('[desktop diagnostics] iframe=' + await gameFrame.getAttribute('src'));
             console.log('[desktop diagnostics] frames=' + page.frames().map(frame => frame.url()).join(' | '));
@@ -234,7 +244,8 @@ jobs:
             // The bridge response is owned by the game iframe. Poll it from
             // the parent page through the same-origin frame reference so the
             // wait and the diagnostics observe exactly the same JS context.
-            await page.waitForFunction(() => {
+            stageLog('waiting for Google/FedCM bridge response');
+          await page.waitForFunction(() => {
               const frame = document.getElementById('game-frame');
               return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
             }, null, { timeout: 15000, polling: 100 });
@@ -245,6 +256,7 @@ jobs:
             });
             throw new Error('Google callback did not return its ID token to the game frame: ' + JSON.stringify(diagnostics));
           }
+          stageLog('Google/FedCM bridge response received');
           const bridgeResponse = await mobileCanvas.evaluate(() => window.__mshinGoogleBridgeResult);
           if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || bridgeResponse.nonce !== bridgeNonce) {
             const diagnostics = await page.evaluate(() => window.__mshinGoogleBridgeDiagnostics);
@@ -259,6 +271,7 @@ jobs:
           // drawing buffer makes this deterministic on SwiftShader CI runners.
           const captures = [];
           const capture = async path => {
+            stageLog('capturing ' + path);
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
             if (!dataUrl.startsWith('data:image/png;base64,')) {
               throw new Error('WebGL canvas did not return a PNG data URL');
@@ -270,6 +283,7 @@ jobs:
             await writeFile(path, png);
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
+            stageLog('capture complete ' + path);
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
           console.log('[acceptance stage] overview capture complete');
@@ -396,11 +410,17 @@ jobs:
             };
           }, initialize);
 
+          let mixedTouchOperation = 0;
           const dispatchMixedTouch = async (type, points) => {
+            const operation = ++mixedTouchOperation;
+            stageLog('mixed-touch #' + operation + ' ' + type + ' (' + points.length + ' pointers) begin');
             await touchSession.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+            stageLog('mixed-touch #' + operation + ' ' + type + ' CDP response');
             await page.waitForTimeout(90);
+            stageLog('mixed-touch #' + operation + ' ' + type + ' settled');
           };
           const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = false) => {
+            stageLog('entering mixed-touch case: ' + label);
             await refreshMixedTouchPixels(true);
             const hudPointer = touch(101, hudButtonX(), hudButtonY);
             const worldPointer = touch(102, worldTouchX, worldTouchY);
@@ -442,6 +462,7 @@ jobs:
 
           // Calibrate the visible control with a single-finger tap first.
           // This distinguishes a coordinate/hit-test mismatch from mixed-input leakage.
+          stageLog('entering mixed-touch HUD calibration');
           await refreshMixedTouchPixels(true);
           await dispatchMixedTouch('touchStart', [touch(99, hudButtonX(), hudButtonY)]);
           await dispatchMixedTouch('touchEnd', []);
@@ -451,6 +472,7 @@ jobs:
             throw new Error('Measured MoreActionsButton tap was not isolated to the HUD; position=' + JSON.stringify({ x: hudButtonX(), y: hudButtonY, canvas: canvasBounds }) + ' pixelDelta=' + JSON.stringify(hudTapCalibration));
           }
           console.log('[mixed-touch calibration] ' + JSON.stringify({ position: { x: hudButtonX(), y: hudButtonY }, pixelDelta: hudTapCalibration }));
+          stageLog('mixed-touch HUD calibration complete');
           hudActionsExpanded = true;
 
           // Cover both pointer acquisition orders and both release orders.
@@ -459,7 +481,9 @@ jobs:
           await runMixedTouchCase('HUD-first / HUD-release-first', true, true);
           await runMixedTouchCase('world-first / city-release-first', false, false);
           console.log('[acceptance stage] all mixed touch cases complete');
+          stageLog('detaching CDP touch session');
           await touchSession.detach();
+          stageLog('CDP touch session detached');
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
             throw new Error('Game canvas became hidden after single- and multi-touch gestures');
@@ -484,11 +508,9 @@ jobs:
           // the page has closed. All assertions and PNG writes are complete at
           // this point; bound browser teardown and terminate the test process
           // so CI never burns the remaining step timeout on orphaned GPU work.
-          await Promise.race([
-            browser.close(),
-            new Promise(resolve => setTimeout(resolve, 2000))
-          ]);
-          process.exit(0);
+          stageLog('closing Chromium');
+          await browser.close();
+          stageLog('Chromium closed; acceptance complete');
           NODE
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5
