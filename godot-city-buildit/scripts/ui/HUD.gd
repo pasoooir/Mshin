@@ -6661,12 +6661,11 @@ func _show_settings_panel() -> void:
 
 	var audio_row := GridContainer.new()
 	audio_row.name = "SettingsAudioToggles"
-	audio_row.columns = 2
+	audio_row.columns = 1
 	audio_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	audio_row.add_theme_constant_override("h_separation", 12 * compact_scale)
 	audio_row.add_theme_constant_override("v_separation", 8)
 	audio_content.add_child(audio_row)
-	_add_settings_switch(audio_row, "MusicToggle", "Music", AudioManager.music_enabled, AudioManager.set_music_enabled)
 	_add_settings_switch(audio_row, "SfxToggle", "Sound effects", AudioManager.sfx_enabled, AudioManager.set_sfx_enabled)
 	var volume_heading := Label.new()
 	volume_heading.name = "SettingsVolumeHeading"
@@ -6675,8 +6674,6 @@ func _show_settings_panel() -> void:
 	volume_heading.add_theme_color_override("font_color", Color("#A9E9FA"))
 	audio_content.add_child(volume_heading)
 	_add_audio_setting_slider(audio_content, "SettingsMasterVolume", "Master volume", AudioManager.master_volume, AudioManager.set_master_volume)
-	_add_audio_setting_slider(audio_content, "SettingsMusicVolume", "Music volume", AudioManager.music_volume, AudioManager.set_music_volume)
-	_add_audio_setting_slider(audio_content, "SettingsAmbientVolume", "City ambience", AudioManager.ambient_volume, AudioManager.set_ambient_volume)
 	_add_audio_setting_slider(audio_content, "SettingsSfxVolume", "Sound effects", AudioManager.sfx_volume, AudioManager.set_sfx_volume)
 
 	var actions := GridContainer.new()
@@ -7201,8 +7198,6 @@ func _show_settings_about() -> void:
 	audio_heading.text = "ADVANCED VOLUME"
 	content.add_child(audio_heading)
 	_add_audio_setting_slider(content, "MasterVolumeSlider", "Master volume", AudioManager.master_volume, AudioManager.set_master_volume)
-	_add_audio_setting_slider(content, "MusicVolumeSlider", "Music volume", AudioManager.music_volume, AudioManager.set_music_volume)
-	_add_audio_setting_slider(content, "AmbientVolumeSlider", "City ambience", AudioManager.ambient_volume, AudioManager.set_ambient_volume)
 	_add_audio_setting_slider(content, "SfxVolumeSlider", "Sound effects", AudioManager.sfx_volume, AudioManager.set_sfx_volume)
 	var benchmark := Button.new()
 	benchmark.name = "RunDeviceBenchmarkButton"
@@ -7658,11 +7653,7 @@ func _add_audio_setting_slider(parent: VBoxContainer, node_name: String, label_t
 
 func _reset_audio_settings() -> void:
 	AudioManager.set_master_volume(0.8)
-	AudioManager.set_music_volume(0.42)
-	AudioManager.set_ambient_volume(0.24)
 	AudioManager.set_sfx_volume(0.72)
-	AudioManager.set_music_enabled(true)
-	AudioManager.set_ambient_enabled(true)
 	AudioManager.set_sfx_enabled(true)
 	HapticsManager.set_enabled(true)
 	GraphicsSettingsManager.set_quality("balanced")
