@@ -119,30 +119,24 @@ func _run() -> void:
 		return
 	categories.current_tab = 1
 	await process_frame
-	var original_music_enabled := bool(audio_manager.music_enabled)
 	var original_sfx_enabled := bool(audio_manager.sfx_enabled)
-	var music_toggle := hud.find_child("MusicToggle", true, false) as Button
 	var sfx_toggle := hud.find_child("SfxToggle", true, false) as Button
-	if music_toggle == null or sfx_toggle == null:
-		push_error("[NotificationPreferencesSmoke] Music and sound switches are missing.")
+	if sfx_toggle == null:
+		push_error("[NotificationPreferencesSmoke] Sound effects switch is missing.")
 		quit(1)
 		return
 	# Exercise the same toggled signal used by mouse and touch input after
 	# switching to the Sound category; this avoids tapping controls in a
 	# non-active tab while still validating the live AudioManager callbacks.
-	music_toggle.button_pressed = not original_music_enabled
-	music_toggle.toggled.emit(not original_music_enabled)
 	sfx_toggle.button_pressed = not original_sfx_enabled
 	sfx_toggle.toggled.emit(not original_sfx_enabled)
 	await create_timer(0.8).timeout
 	var saved_toggle_state: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_manager.get_active_save_path()))
 	var saved_toggle_audio: Dictionary = saved_toggle_state.get("preferences", {}).get("audio", {}) if saved_toggle_state is Dictionary else {}
-	if bool(saved_toggle_audio.get("music_enabled", original_music_enabled)) != (not original_music_enabled) or bool(saved_toggle_audio.get("sfx_enabled", original_sfx_enabled)) != (not original_sfx_enabled):
-		push_error("[NotificationPreferencesSmoke] Music and sound switches did not persist to the player JSON.")
+	if saved_toggle_audio.has("music_enabled") or saved_toggle_audio.has("ambient_enabled") or bool(saved_toggle_audio.get("sfx_enabled", original_sfx_enabled)) != (not original_sfx_enabled):
+		push_error("[NotificationPreferencesSmoke] Sound effects preference did not persist cleanly without legacy background-audio settings.")
 		quit(1)
 		return
-	music_toggle.button_pressed = original_music_enabled
-	music_toggle.toggled.emit(original_music_enabled)
 	sfx_toggle.button_pressed = original_sfx_enabled
 	sfx_toggle.toggled.emit(original_sfx_enabled)
 	await create_timer(0.8).timeout
