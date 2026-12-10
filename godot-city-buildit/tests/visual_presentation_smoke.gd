@@ -172,7 +172,6 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
 		get_tree().quit(1)
 		return
-	presentation._build_meadow_biome_overlays()
 	if presentation.get_node_or_null("MeadowBiomePatches") != null:
 		push_error("[VisualPresentationSmoke] Disconnected biome islands must not be rendered over the continuous meadow")
 		get_tree().quit(1)
@@ -492,7 +491,6 @@ func _ready() -> void:
 		"material.albedo_color = Color(\"#668A4D\")",
 		"material.roughness = 1.0",
 		"surface.add_vertex(terrain_point)",
-		"func _build_meadow_biome_overlays() -> void:"
 	]:
 		if not terrain_material_source.contains(required_terrain_layer):
 			push_error("[VisualPresentationSmoke] Flat untextured city-ground contract is incomplete: " + required_terrain_layer)
