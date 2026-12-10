@@ -322,8 +322,15 @@ func _ready() -> void:
 		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
 		"_is_city_road_footprint",
-		"var candidate_budget := target_count * 3",
-		"var horizontal_scale := scale_value * 3.0",
+		"var candidate_budget := target_count * 12",
+		"_minimum_spacing_for_category(category)",
+		"_placed_positions.append(point)",
+		"_scatter_models(TREE_MODELS, tree_count",
+		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
+		"_scatter_models(SHRUB_MODELS, shrub_count",
+		"_scatter_models(GROUND_MODELS, ground_count",
+		"_scatter_models(ROCK_MODELS, rock_count",
+		"HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS",
 		"multimesh.instance_count = transforms.size()",
 		"return lerpf(0.72, 0.92, variation)",
 		"return lerpf(0.95, 1.25, variation)"
@@ -600,6 +607,16 @@ func _ready() -> void:
 	plot_grass_system.name = "PlotGrassSmokeSystem"
 	add_child(plot_grass_system)
 	plot_grass_system._world = presentation
+	if plot_grass_system._is_plot_grass_position_allowed(0.5, 0.5):
+		push_error("[VisualPresentationSmoke] Imported nature must never spawn on owned/buildable active land, even when no building occupies the plot")
+		plot_grass_system.free()
+		get_tree().quit(1)
+		return
+	if plot_grass_system._is_position_allowed(-164.0, 4.0, 18.0):
+		push_error("[VisualPresentationSmoke] Imported nature must leave the complete system-built highway tower district clear")
+		plot_grass_system.free()
+		get_tree().quit(1)
+		return
 	if not BuildManager.building_cells.is_empty():
 		var occupied_cell: Vector2i = BuildManager.building_cells.keys()[0]
 		var occupied_world := BuildManager.grid_to_world(occupied_cell)
