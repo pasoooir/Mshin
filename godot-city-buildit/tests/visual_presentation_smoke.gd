@@ -1049,8 +1049,13 @@ func _ready() -> void:
 	print("[VisualPresentationSmoke] PASS: production GLTF vegetation scatter, exclusion rules, spatial coverage and MultiMesh rendering")
 
 	imported_render_probe.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	tree_batch.queue_free()
+	await get_tree().process_frame
 	presentation.queue_free()
+	await get_tree().process_frame
 	main_instance.queue_free()
+	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().quit(0)
