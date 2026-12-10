@@ -37,10 +37,12 @@ func _ready() -> void:
 		"var z_min := -NATURE_BELT_HALF_DEPTH",
 		"var z_max := NATURE_BELT_HALF_DEPTH",
 		"func _minimum_spacing_for_category(category: String)",
-		"return lerpf(4.2, 6.8, variation)",
-		"return lerpf(5.8, 9.2, variation)",
-		"return lerpf(0.72, 0.92, variation)",
-		"return lerpf(0.95, 1.25, variation)"
+		"return lerpf(4.5, 6.5, variation)",
+		"return lerpf(8.0, 10.0, variation)",
+		"return lerpf(0.38, 0.58, variation)",
+		"return lerpf(0.65, 0.95, variation)",
+		"func _build_model_normalization_transform(source_lowest_y: float, model_normalization: float) -> Transform3D", 
+		"placement * normalized_source_transform * local_transform"
 	]:
 		if not imported_nature_source.contains(nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
@@ -57,12 +59,45 @@ func _ready() -> void:
 	var nature_height_probe := AuthoredNatureAssetSystemScript.new()
 	var short_grass_height := nature_height_probe._target_model_height("Grass_Common_Short.gltf")
 	var tall_grass_height := nature_height_probe._target_model_height("Grass_Common_Tall.gltf")
-	var tree_height := nature_height_probe._target_model_height("CommonTree_1.gltf")
-	if short_grass_height < 0.72 or short_grass_height > 0.92 or tall_grass_height < 0.95 or tall_grass_height > 1.25 or tree_height < 5.8 or tree_height > 9.2:
-		push_error("[VisualPresentationSmoke] Imported GLTF vegetation height normalization is outside the authored species ranges")
+	var bush_height := nature_height_probe._target_model_height("Bush_Common.gltf")
+	var common_tree_height := nature_height_probe._target_model_height("CommonTree_1.gltf")
+	var pine_height := nature_height_probe._target_model_height("Pine_1.gltf")
+	var dead_tree_height := nature_height_probe._target_model_height("DeadTree_1.gltf")
+	if short_grass_height < 0.38 or short_grass_height > 0.58 or tall_grass_height < 0.65 or tall_grass_height > 0.95:
+		push_error("[VisualPresentationSmoke] Grass height tiers do not preserve short/tall proportions")
 		nature_height_probe.free()
 		get_tree().quit(1)
 		return
+	if bush_height < 1.0 or bush_height > 1.5 or common_tree_height < 6.0 or common_tree_height > 8.0 or pine_height < 8.0 or pine_height > 10.0 or dead_tree_height < 4.5 or dead_tree_height > 6.5:
+		push_error("[VisualPresentationSmoke] Tree, pine, shrub and dead-tree scale hierarchy regressed")
+		nature_height_probe.free()
+		get_tree().quit(1)
+		return
+	if pine_height <= bush_height * 4.0 or common_tree_height <= bush_height * 3.5 or tall_grass_height <= short_grass_height:
+		push_error("[VisualPresentationSmoke] Imported vegetation classes have insufficient relative size separation")
+		nature_height_probe.free()
+		get_tree().quit(1)
+		return
+	var ground_alignment := AuthoredNatureAssetSystemScript._build_model_normalization_transform(-2.0, 3.0)
+	var normalized_bottom := ground_alignment * Vector3(0.0, -2.0, 0.0)
+	var normalized_top := ground_alignment * Vector3(0.0, 2.0, 0.0)
+	if absf(normalized_bottom.y) > 0.0001 or absf((normalized_top.y - normalized_bottom.y) - 12.0) > 0.0001:
+		push_error("[VisualPresentationSmoke] Imported GLTF source-space normalization does not preserve exact target height and ground contact")
+		nature_height_probe.free()
+		get_tree().quit(1)
+		return
+	for model_path in AuthoredNatureAssetSystemScript.get_model_catalog_paths():
+		if not ResourceLoader.exists(model_path):
+			push_error("[VisualPresentationSmoke] Imported vegetation model is missing from the 68-model scale catalog: " + model_path)
+			nature_height_probe.free()
+			get_tree().quit(1)
+			return
+		var target_height := nature_height_probe._target_model_height(model_path)
+		if target_height <= 0.0:
+			push_error("[VisualPresentationSmoke] Imported vegetation model has no valid normalized height: " + model_path)
+			nature_height_probe.free()
+			get_tree().quit(1)
+			return
 	nature_height_probe.free()
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
