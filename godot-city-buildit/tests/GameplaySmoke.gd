@@ -1109,6 +1109,15 @@ func _test_camera_motion_limits() -> void:
 	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(169.0, deg_to_rad(5.0)), 170.0), "Orbit rotation must clamp at the absolute +170-degree safety boundary.")
 
 	var camera_probe := CameraControllerScript.new()
+	var camera_probe_orbit := Node3D.new()
+	camera_probe_orbit.name = "OrbitPivot"
+	var camera_probe_tilt := Node3D.new()
+	camera_probe_tilt.name = "TiltPivot"
+	var camera_probe_camera := Camera3D.new()
+	camera_probe_camera.name = "Camera3D"
+	camera_probe_tilt.add_child(camera_probe_camera)
+	camera_probe_orbit.add_child(camera_probe_tilt)
+	camera_probe.add_child(camera_probe_orbit)
 	add_child(camera_probe)
 	camera_probe.current_zoom = 110.0
 	camera_probe._zoom(-1000.0)
@@ -2669,6 +2678,9 @@ func _test_camera_focus_math() -> void:
 	focus_rig.current_zoom = 30.0
 	focus_rig.focus_on(target, 18.0)
 	_check(is_equal_approx(focus_rig.focus_zoom_target, 20.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
+	# This probe only verifies the requested tween targets. Stop the active tween
+	# before deferred deletion so no transform callback can outlive its fixture.
+	focus_rig._cancel_focus_transition(true)
 	focus_rig.queue_free()
 
 func _test_camera_inertia_math() -> void:
@@ -3391,7 +3403,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(not follower.city_overtake_active, "A slower leader must be followed safely instead of triggering an unsafe local-road lane change.")
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A local-road follower must remain behind its stopped leader when no passing lane exists.")
 	leader.route_distance = 9.5
-	leader.global_position = Vector3(1.5, 0.0, 0.0)
+	leader.position = Vector3(1.5, 0.0, 0.0)
 	follower.congestion_release_active = true
 	_check(is_equal_approx(TrafficManager.get_safe_vehicle_speed(follower, 40.0), 0.0), "A follower must never bypass its stopped leader, even if its release flag is set.")
 	leader.congestion_release_active = true
@@ -3630,7 +3642,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	emergency_home.definition = {"category": "residential", "size": Vector2i(2, 2), "service_demand": 1}
 	emergency_home.status = "completed"
 	emergency_home.grid_pos = Vector2i(1, 1)
-	emergency_home.global_position = Vector3.ZERO
+	emergency_home.position = Vector3.ZERO
 	emergency_home.current_population = 100
 	emergency_home.set_meta("immigration_population_initialized", true)
 	world.add_child(emergency_home)
@@ -3640,7 +3652,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	emergency_power.definition = BuildManager.building_types["power_wind"]
 	emergency_power.status = "completed"
 	emergency_power.grid_pos = Vector2i(0, 1)
-	emergency_power.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
+	emergency_power.position = BuildManager.grid_to_world(Vector2i(0, 1))
 	world.add_child(emergency_power)
 	BuildManager.buildings[emergency_power.building_id] = emergency_power
 	var emergency_water := FireHazardTestBuilding.new()
@@ -3648,7 +3660,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	emergency_water.definition = BuildManager.building_types["water_tower"]
 	emergency_water.status = "completed"
 	emergency_water.grid_pos = Vector2i(0, 1)
-	emergency_water.global_position = BuildManager.grid_to_world(Vector2i(0, 1))
+	emergency_water.position = BuildManager.grid_to_world(Vector2i(0, 1))
 	world.add_child(emergency_water)
 	BuildManager.buildings[emergency_water.building_id] = emergency_water
 	var police_station := FireHazardTestBuilding.new()
@@ -3657,7 +3669,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	police_station.grid_pos = Vector2i(0, 1)
 	police_station.definition = {"service_group": "police", "size": Vector2i(2, 2)}
 	police_station.status = "completed"
-	police_station.global_position = BuildManager.grid_to_world(police_station.grid_pos) + Vector3(1.0, 0.0, 1.0)
+	police_station.position = BuildManager.grid_to_world(police_station.grid_pos) + Vector3(1.0, 0.0, 1.0)
 	world.add_child(police_station)
 	BuildManager.buildings[police_station.building_id] = police_station
 	ServiceManager.recalculate_from_buildings()
@@ -3672,13 +3684,13 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(is_instance_valid(police_vehicle) and police_vehicle.vehicle_kind == "police", "An operational police station must automatically dispatch a police vehicle.")
 	if is_instance_valid(police_vehicle):
 		_check(police_vehicle.station_building_id == police_station.building_id, "Police patrol vehicle must retain its originating station identity.")
-		_check(police_vehicle.global_position.distance_to(police_station.global_position) > 2.0 and police_vehicle.global_position.distance_to(police_station.global_position) < 3.0, "Police vehicle must spawn at the station exit before entering its patrol route.")
+		_check(police_vehicle.position.distance_to(police_station.position) > 2.0 and police_vehicle.position.distance_to(police_station.position) < 3.0, "Police vehicle must spawn at the station exit before entering its patrol route.")
 		if DisplayServer.get_name() != "headless":
 			_check(police_vehicle.get_node_or_null("EmergencyLightbar") != null, "Police vehicle must visibly carry an emergency lightbar.")
-		var police_exit_position := police_vehicle.global_position
+		var police_exit_position := police_vehicle.position
 		TrafficManager._update_junction_controllers(0.1)
 		police_vehicle._process(0.2)
-		_check(police_vehicle.global_position.distance_to(police_exit_position) > 0.1, "Police vehicle must leave its station exit and advance onto the patrol route.")
+		_check(police_vehicle.position.distance_to(police_exit_position) > 0.1, "Police vehicle must leave its station exit and advance onto the patrol route.")
 
 	var fire_station := FireHazardTestBuilding.new()
 	fire_station.building_id = "traffic-smoke-fire"
@@ -3686,7 +3698,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	fire_station.grid_pos = Vector2i(1, 1)
 	fire_station.definition = {"service_group": "fire", "size": Vector2i.ONE}
 	fire_station.status = "completed"
-	fire_station.global_position = BuildManager.grid_to_world(fire_station.grid_pos)
+	fire_station.position = BuildManager.grid_to_world(fire_station.grid_pos)
 	world.add_child(fire_station)
 	BuildManager.buildings[fire_station.building_id] = fire_station
 	ServiceManager.recalculate_from_buildings()
@@ -3699,11 +3711,11 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	if is_instance_valid(fire_vehicle):
 		if DisplayServer.get_name() != "headless":
 			_check(fire_vehicle.get_node_or_null("EmergencyLightbar") != null and fire_vehicle.get_node_or_null("FireEquipment") != null, "Fire engine must show its emergency lights and fire-service equipment.")
-		_check(fire_vehicle.global_position.distance_to(fire_station.global_position) > 1.0 and fire_vehicle.global_position.distance_to(fire_station.global_position) < 2.0, "Fire engine must spawn at the fire station exit before entering its route.")
-		var fire_exit_position := fire_vehicle.global_position
+		_check(fire_vehicle.position.distance_to(fire_station.position) > 1.0 and fire_vehicle.position.distance_to(fire_station.position) < 2.0, "Fire engine must spawn at the fire station exit before entering its route.")
+		var fire_exit_position := fire_vehicle.position
 		TrafficManager._update_junction_controllers(0.1)
 		fire_vehicle._process(0.2)
-		_check(fire_vehicle.global_position.distance_to(fire_exit_position) > 0.1, "Fire engine must leave its station exit and advance onto the response route.")
+		_check(fire_vehicle.position.distance_to(fire_exit_position) > 0.1, "Fire engine must leave its station exit and advance onto the response route.")
 
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
