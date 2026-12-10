@@ -15,11 +15,11 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var tree_count := 36 if quality == \"low\" else (54 if quality == \"balanced\" else 72)",
-		"var dead_tree_count := 5 if quality == \"low\" else (8 if quality == \"balanced\" else 10)",
-		"var shrub_count := 8 if quality == \"low\" else (16 if quality == \"balanced\" else 24)",
-		"var ground_count := 66 if quality == \"low\" else (132 if quality == \"balanced\" else 176)",
-		"var rock_count := 48 if quality == \"low\" else (96 if quality == \"balanced\" else 120)",
+		"var tree_count := 72 if quality == \"low\" else (108 if quality == \"balanced\" else 144)",
+		"var dead_tree_count := 10 if quality == \"low\" else (15 if quality == \"balanced\" else 20)",
+		"var shrub_count := 24 if quality == \"low\" else (40 if quality == \"balanced\" else 56)",
+		"var ground_count := 170 if quality == \"low\" else (250 if quality == \"balanced\" else 330)",
+		"var rock_count := 84 if quality == \"low\" else (127 if quality == \"balanced\" else 170)",
 		"_scatter_models(TREE_MODELS, tree_count",
 		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
 		"_scatter_models(SHRUB_MODELS, shrub_count",
@@ -56,9 +56,9 @@ func _ready() -> void:
 	# Low quality is the fresh-install mobile default. It must still look like a
 	# living landscape: keep every authored species visible and repeat them enough
 	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
-	var low_nature_instance_budget := 36 + 5 + 8 + 66 + 48
+	var low_nature_instance_budget := 72 + 10 + 24 + 170 + 84
 	if low_nature_instance_budget != 163:
-		push_error("[VisualPresentationSmoke] Low-tier vegetation budget must retain 163 visible 3D instances")
+		push_error("[VisualPresentationSmoke] Low-tier vegetation budget must retain 360 visible 3D instances")
 		get_tree().quit(1)
 		return
 	var nature_height_probe := AuthoredNatureAssetSystemScript.new()
@@ -1019,8 +1019,8 @@ func _ready() -> void:
 			clampi(floori((point.y + 136.0) / 272.0 * 4.0), 0, 3)
 		)
 		covered_sectors[sector_key] = true
-	if covered_sectors.size() < 12:
-		push_error("[VisualPresentationSmoke] Production vegetation is spatially concentrated in only %d/16 nature sectors" % covered_sectors.size())
+	if covered_sectors.size() != 16:
+		push_error("[VisualPresentationSmoke] Production vegetation is spatially concentrated in only %d/16 nature sectors; all 16 must receive placements" % covered_sectors.size())
 		get_tree().quit(1)
 		return
 
