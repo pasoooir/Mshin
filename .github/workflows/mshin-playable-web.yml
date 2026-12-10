@@ -134,28 +134,40 @@ jobs:
           let page;
           let touchSession;
           let cleanupPromise;
+          const boundedCleanupStep = async (label, operation, timeoutMs = 5000) => {
+            let timer;
+            try {
+              await Promise.race([
+                Promise.resolve().then(operation),
+                new Promise((_, reject) => {
+                  timer = setTimeout(() => reject(new Error(label + ' exceeded ' + timeoutMs + 'ms')), timeoutMs);
+                })
+              ]);
+            } catch (error) {
+              console.log('[cleanup] ' + label + ': ' + error.message);
+            } finally {
+              if (timer) clearTimeout(timer);
+            }
+          };
           const cleanup = () => {
             if (cleanupPromise) return cleanupPromise;
             cleanupPromise = (async () => {
               stageLog('cleanup: detaching CDP session');
-              try { await touchSession?.detach(); } catch (error) { console.log('[cleanup] CDP detach: ' + error.message); }
+              await boundedCleanupStep('CDP detach', () => touchSession?.detach());
               stageLog('cleanup: closing page');
-              try { if (page && !page.isClosed()) await page.close({ runBeforeUnload: false }); } catch (error) { console.log('[cleanup] page close: ' + error.message); }
+              await boundedCleanupStep('page close', () => page && !page.isClosed() ? page.close({ runBeforeUnload: false }) : undefined);
               stageLog('cleanup: closing browser context');
-              try { await context?.close(); } catch (error) { console.log('[cleanup] context close: ' + error.message); }
+              await boundedCleanupStep('context close', () => context?.close());
               stageLog('cleanup: closing Chromium');
-              try {
-                if (browser) await Promise.race([
-                  browser.close(),
-                  new Promise((_, reject) => setTimeout(() => reject(new Error('Chromium close exceeded 10 seconds')), 10000))
-                ]);
-              } catch (error) {
-                console.log('[cleanup] browser close: ' + error.message);
-                const child = browser?.process();
-                if (child && child.exitCode === null && child.signalCode === null) {
-                  child.kill('SIGTERM');
-                  await new Promise(resolve => setTimeout(resolve, 1000));
-                  if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+              await boundedCleanupStep('Chromium close', () => browser?.close(), 10000);
+              const child = browser?.process();
+              if (child && child.exitCode === null && child.signalCode === null) {
+                console.log('[cleanup] Chromium process remains alive; sending SIGTERM');
+                child.kill('SIGTERM');
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                if (child.exitCode === null && child.signalCode === null) {
+                  console.log('[cleanup] Chromium did not exit; sending SIGKILL');
+                  child.kill('SIGKILL');
                 }
               }
               stageLog('cleanup complete');
