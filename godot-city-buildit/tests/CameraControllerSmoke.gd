@@ -41,7 +41,7 @@ func _run() -> void:
 	rig.call("adjust_orbit", -10000.0)
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 170.0) < 0.01, "orbit lower limit is the absolute -170 degree boundary")
 	rig.call("adjust_orbit", 85.0)
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit input applies in the same event")
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 85.0) < 0.01, "orbit input applies in the same event after the -170 degree boundary")
 	rig.call("adjust_tilt", 100.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 90.0) < 0.01, "top-down tilt bound")
 	rig.call("adjust_tilt", -1000.0)
