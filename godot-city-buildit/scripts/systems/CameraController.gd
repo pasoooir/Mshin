@@ -341,14 +341,19 @@ func adjust_orbit(delta_degrees: float) -> void:
 		ORBIT_MIN_DEGREES,
 		ORBIT_MAX_DEGREES
 	)
-	# Let _process interpolate toward the new target; never snap the camera during a drag.
+	# Apply the small accepted gesture delta immediately; this preserves direct touch response.
+	# Frame smoothing remains responsible for settling residual keyboard/desktop input.
+	if is_instance_valid(orbit_pivot):
+		orbit_pivot.rotation_degrees.y = _orbit_target_degrees
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
-	# Apply tilt through the frame-rate-independent angle smoother while the gesture is active.
+	# Keep tilt responsive during the active gesture and clamp before applying it.
+	camera_pitch_degrees = _tilt_target_degrees
+	_update_camera_transform()
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
