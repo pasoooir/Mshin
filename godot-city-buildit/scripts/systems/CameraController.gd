@@ -491,6 +491,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
+			var released_gesture_pointer := _gesture_pointer_ids.has(event.index)
 			touch_points.erase(event.index)
 			# Preserve the explicit multi-touch release safety contract: pinch
 			# motion must never leave a residual pan velocity after release.
@@ -504,7 +505,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				var remaining_ids: Array = touch_points.keys()
 				_last_single_touch_position = touch_points[remaining_ids[0]]
 			if touch_points.size() >= 2:
-				_gesture_pointer_ids.clear()
+				if released_gesture_pointer:
+					_gesture_pointer_ids.clear()
 				_multi_touch_update_pending = false
 				_update_pinch_baseline()
 			else:
