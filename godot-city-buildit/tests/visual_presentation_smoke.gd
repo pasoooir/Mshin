@@ -1059,12 +1059,13 @@ func _ready() -> void:
 	# Inspect and release each generated presentation child independently so
 	# any dummy-renderer teardown error can be attributed to its exact mesh node.
 	for presentation_child in presentation.get_children():
+		var child_name := str(presentation_child.name)
 		if presentation_child is MeshInstance3D:
 			var child_mesh: Mesh = presentation_child.mesh
-			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [presentation_child.name, "valid" if child_mesh != null else "NULL"])
+			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [child_name, "valid" if child_mesh != null else "NULL"])
 		presentation_child.queue_free()
 		await get_tree().process_frame
-		print("[VisualPresentationSmoke] cleanup child released: " + str(presentation_child.name))
+		print("[VisualPresentationSmoke] cleanup child released: " + child_name)
 	presentation.queue_free()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
