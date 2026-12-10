@@ -89,7 +89,7 @@ func _generate_effect_stream(kind: String, duration: float) -> AudioStreamWAV:
 				value = sin(TAU * float(reward_notes[reward_index]) * time) * exp(-fmod(time, 0.20) * 3.2) * 0.22
 			"error":
 				value = (sin(TAU * 220.0 * time) + sin(TAU * 164.81 * time) * 0.4) * (1.0 - time / duration) * 0.18
-	var fade := minf(1.0, float(sample_index) / float(SAMPLE_RATE) * 45.0) * minf(1.0, (duration - float(sample_index) / float(SAMPLE_RATE)) * 18.0)
+		var fade := minf(1.0, time * 45.0) * minf(1.0, (duration - time) * 18.0)
 		pcm.encode_s16(sample_index * 2, roundi(clampf(value * fade, -1.0, 1.0) * 32767.0))
 
 	var stream := AudioStreamWAV.new()
