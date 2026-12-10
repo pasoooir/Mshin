@@ -6,7 +6,7 @@ extends Node3D
 ## Camera3D owns only projection and distance.
 
 @export var zoom_speed: float = 0.045
-@export var min_zoom: float = 12.0
+@export var min_zoom: float = 20.0
 @export var max_zoom: float = 150.0
 @export var world_min_x: float = -300.0
 @export var world_max_x: float = 60.0
@@ -47,9 +47,8 @@ const CAMERA_ANGLE_SMOOTHING := 12.0
 const MIN_TILT_DEGREES := 20.0
 const MAX_TILT_DEGREES := 90.0
 const ORBIT_BASE_DEGREES := -45.0
-const ORBIT_HALF_RANGE_DEGREES := 85.0
-const ORBIT_MIN_DEGREES := ORBIT_BASE_DEGREES - ORBIT_HALF_RANGE_DEGREES
-const ORBIT_MAX_DEGREES := ORBIT_BASE_DEGREES + ORBIT_HALF_RANGE_DEGREES
+const ORBIT_MIN_DEGREES := -170.0
+const ORBIT_MAX_DEGREES := 170.0
 
 const PAN_INERTIA_STOP_SPEED := 6.0
 const PINCH_DEADZONE := 0.35
@@ -342,17 +341,14 @@ func adjust_orbit(delta_degrees: float) -> void:
 		ORBIT_MIN_DEGREES,
 		ORBIT_MAX_DEGREES
 	)
-	if is_instance_valid(orbit_pivot):
-		orbit_pivot.rotation_degrees.y = _orbit_target_degrees
+	# Let _process interpolate toward the new target; never snap the camera during a drag.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
-	# Apply tilt during the active gesture, not in a delayed post-release pass.
-	camera_pitch_degrees = _tilt_target_degrees
-	_update_camera_transform()
+	# Apply tilt through the frame-rate-independent angle smoother while the gesture is active.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
