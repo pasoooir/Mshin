@@ -83,8 +83,9 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
-	# Restrained, quality-first vegetation budgets. Even Low uses the authored
-	# species catalog once each; higher tiers add controlled repeats, not carpet.
+	# Quality-scaled MultiMesh budgets. Every tier keeps all 68 authored
+	# species in rotation; Low repeats each family enough to read as real
+	# vegetation without falling back to a dense grass carpet.
 	var tree_count := 36 if quality == "low" else (54 if quality == "balanced" else 72)
 	var dead_tree_count := 5 if quality == "low" else (8 if quality == "balanced" else 10)
 	var shrub_count := 8 if quality == "low" else (16 if quality == "balanced" else 24)
