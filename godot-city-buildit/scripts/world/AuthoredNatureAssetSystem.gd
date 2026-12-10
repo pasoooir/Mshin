@@ -84,6 +84,7 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_batches_by_model.clear()
 	_placed_positions.clear()
 	_placed_position_coast_clearances.clear()
+	_placed_position_minimum_spacings.clear()
 	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
@@ -101,9 +102,13 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	# leaving all five dead-tree GLTFs without instances in the production batch.
 	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.82, 1.04), "dead_trees")
 	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
+	# Rocks are medium-sized authored props. Place them before low-profile
+	# shrubs and ground plants so small flora cannot consume the limited valid
+	# positions needed by the full rock catalog. Pairwise spacing below keeps
+	# these placements clear of both earlier trees and later ground cover.
+	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
 	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.86, 1.14), "shrubs")
 	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.84, 1.16), "ground")
-	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
 	_flush_model_batches()
 	var target_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
 	var placed_instances := _placed_positions.size()
@@ -129,6 +134,7 @@ func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float 
 
 var _placed_positions: Array[Vector2] = []
 var _placed_position_coast_clearances: Array[float] = []
+var _placed_position_minimum_spacings: Array[float] = []
 
 
 func _minimum_spacing_for_category(category: String) -> float:
@@ -235,8 +241,13 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		if placed >= target_count:
 			break
 		var spaced := true
-		for previous in _placed_positions:
-			if point.distance_to(previous) < minimum_spacing:
+		for previous_index in range(_placed_positions.size()):
+			var previous: Vector2 = _placed_positions[previous_index]
+			# Spacing is symmetric: a ground plant cannot be placed inside a
+			# tree/rock clearance merely because its own category radius is smaller.
+			var previous_spacing := _placed_position_minimum_spacings[previous_index]
+			var required_spacing := maxf(minimum_spacing, previous_spacing)
+			if point.distance_to(previous) < required_spacing:
 				spaced = false
 				break
 		if not spaced:
@@ -253,6 +264,7 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		(_batches_by_model[path] as Array).append(base)
 		_placed_positions.append(point)
 		_placed_position_coast_clearances.append(coast_clearance)
+		_placed_position_minimum_spacings.append(minimum_spacing)
 		placed += 1
 	if placed < target_count:
 		push_warning("[AuthoredNature] %s placed %d/%d instances after spacing and exclusion rules" % [category, placed, target_count])
