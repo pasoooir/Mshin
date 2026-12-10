@@ -294,9 +294,22 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 700)
-	if ground_material_source.contains("albedo_texture") or world_source.contains("func _create_ground_detail_texture()"):
-		push_error("[VisualPresentationSmoke] Ground surface must use vertex colours only; raster ground textures are forbidden")
+	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 520)
+	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
+	var terrain_vertex_end := world_source.find("\n\nfunc _terrain_vertex_ao(", terrain_vertex_start)
+	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
+	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#668A4D")'):
+		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
+		presentation.free()
+		get_tree().quit(1)
+		return
+	if terrain_vertex_source.contains("set_color") or terrain_vertex_source.contains("set_uv") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
+		push_error("[VisualPresentationSmoke] City terrain vertices must not contain colour fields, UVs or texture coordinates")
+		presentation.free()
+		get_tree().quit(1)
+		return
+	if not world_source.contains("LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell)"):
+		push_error("[VisualPresentationSmoke] Every active and inactive city parcel must remain exactly level at Y=0")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -584,12 +597,12 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Legacy ground/vegetation PNG is still referenced: " + legacy_grass_png)
 			get_tree().quit(1)
 			return
-	if not world_visual_source.contains('{"name": "OwnedActiveGround", "surface": active_surface, "count": active_tiles}') or not world_visual_source.contains('{"name": "UnownedDeactiveGround", "surface": deactive_surface, "count": deactive_tiles}'):
-		push_error("[VisualPresentationSmoke] Active and inactive parcels must both receive their procedural grass ground base")
+	if not world_visual_source.contains("Deliberately empty: active and inactive parcels have no overlay meshes"):
+		push_error("[VisualPresentationSmoke] Active/inactive parcel overlays must remain completely disabled")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains('Color("#8BAF63") if owned else Color("#668A4D")') or not world_visual_source.contains("func _add_parcel_overlay_vertex(") or not world_visual_source.contains("var edge_alpha := smoothstep(0.0, 2.4, edge_distance) * 0.26"):
-		push_error("[VisualPresentationSmoke] Active/inactive ground tint must be procedural and softly blended")
+	if not world_visual_source.contains("No permanent ownership overlays or parcel borders are rendered"):
+		push_error("[VisualPresentationSmoke] Permanent land ownership ground overlays must remain disabled")
 		get_tree().quit(1)
 		return
 	if not world_visual_source.contains("is_cell_covered_by_pedestrian_surface"):
