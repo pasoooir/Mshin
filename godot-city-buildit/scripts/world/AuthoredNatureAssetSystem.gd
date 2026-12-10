@@ -37,6 +37,7 @@ const CREEK_CLEARANCE := 7.0
 var _world: Node3D
 var _rng := RandomNumberGenerator.new()
 var _batches_by_model: Dictionary = {}
+var _loaded_model_paths: Array[String] = []
 
 
 static func get_model_catalog_paths() -> Array[String]:
@@ -48,6 +49,9 @@ static func get_model_catalog_paths() -> Array[String]:
 
 func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
+	_batches_by_model.clear()
+	_placed_positions.clear()
+	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
 	# Restrained, quality-first vegetation budgets. Even Low uses the authored
@@ -64,7 +68,9 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
 	_flush_model_batches()
 	var total_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
-	print("[AuthoredNature] Built up to %d restrained imported 3D nature instances across inactive terrain (%s quality)" % [total_instances, quality])
+	print("[AuthoredNature] Placed %d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [total_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
+	if _loaded_model_paths.size() != get_model_catalog_paths().size():
+		push_warning("[AuthoredNature] Only %d of 68 catalog models produced renderable mesh batches" % _loaded_model_paths.size())
 
 
 func _is_plot_grass_position_allowed(x: float, z: float) -> bool:
@@ -272,6 +278,7 @@ func _flush_model_batches() -> void:
 		var model_root := Node3D.new()
 		model_root.name = path.get_file().get_basename()
 		add_child(model_root)
+		_loaded_model_paths.append(path)
 		var ground_offset := -lowest_y
 		for part_index in range(source_parts.size()):
 			var part: Dictionary = source_parts[part_index]
