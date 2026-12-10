@@ -1095,6 +1095,13 @@ func _test_camera_motion_limits() -> void:
 	_check(fixed_second_angle.is_equal_approx(Vector2(-1.8, -2.16)), "Holding the second finger still must also allow the first finger to control camera angles.")
 	var orbit_rig := CameraControllerScript.new()
 	orbit_rig.orbit_pivot = Node3D.new()
+	orbit_rig.orbit_pivot.name = "OrbitPivot"
+	var orbit_tilt := Node3D.new()
+	orbit_tilt.name = "TiltPivot"
+	var orbit_camera := Camera3D.new()
+	orbit_camera.name = "Camera3D"
+	orbit_tilt.add_child(orbit_camera)
+	orbit_rig.orbit_pivot.add_child(orbit_tilt)
 	orbit_rig.add_child(orbit_rig.orbit_pivot)
 	add_child(orbit_rig)
 	orbit_rig.adjust_orbit(12.0)
