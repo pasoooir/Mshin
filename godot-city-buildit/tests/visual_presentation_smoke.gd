@@ -26,6 +26,13 @@ func _ready() -> void:
 		"_scatter_models(GROUND_MODELS, ground_count",
 		"_scatter_models(ROCK_MODELS, rock_count",
 		"func _is_plot_grass_position_allowed(x: float, z: float)",
+		"const NATURE_BELT_MIN_X := -96.0",
+		"const NATURE_BELT_MAX_X := 88.0",
+		"const NATURE_BELT_HALF_DEPTH := 136.0",
+		"var x_min := NATURE_BELT_MIN_X",
+		"var x_max := NATURE_BELT_MAX_X",
+		"var z_min := -NATURE_BELT_HALF_DEPTH",
+		"var z_max := NATURE_BELT_HALF_DEPTH",
 		"func _minimum_spacing_for_category(category: String)",
 		"return lerpf(4.2, 6.8, variation)",
 		"return lerpf(5.8, 9.2, variation)",
@@ -634,6 +641,11 @@ func _ready() -> void:
 	plot_grass_system._world = presentation
 	if plot_grass_system._is_plot_grass_position_allowed(0.5, 0.5):
 		push_error("[VisualPresentationSmoke] Imported nature must never spawn on owned/buildable active land, even when no building occupies the plot")
+		plot_grass_system.free()
+		get_tree().quit(1)
+		return
+	if AuthoredNatureAssetSystemScript.NATURE_BELT_MIN_X <= HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + HighwayLandmarkDistrictScript.DISTRICT_HALF_EXTENTS.x + 14.0:
+		push_error("[VisualPresentationSmoke] Imported nature belt must start east of the complete western highway landmark exclusion zone")
 		plot_grass_system.free()
 		get_tree().quit(1)
 		return
