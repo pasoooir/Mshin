@@ -199,9 +199,9 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# A purchased plot must become a level, road/building-ready 3D surface.
-	# Its outside edge blends back into natural relief without unlocking the
-	# neighboring plot or allowing decorative vegetation to overlap the seam.
+	# A purchased plot and every adjacent owned/unowned city parcel share
+	# the same flat datum. Purchasing land must not create a relief seam or
+	# allow decorative vegetation to overlap the purchased-plot safety margin.
 	var original_land_snapshot := LandExpansionManager.to_save_dict()
 	var natural_neighbor_height := presentation._terrain_height(66.0, 8.0)
 	var negative_edge_distance := presentation._owned_plot_edge_distance(-49.0, 8.0)
@@ -229,8 +229,8 @@ func _ready() -> void:
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
-	if absf(natural_neighbor_height) < 0.25 or absf(claimed_plot_transition_height) >= absf(natural_neighbor_height) * 0.85:
-		push_error("[VisualPresentationSmoke] Unowned terrain beside a purchased plot must smoothly blend from the flat parcel boundary")
+	if absf(natural_neighbor_height) > 0.01 or absf(claimed_plot_transition_height) > 0.01:
+		push_error("[VisualPresentationSmoke] Unowned and newly purchased city parcels must share the same flat Y=0 ground plane")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
