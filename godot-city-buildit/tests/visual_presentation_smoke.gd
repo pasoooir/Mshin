@@ -812,13 +812,20 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	presentation.call("_build_sandy_beach")
-	var sandy_beach := presentation.get_node_or_null("ContinuousSandyBeach") as MeshInstance3D
-	if sandy_beach == null or sandy_beach.mesh == null or sandy_beach.mesh.get_surface_count() == 0:
+	var sandy_beach_mesh := presentation._create_sandy_beach_mesh() as ArrayMesh
+	if sandy_beach_mesh == null or sandy_beach_mesh.get_surface_count() == 0 or sandy_beach_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] A continuous visible sandy beach mesh must cover the full coastline")
-	presentation.call("_build_shoreline_foam")
-	if presentation.get_node_or_null("PacificShoreFoam") == null:
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	var shoreline_foam_mesh := presentation._create_shoreline_foam_mesh() as ArrayMesh
+	if shoreline_foam_mesh == null or shoreline_foam_mesh.get_surface_count() == 0 or shoreline_foam_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] The beach must have a visible irregular surf/foam edge")
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	if not ocean_source.contains("beach.mesh = _create_sandy_beach_mesh()") or not ocean_source.contains("foam.mesh = _create_shoreline_foam_mesh()"):
+		push_error("[VisualPresentationSmoke] Production beach and surf builders must attach the tested mesh geometry")
 		main_instance.free()
 		get_tree().quit(1)
 		return
