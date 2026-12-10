@@ -223,7 +223,6 @@ func _on_land_expansion_changed() -> void:
 	# The coastline is immutable across land purchases. Rebuild only the
 	# terrain/ownership meshes; keep both expensive water meshes alive.
 	_build_terrain(false)
-	_build_meadow_biome_overlays()
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
 
