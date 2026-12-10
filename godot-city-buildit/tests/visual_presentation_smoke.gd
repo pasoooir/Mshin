@@ -26,7 +26,7 @@ func _ready() -> void:
 		"_scatter_models(GROUND_MODELS, ground_count",
 		"_scatter_models(ROCK_MODELS, rock_count",
 		"func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float = 16.0)",
-		"if not _is_plot_grass_position_allowed(x, z, coast_clearance):",
+		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
 		"if LandExpansionManager.is_cell_unlocked(cell):",
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
 		"const NATURE_BELT_MIN_X := -96.0",
