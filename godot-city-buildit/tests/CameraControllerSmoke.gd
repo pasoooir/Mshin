@@ -154,7 +154,8 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check(rig.global_position.distance_to(initial_position) > 0.01, "one-finger drag moves the camera before release")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "live touch pan never accumulates release inertia")
 
-	# A stationary first finger and a moving second finger must rotate immediately.
+	# A stationary first finger updates the orbit target; the visible pivot then
+	# follows it smoothly while the finger is still down.
 	var second_position := center + Vector2(0.0, 70.0)
 	_dispatch_touch_start(rig, 22, second_position)
 	_check(bool(rig.get("_multi_touch_gesture_active")), "second touch takes ownership of the multi-touch session")
@@ -162,14 +163,19 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var zoom_before := float(rig.get("current_zoom"))
 	var pitch_before := float(rig.get("camera_pitch_degrees"))
 	_dispatch_touch_drag(rig, 22, second_position + Vector2(24.0, 0.0))
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - yaw_before) > 0.1, "fixed-first-finger orbit applies during the active drag event")
+	var yaw_target := float(rig.get("_orbit_target_degrees"))
+	_check(absf(yaw_target - yaw_before) > 0.1, "fixed-first-finger orbit updates the target during the active drag event")
+	_check(is_equal_approx(float(rig.get_node("OrbitPivot").rotation_degrees.y), yaw_before), "orbit does not snap on the touch event")
+	rig.call("_process", 1.0 / 30.0)
+	var yaw_after_smoothing := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	_check(absf(yaw_after_smoothing - yaw_before) > 0.01 and absf(yaw_target - yaw_after_smoothing) < absf(yaw_target - yaw_before), "orbit interpolates while the touch remains active")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential one-finger movement is not misclassified as pinch zoom")
-	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
 
 	# The inverse ownership arrangement must work too: the second finger stays fixed.
-	var fixed_second_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var fixed_second_target_before := float(rig.get("_orbit_target_degrees"))
 	_dispatch_touch_drag(rig, 11, first_position + Vector2(44.0, 0.0))
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - fixed_second_yaw_before) > 0.1, "fixed-second-finger orbit applies during the active drag event")
+	_check(absf(float(rig.get("_orbit_target_degrees")) - fixed_second_target_before) > 0.1, "fixed-second-finger orbit updates the target during the active drag event")
 
 	# Releasing one pointer must establish a fresh baseline for the remaining finger.
 	_dispatch_touch_release(rig, 22)
@@ -182,6 +188,22 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 11)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "last pointer release leaves no residual camera motion")
+
+	# Two fingers translating together pan the map without changing zoom or yaw.
+	var parallel_first := center + Vector2(-55.0, -25.0)
+	var parallel_second := center + Vector2(55.0, -25.0)
+	_dispatch_touch_start(rig, 25, parallel_first)
+	_dispatch_touch_start(rig, 26, parallel_second)
+	var parallel_position_before := rig.global_position
+	var parallel_zoom_before := float(rig.get("current_zoom"))
+	var parallel_yaw_before := float(rig.get("_orbit_target_degrees"))
+	_dispatch_touch_drag(rig, 25, parallel_first + Vector2(18.0, 14.0))
+	_dispatch_touch_drag(rig, 26, parallel_second + Vector2(18.0, 14.0))
+	_check(rig.global_position.distance_to(parallel_position_before) > 0.001, "parallel two-finger translation pans the city")
+	_check(is_equal_approx(float(rig.get("current_zoom")), parallel_zoom_before), "parallel two-finger translation does not alter zoom")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), parallel_yaw_before), "parallel two-finger translation does not rotate the city")
+	_dispatch_touch_release(rig, 26)
+	_dispatch_touch_release(rig, 25)
 
 	# Radial movement with one stationary pointer must zoom, not orbit.
 	var pinch_first := center + Vector2(-60.0, 0.0)
@@ -242,7 +264,10 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var pitch_before_tilt := float(rig.get("camera_pitch_degrees"))
 	var zoom_before_tilt := float(rig.get("current_zoom"))
 	_dispatch_touch_drag(rig, 52, tilt_second + Vector2(0.0, 20.0))
-	_check(absf(float(rig.get("camera_pitch_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt applies during the active drag event")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt updates the target during the active drag event")
+	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before_tilt), "tilt does not snap on the touch event")
+	rig.call("_process", 1.0 / 30.0)
+	_check(absf(float(rig.get("camera_pitch_degrees")) - pitch_before_tilt) > 0.01, "tilt interpolates while the touch remains active")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "tangential vertical movement is not misclassified as pinch zoom")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
