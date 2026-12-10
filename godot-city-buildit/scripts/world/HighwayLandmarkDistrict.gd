@@ -144,12 +144,14 @@ func _build_landscaping() -> void:
 	var imported_trees := AuthoredNatureAssetSystem.new()
 	imported_trees.name = "ImportedLandmarkTrees"
 	add_child(imported_trees)
+	# Place the six trees outside the paved campus footprint so they frame
+	# the towers instead of being hidden behind the building silhouettes.
 	var tree_positions: Array[Vector3] = [
-		Vector3(-190.0, 0.0, -38.0),
-		Vector3(-190.0, 0.0, 0.0),
-		Vector3(-190.0, 0.0, 38.0),
-		Vector3(-137.0, 0.0, -38.0),
-		Vector3(-137.0, 0.0, -8.0),
-		Vector3(-137.0, 0.0, 22.0)
+		Vector3(-216.0, 0.0, -38.0),
+		Vector3(-216.0, 0.0, 0.0),
+		Vector3(-216.0, 0.0, 38.0),
+		Vector3(-200.0, 0.0, 68.0),
+		Vector3(-164.0, 0.0, 68.0),
+		Vector3(-128.0, 0.0, 68.0)
 	]
 	imported_trees.build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)

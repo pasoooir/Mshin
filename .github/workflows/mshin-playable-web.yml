@@ -587,6 +587,8 @@ jobs:
           grep -F "[RoadVisualSmoke] PASS" /tmp/godot-road-visual.log
           test -s artifacts/visual-acceptance/05-road-preview.png
           test -s artifacts/visual-acceptance/06-road-committed.png
+          test -s artifacts/visual-acceptance/07-landmark-imported-trees.png
+          test -s artifacts/visual-acceptance/08-landmark-trees-clean.png
 
       - name: Upload real WebGL visual acceptance captures
         if: always()
