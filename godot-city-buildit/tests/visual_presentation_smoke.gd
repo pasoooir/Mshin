@@ -890,6 +890,10 @@ func _ready() -> void:
 
 	var positions: Array[Vector3] = [Vector3.ZERO, Vector3(5.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)]
 	var tree_batch: MultiMeshInstance3D = presentation._create_tree_multimesh("TreeCanopies", canopy, positions, 2.55)
+	# Register the MultiMeshInstance in the SceneTree so RenderingServer owns
+	# its lifecycle; freeing a detached GeometryInstance triggers dummy-renderer
+	# mesh queries against an already released RID during headless teardown.
+	presentation.add_child(tree_batch)
 	if tree_batch.multimesh == null or tree_batch.multimesh.instance_count != positions.size():
 		push_error("[VisualPresentationSmoke] Tree crowns must remain batched in a MultiMesh")
 		tree_batch.free()
@@ -1052,16 +1056,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: imported nature released")
-	# Detach the generated ArrayMesh from the MultiMesh before releasing the
-	# standalone probe batch. This avoids the dummy renderer querying a mesh RID
-	# after its owning ArrayMesh resource has begun teardown.
-	if is_instance_valid(tree_batch) and tree_batch.multimesh != null:
-		tree_batch.multimesh.instance_count = 0
-		tree_batch.multimesh.mesh = null
-	tree_batch.queue_free()
-	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: canopy batch released")
+	# The canopy batch is a child of presentation and is released with its
+	# parent after the imported GLTF batches have completed teardown.
 	presentation.queue_free()
+	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation released")
 	main_instance.queue_free()
