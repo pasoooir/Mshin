@@ -27,6 +27,7 @@ var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
+var _gesture_pointer_ids: Array[int] = []
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -96,8 +97,6 @@ func _process(delta: float) -> void:
 			_refresh_processing()
 			return
 		is_focus_animating = false
-	if not touch_points.is_empty() or is_mouse_panning:
-		return
 	var angle_weight := 1.0 - exp(-CAMERA_ANGLE_SMOOTHING * step_delta)
 	var current_yaw := orbit_pivot.rotation_degrees.y
 	var yaw_error := wrapf(_orbit_target_degrees - current_yaw, -180.0, 180.0)
@@ -107,7 +106,7 @@ func _process(delta: float) -> void:
 	if absf(pitch_error) > 0.02:
 		camera_pitch_degrees = lerpf(camera_pitch_degrees, _tilt_target_degrees, angle_weight)
 		_update_camera_transform()
-	if pan_velocity.length() > PAN_INERTIA_STOP_SPEED:
+	if touch_points.is_empty() and not is_mouse_panning and pan_velocity.length() > PAN_INERTIA_STOP_SPEED:
 		_pan(pan_velocity * step_delta)
 		pan_velocity = decay_pan_velocity(pan_velocity, step_delta, pan_inertia_damping)
 	else:
@@ -368,19 +367,15 @@ func adjust_orbit(delta_degrees: float) -> void:
 		ORBIT_MIN_DEGREES,
 		ORBIT_MAX_DEGREES
 	)
-	# Apply the small accepted gesture delta immediately; this preserves direct touch response.
-	# Frame smoothing remains responsible for settling residual keyboard/desktop input.
-	if is_instance_valid(orbit_pivot):
-		orbit_pivot.rotation_degrees.y = _orbit_target_degrees
+	# Update the target only. The frame loop interpolates the actual pivot while
+	# fingers are down and after release, avoiding event-by-event snapping.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
-	# Keep tilt responsive during the active gesture and clamp before applying it.
-	camera_pitch_degrees = _tilt_target_degrees
-	_update_camera_transform()
+	# Keep tilt target-driven; the frame loop applies it continuously during touch.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
@@ -515,8 +510,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if touch_points.size() == 1:
 				var remaining_ids: Array = touch_points.keys()
 				_last_single_touch_position = touch_points[remaining_ids[0]]
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
+			if touch_points.size() >= 2:
+				_gesture_pointer_ids.clear()
+				_update_pinch_baseline()
+			else:
+				_gesture_pointer_ids.clear()
+				last_pinch_distance = 0.0
+				last_pinch_centroid = Vector2.ZERO
 		_refresh_processing()
 	elif event is InputEventScreenDrag:
 		if not touch_points.has(event.index):
@@ -548,6 +548,7 @@ func _reset_touch_session() -> void:
 	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
+	_gesture_pointer_ids.clear()
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -584,48 +585,67 @@ func _is_building_press_pending(pointer_id: int) -> bool:
 	var city_input = scene.get_node_or_null("CityInput") if scene else null
 	return city_input != null and city_input.has_method("is_building_press_pending") and city_input.is_building_press_pending(pointer_id)
 
-func _ordered_touch_positions() -> Array:
-	var ids: Array = touch_points.keys()
+func _ordered_touch_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for pointer_id in touch_points.keys():
+		ids.append(int(pointer_id))
 	ids.sort()
-	var positions: Array = []
-	for pointer_id in ids:
-		positions.append(touch_points[pointer_id])
-	return positions
+	return ids
+
 
 func _update_pinch_baseline() -> void:
-	var points := _ordered_touch_positions()
-	if points.size() < 2:
-		return
-	last_pinch_distance = points[0].distance_to(points[1])
-	last_pinch_centroid = touch_centroid(points[0], points[1])
+	if _gesture_pointer_ids.size() != 2 or not touch_points.has(_gesture_pointer_ids[0]) or not touch_points.has(_gesture_pointer_ids[1]):
+		_gesture_pointer_ids.clear()
+		var available_ids := _ordered_touch_ids()
+		if available_ids.size() < 2:
+			last_pinch_distance = 0.0
+			last_pinch_centroid = Vector2.ZERO
+			return
+		_gesture_pointer_ids = [available_ids[0], available_ids[1]]
+	var first: Vector2 = touch_points[_gesture_pointer_ids[0]]
+	var second: Vector2 = touch_points[_gesture_pointer_ids[1]]
+	last_pinch_distance = first.distance_to(second)
+	last_pinch_centroid = touch_centroid(first, second)
+
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
-	var points := _ordered_touch_positions()
-	var previous_ids: Array = previous_touch_points.keys()
-	previous_ids.sort()
-	if points.size() < 2 or previous_ids.size() < 2:
+	if _gesture_pointer_ids.size() != 2:
+		_update_pinch_baseline()
 		return
-	var distance: float = (points[0] as Vector2).distance_to(points[1] as Vector2)
-	var centroid := touch_centroid(points[0], points[1])
+	var first_id := _gesture_pointer_ids[0]
+	var second_id := _gesture_pointer_ids[1]
+	if not touch_points.has(first_id) or not touch_points.has(second_id) or not previous_touch_points.has(first_id) or not previous_touch_points.has(second_id):
+		_update_pinch_baseline()
+		return
+	var previous_first: Vector2 = previous_touch_points[first_id]
+	var previous_second: Vector2 = previous_touch_points[second_id]
+	var first: Vector2 = touch_points[first_id]
+	var second: Vector2 = touch_points[second_id]
+	var first_delta := first - previous_first
+	var second_delta := second - previous_second
+	var distance := first.distance_to(second)
+	var centroid := touch_centroid(first, second)
 	if last_pinch_distance > 0.0:
-		var previous_first: Vector2 = previous_touch_points[previous_ids[0]]
-		var previous_second: Vector2 = previous_touch_points[previous_ids[1]]
-		var first_delta: Vector2 = points[0] - previous_first
-		var second_delta: Vector2 = points[1] - previous_second
 		var angle_delta := two_finger_angle_delta(first_delta, second_delta)
-		var pinch_radial_motion := is_radial_two_finger_motion(points[0], points[1], first_delta, second_delta)
+		var pinch_radial_motion := is_radial_two_finger_motion(first, second, first_delta, second_delta)
 		if angle_delta != Vector2.ZERO and not pinch_radial_motion:
-			# Keep either finger usable as the stationary pivot. The moving
-			# finger controls horizontal orbit and vertical camera tilt.
+			# A stationary finger is an intentional orbit/tilt pivot.
 			adjust_orbit(angle_delta.x)
 			adjust_tilt(angle_delta.y)
 		else:
-			# When both fingers move, interpret the pair as a conventional pinch.
-			# Preserve the world point under the midpoint while zooming.
+			# Two moving fingers form one combined transform: centroid translation
+			# pans, distance change zooms, and axis rotation orbits. Applying all
+			# three from the same pair of samples avoids mode-switch jumps.
 			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
 			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
 			if absf(distance_delta) >= PINCH_DEADZONE:
 				_zoom(distance_delta)
+			var previous_axis := previous_second - previous_first
+			var current_axis := second - first
+			if previous_axis.length_squared() > 0.001 and current_axis.length_squared() > 0.001:
+				var twist_degrees := rad_to_deg(previous_axis.angle_to(current_axis))
+				if absf(twist_degrees) >= 0.08:
+					adjust_orbit(twist_degrees)
 			if focal_world != null:
 				_keep_ground_point_under_screen(focal_world, centroid)
 		pan_velocity = Vector2.ZERO
