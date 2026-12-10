@@ -299,7 +299,7 @@ func _run() -> void:
 	# Runtime acceptance for the system-built western motorway landmark.
 	# Source-text checks alone cannot prove that the imported GLTF meshes were
 	# instantiated and rendered in the actual game scene.
-	var landmark := scene.get_node_or_null("World/HighwayLandmarkDistrict") as Node3D
+	var landmark := scene.get_node_or_null("World/WorldPresentation/HighwayLandmarkDistrict") as Node3D
 	if landmark == null:
 		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
 		await _finish(1, scene, road_system)
