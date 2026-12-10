@@ -47,13 +47,14 @@ static func build(parent: Node3D) -> Node3D:
 					float(piece.get("z_rotation", 0.0))
 				)
 			"cylinder":
+				var cylinder_material: Material = materials[str(piece["material"])]
 				_add_cylinder(
 					harbor,
 					piece_name,
 					piece_position,
 					float(piece["radius"]),
 					float(piece["height"]),
-					materials[str(piece["material"])]
+					cylinder_material
 				)
 			"marker":
 				var terminal_marker := Node3D.new()
