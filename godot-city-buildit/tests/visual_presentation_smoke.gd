@@ -1056,8 +1056,15 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: imported nature released")
-	# The canopy batch is a child of presentation and is released with its
-	# parent after the imported GLTF batches have completed teardown.
+	# Inspect and release each generated presentation child independently so
+	# any dummy-renderer teardown error can be attributed to its exact mesh node.
+	for presentation_child in presentation.get_children():
+		if presentation_child is MeshInstance3D:
+			var child_mesh: Mesh = presentation_child.mesh
+			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [presentation_child.name, "valid" if child_mesh != null else "NULL"])
+		presentation_child.queue_free()
+		await get_tree().process_frame
+		print("[VisualPresentationSmoke] cleanup child released: " + str(presentation_child.name))
 	presentation.queue_free()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
