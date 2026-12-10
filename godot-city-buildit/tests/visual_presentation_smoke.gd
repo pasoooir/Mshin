@@ -980,13 +980,15 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var placed_positions: Array = imported_render_probe.get("_placed_positions")
-	if placed_positions.size() != low_nature_instance_budget:
-		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances" % [placed_positions.size(), low_nature_instance_budget])
+	var placed_clearances: Array = imported_render_probe.get("_placed_position_coast_clearances")
+	if placed_positions.size() != low_nature_instance_budget or placed_clearances.size() != placed_positions.size():
+		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances with incomplete exclusion metadata" % [placed_positions.size(), low_nature_instance_budget])
 		get_tree().quit(1)
 		return
 	var covered_sectors: Dictionary = {}
-	for point_value in placed_positions:
-		var point: Vector2 = point_value
+	for point_index in range(placed_positions.size()):
+		var point: Vector2 = placed_positions[point_index]
+		var coast_clearance := float(placed_clearances[point_index])
 		var point_cell := Vector2i(floori(point.x / BuildManager.GRID_SIZE), floori(point.y / BuildManager.GRID_SIZE))
 		var point_inside_boundary := LandExpansionManager.is_cell_inside_coastal_build_boundary(point_cell)
 		var point_unlocked := LandExpansionManager.is_cell_unlocked(point_cell)
@@ -995,10 +997,10 @@ func _ready() -> void:
 			for offset_x in range(-1, 2):
 				if is_instance_valid(BuildManager.building_at_cell(point_cell + Vector2i(offset_x, offset_z))):
 					point_has_building_buffer = true
-		var point_natural_allowed := bool(production_world.call("_is_natural_detail_position_allowed", point.x, point.y))
+		var point_natural_allowed := bool(production_world.call("_is_natural_detail_position_allowed", point.x, point.y, coast_clearance))
 		var point_road_overlap := bool(production_world.call("_is_city_road_footprint", point.x, point.y))
-		if not imported_render_probe._is_plot_grass_position_allowed(point.x, point.y):
-			push_error("[VisualPresentationSmoke] Production vegetation exclusion mismatch at (%.2f, %.2f): boundary=%s unlocked=%s building_buffer=%s natural=%s road=%s" % [point.x, point.y, point_inside_boundary, point_unlocked, point_has_building_buffer, point_natural_allowed, point_road_overlap])
+		if not imported_render_probe._is_plot_grass_position_allowed(point.x, point.y, coast_clearance):
+			push_error("[VisualPresentationSmoke] Production vegetation exclusion mismatch at (%.2f, %.2f): clearance=%.1f boundary=%s unlocked=%s building_buffer=%s natural=%s road=%s" % [point.x, point.y, coast_clearance, point_inside_boundary, point_unlocked, point_has_building_buffer, point_natural_allowed, point_road_overlap])
 			get_tree().quit(1)
 			return
 		var sector_key := Vector2i(
