@@ -296,7 +296,59 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	print("[RoadVisualSmoke] PASS: preview/committed image comparison, permanent white/yellow markings, asphalt, curb and sidewalk verified.")
+	# Runtime acceptance for the system-built western motorway landmark.
+	# Source-text checks alone cannot prove that the imported GLTF meshes were
+	# instantiated and rendered in the actual game scene.
+	var landmark := scene.get_node_or_null("World/HighwayLandmarkDistrict") as Node3D
+	if landmark == null:
+		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
+		await _finish(1, scene, road_system)
+		return
+	var imported_landmark_trees := landmark.get_node_or_null("ImportedLandmarkTrees") as Node3D
+	if imported_landmark_trees == null:
+		push_error("[RoadVisualSmoke] Landmark district is missing ImportedLandmarkTrees.")
+		await _finish(1, scene, road_system)
+		return
+	var required_landmark_models: Array[String] = [
+		"CommonTree_2", "Pine_2", "TwistedTree_3",
+		"CommonTree_4", "Pine_4", "CommonTree_5"
+	]
+	for model_name in required_landmark_models:
+		var model_root := imported_landmark_trees.get_node_or_null(model_name)
+		if model_root == null:
+			push_error("[RoadVisualSmoke] Imported landmark GLTF model did not produce a runtime node: " + model_name)
+			await _finish(1, scene, road_system)
+			return
+		var model_batches := model_root.find_children("*", "MultiMeshInstance3D", true, false)
+		if model_batches.is_empty():
+			push_error("[RoadVisualSmoke] Imported landmark model has no renderable MultiMeshInstance3D batch: " + model_name)
+			await _finish(1, scene, road_system)
+			return
+	for obsolete_name in ["LandscapePlanter_00", "LandscapeTreeTrunk_00", "LandscapeTreeCrown_00"]:
+		if landmark.find_child(obsolete_name, true, false) != null:
+			push_error("[RoadVisualSmoke] Obsolete artificial landmark tree node remains: " + obsolete_name)
+			await _finish(1, scene, road_system)
+			return
+
+	# Aim the real game camera at the tower campus and export a full viewport
+	# capture. This makes the six imported models inspectable in the CI artifact.
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.is_focus_animating = false
+	camera_rig.global_position = Vector3(-164.0, 25.0, 4.0)
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig.focus_zoom_target = -1.0
+	camera_rig.current_zoom = 130.0
+	camera_rig.camera_pitch_degrees = 42.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("07-landmark-imported-trees.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	print("[RoadVisualSmoke] PASS: road rendering and all six imported landmark GLTF trees instantiated with renderable MultiMesh batches; obsolete artificial tree nodes absent.")
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
