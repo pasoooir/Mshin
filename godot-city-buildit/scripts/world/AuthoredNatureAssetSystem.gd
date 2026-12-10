@@ -111,6 +111,11 @@ func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
 		return false
 	if not bool(_world.call("_is_natural_detail_position_allowed", x, z, coast_clearance)):
 		return false
+	# Recheck the live road surface contract at the placement point. The shared
+	# eligibility helper also excludes roads, but this explicit guard prevents
+	# future helper refactors from placing nature on planned/committed streets.
+	if _world.has_method("_is_city_road_footprint") and bool(_world.call("_is_city_road_footprint", x, z)):
+		return false
 	# The system-built motorway landmark campus (including all three towers,
 	# forecourt and landscaped perimeter) is a hard no-vegetation zone.
 	if absf(x - HighwayLandmarkDistrict.DISTRICT_CENTER.x) <= HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS.x + 14.0 and absf(z - HighwayLandmarkDistrict.DISTRICT_CENTER.z) <= HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS.y + 14.0:
