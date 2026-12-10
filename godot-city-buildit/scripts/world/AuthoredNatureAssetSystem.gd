@@ -102,9 +102,9 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 		push_warning("[AuthoredNature] Only %d of 68 catalog models produced renderable mesh batches" % _loaded_model_paths.size())
 
 
-func _is_plot_grass_position_allowed(x: float, z: float) -> bool:
-	# Compatibility helper used by smoke tests: vegetation is forbidden on every
-	# owned/buildable plot, not merely on occupied building footprints.
+func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float = 16.0) -> bool:
+	# This is the actual scatter gate, not a test-only helper: keep every owned
+	# buildable parcel and the immediate building safety buffer completely clear.
 	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
 		return false
@@ -114,7 +114,7 @@ func _is_plot_grass_position_allowed(x: float, z: float) -> bool:
 		for offset_x in range(-1, 2):
 			if is_instance_valid(BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))):
 				return false
-	return _is_position_allowed(x, z, 16.0)
+	return _is_position_allowed(x, z, coast_clearance)
 
 
 var _placed_positions: Array[Vector2] = []
@@ -176,7 +176,10 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		for column in range(columns):
 			var x := lerpf(x_min, x_max, (float(column) + _rng.randf_range(0.18, 0.82)) / float(columns))
 			var z := lerpf(z_min, z_max, (float(row) + _rng.randf_range(0.18, 0.82)) / float(rows))
-			if _is_position_allowed(x, z, coast_clearance):
+			# Apply the live buildable-parcel exclusion before accepting a
+			# scatter point. The previous path bypassed this helper, allowing
+			# imported plants to appear on active city plots.
+			if _is_plot_grass_position_allowed(x, z, coast_clearance):
 				eligible.append(Vector2(x, z))
 	eligible.shuffle()
 	if eligible.is_empty():
