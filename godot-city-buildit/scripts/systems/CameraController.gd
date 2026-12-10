@@ -144,8 +144,7 @@ func play_startup_intro() -> void:
 	_startup_intro_played = true
 	_cancel_focus_transition(true)
 	pan_velocity = Vector2.ZERO
-	touch_points.clear()
-	is_mouse_panning = false
+	_reset_touch_session()
 	global_position = Vector3(10.0, 0.0, 14.0)
 	current_zoom = 145.0
 	orbit_pivot.rotation_degrees.y = -58.0
@@ -427,14 +426,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if is_instance_valid(hud) and hud.has_method("has_active_native_ui_touch") and hud.has_active_native_ui_touch():
 			# A HUD-owned finger blocks every world-camera pointer until release.
-			touch_points.clear()
-			_multi_touch_gesture_active = false
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
-			_last_single_touch_position = Vector2.ZERO
-			pan_velocity = Vector2.ZERO
-			is_mouse_panning = false
-			_refresh_processing()
+			_reset_touch_session()
 			# Both world handlers must observe a blocked pointer to clear their own state.
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
@@ -443,14 +435,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var production_modal = hud.get("production_overlay")
 		var residential_modal = hud.get("residential_overlay")
 		if (production_modal is Control and is_instance_valid(production_modal)) or (residential_modal is Control and is_instance_valid(residential_modal)):
-			touch_points.clear()
-			_multi_touch_gesture_active = false
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
-			_last_single_touch_position = Vector2.ZERO
-			is_mouse_panning = false
-			pan_velocity = Vector2.ZERO
-			_refresh_processing()
+			_reset_touch_session()
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
 			return
@@ -613,6 +598,8 @@ func _update_pinch_baseline() -> void:
 		_gesture_pointer_ids.clear()
 		var available_ids := _ordered_touch_ids()
 		if available_ids.size() < 2:
+			_gesture_last_positions.clear()
+			_multi_touch_update_pending = false
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			return
