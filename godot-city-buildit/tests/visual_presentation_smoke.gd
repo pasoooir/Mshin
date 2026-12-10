@@ -15,13 +15,20 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var grass_count := 30000 if quality == \"low\" else (45000 if quality == \"balanced\" else 60000)",
-		"func _scatter_plot_grass(target_count: int)",
+		"var tree_count := 15 if quality == \"low\" else (24 if quality == \"balanced\" else 30)",
+		"var dead_tree_count := 5",
+		"var shrub_count := 2 if quality == \"low\" else (8 if quality == \"balanced\" else 12)",
+		"var ground_count := 22 if quality == \"low\" else (88 if quality == \"balanced\" else 132)",
+		"var rock_count := 24 if quality == \"low\" else (32 if quality == \"balanced\" else 48)",
+		"_scatter_models(TREE_MODELS, tree_count",
+		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
+		"_scatter_models(SHRUB_MODELS, shrub_count",
+		"_scatter_models(GROUND_MODELS, ground_count",
+		"_scatter_models(ROCK_MODELS, rock_count",
 		"func _is_plot_grass_position_allowed(x: float, z: float)",
-		"Grass_Common_Short",
-		"Grass_Wispy_Short",
-		"Grass_Common_Tall",
-		"Grass_Wispy_Tall",
+		"func _minimum_spacing_for_category(category: String)",
+		"return lerpf(4.2, 6.8, variation)",
+		"return lerpf(5.8, 9.2, variation)",
 		"return lerpf(0.72, 0.92, variation)",
 		"return lerpf(0.95, 1.25, variation)"
 	]:
@@ -29,6 +36,24 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
 			get_tree().quit(1)
 			return
+	# The intended Low tier is one carefully spaced instance per imported
+	# catalog model (15 trees + 5 dead trees + 2 shrubs + 22 ground plants + 24 rocks).
+	# This replaces the obsolete 30k/45k/60k grass carpet contract.
+	var low_nature_instance_budget := 15 + 5 + 2 + 22 + 24
+	if low_nature_instance_budget != AuthoredNatureAssetSystemScript.get_model_catalog_paths().size():
+		push_error("[VisualPresentationSmoke] Low-tier imported nature budget must place each of the 68 catalog models exactly once")
+		get_tree().quit(1)
+		return
+	var nature_height_probe := AuthoredNatureAssetSystemScript.new()
+	var short_grass_height := nature_height_probe._target_model_height("Grass_Common_Short.gltf")
+	var tall_grass_height := nature_height_probe._target_model_height("Grass_Common_Tall.gltf")
+	var tree_height := nature_height_probe._target_model_height("CommonTree_1.gltf")
+	if short_grass_height < 0.72 or short_grass_height > 0.92 or tall_grass_height < 0.95 or tall_grass_height > 1.25 or tree_height < 5.8 or tree_height > 9.2:
+		push_error("[VisualPresentationSmoke] Imported GLTF vegetation height normalization is outside the authored species ranges")
+		nature_height_probe.free()
+		get_tree().quit(1)
+		return
+	nature_height_probe.free()
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
