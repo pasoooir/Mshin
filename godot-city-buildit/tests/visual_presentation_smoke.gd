@@ -180,14 +180,8 @@ func _ready() -> void:
 	# Coastline regression: water geometry must follow the curved beach edge,
 	# and the terrain must taper to the sea datum instead of overlapping it.
 	var coast_sample := presentation._coastline(0.0)
-	var owned_plot_ao := presentation._terrain_vertex_ao(0.0, 0.0)
-	var natural_terrain_ao := presentation._terrain_vertex_ao(54.0, 54.0)
-	if not is_equal_approx(owned_plot_ao, 1.0):
-		push_error("[VisualPresentationSmoke] Buildable starter plots must remain evenly lit without terrain cavity shading")
-		get_tree().quit(1)
-		return
-	if natural_terrain_ao < 0.86 or natural_terrain_ao > 1.0 or natural_terrain_ao >= 1.0:
-		push_error("[VisualPresentationSmoke] Natural terrain must apply restrained Compatibility-safe vertex cavity shading")
+	if not is_equal_approx(presentation._terrain_height(0.0, 0.0), 0.0) or not is_equal_approx(presentation._terrain_height(54.0, 54.0), 0.0):
+		push_error("[VisualPresentationSmoke] All city ground samples must remain on the same flat Y=0 plane")
 		get_tree().quit(1)
 		return
 	if absf(presentation._terrain_height(coast_sample, 0.0)) > 0.01:
@@ -296,7 +290,7 @@ func _ready() -> void:
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 520)
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
-	var terrain_vertex_end := world_source.find("\n\nfunc _terrain_vertex_ao(", terrain_vertex_start)
+	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
 	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#668A4D")'):
 		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
@@ -441,8 +435,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expansion_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
-	if not world_source.contains("marker_root.visible = true") or not world_source.contains("PlotOwnershipOverlay") or not world_source.contains("PlotOwnershipBorders") or not world_source.contains("LandExpansionManager.get_available_expansion_tiles()") or not world_source.contains("func set_expansion_preview_visible(active: bool)") or not world_source.contains("Color(0.12, 0.24, 0.17, 0.25)") or not world_source.contains("Color(0.78, 0.96, 0.72, 0.075)") or not expansion_panel_source.contains("_set_world_expansion_preview(true)") or not expansion_panel_source.contains("_set_world_expansion_preview(false)"):
-		push_error("[VisualPresentationSmoke] Owned land must remain subtly brighter and locked land darker in normal play; expansion preview must retain its separate highlights")
+	if not world_source.contains("func _build_land_expansion_markers() -> void:") or not world_source.contains("No permanent ownership overlays or parcel borders are rendered") or not world_source.contains("func set_expansion_preview_visible(active: bool) -> void:") or not world_source.contains("Keep the city surface visually unchanged while the expansion panel opens.") or not expansion_panel_source.contains("_set_world_expansion_preview(true)") or not expansion_panel_source.contains("_set_world_expansion_preview(false)"):
+		push_error("[VisualPresentationSmoke] Land expansion UI must operate without permanent ground fills, borders or texture overlays")
 		get_tree().quit(1)
 		return
 	if not expansion_panel_source.contains('Icons.make_item_icon("special"') or not expansion_panel_source.contains("ExpansionItemInventory") or not expansion_panel_source.contains("RequirementCheck") or not expansion_panel_source.contains('count.text = "%d/%d"'):
@@ -489,31 +483,25 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# Compatibility/WebGL terrain uses authored, unshaded vertex colours so the palette
-	# is not washed out by stacked lighting or the old procedural spatial shader.
+	# City ground is deliberately a single flat, untextured solid-colour surface.
 	var terrain_material_source := world_source
 	for required_terrain_layer in [
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
-		"var macro_field := sin(point.x * 0.019 + point.z * 0.015)",
-		"var secondary_field := sin(point.x * 0.043 - point.z * 0.037)",
-		"var medium_noise := sin(point.x * 0.19 - point.z * 0.16)",
-		"var biome_soil_mask := smoothstep(0.58, 0.88, soil_field)",
-		"Color(\"#987B5D\")",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07 + medium_noise * 0.035, 0.0, 1.0)",
-		"var meadow_sage := Color(\"#89966D\")",
-		"var sunlit_straw := Color(\"#B5A071\")",
-		"material.vertex_color_use_as_albedo = true",
-		"material.albedo_color = Color.WHITE",
-		"render_mode unshaded, cull_disabled;",
-		"material.roughness = 0.98",
+		"material.albedo_color = Color(\"#668A4D\")",
+		"material.roughness = 1.0",
+		"surface.add_vertex(terrain_point)",
 		"func _build_meadow_biome_overlays() -> void:"
 	]:
 		if not terrain_material_source.contains(required_terrain_layer):
-			push_error("[VisualPresentationSmoke] Compatibility-safe colour-accurate vertex-colour meadow is incomplete: " + required_terrain_layer)
+			push_error("[VisualPresentationSmoke] Flat untextured city-ground contract is incomplete: " + required_terrain_layer)
 			get_tree().quit(1)
 			return
+	if terrain_material_source.contains("material.vertex_color_use_as_albedo = true") or terrain_material_source.contains("var macro_field := sin(point.x * 0.019 + point.z * 0.015)") or terrain_material_source.contains("func _terrain_vertex_ao("):
+		push_error("[VisualPresentationSmoke] City ground must not restore vertex-colour patterns, procedural texture noise or cavity shading")
+		get_tree().quit(1)
+		return
 	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest"):
 		push_error("[VisualPresentationSmoke] Terrain and road textures must be fully local; runtime CDN/HTTP requests are forbidden")
 		get_tree().quit(1)
