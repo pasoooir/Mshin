@@ -80,12 +80,8 @@ func _ready() -> void:
 	await _yield_startup_frame("environment")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
-	# Build active/inactive parcel color fields; imported 3D grass is added
-	# separately by the quality-scaled plot-grass system.
-	_build_plot_ground_texture_layers()
-	await _yield_startup_frame("land-ground")
-	_build_land_expansion_markers()
-	await _yield_startup_frame("land-expansion")
+	# The entire playable city uses one level, untextured ground surface.
+	# Imported 3D grass is independent geometry and does not alter the ground.
 	_build_city_grid()
 	await _yield_startup_frame("city-grid")
 	_build_coastal_highway()
@@ -211,9 +207,7 @@ func refresh_region_appearance() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
-	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
-	_build_land_expansion_markers()
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
 
@@ -230,9 +224,7 @@ func _on_land_expansion_changed() -> void:
 	# The coastline is immutable across land purchases. Rebuild only the
 	# terrain/ownership meshes; keep both expensive water meshes alive.
 	_build_terrain(false)
-	_build_plot_ground_texture_layers()
 	_build_meadow_biome_overlays()
-	_build_land_expansion_markers()
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
 
@@ -523,63 +515,9 @@ func _build_meadow_biome_overlays() -> void:
 
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
-	# A continuous, opaque lawn is the ground substrate. Authored parcel PNGs
-	# contain transparent cut-outs and must not be repeated once per parcel:
-	# doing so exposes the beige terrain between square texture islands.
-	# Keep variation in world space so the grass never forms visible tile seams.
-	surface.set_uv(Vector2(point.x * 0.16, point.z * 0.16))
-	var coast := _coastline(point.z)
-	var macro_field := sin(point.x * 0.019 + point.z * 0.015) * cos(point.z * 0.022 - point.x * 0.017)
-	var secondary_field := sin(point.x * 0.043 - point.z * 0.037) * cos(point.z * 0.051 + point.x * 0.029)
-	var medium_noise := sin(point.x * 0.19 - point.z * 0.16) * cos(point.z * 0.21 + point.x * 0.13)
-	var fine_noise := sin(point.x * 0.73 + point.z * 0.91) * cos(point.z * 0.67 - point.x * 0.58)
-	var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07 + medium_noise * 0.035, 0.0, 1.0)
-	var meadow_sage := Color("#89966D")
-	var healthy_lawn := Color("#638E49")
-	var sunlit_grass := Color("#83A95A")
-	var sunlit_straw := Color("#B5A071")
-	var deep_lawn := Color("#47723D")
-	var color := deep_lawn.lerp(healthy_lawn, smoothstep(0.08, 0.68, field_mix))
-	color = color.lerp(meadow_sage, smoothstep(0.28, 0.76, field_mix) * 0.22)
-	color = color.lerp(sunlit_grass, smoothstep(0.62, 0.94, field_mix) * 0.12)
-	color = color.lerp(sunlit_straw, smoothstep(0.88, 0.99, field_mix) * 0.035)
-	color = color.lerp(color * (0.94 + fine_noise * 0.06), 0.22)
-	var soil_field := sin(point.x * 0.057 + point.z * 0.041) * cos(point.z * 0.073 - point.x * 0.049)
-	var biome_soil_mask := smoothstep(0.58, 0.88, soil_field) * (0.68 + smoothstep(-0.1, 0.85, macro_field) * 0.32)
-	# Keep soil contribution nearly imperceptible: the lawn remains continuous and opaque.
-	color = color.lerp(Color("#987B5D"), biome_soil_mask * 0.012)
-
-	# A soft, noisy coastal transition blends the maintained lawn into the
-	# existing continuous sandy ribbon. The transition is world-space, not tiled.
-	var shore_distance := coast - point.x
-	var shore_noise := sin(point.z * 0.21 + point.x * 0.08) * 0.85 + cos(point.z * 0.09 - point.x * 0.13) * 0.55
-	var shore_blend := 1.0 - smoothstep(BEACH_WIDTH - 2.0 + shore_noise, BEACH_WIDTH + 2.0 + shore_noise, shore_distance)
-	var coastal_grass := Color("#73945A")
-	color = color.lerp(coastal_grass, shore_blend * 0.28)
-
-	var climate := str(RegionManager.get_active_region().get("climate", "temperate"))
-	match climate:
-		"arctic":
-			color = color.lerp(Color("#DCE7EC"), 0.58)
-		"desert":
-			color = color.lerp(Color("#B58B55"), 0.42)
-		"tropical":
-			color = color.lerp(Color("#8FB65B"), 0.18)
-		"lush":
-			color = color.lerp(Color("#7FAE58"), 0.22)
-		"mediterranean":
-			color = color.lerp(Color("#A1A05D"), 0.20)
-
-	# Roads retain a maintained verge; parcel ownership remains indicated by
-	# the dedicated, subtle ownership overlay rather than rectangular turf cards.
-	if _is_permanent_highway_footprint(point.x, point.z):
-		var verge_variation := 0.5 + 0.5 * sin(point.z * 0.037 + point.x * 0.021)
-		color = Color("#587B43").lerp(Color("#789253"), verge_variation * 0.34)
-
-	var terrain_point := point
-	terrain_point.y = _terrain_height(point.x, point.z)
-	color *= _terrain_vertex_ao(point.x, point.z)
-	surface.set_color(color)
+	# No UVs, textures, vertex colours, noise, biome tint or surface detail.
+	# The mesh is geometrically level throughout the playable city boundary.
+	var terrain_point := Vector3(point.x, _terrain_height(point.x, point.z), point.z)
 	surface.add_vertex(terrain_point)
 
 
@@ -651,10 +589,11 @@ func _is_owned_plot_or_terrain_buffer(x: float, z: float) -> bool:
 
 
 func _terrain_height(x: float, z: float) -> float:
-	# Every purchased plot is a level construction surface. The transition
-	# outside its boundary fades back to the natural terrain over three metres,
-	# preventing a hard vertical lip where the coarse terrain mesh samples the
-	# owned/unowned cell boundary.
+	# All playable city land, including locked/unpurchased expansion parcels,
+	# shares the same exact Y=0 plane. Natural relief begins only outside it.
+	var terrain_cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell):
+		return 0.0
 	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
 		return 0.0
 	if _is_permanent_highway_footprint(x, z):
@@ -678,118 +617,10 @@ func _coastline(z: float) -> float:
 
 
 func _build_land_expansion_markers() -> void:
-	# Keep a subtle ownership tint on the terrain at all times: owned land is
-	# brighter, while every unowned expansion parcel is visibly darker. The same
-	# batched mesh is reused for the optional expansion preview.
-	var available_started_usec := Time.get_ticks_usec()
-	var available: Dictionary = {}
-	var available_tiles := LandExpansionManager.get_available_expansion_tiles()
-	for tile in available_tiles:
-		available[tile] = true
-	print("[WorldPresentation] Land overlay availability: %d tiles in %d ms" % [available_tiles.size(), int((Time.get_ticks_usec() - available_started_usec) / 1000)])
+	# No permanent ownership overlays or parcel borders are rendered on the
+	# city ground. Expansion choices are communicated by the UI itself.
+	return
 
-	var mesh_started_usec := Time.get_ticks_usec()
-	var fills := SurfaceTool.new()
-	fills.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lines := SurfaceTool.new()
-	lines.begin(Mesh.PRIMITIVE_LINES)
-	var candidate_count := 0
-	var rendered_count := 0
-	fills.set_normal(Vector3.UP)
-	for x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
-		for y in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
-			candidate_count += 1
-			var tile := Vector2i(x, y)
-			if not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager._is_reserved_highway_tile(tile):
-				continue
-			rendered_count += 1
-			var is_owned := LandExpansionManager.is_tile_owned(tile)
-			var is_available := available.has(tile) and GameManager.level >= LandExpansionManager.MIN_EXPANSION_LEVEL
-			var is_level_locked := available.has(tile) and not is_available
-			# Normal city view: owned plots stay naturally bright; locked plots
-			# receive a muted deep-green veil (never brown/black). Amber is reserved
-			# for the explicit expansion preview and only marks purchasable plots.
-			var tint := Color(0.12, 0.24, 0.17, 0.25)
-			var border := Color(0.28, 0.43, 0.32, 0.18)
-			if is_owned:
-				tint = Color(0.78, 0.96, 0.72, 0.075)
-				border = Color(0.68, 0.84, 0.60, 0.22)
-			if _expansion_preview_active and is_available:
-				tint = Color(1.0, 0.69, 0.20, 0.19)
-				border = Color(1.0, 0.76, 0.30, 0.92)
-			elif _expansion_preview_active and is_level_locked:
-				tint = Color(0.30, 0.38, 0.25, 0.30)
-				border = Color(0.62, 0.72, 0.51, 0.42)
-
-			var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var x1 := x0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var z1 := z0 + float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			# Keep the translucent ownership tint close to the terrain surface.
-			# Road tops are at Y=0.08 m; the previous Y=0.052 m overlay sat
-			# unnecessarily close to road geometry and could show through at
-			# grazing angles / depth precision boundaries.
-			var a := Vector3(x0, PLOT_FILL_SURFACE_Y, z0)
-			var b := Vector3(x1, PLOT_FILL_SURFACE_Y, z0)
-			var c := Vector3(x1, PLOT_FILL_SURFACE_Y, z1)
-			var d := Vector3(x0, PLOT_FILL_SURFACE_Y, z1)
-			# Avoid per-parcel temporary Arrays: these loops run for every
-			# visible expansion tile and otherwise create thousands of short-lived
-			# Variant containers during the first frame.
-			fills.set_color(tint)
-			fills.add_vertex(a)
-			fills.add_vertex(b)
-			fills.add_vertex(c)
-			fills.add_vertex(a)
-			fills.add_vertex(c)
-			fills.add_vertex(d)
-
-			# Parcel borders also stay below the asphalt top surface (Y=0.08 m).
-			var line_a := Vector3(x0, PLOT_BORDER_SURFACE_Y, z0)
-			var line_b := Vector3(x1, PLOT_BORDER_SURFACE_Y, z0)
-			var line_c := Vector3(x1, PLOT_BORDER_SURFACE_Y, z1)
-			var line_d := Vector3(x0, PLOT_BORDER_SURFACE_Y, z1)
-			lines.set_color(border)
-			lines.add_vertex(line_a)
-			lines.add_vertex(line_b)
-			lines.add_vertex(line_b)
-			lines.add_vertex(line_c)
-			lines.add_vertex(line_c)
-			lines.add_vertex(line_d)
-			lines.add_vertex(line_d)
-			lines.add_vertex(line_a)
-	print("[WorldPresentation] Land overlay mesh: %d/%d parcels, build %d ms" % [rendered_count, candidate_count, int((Time.get_ticks_usec() - mesh_started_usec) / 1000)])
-
-	var commit_started_usec := Time.get_ticks_usec()
-	var marker_root := Node3D.new()
-	marker_root.name = "LandExpansionMarkers"
-	var fill_instance := MeshInstance3D.new()
-	fill_instance.name = "PlotOwnershipOverlay"
-	fill_instance.mesh = fills.commit()
-	var fill_material := StandardMaterial3D.new()
-	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fill_material.vertex_color_use_as_albedo = true
-	fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fill_material.no_depth_test = false
-	fill_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	fill_instance.material_override = fill_material
-	fill_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	marker_root.add_child(fill_instance)
-
-	var border_instance := MeshInstance3D.new()
-	border_instance.name = "PlotOwnershipBorders"
-	border_instance.mesh = lines.commit()
-	var border_material := StandardMaterial3D.new()
-	border_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	border_material.vertex_color_use_as_albedo = true
-	border_material.no_depth_test = false
-	border_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	border_instance.material_override = border_material
-	border_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	marker_root.add_child(border_instance)
-	marker_root.visible = true
-	add_child(marker_root)
-	print("[WorldPresentation] Land overlay commit and attach: %d ms" % int((Time.get_ticks_usec() - commit_started_usec) / 1000))
 
 func set_expansion_preview_visible(active: bool) -> void:
 	# UI tests may open the expansion panel under the dummy renderer. Keep the
@@ -800,10 +631,7 @@ func set_expansion_preview_visible(active: bool) -> void:
 	if _expansion_preview_active == active:
 		return
 	_expansion_preview_active = active
-	var marker := get_node_or_null("LandExpansionMarkers")
-	if is_instance_valid(marker):
-		marker.free()
-	_build_land_expansion_markers()
+	# Keep the city surface visually unchanged while the expansion panel opens.
 
 
 func set_selected_expansion_tile(tile: Vector2i) -> void:
@@ -1359,16 +1187,14 @@ func _create_grass_texture() -> Texture2D:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# The terrain uses vertex colors only. Ground-cover detail is supplied by
-	# imported 3D GLTF grass meshes, never by a raster ground texture.
+	# One solid colour, no albedo/normal/roughness maps and no vertex-colour
+	# modulation. This is the single flat surface beneath the city.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
-	material.albedo_color = Color.WHITE
-	material.roughness = 0.98
+	material.albedo_color = Color("#668A4D")
+	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	return material
 
 
@@ -1770,82 +1596,14 @@ func _is_authored_grass_texture_position_allowed(x: float, z: float) -> bool:
 
 
 func _build_plot_ground_texture_layers() -> void:
-	# Active and inactive land use distinct procedural color fields instead
-	# of ownership PNG overlays. Both remain continuous and softly blended.
-	var active_surface := SurfaceTool.new()
-	active_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var deactive_surface := SurfaceTool.new()
-	deactive_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var active_tiles := 0
-	var deactive_tiles := 0
-	const SUBDIVISIONS := 8
-	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
-		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
-			var tile := Vector2i(tile_x, tile_z)
-			if not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager._is_reserved_highway_tile(tile):
-				continue
-			var owned := LandExpansionManager.is_tile_owned(tile)
-			var target_surface: SurfaceTool = active_surface if owned else deactive_surface
-			var tint := Color("#8BAF63") if owned else Color("#668A4D")
-			if owned:
-				active_tiles += 1
-			else:
-				deactive_tiles += 1
-			var x0 := float(tile.x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var z0 := float(tile.y * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			for iz in range(SUBDIVISIONS):
-				for ix in range(SUBDIVISIONS):
-					var u0 := float(ix) / float(SUBDIVISIONS)
-					var u1 := float(ix + 1) / float(SUBDIVISIONS)
-					var v0 := float(iz) / float(SUBDIVISIONS)
-					var v1 := float(iz + 1) / float(SUBDIVISIONS)
-					var x_a := x0 + u0 * tile_world_size
-					var x_b := x0 + u1 * tile_world_size
-					var z_a := z0 + v0 * tile_world_size
-					var z_b := z0 + v1 * tile_world_size
-					var p00 := Vector3(x_a, _terrain_height(x_a, z_a) + 0.012, z_a)
-					var p01 := Vector3(x_a, _terrain_height(x_a, z_b) + 0.012, z_b)
-					var p10 := Vector3(x_b, _terrain_height(x_b, z_a) + 0.012, z_a)
-					var p11 := Vector3(x_b, _terrain_height(x_b, z_b) + 0.012, z_b)
-					_add_parcel_overlay_vertex(target_surface, p00, u0, v0, tile_world_size, tint)
-					_add_parcel_overlay_vertex(target_surface, p01, u0, v1, tile_world_size, tint)
-					_add_parcel_overlay_vertex(target_surface, p10, u1, v0, tile_world_size, tint)
-					_add_parcel_overlay_vertex(target_surface, p10, u1, v0, tile_world_size, tint)
-					_add_parcel_overlay_vertex(target_surface, p01, u0, v1, tile_world_size, tint)
-					_add_parcel_overlay_vertex(target_surface, p11, u1, v1, tile_world_size, tint)
-	var root := Node3D.new()
-	root.name = "PlotGroundTextureLayers"
-	for layer in [
-		{"name": "OwnedActiveGround", "surface": active_surface, "count": active_tiles},
-		{"name": "UnownedDeactiveGround", "surface": deactive_surface, "count": deactive_tiles}
-	]:
-		if int(layer["count"]) == 0:
-			continue
-		var mesh_instance := MeshInstance3D.new()
-		mesh_instance.name = str(layer["name"])
-		mesh_instance.mesh = (layer["surface"] as SurfaceTool).commit()
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color.WHITE
-		material.vertex_color_use_as_albedo = true
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.roughness = 1.0
-		mesh_instance.material_override = material
-		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		root.add_child(mesh_instance)
-	add_child(root)
-	print("[WorldPresentation] Procedural parcel grass base: %d active, %d inactive" % [active_tiles, deactive_tiles])
+	# Deliberately empty: active and inactive parcels have no overlay meshes,
+	# ownership tint, PNG, procedural pattern or secondary ground surface.
+	return
 
 
-func _add_parcel_overlay_vertex(surface: SurfaceTool, point: Vector3, u: float, v: float, tile_world_size: float, tint: Color) -> void:
-	# Fade the ownership tint at parcel edges; 3D grass itself remains continuous.
-	var edge_distance := minf(minf(u, 1.0 - u), minf(v, 1.0 - v)) * tile_world_size
-	var edge_alpha := smoothstep(0.0, 2.4, edge_distance) * 0.26
-	surface.set_color(Color(tint.r, tint.g, tint.b, edge_alpha))
-	surface.add_vertex(point)
+func _add_parcel_overlay_vertex(_surface: SurfaceTool, _point: Vector3, _u: float, _v: float, _tile_world_size: float, _tint: Color) -> void:
+	# Retained as a compatibility stub for older scene scripts; never renders.
+	return
 
 
 func _create_meadow_grass_clump_mesh() -> ArrayMesh:
