@@ -953,7 +953,69 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	warm_fill_light.free()
-	print("[VisualPresentationSmoke] PASS: coastal city without mountain backdrop, shoreline continuity, clustered canopy geometry, tree batching and beach detail")
+
+	# Stage 5: load every imported GLTF through the production batching path.
+	# Catalog existence alone is insufficient: each of the 68 source scenes must
+	# import at least one visible mesh and produce a real MultiMesh batch.
+	var imported_render_probe := AuthoredNatureAssetSystemScript.new()
+	imported_render_probe.name = "ImportedNatureRenderSmokeProbe"
+	add_child(imported_render_probe)
+	var catalog_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
+	for model_index in range(catalog_paths.size()):
+		var model_path: String = catalog_paths[model_index]
+		var placement := Transform3D(
+			Basis.IDENTITY,
+			Vector3(float(model_index % 8) * 18.0, 0.0, float(model_index / 8) * 18.0)
+		)
+		imported_render_probe._batches_by_model[model_path] = [placement]
+	imported_render_probe._flush_model_batches()
+	var loaded_model_paths: Array = imported_render_probe.get("_loaded_model_paths")
+	if loaded_model_paths.size() != 68:
+		push_error("[VisualPresentationSmoke] Production GLTF batching imported %d of 68 vegetation models" % loaded_model_paths.size())
+		imported_render_probe.free()
+		tree_batch.free()
+		presentation.free()
+		get_tree().quit(1)
+		return
+	var renderable_model_count := 0
+	for model_path_value in catalog_paths:
+		var model_path := str(model_path_value)
+		var model_root := imported_render_probe.get_node_or_null(model_path.get_file().get_basename()) as Node3D
+		if model_root == null:
+			push_error("[VisualPresentationSmoke] Imported GLTF model has no production batch root: " + model_path)
+			imported_render_probe.free()
+			tree_batch.free()
+			presentation.free()
+			get_tree().quit(1)
+			return
+		var mesh_batches := model_root.find_children("*", "MultiMeshInstance3D", true, false)
+		if mesh_batches.is_empty():
+			push_error("[VisualPresentationSmoke] Imported GLTF model produced no visible MultiMesh geometry: " + model_path)
+			imported_render_probe.free()
+			tree_batch.free()
+			presentation.free()
+			get_tree().quit(1)
+			return
+		for mesh_batch_node in mesh_batches:
+			var mesh_batch := mesh_batch_node as MultiMeshInstance3D
+			if mesh_batch.multimesh == null or mesh_batch.multimesh.mesh == null or mesh_batch.multimesh.instance_count != 1:
+				push_error("[VisualPresentationSmoke] Imported GLTF batch is missing its mesh or placed instance: " + model_path)
+				imported_render_probe.free()
+				tree_batch.free()
+				presentation.free()
+				get_tree().quit(1)
+				return
+		renderable_model_count += 1
+	if renderable_model_count != 68:
+		push_error("[VisualPresentationSmoke] Expected 68 distinct renderable imported GLTF models, found %d" % renderable_model_count)
+		imported_render_probe.free()
+		tree_batch.free()
+		presentation.free()
+		get_tree().quit(1)
+		return
+	print("[VisualPresentationSmoke] Imported GLTF runtime batches: %d/68 models renderable" % renderable_model_count)
+	imported_render_probe.free()
+	print("[VisualPresentationSmoke] PASS: coastal city without mountain backdrop, shoreline continuity, clustered canopy geometry, tree batching, beach detail and all 68 imported GLTF batches")
 	tree_batch.free()
 	presentation.free()
 	get_tree().quit(0)
