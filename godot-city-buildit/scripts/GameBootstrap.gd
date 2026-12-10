@@ -42,10 +42,12 @@ func _restore_city() -> void:
 	# local save restoration have both completed. Native exports ignore this hook.
 	var world_presentation := get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(world_presentation):
-		if not bool(world_presentation.get("is_presentation_ready")):
-			await world_presentation.presentation_ready
+		if not bool(world_presentation.get("is_world_geometry_ready")):
+			await world_presentation.world_geometry_ready
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			world_presentation.build_authored_nature_after_restore()
+		if not bool(world_presentation.get("is_presentation_ready")):
+			await world_presentation.presentation_ready
 	_notify_web_startup_ready()
 	# Start the cinematic fly-in only after account/save restoration and the
 	# procedural world are ready. The browser loading overlay is released first.
