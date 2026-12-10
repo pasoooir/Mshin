@@ -360,8 +360,8 @@ static func is_top_down_pitch(pitch_degrees: float) -> bool:
 func adjust_orbit(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	# A bounded yaw prevents repeated touch gestures from rotating the city
-	# behind the player. Apply the accepted delta in the same input event so
-	# the camera never waits for touch release to catch up.
+	# behind the player. Register the target in this input event; frame-based
+	# interpolation keeps the response smooth while the finger remains down.
 	_orbit_target_degrees = clampf(
 		_orbit_target_degrees + delta_degrees,
 		ORBIT_MIN_DEGREES,
