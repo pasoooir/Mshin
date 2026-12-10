@@ -491,6 +491,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
+			# Flush the last complete frame before a finger leaves; otherwise a
+			# quick release can discard the final pan/zoom/orbit movement.
+			if _multi_touch_update_pending and touch_points.size() >= 2:
+				_multi_touch_update_pending = false
+				_update_pinch(_gesture_last_positions)
 			var released_gesture_pointer := _gesture_pointer_ids.has(event.index)
 			touch_points.erase(event.index)
 			# Preserve the explicit multi-touch release safety contract: pinch
@@ -521,7 +526,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var previous_single_position := _last_single_touch_position
 		var previous_touch_points: Dictionary = touch_points.duplicate()
-		var previous_pointer_position: Vector2 = previous_touch_points[event.index]
 		touch_points[event.index] = event.position
 		if touch_points.size() == 1:
 			# A deliberate drag takes ownership from CityInput's pending tap/hold.
