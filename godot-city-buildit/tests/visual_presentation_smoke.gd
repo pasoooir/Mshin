@@ -41,7 +41,13 @@ func _ready() -> void:
 		"return lerpf(8.0, 10.0, variation)",
 		"return lerpf(0.65, 0.95, variation) if model_name.contains(\"Tall\") else lerpf(0.38, 0.58, variation)",
 		"func _build_model_normalization_transform(source_lowest_y: float, model_normalization: float) -> Transform3D", 
-		"placement * normalized_source_transform * local_transform"
+		"placement * normalized_source_transform * local_transform",
+		"func _interleave_spatial_sectors(points: Array[Vector2], sector_columns: int = 4, sector_rows: int = 4)",
+		"var candidate_budget := target_count * 32",
+		"var spatially_ordered := _interleave_spatial_sectors(eligible)",
+		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
+		"if _world.has_method(\"_is_city_road_footprint\")",
+		"HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS.x + 14.0"
 	]:
 		if not imported_nature_source.contains(nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
@@ -56,6 +62,28 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_height_probe := AuthoredNatureAssetSystemScript.new()
+	var sector_probe_points: Array[Vector2] = []
+	for row in range(4):
+		for column in range(4):
+			sector_probe_points.append(Vector2(
+				lerpf(-96.0, 88.0, (float(column) + 0.5) / 4.0),
+				lerpf(-136.0, 136.0, (float(row) + 0.5) / 4.0)
+			))
+	sector_probe_points.reverse()
+	var sector_ordered := nature_height_probe._interleave_spatial_sectors(sector_probe_points)
+	var first_pass_sectors: Dictionary = {}
+	for sector_index in range(mini(16, sector_ordered.size())):
+		var point: Vector2 = sector_ordered[sector_index]
+		var sector_key := Vector2i(
+			clampi(floori((point.x + 96.0) / 184.0 * 4.0), 0, 3),
+			clampi(floori((point.y + 136.0) / 272.0 * 4.0), 0, 3)
+		)
+		first_pass_sectors[sector_key] = true
+	if sector_ordered.size() != 16 or first_pass_sectors.size() != 16:
+		push_error("[VisualPresentationSmoke] Imported vegetation candidates must be interleaved across all 16 spatial sectors before repeating a sector")
+		nature_height_probe.free()
+		get_tree().quit(1)
+		return
 	var short_grass_height := nature_height_probe._target_model_height("Grass_Common_Short.gltf")
 	var tall_grass_height := nature_height_probe._target_model_height("Grass_Common_Tall.gltf")
 	var bush_height := nature_height_probe._target_model_height("Bush_Common.gltf")
