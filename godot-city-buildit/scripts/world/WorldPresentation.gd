@@ -394,7 +394,7 @@ func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int,
 	return surface.commit()
 
 
-func _build_sandy_beach() -> void:
+func _create_sandy_beach_mesh() -> ArrayMesh:
 	# A dedicated, continuous sand ribbon guarantees a readable beach in the
 	# Compatibility renderer even when terrain shader detail is distance-culled.
 	var surface := SurfaceTool.new()
@@ -444,9 +444,14 @@ func _build_sandy_beach() -> void:
 			surface.set_uv(Vector2(u1 * 3.0, float(row + 1) / z_segments * 8.0))
 			surface.add_vertex(p11)
 	surface.generate_normals()
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _build_sandy_beach() -> void:
 	var beach := MeshInstance3D.new()
 	beach.name = "ContinuousSandyBeach"
-	beach.mesh = surface.commit()
+	beach.mesh = _create_sandy_beach_mesh()
 	var beach_shader := Shader.new()
 	beach_shader.code = """
 shader_type spatial;
@@ -2092,7 +2097,7 @@ func _create_palm_frond_mesh() -> ArrayMesh:
 
 
 
-func _build_shoreline_foam() -> void:
+func _create_shoreline_foam_mesh() -> ArrayMesh:
 	# Broken, naturally irregular surf line readable at mobile zoom levels.
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2118,9 +2123,13 @@ func _build_shoreline_foam() -> void:
 		surface.add_vertex(outer0)
 		surface.add_vertex(inner1)
 		surface.add_vertex(outer1)
+	return surface.commit()
+
+
+func _build_shoreline_foam() -> void:
 	var foam := MeshInstance3D.new()
 	foam.name = "PacificShoreFoam"
-	foam.mesh = surface.commit()
+	foam.mesh = _create_shoreline_foam_mesh()
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
