@@ -346,8 +346,8 @@ func _flush_model_batches() -> void:
 			multimesh.instance_count = transforms.size()
 			for instance_index in range(transforms.size()):
 				var placement: Transform3D = transforms[instance_index]
-				placement.basis = placement.basis.scaled(Vector3.ONE * model_normalization)
-				# Keep the tiny ground clearance outside the source pivot correction.
+				# The placement keeps only its authored per-instance variation;
+				# source normalization is applied exactly once in model space.
 				placement.origin.y += 0.015
 				multimesh.set_instance_transform(instance_index, placement * normalized_source_transform * local_transform)
 			var batch := MultiMeshInstance3D.new()
