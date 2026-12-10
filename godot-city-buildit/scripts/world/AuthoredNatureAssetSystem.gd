@@ -85,11 +85,11 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	var quality := str(GraphicsSettingsManager.quality)
 	# Restrained, quality-first vegetation budgets. Even Low uses the authored
 	# species catalog once each; higher tiers add controlled repeats, not carpet.
-	var tree_count := 15 if quality == "low" else (24 if quality == "balanced" else 30)
-	var dead_tree_count := 5
-	var shrub_count := 2 if quality == "low" else (8 if quality == "balanced" else 12)
-	var ground_count := 22 if quality == "low" else (88 if quality == "balanced" else 132)
-	var rock_count := 24 if quality == "low" else (32 if quality == "balanced" else 48)
+	var tree_count := 36 if quality == "low" else (54 if quality == "balanced" else 72)
+	var dead_tree_count := 5 if quality == "low" else (8 if quality == "balanced" else 10)
+	var shrub_count := 8 if quality == "low" else (16 if quality == "balanced" else 24)
+	var ground_count := 66 if quality == "low" else (132 if quality == "balanced" else 176)
+	var rock_count := 48 if quality == "low" else (96 if quality == "balanced" else 120)
 	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
 	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.82, 1.04), "dead_trees")
 	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.86, 1.14), "shrubs")
