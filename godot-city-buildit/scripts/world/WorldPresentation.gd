@@ -521,23 +521,6 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	surface.add_vertex(terrain_point)
 
 
-func _terrain_vertex_ao(x: float, z: float) -> float:
-	# Four height samples approximate local cavity darkening without SSAO/SSIL.
-	# This is evaluated once while building the terrain mesh, not per frame.
-	const SAMPLE_DISTANCE := 1.5
-	var center := _terrain_height(x, z)
-	var north := _terrain_height(x, z - SAMPLE_DISTANCE)
-	var south := _terrain_height(x, z + SAMPLE_DISTANCE)
-	var west := _terrain_height(x - SAMPLE_DISTANCE, z)
-	var east := _terrain_height(x + SAMPLE_DISTANCE, z)
-	var average_neighbour_height := (north + south + west + east) * 0.25
-	var cavity := maxf(0.0, average_neighbour_height - center)
-	var slope_x := (east - west) / (SAMPLE_DISTANCE * 2.0)
-	var slope_z := (south - north) / (SAMPLE_DISTANCE * 2.0)
-	var slope := Vector2(slope_x, slope_z).length()
-	return clampf(1.0 - cavity * 0.10 - slope * 0.012, 0.86, 1.0)
-
-
 func _owned_plot_edge_distance(x: float, z: float) -> float:
 	# Return the shortest distance to an owned plot edge from an unowned point.
 	# Include diagonal neighbors so four-plot corners do not expose tiny terrain
