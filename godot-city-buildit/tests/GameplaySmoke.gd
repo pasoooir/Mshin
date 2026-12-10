@@ -1092,7 +1092,7 @@ func _test_camera_motion_limits() -> void:
 	orbit_rig.orbit_pivot = Node3D.new()
 	orbit_rig.add_child(orbit_rig.orbit_pivot)
 	orbit_rig.adjust_orbit(12.0)
-	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, 0.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must update a target and let the camera angle smoother move the rig without snapping.")
+	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -33.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must apply the bounded angle immediately during the active touch event.")
 	orbit_rig.free()
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(12.0, 0.0), Vector2(-12.0, 0.0)) == Vector2.ZERO, "A two-finger pinch must not be misclassified as a stationary-finger angle gesture.")
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(1.0, 1.0), Vector2(2.0, 1.0)) == Vector2.ZERO, "Small simultaneous finger jitter must not rotate or tilt the camera.")
@@ -2695,11 +2695,11 @@ func _test_camera_inertia_math() -> void:
 	var full_turn_yaw := 0.0
 	for _step in range(36):
 		full_turn_yaw = CameraControllerScript.apply_orbit_delta(full_turn_yaw, deg_to_rad(10.0))
-	_check(is_equal_approx(full_turn_yaw, 40.0), "Repeated positive orbit increments must stop at the maximum permitted heading.")
+	_check(is_equal_approx(full_turn_yaw, 170.0), "Repeated positive orbit increments must stop at the maximum permitted heading.")
 	var reverse_turn_yaw := 0.0
 	for _step in range(36):
 		reverse_turn_yaw = CameraControllerScript.apply_orbit_delta(reverse_turn_yaw, deg_to_rad(-10.0))
-	_check(is_equal_approx(reverse_turn_yaw, -130.0), "Repeated negative orbit increments must stop at the minimum permitted heading.")
+	_check(is_equal_approx(reverse_turn_yaw, -170.0), "Repeated negative orbit increments must stop at the minimum permitted heading.")
 	var touch_order_rig := CameraControllerScript.new()
 	touch_order_rig.touch_points[9] = Vector2(300.0, 100.0)
 	touch_order_rig.touch_points[2] = Vector2(100.0, 100.0)
