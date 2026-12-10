@@ -433,7 +433,7 @@ func _ready() -> void:
 		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
 		"_is_city_road_footprint",
-		"var candidate_budget := target_count * 12",
+		"var candidate_budget := target_count * 32",
 		"_minimum_spacing_for_category(category)",
 		"_placed_positions.append(point)",
 		"_scatter_models(TREE_MODELS, tree_count",
