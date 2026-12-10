@@ -189,7 +189,7 @@ func _ready() -> void:
 		return
 	var starter_plot_height := presentation._terrain_height(12.0, 12.0)
 	var expanded_city_plot_height := presentation._terrain_height(78.0, -54.0)
-	var distant_unbuildable_height := presentation._terrain_height(-100.0, 500.0)
+	var distant_unbuildable_height := presentation._terrain_height(-350.0, 400.0)
 	if absf(starter_plot_height) > 0.01 or absf(expanded_city_plot_height) > 0.01:
 		push_error("[VisualPresentationSmoke] Starter and expanded city plots must remain perfectly level at Y=0")
 		get_tree().quit(1)
