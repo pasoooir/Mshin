@@ -294,8 +294,9 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if not world_source.contains("func _create_ground_detail_texture() -> Texture2D:") or not world_source.contains("material.albedo_texture = _create_ground_detail_texture()"):
-		push_error("[VisualPresentationSmoke] Ground detail texture must be generated locally and applied to the terrain material")
+	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 700)
+	if ground_material_source.contains("albedo_texture") or world_source.contains("func _create_ground_detail_texture()"):
+		push_error("[VisualPresentationSmoke] Ground surface must use vertex colours only; raster ground textures are forbidden")
 		presentation.free()
 		get_tree().quit(1)
 		return
