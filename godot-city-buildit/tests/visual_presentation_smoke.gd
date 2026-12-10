@@ -1052,6 +1052,12 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: imported nature released")
+	# Detach the generated ArrayMesh from the MultiMesh before releasing the
+	# standalone probe batch. This avoids the dummy renderer querying a mesh RID
+	# after its owning ArrayMesh resource has begun teardown.
+	if is_instance_valid(tree_batch) and tree_batch.multimesh != null:
+		tree_batch.multimesh.instance_count = 0
+		tree_batch.multimesh.mesh = null
 	tree_batch.queue_free()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: canopy batch released")
