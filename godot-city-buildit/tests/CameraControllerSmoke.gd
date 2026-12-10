@@ -119,6 +119,18 @@ func _run() -> void:
 	rig.call("play_startup_intro")
 	_check(not bool(rig.get("is_focus_animating")), "startup intro cannot replay twice in one scene session")
 
+	# Stage 5: also prove the full 2.4-second intro reaches its final city framing.
+	# The earlier assertions cover interruption and one-shot behavior; this guards
+	# against a tween that starts correctly but never settles on the intended view.
+	rig.set("_startup_intro_played", false)
+	rig.call("play_startup_intro")
+	await get_tree().create_timer(2.65).timeout
+	_check(not bool(rig.get("is_focus_animating")), "completed startup intro releases its active tween state")
+	_check(rig.global_position.is_equal_approx(Vector3(25.0, 0.0, 0.0)), "completed startup intro reaches the standard city camera position")
+	_check(is_equal_approx(float(rig.get("current_zoom")), 110.0), "completed startup intro reaches the standard camera distance")
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.05, "completed startup intro reaches the standard camera yaw")
+	_check(absf(float(rig.get("camera_pitch_degrees")) - 42.0) < 0.05, "completed startup intro reaches the standard camera pitch")
+
 	rig.queue_free()
 	await get_tree().process_frame
 	if failures == 0:
