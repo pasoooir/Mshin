@@ -444,7 +444,6 @@ func _create_sandy_beach_mesh() -> ArrayMesh:
 			surface.set_uv(Vector2(u1 * 3.0, float(row + 1) / z_segments * 8.0))
 			surface.add_vertex(p11)
 	surface.generate_normals()
-	surface.generate_normals()
 	return surface.commit()
 
 
