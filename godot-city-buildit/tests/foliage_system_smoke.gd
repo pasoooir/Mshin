@@ -134,7 +134,9 @@ func _run() -> void:
             _fail("Every tree must have exactly one instance in each LOD tier.")
             return
 
-    var winter_density := float(SeasonManagerScript.new().call("_season_density", 3))
+    var season_probe := SeasonManagerScript.new()
+    var winter_density := float(season_probe.call("_season_density", 3))
+    season_probe.free()
     if winter_density < 0.48:
         _fail("Winter foliage density is too low to survive the shader alpha-scissor threshold.")
         return
@@ -181,6 +183,10 @@ func _run() -> void:
         winter_density
     ])
     system.queue_free()
+    # Allow all foliage chunks, MultiMesh instances and shared materials to
+    # leave the SceneTree before the headless renderer shuts down.
+    await process_frame
+    await process_frame
     quit(0)
 
 
