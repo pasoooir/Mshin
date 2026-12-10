@@ -64,8 +64,8 @@
 
 | کنترل / فرم | رویداد و مسیر اجرا | اثر واقعی | محل ذخیره |
 |---|---|---|---|
-| Music / Sounds | `Button.toggled → AudioManager.set_*_enabled` | پخش/توقف موسیقی و افکت‌ها | `preferences.audio.*` در JSON؛ فایل CFG فقط cache محلی حساب‌محور |
-| Advanced volume | `HSlider.value_changed → AudioManager.set_*_volume` | تغییر فوری صدای خروجی | `preferences.audio.*`؛ نوشتن دیسک و JSON با debounce |
+| Sound effects | `Button.toggled → AudioManager.set_sfx_enabled` | روشن/خاموش‌کردن افکت‌های کوتاه | `preferences.audio.sfx_enabled` در JSON؛ فایل CFG فقط cache محلی حساب‌محور |
+| Volume | `HSlider.value_changed → AudioManager.set_master_volume / set_sfx_volume` | تغییر فوری حجم Master و افکت‌ها | `preferences.audio.*`؛ نوشتن دیسک و JSON با debounce؛ موسیقی/صدای پس‌زمینه ذخیره نمی‌شوند |
 | Graphics quality | `OptionButton.item_selected → GraphicsSettingsManager.set_quality` | اعمال Low / Balanced / High روی 3D viewport | `preferences.graphics.quality` |
 | Device benchmark | `Button.pressed → PerformanceMonitor.start_benchmark` | اجرای سنجش ۳۰ ثانیه‌ای و گزارش نتیجه در HUD | گزارش runtime؛ داده حسابی/مالی تولید نمی‌کند |
 | Change City Name | `Button.pressed → GameManager.set_city_name → SaveManager.save_game` | اعتبارسنجی و تغییر نام شهر | `game.city_name`؛ برای حساب واردشده sync فوری پروفایل |
