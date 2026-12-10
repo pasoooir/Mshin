@@ -84,6 +84,7 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_batches_by_model.clear()
 	_placed_positions.clear()
 	_placed_position_coast_clearances.clear()
+	_placed_position_categories.clear()
 	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
@@ -129,6 +130,7 @@ func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float 
 
 var _placed_positions: Array[Vector2] = []
 var _placed_position_coast_clearances: Array[float] = []
+var _placed_position_categories: Array[String] = []
 
 
 func _minimum_spacing_for_category(category: String) -> float:
@@ -148,6 +150,28 @@ func _minimum_spacing_for_category(category: String) -> float:
 			return 7.5
 		_:
 			return 5.0
+
+
+func _minimum_spacing_between_categories(category: String, previous_category: String) -> float:
+	# Small stones and pebbles are ground details, not tree-sized props. A
+	# single global 7.5 m radius made the final rock pass compete with every
+	# clover/grass placement and left the low-quality catalog short by 5+.
+	# Keep rocks clear of trunks and shrubs, but allow them to sit naturally
+	# among low ground cover and closer to other small stones.
+	if category == "rocks":
+		match previous_category:
+			"rocks":
+				return 4.0
+			"ground":
+				return 2.2
+			"shrubs":
+				return 4.5
+			"trees":
+				return 6.5
+			"dead_trees":
+				return 7.0
+		return _minimum_spacing_for_category(category)
+	return _minimum_spacing_for_category(category)
 
 func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
 	if not _world.has_method("_is_natural_detail_position_allowed"):
@@ -229,14 +253,18 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 	if spatially_ordered.is_empty():
 		push_warning("[AuthoredNature] No eligible positions for category: " + category)
 		return
-	var minimum_spacing := _minimum_spacing_for_category(category)
 	var placed := 0
+	var spacing_rejections: Dictionary = {}
 	for point in spatially_ordered:
 		if placed >= target_count:
 			break
 		var spaced := true
-		for previous in _placed_positions:
+		for previous_index in range(_placed_positions.size()):
+			var previous: Vector2 = _placed_positions[previous_index]
+			var previous_category := _placed_position_categories[previous_index]
+			var minimum_spacing := _minimum_spacing_between_categories(category, previous_category)
 			if point.distance_to(previous) < minimum_spacing:
+				spacing_rejections[previous_category] = int(spacing_rejections.get(previous_category, 0)) + 1
 				spaced = false
 				break
 		if not spaced:
@@ -253,9 +281,10 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		(_batches_by_model[path] as Array).append(base)
 		_placed_positions.append(point)
 		_placed_position_coast_clearances.append(coast_clearance)
+		_placed_position_categories.append(category)
 		placed += 1
 	if placed < target_count:
-		push_warning("[AuthoredNature] %s placed %d/%d instances after spacing and exclusion rules" % [category, placed, target_count])
+		push_warning("[AuthoredNature] %s placed %d/%d instances after spacing and exclusion rules; spacing rejections by prior category: %s" % [category, placed, target_count, str(spacing_rejections)])
 
 
 func _target_model_height(path: String) -> float:
