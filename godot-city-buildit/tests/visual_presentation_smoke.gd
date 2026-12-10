@@ -57,7 +57,7 @@ func _ready() -> void:
 	# living landscape: keep every authored species visible and repeat them enough
 	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
 	var low_nature_instance_budget := 72 + 10 + 24 + 170 + 84
-	if low_nature_instance_budget != 163:
+	if low_nature_instance_budget != 360:
 		push_error("[VisualPresentationSmoke] Low-tier vegetation budget must retain 360 visible 3D instances")
 		get_tree().quit(1)
 		return
