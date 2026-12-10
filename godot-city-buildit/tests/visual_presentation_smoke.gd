@@ -39,8 +39,7 @@ func _ready() -> void:
 		"func _minimum_spacing_for_category(category: String)",
 		"return lerpf(4.5, 6.5, variation)",
 		"return lerpf(8.0, 10.0, variation)",
-		"return lerpf(0.38, 0.58, variation)",
-		"return lerpf(0.65, 0.95, variation)",
+		"return lerpf(0.65, 0.95, variation) if model_name.contains(\"Tall\") else lerpf(0.38, 0.58, variation)",
 		"func _build_model_normalization_transform(source_lowest_y: float, model_normalization: float) -> Transform3D", 
 		"placement * normalized_source_transform * local_transform"
 	]:
@@ -416,8 +415,7 @@ func _ready() -> void:
 		"_scatter_models(ROCK_MODELS, rock_count",
 		"HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS",
 		"multimesh.instance_count = transforms.size()",
-		"return lerpf(0.38, 0.58, variation)",
-		"return lerpf(0.65, 0.95, variation)"
+		"return lerpf(0.65, 0.95, variation) if model_name.contains(\"Tall\") else lerpf(0.38, 0.58, variation)"
 	]:
 		if not nature_system_source.contains(required_nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF plot-grass batching is incomplete: " + required_nature_contract)
