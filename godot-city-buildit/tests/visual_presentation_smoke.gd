@@ -1051,11 +1051,15 @@ func _ready() -> void:
 	imported_render_probe.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: imported nature released")
 	tree_batch.queue_free()
 	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: canopy batch released")
 	presentation.queue_free()
 	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: presentation released")
 	main_instance.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	print("[VisualPresentationSmoke] cleanup: main scene released")
 	get_tree().quit(0)
