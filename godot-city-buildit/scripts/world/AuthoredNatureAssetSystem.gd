@@ -53,6 +53,29 @@ static func get_model_catalog_paths() -> Array[String]:
 	return paths
 
 
+func build_landmark_tree_replacements(positions: Array[Vector3], landmark_models: Array[String]) -> void:
+	# The landmark district owns the curated species list and passes it here.
+	# This explicit path replaces only the old placeholder trees; the general
+	# nature scatter continues to exclude the entire landmark district.
+	_batches_by_model.clear()
+	_loaded_model_paths.clear()
+	var count := mini(positions.size(), landmark_models.size())
+	for index in range(count):
+		var path := GLTF_ROOT + landmark_models[index] + ".gltf"
+		if not _batches_by_model.has(path):
+			_batches_by_model[path] = []
+		var scale_value := 0.72 + float(index % 3) * 0.045
+		var yaw := float(index * 53 % 360) * PI / 180.0
+		var position := positions[index]
+		var transform := Transform3D(
+			Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value),
+			Vector3(position.x, 0.015, position.z)
+		)
+		(_batches_by_model[path] as Array).append(transform)
+	_flush_model_batches()
+	print("[AuthoredNature] Replaced landmark placeholders with %d imported GLTF trees (%d distinct models)" % [count, _loaded_model_paths.size()])
+
+
 func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_batches_by_model.clear()

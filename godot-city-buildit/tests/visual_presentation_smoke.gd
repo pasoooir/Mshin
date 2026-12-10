@@ -124,12 +124,26 @@ func _ready() -> void:
 		"preload(\"res://assets/models/commercial/la_office_tower.tscn\")",
 		"TOWER_SCENES[index].instantiate()",
 		"BillboardEmissiveDisplay",
-		"BillboardSteelLeg_"
+		"BillboardSteelLeg_",
+		"AuthoredNatureAssetSystem.new()",
+		"const LANDMARK_TREE_MODELS: Array[String] = [",
+		"build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)",
+		"CommonTree_2", "Pine_2", "TwistedTree_3",
+		"CommonTree_4", "Pine_4", "CommonTree_5"
 	]:
 		if not landmark_source.contains(landmark_contract):
 			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
+	for obsolete_placeholder in ["LandscapePlanter_", "LandscapeTreeTrunk_", "LandscapeTreeCrown_", "SphereMesh.new()", "CylinderMesh.new()"]:
+		if landmark_source.contains(obsolete_placeholder):
+			push_error("[VisualPresentationSmoke] Procedural placeholder landscaping remains in the landmark district: " + obsolete_placeholder)
+			get_tree().quit(1)
+			return
+	if not landmark_source.contains("ImportedLandmarkTrees") or not landmark_source.contains("build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)"):
+		push_error("[VisualPresentationSmoke] Landmark trees must use imported GLTF vegetation")
+		get_tree().quit(1)
+		return
 	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)") or not world_source_for_landmarks.contains("HighwayLandmarkDistrict"):
 		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation and headless scene contract")
 		get_tree().quit(1)
