@@ -53,6 +53,34 @@ static func get_model_catalog_paths() -> Array[String]:
 	return paths
 
 
+func build_landmark_tree_replacements(positions: Array[Vector3]) -> void:
+	# A small curated subset of the imported 68-model catalog replaces the
+	# procedural sphere-crown trees around the system-built motorway towers.
+	# This is an intentional landmark-only placement path: the general nature
+	# scatter continues to exclude the entire landmark district.
+	_batches_by_model.clear()
+	_loaded_model_paths.clear()
+	var landmark_models: Array[String] = [
+		"CommonTree_2", "Pine_2", "TwistedTree_3",
+		"CommonTree_4", "Pine_4", "CommonTree_5"
+	]
+	var count := mini(positions.size(), landmark_models.size())
+	for index in range(count):
+		var path := GLTF_ROOT + landmark_models[index] + ".gltf"
+		if not _batches_by_model.has(path):
+			_batches_by_model[path] = []
+		var scale_value := 0.72 + float(index % 3) * 0.045
+		var yaw := float(index * 53 % 360) * PI / 180.0
+		var position := positions[index]
+		var transform := Transform3D(
+			Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value),
+			Vector3(position.x, 0.015, position.z)
+		)
+		(_batches_by_model[path] as Array).append(transform)
+	_flush_model_batches()
+	print("[AuthoredNature] Replaced landmark placeholders with %d imported GLTF trees (%d distinct models)" % [count, _loaded_model_paths.size()])
+
+
 func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_batches_by_model.clear()
