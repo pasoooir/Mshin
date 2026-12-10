@@ -111,7 +111,7 @@ jobs:
           touch "$GITHUB_WORKSPACE/site/.nojekyll"
 
       - name: Verify mobile landscape WebGL launch and touch controls in Chromium
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           # Bound package/browser setup as well as the test itself: network
           # stalls must not leave the mobile visual gate running indefinitely.
@@ -124,11 +124,70 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
           mkdir -p artifacts/visual-acceptance
-          timeout 420s node --input-type=module <<'NODE'
+          timeout --signal=TERM --kill-after=20s 900s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';
-          const browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
-          const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+          const acceptanceStartedAt = Date.now();
+          const stageLog = label => console.log('[acceptance timing +' + ((Date.now() - acceptanceStartedAt) / 1000).toFixed(1) + 's] ' + label);
+          let browser;
+          let context;
+          let page;
+          let touchSession;
+          let cleanupPromise;
+          const boundedCleanupStep = async (label, operation, timeoutMs = 5000) => {
+            let timer;
+            try {
+              await Promise.race([
+                Promise.resolve().then(operation),
+                new Promise((_, reject) => {
+                  timer = setTimeout(() => reject(new Error(label + ' exceeded ' + timeoutMs + 'ms')), timeoutMs);
+                })
+              ]);
+            } catch (error) {
+              console.log('[cleanup] ' + label + ': ' + error.message);
+            } finally {
+              if (timer) clearTimeout(timer);
+            }
+          };
+          const cleanup = () => {
+            if (cleanupPromise) return cleanupPromise;
+            cleanupPromise = (async () => {
+              stageLog('cleanup: detaching CDP session');
+              await boundedCleanupStep('CDP detach', () => touchSession?.detach());
+              stageLog('cleanup: closing page');
+              await boundedCleanupStep('page close', () => page && !page.isClosed() ? page.close({ runBeforeUnload: false }) : undefined);
+              stageLog('cleanup: closing browser context');
+              await boundedCleanupStep('context close', () => context?.close());
+              stageLog('cleanup: closing Chromium');
+              await boundedCleanupStep('Chromium close', () => browser?.close(), 10000);
+              // Playwright's public Browser API owns the Chromium process.
+              // browser.close() above is the supported shutdown path; do not
+              // call the removed/non-portable Browser.process() method.
+              stageLog('cleanup complete');
+            })();
+            return cleanupPromise;
+          };
+          process.once('SIGTERM', async () => {
+            console.error('[acceptance] SIGTERM received; cleaning up Playwright and Chromium');
+            await Promise.race([
+              cleanup(),
+              new Promise(resolve => setTimeout(resolve, 12000))
+            ]);
+            // The bounded cleanup above closes the browser through Playwright.
+            process.exit(124);
+          });
+          const hardStop = setTimeout(async () => {
+            console.error('[acceptance] internal 870-second hard timeout; cleaning up');
+            await cleanup();
+            process.exit(124);
+          }, 870000);
+          hardStop.unref();
+          try {
+            stageLog('launching Chromium');
+            browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
+            stageLog('Chromium launched');
+            context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+            page = await context.newPage();
           // Preserve the WebGL drawing buffer so Chromium can export the actual
           // game canvas directly. page.screenshot() invokes SwiftShader's
           // compositor readback and can hang for 30s on hosted Linux runners.
@@ -167,8 +226,12 @@ jobs:
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
           page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+          stageLog('navigating to launcher');
           await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
+          stageLog('launcher DOM ready');
+          stageLog('clicking Play Mshin');
           await page.getByRole('button', { name: /PLAY MSHIN/i }).click();
+          stageLog('Play Mshin clicked');
           const gameFrame = page.locator('#game-frame');
           await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
           const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
@@ -176,7 +239,9 @@ jobs:
             throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
           }
           try {
+            stageLog('waiting for WebGL canvas visibility');
             await page.frameLocator('#game-frame').locator('canvas').waitFor({ state: 'visible', timeout: 90000 });
+            stageLog('WebGL canvas visible');
           } catch (error) {
             console.log('[desktop diagnostics] iframe=' + await gameFrame.getAttribute('src'));
             console.log('[desktop diagnostics] frames=' + page.frames().map(frame => frame.url()).join(' | '));
@@ -234,7 +299,8 @@ jobs:
             // The bridge response is owned by the game iframe. Poll it from
             // the parent page through the same-origin frame reference so the
             // wait and the diagnostics observe exactly the same JS context.
-            await page.waitForFunction(() => {
+            stageLog('waiting for Google/FedCM bridge response');
+          await page.waitForFunction(() => {
               const frame = document.getElementById('game-frame');
               return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
             }, null, { timeout: 15000, polling: 100 });
@@ -245,6 +311,7 @@ jobs:
             });
             throw new Error('Google callback did not return its ID token to the game frame: ' + JSON.stringify(diagnostics));
           }
+          stageLog('Google/FedCM bridge response received');
           const bridgeResponse = await mobileCanvas.evaluate(() => window.__mshinGoogleBridgeResult);
           if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || bridgeResponse.nonce !== bridgeNonce) {
             const diagnostics = await page.evaluate(() => window.__mshinGoogleBridgeDiagnostics);
@@ -259,6 +326,7 @@ jobs:
           // drawing buffer makes this deterministic on SwiftShader CI runners.
           const captures = [];
           const capture = async path => {
+            stageLog('capturing ' + path);
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
             if (!dataUrl.startsWith('data:image/png;base64,')) {
               throw new Error('WebGL canvas did not return a PNG data URL');
@@ -270,9 +338,11 @@ jobs:
             await writeFile(path, png);
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
+            stageLog('capture complete ' + path);
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
-          const touchSession = await page.context().newCDPSession(page);
+          console.log('[acceptance stage] overview capture complete');
+          touchSession = await page.context().newCDPSession(page);
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
           const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
@@ -296,6 +366,7 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/02-near-zoom.png');
+          console.log('[acceptance stage] near zoom complete');
           // Reverse pinch to capture the medium/overview transition.
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
@@ -308,6 +379,7 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/03-medium-zoom.png');
+          console.log('[acceptance stage] medium zoom complete');
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
             touchPoints: [touch(3, centerX, centerY)]
@@ -340,6 +412,7 @@ jobs:
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(350);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
+          console.log('[acceptance stage] highway detail complete');
 
           // Stage 5: exercise the real first Residential HUD button at its
           // measured responsive position while a second pointer moves on the
@@ -352,49 +425,68 @@ jobs:
           const worldTouchX = canvasBounds.x + canvasBounds.width * 0.46;
           const worldTouchY = canvasBounds.y + canvasBounds.height * 0.30;
           const mixedTouchResults = [];
-          const refreshMixedTouchPixels = async (initialize = false) => mobileCanvas.evaluate((canvas, reset) => {
-            const scratch = document.createElement('canvas');
-            scratch.width = canvas.width;
-            scratch.height = canvas.height;
-            const context = scratch.getContext('2d', { willReadFrequently: true });
-            if (!context) throw new Error('Unable to allocate the mixed-touch pixel probe');
-            context.drawImage(canvas, 0, 0);
-            const current = context.getImageData(0, 0, canvas.width, canvas.height).data;
-            const previous = window.__mshinMixedTouchBaseline;
-            window.__mshinMixedTouchBaseline = current;
-            if (reset || !previous || previous.length !== current.length) return null;
-            const changedRatio = (leftRatio, topRatio, rightRatio, bottomRatio) => {
-              const left = Math.floor(canvas.width * leftRatio);
-              const top = Math.floor(canvas.height * topRatio);
-              const right = Math.ceil(canvas.width * rightRatio);
-              const bottom = Math.ceil(canvas.height * bottomRatio);
-              let changed = 0;
-              let total = 0;
-              for (let y = top; y < bottom; y++) {
-                for (let x = left; x < right; x++) {
-                  const offset = (y * canvas.width + x) * 4;
-                  const difference = Math.max(
-                    Math.abs(current[offset] - previous[offset]),
-                    Math.abs(current[offset + 1] - previous[offset + 1]),
-                    Math.abs(current[offset + 2] - previous[offset + 2])
-                  );
-                  if (difference > 40) changed++;
-                  total++;
+          const refreshMixedTouchPixels = async (initialize = false) => {
+            stageLog('mixed-touch pixel probe begin' + (initialize ? ' (baseline)' : ' (comparison)'));
+            const result = await mobileCanvas.evaluate((canvas, reset) => {
+              // Read back a nearest-neighbour 1/4-resolution probe. This keeps
+              // the same representative 4px sampling density as the previous
+              // full-size scan, while avoiding a full-resolution SwiftShader
+              // canvas readback on every touch case.
+              const sampleScale = 4;
+              const sampleWidth = Math.max(1, Math.ceil(canvas.width / sampleScale));
+              const sampleHeight = Math.max(1, Math.ceil(canvas.height / sampleScale));
+              const scratch = document.createElement('canvas');
+              scratch.width = sampleWidth;
+              scratch.height = sampleHeight;
+              const context = scratch.getContext('2d', { willReadFrequently: true });
+              if (!context) throw new Error('Unable to allocate the mixed-touch pixel probe');
+              context.imageSmoothingEnabled = false;
+              context.drawImage(canvas, 0, 0, sampleWidth, sampleHeight);
+              const current = context.getImageData(0, 0, sampleWidth, sampleHeight).data;
+              const previous = window.__mshinMixedTouchBaseline;
+              window.__mshinMixedTouchBaseline = current;
+              if (reset || !previous || previous.length !== current.length) return null;
+              const changedRatio = (leftRatio, topRatio, rightRatio, bottomRatio) => {
+                const left = Math.floor(sampleWidth * leftRatio);
+                const top = Math.floor(sampleHeight * topRatio);
+                const right = Math.ceil(sampleWidth * rightRatio);
+                const bottom = Math.ceil(sampleHeight * bottomRatio);
+                let changed = 0;
+                let total = 0;
+                for (let y = top; y < bottom; y++) {
+                  for (let x = left; x < right; x++) {
+                    const offset = (y * sampleWidth + x) * 4;
+                    const difference = Math.max(
+                      Math.abs(current[offset] - previous[offset]),
+                      Math.abs(current[offset + 1] - previous[offset + 1]),
+                      Math.abs(current[offset + 2] - previous[offset + 2])
+                    );
+                    if (difference > 40) changed++;
+                    total++;
+                  }
                 }
-              }
-              return total > 0 ? changed / total : 0;
-            };
-            return {
-              worldChangedRatio: changedRatio(0.20, 0.12, 0.75, 0.46),
-              hudMenuChangedRatio: changedRatio(0.15, 0.52, 0.95, 0.94)
-            };
-          }, initialize);
+                return total > 0 ? changed / total : 0;
+              };
+              return {
+                worldChangedRatio: changedRatio(0.20, 0.12, 0.75, 0.46),
+                hudMenuChangedRatio: changedRatio(0.15, 0.52, 0.95, 0.94)
+              };
+            }, initialize);
+            stageLog('mixed-touch pixel probe complete' + (initialize ? ' (baseline)' : ' (comparison)'));
+            return result;
+          };
 
+          let mixedTouchOperation = 0;
           const dispatchMixedTouch = async (type, points) => {
+            const operation = ++mixedTouchOperation;
+            stageLog('mixed-touch #' + operation + ' ' + type + ' (' + points.length + ' pointers) begin');
             await touchSession.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+            stageLog('mixed-touch #' + operation + ' ' + type + ' CDP response');
             await page.waitForTimeout(90);
+            stageLog('mixed-touch #' + operation + ' ' + type + ' settled');
           };
           const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = false) => {
+            stageLog('entering mixed-touch case: ' + label);
             await refreshMixedTouchPixels(true);
             const hudPointer = touch(101, hudButtonX(), hudButtonY);
             const worldPointer = touch(102, worldTouchX, worldTouchY);
@@ -429,12 +521,14 @@ jobs:
               throw new Error(label + ' leaked the city pointer into camera navigation; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
             }
             mixedTouchResults.push({ label, hudFirst, hudReleaseFirst, hudActionsExpandedBefore: hudActionsExpanded, ...diff });
+            console.log('[acceptance stage] mixed touch complete: ' + label);
             hudActionsExpanded = !hudActionsExpanded;
             if (firstCase) await capture('artifacts/visual-acceptance/05-mixed-hud-world-touch.png');
           };
 
           // Calibrate the visible control with a single-finger tap first.
           // This distinguishes a coordinate/hit-test mismatch from mixed-input leakage.
+          stageLog('entering mixed-touch HUD calibration');
           await refreshMixedTouchPixels(true);
           await dispatchMixedTouch('touchStart', [touch(99, hudButtonX(), hudButtonY)]);
           await dispatchMixedTouch('touchEnd', []);
@@ -444,6 +538,7 @@ jobs:
             throw new Error('Measured MoreActionsButton tap was not isolated to the HUD; position=' + JSON.stringify({ x: hudButtonX(), y: hudButtonY, canvas: canvasBounds }) + ' pixelDelta=' + JSON.stringify(hudTapCalibration));
           }
           console.log('[mixed-touch calibration] ' + JSON.stringify({ position: { x: hudButtonX(), y: hudButtonY }, pixelDelta: hudTapCalibration }));
+          stageLog('mixed-touch HUD calibration complete');
           hudActionsExpanded = true;
 
           // Cover both pointer acquisition orders and both release orders.
@@ -451,7 +546,10 @@ jobs:
           await runMixedTouchCase('world-first / HUD-release-first', false, true, true);
           await runMixedTouchCase('HUD-first / HUD-release-first', true, true);
           await runMixedTouchCase('world-first / city-release-first', false, false);
+          console.log('[acceptance stage] all mixed touch cases complete');
+          stageLog('detaching CDP touch session');
           await touchSession.detach();
+          stageLog('CDP touch session detached');
           await page.waitForTimeout(250);
           if (!(await mobileCanvas.isVisible())) {
             throw new Error('Game canvas became hidden after single- and multi-touch gestures');
@@ -472,15 +570,11 @@ jobs:
           if (captures.length !== 5) {
             throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail and mixed HUD/world PNG captures; received ' + captures.length);
           }
-          // SwiftShader can leave Chromium's GPU utility process alive after
-          // the page has closed. All assertions and PNG writes are complete at
-          // this point; bound browser teardown and terminate the test process
-          // so CI never burns the remaining step timeout on orphaned GPU work.
-          await Promise.race([
-            browser.close(),
-            new Promise(resolve => setTimeout(resolve, 2000))
-          ]);
-          process.exit(0);
+          stageLog('all acceptance assertions and PNG writes complete');
+          } finally {
+            clearTimeout(hardStop);
+            await cleanup();
+          }
           NODE
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5

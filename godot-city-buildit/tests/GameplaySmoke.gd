@@ -910,8 +910,11 @@ func _test_startup_loading_contract() -> void:
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
 	var overlay_source := world_source.substr(overlay_start, overlay_end - overlay_start) if overlay_start >= 0 and overlay_end > overlay_start else ""
-	_check(overlay_source.contains("available[tile] = true") and overlay_source.contains("Land overlay availability:") and overlay_source.contains("Land overlay mesh:") and overlay_source.contains("Land overlay commit and attach:"), "Land expansion startup profiling must separate availability lookup, vertex generation and mesh commit.")
-	_check(not overlay_source.contains("for point in [") and not overlay_source.contains("var corners := ["), "Land expansion overlay generation must not allocate temporary point/corner arrays for every parcel.")
+	_check(overlay_source.contains("No permanent ownership overlays or parcel borders are rendered") and overlay_source.contains("return"), "City expansion must not add permanent ownership fills, borders or textured overlays to the flat ground.")
+	var plot_ground_start := world_source.find("func _build_plot_ground_texture_layers()")
+	var plot_ground_end := world_source.find("func _create_meadow_grass_clump_mesh()", plot_ground_start)
+	var plot_ground_source := world_source.substr(plot_ground_start, plot_ground_end - plot_ground_start) if plot_ground_start >= 0 and plot_ground_end > plot_ground_start else ""
+	_check(plot_ground_source.contains("Deliberately empty: active and inactive parcels have no overlay meshes") and plot_ground_source.contains("return"), "Active and inactive plots must not generate separate ground meshes or raster/procedural ground overlays.")
 
 func _test_first_run_road_tutorial_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_first_run_road_tutorial_contract")
@@ -1617,11 +1620,14 @@ func _wait_seconds(seconds: float) -> void:
 func _finger_points_to_control(finger: Control, target: Control) -> bool:
 	if not is_instance_valid(finger) or not is_instance_valid(target) or not target.is_visible_in_tree() or not finger.visible:
 		return false
-	var finger_anchor_in_viewport := finger.get_global_transform_with_canvas().origin
+	# Measure the pointer's transformed centre, not its unscaled top-left origin.
+	# TutorialPointerVisual animates scale around its 32px pivot, so the origin
+	# legitimately moves during the tap pulse even while the pointing tip stays
+	# aligned with the target.
+	var finger_center_in_viewport := finger.get_global_transform_with_canvas() * (finger.size * 0.5)
 	var target_anchor_in_viewport := target.get_global_transform_with_canvas() * Vector2(target.size.x * 0.72, target.size.y * 0.5)
 	var expected_pointer_center := target_anchor_in_viewport + Vector2(0.0, 27.0)
-	var expected_anchor_in_viewport := expected_pointer_center - finger.size * 0.5
-	return finger_anchor_in_viewport.distance_to(expected_anchor_in_viewport) <= 8.0
+	return finger_center_in_viewport.distance_to(expected_pointer_center) <= 8.0
 
 
 func _tap_native_control(control: Control) -> void:

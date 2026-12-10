@@ -15,12 +15,15 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var tree_count := 320 if quality == \"low\" else (480 if quality == \"balanced\" else 650)",
-		"var shrub_count := 220 if quality == \"low\" else (360 if quality == \"balanced\" else 480)",
-		"var grass_count := 1600 if quality == \"low\" else (2600 if quality == \"balanced\" else 3800)",
-		"return lerpf(0.08, 0.16, variation)",
-		"return lerpf(0.14, 0.24, variation)",
-		"return lerpf(0.08, 0.15, variation)"
+		"var grass_count := 30000 if quality == \"low\" else (45000 if quality == \"balanced\" else 60000)",
+		"func _scatter_plot_grass(target_count: int)",
+		"func _is_plot_grass_position_allowed(x: float, z: float)",
+		"Grass_Common_Short",
+		"Grass_Wispy_Short",
+		"Grass_Common_Tall",
+		"Grass_Wispy_Tall",
+		"return lerpf(0.72, 0.92, variation)",
+		"return lerpf(0.95, 1.25, variation)"
 	]:
 		if not imported_nature_source.contains(nature_contract):
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
@@ -169,7 +172,6 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
 		get_tree().quit(1)
 		return
-	presentation._build_meadow_biome_overlays()
 	if presentation.get_node_or_null("MeadowBiomePatches") != null:
 		push_error("[VisualPresentationSmoke] Disconnected biome islands must not be rendered over the continuous meadow")
 		get_tree().quit(1)
@@ -177,14 +179,8 @@ func _ready() -> void:
 	# Coastline regression: water geometry must follow the curved beach edge,
 	# and the terrain must taper to the sea datum instead of overlapping it.
 	var coast_sample := presentation._coastline(0.0)
-	var owned_plot_ao := presentation._terrain_vertex_ao(0.0, 0.0)
-	var natural_terrain_ao := presentation._terrain_vertex_ao(54.0, 54.0)
-	if not is_equal_approx(owned_plot_ao, 1.0):
-		push_error("[VisualPresentationSmoke] Buildable starter plots must remain evenly lit without terrain cavity shading")
-		get_tree().quit(1)
-		return
-	if natural_terrain_ao < 0.86 or natural_terrain_ao > 1.0 or natural_terrain_ao >= 1.0:
-		push_error("[VisualPresentationSmoke] Natural terrain must apply restrained Compatibility-safe vertex cavity shading")
+	if not is_equal_approx(presentation._terrain_height(0.0, 0.0), 0.0) or not is_equal_approx(presentation._terrain_height(54.0, 54.0), 0.0):
+		push_error("[VisualPresentationSmoke] All city ground samples must remain on the same flat Y=0 plane")
 		get_tree().quit(1)
 		return
 	if absf(presentation._terrain_height(coast_sample, 0.0)) > 0.01:
@@ -192,19 +188,20 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var starter_plot_height := presentation._terrain_height(12.0, 12.0)
-	var outer_meadow_height := presentation._terrain_height(78.0, -54.0)
-	if absf(starter_plot_height) > 0.01:
-		push_error("[VisualPresentationSmoke] Starter build plots must remain perfectly level")
+	var expanded_city_plot_height := presentation._terrain_height(78.0, -54.0)
+	var distant_unbuildable_height := presentation._terrain_height(-350.0, 400.0)
+	if absf(starter_plot_height) > 0.01 or absf(expanded_city_plot_height) > 0.01:
+		push_error("[VisualPresentationSmoke] Starter and expanded city plots must remain perfectly level at Y=0")
 		get_tree().quit(1)
 		return
-	if absf(outer_meadow_height) < 0.65 or absf(outer_meadow_height) > 3.5:
-		push_error("[VisualPresentationSmoke] Outer meadow must have visible but restrained rolling terrain relief; sampled height=%s" % outer_meadow_height)
+	if absf(distant_unbuildable_height) < 0.65 or absf(distant_unbuildable_height) > 3.5:
+		push_error("[VisualPresentationSmoke] Terrain beyond the coastal build boundary must retain restrained natural relief; sampled height=%s" % distant_unbuildable_height)
 		get_tree().quit(1)
 		return
 
-	# A purchased plot must become a level, road/building-ready 3D surface.
-	# Its outside edge blends back into natural relief without unlocking the
-	# neighboring plot or allowing decorative vegetation to overlap the seam.
+	# A purchased plot and every adjacent owned/unowned city parcel share
+	# the same flat datum. Purchasing land must not create a relief seam or
+	# allow decorative vegetation to overlap the purchased-plot safety margin.
 	var original_land_snapshot := LandExpansionManager.to_save_dict()
 	var natural_neighbor_height := presentation._terrain_height(66.0, 8.0)
 	var negative_edge_distance := presentation._owned_plot_edge_distance(-49.0, 8.0)
@@ -232,8 +229,8 @@ func _ready() -> void:
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
-	if absf(natural_neighbor_height) < 0.25 or absf(claimed_plot_transition_height) >= absf(natural_neighbor_height) * 0.85:
-		push_error("[VisualPresentationSmoke] Unowned terrain beside a purchased plot must smoothly blend from the flat parcel boundary")
+	if absf(natural_neighbor_height) > 0.01 or absf(claimed_plot_transition_height) > 0.01:
+		push_error("[VisualPresentationSmoke] Unowned and newly purchased city parcels must share the same flat Y=0 ground plane")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
@@ -291,8 +288,22 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if not world_source.contains("func _create_ground_detail_texture() -> Texture2D:") or not world_source.contains("material.albedo_texture = _create_ground_detail_texture()"):
-		push_error("[VisualPresentationSmoke] Ground detail texture must be generated locally and applied to the terrain material")
+	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 520)
+	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
+	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
+	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
+	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#668A4D")'):
+		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
+		presentation.free()
+		get_tree().quit(1)
+		return
+	if terrain_vertex_source.contains("set_color") or terrain_vertex_source.contains("set_uv") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
+		push_error("[VisualPresentationSmoke] City terrain vertices must not contain colour fields, UVs or texture coordinates")
+		presentation.free()
+		get_tree().quit(1)
+		return
+	if not world_source.contains("LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell)"):
+		push_error("[VisualPresentationSmoke] Every active and inactive city parcel must remain exactly level at Y=0")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -308,18 +319,17 @@ func _ready() -> void:
 		"ground_offset",
 		"var lowest_y := INF",
 		"var highest_y := -INF",
-		"int(round(float(grass_count) * 0.85))",
-		"int(round(float(grass_count) * 0.10))",
-		"int(round(float(grass_count) * 0.05))",
-		"return lerpf(0.08, 0.16, variation)",
-		"return lerpf(0.14, 0.24, variation)",
-		"var tree_count := 320 if quality == \"low\" else (480 if quality == \"balanced\" else 650)",
-		"var grass_count := 1600 if quality == \"low\" else (2600 if quality == \"balanced\" else 3800)",
-		"if category == \"trees\" and _rng.randf() < 0.05",
-		"batch.visibility_range_end = 520.0 if path.contains(\"Tree\") or path.contains(\"Pine\") else 300.0"
+		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
+		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
+		"_is_city_road_footprint",
+		"var candidate_budget := target_count * 3",
+		"var horizontal_scale := scale_value * 3.0",
+		"multimesh.instance_count = transforms.size()",
+		"return lerpf(0.72, 0.92, variation)",
+		"return lerpf(0.95, 1.25, variation)"
 	]:
 		if not nature_system_source.contains(required_nature_contract):
-			push_error("[VisualPresentationSmoke] Imported glTF nature batching is incomplete: " + required_nature_contract)
+			push_error("[VisualPresentationSmoke] Imported GLTF plot-grass batching is incomplete: " + required_nature_contract)
 			get_tree().quit(1)
 			return
 	var nature_model_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
@@ -425,8 +435,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expansion_panel_source := FileAccess.get_file_as_string("res://scripts/ui/LandExpansionPanel.gd")
-	if not world_source.contains("marker_root.visible = true") or not world_source.contains("PlotOwnershipOverlay") or not world_source.contains("PlotOwnershipBorders") or not world_source.contains("LandExpansionManager.get_available_expansion_tiles()") or not world_source.contains("func set_expansion_preview_visible(active: bool)") or not world_source.contains("Color(0.12, 0.24, 0.17, 0.25)") or not world_source.contains("Color(0.78, 0.96, 0.72, 0.075)") or not expansion_panel_source.contains("_set_world_expansion_preview(true)") or not expansion_panel_source.contains("_set_world_expansion_preview(false)"):
-		push_error("[VisualPresentationSmoke] Owned land must remain subtly brighter and locked land darker in normal play; expansion preview must retain its separate highlights")
+	if not world_source.contains("func _build_land_expansion_markers() -> void:") or not world_source.contains("No permanent ownership overlays or parcel borders are rendered") or not world_source.contains("func set_expansion_preview_visible(active: bool) -> void:") or not world_source.contains("Keep the city surface visually unchanged while the expansion panel opens.") or not expansion_panel_source.contains("_set_world_expansion_preview(true)") or not expansion_panel_source.contains("_set_world_expansion_preview(false)"):
+		push_error("[VisualPresentationSmoke] Land expansion UI must operate without permanent ground fills, borders or texture overlays")
 		get_tree().quit(1)
 		return
 	if not expansion_panel_source.contains('Icons.make_item_icon("special"') or not expansion_panel_source.contains("ExpansionItemInventory") or not expansion_panel_source.contains("RequirementCheck") or not expansion_panel_source.contains('count.text = "%d/%d"'):
@@ -473,31 +483,24 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# Compatibility/WebGL terrain uses authored, unshaded vertex colours so the palette
-	# is not washed out by stacked lighting or the old procedural spatial shader.
+	# City ground is deliberately a single flat, untextured solid-colour surface.
 	var terrain_material_source := world_source
 	for required_terrain_layer in [
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
-		"var macro_field := sin(point.x * 0.019 + point.z * 0.015)",
-		"var secondary_field := sin(point.x * 0.043 - point.z * 0.037)",
-		"var medium_noise := sin(point.x * 0.19 - point.z * 0.16)",
-		"var biome_soil_mask := smoothstep(0.58, 0.88, soil_field)",
-		"Color(\"#987B5D\")",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"var field_mix := clampf(0.50 + macro_field * 0.43 + secondary_field * 0.07 + medium_noise * 0.035, 0.0, 1.0)",
-		"var meadow_sage := Color(\"#89966D\")",
-		"var sunlit_straw := Color(\"#B5A071\")",
-		"material.vertex_color_use_as_albedo = true",
-		"material.albedo_color = Color.WHITE",
-		"render_mode unshaded, cull_disabled;",
-		"material.roughness = 0.98",
-		"func _build_meadow_biome_overlays() -> void:"
+		"material.albedo_color = Color(\"#668A4D\")",
+		"material.roughness = 1.0",
+		"surface.add_vertex(terrain_point)",
 	]:
 		if not terrain_material_source.contains(required_terrain_layer):
-			push_error("[VisualPresentationSmoke] Compatibility-safe colour-accurate vertex-colour meadow is incomplete: " + required_terrain_layer)
+			push_error("[VisualPresentationSmoke] Flat untextured city-ground contract is incomplete: " + required_terrain_layer)
 			get_tree().quit(1)
 			return
+	if terrain_material_source.contains("var macro_field := sin(point.x * 0.019 + point.z * 0.015)") or terrain_material_source.contains("func _terrain_vertex_ao("):
+		push_error("[VisualPresentationSmoke] City ground must not restore vertex-colour patterns, procedural texture noise or cavity shading")
+		get_tree().quit(1)
+		return
 	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest"):
 		push_error("[VisualPresentationSmoke] Terrain and road textures must be fully local; runtime CDN/HTTP requests are forbidden")
 		get_tree().quit(1)
@@ -572,122 +575,40 @@ func _ready() -> void:
 			return
 	# Every supplied ground-cover PNG must remain a genuine RGBA asset with
 	# both transparent and visible pixels; this catches accidental matte exports.
-	var authored_grass_paths: Array[String] = [
-		"res://assets/texture/Gras_new.png",
-		"res://assets/texture/Grass1.png",
-		"res://assets/texture/Grass2.png",
-		"res://assets/texture/Grass3.png",
-		"res://assets/texture/Grassnew.png",
-		"res://assets/texture/Tree1.png",
-		"res://assets/texture/Tree2.png",
-		"res://assets/texture/Tree3.png",
-		"res://assets/texture/Tree4.png",
-		"res://assets/texture/active.png",
-		"res://assets/texture/deactive.png"
-	]
-	for texture_path in authored_grass_paths:
-		var authored_image := Image.load_from_file(texture_path)
-		if authored_image == null or authored_image.is_empty() or authored_image.detect_used_channels() != Image.USED_CHANNELS_RGBA:
-			push_error("[VisualPresentationSmoke] Authored ground-cover texture must be a readable RGBA PNG: " + texture_path)
-			get_tree().quit(1)
-			return
-		var found_transparent := false
-		var found_visible := false
-		var sample_step_x := maxi(1, authored_image.get_width() / 64)
-		var sample_step_y := maxi(1, authored_image.get_height() / 64)
-		for sample_y in range(0, authored_image.get_height(), sample_step_y):
-			for sample_x in range(0, authored_image.get_width(), sample_step_x):
-				var alpha := authored_image.get_pixel(sample_x, sample_y).a
-				found_transparent = found_transparent or alpha <= 0.01
-				found_visible = found_visible or alpha >= 0.99
-			if found_transparent and found_visible:
-				break
-		if not found_transparent or not found_visible:
-			push_error("[VisualPresentationSmoke] Ground-cover PNG must contain transparent background and visible texture pixels: " + texture_path)
-			get_tree().quit(1)
-			return
-	# Continuous opaque lawn is the substrate; the transparent ownership
-	# PNGs are layered above it so their alpha cannot reveal bare terrain.
-	var startup_ready_start := world_visual_source.find("func _ready() -> void:")
-	var startup_ready_end := world_visual_source.find("func _yield_startup_frame(")
-	var startup_ready_source := ""
-	if startup_ready_start >= 0 and startup_ready_end > startup_ready_start:
-		startup_ready_source = world_visual_source.substr(startup_ready_start, startup_ready_end - startup_ready_start)
-	for parcel_blend_contract in [
-		"func _build_plot_ground_texture_layers()",
-		'"name": "OwnedActiveGround"',
-		'"name": "UnownedDeactiveGround"',
-		"const SUBDIVISIONS := 8",
-		"var texture_world_span := tile_world_size * 4.0",
-		"func _add_parcel_overlay_vertex(",
-		"var edge_alpha := smoothstep(0.0, 2.4, edge_distance)",
-		"material.vertex_color_use_as_albedo = true"
+	# Ownership ground must no longer depend on PNG overlays or billboard cards.
+	for legacy_grass_png in [
+		"Gras_new.png", "Grass1.png", "Grass2.png", "Grass3.png", "Grassnew.png",
+		"Tree1.png", "Tree2.png", "Tree3.png", "Tree4.png", "active.png", "deactive.png"
 	]:
-		if not world_visual_source.contains(parcel_blend_contract):
-			push_error("[VisualPresentationSmoke] Seamless active/deactive parcel texture blending is incomplete: " + parcel_blend_contract)
+		if world_visual_source.contains(legacy_grass_png):
+			push_error("[VisualPresentationSmoke] Legacy ground/vegetation PNG is still referenced: " + legacy_grass_png)
 			get_tree().quit(1)
 			return
-	if not startup_ready_source.contains("_build_plot_ground_texture_layers()"):
-		push_error("[VisualPresentationSmoke] Active/deactive ground PNGs must be built on startup over the continuous lawn")
-
+	if not world_visual_source.contains("Deliberately empty: active and inactive parcels have no overlay meshes"):
+		push_error("[VisualPresentationSmoke] Active/inactive parcel overlays must remain completely disabled")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains("var deep_lawn := Color") or not world_visual_source.contains("var shore_blend :="):
-		push_error("[VisualPresentationSmoke] Continuous lawn colors and a world-space coastal transition must be present in the terrain vertex material")
+	if not world_visual_source.contains("No permanent ownership overlays or parcel borders are rendered"):
+		push_error("[VisualPresentationSmoke] Permanent land ownership ground overlays must remain disabled")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains("func _build_authored_grass_texture_cover()") or not world_visual_source.contains("func _is_authored_grass_texture_position_allowed("):
-		push_error("[VisualPresentationSmoke] The authored meadow foliage textures must be integrated through the quality-scaled world presentation system")
+	if not world_visual_source.contains("is_cell_covered_by_pedestrian_surface"):
+		push_error("[VisualPresentationSmoke] Imported grass must keep sidewalks clear")
 		get_tree().quit(1)
 		return
-	for texture_name in ["Gras_new.png", "Grass1.png", "Grass2.png", "Grass3.png", "Grassnew.png", "Tree1.png", "Tree2.png", "Tree3.png", "Tree4.png", "active.png", "deactive.png"]:
-		if not world_visual_source.contains("res://assets/texture/" + texture_name):
-			push_error("[VisualPresentationSmoke] Missing authored ground-cover texture integration: " + texture_name)
+	var plot_grass_system := AuthoredNatureAssetSystemScript.new()
+	plot_grass_system.name = "PlotGrassSmokeSystem"
+	add_child(plot_grass_system)
+	plot_grass_system._world = presentation
+	if not BuildManager.building_cells.is_empty():
+		var occupied_cell: Vector2i = BuildManager.building_cells.keys()[0]
+		var occupied_world := BuildManager.grid_to_world(occupied_cell)
+		if plot_grass_system._is_plot_grass_position_allowed(occupied_world.x, occupied_world.z):
+			push_error("[VisualPresentationSmoke] Plot grass must not cover an occupied building footprint")
+			plot_grass_system.free()
 			get_tree().quit(1)
 			return
-	if not world_visual_source.contains("multimesh.instance_count = groups[texture_index].size() * 2") or not world_visual_source.contains("crossed_basis = crossed_basis.scaled") or not world_visual_source.contains("var card_position := position + Vector3(0.0, height_scale * 0.5, 0.0)"):
-		push_error("[VisualPresentationSmoke] Upright grass silhouettes must use vertical crossed-card orientations")
-		get_tree().quit(1)
-		return
-	if not world_visual_source.contains("var grass_count := 28800 if quality == \"low\" else (43200 if quality == \"balanced\" else 57600)") or not world_visual_source.contains("var tree_count := 150 if quality == \"low\" else (240 if quality == \"balanced\" else 360)") or not world_visual_source.contains("_is_natural_detail_position_allowed(x, z, 14.0)"):
-		push_error("[VisualPresentationSmoke] Authored ground cover must use bounded quality-tier density and the canonical meadow placement exclusions")
-		get_tree().quit(1)
-		return
-	for distribution_contract in [
-		"func _populate_authored_vegetation_groups(",
-		"var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0",
-		"var x_max := LandExpansionManager.COASTLINE_BASE_X + 18.0",
-		"var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0",
-		"var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0",
-		"var candidate_budget := maxi(target_total * 5, 1)",
-		"var eligible_positions: Array[Vector2] = []",
-		"NaturalTerrain is a flat mesh at y=0",
-		"var sample_index := mini(",
-		"float(eligible_positions.size()) / float(placed)",
-		"Vector3(x, 0.015, z)",
-		"var spacing := sqrt((x_span * z_span) / float(candidate_budget))",
-		"var x_step := x_span / float(columns)",
-		"var x := x_min + (float(column) + 0.5) * x_step",
-		"var z_step := z_span / float(rows)",
-		"var z := z_min + (float(row) + 0.5) * z_step",
-		"rng.randf_range(-x_step * 0.28, x_step * 0.28)",
-		"rng.randf_range(-z_step * 0.28, z_step * 0.28)",
-		"_populate_authored_vegetation_groups(groups, 0, 5, grass_count, false, rng)",
-		"_populate_authored_vegetation_groups(groups, 5, 4, tree_count, true, rng)"
-	]:
-		if not world_visual_source.contains(distribution_contract):
-			push_error("[VisualPresentationSmoke] Authored vegetation must use bounded jittered-strata placement: " + distribution_contract)
-			get_tree().quit(1)
-			return
-	if presentation._is_authored_grass_texture_position_allowed(0.0, 0.0):
-		push_error("[VisualPresentationSmoke] Authored ground cover must leave the starter city clear")
-		get_tree().quit(1)
-		return
-	var creek_clearance_x := 36.0 + sin(0.0) * 2.0
-	if presentation._is_authored_grass_texture_position_allowed(creek_clearance_x, 0.0):
-		push_error("[VisualPresentationSmoke] Authored ground cover must leave the creek corridor clear")
-		get_tree().quit(1)
-		return
+	plot_grass_system.free()
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")

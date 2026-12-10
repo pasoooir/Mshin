@@ -1175,31 +1175,21 @@ if "Vector3(0.0, 0.018, 0.0)" not in world_source:
 if "multimesh.use_colors = true" not in world_source:
     errors.append("Tree instances must use per-instance natural color variation")
 
-# Compatibility-renderer meadow must retain its authored light palette. Guard
-# against the old double-darkening path and camouflage-like biome island meshes.
-if "Broad biome fields are baked into the terrain itself" not in world_source:
-    errors.append("Meadow biome overlays must remain disabled until continuous field rendering is restored")
+# The city floor must not include the retired biome-patch generator at all.
+# Ground colour and height are supplied only by the single flat terrain surface;
+# imported grass remains separate 3D geometry in AuthoredNatureAssetSystem.
+if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_meadow_biome_overlays()" in world_source:
+    errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-    "material.vertex_color_use_as_albedo = true",
-    "material.roughness = 0.98",
-    'Color("#587B43")',
-    'var healthy_lawn := Color("#638E49")',
-    'var sunlit_grass := Color("#83A95A")',
-    "var medium_noise :=",
-    "var shore_noise :=",
-    "render_mode unshaded, cull_disabled;",
-    "var shore_blend :=",
-    'var deep_lawn := Color("#47723D")',
+    'material.albedo_color = Color("#668A4D")',
+    "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
+    "surface.add_vertex(terrain_point)",
+    "LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell)",
     "func _build_plot_ground_texture_layers() -> void:",
-    '"name": "OwnedActiveGround"',
-    '"name": "UnownedDeactiveGround"',
-    "const SUBDIVISIONS := 8",
-    "var texture_world_span := tile_world_size * 4.0",
-    "func _add_parcel_overlay_vertex(",
-    "var edge_alpha := smoothstep(0.0, 2.4, edge_distance)",
-    "material.albedo_color = Color(1.0, 1.0, 1.0, 0.20)",
+    "Deliberately empty: active and inactive parcels have no overlay meshes",
+    "No permanent ownership overlays or parcel borders are rendered",
     "const TERRAIN_HALF_DEPTH := 320.0",
     "const TERRAIN_LEFT := -420.0",
     "const TERRAIN_DIVISIONS := 192",
