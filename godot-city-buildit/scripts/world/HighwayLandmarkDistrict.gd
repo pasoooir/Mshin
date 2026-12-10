@@ -135,35 +135,17 @@ func _build_billboard() -> void:
 
 
 func _build_landscaping() -> void:
-	var planter := _material(Color("#686D58"), 0.96)
-	var trunk := _material(Color("#72533B"), 0.95)
-	var foliage := _material(Color("#426C49"), 0.92)
-	for index in range(10):
-		var z := -48.0 + float(index) * 10.5
-		var x := -188.0 if index % 2 == 0 else -137.0
-		_add_box(self, "LandscapePlanter_%02d" % index, Vector3(4.0, 0.24, 4.0), Vector3(x, 0.12, z), planter)
-		var trunk_mesh := CylinderMesh.new()
-		trunk_mesh.top_radius = 0.20
-		trunk_mesh.bottom_radius = 0.31
-		trunk_mesh.height = 2.6
-		trunk_mesh.radial_segments = 7
-		var trunk_instance := MeshInstance3D.new()
-		trunk_instance.name = "LandscapeTreeTrunk_%02d" % index
-		trunk_instance.mesh = trunk_mesh
-		trunk_instance.position = Vector3(x, 1.55, z)
-		trunk_instance.material_override = trunk
-		trunk_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(trunk_instance)
-		var crown_mesh := SphereMesh.new()
-		crown_mesh.radius = 1.8
-		crown_mesh.height = 3.6
-		crown_mesh.radial_segments = 8
-		crown_mesh.rings = 5
-		var crown := MeshInstance3D.new()
-		crown.name = "LandscapeTreeCrown_%02d" % index
-		crown.mesh = crown_mesh
-		crown.position = Vector3(x, 3.5, z)
-		crown.scale = Vector3(1.0 + float(index % 3) * 0.12, 0.86, 0.94)
-		crown.material_override = foliage
-		crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(crown)
+	# Remove the old ten planter + cylinder + sphere placeholder trees.
+	# Use six actual imported glTF tree species from the 68-model catalog.
+	var imported_trees := AuthoredNatureAssetSystem.new()
+	imported_trees.name = "ImportedLandmarkTrees"
+	add_child(imported_trees)
+	var tree_positions: Array[Vector3] = [
+		Vector3(-190.0, 0.0, -38.0),
+		Vector3(-190.0, 0.0, 0.0),
+		Vector3(-190.0, 0.0, 38.0),
+		Vector3(-137.0, 0.0, -38.0),
+		Vector3(-137.0, 0.0, -8.0),
+		Vector3(-137.0, 0.0, 22.0)
+	]
+	imported_trees.build_landmark_tree_replacements(tree_positions)
