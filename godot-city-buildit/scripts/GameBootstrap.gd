@@ -40,6 +40,11 @@ func _restore_city() -> void:
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
 	_notify_web_startup_ready()
+	# Start the cinematic fly-in only after account/save restoration and the
+	# procedural world are ready. The browser loading overlay is released first.
+	var camera_controller := get_node_or_null("CameraRig")
+	if is_instance_valid(camera_controller) and camera_controller.has_method("play_startup_intro"):
+		camera_controller.play_startup_intro()
 
 func _notify_web_startup_ready() -> void:
 	if OS.has_feature("web"):
