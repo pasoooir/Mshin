@@ -1121,7 +1121,7 @@ func _test_camera_motion_limits() -> void:
 	add_child(camera_probe)
 	camera_probe.current_zoom = 110.0
 	camera_probe._zoom(-1000.0)
-	_check(is_equal_approx(camera_probe.current_zoom, 20.0), "Zoom-in must stop at the safer 20 m minimum camera distance.")
+	_check(is_equal_approx(camera_probe.current_zoom, 35.0), "Zoom-in must stop at the safer 35 m minimum camera distance.")
 	camera_probe._zoom(1000.0)
 	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.max_zoom), "Zoom-out must clamp at the configured maximum camera distance.")
 	camera_probe.set("_orbit_target_degrees", 170.0)
@@ -2677,7 +2677,7 @@ func _test_camera_focus_math() -> void:
 	add_child(focus_rig)
 	focus_rig.current_zoom = 30.0
 	focus_rig.focus_on(target, 18.0)
-	_check(is_equal_approx(focus_rig.focus_zoom_target, 20.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
+	_check(is_equal_approx(focus_rig.focus_zoom_target, 35.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
 	# This probe only verifies the requested tween targets. Stop the active tween
 	# before deferred deletion so no transform callback can outlive its fixture.
 	focus_rig._cancel_focus_transition(true)
