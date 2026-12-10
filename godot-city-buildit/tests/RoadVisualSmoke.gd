@@ -326,7 +326,7 @@ func _run() -> void:
 			return
 		var model_index := required_landmark_models.find(model_name)
 		var expected_tree_x := -216.0 if model_index < 3 else -112.0
-		var expected_tree_z := [-38.0, 0.0, 38.0][model_index % 3]
+		var expected_tree_z: float = [-38.0, 0.0, 38.0][model_index % 3]
 		var expected_tree_position := Vector3(expected_tree_x, 0.0, expected_tree_z)
 		var first_batch := model_batches[0] as MultiMeshInstance3D
 		if first_batch.multimesh == null or first_batch.multimesh.instance_count != 1:
