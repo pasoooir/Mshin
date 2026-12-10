@@ -1,6 +1,5 @@
 extends Node
 
-const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const PassengerFerryScript = preload("res://scripts/world/CargoShipVisual.gd")
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 
