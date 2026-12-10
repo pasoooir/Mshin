@@ -205,6 +205,29 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 26)
 	_dispatch_touch_release(rig, 25)
 
+	# A combined two-finger transform must preserve simultaneous pan, pinch
+	# zoom and twist orbit rather than selecting only one gesture mode.
+	var combined_first := center + Vector2(-60.0, 0.0)
+	var combined_second := center + Vector2(60.0, 0.0)
+	_dispatch_touch_start(rig, 27, combined_first)
+	_dispatch_touch_start(rig, 28, combined_second)
+	var combined_previous: Dictionary = (rig.get("touch_points") as Dictionary).duplicate()
+	var combined_centroid := center + Vector2(12.0, 9.0)
+	var combined_axis := Vector2(134.0, 0.0).rotated(deg_to_rad(8.0))
+	var combined_points: Dictionary = rig.get("touch_points")
+	combined_points[27] = combined_centroid - combined_axis * 0.5
+	combined_points[28] = combined_centroid + combined_axis * 0.5
+	rig.set("touch_points", combined_points)
+	var combined_position_before := rig.global_position
+	var combined_zoom_before := float(rig.get("current_zoom"))
+	var combined_yaw_before := float(rig.get("_orbit_target_degrees"))
+	rig.call("_update_pinch", combined_previous)
+	_check(rig.global_position.distance_to(combined_position_before) > 0.001, "combined two-finger gesture applies midpoint pan")
+	_check(not is_equal_approx(float(rig.get("current_zoom")), combined_zoom_before), "combined two-finger gesture applies pinch zoom")
+	_check(not is_equal_approx(float(rig.get("_orbit_target_degrees")), combined_yaw_before), "combined two-finger gesture applies twist orbit")
+	_dispatch_touch_release(rig, 28)
+	_dispatch_touch_release(rig, 27)
+
 	# Radial movement with one stationary pointer must zoom, not orbit.
 	var pinch_first := center + Vector2(-60.0, 0.0)
 	var pinch_second := center + Vector2(60.0, 0.0)
