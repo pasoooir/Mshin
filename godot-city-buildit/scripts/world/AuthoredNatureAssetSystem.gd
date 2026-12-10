@@ -53,17 +53,12 @@ static func get_model_catalog_paths() -> Array[String]:
 	return paths
 
 
-func build_landmark_tree_replacements(positions: Array[Vector3]) -> void:
-	# A small curated subset of the imported 68-model catalog replaces the
-	# procedural sphere-crown trees around the system-built motorway towers.
-	# This is an intentional landmark-only placement path: the general nature
-	# scatter continues to exclude the entire landmark district.
+func build_landmark_tree_replacements(positions: Array[Vector3], landmark_models: Array[String]) -> void:
+	# The landmark district owns the curated species list and passes it here.
+	# This explicit path replaces only the old placeholder trees; the general
+	# nature scatter continues to exclude the entire landmark district.
 	_batches_by_model.clear()
 	_loaded_model_paths.clear()
-	var landmark_models: Array[String] = [
-		"CommonTree_2", "Pine_2", "TwistedTree_3",
-		"CommonTree_4", "Pine_4", "CommonTree_5"
-	]
 	var count := mini(positions.size(), landmark_models.size())
 	for index in range(count):
 		var path := GLTF_ROOT + landmark_models[index] + ".gltf"
