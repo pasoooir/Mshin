@@ -40,6 +40,7 @@ var _saved_view_zoom: float = 110.0
 var _saved_view_yaw: float = -45.0
 var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
+var _startup_intro_played: bool = false
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 
@@ -126,6 +127,30 @@ func _refresh_processing() -> void:
 		or angle_pending
 	)
 
+func play_startup_intro() -> void:
+	# Play once per scene launch, after save restoration and world presentation.
+	# Manual camera input interrupts the intro through the existing focus cancellation path.
+	if _startup_intro_played or not is_inside_tree():
+		return
+	if not is_instance_valid(orbit_pivot) or not is_instance_valid(tilt_pivot) or not is_instance_valid(camera):
+		return
+	_startup_intro_played = true
+	_cancel_focus_transition(true)
+	pan_velocity = Vector2.ZERO
+	touch_points.clear()
+	is_mouse_panning = false
+	global_position = Vector3(10.0, 0.0, 14.0)
+	current_zoom = 145.0
+	orbit_pivot.rotation_degrees.y = -58.0
+	camera_pitch_degrees = 54.0
+	_orbit_target_degrees = -58.0
+	_tilt_target_degrees = 54.0
+	_update_camera_transform()
+	focus_target = Vector3(25.0, 0.0, 0.0)
+	focus_zoom_target = 110.0
+	_start_focus_tween(focus_target, 110.0, -45.0, 42.0, 2.4)
+
+
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
 	if not _saved_view_valid:
 		_saved_view_position = global_position
@@ -148,7 +173,7 @@ func restore_focus() -> void:
 	pan_velocity = Vector2.ZERO
 	_start_focus_tween(_saved_view_position, _saved_view_zoom, _saved_view_yaw, _saved_view_pitch)
 
-func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw: float, target_pitch: float) -> void:
+func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw: float, target_pitch: float, duration_override: float = -1.0) -> void:
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
 		_focus_tween.kill()
 	_focus_tween = null
@@ -174,6 +199,8 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	var zoom_delta := absf(current_zoom - safe_zoom)
 	var angle_delta := maxf(absf(resolved_yaw - current_yaw) * 0.02, absf(safe_pitch - camera_pitch_degrees) * 0.02)
 	var duration := clampf(0.42 + maxf(maxf(position_delta * 0.012, zoom_delta * 0.008), angle_delta), 0.42, 1.2)
+	if duration_override > 0.0:
+		duration = clampf(duration_override, 0.5, 3.0)
 	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
 	_tilt_target_degrees = safe_pitch
 	if position_delta <= 0.05 and zoom_delta <= 0.05 and absf(resolved_yaw - current_yaw) <= 0.05 and absf(safe_pitch - camera_pitch_degrees) <= 0.05:
