@@ -33,6 +33,12 @@ const ROCK_MODELS: Array[String] = [
 ]
 const CREEK_CENTER_X := 36.0
 const CREEK_CLEARANCE := 7.0
+# Keep the imported nature pass close enough to the playable city to read in
+# normal camera views. The western landmark campus lies entirely outside this
+# belt; its own exclusion check remains as a second line of defense.
+const NATURE_BELT_MIN_X := -96.0
+const NATURE_BELT_MAX_X := 88.0
+const NATURE_BELT_HALF_DEPTH := 136.0
 
 var _world: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -133,10 +139,12 @@ func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
 func _scatter_models(model_names: Array, target_count: int, coast_clearance: float, scale_range: Vector2, category: String) -> void:
 	if target_count <= 0 or model_names.is_empty():
 		return
-	var x_min := LandExpansionManager.TERRAIN_LEFT + 2.0
-	var x_max := LandExpansionManager.COASTLINE_BASE_X + 18.0
-	var z_min := -LandExpansionManager.TERRAIN_HALF_DEPTH + 2.0
-	var z_max := LandExpansionManager.TERRAIN_HALF_DEPTH - 2.0
+	# Avoid scattering a small catalog across the entire 840 x 640 m terrain.
+	# Concentrate it on the outer inactive parcels surrounding the starter city.
+	var x_min := NATURE_BELT_MIN_X
+	var x_max := NATURE_BELT_MAX_X
+	var z_min := -NATURE_BELT_HALF_DEPTH
+	var z_max := NATURE_BELT_HALF_DEPTH
 	var candidate_budget := target_count * 12
 	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * (x_max - x_min) / (z_max - z_min))))
 	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
