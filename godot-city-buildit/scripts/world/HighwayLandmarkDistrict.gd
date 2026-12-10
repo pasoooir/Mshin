@@ -15,6 +15,10 @@ const BILLBOARD_POSITION := Vector3(-127.0, 0.0, 42.0)
 const TOWER_ASSET_TYPES := ["la_glass_tower", "la_dome_tower", "la_office_tower"]
 const TOWER_SCALES := [5.2, 4.8, 5.5]
 const TOWER_Z_OFFSETS := [-28.0, 0.0, 28.0]
+const LANDMARK_TREE_MODELS: Array[String] = [
+	"CommonTree_2", "Pine_2", "TwistedTree_3",
+	"CommonTree_4", "Pine_4", "CommonTree_5"
+]
 
 
 static func build(parent: Node3D) -> Node3D:
@@ -148,4 +152,4 @@ func _build_landscaping() -> void:
 		Vector3(-137.0, 0.0, -8.0),
 		Vector3(-137.0, 0.0, 22.0)
 	]
-	imported_trees.build_landmark_tree_replacements(tree_positions)
+	imported_trees.build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)
