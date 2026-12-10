@@ -159,16 +159,45 @@ func _is_position_allowed(x: float, z: float, coast_clearance: float) -> bool:
 	return true
 
 
+func _interleave_spatial_sectors(points: Array[Vector2], sector_columns: int = 4, sector_rows: int = 4) -> Array[Vector2]:
+	# Round-robin across spatial sectors prevents a shuffled candidate list from
+	# accidentally clustering most of the limited catalog in one camera quadrant.
+	var buckets: Dictionary = {}
+	var sector_order: Array[Vector2i] = []
+	for row in range(sector_rows):
+		for column in range(sector_columns):
+			var key := Vector2i(column, row)
+			sector_order.append(key)
+			buckets[key] = []
+	for point in points:
+		var column := clampi(floori((point.x - NATURE_BELT_MIN_X) / (NATURE_BELT_MAX_X - NATURE_BELT_MIN_X) * float(sector_columns)), 0, sector_columns - 1)
+		var row := clampi(floori((point.y + NATURE_BELT_HALF_DEPTH) / (NATURE_BELT_HALF_DEPTH * 2.0) * float(sector_rows)), 0, sector_rows - 1)
+		(buckets[Vector2i(column, row)] as Array).append(point)
+	for key in sector_order:
+		(buckets[key] as Array).shuffle()
+	var ordered: Array[Vector2] = []
+	var max_bucket_size := 0
+	for key in sector_order:
+		max_bucket_size = maxi(max_bucket_size, (buckets[key] as Array).size())
+	for depth in range(max_bucket_size):
+		for key in sector_order:
+			var bucket: Array = buckets[key]
+			if depth < bucket.size():
+				ordered.append(bucket[depth])
+	return ordered
+
+
 func _scatter_models(model_names: Array, target_count: int, coast_clearance: float, scale_range: Vector2, category: String) -> void:
 	if target_count <= 0 or model_names.is_empty():
 		return
-	# Avoid scattering a small catalog across the entire 840 x 640 m terrain.
-	# Concentrate it on the outer inactive parcels surrounding the starter city.
+	# Keep the restrained catalog around the playable city, not across the full
+	# terrain. Oversample candidates so road/parcel exclusions and tree spacing
+	# cannot collapse the variety into a handful of accepted points.
 	var x_min := NATURE_BELT_MIN_X
 	var x_max := NATURE_BELT_MAX_X
 	var z_min := -NATURE_BELT_HALF_DEPTH
 	var z_max := NATURE_BELT_HALF_DEPTH
-	var candidate_budget := target_count * 12
+	var candidate_budget := target_count * 32
 	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * (x_max - x_min) / (z_max - z_min))))
 	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
 	var eligible: Array[Vector2] = []
@@ -176,18 +205,17 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		for column in range(columns):
 			var x := lerpf(x_min, x_max, (float(column) + _rng.randf_range(0.18, 0.82)) / float(columns))
 			var z := lerpf(z_min, z_max, (float(row) + _rng.randf_range(0.18, 0.82)) / float(rows))
-			# Apply the live buildable-parcel exclusion before accepting a
-			# scatter point. The previous path bypassed this helper, allowing
-			# imported plants to appear on active city plots.
+			# All candidate points pass the live parcel/building, road, creek,
+			# coast and motorway-landmark exclusion checks before placement.
 			if _is_plot_grass_position_allowed(x, z, coast_clearance):
 				eligible.append(Vector2(x, z))
-	eligible.shuffle()
-	if eligible.is_empty():
+	var spatially_ordered := _interleave_spatial_sectors(eligible)
+	if spatially_ordered.is_empty():
 		push_warning("[AuthoredNature] No eligible positions for category: " + category)
 		return
 	var minimum_spacing := _minimum_spacing_for_category(category)
 	var placed := 0
-	for point in eligible:
+	for point in spatially_ordered:
 		if placed >= target_count:
 			break
 		var spaced := true
@@ -197,8 +225,8 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 				break
 		if not spaced:
 			continue
-		# Round-robin selection guarantees every catalog model in each category
-		# gets a real instance before any model is repeated.
+		# Model round-robin is intentional: every imported species is placed
+		# once before any species repeats at higher quality settings.
 		var model_name := str(model_names[placed % model_names.size()])
 		var path := GLTF_ROOT + model_name + ".gltf"
 		if not _batches_by_model.has(path):
