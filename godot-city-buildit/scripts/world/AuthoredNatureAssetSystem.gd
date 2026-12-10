@@ -64,7 +64,7 @@ func build_landmark_tree_replacements(positions: Array[Vector3], landmark_models
 		var path := GLTF_ROOT + landmark_models[index] + ".gltf"
 		if not _batches_by_model.has(path):
 			_batches_by_model[path] = []
-		var scale_value := 0.72 + float(index % 3) * 0.045
+		var scale_value := 0.88 + float(index % 3) * 0.06
 		var yaw := float(index * 53 % 360) * PI / 180.0
 		var position := positions[index]
 		var transform := Transform3D(
