@@ -188,13 +188,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var starter_plot_height := presentation._terrain_height(12.0, 12.0)
-	var outer_meadow_height := presentation._terrain_height(78.0, -54.0)
-	if absf(starter_plot_height) > 0.01:
-		push_error("[VisualPresentationSmoke] Starter build plots must remain perfectly level")
+	var expanded_city_plot_height := presentation._terrain_height(78.0, -54.0)
+	var distant_unbuildable_height := presentation._terrain_height(-100.0, 500.0)
+	if absf(starter_plot_height) > 0.01 or absf(expanded_city_plot_height) > 0.01:
+		push_error("[VisualPresentationSmoke] Starter and expanded city plots must remain perfectly level at Y=0")
 		get_tree().quit(1)
 		return
-	if absf(outer_meadow_height) < 0.65 or absf(outer_meadow_height) > 3.5:
-		push_error("[VisualPresentationSmoke] Outer meadow must have visible but restrained rolling terrain relief; sampled height=%s" % outer_meadow_height)
+	if absf(distant_unbuildable_height) < 0.65 or absf(distant_unbuildable_height) > 3.5:
+		push_error("[VisualPresentationSmoke] Terrain beyond the coastal build boundary must retain restrained natural relief; sampled height=%s" % distant_unbuildable_height)
 		get_tree().quit(1)
 		return
 
