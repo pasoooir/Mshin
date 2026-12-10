@@ -160,16 +160,9 @@ jobs:
               await boundedCleanupStep('context close', () => context?.close());
               stageLog('cleanup: closing Chromium');
               await boundedCleanupStep('Chromium close', () => browser?.close(), 10000);
-              const child = browser?.process();
-              if (child && child.exitCode === null && child.signalCode === null) {
-                console.log('[cleanup] Chromium process remains alive; sending SIGTERM');
-                child.kill('SIGTERM');
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                if (child.exitCode === null && child.signalCode === null) {
-                  console.log('[cleanup] Chromium did not exit; sending SIGKILL');
-                  child.kill('SIGKILL');
-                }
-              }
+              // Playwright's public Browser API owns the Chromium process.
+              // browser.close() above is the supported shutdown path; do not
+              // call the removed/non-portable Browser.process() method.
               stageLog('cleanup complete');
             })();
             return cleanupPromise;
@@ -180,8 +173,7 @@ jobs:
               cleanup(),
               new Promise(resolve => setTimeout(resolve, 12000))
             ]);
-            const child = browser?.process();
-            if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+            // The bounded cleanup above closes the browser through Playwright.
             process.exit(124);
           });
           const hardStop = setTimeout(async () => {
