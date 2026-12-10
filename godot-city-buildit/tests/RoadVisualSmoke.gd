@@ -324,6 +324,24 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Imported landmark model has no renderable MultiMeshInstance3D batch: " + model_name)
 			await _finish(1, scene, road_system)
 			return
+		var model_index := required_landmark_models.find(model_name)
+		var expected_tree_x := -216.0 if model_index < 3 else -112.0
+		var expected_tree_z := [-38.0, 0.0, 38.0][model_index % 3]
+		var expected_tree_position := Vector3(expected_tree_x, 0.0, expected_tree_z)
+		var first_batch := model_batches[0] as MultiMeshInstance3D
+		if first_batch.multimesh == null or first_batch.multimesh.instance_count != 1:
+			push_error("[RoadVisualSmoke] Landmark model must have exactly one curated tree instance: " + model_name)
+			await _finish(1, scene, road_system)
+			return
+		var actual_tree_position := first_batch.multimesh.get_instance_transform(0).origin
+		if not is_equal_approx(actual_tree_position.x, expected_tree_position.x) or not is_equal_approx(actual_tree_position.z, expected_tree_position.z):
+			push_error("[RoadVisualSmoke] Imported landmark tree is not on its visible outer perimeter position: " + model_name + " at " + str(actual_tree_position))
+			await _finish(1, scene, road_system)
+			return
+		if absf(actual_tree_position.x + 164.0) < 41.0:
+			push_error("[RoadVisualSmoke] Imported landmark tree overlaps the paved tower campus footprint: " + model_name)
+			await _finish(1, scene, road_system)
+			return
 	for obsolete_name in ["LandscapePlanter_00", "LandscapeTreeTrunk_00", "LandscapeTreeCrown_00"]:
 		if landmark.find_child(obsolete_name, true, false) != null:
 			push_error("[RoadVisualSmoke] Obsolete artificial landmark tree node remains: " + obsolete_name)
