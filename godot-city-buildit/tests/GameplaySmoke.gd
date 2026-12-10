@@ -1088,6 +1088,12 @@ func _test_camera_motion_limits() -> void:
 	_check(fixed_first_angle.is_equal_approx(Vector2(3.6, 2.7)), "Holding the first finger still while moving the second must orbit and tilt the camera.")
 	var fixed_second_angle := CameraControllerScript.two_finger_angle_delta(Vector2(-10.0, 12.0), Vector2.ZERO)
 	_check(fixed_second_angle.is_equal_approx(Vector2(-1.8, -2.16)), "Holding the second finger still must also allow the first finger to control camera angles.")
+	var orbit_rig := CameraControllerScript.new()
+	orbit_rig.orbit_pivot = Node3D.new()
+	orbit_rig.add_child(orbit_rig.orbit_pivot)
+	orbit_rig.adjust_orbit(12.0)
+	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -33.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must apply the bounded angle immediately during the active touch event.")
+	orbit_rig.free()
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(12.0, 0.0), Vector2(-12.0, 0.0)) == Vector2.ZERO, "A two-finger pinch must not be misclassified as a stationary-finger angle gesture.")
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(1.0, 1.0), Vector2(2.0, 1.0)) == Vector2.ZERO, "Small simultaneous finger jitter must not rotate or tilt the camera.")
 	_check(CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(-20.0, 0.0)), "A sequential inward pinch event must remain a zoom gesture while the other pointer is momentarily stationary.")
@@ -1095,17 +1101,17 @@ func _test_camera_motion_limits() -> void:
 	_check(not CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(0.0, 20.0)), "Tangential single-finger movement must remain available for camera angle control.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(0.0, 120.0, 0.045)), "A missing pinch baseline must not generate a zoom jump.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(120.0, 0.0, 0.045)), "A zero current pinch distance must not generate an invalid zoom delta.")
-	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(39.0, deg_to_rad(5.0)), 40.0), "Orbit rotation must clamp at the +85-degree boundary from the default city heading.")
+	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(169.0, deg_to_rad(5.0)), 170.0), "Orbit rotation must clamp at the absolute +170-degree safety boundary.")
 
 	var camera_probe := CameraControllerScript.new()
 	camera_probe.current_zoom = 110.0
 	camera_probe._zoom(-1000.0)
-	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.min_zoom), "Zoom-in must clamp at the configured minimum camera distance.")
+	_check(is_equal_approx(camera_probe.current_zoom, 20.0), "Zoom-in must stop at the safer 20 m minimum camera distance.")
 	camera_probe._zoom(1000.0)
 	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.max_zoom), "Zoom-out must clamp at the configured maximum camera distance.")
 	camera_probe.set("_orbit_target_degrees", 170.0)
 	camera_probe.adjust_orbit(30.0)
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), 40.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), 170.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
 	camera_probe.adjust_tilt(1000.0)
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 90.0), "Tilt-up must stop at the true top-down limit.")
 	camera_probe.adjust_tilt(-1000.0)
@@ -2656,7 +2662,7 @@ func _test_camera_focus_math() -> void:
 	add_child(focus_rig)
 	focus_rig.current_zoom = 30.0
 	focus_rig.focus_on(target, 18.0)
-	_check(is_equal_approx(focus_rig.focus_zoom_target, 18.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
+	_check(is_equal_approx(focus_rig.focus_zoom_target, 20.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
 	focus_rig.queue_free()
 
 func _test_camera_inertia_math() -> void:
@@ -2689,11 +2695,11 @@ func _test_camera_inertia_math() -> void:
 	var full_turn_yaw := 0.0
 	for _step in range(36):
 		full_turn_yaw = CameraControllerScript.apply_orbit_delta(full_turn_yaw, deg_to_rad(10.0))
-	_check(is_equal_approx(full_turn_yaw, 40.0), "Repeated positive orbit increments must stop at the maximum permitted heading.")
+	_check(is_equal_approx(full_turn_yaw, 170.0), "Repeated positive orbit increments must stop at the maximum permitted heading.")
 	var reverse_turn_yaw := 0.0
 	for _step in range(36):
 		reverse_turn_yaw = CameraControllerScript.apply_orbit_delta(reverse_turn_yaw, deg_to_rad(-10.0))
-	_check(is_equal_approx(reverse_turn_yaw, -130.0), "Repeated negative orbit increments must stop at the minimum permitted heading.")
+	_check(is_equal_approx(reverse_turn_yaw, -170.0), "Repeated negative orbit increments must stop at the minimum permitted heading.")
 	var touch_order_rig := CameraControllerScript.new()
 	touch_order_rig.touch_points[9] = Vector2(300.0, 100.0)
 	touch_order_rig.touch_points[2] = Vector2(100.0, 100.0)
