@@ -213,7 +213,7 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 	var z_max := NATURE_BELT_HALF_DEPTH
 	# A denser deterministic candidate lattice reduces false shortages
 	# caused by sampling gaps around parcels, roads and the creek.
-	var candidate_budget := target_count * 64
+	var candidate_budget := target_count * 32
 	var columns := maxi(1, ceili(sqrt(float(candidate_budget) * (x_max - x_min) / (z_max - z_min))))
 	var rows := maxi(1, ceili(float(candidate_budget) / float(columns)))
 	var eligible: Array[Vector2] = []
