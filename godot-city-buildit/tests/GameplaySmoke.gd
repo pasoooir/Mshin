@@ -2817,6 +2817,9 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._update_camera_transform()
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
+	camera_rig._gesture_pointer_ids.clear()
+	camera_rig._gesture_last_positions.clear()
+	camera_rig._multi_touch_update_pending = false
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.last_pinch_distance = 0.0
 
