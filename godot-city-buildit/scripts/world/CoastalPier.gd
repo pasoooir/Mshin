@@ -17,66 +17,133 @@ const PILE_WEATHERED := "#594331"
 const EDGE_POST_OAK := "#896344"
 
 static func build(parent: Node3D) -> Node3D:
-	# In headless smoke tests WorldPresentation creates this lightweight marker
-	# before invoking the real builder. Reuse it instead of creating a duplicate.
 	var harbor := parent.get_node_or_null("PassengerHarbor") as Node3D
 	if harbor == null:
 		harbor = Node3D.new()
 		harbor.name = "PassengerHarbor"
 		parent.add_child(harbor)
 
-	var deck_material := _material(DECK_HONEY, 0.94)
-	var alternate_plank := _material(DECK_LIGHT, 0.96)
-	var golden_plank := _material(DECK_GOLDEN, 0.95)
-	var beam_material := _material(BEAM_WALNUT, 0.97)
-	var pile_material := _material(PILE_WEATHERED, 1.0)
-	var post_material := _material(EDGE_POST_OAK, 0.96)
+	var materials := {
+		"deck": _material(DECK_HONEY, 0.94),
+		"alternate_plank": _material(DECK_LIGHT, 0.96),
+		"golden_plank": _material(DECK_GOLDEN, 0.95),
+		"beam": _material(BEAM_WALNUT, 0.97),
+		"pile": _material(PILE_WEATHERED, 1.0),
+		"post": _material(EDGE_POST_OAK, 0.96)
+	}
+	for piece in get_layout_descriptors():
+		var piece_name := str(piece["name"])
+		var piece_position: Vector3 = piece["position"]
+		match str(piece["kind"]):
+			"box":
+				_add_box(
+					harbor,
+					piece_name,
+					piece_position,
+					piece["dimensions"],
+					materials[str(piece["material"])],
+					float(piece.get("z_rotation", 0.0))
+				)
+			"cylinder":
+				_add_cylinder(
+					harbor,
+					piece_name,
+					piece_position,
+					float(piece["radius"]),
+					float(piece["height"]),
+					materials[str(piece["material"])]
+				)
+			"marker":
+				var terminal_marker := Node3D.new()
+				terminal_marker.name = piece_name
+				terminal_marker.position = piece_position
+				harbor.add_child(terminal_marker)
+	return harbor
 
-	# Landing apron overlaps the sand; the walkway continues to the ferry berth.
-	_add_box(harbor, "ShoreAccessRamp", Vector3(101.5, 0.56, ROUTE_Z), Vector3(5.0, 0.30, 7.0), deck_material)
-	_add_box(harbor, "PierDeck", Vector3((SHORE_START_X + PIER_END_X) * 0.5, DECK_Y, ROUTE_Z), Vector3(PIER_END_X - SHORE_START_X, 0.34, PIER_WIDTH), deck_material)
 
-	# Individual crosswise planks create a readable timber-board surface.
+static func get_layout_descriptors() -> Array[Dictionary]:
+	# Data-only pier layout shared by the production builder and headless smoke
+	# tests. Tests can validate every authored part without creating dozens of
+	# MeshInstance3D nodes on Godot's dummy RenderingServer.
+	var pieces: Array[Dictionary] = [
+		{"kind": "box", "name": "ShoreAccessRamp", "position": Vector3(101.5, 0.56, ROUTE_Z), "dimensions": Vector3(5.0, 0.30, 7.0), "material": "deck"},
+		{"kind": "box", "name": "PierDeck", "position": Vector3((SHORE_START_X + PIER_END_X) * 0.5, DECK_Y, ROUTE_Z), "dimensions": Vector3(PIER_END_X - SHORE_START_X, 0.34, PIER_WIDTH), "material": "deck"}
+	]
+
 	var plank_index := 0
 	for x in range(103, 187, 2):
-		var plank_material: Material = deck_material
+		var plank_material := "deck"
 		if plank_index % 5 == 1:
-			plank_material = alternate_plank
+			plank_material = "alternate_plank"
 		elif plank_index % 7 == 3:
-			plank_material = golden_plank
-		_add_box(harbor, "DeckPlank_%03d" % plank_index, Vector3(float(x), DECK_Y + 0.185, ROUTE_Z), Vector3(1.82, 0.055, PIER_WIDTH - 0.12), plank_material)
+			plank_material = "golden_plank"
+		pieces.append({
+			"kind": "box",
+			"name": "DeckPlank_%03d" % plank_index,
+			"position": Vector3(float(x), DECK_Y + 0.185, ROUTE_Z),
+			"dimensions": Vector3(1.82, 0.055, PIER_WIDTH - 0.12),
+			"material": plank_material
+		})
 		plank_index += 1
 
-	# Longitudinal support beams and paired timber piles below the waterline.
 	for side in [-1.0, 1.0]:
 		var beam_z: float = ROUTE_Z + side * 2.45
-		_add_box(harbor, "LongitudinalBeam_%s" % str(side), Vector3(144.0, 0.48, beam_z), Vector3(86.0, 0.38, 0.34), beam_material)
+		pieces.append({
+			"kind": "box",
+			"name": "LongitudinalBeam_%s" % str(side),
+			"position": Vector3(144.0, 0.48, beam_z),
+			"dimensions": Vector3(86.0, 0.38, 0.34),
+			"material": "beam"
+		})
+
 	var pile_index := 0
 	for x in range(104, 188, 7):
 		for side in [-1.0, 1.0]:
 			var pile_z: float = ROUTE_Z + side * 2.48
-			_add_cylinder(harbor, "TimberPile_%02d" % pile_index, Vector3(float(x), -0.02, pile_z), 0.23, 2.25, pile_material)
+			pieces.append({
+				"kind": "cylinder",
+				"name": "TimberPile_%02d" % pile_index,
+				"position": Vector3(float(x), -0.02, pile_z),
+				"radius": 0.23,
+				"height": 2.25,
+				"material": "pile"
+			})
 			pile_index += 1
 
-	# Simple square bollards; the sides remain open like the reference.
 	var post_index := 0
 	for x in range(105, 187, 10):
 		for side in [-1.0, 1.0]:
 			var post_z: float = ROUTE_Z + side * (PIER_WIDTH * 0.5 - 0.18)
-			_add_box(harbor, "TimberEdgePost_%02d" % post_index, Vector3(float(x), 1.42, post_z), Vector3(0.48, 1.35, 0.48), post_material)
+			pieces.append({
+				"kind": "box",
+				"name": "TimberEdgePost_%02d" % post_index,
+				"position": Vector3(float(x), 1.42, post_z),
+				"dimensions": Vector3(0.48, 1.35, 0.48),
+				"material": "post"
+			})
 			post_index += 1
 
-	# Wider wooden landing at the outer end; no modern terminal building.
-	_add_box(harbor, "OuterBerthDeck", Vector3(181.5, DECK_Y, ROUTE_Z), Vector3(11.0, 0.36, 8.0), deck_material)
-	_add_box(harbor, "FerryGangway", Vector3(187.0, 0.98, ROUTE_Z), Vector3(5.0, 0.16, 2.4), alternate_plank, deg_to_rad(2.0))
-	var terminal_marker := harbor.get_node_or_null("FerryTerminal") as Node3D
-	if terminal_marker == null:
-		terminal_marker = Node3D.new()
-		terminal_marker.name = "FerryTerminal"
-		terminal_marker.position = Vector3(174.0, DECK_Y, ROUTE_Z)
-		harbor.add_child(terminal_marker)
-	return harbor
-
+	pieces.append({
+		"kind": "box",
+		"name": "OuterBerthDeck",
+		"position": Vector3(181.5, DECK_Y, ROUTE_Z),
+		"dimensions": Vector3(11.0, 0.36, 8.0),
+		"material": "deck"
+	})
+	pieces.append({
+		"kind": "box",
+		"name": "FerryGangway",
+		"position": Vector3(187.0, 0.98, ROUTE_Z),
+		"dimensions": Vector3(5.0, 0.16, 2.4),
+		"material": "alternate_plank",
+		"z_rotation": deg_to_rad(2.0)
+	})
+	pieces.append({
+		"kind": "marker",
+		"name": "FerryTerminal",
+		"position": Vector3(174.0, DECK_Y, ROUTE_Z)
+	})
+	return pieces
 
 static func _material(color: String, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
