@@ -80,6 +80,7 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_world = world
 	_batches_by_model.clear()
 	_placed_positions.clear()
+	_placed_position_coast_clearances.clear()
 	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
@@ -119,6 +120,7 @@ func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float 
 
 
 var _placed_positions: Array[Vector2] = []
+var _placed_position_coast_clearances: Array[float] = []
 
 
 func _minimum_spacing_for_category(category: String) -> float:
@@ -237,6 +239,7 @@ func _scatter_models(model_names: Array, target_count: int, coast_clearance: flo
 		var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_value), Vector3(point.x, 0.015, point.y))
 		(_batches_by_model[path] as Array).append(base)
 		_placed_positions.append(point)
+		_placed_position_coast_clearances.append(coast_clearance)
 		placed += 1
 	if placed < target_count:
 		push_warning("[AuthoredNature] %s placed %d/%d instances after spacing and exclusion rules" % [category, placed, target_count])
