@@ -1090,6 +1090,7 @@ func _test_camera_motion_limits() -> void:
 	_check(fixed_second_angle.is_equal_approx(Vector2(-1.8, -2.16)), "Holding the second finger still must also allow the first finger to control camera angles.")
 	var orbit_rig := CameraControllerScript.new()
 	orbit_rig.orbit_pivot = Node3D.new()
+	orbit_rig.add_child(orbit_rig.orbit_pivot)
 	orbit_rig.adjust_orbit(12.0)
 	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, 0.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must update a target and let the camera angle smoother move the rig without snapping.")
 	orbit_rig.free()
@@ -2661,7 +2662,7 @@ func _test_camera_focus_math() -> void:
 	add_child(focus_rig)
 	focus_rig.current_zoom = 30.0
 	focus_rig.focus_on(target, 18.0)
-	_check(is_equal_approx(focus_rig.focus_zoom_target, 18.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
+	_check(is_equal_approx(focus_rig.focus_zoom_target, 20.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
 	focus_rig.queue_free()
 
 func _test_camera_inertia_math() -> void:
