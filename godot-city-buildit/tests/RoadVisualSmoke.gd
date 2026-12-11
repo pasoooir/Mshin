@@ -38,6 +38,42 @@ func _run() -> void:
 	if not await _capture("11-mountain-horizon-normal-camera.png"):
 		await _finish(1, scene, road_system)
 		return
+	# Validate the imported coastal massifs against the real post-intro camera,
+	# not a later developer-controlled tunnel camera.
+	var world_root := scene.get_node_or_null("World")
+	var world_presentation := world_root.get_node_or_null("WorldPresentation") as Node3D if world_root != null else null
+	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
+	var gameplay_camera := get_viewport().get_camera_3d()
+	if mountain_backdrop == null or gameplay_camera == null:
+		push_error("[RoadVisualSmoke] Normal gameplay camera or mountain backdrop is missing.")
+		await _finish(1, scene, road_system)
+		return
+	var visible_massif_samples := 0
+	for massif_name in ["SouthMountain_West", "SouthMountain_East", "NorthMountain_West", "NorthMountain_East"]:
+		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
+		if massif == null:
+			push_error("[RoadVisualSmoke] Imported spring mountain massif is missing: " + massif_name)
+			await _finish(1, scene, road_system)
+			return
+		for massif_mesh_node in massif.find_children("*", "MeshInstance3D", true, false):
+			var massif_mesh := massif_mesh_node as MeshInstance3D
+			if massif_mesh == null or massif_mesh.mesh == null:
+				continue
+			var massif_bounds := massif_mesh.mesh.get_aabb()
+			for sample_x in [0.25, 0.5, 0.75]:
+				for sample_z in [0.25, 0.5, 0.75]:
+					var local_sample := massif_bounds.position + Vector3(massif_bounds.size.x * sample_x, massif_bounds.size.y * 0.85, massif_bounds.size.z * sample_z)
+					var world_sample := massif_mesh.global_transform * local_sample
+					if gameplay_camera.is_position_behind(world_sample):
+						continue
+					var screen_sample := gameplay_camera.unproject_position(world_sample)
+					var viewport_size := get_viewport().get_visible_rect().size
+					if screen_sample.x >= 0.0 and screen_sample.y >= 0.0 and screen_sample.x < viewport_size.x and screen_sample.y < viewport_size.y:
+						visible_massif_samples += 1
+	if visible_massif_samples < 2:
+		push_error("[RoadVisualSmoke] Spring mountain horizon is not visible from the normal gameplay camera; projected high samples=%d." % visible_massif_samples)
+		await _finish(1, scene, road_system)
+		return
 	camera_rig.current_zoom = 88.0
 	camera_rig.global_position = Vector3(24.0, 0.0, 42.0)
 	camera_rig.focus_target = camera_rig.global_position
@@ -448,8 +484,8 @@ func _run() -> void:
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
 	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 36 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene must contain 36 mountain groups, the continuous coastal massif, and production tunnel portals.")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 43 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene must contain 43 mountain groups, overlapping coastal massifs, and production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
@@ -539,8 +575,8 @@ func _run() -> void:
 				visible_front_ridge_count += 1
 			if ridge_name.begins_with(side_prefix + "Ridge_Back_"):
 				visible_rear_ridge_count += 1
-		if visible_front_ridge_count != 7 or visible_rear_ridge_count != 6:
-			push_error("[RoadVisualSmoke] The %s tunnel must have seven front and six rear groups plus its tunnel-side anchor; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
+		if visible_front_ridge_count != 8 or visible_rear_ridge_count != 8:
+			push_error("[RoadVisualSmoke] The %s tunnel must have eight front and eight rear groups plus its tunnel-side anchor; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
 			await _finish(1, scene, road_system)
 			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):

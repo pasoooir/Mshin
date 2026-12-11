@@ -13,149 +13,91 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
-	var mountain_asset_path := "res://assets/3d/glTF/mountain/mountain-range.glb"
+	var mountain_asset_path := "res://assets/3d/glTF/mountain/mountain_new.glb"
 	if not ResourceLoader.exists(mountain_asset_path):
-		push_error("[VisualPresentationSmoke] Imported mountain backdrop GLB is missing")
+		push_error("[VisualPresentationSmoke] User-provided spring mountain GLB is missing")
 		get_tree().quit(1)
 		return
 	var mountain_scene := load(mountain_asset_path) as PackedScene
 	if mountain_scene == null:
-		push_error("[VisualPresentationSmoke] Mountain backdrop GLB did not import as a PackedScene")
+		push_error("[VisualPresentationSmoke] mountain_new.glb did not import as a PackedScene")
 		get_tree().quit(1)
 		return
 	var mountain_probe := mountain_scene.instantiate()
 	add_child(mountain_probe)
 	var mountain_meshes := mountain_probe.find_children("*", "MeshInstance3D", true, false)
-	var has_valid_mountain_mesh := false
+	var valid_surface_count := 0
 	for mountain_mesh_node in mountain_meshes:
-		var mountain_mesh_instance := mountain_mesh_node as MeshInstance3D
-		if is_instance_valid(mountain_mesh_instance) and mountain_mesh_instance.mesh != null and mountain_mesh_instance.mesh.get_surface_count() > 0:
-			has_valid_mountain_mesh = true
-	if not has_valid_mountain_mesh:
-		push_error("[VisualPresentationSmoke] Mountain backdrop GLB contains no renderable 3D mesh")
+		var mountain_mesh := mountain_mesh_node as MeshInstance3D
+		if mountain_mesh == null or mountain_mesh.mesh == null:
+			continue
+		for surface_index in range(mountain_mesh.mesh.get_surface_count()):
+			var source_material := mountain_mesh.get_active_material(surface_index) as StandardMaterial3D
+			if source_material == null or source_material.albedo_texture == null or source_material.normal_texture == null:
+				push_error("[VisualPresentationSmoke] Spring mountain surface lost its authored albedo/normal maps")
+				get_tree().quit(1)
+				return
+			if mountain_mesh.get_surface_override_material(surface_index) != null:
+				push_error("[VisualPresentationSmoke] Spring mountain must retain original imported materials without global overrides")
+				get_tree().quit(1)
+				return
+			valid_surface_count += 1
+	if valid_surface_count < 2:
+		push_error("[VisualPresentationSmoke] Spring mountain GLB must expose its authored terrain and cut-face surfaces")
 		get_tree().quit(1)
 		return
 	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	var mountain_rock_shader := load("res://shaders/mountain_rock.gdshader") as Shader
-	if mountain_rock_shader == null or not mountain_rock_shader.code.contains("float rock_value") or not mountain_rock_shader.code.contains("NORMAL_MAP") or not mountain_rock_shader.code.contains("ROUGHNESS"):
-		push_error("[VisualPresentationSmoke] Texture-preserving neutral-rock shader is missing its albedo/normal/roughness path")
-		get_tree().quit(1)
-		return
-	if not mountain_source.contains('const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")') or mountain_source.contains("func _build_continuous_gray_ridges") or mountain_source.contains("func _create_continuous_gray_ridge_mesh"):
-		push_error("[VisualPresentationSmoke] Mountain presentation must use the authored GLTF silhouette, not generated UV-less horizon planes")
+	if mountain_source.contains("mountain-range.glb") or mountain_source.contains("MountainRangeScene") or mountain_source.contains("MountainRockShader"):
+		push_error("[VisualPresentationSmoke] Legacy icy mountain asset/material override must be completely removed")
 		get_tree().quit(1)
 		return
 	for mountain_contract in [
-		"const MOUNTAIN_BACKDROP_LAYOUT := [",
-		"WestMountain_06",
-		"const MountainMassifScene: PackedScene = preload(\"res://assets/3d/glTF/mountain/mountain_new.glb\")",
-		"coastal_massif.name = \"EastCoastalMountainMassif\"",
-		"coastal_massif.position = Vector3(650.0, 0.0, 0.0)",
-		"coastal_massif.rotation_degrees.y = 14.0",
-		"coastal_massif.scale = Vector3.ONE * 0.085",
-		"sky_material.ground_horizon_color = sky_material.sky_horizon_color",
-		"sky_material.ground_bottom_color = sky_material.sky_horizon_color",
-		"NorthRidge_Front_06",
-		"SouthRidge_Back_05",
-		'{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0)',
-		'{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0)',
-		"Vector3(-560.0, 0.0, 390.0)",
-		"Vector3(80.0, 0.0, 440.0)",
-		"mountain.rotation_degrees.y = float(mountain_data.rotation_y)",
-		"mountain.position = mountain_data.position",
-		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
-		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"No generated UV-less ridge planes are used"
+		'const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")',
+		'const MOUNTAIN_MASSIF_LAYOUT := [',
+		'{"name": "SouthMountain_West", "position": Vector3(-170.0, 0.0, -600.0)}',
+		'{"name": "SouthMountain_East", "position": Vector3(330.0, 0.0, -600.0)}',
+		'{"name": "NorthMountain_West", "position": Vector3(-170.0, 0.0, 600.0)}',
+		'{"name": "NorthMountain_East", "position": Vector3(330.0, 0.0, 600.0)}',
+		'massif.scale = Vector3.ONE * 0.085',
+		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
+		'sky_material.ground_horizon_color = sky_material.sky_horizon_color',
+		'sky_material.ground_bottom_color = sky_material.sky_horizon_color'
 	]:
 		if not mountain_source.contains(mountain_contract):
-			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
+			push_error("[VisualPresentationSmoke] Spring mountain placement contract missing: %s" % mountain_contract)
 			get_tree().quit(1)
 			return
-	# Exercise the real builder and verify a mountain is attached behind each
-	# existing north/south tunnel portal, plus both side perimeters.
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 36:
-		push_error("[VisualPresentationSmoke] Production builder must create 36 mountain groups: two tunnel anchors, fourteen front-ridge groups, twelve rear-ridge groups, seven western segments, and one continuous east coastal massif")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 4:
+		push_error("[VisualPresentationSmoke] Backdrop must contain exactly four spring GLB massifs and no legacy mountain instances")
 		get_tree().quit(1)
 		return
-	var south_mountain_count := 0
-	var north_mountain_count := 0
-	var west_perimeter_count := 0
-	var east_massif_count := 0
-	var front_ridge_count := 0
-	var rear_ridge_count := 0
-	var observed_scales: Dictionary = {}
-	for mountain_index in range(mountain_backdrop.get_child_count()):
-		var mountain_instance := mountain_backdrop.get_child(mountain_index) as Node3D
-		if not is_instance_valid(mountain_instance):
-			continue
-		if mountain_instance.name == "TunnelMountain_South" and is_equal_approx(mountain_instance.position.x, -200.0) and is_equal_approx(mountain_instance.position.z, -371.0):
-			south_mountain_count += 1
-		elif mountain_instance.name == "TunnelMountain_North" and is_equal_approx(mountain_instance.position.x, -200.0) and is_equal_approx(mountain_instance.position.z, 371.0):
-			north_mountain_count += 1
-		elif mountain_instance.position.x <= -430.0 and absf(mountain_instance.position.z) <= 270.0:
-			west_perimeter_count += 1
-		elif mountain_instance.name == "EastCoastalMountainMassif" and is_equal_approx(mountain_instance.position.x, 650.0) and is_equal_approx(mountain_instance.position.z, 0.0):
-			east_massif_count += 1
-		elif is_equal_approx(absf(mountain_instance.position.z), 390.0):
-			front_ridge_count += 1
-		elif is_equal_approx(absf(mountain_instance.position.z), 440.0):
-			rear_ridge_count += 1
-		else:
-			push_error("[VisualPresentationSmoke] Mountain group escaped the tunnel-aligned ridges or coastal massif perimeter")
+	var expected_massifs := {
+		"SouthMountain_West": Vector3(-170.0, 0.0, -600.0),
+		"SouthMountain_East": Vector3(330.0, 0.0, -600.0),
+		"NorthMountain_West": Vector3(-170.0, 0.0, 600.0),
+		"NorthMountain_East": Vector3(330.0, 0.0, 600.0)
+	}
+	for massif_name in expected_massifs:
+		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
+		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3.ONE * 0.085) > 0.001:
+			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
 			get_tree().quit(1)
 			return
-		observed_scales[snappedf(mountain_instance.scale.x, 0.1)] = true
-		var instance_meshes := mountain_instance.find_children("*", "MeshInstance3D", true, false)
-		var instance_has_renderable_mesh := false
-		for instance_mesh_node in instance_meshes:
-			var instance_mesh := instance_mesh_node as MeshInstance3D
-			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and instance_mesh.visible:
-				instance_has_renderable_mesh = true
-				for surface_index in range(instance_mesh.mesh.get_surface_count()):
-					var rock_surface := instance_mesh.get_surface_override_material(surface_index) as ShaderMaterial
-					if rock_surface == null or rock_surface.shader != mountain_rock_shader:
-						push_error("[VisualPresentationSmoke] Imported mountain surface %d is missing the texture-preserving rock shader" % surface_index)
-						get_tree().quit(1)
-						return
-					if rock_surface.get_shader_parameter("mountain_albedo") == null or rock_surface.get_shader_parameter("mountain_normal") == null:
-						push_error("[VisualPresentationSmoke] Mountain rock shader did not retain the GLTF albedo and normal maps")
-						get_tree().quit(1)
-						return
-					var has_orm_map := bool(rock_surface.get_shader_parameter("has_mountain_orm"))
-					var has_roughness_map := bool(rock_surface.get_shader_parameter("has_mountain_roughness_texture"))
-					var has_metallic_map := bool(rock_surface.get_shader_parameter("has_mountain_metallic_texture"))
-					if not has_orm_map and not (has_roughness_map and has_metallic_map):
-						var fallback_roughness := float(rock_surface.get_shader_parameter("mountain_roughness"))
-						var fallback_metallic := float(rock_surface.get_shader_parameter("mountain_metallic"))
-						if fallback_roughness < 0.85 or fallback_metallic > 0.1:
-							push_error("[VisualPresentationSmoke] Mountain surface has neither imported PBR maps nor neutral rock fallback values")
-							get_tree().quit(1)
-							return
-		if not instance_has_renderable_mesh:
-			push_error("[VisualPresentationSmoke] Perimeter mountain has no visible renderable imported mesh")
+		var renderable_surface_count := 0
+		for mesh_node in massif.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := mesh_node as MeshInstance3D
+			if mesh_instance == null or mesh_instance.mesh == null:
+				continue
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				if mesh_instance.get_active_material(surface_index) is StandardMaterial3D and mesh_instance.get_surface_override_material(surface_index) == null:
+					renderable_surface_count += 1
+		if renderable_surface_count < 2:
+			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
 			get_tree().quit(1)
 			return
-	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or east_massif_count != 1 or front_ridge_count != 14 or rear_ridge_count != 12 or observed_scales.size() < 8:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 14 front-ridge groups, 12 rear-ridge groups, seven west perimeter groups, one continuous east massif, and varied scales")
-		get_tree().quit(1)
-		return
-	if not mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false).is_empty():
-		push_error("[VisualPresentationSmoke] Generated ridge geometry must not cross the tunnel road opening")
-		get_tree().quit(1)
-		return
-	# No imported mountain center may occupy the road corridor between the
-	# two banks; the nearest left/right groups leave the portal unobstructed.
-	for mountain_node in mountain_backdrop.get_children():
-		if mountain_node is Node3D and not str(mountain_node.name).begins_with("WestMountain_"):
-			var mountain_position := (mountain_node as Node3D).position
-			if absf(mountain_position.z) >= 370.0 and absf(mountain_position.z) <= 440.0 and mountain_position.x > -140.0 and mountain_position.x < -30.0:
-				push_error("[VisualPresentationSmoke] Mountain group intrudes into the central highway/tunnel corridor: %s" % mountain_node.name)
-				get_tree().quit(1)
-				return
-	print("[VisualPresentationSmoke] Staggered imported mountain banks preserve the tunnel corridor")
-	print("[VisualPresentationSmoke] Tunnel mountain mesh placement contract passed")
+	print("[VisualPresentationSmoke] Four imported spring massifs cover the north/south tunnel horizon; legacy icy GLB removed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
