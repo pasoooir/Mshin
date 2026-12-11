@@ -49,7 +49,7 @@ func _ready() -> void:
 		"const MOUNTAIN_BACKDROP_LAYOUT := [",
 		"WestMountain_06",
 		"EastMountain_06",
-		"Vector3(140.0, 0.0, 276.0)",
+		"Vector3(142.0, 0.0, 276.0)",
 		"sky_material.ground_horizon_color = sky_material.sky_horizon_color",
 		"sky_material.ground_bottom_color = sky_material.sky_horizon_color",
 		"NorthRidge_Front_06",
