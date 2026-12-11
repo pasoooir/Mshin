@@ -410,7 +410,9 @@ jobs:
           // One-finger pan must move the world target while preserving camera distance.
           const panBefore = await readCameraState();
           await sendTouch('touchStart', [touch(7, centerX, centerY)]);
+          await page.waitForTimeout(80);
           await sendTouch('touchMove', [touch(7, centerX + 54, centerY + 32)]);
+          await page.waitForTimeout(120);
           await sendTouch('touchEnd', []);
           const panAfter = await settleCamera();
           const panDistance = Math.hypot(panAfter.rig_x - panBefore.rig_x, panAfter.rig_z - panBefore.rig_z);
