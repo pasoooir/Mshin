@@ -435,7 +435,9 @@ func _ready() -> void:
 		"_is_city_road_footprint",
 		"var candidate_budget := target_count * 32",
 		"_minimum_spacing_for_category(category)",
+		"_minimum_spacing_between_categories(category, previous_category)",
 		"_placed_positions.append(point)",
+		"_placed_position_categories.append(category)",
 		"_scatter_models(TREE_MODELS, tree_count",
 		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
 		"_scatter_models(SHRUB_MODELS, shrub_count",
@@ -992,8 +994,17 @@ func _ready() -> void:
 		return
 	var placed_positions: Array = imported_render_probe.get("_placed_positions")
 	var placed_clearances: Array = imported_render_probe.get("_placed_position_coast_clearances")
-	if placed_positions.size() != low_nature_instance_budget or placed_clearances.size() != placed_positions.size():
-		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances with incomplete exclusion metadata" % [placed_positions.size(), low_nature_instance_budget])
+	var placed_categories: Array = imported_render_probe.get("_placed_position_categories")
+	if placed_positions.size() != low_nature_instance_budget:
+		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances" % [placed_positions.size(), low_nature_instance_budget])
+		imported_render_probe.queue_free()
+		await get_tree().process_frame
+		get_tree().quit(1)
+		return
+	if placed_clearances.size() != placed_positions.size() or placed_categories.size() != placed_positions.size():
+		push_error("[VisualPresentationSmoke] Production low-quality scatter has incomplete exclusion/category metadata: positions=%d clearances=%d categories=%d" % [placed_positions.size(), placed_clearances.size(), placed_categories.size()])
+		imported_render_probe.queue_free()
+		await get_tree().process_frame
 		get_tree().quit(1)
 		return
 	var covered_sectors: Dictionary = {}
