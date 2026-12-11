@@ -234,11 +234,7 @@ func _build_mountain_backdrop() -> void:
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
 
-	var mountain_material := StandardMaterial3D.new()
-	mountain_material.albedo_color = Color(0.08, 0.09, 0.10)
-	mountain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mountain_material.roughness = 1.0
-	mountain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var imported_mountain_material: Material = null
 	for mountain_data in MOUNTAIN_BACKDROP_LAYOUT:
 		var mountain := MountainRangeScene.instantiate() as Node3D
 		if not is_instance_valid(mountain):
@@ -253,30 +249,26 @@ func _build_mountain_backdrop() -> void:
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			geometry.material_override = mountain_material
+			# Keep the GLTF's authored surface material; do not override its
+			# original color, shading, or texture with a generated gray material.
+			if imported_mountain_material == null:
+				imported_mountain_material = geometry.get_active_material(0)
 
-	# The imported GLB groups alone leave gaps in the skyline. Six continuous,
-	# staggered gray ridge silhouettes now close the entire north/south horizon.
-	_build_continuous_gray_ridges(backdrop)
+	# Use the imported GLTF material on the continuous silhouettes too, so the
+	# filled horizon matches the original mountain asset rather than gray paint.
+	_build_continuous_gray_ridges(backdrop, imported_mountain_material)
 
-func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
+func _build_continuous_gray_ridges(backdrop: Node3D, mountain_material: Material) -> void:
 	var anchor := backdrop.get_node_or_null("TunnelMountain_North") as Node3D
 	if anchor == null:
 		push_error("[WorldPresentation] North tunnel mountain anchor is missing for continuous ridge geometry")
 		return
-	var ridge_colors := [
-		Color(0.07, 0.08, 0.09),
-		Color(0.08, 0.09, 0.10),
-		Color(0.10, 0.11, 0.12)
-	]
+	if mountain_material == null:
+		push_error("[WorldPresentation] Imported mountain GLTF has no surface material to reuse for horizon ridges")
+		return
 	for side in ["North", "South"]:
 		var direction := 1.0 if side == "North" else -1.0
 		for layer in range(3):
-			var ridge_material := StandardMaterial3D.new()
-			ridge_material.albedo_color = ridge_colors[layer]
-			ridge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			ridge_material.roughness = 1.0
-			ridge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 			var ridge_name := "ContinuousGrayRidge_%s_%d" % [side, layer]
 			if DisplayServer.get_name() == "headless":
 				# Dummy RenderingServer cannot safely own SurfaceTool mesh RIDs
@@ -286,7 +278,7 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 				marker.name = ridge_name
 				marker.set_meta("ridge_layer", layer)
 				marker.set_meta("ridge_side", side)
-				marker.set_meta("ridge_material_color", Color(0.31, 0.33, 0.35))
+				marker.set_meta("ridge_uses_imported_material", true)
 				marker.set_meta("ridge_mesh_builder", "_create_continuous_gray_ridge_mesh")
 				marker.top_level = true
 				marker.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
@@ -299,7 +291,7 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 			ridge.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
 			ridge.scale = Vector3(1.0, 2.2, 1.0)
 			ridge.mesh = _create_continuous_gray_ridge_mesh(layer, 0.73 if side == "North" else 1.31)
-			ridge.material_override = ridge_material
+			ridge.material_override = mountain_material
 			ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			anchor.add_child(ridge)
 
