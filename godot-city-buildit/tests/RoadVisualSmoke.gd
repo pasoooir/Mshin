@@ -54,16 +54,22 @@ func _run() -> void:
 		if normal_view_mesh == null or normal_view_mesh.mesh == null:
 			continue
 		var normal_view_bounds := normal_view_mesh.mesh.get_aabb()
-		for sample_x in [0.25, 0.5, 0.75]:
-			for sample_z in [0.25, 0.5, 0.75]:
-				var normal_view_local_sample := normal_view_bounds.position + Vector3(normal_view_bounds.size.x * sample_x, normal_view_bounds.size.y * 0.85, normal_view_bounds.size.z * sample_z)
-				var normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_sample
-				if normal_view_camera.is_position_behind(normal_view_world_sample):
-					continue
-				var normal_view_screen_sample := normal_view_camera.unproject_position(normal_view_world_sample)
-				var normal_view_viewport_size := get_viewport().get_visible_rect().size
-				if normal_view_screen_sample.x >= 0.0 and normal_view_screen_sample.y >= 0.0 and normal_view_screen_sample.x < normal_view_viewport_size.x and normal_view_screen_sample.y < normal_view_viewport_size.y:
-					normal_view_visible_samples += 1
+		var normal_view_surface_arrays := normal_view_mesh.mesh.surface_get_arrays(0)
+		if normal_view_surface_arrays.is_empty():
+			continue
+		var normal_view_vertices: PackedVector3Array = normal_view_surface_arrays[Mesh.ARRAY_VERTEX]
+		var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 512))
+		for vertex_index in range(0, normal_view_vertices.size(), normal_view_vertex_stride):
+			var normal_view_local_vertex := normal_view_vertices[vertex_index]
+			if normal_view_local_vertex.y < normal_view_bounds.position.y + normal_view_bounds.size.y * 0.75:
+				continue
+			var normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_vertex
+			if normal_view_camera.is_position_behind(normal_view_world_sample):
+				continue
+			var normal_view_screen_sample := normal_view_camera.unproject_position(normal_view_world_sample)
+			var normal_view_viewport_size := get_viewport().get_visible_rect().size
+			if normal_view_screen_sample.x >= 0.0 and normal_view_screen_sample.y >= 0.0 and normal_view_screen_sample.x < normal_view_viewport_size.x and normal_view_screen_sample.y < normal_view_viewport_size.y:
+				normal_view_visible_samples += 1
 	if normal_view_visible_samples < 2:
 		push_error("[RoadVisualSmoke] Coastal alpine massif is not visible from the normal gameplay camera; projected high samples=%d." % normal_view_visible_samples)
 		await _finish(1, scene, road_system)
