@@ -500,15 +500,16 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % side)
 			await _finish(1, scene, road_system)
 			return
+		var side_prefix := "North" if side == "north" else "South"
 		var visible_front_ridge_count := 0
 		var visible_rear_ridge_count := 0
 		for ridge_node in mountain_backdrop.get_children():
 			if not ridge_node is Node3D:
 				continue
 			var ridge_name := str(ridge_node.name)
-			if ridge_name.begins_with("NorthRidge_Front_") if side == "north" else ridge_name.begins_with("SouthRidge_Front_"):
+			if ridge_name.begins_with(side_prefix + "Ridge_Front_"):
 				visible_front_ridge_count += 1
-			if ridge_name.begins_with("NorthRidge_Back_") if side == "north" else ridge_name.begins_with("SouthRidge_Back_"):
+			if ridge_name.begins_with(side_prefix + "Ridge_Back_"):
 				visible_rear_ridge_count += 1
 		if visible_front_ridge_count != 8 or visible_rear_ridge_count != 6:
 			push_error("[RoadVisualSmoke] The %s tunnel must have eight front and six rear mountain groups; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
