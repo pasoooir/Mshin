@@ -706,6 +706,7 @@ func _keep_ground_point_under_screen(ground_point: Vector3, screen_position: Vec
 	global_position += ground_anchor_correction(ground_point, after_transform)
 	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
 	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_publish_camera_acceptance_state()
 
 func _pan_between_screen_points(previous_position: Vector2, current_position: Vector2) -> void:
 	# Ignore sub-half-pixel sensor jitter without adding a frame of latency.
@@ -722,6 +723,7 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 	global_position.y = 0.0
 	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
 	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_publish_camera_acceptance_state()
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
