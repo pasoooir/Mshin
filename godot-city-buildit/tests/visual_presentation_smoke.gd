@@ -50,18 +50,16 @@ func _ready() -> void:
 		"mountain.position = mountain_data.position",
 		"TunnelMountain_",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"func _build_continuous_gray_ridges(backdrop: Node3D)",
+		"func _build_continuous_gray_ridges(backdrop: Node3D, mountain_material: Material)",
 		"func _create_continuous_gray_ridge_mesh(layer: int, phase: float)",
 		"ContinuousGrayRidge_%s_%d",
 		"Color(\"#51565A\")",
-		"geometry.material_override = mountain_material",
-		"mountain_material.albedo_color = Color(0.31, 0.33, 0.35)",
-		"mountain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"ridge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
+"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
+		"geometry.get_active_material(0)",
+		"_build_continuous_gray_ridges(backdrop, imported_mountain_material)",
+		"ridge.material_override = mountain_material",
 		"ridge.scale = Vector3(1.0, 2.2, 1.0)",
-		"Color(0.28, 0.30, 0.32)",
-		"Color(0.34, 0.36, 0.38)"
+		"ridge_uses_imported_material"
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
@@ -120,7 +118,7 @@ func _ready() -> void:
 		if ridge == null:
 			continue
 		if DisplayServer.get_name() == "headless":
-			if ridge.has_meta("ridge_mesh_builder") and ridge.has_meta("ridge_side") and ridge.has_meta("ridge_layer"):
+			if ridge.has_meta("ridge_mesh_builder") and ridge.has_meta("ridge_side") and ridge.has_meta("ridge_layer") and ridge.has_meta("ridge_uses_imported_material"):
 				continuous_ridge_count += 1
 		elif ridge is MeshInstance3D:
 			var ridge_mesh := ridge as MeshInstance3D
