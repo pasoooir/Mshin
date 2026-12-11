@@ -58,6 +58,25 @@
       let initializing = true;
       let engineStarted = false;
       let gameReady = false;
+      let startupPhase = null;
+
+      function renderStartupPhase() {
+        if (!engineStarted || !startupPhase) return;
+        phase.textContent = startupPhase.label;
+        const percent = Math.max(55, Math.min(99, 55 + startupPhase.progress * 0.45));
+        progressTrack.classList.remove('indeterminate');
+        progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
+        progressFill.style.width = percent.toFixed(1) + '%';
+      }
+
+      // Godot reports real startup stages after the engine has loaded its files.
+      window.mshinUpdateLoadingPhase = (label, progress) => {
+        startupPhase = {
+          label: String(label || 'Preparing your city…'),
+          progress: Math.max(0, Math.min(100, Number(progress) || 0))
+        };
+        renderStartupPhase();
+      };
 
       // Direct game URLs have no Play launcher, so the first real touch/click
       // is used to request fullscreen and landscape. Browser restrictions are non-fatal.
@@ -108,31 +127,30 @@
       engine.startGame({
         canvas: document.getElementById('canvas'),
         onProgress(current, total) {
+          if (engineStarted) return;
           if (Number.isFinite(current) && Number.isFinite(total) && total > 0) {
-            const percent = Math.max(0, Math.min(100, (current / total) * 100));
-            if (percent >= 99.5) {
-              phase.textContent = 'Preparing your city…';
-              progressTrack.classList.add('indeterminate');
-              progressTrack.removeAttribute('aria-valuenow');
-              progressFill.style.width = '32%';
-            } else {
-              phase.textContent = 'Loading game files…';
-              progressTrack.classList.remove('indeterminate');
-              progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
-              progressFill.style.width = percent.toFixed(2) + '%';
-            }
+            const percent = Math.max(0, Math.min(55, (current / total) * 55));
+            phase.textContent = 'Loading game files…';
+            progressTrack.classList.remove('indeterminate');
+            progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
+            progressFill.style.width = percent.toFixed(2) + '%';
           } else {
-            phase.textContent = 'Preparing your city…';
+            phase.textContent = 'Loading game files…';
             progressTrack.classList.add('indeterminate');
             progressTrack.removeAttribute('aria-valuenow');
-            progressFill.style.width = '32%';
+            progressFill.style.width = '24%';
           }
         }
       }).then(() => {
         engineStarted = true;
-        phase.textContent = 'Preparing your city…';
-        progressTrack.classList.add('indeterminate');
-        progressTrack.removeAttribute('aria-valuenow');
+        if (startupPhase) {
+          renderStartupPhase();
+        } else {
+          phase.textContent = 'Preparing your city…';
+          progressTrack.classList.add('indeterminate');
+          progressTrack.removeAttribute('aria-valuenow');
+          progressFill.style.width = '32%';
+        }
         if (gameReady) hideSplash();
       }).catch(showFailure);
     })();
