@@ -58,7 +58,7 @@ func _ready() -> void:
 		"mountain.position = mountain_data.position",
 		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"Do not add a flat generated ridge across the tunnel centerline"
+		"No generated billboard-like ridge planes are used."
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
