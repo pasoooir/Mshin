@@ -476,8 +476,14 @@ func _run() -> void:
 		camera_rig.global_position = target
 		camera_rig.focus_target = target
 		camera_rig.focus_zoom_target = -1.0
-		camera_rig.current_zoom = 105.0
-		camera_rig.camera_pitch_degrees = 42.0
+		# A tunnel-approach view must look over the portal toward the nearby
+		# mountain toe. The old 105 m / 42-degree view aimed at the ground well
+		# before the distant ridge, so no mountain geometry could enter its frustum.
+		# Use the production minimum zoom and shallowest allowed pitch to inspect
+		# the actual mountain silhouette from the road approach.
+		camera_rig.current_zoom = 35.0
+		camera_rig.camera_pitch_degrees = 20.0
+		camera_rig._tilt_target_degrees = 20.0
 		camera_rig._orbit_target_degrees = float(tunnel_case.yaw)
 		camera_rig.orbit_pivot.rotation_degrees.y = float(tunnel_case.yaw)
 		camera_rig._update_camera_transform()
@@ -493,25 +499,34 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Imported mountain is not behind the %s tunnel portal." % side)
 			await _finish(1, scene, road_system)
 			return
-		var projected_mesh_corner_count := 0
+		# Save the real tunnel frame before validating it, so a failed run still
+		# contains the exact camera evidence needed to diagnose placement.
+		if not await _capture("09-tunnel-%s-mountain.png" % side):
+			await _finish(1, scene, road_system)
+			return
+		var projected_surface_vertex_count := 0
+		var sampled_surface_vertex_count := 0
 		for mesh_node in mountain_node.find_children("*", "MeshInstance3D", true, false):
 			var mesh_instance := mesh_node as MeshInstance3D
-			if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
+			if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
 				continue
-			var bounds := mesh_instance.mesh.get_aabb()
-			for corner_index in range(8):
-				var local_corner := Vector3(
-					bounds.position.x if (corner_index & 1) == 0 else bounds.end.x,
-					bounds.position.y if (corner_index & 2) == 0 else bounds.end.y,
-					bounds.position.z if (corner_index & 4) == 0 else bounds.end.z
-				)
-				var world_corner := mesh_instance.global_transform * local_corner
-				if not active_camera_for_tunnels.is_position_behind(world_corner):
-					var screen_corner := active_camera_for_tunnels.unproject_position(world_corner)
-					if Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(screen_corner):
-						projected_mesh_corner_count += 1
-		if projected_mesh_corner_count < 2:
-			push_error("[RoadVisualSmoke] Mountain mesh is outside the visible %s tunnel camera frustum; projected corners=%d." % [side, projected_mesh_corner_count])
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var surface_arrays := mesh_instance.mesh.surface_get_arrays(surface_index)
+				if surface_arrays.is_empty() or surface_arrays[Mesh.ARRAY_VERTEX] is not PackedVector3Array:
+					continue
+				var surface_vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+				if surface_vertices.is_empty():
+					continue
+				var vertex_stride := maxi(1, int(surface_vertices.size() / 4096))
+				for vertex_index in range(0, surface_vertices.size(), vertex_stride):
+					var world_vertex := mesh_instance.global_transform * surface_vertices[vertex_index]
+					sampled_surface_vertex_count += 1
+					if not active_camera_for_tunnels.is_position_behind(world_vertex):
+						var screen_vertex := active_camera_for_tunnels.unproject_position(world_vertex)
+						if Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(screen_vertex):
+							projected_surface_vertex_count += 1
+		if projected_surface_vertex_count < 2:
+			push_error("[RoadVisualSmoke] Mountain surface has no visible sampled vertices in the %s tunnel approach; projected=%d sampled=%d camera=%s mountain=%s." % [side, projected_surface_vertex_count, sampled_surface_vertex_count, str(active_camera_for_tunnels.global_position), str(mountain_node.global_position)])
 			await _finish(1, scene, road_system)
 			return
 		var portal_name := "TunnelPortalStone_%s" % ("North" if side == "north" else "South")
@@ -550,7 +565,7 @@ func _run() -> void:
 		if not await _capture("10-tunnel-%s-ridge-wide.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		print("[RoadVisualSmoke] Tunnel %s spring massif row passed: the inland massif is placed behind the portal and %d anchor mesh corners project into view." % [side, projected_mesh_corner_count])
+		print("[RoadVisualSmoke] Tunnel %s spring massif row passed: %d sampled mountain surface vertices project into the approach camera." % [side, projected_surface_vertex_count])
 
 	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
