@@ -5,8 +5,9 @@ Build a readable, natural coastal starter region in the Godot 4.3 GL Compatibili
 
 ## Rendering implementation
 - Terrain, beach, shallow water, offshore water, waves, shoreline foam, and vegetation are generated locally by Godot scripts and shaders.
-- The ocean is a continuous broad mesh, not a narrow decorative strip.
-- Water uses separate nearshore and offshore materials with depth-based colour, animated multi-scale waves, analytic surface normals, highlights, and a Fresnel contribution.
+- The ocean is a continuous broad mesh, not a narrow decorative strip; the eastern coastline is the city's only open perimeter.
+- Imported mountain massifs frame the inland west, north and south sides in a U-shaped layout; the eastern sea and harbor remain unobstructed, and the north/south highway portals read as tunnels through the mountain rows.
+- Water uses separate nearshore and offshore materials with a brighter turquoise-to-Pacific depth gradient, crossing directional swells, subtle high-frequency ripples, analytic surface normals, restrained specular glints, and a Fresnel contribution.
 - The beach uses a continuous terrain material transition, wet-sand band, irregular shoreline, and broken foam.
 - Camera framing is part of visual acceptance: city and coast must remain visible together at the maximum supported zoom.
 - Keep draw calls and shadow casters bounded for mobile hardware.
