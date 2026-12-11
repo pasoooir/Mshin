@@ -15,11 +15,11 @@ func _ready() -> void:
 	add_child(presentation)
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
-		"var tree_count := 72 if quality == \"low\" else (108 if quality == \"balanced\" else 144)",
-		"var dead_tree_count := 10 if quality == \"low\" else (15 if quality == \"balanced\" else 20)",
-		"var shrub_count := 24 if quality == \"low\" else (40 if quality == \"balanced\" else 56)",
-		"var ground_count := 170 if quality == \"low\" else (250 if quality == \"balanced\" else 330)",
-		"var rock_count := 84 if quality == \"low\" else (127 if quality == \"balanced\" else 170)",
+		"var tree_count := 120 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
+		"var dead_tree_count := 15 if quality == \"low\" else (20 if quality == \"balanced\" else 25)",
+		"var shrub_count := 30 if quality == \"low\" else (45 if quality == \"balanced\" else 60)",
+		"var ground_count := 120 if quality == \"low\" else (200 if quality == \"balanced\" else 260)",
+		"var rock_count := 75 if quality == \"low\" else (115 if quality == \"balanced\" else 155)",
 		"_scatter_models(TREE_MODELS, tree_count",
 		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
 		"_scatter_models(SHRUB_MODELS, shrub_count",
@@ -56,7 +56,7 @@ func _ready() -> void:
 	# Low quality is the fresh-install mobile default. It must still look like a
 	# living landscape: keep every authored species visible and repeat them enough
 	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
-	var low_nature_instance_budget := 72 + 10 + 24 + 170 + 84
+	var low_nature_instance_budget := 120 + 15 + 30 + 120 + 75
 	if low_nature_instance_budget != 360:
 		push_error("[VisualPresentationSmoke] Low-tier vegetation budget must retain 360 visible 3D instances")
 		get_tree().quit(1)
@@ -1003,6 +1003,14 @@ func _ready() -> void:
 		return
 	if placed_clearances.size() != placed_positions.size() or placed_categories.size() != placed_positions.size():
 		push_error("[VisualPresentationSmoke] Production low-quality scatter has incomplete exclusion/category metadata: positions=%d clearances=%d categories=%d" % [placed_positions.size(), placed_clearances.size(), placed_categories.size()])
+		imported_render_probe.queue_free()
+		await get_tree().process_frame
+		get_tree().quit(1)
+		return
+	var live_tree_placements := placed_categories.count("trees")
+	var dead_tree_placements := placed_categories.count("dead_trees")
+	if live_tree_placements < 120 or dead_tree_placements < 15:
+		push_error("[VisualPresentationSmoke] Readable tree coverage regressed: live trees=%d/120 dead trees=%d/15" % [live_tree_placements, dead_tree_placements])
 		imported_render_probe.queue_free()
 		await get_tree().process_frame
 		get_tree().quit(1)
