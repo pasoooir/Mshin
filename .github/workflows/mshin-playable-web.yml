@@ -332,7 +332,7 @@ jobs:
             return state && state.startup_intro_played && !state.is_focus_animating && Math.abs(state.current_zoom - 110) < 0.5;
           }, null, { timeout: 20000, polling: 50 });
           const startupCameraHistory = await mobileCanvas.evaluate(() => window.__mshinCameraHistory || []);
-          const introStart = startupCameraHistory.find(state => state.startup_intro_played && state.current_zoom >= 144);
+          const introStart = startupCameraHistory.find(state => state.startup_intro_played && state.is_focus_animating && state.current_zoom >= 144);
           const introEnd = introStart && startupCameraHistory.find(state => state.sampled_at_ms > introStart.sampled_at_ms && Math.abs(state.current_zoom - 110) < 0.5 && !state.is_focus_animating);
           if (!introStart || !introEnd || introEnd.sampled_at_ms - introStart.sampled_at_ms < 1500 || introEnd.sampled_at_ms - introStart.sampled_at_ms > 3500) {
             throw new Error('The live WebGL startup fly-in did not travel from the 145 m coastal overview to the 110 m city framing over its expected duration: ' + JSON.stringify({ introStart, introEnd, historyLength: startupCameraHistory.length }));
