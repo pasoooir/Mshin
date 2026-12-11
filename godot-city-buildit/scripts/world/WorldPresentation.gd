@@ -180,13 +180,14 @@ func _mark_presentation_ready() -> void:
 
 const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
 
-# One 530 m-wide spring massif sits behind each tunnel row. The X bounds
-# remain inland (approximately -435..95 m), clear of the sea and passenger pier.
-# The Z near edge begins beyond each tunnel portal, so the highway emerges from
-# the mountain without the massif covering the tunnel mouth.
+# One spring massif is centered on the actual motorway axis (-85 m), not
+# offset 85 m west of it. Compress only its X scale so the 360 m-wide footprint
+# remains inland (approximately -265..95 m), clear of the sea and passenger pier.
+# The Z near edge begins just beyond each portal, embedding the road axis in the
+# mountain face so the highway reads as emerging from the mountain.
 const MOUNTAIN_MASSIF_LAYOUT := [
-	{"name": "SouthMountainMassif", "position": Vector3(-170.0, 0.0, -610.0)},
-	{"name": "NorthMountainMassif", "position": Vector3(-170.0, 0.0, 610.0)}
+	{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0)},
+	{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0)}
 ]
 
 
@@ -204,7 +205,7 @@ func _build_mountain_backdrop() -> void:
 			continue
 		massif.name = str(massif_data.name)
 		massif.position = massif_data.position
-		massif.scale = Vector3.ONE * 0.0883
+		massif.scale = Vector3(0.06, 0.0883, 0.0883)
 		backdrop.add_child(massif)
 		for visual in massif.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
