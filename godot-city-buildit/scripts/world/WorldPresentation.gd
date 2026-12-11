@@ -195,7 +195,7 @@ func _build_mountain_backdrop() -> void:
 		var z := float(MOUNTAIN_EAST_WEST_Z[index])
 		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.035)
 		_add_mountain_backdrop_piece(backdrop, Vector3(-428.0, 0.0, z), 90.0, scale_factor)
-		_add_mountain_backdrop_piece(backdrop, Vector3(428.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0)
+		_add_mountain_backdrop_piece(backdrop, Vector3(428.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0))
 
 
 func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:
