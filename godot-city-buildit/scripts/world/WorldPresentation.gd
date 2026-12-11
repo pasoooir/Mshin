@@ -180,14 +180,13 @@ func _mark_presentation_ready() -> void:
 
 const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
 
-# The spring alpine GLB is 6 km wide/deep in source space. At 0.085 scale
-# each copy spans 510 m; paired west/east copies overlap slightly and sit
-# immediately behind each north/south tunnel portal.
+# One 530 m-wide spring massif sits behind each tunnel row. The X bounds
+# remain inland (approximately -435..95 m), clear of the sea and passenger pier.
+# The Z near edge begins beyond each tunnel portal, so the highway emerges from
+# the mountain without the massif covering the tunnel mouth.
 const MOUNTAIN_MASSIF_LAYOUT := [
-	{"name": "SouthMountain_West", "position": Vector3(-170.0, 0.0, -600.0)},
-	{"name": "SouthMountain_East", "position": Vector3(330.0, 0.0, -600.0)},
-	{"name": "NorthMountain_West", "position": Vector3(-170.0, 0.0, 600.0)},
-	{"name": "NorthMountain_East", "position": Vector3(330.0, 0.0, 600.0)}
+	{"name": "SouthMountainMassif", "position": Vector3(-170.0, 0.0, -610.0)},
+	{"name": "NorthMountainMassif", "position": Vector3(-170.0, 0.0, 610.0)}
 ]
 
 
@@ -205,14 +204,13 @@ func _build_mountain_backdrop() -> void:
 			continue
 		massif.name = str(massif_data.name)
 		massif.position = massif_data.position
-		massif.scale = Vector3.ONE * 0.085
+		massif.scale = Vector3.ONE * 0.0883
 		backdrop.add_child(massif)
 		for visual in massif.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Each north/south row spans the playable city's full X range. The 10 m
-	# overlap prevents a visible green slit between the two imported massifs.
-	# Their near edges begin just beyond Z=+/-338 m tunnel portals.
+	# Each single row spans the inland city width without extending across the
+	# coastline. Its near edge begins just beyond the Z=+/-338 m tunnel portals.
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -252,10 +250,10 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			environment.fog_light_color = Color("#A9D5D5")
 		"arctic":
 			sky_material.sky_top_color = Color("#405A79")
-			sky_material.sky_horizon_color = Color("#D4E2EB")
-			sky_material.ground_bottom_color = Color("#899BA7")
-			sky_material.ground_horizon_color = Color("#C0D0D8")
-			environment.fog_light_color = Color("#C4D4DF")
+			sky_material.sky_horizon_color = Color("#A7D3EA")
+			sky_material.ground_bottom_color = sky_material.sky_horizon_color
+			sky_material.ground_horizon_color = sky_material.sky_horizon_color
+			environment.fog_light_color = sky_material.sky_horizon_color
 		"desert":
 			sky_material.sky_top_color = Color("#9A603A")
 			sky_material.sky_horizon_color = Color("#F0C88E")
@@ -289,6 +287,12 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			sky_material.ground_bottom_color = sky_material.sky_horizon_color
 			sky_material.ground_horizon_color = sky_material.sky_horizon_color
 			environment.fog_light_color = Color("#B3D6E8")
+	# Keep the lower sky hemisphere continuous with the visible sky horizon for
+	# every region. This prevents a separate gray/green procedural-sky ground
+	# panel from appearing behind the imported tunnel mountains.
+	sky_material.ground_bottom_color = sky_material.sky_horizon_color
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color
+	environment.fog_light_color = sky_material.sky_horizon_color
 
 func _on_region_changed(_region_id: String) -> void:
 	refresh_region_appearance()
