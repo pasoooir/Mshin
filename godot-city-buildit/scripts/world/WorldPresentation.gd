@@ -179,30 +179,23 @@ func _mark_presentation_ready() -> void:
 	presentation_ready.emit()
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
-const MOUNTAIN_BACKDROP_SCALE := 5.0
-const MOUNTAIN_NORTH_SOUTH_X := [-360.0, -240.0, -120.0, 0.0, 120.0]
-const MOUNTAIN_WEST_Z := [-210.0, 0.0, 210.0]
+const MOUNTAIN_BACKDROP_SCALE := 6.8
+const MOUNTAIN_EAST_WEST_Z := [-315.0, -210.0, -105.0, 0.0, 105.0, 210.0, 315.0]
 
 
 func _build_mountain_backdrop() -> void:
-	# A distant scenic ridge frames the inland perimeter without changing the
-	# perfectly flat, buildable city surface or covering the Pacific coastline.
-	# The same imported GLB is instanced, not duplicated on disk; all instances
-	# are static, collision-free and cast no shadows on the mobile/WebGL renderer.
+	# Imported mountain ranges frame the east and west boundaries only.
+	# The playable city remains flat and the Pacific coastline stays open.
+	# Reuse one GLB resource; static instances have no collision or shadows.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
 
-	for index in range(MOUNTAIN_NORTH_SOUTH_X.size()):
-		var x := float(MOUNTAIN_NORTH_SOUTH_X[index])
-		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.045)
-		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, -330.0), 180.0 if index % 2 == 0 else 0.0, scale_factor)
-		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, 330.0), 0.0 if index % 2 == 0 else 180.0, scale_factor * 0.96)
-
-	for index in range(MOUNTAIN_WEST_Z.size()):
-		var z := float(MOUNTAIN_WEST_Z[index])
-		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.04 if index == 1 else 0.94)
-		_add_mountain_backdrop_piece(backdrop, Vector3(-428.0, 0.0, z), 90.0 if index % 2 == 0 else -90.0, scale_factor)
+	for index in range(MOUNTAIN_EAST_WEST_Z.size()):
+		var z := float(MOUNTAIN_EAST_WEST_Z[index])
+		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.035)
+		_add_mountain_backdrop_piece(backdrop, Vector3(-428.0, 0.0, z), 90.0, scale_factor)
+		_add_mountain_backdrop_piece(backdrop, Vector3(428.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0)
 
 
 func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:

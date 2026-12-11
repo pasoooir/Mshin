@@ -39,11 +39,11 @@ func _ready() -> void:
 	for mountain_contract in [
 		"func _build_mountain_backdrop()",
 		"func _add_mountain_backdrop_piece(",
-		"Vector3(x, 0.0, -330.0)",
-		"Vector3(x, 0.0, 330.0)",
+		"const MOUNTAIN_EAST_WEST_Z := [-315.0, -210.0, -105.0, 0.0, 105.0, 210.0, 315.0]",
 		"Vector3(-428.0, 0.0, z)",
+		"Vector3(428.0, 0.0, z)",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"const MOUNTAIN_BACKDROP_SCALE := 5.0"
+		"const MOUNTAIN_BACKDROP_SCALE := 6.8"
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Mountain perimeter placement contract missing: %s" % mountain_contract)
@@ -665,12 +665,12 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Grass, shrubs and loose field stones must all exclude occupied asphalt tiles")
 		get_tree().quit(1)
 		return
-	if presentation.get_node_or_null("DistantMountainBackdrop") != null:
-		push_error("[VisualPresentationSmoke] The starter coastal city must not spawn any mountain backdrop")
+	if not world_source.contains("func _build_mountain_backdrop()") or not world_source.contains("DistantMountainBackdrop"):
+		push_error("[VisualPresentationSmoke] East/west mountain perimeter generation is missing from world presentation")
 		get_tree().quit(1)
 		return
-	if world_source.contains("DistantMountainBackdrop") or world_source.contains("_build_near_city_rock_outcrops"):
-		push_error("[VisualPresentationSmoke] Mountain and near-city rock generation must be fully removed from the world presentation")
+	if world_source.contains("_build_near_city_rock_outcrops"):
+		push_error("[VisualPresentationSmoke] Near-city rock outcrops must remain excluded; only distant east/west mountain scenery is allowed")
 		get_tree().quit(1)
 		return
 	var world_visual_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
