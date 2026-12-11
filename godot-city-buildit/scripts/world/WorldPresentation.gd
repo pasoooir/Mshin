@@ -235,7 +235,7 @@ func _build_mountain_backdrop() -> void:
 	add_child(backdrop)
 
 	var mountain_material := StandardMaterial3D.new()
-	mountain_material.albedo_color = Color(0.31, 0.33, 0.35)
+	mountain_material.albedo_color = Color(0.08, 0.09, 0.10)
 	mountain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mountain_material.roughness = 1.0
 	mountain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -265,9 +265,9 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 		push_error("[WorldPresentation] North tunnel mountain anchor is missing for continuous ridge geometry")
 		return
 	var ridge_colors := [
-		Color(0.28, 0.30, 0.32),
-		Color(0.31, 0.33, 0.35),
-		Color(0.34, 0.36, 0.38)
+		Color(0.07, 0.08, 0.09),
+		Color(0.08, 0.09, 0.10),
+		Color(0.10, 0.11, 0.12)
 	]
 	for side in ["North", "South"]:
 		var direction := 1.0 if side == "North" else -1.0
