@@ -180,12 +180,14 @@ func _mark_presentation_ready() -> void:
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
 const MOUNTAIN_BACKDROP_SCALE := 6.8
-const MOUNTAIN_EAST_WEST_Z := [-315.0, -210.0, -105.0, 0.0, 105.0, 210.0, 315.0]
+const MOUNTAIN_EAST_WEST_Z := [-270.0, -180.0, -90.0, 0.0, 90.0, 180.0, 270.0]
 
 
 func _build_mountain_backdrop() -> void:
-	# Imported mountain ranges frame the east and west boundaries only.
-	# The playable city remains flat and the Pacific coastline stays open.
+	# Frame the actual starter-city camera view instead of placing scenery hundreds
+	# of metres beyond the terrain bounds. The west ridge sits inland beyond the
+	# starter district; the east ridge sits just offshore beyond the beach. The
+	# coastline remains visible in front of the eastern ridge.
 	# Reuse one GLB resource; static instances have no collision or shadows.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
@@ -194,8 +196,8 @@ func _build_mountain_backdrop() -> void:
 	for index in range(MOUNTAIN_EAST_WEST_Z.size()):
 		var z := float(MOUNTAIN_EAST_WEST_Z[index])
 		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.035)
-		_add_mountain_backdrop_piece(backdrop, Vector3(-428.0, 0.0, z), 90.0, scale_factor)
-		_add_mountain_backdrop_piece(backdrop, Vector3(428.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0))
+		_add_mountain_backdrop_piece(backdrop, Vector3(-165.0, 0.0, z), 90.0, scale_factor)
+		_add_mountain_backdrop_piece(backdrop, Vector3(145.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0))
 
 
 func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:
