@@ -136,10 +136,10 @@ var _placed_position_categories: Array[String] = []
 func _minimum_spacing_for_category(category: String) -> float:
 	match category:
 		"trees":
-			# The 16 m pass exhausted the available accepted points at 68/72
-			# after dead-tree exclusions. 13.5 m retains clear canopy spacing
-			# while allowing the full low-tier species rotation to fit.
-			return 13.5
+			# The 13.5 m pass still left the low-quality tree tier short under
+			# the production exclusion map. 12.5 m preserves visible canopy
+			# separation while allowing all 90 live-tree placements to fit.
+			return 12.5
 		"dead_trees":
 			return 18.0
 		"shrubs":
