@@ -478,8 +478,16 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 		var portal_name := "TunnelPortalStone_%s" % ("North" if side == "north" else "South")
-		if tunnel_portals.find_child(portal_name, true, false) == null:
-			push_error("[RoadVisualSmoke] Stone portal arch is missing at the %s tunnel." % side)
+		# The production arch is intentionally assembled from two piers and sixteen
+		# crown segments; there is no parent node with the unsuffixed portal name.
+		var portal_parts := tunnel_portals.find_children("%s_*" % portal_name, "MeshInstance3D", true, false)
+		var valid_portal_parts := 0
+		for portal_part in portal_parts:
+			var portal_mesh := portal_part as MeshInstance3D
+			if portal_mesh != null and portal_mesh.mesh != null:
+				valid_portal_parts += 1
+		if valid_portal_parts < 18:
+			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [side, valid_portal_parts])
 			await _finish(1, scene, road_system)
 			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
