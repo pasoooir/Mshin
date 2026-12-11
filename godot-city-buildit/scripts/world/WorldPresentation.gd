@@ -179,8 +179,6 @@ func _mark_presentation_ready() -> void:
 	presentation_ready.emit()
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
-const MOUNTAIN_BACKDROP_SCALE := 6.8
-const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]
 # Preserve the imported GLTF's original materials and visual character. The
 # mountain wall is split into left/right banks so the highway has a clean,
 # unobstructed opening through the middle of each tunnel approach.

@@ -44,7 +44,7 @@ func _ready() -> void:
 		'{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0)',
 		'{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0)',
 		"Vector3(-560.0, 0.0, 390.0)",
-		"Vector3(30.0, 0.0, 440.0)",
+		"Vector3(80.0, 0.0, 440.0)",
 		"mountain.rotation_degrees.y = float(mountain_data.rotation_y)",
 		"mountain.position = mountain_data.position",
 		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
@@ -92,6 +92,10 @@ func _ready() -> void:
 		var instance_has_renderable_mesh := false
 		for instance_mesh_node in instance_meshes:
 			var instance_mesh := instance_mesh_node as MeshInstance3D
+			if is_instance_valid(instance_mesh) and instance_mesh.material_override != null:
+				push_error("[VisualPresentationSmoke] Mountain backdrop must preserve the imported GLTF surface material without a material override")
+				get_tree().quit(1)
+				return
 			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and instance_mesh.visible:
 				instance_has_renderable_mesh = true
 		if not instance_has_renderable_mesh:
@@ -99,7 +103,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or front_ridge_count != 14 or rear_ridge_count != 12 or observed_scales.size() < 8:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 16 front-ridge groups, 12 rear-ridge groups, seven western segments and at least eight scales")
+		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 14 front-ridge groups, 12 rear-ridge groups, seven western segments and at least eight scales")
 		get_tree().quit(1)
 		return
 	if not mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false).is_empty():
