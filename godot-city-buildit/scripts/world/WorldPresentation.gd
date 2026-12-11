@@ -178,128 +178,39 @@ func _mark_presentation_ready() -> void:
 	is_presentation_ready = true
 	presentation_ready.emit()
 
-const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
 const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
-const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")
-# Preserve the imported GLTF material detail while correcting its atlas palette.
-# North/south tunnel ridges keep a clear highway corridor; the western chain
-# and eastern alpine massif bring mountains into the coastal gameplay view.
-const MOUNTAIN_BACKDROP_LAYOUT := [
-	{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0), "scale": 4.4, "rotation_y": 0.0},
-	{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0), "scale": 4.4, "rotation_y": 0.0},
-	{"name": "SouthRidge_Front_00", "position": Vector3(-560.0, 0.0, -390.0), "scale": 3.8, "rotation_y": 0.0},
-	{"name": "SouthRidge_Front_01", "position": Vector3(-440.0, 0.0, -390.0), "scale": 4.2, "rotation_y": 180.0},
-	{"name": "SouthRidge_Front_02", "position": Vector3(-320.0, 0.0, -390.0), "scale": 3.6, "rotation_y": 0.0},
-	{"name": "SouthRidge_Front_03", "position": Vector3(30.0, 0.0, -390.0), "scale": 3.7, "rotation_y": 180.0},
-	{"name": "SouthRidge_Front_04", "position": Vector3(150.0, 0.0, -390.0), "scale": 4.3, "rotation_y": 0.0},
-	{"name": "SouthRidge_Front_05", "position": Vector3(270.0, 0.0, -390.0), "scale": 3.9, "rotation_y": 180.0},
-	{"name": "SouthRidge_Front_06", "position": Vector3(390.0, 0.0, -390.0), "scale": 4.4, "rotation_y": 0.0},
-	{"name": "NorthRidge_Front_00", "position": Vector3(-560.0, 0.0, 390.0), "scale": 3.8, "rotation_y": 0.0},
-	{"name": "NorthRidge_Front_01", "position": Vector3(-440.0, 0.0, 390.0), "scale": 4.2, "rotation_y": 180.0},
-	{"name": "NorthRidge_Front_02", "position": Vector3(-320.0, 0.0, 390.0), "scale": 3.6, "rotation_y": 0.0},
-	{"name": "NorthRidge_Front_03", "position": Vector3(30.0, 0.0, 390.0), "scale": 3.7, "rotation_y": 180.0},
-	{"name": "NorthRidge_Front_04", "position": Vector3(150.0, 0.0, 390.0), "scale": 4.3, "rotation_y": 0.0},
-	{"name": "NorthRidge_Front_05", "position": Vector3(270.0, 0.0, 390.0), "scale": 3.9, "rotation_y": 180.0},
-	{"name": "NorthRidge_Front_06", "position": Vector3(390.0, 0.0, 390.0), "scale": 4.4, "rotation_y": 0.0},
-	{"name": "SouthRidge_Back_00", "position": Vector3(-500.0, 0.0, -440.0), "scale": 3.2, "rotation_y": 0.0},
-	{"name": "SouthRidge_Back_01", "position": Vector3(-370.0, 0.0, -440.0), "scale": 3.6, "rotation_y": 180.0},
-	{"name": "SouthRidge_Back_02", "position": Vector3(-240.0, 0.0, -440.0), "scale": 3.3, "rotation_y": 0.0},
-	{"name": "SouthRidge_Back_03", "position": Vector3(80.0, 0.0, -440.0), "scale": 3.4, "rotation_y": 180.0},
-	{"name": "SouthRidge_Back_04", "position": Vector3(210.0, 0.0, -440.0), "scale": 3.5, "rotation_y": 0.0},
-	{"name": "SouthRidge_Back_05", "position": Vector3(340.0, 0.0, -440.0), "scale": 3.6, "rotation_y": 180.0},
-	{"name": "NorthRidge_Back_00", "position": Vector3(-500.0, 0.0, 440.0), "scale": 3.2, "rotation_y": 0.0},
-	{"name": "NorthRidge_Back_01", "position": Vector3(-370.0, 0.0, 440.0), "scale": 3.6, "rotation_y": 180.0},
-	{"name": "NorthRidge_Back_02", "position": Vector3(-240.0, 0.0, 440.0), "scale": 3.3, "rotation_y": 0.0},
-	{"name": "NorthRidge_Back_03", "position": Vector3(80.0, 0.0, 440.0), "scale": 3.4, "rotation_y": 180.0},
-	{"name": "NorthRidge_Back_04", "position": Vector3(210.0, 0.0, 440.0), "scale": 3.5, "rotation_y": 0.0},
-	{"name": "NorthRidge_Back_05", "position": Vector3(340.0, 0.0, 440.0), "scale": 3.6, "rotation_y": 180.0},
-	{"name": "WestMountain_00", "position": Vector3(-438.0, 0.0, -270.0), "scale": 4.2, "rotation_y": 90.0},
-	{"name": "WestMountain_01", "position": Vector3(-438.0, 0.0, -180.0), "scale": 3.5, "rotation_y": 90.0},
-	{"name": "WestMountain_02", "position": Vector3(-438.0, 0.0, -90.0), "scale": 4.6, "rotation_y": 90.0},
-	{"name": "WestMountain_03", "position": Vector3(-438.0, 0.0, 0.0), "scale": 3.8, "rotation_y": 90.0},
-	{"name": "WestMountain_04", "position": Vector3(-438.0, 0.0, 90.0), "scale": 4.4, "rotation_y": 90.0},
-	{"name": "WestMountain_05", "position": Vector3(-438.0, 0.0, 180.0), "scale": 3.6, "rotation_y": 90.0},
-	{"name": "WestMountain_06", "position": Vector3(-438.0, 0.0, 270.0), "scale": 4.3, "rotation_y": 90.0},
 
+# One 530 m-wide spring massif sits behind each tunnel row. The X bounds
+# remain inland (approximately -435..95 m), clear of the sea and passenger pier.
+# The Z near edge begins beyond each tunnel portal, so the highway emerges from
+# the mountain without the massif covering the tunnel mouth.
+const MOUNTAIN_MASSIF_LAYOUT := [
+	{"name": "SouthMountainMassif", "position": Vector3(-170.0, 0.0, -610.0)},
+	{"name": "NorthMountainMassif", "position": Vector3(-170.0, 0.0, 610.0)}
 ]
 
 
 func _build_mountain_backdrop() -> void:
-	# The city ground stays flat and untextured. Mountain scenery remains outside
-	# the playable area, with a deliberate center corridor for each highway tunnel.
+	# Use only the user's spring alpine asset and keep it outside the playable
+	# city, beyond the two highway tunnel portals. No offshore scenery is created.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
 
-	for mountain_data in MOUNTAIN_BACKDROP_LAYOUT:
-		var mountain := MountainRangeScene.instantiate() as Node3D
-		if not is_instance_valid(mountain):
-			push_error("[WorldPresentation] Could not instantiate imported mountain-range.glb for %s" % str(mountain_data.name))
+	for massif_data in MOUNTAIN_MASSIF_LAYOUT:
+		var massif := MountainMassifScene.instantiate() as Node3D
+		if not is_instance_valid(massif):
+			push_error("[WorldPresentation] Could not instantiate mountain_new.glb for %s" % str(massif_data.name))
 			continue
-		mountain.name = str(mountain_data.name)
-		mountain.position = mountain_data.position
-		mountain.rotation_degrees.y = float(mountain_data.rotation_y)
-		var mountain_scale := float(mountain_data.scale)
-		mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)
-		backdrop.add_child(mountain)
-		if not _apply_mountain_rock_material(mountain):
-			push_error("[WorldPresentation] Could not prepare the original GLTF surface maps for %s" % mountain.name)
-		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
+		massif.name = str(massif_data.name)
+		massif.position = massif_data.position
+		massif.scale = Vector3.ONE * 0.0883
+		backdrop.add_child(massif)
+		for visual in massif.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Use the authored 6 km alpine terrain as the distant coastal massif.
-	# At 0.06/0.12 horizontal scale it is 360 m wide and 720 m long, with a 48 m relief. It sits
-	# far beyond the coastline, with a slight yaw to avoid a square-cut horizon.
-	var coastal_massif := MountainMassifScene.instantiate() as Node3D
-	if is_instance_valid(coastal_massif):
-		coastal_massif.name = "EastCoastalMountainMassif"
-		coastal_massif.position = Vector3(310.0, 0.0, 0.0)
-		coastal_massif.rotation_degrees.y = 14.0
-		coastal_massif.scale = Vector3(0.06, 0.04, 0.12)
-		backdrop.add_child(coastal_massif)
-		if not _apply_mountain_rock_material(coastal_massif):
-			push_error("[WorldPresentation] Could not prepare imported alpine massif surface maps")
-		for visual in coastal_massif.find_children("*", "GeometryInstance3D", true, false):
-			var geometry := visual as GeometryInstance3D
-			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
-		push_error("[WorldPresentation] Could not instantiate mountain_new.glb coastal massif")
-	# No generated UV-less ridge planes are used; imported mountain silhouettes
-	# and the continuous authored alpine massif form the horizon.
-
-func _apply_mountain_rock_material(mountain: Node3D) -> bool:
-	var mesh_nodes := mountain.find_children("*", "MeshInstance3D", true, false)
-	if mesh_nodes.is_empty():
-		return false
-	for mesh_node in mesh_nodes:
-		var mesh_instance := mesh_node as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null:
-			return false
-		for surface_index in range(mesh_instance.mesh.get_surface_count()):
-			var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
-			if source_material == null or source_material.albedo_texture == null:
-				return false
-			var rock_material := ShaderMaterial.new()
-			rock_material.shader = MountainRockShader
-			rock_material.set_shader_parameter("mountain_albedo", source_material.albedo_texture)
-			rock_material.set_shader_parameter("mountain_tint", source_material.albedo_color)
-			var normal_texture := source_material.normal_texture
-			var orm_texture := source_material.get("orm_texture") as Texture2D
-			var roughness_texture := source_material.roughness_texture
-			var metallic_texture := source_material.metallic_texture
-			rock_material.set_shader_parameter("mountain_normal", normal_texture)
-			rock_material.set_shader_parameter("has_mountain_normal", normal_texture != null)
-			rock_material.set_shader_parameter("mountain_normal_depth", float(source_material.get("normal_scale")))
-			rock_material.set_shader_parameter("mountain_orm", orm_texture)
-			rock_material.set_shader_parameter("has_mountain_orm", orm_texture != null)
-			rock_material.set_shader_parameter("mountain_roughness_texture", roughness_texture)
-			rock_material.set_shader_parameter("has_mountain_roughness_texture", roughness_texture != null)
-			rock_material.set_shader_parameter("mountain_metallic_texture", metallic_texture)
-			rock_material.set_shader_parameter("has_mountain_metallic_texture", metallic_texture != null)
-			rock_material.set_shader_parameter("mountain_roughness", source_material.roughness)
-			rock_material.set_shader_parameter("mountain_metallic", source_material.metallic)
-			mesh_instance.set_surface_override_material(surface_index, rock_material)
-	return true
+	# Each single row spans the inland city width without extending across the
+	# coastline. Its near edge begins just beyond the Z=+/-338 m tunnel portals.
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -339,10 +250,10 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			environment.fog_light_color = Color("#A9D5D5")
 		"arctic":
 			sky_material.sky_top_color = Color("#405A79")
-			sky_material.sky_horizon_color = Color("#D4E2EB")
-			sky_material.ground_bottom_color = Color("#899BA7")
-			sky_material.ground_horizon_color = Color("#C0D0D8")
-			environment.fog_light_color = Color("#C4D4DF")
+			sky_material.sky_horizon_color = Color("#A7D3EA")
+			sky_material.ground_bottom_color = sky_material.sky_horizon_color
+			sky_material.ground_horizon_color = sky_material.sky_horizon_color
+			environment.fog_light_color = sky_material.sky_horizon_color
 		"desert":
 			sky_material.sky_top_color = Color("#9A603A")
 			sky_material.sky_horizon_color = Color("#F0C88E")
@@ -376,6 +287,12 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			sky_material.ground_bottom_color = sky_material.sky_horizon_color
 			sky_material.ground_horizon_color = sky_material.sky_horizon_color
 			environment.fog_light_color = Color("#B3D6E8")
+	# Keep the lower sky hemisphere continuous with the visible sky horizon for
+	# every region. This prevents a separate gray/green procedural-sky ground
+	# panel from appearing behind the imported tunnel mountains.
+	sky_material.ground_bottom_color = sky_material.sky_horizon_color
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color
+	environment.fog_light_color = sky_material.sky_horizon_color
 
 func _on_region_changed(_region_id: String) -> void:
 	refresh_region_appearance()
