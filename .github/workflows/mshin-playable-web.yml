@@ -334,7 +334,7 @@ jobs:
             'Preparing the beach',
             'Finishing the shoreline',
             'Preparing coastal details',
-            'Restoring saved roads, buildings and land',
+            'Verifying restored roads, buildings and land',
             'Restoring saved plots and placing 68 imported 3D species',
             'Finalizing your city',
             'City ready'
