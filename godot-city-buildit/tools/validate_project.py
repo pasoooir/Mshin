@@ -1718,8 +1718,13 @@ for contract in [
     if contract not in gameplay_smoke_source:
         errors.append(f"Camera inertia regression test is missing: {contract}")
 
-if "DistantMountainBackdrop" in world_source or "_build_near_city_rock_outcrops" in world_source:
-    errors.append("Mountain backdrop and near-city rock formations must be removed from the starter coastal city")
+mountain_asset_path = ROOT / "assets/3d/glTF/mountain/mountain-range.glb"
+if not mountain_asset_path.is_file():
+    errors.append("Imported coastal mountain-range GLB is missing from the project")
+if "DistantMountainBackdrop" not in world_source or "_build_mountain_backdrop()" not in world_source:
+    errors.append("Distant mountain scenery must be built as a perimeter backdrop, not omitted")
+if "_build_near_city_rock_outcrops" in world_source:
+    errors.append("Near-city rock formations must remain excluded from the starter coastal city")
 if (ROOT / "scripts/world/DistantMountainBackdrop.gd").exists():
     errors.append("Obsolete mountain backdrop generator must be deleted")
 
