@@ -36,46 +36,53 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var mountain_rock_shader := load("res://shaders/mountain_rock.gdshader") as Shader
+	if mountain_rock_shader == null or not mountain_rock_shader.code.contains("float rock_value") or not mountain_rock_shader.code.contains("NORMAL_MAP") or not mountain_rock_shader.code.contains("ROUGHNESS"):
+		push_error("[VisualPresentationSmoke] Texture-preserving neutral-rock shader is missing its albedo/normal/roughness path")
+		get_tree().quit(1)
+		return
+	if not mountain_source.contains('const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")') or mountain_source.contains("func _build_continuous_gray_ridges") or mountain_source.contains("func _create_continuous_gray_ridge_mesh"):
+		push_error("[VisualPresentationSmoke] Mountain presentation must use the authored GLTF silhouette, not generated UV-less horizon planes")
+		get_tree().quit(1)
+		return
 	for mountain_contract in [
-		"const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]",
-		"const MOUNTAIN_BACKDROP_SCALE := 6.8",
 		"const MOUNTAIN_BACKDROP_LAYOUT := [",
 		"WestMountain_06",
-		"NorthRidge_Front_07",
+		"const MountainMassifScene: PackedScene = preload(\"res://assets/3d/glTF/mountain/mountain_new.glb\")",
+		"coastal_massif.name = \"EastCoastalMountainMassif\"",
+		"coastal_massif.position = Vector3(650.0, 0.0, 0.0)",
+		"coastal_massif.rotation_degrees.y = 14.0",
+		"coastal_massif.scale = Vector3.ONE * 0.085",
+		"sky_material.ground_horizon_color = sky_material.sky_horizon_color",
+		"sky_material.ground_bottom_color = sky_material.sky_horizon_color",
+		"NorthRidge_Front_06",
 		"SouthRidge_Back_05",
-		"Vector3(-365.0, 0.0, 390.0)",
-		"Vector3(165.0, 0.0, -440.0)",
+		'{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0)',
+		'{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0)',
+		"Vector3(-560.0, 0.0, 390.0)",
+		"Vector3(80.0, 0.0, 440.0)",
 		"mountain.rotation_degrees.y = float(mountain_data.rotation_y)",
-		'{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0)',
 		"mountain.position = mountain_data.position",
-		"TunnelMountain_",
+		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"func _build_continuous_gray_ridges(backdrop: Node3D, mountain_material: Material)",
-		"func _create_continuous_gray_ridge_mesh(layer: int, phase: float)",
-		"ContinuousGrayRidge_%s_%d",
-		"Color(\"#51565A\")",
-"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
-		"geometry.get_active_material(0)",
-		"_build_continuous_gray_ridges(backdrop, imported_mountain_material)",
-		"ridge.material_override = mountain_material",
-		"ridge.scale = Vector3(1.0, 2.2, 1.0)",
-		"ridge_uses_imported_material"
+		"No generated UV-less ridge planes are used"
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
 			get_tree().quit(1)
 			return
 	# Exercise the real builder and verify a mountain is attached behind each
-	# existing north/south tunnel portal, not on the east/west city edges.
+	# existing north/south tunnel portal, plus both side perimeters.
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 37:
-		push_error("[VisualPresentationSmoke] Production builder must create 37 mountain groups: two tunnel anchors, sixteen front-ridge groups, twelve rear-ridge groups and seven western segments")
+	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 36:
+		push_error("[VisualPresentationSmoke] Production builder must create 36 mountain groups: two tunnel anchors, fourteen front-ridge groups, twelve rear-ridge groups, seven western segments, and one continuous east coastal massif")
 		get_tree().quit(1)
 		return
 	var south_mountain_count := 0
 	var north_mountain_count := 0
 	var west_perimeter_count := 0
+	var east_massif_count := 0
 	var front_ridge_count := 0
 	var rear_ridge_count := 0
 	var observed_scales: Dictionary = {}
@@ -83,18 +90,20 @@ func _ready() -> void:
 		var mountain_instance := mountain_backdrop.get_child(mountain_index) as Node3D
 		if not is_instance_valid(mountain_instance):
 			continue
-		if is_equal_approx(mountain_instance.position.x, -85.0) and is_equal_approx(mountain_instance.position.z, -371.0):
+		if mountain_instance.name == "TunnelMountain_South" and is_equal_approx(mountain_instance.position.x, -200.0) and is_equal_approx(mountain_instance.position.z, -371.0):
 			south_mountain_count += 1
-		elif is_equal_approx(mountain_instance.position.x, -85.0) and is_equal_approx(mountain_instance.position.z, 371.0):
+		elif mountain_instance.name == "TunnelMountain_North" and is_equal_approx(mountain_instance.position.x, -200.0) and is_equal_approx(mountain_instance.position.z, 371.0):
 			north_mountain_count += 1
 		elif mountain_instance.position.x <= -430.0 and absf(mountain_instance.position.z) <= 270.0:
 			west_perimeter_count += 1
+		elif mountain_instance.name == "EastCoastalMountainMassif" and is_equal_approx(mountain_instance.position.x, 650.0) and is_equal_approx(mountain_instance.position.z, 0.0):
+			east_massif_count += 1
 		elif is_equal_approx(absf(mountain_instance.position.z), 390.0):
 			front_ridge_count += 1
 		elif is_equal_approx(absf(mountain_instance.position.z), 440.0):
 			rear_ridge_count += 1
 		else:
-			push_error("[VisualPresentationSmoke] Mountain group escaped the tunnel-aligned front/rear ridge or western perimeter")
+			push_error("[VisualPresentationSmoke] Mountain group escaped the tunnel-aligned ridges or coastal massif perimeter")
 			get_tree().quit(1)
 			return
 		observed_scales[snappedf(mountain_instance.scale.x, 0.1)] = true
@@ -104,31 +113,48 @@ func _ready() -> void:
 			var instance_mesh := instance_mesh_node as MeshInstance3D
 			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and instance_mesh.visible:
 				instance_has_renderable_mesh = true
+				for surface_index in range(instance_mesh.mesh.get_surface_count()):
+					var rock_surface := instance_mesh.get_surface_override_material(surface_index) as ShaderMaterial
+					if rock_surface == null or rock_surface.shader != mountain_rock_shader:
+						push_error("[VisualPresentationSmoke] Imported mountain surface %d is missing the texture-preserving rock shader" % surface_index)
+						get_tree().quit(1)
+						return
+					if rock_surface.get_shader_parameter("mountain_albedo") == null or rock_surface.get_shader_parameter("mountain_normal") == null:
+						push_error("[VisualPresentationSmoke] Mountain rock shader did not retain the GLTF albedo and normal maps")
+						get_tree().quit(1)
+						return
+					var has_orm_map := bool(rock_surface.get_shader_parameter("has_mountain_orm"))
+					var has_roughness_map := bool(rock_surface.get_shader_parameter("has_mountain_roughness_texture"))
+					var has_metallic_map := bool(rock_surface.get_shader_parameter("has_mountain_metallic_texture"))
+					if not has_orm_map and not (has_roughness_map and has_metallic_map):
+						var fallback_roughness := float(rock_surface.get_shader_parameter("mountain_roughness"))
+						var fallback_metallic := float(rock_surface.get_shader_parameter("mountain_metallic"))
+						if fallback_roughness < 0.85 or fallback_metallic > 0.1:
+							push_error("[VisualPresentationSmoke] Mountain surface has neither imported PBR maps nor neutral rock fallback values")
+							get_tree().quit(1)
+							return
 		if not instance_has_renderable_mesh:
 			push_error("[VisualPresentationSmoke] Perimeter mountain has no visible renderable imported mesh")
 			get_tree().quit(1)
 			return
-	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or front_ridge_count != 16 or rear_ridge_count != 12 or observed_scales.size() < 8:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 16 front-ridge groups, 12 rear-ridge groups, seven western segments and at least eight scales")
+	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or east_massif_count != 1 or front_ridge_count != 14 or rear_ridge_count != 12 or observed_scales.size() < 8:
+		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 14 front-ridge groups, 12 rear-ridge groups, seven west perimeter groups, one continuous east massif, and varied scales")
 		get_tree().quit(1)
 		return
-	var continuous_ridge_count := 0
-	for ridge_node in mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false):
-		var ridge := ridge_node as Node3D
-		if ridge == null:
-			continue
-		if DisplayServer.get_name() == "headless":
-			if ridge.has_meta("ridge_mesh_builder") and ridge.has_meta("ridge_side") and ridge.has_meta("ridge_layer") and ridge.has_meta("ridge_uses_imported_material"):
-				continuous_ridge_count += 1
-		elif ridge is MeshInstance3D:
-			var ridge_mesh := ridge as MeshInstance3D
-			if ridge_mesh.mesh != null and ridge_mesh.mesh.get_surface_count() > 0 and ridge_mesh.material_override != null:
-				continuous_ridge_count += 1
-	if continuous_ridge_count != 6:
-		push_error("[VisualPresentationSmoke] Both tunnel horizons must expose six continuous gray ridge layers; found %d" % continuous_ridge_count)
+	if not mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false).is_empty():
+		push_error("[VisualPresentationSmoke] Generated ridge geometry must not cross the tunnel road opening")
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Six continuous gray ridge layers validated for the active renderer")
+	# No imported mountain center may occupy the road corridor between the
+	# two banks; the nearest left/right groups leave the portal unobstructed.
+	for mountain_node in mountain_backdrop.get_children():
+		if mountain_node is Node3D and not str(mountain_node.name).begins_with("WestMountain_"):
+			var mountain_position := (mountain_node as Node3D).position
+			if absf(mountain_position.z) >= 370.0 and absf(mountain_position.z) <= 440.0 and mountain_position.x > -140.0 and mountain_position.x < -30.0:
+				push_error("[VisualPresentationSmoke] Mountain group intrudes into the central highway/tunnel corridor: %s" % mountain_node.name)
+				get_tree().quit(1)
+				return
+	print("[VisualPresentationSmoke] Staggered imported mountain banks preserve the tunnel corridor")
 	print("[VisualPresentationSmoke] Tunnel mountain mesh placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
@@ -154,8 +180,8 @@ func _ready() -> void:
 		"var z_min := -NATURE_BELT_HALF_DEPTH",
 		"var z_max := NATURE_BELT_HALF_DEPTH",
 		"func _minimum_spacing_for_category(category: String)",
-		"return lerpf(4.5, 6.5, variation)",
-		"return lerpf(8.0, 10.0, variation)",
+		"return lerpf(5.5, 7.2, variation)",
+		"return lerpf(9.5, 11.5, variation)",
 		"return lerpf(0.65, 0.95, variation) if model_name.contains(\"Tall\") else lerpf(0.38, 0.58, variation)",
 		"func _build_model_normalization_transform(source_lowest_y: float, model_normalization: float) -> Transform3D", 
 		"placement * normalized_source_transform * local_transform",
@@ -212,7 +238,7 @@ func _ready() -> void:
 		nature_height_probe.free()
 		get_tree().quit(1)
 		return
-	if bush_height < 1.0 or bush_height > 1.5 or common_tree_height < 6.0 or common_tree_height > 8.0 or pine_height < 8.0 or pine_height > 10.0 or dead_tree_height < 4.5 or dead_tree_height > 6.5:
+	if bush_height < 1.15 or bush_height > 1.65 or common_tree_height < 7.2 or common_tree_height > 9.0 or pine_height < 9.5 or pine_height > 11.5 or dead_tree_height < 5.5 or dead_tree_height > 7.2:
 		push_error("[VisualPresentationSmoke] Tree, pine, shrub and dead-tree scale hierarchy regressed")
 		nature_height_probe.free()
 		get_tree().quit(1)
