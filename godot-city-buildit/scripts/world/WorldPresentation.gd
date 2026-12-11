@@ -179,6 +179,7 @@ func _mark_presentation_ready() -> void:
 	presentation_ready.emit()
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
+const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")
 # Preserve the imported GLTF's original materials and visual character. The
 # mountain wall is split into left/right banks so the highway has a clean,
 # unobstructed opening through the middle of each tunnel approach.
@@ -241,11 +242,48 @@ func _build_mountain_backdrop() -> void:
 		var mountain_scale := float(mountain_data.scale)
 		mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)
 		backdrop.add_child(mountain)
+		if not _apply_mountain_rock_material(mountain):
+			push_error("[WorldPresentation] Could not prepare the original GLTF surface maps for %s" % mountain.name)
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Do not add a flat generated ridge across the tunnel centerline: the imported
-	# GLTF groups themselves form the staggered horizon wall around the road gap.
+	# No generated billboard-like ridge planes are used. They previously had no
+	# UVs and stretched the first imported material texel into giant sky-colored
+	# rectangles. The actual overlapping GLTF silhouettes are the only backdrop.
+
+func _apply_mountain_rock_material(mountain: Node3D) -> bool:
+	var mesh_nodes := mountain.find_children("*", "MeshInstance3D", true, false)
+	if mesh_nodes.is_empty():
+		return false
+	for mesh_node in mesh_nodes:
+		var mesh_instance := mesh_node as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			return false
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+			if source_material == null or source_material.albedo_texture == null:
+				return false
+			var rock_material := ShaderMaterial.new()
+			rock_material.shader = MountainRockShader
+			rock_material.set_shader_parameter("mountain_albedo", source_material.albedo_texture)
+			rock_material.set_shader_parameter("mountain_tint", source_material.albedo_color)
+			var normal_texture := source_material.normal_texture if source_material.normal_enabled else null
+			var orm_texture := source_material.get("orm_texture") as Texture2D
+			var roughness_texture := source_material.roughness_texture
+			var metallic_texture := source_material.metallic_texture
+			rock_material.set_shader_parameter("mountain_normal", normal_texture)
+			rock_material.set_shader_parameter("has_mountain_normal", normal_texture != null)
+			rock_material.set_shader_parameter("mountain_normal_depth", float(source_material.get("normal_scale")))
+			rock_material.set_shader_parameter("mountain_orm", orm_texture)
+			rock_material.set_shader_parameter("has_mountain_orm", orm_texture != null)
+			rock_material.set_shader_parameter("mountain_roughness_texture", roughness_texture)
+			rock_material.set_shader_parameter("has_mountain_roughness_texture", roughness_texture != null)
+			rock_material.set_shader_parameter("mountain_metallic_texture", metallic_texture)
+			rock_material.set_shader_parameter("has_mountain_metallic_texture", metallic_texture != null)
+			rock_material.set_shader_parameter("mountain_roughness", source_material.roughness)
+			rock_material.set_shader_parameter("mountain_metallic", source_material.metallic)
+			mesh_instance.set_surface_override_material(surface_index, rock_material)
+	return true
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()

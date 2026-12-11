@@ -100,11 +100,11 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	# pass. Both are large props and share the global spacing ledger; placing
 	# all live trees first can consume every valid 18 m dead-tree candidate,
 	# leaving all five dead-tree GLTFs without instances in the production batch.
-	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.82, 1.04), "dead_trees")
-	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(0.88, 1.12), "trees")
-	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.86, 1.14), "shrubs")
-	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.84, 1.16), "ground")
-	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.82, 1.12), "rocks")
+	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.94, 1.16), "dead_trees")
+	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(1.02, 1.22), "trees")
+	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.96, 1.20), "shrubs")
+	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.90, 1.20), "ground")
+	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.88, 1.14), "rocks")
 	_flush_model_batches()
 	var target_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
 	var placed_instances := _placed_positions.size()
@@ -294,17 +294,17 @@ func _target_model_height(path: String) -> float:
 	var model_name := path.get_file().get_basename()
 	var variation := float(abs(model_name.hash()) % 1000) / 999.0
 	if model_name.begins_with("Pine_"):
-		return lerpf(8.0, 10.0, variation)
+		return lerpf(9.5, 11.5, variation)
 	if model_name.begins_with("CommonTree_"):
-		return lerpf(6.0, 8.0, variation)
+		return lerpf(7.2, 9.0, variation)
 	if model_name.begins_with("TwistedTree_"):
-		return lerpf(4.8, 6.8, variation)
+		return lerpf(5.8, 7.5, variation)
 	if model_name.begins_with("DeadTree_"):
-		return lerpf(4.5, 6.5, variation)
+		return lerpf(5.5, 7.2, variation)
 	if model_name == "Bush_Common_Flowers":
 		return lerpf(0.75, 1.15, variation)
 	if model_name == "Bush_Common":
-		return lerpf(1.0, 1.5, variation)
+		return lerpf(1.15, 1.65, variation)
 	if model_name.begins_with("Grass_"):
 		return lerpf(0.65, 0.95, variation) if model_name.contains("Tall") else lerpf(0.38, 0.58, variation)
 	if model_name.begins_with("Clover_"):

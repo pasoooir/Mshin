@@ -32,6 +32,34 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Capture the real post-intro gameplay composition before any test camera
+	# manipulation. These are production WebGL frames, not editor previews.
+	await get_tree().create_timer(2.7).timeout
+	if not await _capture("11-mountain-horizon-normal-camera.png"):
+		await _finish(1, scene, road_system)
+		return
+	camera_rig.current_zoom = 88.0
+	camera_rig.global_position = Vector3(24.0, 0.0, 42.0)
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig.focus_zoom_target = -1.0
+	camera_rig.is_focus_animating = false
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig._update_camera_transform()
+	for _frame in range(3):
+		await get_tree().process_frame
+	if not await _capture("12-coastal-ground-vegetation.png"):
+		await _finish(1, scene, road_system)
+		return
+	camera_rig.current_zoom = 150.0
+	camera_rig.global_position = Vector3(-100.0, 0.0, 0.0)
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig._update_camera_transform()
+	for _frame in range(3):
+		await get_tree().process_frame
+	if not await _capture("13-wide-city-mountain-highway-coast.png"):
+		await _finish(1, scene, road_system)
+		return
+
 	# Verify real junction marking mesh dimensions, not only source constants.
 	var crosswalk_tool := SurfaceTool.new()
 	crosswalk_tool.begin(Mesh.PRIMITIVE_TRIANGLES)

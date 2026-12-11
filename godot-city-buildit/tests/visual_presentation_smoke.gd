@@ -36,6 +36,15 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var mountain_rock_shader := load("res://shaders/mountain_rock.gdshader") as Shader
+	if mountain_rock_shader == null or not mountain_rock_shader.code.contains("float rock_value") or not mountain_rock_shader.code.contains("NORMAL_MAP") or not mountain_rock_shader.code.contains("ROUGHNESS"):
+		push_error("[VisualPresentationSmoke] Texture-preserving neutral-rock shader is missing its albedo/normal/roughness path")
+		get_tree().quit(1)
+		return
+	if not mountain_source.contains('const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")') or mountain_source.contains("func _build_continuous_gray_ridges") or mountain_source.contains("func _create_continuous_gray_ridge_mesh"):
+		push_error("[VisualPresentationSmoke] Mountain presentation must use the authored GLTF silhouette, not generated UV-less horizon planes")
+		get_tree().quit(1)
+		return
 	for mountain_contract in [
 		"const MOUNTAIN_BACKDROP_LAYOUT := [",
 		"WestMountain_06",
@@ -92,12 +101,21 @@ func _ready() -> void:
 		var instance_has_renderable_mesh := false
 		for instance_mesh_node in instance_meshes:
 			var instance_mesh := instance_mesh_node as MeshInstance3D
-			if is_instance_valid(instance_mesh) and instance_mesh.material_override != null:
-				push_error("[VisualPresentationSmoke] Mountain backdrop must preserve the imported GLTF surface material without a material override")
-				get_tree().quit(1)
-				return
 			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and instance_mesh.visible:
 				instance_has_renderable_mesh = true
+				var rock_surface := instance_mesh.get_surface_override_material(0) as ShaderMaterial
+				if rock_surface == null or rock_surface.shader != mountain_rock_shader:
+					push_error("[VisualPresentationSmoke] Imported mountain surface is missing the texture-preserving rock shader")
+					get_tree().quit(1)
+					return
+				if rock_surface.get_shader_parameter("mountain_albedo") == null or rock_surface.get_shader_parameter("mountain_normal") == null:
+					push_error("[VisualPresentationSmoke] Mountain rock shader did not retain the GLTF albedo and normal maps")
+					get_tree().quit(1)
+					return
+				if not bool(rock_surface.get_shader_parameter("has_mountain_orm")):
+					push_error("[VisualPresentationSmoke] Mountain rock shader did not retain the GLTF metallic/roughness map")
+					get_tree().quit(1)
+					return
 		if not instance_has_renderable_mesh:
 			push_error("[VisualPresentationSmoke] Perimeter mountain has no visible renderable imported mesh")
 			get_tree().quit(1)
@@ -203,7 +221,7 @@ func _ready() -> void:
 		nature_height_probe.free()
 		get_tree().quit(1)
 		return
-	if bush_height < 1.0 or bush_height > 1.5 or common_tree_height < 6.0 or common_tree_height > 8.0 or pine_height < 8.0 or pine_height > 10.0 or dead_tree_height < 4.5 or dead_tree_height > 6.5:
+	if bush_height < 1.15 or bush_height > 1.65 or common_tree_height < 7.2 or common_tree_height > 9.0 or pine_height < 9.5 or pine_height > 11.5 or dead_tree_height < 5.5 or dead_tree_height > 7.2:
 		push_error("[VisualPresentationSmoke] Tree, pine, shrub and dead-tree scale hierarchy regressed")
 		nature_height_probe.free()
 		get_tree().quit(1)
