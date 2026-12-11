@@ -179,8 +179,8 @@ func _mark_presentation_ready() -> void:
 	presentation_ready.emit()
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
-const MOUNTAIN_BACKDROP_SCALE := 6.8
-const MOUNTAIN_EAST_WEST_Z := [-270.0, -180.0, -90.0, 0.0, 90.0, 180.0, 270.0]
+const MOUNTAIN_BACKDROP_SCALE := 4.0
+const MOUNTAIN_EAST_WEST_Z := [-275.0, -220.0, -165.0, -110.0, -55.0, 0.0, 55.0, 110.0, 165.0, 220.0, 275.0]
 
 
 func _build_mountain_backdrop() -> void:
@@ -196,8 +196,8 @@ func _build_mountain_backdrop() -> void:
 	for index in range(MOUNTAIN_EAST_WEST_Z.size()):
 		var z := float(MOUNTAIN_EAST_WEST_Z[index])
 		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.035)
-		_add_mountain_backdrop_piece(backdrop, Vector3(-165.0, 0.0, z), 90.0, scale_factor)
-		_add_mountain_backdrop_piece(backdrop, Vector3(145.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0))
+		_add_mountain_backdrop_piece(backdrop, Vector3(-285.0, 0.0, z), 90.0, scale_factor)
+		_add_mountain_backdrop_piece(backdrop, Vector3(205.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0))
 
 
 func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:
