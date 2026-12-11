@@ -418,8 +418,8 @@ jobs:
 
           // A stationary first finger makes the moving second finger orbit.
           const orbitBefore = await readCameraState();
-          await sendTouch('touchStart', [touch(8, centerX - 55, centerY), touch(9, centerX + 55, centerY)]);
-          await sendTouch('touchMove', [touch(8, centerX - 55, centerY), touch(9, centerX + 5, centerY)]);
+          await sendTouch('touchStart', [touch(8, centerX, centerY - 55), touch(9, centerX, centerY + 55)]);
+          await sendTouch('touchMove', [touch(8, centerX, centerY - 55), touch(9, centerX + 60, centerY + 55)]);
           await page.waitForTimeout(220);
           await sendTouch('touchEnd', []);
           const orbitAfter = await settleCamera();
