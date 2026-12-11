@@ -38,6 +38,36 @@ func _run() -> void:
 	if not await _capture("11-mountain-horizon-normal-camera.png"):
 		await _finish(1, scene, road_system)
 		return
+	var world_root := scene.get_node_or_null("World")
+	var world_presentation := world_root.get_node_or_null("WorldPresentation") as Node3D if world_root != null else null
+	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
+	var coastal_massif := mountain_backdrop.get_node_or_null("EastCoastalMountainMassif") as Node3D if mountain_backdrop != null else null
+	var gameplay_camera := get_viewport().get_camera_3d()
+	if coastal_massif == null or gameplay_camera == null:
+		push_error("[RoadVisualSmoke] Normal gameplay camera or coastal alpine massif is missing.")
+		await _finish(1, scene, road_system)
+		return
+	var visible_massif_samples := 0
+	var massif_mesh_nodes := coastal_massif.find_children("*", "MeshInstance3D", true, false)
+	for massif_mesh_node in massif_mesh_nodes:
+		var massif_mesh := massif_mesh_node as MeshInstance3D
+		if massif_mesh == null or massif_mesh.mesh == null:
+			continue
+		var massif_bounds := massif_mesh.mesh.get_aabb()
+		for sample_x in [0.25, 0.5, 0.75]:
+			for sample_z in [0.25, 0.5, 0.75]:
+				var local_sample := massif_bounds.position + Vector3(massif_bounds.size.x * sample_x, massif_bounds.size.y * 0.85, massif_bounds.size.z * sample_z)
+				var world_sample := massif_mesh.global_transform * local_sample
+				if gameplay_camera.is_position_behind(world_sample):
+					continue
+				var screen_sample := gameplay_camera.unproject_position(world_sample)
+				var viewport_size := get_viewport().get_visible_rect().size
+				if screen_sample.x >= 0.0 and screen_sample.y >= 0.0 and screen_sample.x < viewport_size.x and screen_sample.y < viewport_size.y:
+					visible_massif_samples += 1
+	if visible_massif_samples < 2:
+		push_error("[RoadVisualSmoke] Coastal alpine massif is not visible from the normal gameplay camera; projected high samples=%d." % visible_massif_samples)
+		await _finish(1, scene, road_system)
+		return
 	camera_rig.current_zoom = 88.0
 	camera_rig.global_position = Vector3(24.0, 0.0, 42.0)
 	camera_rig.focus_target = camera_rig.global_position
