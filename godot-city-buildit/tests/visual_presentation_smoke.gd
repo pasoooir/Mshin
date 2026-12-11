@@ -54,11 +54,9 @@ func _ready() -> void:
 	for mountain_contract in [
 		'const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")',
 		'const MOUNTAIN_MASSIF_LAYOUT := [',
-		'{"name": "SouthMountain_West", "position": Vector3(-170.0, 0.0, -600.0)}',
-		'{"name": "SouthMountain_East", "position": Vector3(330.0, 0.0, -600.0)}',
-		'{"name": "NorthMountain_West", "position": Vector3(-170.0, 0.0, 600.0)}',
-		'{"name": "NorthMountain_East", "position": Vector3(330.0, 0.0, 600.0)}',
-		'massif.scale = Vector3.ONE * 0.085',
+		'{"name": "SouthMountainMassif", "position": Vector3(-170.0, 0.0, -610.0)}',
+		'{"name": "NorthMountainMassif", "position": Vector3(-170.0, 0.0, 610.0)}',
+		'massif.scale = Vector3.ONE * 0.0883',
 		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
 		'sky_material.ground_horizon_color = sky_material.sky_horizon_color',
 		'sky_material.ground_bottom_color = sky_material.sky_horizon_color'
@@ -69,20 +67,35 @@ func _ready() -> void:
 			return
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 4:
-		push_error("[VisualPresentationSmoke] Backdrop must contain exactly four spring GLB massifs and no legacy mountain instances")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 2:
+		push_error("[VisualPresentationSmoke] Backdrop must contain exactly two inland spring massifs behind the tunnel rows")
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
-		"SouthMountain_West": Vector3(-170.0, 0.0, -600.0),
-		"SouthMountain_East": Vector3(330.0, 0.0, -600.0),
-		"NorthMountain_West": Vector3(-170.0, 0.0, 600.0),
-		"NorthMountain_East": Vector3(330.0, 0.0, 600.0)
+		"SouthMountainMassif": Vector3(-170.0, 0.0, -610.0),
+		"NorthMountainMassif": Vector3(-170.0, 0.0, 610.0)
 	}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
 		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3.ONE * 0.085) > 0.001:
 			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
+			get_tree().quit(1)
+			return
+		var massif_max_world_x := -INF
+		for bounds_node in massif.find_children("*", "MeshInstance3D", true, false):
+			var bounds_mesh := bounds_node as MeshInstance3D
+			if bounds_mesh == null or bounds_mesh.mesh == null:
+				continue
+			var local_bounds := bounds_mesh.mesh.get_aabb()
+			for corner_index in range(8):
+				var local_corner := Vector3(
+					local_bounds.position.x if (corner_index & 1) == 0 else local_bounds.end.x,
+					local_bounds.position.y if (corner_index & 2) == 0 else local_bounds.end.y,
+					local_bounds.position.z if (corner_index & 4) == 0 else local_bounds.end.z
+				)
+				massif_max_world_x = maxf(massif_max_world_x, (bounds_mesh.global_transform * local_corner).x)
+		if massif_max_world_x > 96.0:
+			push_error("[VisualPresentationSmoke] Spring massif extends offshore and may cover the passenger pier: %s max X=%.2f" % [massif_name, massif_max_world_x])
 			get_tree().quit(1)
 			return
 		var renderable_surface_count := 0
@@ -97,7 +110,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
 			get_tree().quit(1)
 			return
-	print("[VisualPresentationSmoke] Four imported spring massifs cover the north/south tunnel horizon; legacy icy GLB removed")
+	print("[VisualPresentationSmoke] Two imported spring massifs cover the north/south tunnel horizon without extending over the sea")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
