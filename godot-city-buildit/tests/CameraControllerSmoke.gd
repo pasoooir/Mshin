@@ -33,6 +33,13 @@ func _run() -> void:
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
+	var minimum_zoom := float(rig.get("min_zoom"))
+	_check(absf(camera.position.length() - minimum_zoom) < 0.01, "minimum zoom is applied to the actual Camera3D local transform")
+	_check(absf(camera.global_position.distance_to(rig.global_position) - minimum_zoom) < 0.01, "minimum zoom is the actual world-space camera-to-rig distance")
+	rig.call("focus_on", Vector3(30.0, 0.0, 15.0), 0.5)
+	_check(absf(float(rig.get("focus_zoom_target")) - minimum_zoom) < 0.01, "object focus cannot request a sub-minimum camera distance")
+	rig.call("_cancel_focus_transition", true)
+	rig.call("_update_camera_transform")
 
 	rig.call("adjust_orbit", 45.0)
 	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
