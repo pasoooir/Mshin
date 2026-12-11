@@ -190,6 +190,7 @@ const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "SouthRidge_Front_00", "position": Vector3(-560.0, 0.0, -390.0), "scale": 3.8, "rotation_y": 0.0},
 	{"name": "SouthRidge_Front_01", "position": Vector3(-440.0, 0.0, -390.0), "scale": 4.2, "rotation_y": 180.0},
 	{"name": "SouthRidge_Front_02", "position": Vector3(-320.0, 0.0, -390.0), "scale": 3.6, "rotation_y": 0.0},
+	{"name": "SouthRidge_Front_Center", "position": Vector3(-200.0, 0.0, -390.0), "scale": 3.8, "rotation_y": 180.0},
 	{"name": "SouthRidge_Front_03", "position": Vector3(30.0, 0.0, -390.0), "scale": 3.7, "rotation_y": 180.0},
 	{"name": "SouthRidge_Front_04", "position": Vector3(150.0, 0.0, -390.0), "scale": 4.3, "rotation_y": 0.0},
 	{"name": "SouthRidge_Front_05", "position": Vector3(270.0, 0.0, -390.0), "scale": 3.9, "rotation_y": 180.0},
@@ -197,6 +198,7 @@ const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "NorthRidge_Front_00", "position": Vector3(-560.0, 0.0, 390.0), "scale": 3.8, "rotation_y": 0.0},
 	{"name": "NorthRidge_Front_01", "position": Vector3(-440.0, 0.0, 390.0), "scale": 4.2, "rotation_y": 180.0},
 	{"name": "NorthRidge_Front_02", "position": Vector3(-320.0, 0.0, 390.0), "scale": 3.6, "rotation_y": 0.0},
+	{"name": "NorthRidge_Front_Center", "position": Vector3(-200.0, 0.0, 390.0), "scale": 3.8, "rotation_y": 180.0},
 	{"name": "NorthRidge_Front_03", "position": Vector3(30.0, 0.0, 390.0), "scale": 3.7, "rotation_y": 180.0},
 	{"name": "NorthRidge_Front_04", "position": Vector3(150.0, 0.0, 390.0), "scale": 4.3, "rotation_y": 0.0},
 	{"name": "NorthRidge_Front_05", "position": Vector3(270.0, 0.0, 390.0), "scale": 3.9, "rotation_y": 180.0},
@@ -204,12 +206,16 @@ const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "SouthRidge_Back_00", "position": Vector3(-500.0, 0.0, -440.0), "scale": 3.2, "rotation_y": 0.0},
 	{"name": "SouthRidge_Back_01", "position": Vector3(-370.0, 0.0, -440.0), "scale": 3.6, "rotation_y": 180.0},
 	{"name": "SouthRidge_Back_02", "position": Vector3(-240.0, 0.0, -440.0), "scale": 3.3, "rotation_y": 0.0},
+	{"name": "SouthRidge_Back_Center_Left", "position": Vector3(-170.0, 0.0, -440.0), "scale": 3.4, "rotation_y": 180.0},
+	{"name": "SouthRidge_Back_Center_Right", "position": Vector3(0.0, 0.0, -440.0), "scale": 3.4, "rotation_y": 0.0},
 	{"name": "SouthRidge_Back_03", "position": Vector3(80.0, 0.0, -440.0), "scale": 3.4, "rotation_y": 180.0},
 	{"name": "SouthRidge_Back_04", "position": Vector3(210.0, 0.0, -440.0), "scale": 3.5, "rotation_y": 0.0},
 	{"name": "SouthRidge_Back_05", "position": Vector3(340.0, 0.0, -440.0), "scale": 3.6, "rotation_y": 180.0},
 	{"name": "NorthRidge_Back_00", "position": Vector3(-500.0, 0.0, 440.0), "scale": 3.2, "rotation_y": 0.0},
 	{"name": "NorthRidge_Back_01", "position": Vector3(-370.0, 0.0, 440.0), "scale": 3.6, "rotation_y": 180.0},
 	{"name": "NorthRidge_Back_02", "position": Vector3(-240.0, 0.0, 440.0), "scale": 3.3, "rotation_y": 0.0},
+	{"name": "NorthRidge_Back_Center_Left", "position": Vector3(-170.0, 0.0, 440.0), "scale": 3.4, "rotation_y": 180.0},
+	{"name": "NorthRidge_Back_Center_Right", "position": Vector3(0.0, 0.0, 440.0), "scale": 3.4, "rotation_y": 0.0},
 	{"name": "NorthRidge_Back_03", "position": Vector3(80.0, 0.0, 440.0), "scale": 3.4, "rotation_y": 180.0},
 	{"name": "NorthRidge_Back_04", "position": Vector3(210.0, 0.0, 440.0), "scale": 3.5, "rotation_y": 0.0},
 	{"name": "NorthRidge_Back_05", "position": Vector3(340.0, 0.0, 440.0), "scale": 3.6, "rotation_y": 180.0},
@@ -247,25 +253,29 @@ func _build_mountain_backdrop() -> void:
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Use the authored 6 km alpine terrain as the distant coastal massif.
-	# At 0.085 scale it is 510 m wide/deep and about 102 m tall. It sits
-	# far beyond the coastline, with a slight yaw to avoid a square-cut horizon.
-	var coastal_massif := MountainMassifScene.instantiate() as Node3D
-	if is_instance_valid(coastal_massif):
-		coastal_massif.name = "EastCoastalMountainMassif"
-		coastal_massif.position = Vector3(650.0, 0.0, 0.0)
-		coastal_massif.rotation_degrees.y = 14.0
+	# Two overlapping copies of the authored alpine massif form a continuous
+	# coastal wall just offshore. The former x=650 placement was hundreds of
+	# metres outside the normal gameplay frustum and never appeared in captures.
+	for massif_data in [
+		{"name": "EastCoastalMountainMassif_South", "position": Vector3(360.0, 0.0, -210.0), "yaw": 90.0},
+		{"name": "EastCoastalMountainMassif_North", "position": Vector3(360.0, 0.0, 210.0), "yaw": 90.0}
+	]:
+		var coastal_massif := MountainMassifScene.instantiate() as Node3D
+		if not is_instance_valid(coastal_massif):
+			push_error("[WorldPresentation] Could not instantiate mountain_new.glb for %s" % str(massif_data.name))
+			continue
+		coastal_massif.name = str(massif_data.name)
+		coastal_massif.position = massif_data.position
+		coastal_massif.rotation_degrees.y = float(massif_data.yaw)
 		coastal_massif.scale = Vector3.ONE * 0.085
 		backdrop.add_child(coastal_massif)
 		if not _apply_mountain_rock_material(coastal_massif):
-			push_error("[WorldPresentation] Could not prepare imported alpine massif surface maps")
+			push_error("[WorldPresentation] Could not prepare imported alpine massif surface maps for %s" % coastal_massif.name)
 		for visual in coastal_massif.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
-		push_error("[WorldPresentation] Could not instantiate mountain_new.glb coastal massif")
 	# No generated UV-less ridge planes are used; imported mountain silhouettes
-	# and the continuous authored alpine massif form the horizon.
+	# and the overlapping authored coastal massifs form the horizon.
 
 func _apply_mountain_rock_material(mountain: Node3D) -> bool:
 	var mesh_nodes := mountain.find_children("*", "MeshInstance3D", true, false)

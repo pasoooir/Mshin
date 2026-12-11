@@ -448,8 +448,8 @@ func _run() -> void:
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
 	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 36 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene must contain 36 mountain groups, the continuous coastal massif, and production tunnel portals.")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 43 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene must contain 43 mountain groups, overlapping coastal massifs, and production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
@@ -539,8 +539,8 @@ func _run() -> void:
 				visible_front_ridge_count += 1
 			if ridge_name.begins_with(side_prefix + "Ridge_Back_"):
 				visible_rear_ridge_count += 1
-		if visible_front_ridge_count != 7 or visible_rear_ridge_count != 6:
-			push_error("[RoadVisualSmoke] The %s tunnel must have seven front and six rear groups plus its tunnel-side anchor; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
+		if visible_front_ridge_count != 8 or visible_rear_ridge_count != 8:
+			push_error("[RoadVisualSmoke] The %s tunnel must have eight front and eight rear groups plus its tunnel-side anchor; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
 			await _finish(1, scene, road_system)
 			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
