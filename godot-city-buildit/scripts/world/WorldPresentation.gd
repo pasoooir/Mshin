@@ -118,6 +118,7 @@ func _ready() -> void:
 	_mark_world_geometry_ready()
 
 func _yield_startup_frame(stage: String) -> void:
+	_publish_web_loading_phase(stage)
 	# Record per-stage CPU time so future startup regressions can be attributed
 	# to a concrete world subsystem instead of guessing from the total wait.
 	var now_msec := Time.get_ticks_msec()
@@ -127,6 +128,39 @@ func _yield_startup_frame(stage: String) -> void:
 	# Let the renderer present the loading overlay between expensive procedural
 	# batches instead of blocking the browser/mobile main thread for the full build.
 	await get_tree().process_frame
+
+func _publish_web_loading_phase(stage: String) -> void:
+	if not OS.has_feature("web"):
+		return
+	var stage_progress := {
+		"environment": 8,
+		"terrain": 18,
+		"city-grid": 30,
+		"highway": 40,
+		"landmarks": 50,
+		"beach": 60,
+		"shoreline": 70,
+		"coastal-details": 80,
+		"world-ready": 88
+	}
+	var stage_labels := {
+		"environment": "Preparing city environment",
+		"terrain": "Building flat city ground and coastline",
+		"city-grid": "Preparing buildable city blocks",
+		"highway": "Building the coastal highway",
+		"landmarks": "Loading landmark buildings",
+		"beach": "Preparing the beach",
+		"shoreline": "Finishing the shoreline",
+		"coastal-details": "Preparing coastal details",
+		"world-ready": "Restoring your city and preparing 3D vegetation"
+	}
+	var label := str(stage_labels.get(stage, "Preparing your city"))
+	var percent := int(stage_progress.get(stage, 0))
+	JavaScriptBridge.eval(
+		"if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase(" +
+		JSON.stringify(label) + "," + str(percent) + ");"
+	)
+
 
 func _mark_world_geometry_ready() -> void:
 	if is_world_geometry_ready:
@@ -257,8 +291,12 @@ func build_authored_nature_after_restore() -> void:
 	# Called once by GameBootstrap after SaveManager has restored all saved
 	# buildings and land ownership. Headless smoke tests build the same system
 	# explicitly with their controlled fixtures.
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing 68 imported 3D species',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
 	_mark_presentation_ready()
 
 
