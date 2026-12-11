@@ -96,6 +96,7 @@ func _process(delta: float) -> void:
 		# Automatic focus/restore transitions are owned by one interruptible Tween.
 		# Do not run the legacy frame interpolation in parallel with that Tween.
 		if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+			_publish_camera_acceptance_state()
 			_refresh_processing()
 			return
 		is_focus_animating = false
@@ -119,6 +120,7 @@ func _process(delta: float) -> void:
 	else:
 		pan_velocity = Vector2.ZERO
 	_refresh_processing()
+	_publish_camera_acceptance_state()
 
 func _refresh_processing() -> void:
 	var angle_pending := false
@@ -740,3 +742,33 @@ func _update_camera_transform() -> void:
 		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_publish_camera_acceptance_state()
+
+
+func _publish_camera_acceptance_state() -> void:
+	# CI opts into a numeric-only browser probe. Production pages do not receive
+	# camera telemetry unless the acceptance harness explicitly sets the flag.
+	if not OS.has_feature("web") or not is_instance_valid(camera) or not is_inside_tree():
+		return
+	var state := {
+		"current_zoom": current_zoom,
+		"camera_local_distance": camera.position.length(),
+		"camera_world_distance": camera.global_position.distance_to(global_position),
+		"min_zoom": min_zoom,
+		"max_zoom": max_zoom,
+		"yaw_degrees": orbit_pivot.rotation_degrees.y,
+		"pitch_degrees": camera_pitch_degrees,
+		"rig_x": global_position.x,
+		"rig_z": global_position.z,
+		"is_focus_animating": is_focus_animating,
+		"startup_intro_played": _startup_intro_played,
+		"sampled_at_ms": Time.get_ticks_msec()
+	}
+	JavaScriptBridge.eval(
+		"if (window.__mshinCameraAcceptance === true) {" +
+		"window.__mshinCameraState = " + JSON.stringify(state) + ";" +
+		"if (!Array.isArray(window.__mshinCameraHistory)) window.__mshinCameraHistory = [];" +
+		"window.__mshinCameraHistory.push(window.__mshinCameraState);" +
+		"if (window.__mshinCameraHistory.length > 360) window.__mshinCameraHistory.shift();" +
+		"}"
+	)
