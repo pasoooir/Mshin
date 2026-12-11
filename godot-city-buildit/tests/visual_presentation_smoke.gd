@@ -35,7 +35,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Mountain backdrop GLB contains no renderable 3D mesh")
 		get_tree().quit(1)
 		return
- 	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for mountain_contract in [
 		"const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]",
 		"const MOUNTAIN_BACKDROP_SCALE := 6.8",
