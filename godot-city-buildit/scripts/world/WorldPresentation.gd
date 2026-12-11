@@ -282,7 +282,7 @@ func _apply_mountain_rock_material(mountain: Node3D) -> bool:
 			rock_material.shader = MountainRockShader
 			rock_material.set_shader_parameter("mountain_albedo", source_material.albedo_texture)
 			rock_material.set_shader_parameter("mountain_tint", source_material.albedo_color)
-			var normal_texture := source_material.normal_texture if source_material.normal_enabled else null
+			var normal_texture := source_material.normal_texture
 			var orm_texture := source_material.get("orm_texture") as Texture2D
 			var roughness_texture := source_material.roughness_texture
 			var metallic_texture := source_material.metallic_texture
