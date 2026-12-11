@@ -77,8 +77,8 @@ func _run() -> void:
 			continue
 		var normal_view_vertices: PackedVector3Array = normal_view_surface_arrays[Mesh.ARRAY_VERTEX]
 		# Sample broadly across the imported terrain. A 512-vertex stride can miss
-	# the ridge crest entirely when GLTF vertices are stored in spatial strips.
-	var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 2048))
+		# the ridge crest entirely when GLTF vertices are stored in spatial strips.
+		var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 2048))
 		for vertex_index in range(0, normal_view_vertices.size(), normal_view_vertex_stride):
 			var normal_view_local_vertex := normal_view_vertices[vertex_index]
 			if normal_view_local_vertex.y < normal_view_bounds.position.y + normal_view_bounds.size.y * 0.65:
