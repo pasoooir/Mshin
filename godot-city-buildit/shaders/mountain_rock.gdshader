@@ -16,11 +16,11 @@ uniform float mountain_roughness = 0.92;
 uniform float mountain_metallic = 0.0;
 
 void fragment() {
-	vec3 source_color = texture(mountain_albedo, UV).rgb * mountain_tint.rgb;
+	vec3 atlas_color = texture(mountain_albedo, UV).rgb * mountain_tint.rgb;
 	// The supplied GLB packs rock, snow-white and bright-green platform pixels
 	// into one atlas and one mesh surface. Preserve the atlas luminance detail,
 	// but remap its full palette into a restrained neutral-rock range.
-	float source_luminance = dot(source_color, vec3(0.2126, 0.7152, 0.0722));
+	float source_luminance = dot(atlas_color, vec3(0.2126, 0.7152, 0.0722));
 	float rock_value = clamp(0.105 + source_luminance * 0.245, 0.12, 0.34);
 	ALBEDO = vec3(rock_value * 0.94, rock_value * 0.97, rock_value);
 	ROUGHNESS = mountain_roughness;
