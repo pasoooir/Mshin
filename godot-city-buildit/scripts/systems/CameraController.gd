@@ -44,6 +44,7 @@ var _saved_view_yaw: float = -45.0
 var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
+var _last_focus_tween_elapsed_ms: float = -1.0
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 
@@ -185,6 +186,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
 		_focus_tween.kill()
 	_focus_tween = null
+	_last_focus_tween_elapsed_ms = -1.0
 	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
 	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
@@ -245,6 +247,8 @@ func _apply_tweened_pitch(value: float) -> void:
 func _on_focus_tween_finished() -> void:
 	if not is_inside_tree():
 		return
+	if is_instance_valid(_focus_tween):
+		_last_focus_tween_elapsed_ms = _focus_tween.get_total_elapsed_time() * 1000.0
 	global_position = focus_target
 	if focus_zoom_target > 0.0:
 		current_zoom = clampf(focus_zoom_target, min_zoom, max_zoom)
@@ -762,7 +766,7 @@ func _publish_camera_acceptance_state() -> void:
 		"rig_x": global_position.x,
 		"rig_z": global_position.z,
 		"is_focus_animating": is_focus_animating,
-		"focus_tween_elapsed_ms": (_focus_tween.get_total_elapsed_time() * 1000.0) if is_instance_valid(_focus_tween) else -1.0,
+		"focus_tween_elapsed_ms": (_focus_tween.get_total_elapsed_time() * 1000.0) if is_instance_valid(_focus_tween) else _last_focus_tween_elapsed_ms,
 		"startup_intro_played": _startup_intro_played,
 		"sampled_at_ms": Time.get_ticks_msec()
 	}
