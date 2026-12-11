@@ -462,11 +462,15 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	for tunnel_case in [
-		{"side": "north", "z": 338.0, "yaw": 180.0, "mountain_z": 610.0, "mountain_name": "NorthMountainMassif"},
-		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -610.0, "mountain_name": "SouthMountainMassif"}
+		{"side": "north", "z": 338.0, "yaw": 170.0, "mountain_z": 610.0, "mountain_name": "NorthMountainMassif"},
+		{"side": "south", "z": -338.0, "yaw": -170.0, "mountain_z": -610.0, "mountain_name": "SouthMountainMassif"}
 	]:
 		var side := str(tunnel_case.side)
-		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
+		# Aim from the inland tunnel approach directly toward the corresponding
+		# massif. Keep yaw inside the production +/-170 degree limit and update
+		# the smoothing target as well as the current pivot, otherwise _process()
+		# eases the test camera back toward the gameplay yaw during these frames.
+		var target := Vector3(-170.0, 0.0, float(tunnel_case.z))
 		camera_rig.pan_velocity = Vector2.ZERO
 		camera_rig.is_focus_animating = false
 		camera_rig.global_position = target
@@ -474,6 +478,7 @@ func _run() -> void:
 		camera_rig.focus_zoom_target = -1.0
 		camera_rig.current_zoom = 105.0
 		camera_rig.camera_pitch_degrees = 42.0
+		camera_rig._orbit_target_degrees = float(tunnel_case.yaw)
 		camera_rig.orbit_pivot.rotation_degrees.y = float(tunnel_case.yaw)
 		camera_rig._update_camera_transform()
 		for _frame in range(6):
