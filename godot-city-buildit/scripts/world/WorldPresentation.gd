@@ -180,20 +180,21 @@ func _mark_presentation_ready() -> void:
 
 const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
 
-# One spring massif is centered on the actual motorway axis (-85 m), not
-# offset 85 m west of it. Compress only its X scale so the 360 m-wide footprint
-# remains inland (approximately -265..95 m), clear of the sea and passenger pier.
-# The Z near edge begins just beyond each portal, embedding the road axis in the
-# mountain face so the highway reads as emerging from the mountain.
+# The city is enclosed by mountains on its inland west, north and south sides.
+# The eastern edge remains open to the Pacific coastline and harbor.
+# North/south ridges sit beyond the two tunnel portals; two rotated west segments
+# join them into a broad U-shaped mountain frame without crossing the sea-facing side.
 const MOUNTAIN_MASSIF_LAYOUT := [
-	{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0)},
-	{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0)}
+	{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0},
+	{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0},
+	{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -150.0), "rotation_y_degrees": 90.0},
+	{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 150.0), "rotation_y_degrees": 90.0}
 ]
 
 
 func _build_mountain_backdrop() -> void:
-	# Use only the user's spring alpine asset and keep it outside the playable
-	# city, beyond the two highway tunnel portals. No offshore scenery is created.
+	# Use only the user's imported spring alpine asset. The west segments are
+	# rotated to run along the third inland edge; the east remains the open sea.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
@@ -205,13 +206,14 @@ func _build_mountain_backdrop() -> void:
 			continue
 		massif.name = str(massif_data.name)
 		massif.position = massif_data.position
+		massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))
 		massif.scale = Vector3(0.06, 0.0883, 0.0883)
 		backdrop.add_child(massif)
 		for visual in massif.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Each single row spans the inland city width without extending across the
-	# coastline. Its near edge begins just beyond the Z=+/-338 m tunnel portals.
+	# The four imported segments form a U around the inland city; no mountain
+	# segment is placed along the eastern coastline or over the passenger pier.
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -1299,41 +1301,51 @@ varying float wave_normal_x;
 varying float wave_normal_z;
 void vertex() {
 	vec3 p = VERTEX;
-	float phase_a = p.x * 0.041 + p.z * 0.033 + TIME * 0.72;
-	float phase_b = p.x * 0.019 - p.z * 0.057 + TIME * 0.43;
-	float phase_c = p.x * 0.13 + p.z * 0.105 + TIME * 1.18;
-	float wave_a = sin(phase_a);
-	float wave_b = cos(phase_b);
-	float wave_c = sin(phase_c);
-	p.y += (wave_a * 0.52 + wave_b * 0.34 + wave_c * 0.14) * 0.32;
-	wave_normal_x = cos(phase_a) * 0.018 + sin(phase_b) * 0.010 + cos(phase_c) * 0.006;
-	wave_normal_z = cos(phase_a) * 0.014 - sin(phase_b) * 0.014 + cos(phase_c) * 0.005;
+	// Long, crossing swells travel in three non-parallel directions. Their
+	// low amplitudes keep the distant Pacific calm instead of looking stormy.
+	float phase_a = dot(p.xz, vec2(0.018, 0.011)) + TIME * 0.31;
+	float phase_b = dot(p.xz, vec2(-0.027, 0.021)) + TIME * 0.23;
+	float phase_c = dot(p.xz, vec2(0.074, -0.052)) + TIME * 0.67;
+	float phase_d = dot(p.xz, vec2(-0.112, -0.083)) + TIME * 0.91;
+	p.y += sin(phase_a) * 0.22 + sin(phase_b) * 0.105 + sin(phase_c) * 0.025 + sin(phase_d) * 0.008;
+	wave_normal_x = cos(phase_a) * 0.00396 - cos(phase_b) * 0.00284 + cos(phase_c) * 0.00185 - cos(phase_d) * 0.00090;
+	wave_normal_z = cos(phase_a) * 0.00242 + cos(phase_b) * 0.00221 - cos(phase_c) * 0.00130 - cos(phase_d) * 0.00066;
 	VERTEX = p;
 	world_position = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 }
 void fragment() {
-	float u = clamp(UV.x, 0.0, 1.0);
-	vec3 coastal_teal = vec3(0.015, 0.16, 0.22);
-	vec3 coastal_blue = vec3(0.009, 0.09, 0.22);
-	vec3 mediterranean_blue = vec3(0.005, 0.04, 0.17);
-	vec3 pacific_blue = vec3(0.002, 0.014, 0.085);
-	vec3 water_color = mix(coastal_teal, coastal_blue, smoothstep(0.0, 0.055, u));
-	water_color = mix(water_color, mediterranean_blue, smoothstep(0.07, 0.34, u));
-	water_color = mix(water_color, pacific_blue, smoothstep(0.34, 0.96, u));
-	float long_swell = sin(world_position.x * 0.024 + world_position.z * 0.018 + TIME * 0.25);
-	float cross_swell = cos(world_position.x * 0.052 - world_position.z * 0.037 + TIME * 0.39);
-	float fine_ripple = sin(world_position.x * 0.29 + world_position.z * 0.21 + TIME * 1.1);
-	float wave_light = long_swell * 0.006 + cross_swell * 0.0035 + fine_ripple * 0.0015;
+	float offshore = clamp(UV.x, 0.0, 1.0);
+	// A clear coastal-to-ocean gradient: teal water near shore, Pacific blue
+	// through the middle distance, and deep blue at the open-water horizon.
+	vec3 lagoon_teal = vec3(0.035, 0.285, 0.325);
+	vec3 coastal_blue = vec3(0.025, 0.205, 0.315);
+	vec3 ocean_blue = vec3(0.012, 0.112, 0.245);
+	vec3 deep_pacific = vec3(0.006, 0.052, 0.135);
+	vec3 water_color = mix(lagoon_teal, coastal_blue, smoothstep(0.0, 0.16, offshore));
+	water_color = mix(water_color, ocean_blue, smoothstep(0.18, 0.56, offshore));
+	water_color = mix(water_color, deep_pacific, smoothstep(0.58, 1.0, offshore));
+
+	// Layered, gently warped wave bands avoid the parallel sine stripes of the
+	// previous shader and create broad natural movement at both overview and close zoom.
+	float swell_a = sin(world_position.x * 0.021 + world_position.z * 0.014 + TIME * 0.24);
+	float swell_b = sin(world_position.x * 0.038 - world_position.z * 0.026 + TIME * 0.19 + swell_a * 0.55);
+	float cross_wave = cos(world_position.x * 0.057 + world_position.z * 0.041 - TIME * 0.31 + swell_b * 0.42);
+	float fine_ripple = sin(world_position.x * 0.24 - world_position.z * 0.18 + TIME * 0.82 + cross_wave * 0.35);
+	float wave_value = swell_a * 0.55 + swell_b * 0.27 + cross_wave * 0.14 + fine_ripple * 0.04;
+	float crest = smoothstep(0.54, 0.92, wave_value);
+	float trough = smoothstep(-0.92, -0.58, wave_value);
 	NORMAL = normalize(vec3(-wave_normal_x, 1.0, -wave_normal_z));
-	float view_facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
-	float fresnel = pow(1.0 - view_facing, 5.0);
-	float crest = pow(max(0.0, sin(world_position.x * 0.18 + world_position.z * 0.14 + TIME * 0.62)), 24.0);
-	float sun_glint = crest * 0.025 * (0.35 + 0.65 * fresnel);
-	ALBEDO = max(vec3(0.0), water_color + vec3(wave_light + sun_glint));
-	ALBEDO = mix(ALBEDO, vec3(0.30, 0.48, 0.62), fresnel * 0.08);
-	ROUGHNESS = mix(0.30, 0.43, u);
+	float facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
+	float fresnel = pow(1.0 - facing, 4.0);
+	float glint_pattern = pow(max(0.0, crest * (0.35 + fresnel * 0.65)), 3.0);
+	water_color += vec3(0.035, 0.060, 0.067) * crest;
+	water_color -= vec3(0.008, 0.015, 0.020) * trough;
+	water_color += vec3(0.16, 0.23, 0.24) * glint_pattern;
+	water_color = mix(water_color, vec3(0.22, 0.39, 0.48), fresnel * 0.12);
+	ALBEDO = max(water_color, vec3(0.0));
+	ROUGHNESS = mix(0.22, 0.34, offshore);
 	METALLIC = 0.0;
-	SPECULAR = 0.48;
+	SPECULAR = 0.62;
 }
 """
 	var material := ShaderMaterial.new()
@@ -1346,36 +1358,46 @@ func _create_shallow_water_material() -> ShaderMaterial:
 	shader.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+varying vec3 shallow_world_position;
 varying float shallow_wave_x;
 varying float shallow_wave_z;
 void vertex() {
 	vec3 p = VERTEX;
-	float phase_a = p.x * 0.42 + p.z * 0.27 + TIME * 0.85;
-	float phase_b = p.x * 0.23 - p.z * 0.51 + TIME * 0.58;
-	float phase_c = p.x * 0.96 + p.z * 0.72 + TIME * 1.35;
-	p.y += (sin(phase_a) * 0.52 + cos(phase_b) * 0.33 + sin(phase_c) * 0.15) * 0.16;
-	shallow_wave_x = cos(phase_a) * 0.060 + sin(phase_b) * 0.035 + cos(phase_c) * 0.020;
-	shallow_wave_z = cos(phase_a) * 0.040 - sin(phase_b) * 0.070 + cos(phase_c) * 0.018;
+	float phase_a = dot(p.xz, vec2(0.31, 0.19)) + TIME * 0.62;
+	float phase_b = dot(p.xz, vec2(-0.22, 0.36)) + TIME * 0.44;
+	float phase_c = dot(p.xz, vec2(0.82, -0.61)) + TIME * 1.08;
+	p.y += sin(phase_a) * 0.055 + sin(phase_b) * 0.028 + sin(phase_c) * 0.009;
+	shallow_wave_x = cos(phase_a) * 0.017 + cos(phase_b) * 0.006 - cos(phase_c) * 0.007;
+	shallow_wave_z = cos(phase_a) * 0.010 + cos(phase_b) * 0.010 + cos(phase_c) * 0.005;
 	VERTEX = p;
+	shallow_world_position = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 }
 void fragment() {
-	float broad = sin(UV.x * 23.0 + UV.y * 7.0 + TIME * 0.20);
-	float ripple = sin(UV.x * 86.0 + TIME * 1.05) * cos(UV.y * 39.0 - TIME * 0.68);
-	float caustic = pow(max(0.0, sin(UV.x * 29.0 + sin(UV.y * 19.0 + TIME * 0.24) * 1.6) * cos(UV.y * 25.0 - TIME * 0.28)), 6.0);
-	vec3 shallow_teal = vec3(0.018, 0.15, 0.23);
-	vec3 shallow_azure = vec3(0.012, 0.09, 0.23);
-	vec3 water = mix(shallow_teal, shallow_azure, smoothstep(0.12, 0.94, UV.x));
-	water += vec3(caustic * 0.020 + broad * 0.003 + ripple * 0.001);
+	float shore_depth = clamp(UV.x, 0.0, 1.0);
+	vec3 clear_turquoise = vec3(0.055, 0.385, 0.365);
+	vec3 aqua_blue = vec3(0.035, 0.295, 0.385);
+	vec3 shelf_blue = vec3(0.025, 0.215, 0.345);
+	vec3 shallow = mix(clear_turquoise, aqua_blue, smoothstep(0.08, 0.58, shore_depth));
+	shallow = mix(shallow, shelf_blue, smoothstep(0.58, 1.0, shore_depth));
+
+	float broad_caustic = sin(shallow_world_position.x * 0.19 + shallow_world_position.z * 0.13 + TIME * 0.22);
+	float crossing_caustic = cos(shallow_world_position.x * 0.14 - shallow_world_position.z * 0.21 - TIME * 0.18);
+	float caustic_pattern = broad_caustic * crossing_caustic;
+	float ripple = sin(shallow_world_position.x * 0.67 + shallow_world_position.z * 0.48 + TIME * 0.74);
+	shallow += vec3(0.018, 0.036, 0.033) * max(caustic_pattern, 0.0);
+	shallow += vec3(0.004, 0.010, 0.012) * ripple;
 	NORMAL = normalize(vec3(-shallow_wave_x, 1.0, -shallow_wave_z));
-	ALBEDO = water;
-	ROUGHNESS = 0.30;
-	SPECULAR = 0.50;
+	float facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
+	float fresnel = pow(1.0 - facing, 4.0);
+	shallow = mix(shallow, vec3(0.30, 0.55, 0.58), fresnel * 0.10);
+	ALBEDO = shallow;
+	ROUGHNESS = 0.20;
+	SPECULAR = 0.66;
 }
 """
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	return material
-
 
 func _get_permanent_highway_centerline() -> PackedVector3Array:
 	if _permanent_highway_centerline.is_empty():
@@ -2213,15 +2235,32 @@ func _build_shoreline_foam() -> void:
 	var foam := MeshInstance3D.new()
 	foam.name = "PacificShoreFoam"
 	foam.mesh = _create_shoreline_foam_mesh()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var foam_shader := Shader.new()
+	foam_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled;
+varying vec3 foam_world_position;
+varying vec4 foam_vertex_color;
+void vertex() {
+	foam_world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	foam_vertex_color = COLOR;
+}
+void fragment() {
+	// Slowly drifting breakup makes the surf line breathe instead of reading
+	// as a fixed white ribbon. The vertex alpha preserves irregular segments.
+	float drift = sin(foam_world_position.z * 0.19 + TIME * 0.62)
+		+ cos(foam_world_position.z * 0.071 - TIME * 0.37) * 0.55;
+	float foam_breakup = smoothstep(-0.52, 0.72, drift);
+	float fine_edge = sin(foam_world_position.z * 0.63 + TIME * 0.94) * 0.12 + 0.88;
+	ALBEDO = vec3(0.82, 0.94, 0.95);
+	ALPHA = foam_vertex_color.a * foam_breakup * fine_edge;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = foam_shader
 	foam.material_override = material
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(foam)
-
 
 func _build_shoreline_details() -> void:
 	# One low-poly MultiMesh replaces 38 independent pebble nodes/materials.
