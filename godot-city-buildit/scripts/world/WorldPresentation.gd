@@ -181,27 +181,43 @@ func _mark_presentation_ready() -> void:
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
 const MOUNTAIN_BACKDROP_SCALE := 6.8
 const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]
+# The imported range asset is reused at varied scales to build a continuous,
+# layered skyline around the dark-green outer boundary. The first two entries
+# are deliberately centered behind the motorway portals; the remaining ranges
+# close the western, north and south edges without entering the playable city.
+const MOUNTAIN_BACKDROP_LAYOUT := [
+	{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0), "scale": 6.8, "rotation_y": 0.0},
+	{"name": "TunnelMountain_North", "position": Vector3(-85.0, 0.0, 371.0), "scale": 6.8, "rotation_y": 0.0},
+	{"name": "SouthMountain_West", "position": Vector3(-265.0, 0.0, -371.0), "scale": 4.7, "rotation_y": 0.0},
+	{"name": "SouthMountain_East", "position": Vector3(92.0, 0.0, -371.0), "scale": 4.0, "rotation_y": 0.0},
+	{"name": "NorthMountain_West", "position": Vector3(-265.0, 0.0, 371.0), "scale": 4.2, "rotation_y": 0.0},
+	{"name": "NorthMountain_East", "position": Vector3(92.0, 0.0, 371.0), "scale": 4.8, "rotation_y": 0.0},
+	{"name": "WestMountain_00", "position": Vector3(-438.0, 0.0, -270.0), "scale": 4.2, "rotation_y": 90.0},
+	{"name": "WestMountain_01", "position": Vector3(-438.0, 0.0, -180.0), "scale": 3.5, "rotation_y": 90.0},
+	{"name": "WestMountain_02", "position": Vector3(-438.0, 0.0, -90.0), "scale": 4.6, "rotation_y": 90.0},
+	{"name": "WestMountain_03", "position": Vector3(-438.0, 0.0, 0.0), "scale": 3.8, "rotation_y": 90.0},
+	{"name": "WestMountain_04", "position": Vector3(-438.0, 0.0, 90.0), "scale": 4.4, "rotation_y": 90.0},
+	{"name": "WestMountain_05", "position": Vector3(-438.0, 0.0, 180.0), "scale": 3.6, "rotation_y": 90.0},
+	{"name": "WestMountain_06", "position": Vector3(-438.0, 0.0, 270.0), "scale": 4.3, "rotation_y": 90.0}
+]
 
 
 func _build_mountain_backdrop() -> void:
-	# The permanent highway runs north/south and already has tunnel portals at Z +/-338.
-	# Place one imported mountain ridge behind each portal so the motorway visibly
-	# enters the mountain and emerges from its opposite side. The playable city
-	# ground remains flat; these distant meshes have no collision or shadows.
+	# Keep the city surface perfectly flat. Only the distant perimeter receives
+	# imported 3D mountain meshes; no terrain displacement or ground texture is added.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
 
-	for index in range(MOUNTAIN_TUNNEL_Z.size()):
-		var direction := -1.0 if index == 0 else 1.0
+	for mountain_data in MOUNTAIN_BACKDROP_LAYOUT:
 		var mountain := MountainRangeScene.instantiate() as Node3D
 		if not is_instance_valid(mountain):
-			push_error("[WorldPresentation] Could not instantiate imported mountain-range.glb")
+			push_error("[WorldPresentation] Could not instantiate imported mountain-range.glb for %s" % str(mountain_data.name))
 			continue
-		mountain.name = "TunnelMountain_%s" % ("South" if direction < 0.0 else "North")
-		mountain.position = Vector3(-85.0, 0.0, MOUNTAIN_TUNNEL_Z[index])
-		mountain.rotation_degrees.y = 0.0
-		mountain.scale = Vector3.ONE * MOUNTAIN_BACKDROP_SCALE
+		mountain.name = str(mountain_data.name)
+		mountain.position = mountain_data.position
+		mountain.rotation_degrees.y = float(mountain_data.rotation_y)
+		mountain.scale = Vector3.ONE * float(mountain_data.scale)
 		backdrop.add_child(mountain)
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
