@@ -72,8 +72,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
-		"SouthMountainMassif": Vector3(-170.0, 0.0, -610.0),
-		"NorthMountainMassif": Vector3(-170.0, 0.0, 610.0)
+		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
+		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0)
 	}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
