@@ -182,8 +182,8 @@ const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/m
 const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
 const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")
 # Preserve the imported GLTF material detail while correcting its atlas palette.
-# North/south tunnel ridges keep a clear highway corridor; west/east perimeter
-# chains bring the mountain silhouette into the normal coastal gameplay view.
+# North/south tunnel ridges keep a clear highway corridor; the western chain
+# and eastern alpine massif bring mountains into the coastal gameplay view.
 const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0), "scale": 4.4, "rotation_y": 0.0},
 	{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0), "scale": 4.4, "rotation_y": 0.0},
