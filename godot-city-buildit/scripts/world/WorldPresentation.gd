@@ -89,6 +89,7 @@ func _ready() -> void:
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
 	_build_environment()
+	_build_mountain_backdrop()
 	await _yield_startup_frame("environment")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
@@ -176,6 +177,48 @@ func _mark_presentation_ready() -> void:
 		return
 	is_presentation_ready = true
 	presentation_ready.emit()
+
+const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
+const MOUNTAIN_BACKDROP_SCALE := 5.0
+const MOUNTAIN_NORTH_SOUTH_X := [-360.0, -240.0, -120.0, 0.0, 120.0]
+const MOUNTAIN_WEST_Z := [-210.0, 0.0, 210.0]
+
+
+func _build_mountain_backdrop() -> void:
+	# A distant scenic ridge frames the inland perimeter without changing the
+	# perfectly flat, buildable city surface or covering the Pacific coastline.
+	# The same imported GLB is instanced, not duplicated on disk; all instances
+	# are static, collision-free and cast no shadows on the mobile/WebGL renderer.
+	var backdrop := Node3D.new()
+	backdrop.name = "DistantMountainBackdrop"
+	add_child(backdrop)
+
+	for index in range(MOUNTAIN_NORTH_SOUTH_X.size()):
+		var x := float(MOUNTAIN_NORTH_SOUTH_X[index])
+		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.045)
+		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, -365.0), 180.0 if index % 2 == 0 else 0.0, scale_factor)
+		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, 365.0), 0.0 if index % 2 == 0 else 180.0, scale_factor * 0.96)
+
+	for index in range(MOUNTAIN_WEST_Z.size()):
+		var z := float(MOUNTAIN_WEST_Z[index])
+		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.04 if index == 1 else 0.94)
+		_add_mountain_backdrop_piece(backdrop, Vector3(-465.0, 0.0, z), 90.0 if index % 2 == 0 else -90.0, scale_factor)
+
+
+func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:
+	var mountain := MountainRangeScene.instantiate() as Node3D
+	if not is_instance_valid(mountain):
+		push_error("[WorldPresentation] Could not instantiate imported mountain-range.glb")
+		return
+	mountain.name = "MountainRange_%02d" % parent.get_child_count()
+	mountain.position = world_position
+	mountain.rotation_degrees.y = yaw_degrees
+	mountain.scale = Vector3.ONE * uniform_scale
+	parent.add_child(mountain)
+	for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := visual as GeometryInstance3D
+		geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()

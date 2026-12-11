@@ -13,6 +13,43 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var mountain_asset_path := "res://assets/3d/glTF/mountain/mountain-range.glb"
+	if not ResourceLoader.exists(mountain_asset_path):
+		push_error("[VisualPresentationSmoke] Imported mountain backdrop GLB is missing")
+		get_tree().quit(1)
+		return
+	var mountain_scene := load(mountain_asset_path) as PackedScene
+	if mountain_scene == null:
+		push_error("[VisualPresentationSmoke] Mountain backdrop GLB did not import as a PackedScene")
+		get_tree().quit(1)
+		return
+	var mountain_probe := mountain_scene.instantiate()
+	var mountain_meshes := mountain_probe.find_children("*", "MeshInstance3D", true, false)
+	var has_valid_mountain_mesh := false
+	for mountain_mesh_node in mountain_meshes:
+		var mountain_mesh_instance := mountain_mesh_node as MeshInstance3D
+		if is_instance_valid(mountain_mesh_instance) and mountain_mesh_instance.mesh != null and mountain_mesh_instance.mesh.get_surface_count() > 0:
+			has_valid_mountain_mesh = true
+	mountain_probe.free()
+	if not has_valid_mountain_mesh:
+		push_error("[VisualPresentationSmoke] Mountain backdrop GLB contains no renderable 3D mesh")
+		get_tree().quit(1)
+		return
+	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	for mountain_contract in [
+		"func _build_mountain_backdrop()",
+		"func _add_mountain_backdrop_piece(",
+		"Vector3(x, 0.0, -365.0)",
+		"Vector3(x, 0.0, 365.0)",
+		"Vector3(-465.0, 0.0, z)",
+		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
+		"const MOUNTAIN_BACKDROP_SCALE := 5.0"
+	]:
+		if not mountain_source.contains(mountain_contract):
+			push_error("[VisualPresentationSmoke] Mountain perimeter placement contract missing: %s" % mountain_contract)
+			get_tree().quit(1)
+			return
+	print("[VisualPresentationSmoke] Imported mountain backdrop mesh and perimeter placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
