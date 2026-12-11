@@ -762,12 +762,14 @@ func _publish_camera_acceptance_state() -> void:
 		"rig_x": global_position.x,
 		"rig_z": global_position.z,
 		"is_focus_animating": is_focus_animating,
+		"focus_tween_elapsed_ms": (_focus_tween.get_total_elapsed_time() * 1000.0) if is_instance_valid(_focus_tween) else -1.0,
 		"startup_intro_played": _startup_intro_played,
 		"sampled_at_ms": Time.get_ticks_msec()
 	}
 	JavaScriptBridge.eval(
 		"if (window.__mshinCameraAcceptance === true) {" +
 		"window.__mshinCameraState = " + JSON.stringify(state) + ";" +
+		"window.__mshinCameraState.browser_time_ms = performance.now();" +
 		"if (!Array.isArray(window.__mshinCameraHistory)) window.__mshinCameraHistory = [];" +
 		"window.__mshinCameraHistory.push(window.__mshinCameraState);" +
 		"if (window.__mshinCameraHistory.length > 360) window.__mshinCameraHistory.shift();" +
