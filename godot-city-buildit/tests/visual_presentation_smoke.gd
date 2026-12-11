@@ -112,8 +112,11 @@ func _ready() -> void:
 					push_error("[VisualPresentationSmoke] Mountain rock shader did not retain the GLTF albedo and normal maps")
 					get_tree().quit(1)
 					return
-				if not bool(rock_surface.get_shader_parameter("has_mountain_orm")):
-					push_error("[VisualPresentationSmoke] Mountain rock shader did not retain the GLTF metallic/roughness map")
+				var has_orm_map := bool(rock_surface.get_shader_parameter("has_mountain_orm"))
+				var has_roughness_map := bool(rock_surface.get_shader_parameter("has_mountain_roughness_texture"))
+				var has_metallic_map := bool(rock_surface.get_shader_parameter("has_mountain_metallic_texture"))
+				if not has_orm_map and not (has_roughness_map and has_metallic_map):
+					push_error("[VisualPresentationSmoke] Mountain PBR maps were not retained: ORM=%s roughness=%s metallic=%s" % [str(has_orm_map), str(has_roughness_map), str(has_metallic_map)])
 					get_tree().quit(1)
 					return
 		if not instance_has_renderable_mesh:
