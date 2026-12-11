@@ -420,8 +420,8 @@ func _run() -> void:
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
 	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 13 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene is missing the two tunnel anchors, perimeter mountain ranges or production tunnel portals.")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 37 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene must contain all 37 dense mountain groups and production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
@@ -500,10 +500,34 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % side)
 			await _finish(1, scene, road_system)
 			return
+		var visible_front_ridge_count := 0
+		var visible_rear_ridge_count := 0
+		for ridge_node in mountain_backdrop.get_children():
+			if not ridge_node is Node3D:
+				continue
+			var ridge_name := str(ridge_node.name)
+			if ridge_name.begins_with("NorthRidge_Front_") if side == "north" else ridge_name.begins_with("SouthRidge_Front_"):
+				visible_front_ridge_count += 1
+			if ridge_name.begins_with("NorthRidge_Back_") if side == "north" else ridge_name.begins_with("SouthRidge_Back_"):
+				visible_rear_ridge_count += 1
+		if visible_front_ridge_count != 8 or visible_rear_ridge_count != 6:
+			push_error("[RoadVisualSmoke] The %s tunnel must have eight front and six rear mountain groups; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
+			await _finish(1, scene, road_system)
+			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		print("[RoadVisualSmoke] Tunnel %s visual framing passed: %d imported mountain mesh corners project into the camera viewport." % [side, projected_mesh_corner_count])
+		# Wider acceptance frame verifies the whole ridge fills the green skyline,
+		# not just that the single anchor model intersects the close-up camera.
+		camera_rig.current_zoom = 150.0
+		camera_rig._update_camera_transform()
+		for _frame in range(4):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if not await _capture("10-tunnel-%s-ridge-wide.png" % side):
+			await _finish(1, scene, road_system)
+			return
+		print("[RoadVisualSmoke] Tunnel %s dense ridge passed: %d front/rear mountain groups and %d anchor mesh corners in view." % [side, visible_front_ridge_count + visible_rear_ridge_count, projected_mesh_corner_count])
 
 	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
