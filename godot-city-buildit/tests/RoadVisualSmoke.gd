@@ -49,13 +49,13 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	var visible_massif_samples := 0
-	for massif_name in ["EastCoastalMountainMassif_South", "EastCoastalMountainMassif_North"]:
-		var coastal_massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
-		if coastal_massif == null:
-			push_error("[RoadVisualSmoke] Coastal alpine massif is missing: " + massif_name)
+	for massif_name in ["SouthMountain_West", "SouthMountain_East", "NorthMountain_West", "NorthMountain_East"]:
+		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
+		if massif == null:
+			push_error("[RoadVisualSmoke] Imported spring mountain massif is missing: " + massif_name)
 			await _finish(1, scene, road_system)
 			return
-		for massif_mesh_node in coastal_massif.find_children("*", "MeshInstance3D", true, false):
+		for massif_mesh_node in massif.find_children("*", "MeshInstance3D", true, false):
 			var massif_mesh := massif_mesh_node as MeshInstance3D
 			if massif_mesh == null or massif_mesh.mesh == null:
 				continue
@@ -71,7 +71,7 @@ func _run() -> void:
 					if screen_sample.x >= 0.0 and screen_sample.y >= 0.0 and screen_sample.x < viewport_size.x and screen_sample.y < viewport_size.y:
 						visible_massif_samples += 1
 	if visible_massif_samples < 2:
-		push_error("[RoadVisualSmoke] Coastal mountain massifs are not visible from the normal gameplay camera; projected high samples=%d." % visible_massif_samples)
+		push_error("[RoadVisualSmoke] Spring mountain horizon is not visible from the normal gameplay camera; projected high samples=%d." % visible_massif_samples)
 		await _finish(1, scene, road_system)
 		return
 	camera_rig.current_zoom = 88.0
