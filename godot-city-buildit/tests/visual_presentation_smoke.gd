@@ -733,11 +733,11 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	if not world_source.contains("func _build_mountain_backdrop()") or not world_source.contains("DistantMountainBackdrop"):
-		push_error("[VisualPresentationSmoke] East/west mountain perimeter generation is missing from world presentation")
+		push_error("[VisualPresentationSmoke] Three-sided inland mountain framing is missing from world presentation")
 		get_tree().quit(1)
 		return
 	if world_source.contains("_build_near_city_rock_outcrops"):
-		push_error("[VisualPresentationSmoke] Near-city rock outcrops must remain excluded; only distant east/west mountain scenery is allowed")
+		push_error("[VisualPresentationSmoke] Near-city rock outcrops must remain excluded; only distant west/north/south mountain scenery is allowed")
 		get_tree().quit(1)
 		return
 	var world_visual_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
