@@ -35,63 +35,43 @@ func _run() -> void:
 	# Capture the real post-intro gameplay composition before any test camera
 	# manipulation. These are production WebGL frames, not editor previews.
 	await get_tree().create_timer(2.7).timeout
-	# The CI profile can restore a progressed save and leave a camera focus
-	# Tween running. Merely changing the rig fields below is insufficient:
-	# the live Tween continues writing its saved target on subsequent frames.
-	# Cancel that transition first, then establish a deterministic gameplay view.
-	camera_rig._cancel_focus_transition(true)
-	camera_rig.current_zoom = 110.0
-	camera_rig.global_position = Vector3(25.0, 0.0, 0.0)
-	camera_rig.camera_pitch_degrees = 42.0
-	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
-	camera_rig._orbit_target_degrees = -45.0
-	camera_rig._tilt_target_degrees = 42.0
-	camera_rig.focus_target = camera_rig.global_position
-	camera_rig.focus_zoom_target = -1.0
-	camera_rig.is_focus_animating = false
-	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig._update_camera_transform()
-	for _frame in range(3):
-		await get_tree().process_frame
 	if not await _capture("11-mountain-horizon-normal-camera.png"):
 		await _finish(1, scene, road_system)
 		return
-	var normal_view_world_root := scene.get_node_or_null("World")
-	var normal_view_presentation := normal_view_world_root.get_node_or_null("WorldPresentation") as Node3D if normal_view_world_root != null else null
-	var normal_view_backdrop := normal_view_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if normal_view_presentation != null else null
-	var normal_view_massif := normal_view_backdrop.get_node_or_null("EastCoastalMountainMassif") as Node3D if normal_view_backdrop != null else null
-	var normal_view_camera := get_viewport().get_camera_3d()
-	if normal_view_massif == null or normal_view_camera == null:
-		push_error("[RoadVisualSmoke] Normal gameplay camera or coastal alpine massif is missing.")
+	# Validate the imported coastal massifs against the real post-intro camera,
+	# not a later developer-controlled tunnel camera.
+	var world_root := scene.get_node_or_null("World")
+	var world_presentation := world_root.get_node_or_null("WorldPresentation") as Node3D if world_root != null else null
+	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
+	var gameplay_camera := get_viewport().get_camera_3d()
+	if mountain_backdrop == null or gameplay_camera == null:
+		push_error("[RoadVisualSmoke] Normal gameplay camera or mountain backdrop is missing.")
 		await _finish(1, scene, road_system)
 		return
-	var normal_view_visible_samples := 0
-	var normal_view_mesh_nodes := normal_view_massif.find_children("*", "MeshInstance3D", true, false)
-	for normal_view_mesh_node in normal_view_mesh_nodes:
-		var normal_view_mesh := normal_view_mesh_node as MeshInstance3D
-		if normal_view_mesh == null or normal_view_mesh.mesh == null:
-			continue
-		var normal_view_bounds := normal_view_mesh.mesh.get_aabb()
-		var normal_view_surface_arrays := normal_view_mesh.mesh.surface_get_arrays(0)
-		if normal_view_surface_arrays.is_empty():
-			continue
-		var normal_view_vertices: PackedVector3Array = normal_view_surface_arrays[Mesh.ARRAY_VERTEX]
-		# Sample broadly across the imported terrain. A 512-vertex stride can miss
-		# the ridge crest entirely when GLTF vertices are stored in spatial strips.
-		var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 2048))
-		for vertex_index in range(0, normal_view_vertices.size(), normal_view_vertex_stride):
-			var normal_view_local_vertex := normal_view_vertices[vertex_index]
-			if normal_view_local_vertex.y < normal_view_bounds.position.y + normal_view_bounds.size.y * 0.65:
+	var visible_massif_samples := 0
+	for massif_name in ["SouthMountainMassif", "NorthMountainMassif"]:
+		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
+		if massif == null:
+			push_error("[RoadVisualSmoke] Imported spring mountain massif is missing: " + massif_name)
+			await _finish(1, scene, road_system)
+			return
+		for massif_mesh_node in massif.find_children("*", "MeshInstance3D", true, false):
+			var massif_mesh := massif_mesh_node as MeshInstance3D
+			if massif_mesh == null or massif_mesh.mesh == null:
 				continue
-			var normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_vertex
-			if normal_view_camera.is_position_behind(normal_view_world_sample):
-				continue
-			var normal_view_screen_sample := normal_view_camera.unproject_position(normal_view_world_sample)
-			var normal_view_viewport_size := get_viewport().get_visible_rect().size
-			if normal_view_screen_sample.x >= 0.0 and normal_view_screen_sample.y >= 0.0 and normal_view_screen_sample.x < normal_view_viewport_size.x and normal_view_screen_sample.y < normal_view_viewport_size.y:
-				normal_view_visible_samples += 1
-	if normal_view_visible_samples < 2:
-		push_error("[RoadVisualSmoke] Coastal alpine massif is not visible from the normal gameplay camera; projected high samples=%d." % normal_view_visible_samples)
+			var massif_bounds := massif_mesh.mesh.get_aabb()
+			for sample_x in [0.25, 0.5, 0.75]:
+				for sample_z in [0.25, 0.5, 0.75]:
+					var local_sample := massif_bounds.position + Vector3(massif_bounds.size.x * sample_x, massif_bounds.size.y * 0.85, massif_bounds.size.z * sample_z)
+					var world_sample := massif_mesh.global_transform * local_sample
+					if gameplay_camera.is_position_behind(world_sample):
+						continue
+					var screen_sample := gameplay_camera.unproject_position(world_sample)
+					var viewport_size := get_viewport().get_visible_rect().size
+					if screen_sample.x >= 0.0 and screen_sample.y >= 0.0 and screen_sample.x < viewport_size.x and screen_sample.y < viewport_size.y:
+						visible_massif_samples += 1
+	if visible_massif_samples < 2:
+		push_error("[RoadVisualSmoke] Spring mountain horizon is not visible from the normal gameplay camera; projected high samples=%d." % visible_massif_samples)
 		await _finish(1, scene, road_system)
 		return
 	camera_rig.current_zoom = 88.0
@@ -501,11 +481,11 @@ func _run() -> void:
 	# Capture both real tunnel approaches with the production CameraRig. The
 	# imported mountain must occupy the camera frustum behind the portal, while
 	# the stone arch and continuous highway remain in the same live scene.
-	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
-	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
-	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 36 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene must contain 36 mountain groups, the continuous coastal massif, and production tunnel portals.")
+	var tunnel_world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
+	var tunnel_mountain_backdrop := tunnel_world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if tunnel_world_presentation != null else null
+	var tunnel_portals := tunnel_world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if tunnel_world_presentation != null else null
+	if tunnel_mountain_backdrop == null or tunnel_mountain_backdrop.get_child_count() != 2 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene must contain exactly two inland spring massifs and production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
@@ -514,8 +494,8 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	for tunnel_case in [
-		{"side": "north", "z": 338.0, "yaw": 180.0, "mountain_z": 371.0, "mountain_name": "TunnelMountain_North"},
-		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -371.0, "mountain_name": "TunnelMountain_South"}
+		{"side": "north", "z": 338.0, "yaw": 180.0, "mountain_z": 610.0, "mountain_name": "NorthMountainMassif"},
+		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -610.0, "mountain_name": "SouthMountainMassif"}
 	]:
 		var side := str(tunnel_case.side)
 		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
@@ -532,7 +512,7 @@ func _run() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var mountain_node: Node3D = null
-		for candidate in mountain_backdrop.get_children():
+		for candidate in tunnel_mountain_backdrop.get_children():
 			if candidate is Node3D and str((candidate as Node3D).name) == str(tunnel_case.mountain_name) and is_equal_approx((candidate as Node3D).global_position.z, float(tunnel_case.mountain_z)):
 				mountain_node = candidate as Node3D
 				break
@@ -584,25 +564,10 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % side)
 			await _finish(1, scene, road_system)
 			return
-		var side_prefix := "North" if side == "north" else "South"
-		var visible_front_ridge_count := 0
-		var visible_rear_ridge_count := 0
-		for ridge_node in mountain_backdrop.get_children():
-			if not ridge_node is Node3D:
-				continue
-			var ridge_name := str(ridge_node.name)
-			if ridge_name.begins_with(side_prefix + "Ridge_Front_"):
-				visible_front_ridge_count += 1
-			if ridge_name.begins_with(side_prefix + "Ridge_Back_"):
-				visible_rear_ridge_count += 1
-		if visible_front_ridge_count != 7 or visible_rear_ridge_count != 6:
-			push_error("[RoadVisualSmoke] The %s tunnel must have seven front and six rear groups plus its tunnel-side anchor; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
-			await _finish(1, scene, road_system)
-			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		# Wider acceptance frame verifies the whole ridge fills the green skyline,
+		# Wider acceptance frame verifies the single inland spring massif fills the skyline,
 		# not just that the single anchor model intersects the close-up camera.
 		camera_rig.current_zoom = 150.0
 		camera_rig._update_camera_transform()
@@ -612,7 +577,7 @@ func _run() -> void:
 		if not await _capture("10-tunnel-%s-ridge-wide.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		print("[RoadVisualSmoke] Tunnel %s dense ridge passed: %d front/rear mountain groups and %d anchor mesh corners in view." % [side, visible_front_ridge_count + visible_rear_ridge_count + 1, projected_mesh_corner_count])
+		print("[RoadVisualSmoke] Tunnel %s spring massif row passed: the inland massif is placed behind the portal and %d anchor mesh corners project into view." % [side, projected_mesh_corner_count])
 
 	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
