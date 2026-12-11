@@ -54,8 +54,11 @@ func _ready() -> void:
 	for mountain_contract in [
 		'const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")',
 		'const MOUNTAIN_MASSIF_LAYOUT := [',
-		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0)}',
-		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0)}',
+		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
+		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
+		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -150.0), "rotation_y_degrees": 90.0}',
+		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 150.0), "rotation_y_degrees": 90.0}',
+		'massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))',
 		'massif.scale = Vector3(0.06, 0.0883, 0.0883)',
 		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
 		'sky_material.ground_horizon_color = sky_material.sky_horizon_color',
@@ -67,17 +70,20 @@ func _ready() -> void:
 			return
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 2:
-		push_error("[VisualPresentationSmoke] Backdrop must contain exactly two inland spring massifs behind the tunnel rows")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 4:
+		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments enclosing the inland west/north/south sides while leaving the eastern sea open")
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
 		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
-		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0)
+		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0),
+		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -150.0),
+		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 150.0)
 	}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
-		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3(0.06, 0.0883, 0.0883)) > 0.001:
+		var expected_yaw := 90.0 if massif_name.begins_with("West") else 0.0
+		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or absf(massif.rotation_degrees.y - expected_yaw) > 0.01 or massif.scale.distance_to(Vector3(0.06, 0.0883, 0.0883)) > 0.001:
 			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
 			get_tree().quit(1)
 			return
@@ -110,7 +116,7 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
 			get_tree().quit(1)
 			return
-	print("[VisualPresentationSmoke] Two imported spring massifs cover the north/south tunnel horizon without extending over the sea")
+	print("[VisualPresentationSmoke] Four imported spring massifs enclose the west/north/south sides and preserve the eastern sea opening")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
@@ -926,6 +932,11 @@ func _ready() -> void:
 		return
 	if not ocean_source.contains("beach.mesh = _create_sandy_beach_mesh()") or not ocean_source.contains("foam.mesh = _create_shoreline_foam_mesh()"):
 		push_error("[VisualPresentationSmoke] Production beach and surf builders must attach the tested mesh geometry")
+	if not ocean_source.contains("float cross_wave") or not ocean_source.contains("float glint_pattern") or not ocean_source.contains("vec3 clear_turquoise") or not ocean_source.contains("float foam_breakup"):
+		push_error("[VisualPresentationSmoke] Pacific water must retain layered directional waves, natural turquoise shallows, specular glints and animated broken surf")
+		main_instance.free()
+		get_tree().quit(1)
+		return
 		main_instance.free()
 		get_tree().quit(1)
 		return
