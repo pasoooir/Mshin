@@ -39,9 +39,9 @@ func _ready() -> void:
 	for mountain_contract in [
 		"func _build_mountain_backdrop()",
 		"func _add_mountain_backdrop_piece(",
-		"const MOUNTAIN_EAST_WEST_Z := [-315.0, -210.0, -105.0, 0.0, 105.0, 210.0, 315.0]",
-		"Vector3(-428.0, 0.0, z)",
-		"Vector3(428.0, 0.0, z)",
+		"const MOUNTAIN_EAST_WEST_Z := [-270.0, -180.0, -90.0, 0.0, 90.0, 180.0, 270.0]",
+		"Vector3(-165.0, 0.0, z)",
+		"Vector3(145.0, 0.0, z)",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
 		"const MOUNTAIN_BACKDROP_SCALE := 6.8"
 	]:
@@ -52,7 +52,7 @@ func _ready() -> void:
 	# Exercise the production builder, not only its source-code strings. The
 	# headless scene skips visual startup, so invoke the same builder explicitly
 	# and verify all fourteen imported mountain instances are actually attached
-	# at the east/west perimeter with renderable mesh children.
+	# inside the visible east/west backdrop envelope with renderable mesh children.
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
 	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 14:
@@ -65,12 +65,12 @@ func _ready() -> void:
 		var mountain_instance := mountain_backdrop.get_child(mountain_index) as Node3D
 		if not is_instance_valid(mountain_instance):
 			continue
-		if is_equal_approx(mountain_instance.position.x, -428.0):
+		if is_equal_approx(mountain_instance.position.x, -165.0):
 			west_mountain_count += 1
-		elif is_equal_approx(mountain_instance.position.x, 428.0):
+		elif is_equal_approx(mountain_instance.position.x, 145.0):
 			east_mountain_count += 1
 		else:
-			push_error("[VisualPresentationSmoke] Mountain instance escaped the east/west perimeter")
+			push_error("[VisualPresentationSmoke] Mountain instance escaped the visible east/west backdrop envelope")
 			get_tree().quit(1)
 			return
 		var instance_meshes := mountain_instance.find_children("*", "MeshInstance3D", true, false)
@@ -86,10 +86,10 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if west_mountain_count != 7 or east_mountain_count != 7:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must distribute seven instances on each east/west side")
+		push_error("[VisualPresentationSmoke] Mountain backdrop must distribute seven instances on each visible east/west side")
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Production mountain builder created 7 west + 7 east renderable instances")
+	print("[VisualPresentationSmoke] Production mountain builder created 7 west + 7 east renderable instances inside the camera framing envelope")
 	print("[VisualPresentationSmoke] Imported mountain backdrop mesh and perimeter placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
