@@ -932,11 +932,11 @@ func _ready() -> void:
 		return
 	if not ocean_source.contains("beach.mesh = _create_sandy_beach_mesh()") or not ocean_source.contains("foam.mesh = _create_shoreline_foam_mesh()"):
 		push_error("[VisualPresentationSmoke] Production beach and surf builders must attach the tested mesh geometry")
-	if not ocean_source.contains("float cross_wave") or not ocean_source.contains("float glint_pattern") or not ocean_source.contains("vec3 clear_turquoise") or not ocean_source.contains("float foam_breakup"):
-		push_error("[VisualPresentationSmoke] Pacific water must retain layered directional waves, natural turquoise shallows, specular glints and animated broken surf")
 		main_instance.free()
 		get_tree().quit(1)
 		return
+	if not ocean_source.contains("float cross_wave") or not ocean_source.contains("float glint_pattern") or not ocean_source.contains("vec3 clear_turquoise") or not ocean_source.contains("float foam_breakup"):
+		push_error("[VisualPresentationSmoke] Pacific water must retain layered directional waves, natural turquoise shallows, specular glints and animated broken surf")
 		main_instance.free()
 		get_tree().quit(1)
 		return
