@@ -48,6 +48,10 @@ func _ready() -> void:
 	for mountain_contract in [
 		"const MOUNTAIN_BACKDROP_LAYOUT := [",
 		"WestMountain_06",
+		"EastMountain_06",
+		"Vector3(140.0, 0.0, 276.0)",
+		"sky_material.ground_horizon_color = sky_material.sky_horizon_color",
+		"sky_material.ground_bottom_color = sky_material.sky_horizon_color",
 		"NorthRidge_Front_06",
 		"SouthRidge_Back_05",
 		'{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0)',
@@ -68,13 +72,14 @@ func _ready() -> void:
 	# existing north/south tunnel portal, not on the east/west city edges.
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 35:
-		push_error("[VisualPresentationSmoke] Production builder must create 35 mountain groups: two tunnel anchors, fourteen additional front-ridge groups, twelve rear-ridge groups and seven western segments")
+	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 42:
+		push_error("[VisualPresentationSmoke] Production builder must create 42 mountain groups: two tunnel anchors, fourteen front-ridge groups, twelve rear-ridge groups, and seven segments on each side perimeter")
 		get_tree().quit(1)
 		return
 	var south_mountain_count := 0
 	var north_mountain_count := 0
 	var west_perimeter_count := 0
+	var east_perimeter_count := 0
 	var front_ridge_count := 0
 	var rear_ridge_count := 0
 	var observed_scales: Dictionary = {}
@@ -88,12 +93,14 @@ func _ready() -> void:
 			north_mountain_count += 1
 		elif mountain_instance.position.x <= -430.0 and absf(mountain_instance.position.z) <= 270.0:
 			west_perimeter_count += 1
+		elif mountain_instance.name.begins_with("EastMountain_") and mountain_instance.position.x >= 130.0 and absf(mountain_instance.position.z) <= 280.0:
+			east_perimeter_count += 1
 		elif is_equal_approx(absf(mountain_instance.position.z), 390.0):
 			front_ridge_count += 1
 		elif is_equal_approx(absf(mountain_instance.position.z), 440.0):
 			rear_ridge_count += 1
 		else:
-			push_error("[VisualPresentationSmoke] Mountain group escaped the tunnel-aligned front/rear ridge or western perimeter")
+			push_error("[VisualPresentationSmoke] Mountain group escaped the tunnel-aligned ridges or east/west perimeter")
 			get_tree().quit(1)
 			return
 		observed_scales[snappedf(mountain_instance.scale.x, 0.1)] = true
@@ -123,8 +130,8 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Perimeter mountain has no visible renderable imported mesh")
 			get_tree().quit(1)
 			return
-	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or front_ridge_count != 14 or rear_ridge_count != 12 or observed_scales.size() < 8:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 14 front-ridge groups, 12 rear-ridge groups, seven western segments and at least eight scales")
+	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or east_perimeter_count != 7 or front_ridge_count != 14 or rear_ridge_count != 12 or observed_scales.size() < 8:
+		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 14 front-ridge groups, 12 rear-ridge groups, seven west and seven east perimeter segments, and at least eight scales")
 		get_tree().quit(1)
 		return
 	if not mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false).is_empty():
