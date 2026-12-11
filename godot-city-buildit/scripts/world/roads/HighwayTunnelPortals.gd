@@ -23,17 +23,10 @@ static func build(parent: Node3D) -> Node3D:
 static func _build_portal(root: Node3D, direction: float) -> void:
 	var portal_z := direction * PORTAL_OFFSET_Z
 	var end_z := direction * HIGHWAY_END_Z
-	var mountain_material := _material(Color("#718267"), 1.0)
-	var rock_material := _material(Color("#817B68"), 1.0)
 	var concrete_material := _material(Color("#B5B0A1"), 0.96)
 	var inner_material := _material(Color("#343B3A"), 1.0)
 	var shadow_material := _material(Color("#111918"), 1.0)
 
-	# Rounded low-poly hills frame the motorway without changing its alignment.
-	_add_hill(root, "MountainShoulderOuter_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - 81.0, 12.0, direction * 369.0), Vector3(42.0, 23.0, 58.0), mountain_material)
-	_add_hill(root, "MountainShoulderInner_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + 81.0, 12.0, direction * 369.0), Vector3(42.0, 23.0, 58.0), rock_material)
-	# The crown sits above the portal arch; the road corridor remains open below it.
-	_add_hill(root, "MountainCrown_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X, 28.0, direction * 371.0), Vector3(78.0, 18.0, 60.0), mountain_material)
 
 	_add_dark_arch(root, "TunnelDarkOpening_%s" % _side_name(direction), portal_z + direction * 0.56, shadow_material)
 	_add_arch_ring(root, "TunnelPortalStone_%s" % _side_name(direction), portal_z, concrete_material, 0.95)
@@ -50,22 +43,6 @@ static func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	result.albedo_color = color
 	result.roughness = roughness
 	return result
-
-
-static func _add_hill(parent: Node3D, node_name: String, origin: Vector3, dimensions: Vector3, material: Material) -> void:
-	var instance := MeshInstance3D.new()
-	instance.name = node_name
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = 14
-	mesh.rings = 8
-	instance.mesh = mesh
-	instance.position = origin
-	instance.scale = dimensions
-	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(instance)
 
 
 static func _add_box(parent: Node3D, node_name: String, origin: Vector3, dimensions: Vector3, material: Material, rotation_z: float = 0.0) -> void:

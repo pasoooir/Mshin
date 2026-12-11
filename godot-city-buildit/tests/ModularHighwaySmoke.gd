@@ -110,10 +110,11 @@ func _initialize() -> void:
 		"func _add_arch_ring(",
 		"func _add_dark_arch(",
 		"func _add_tunnel_interior(",
-		"MountainCrown_",
-		"TunnelPortalStone_"
+		"TunnelPortalStone_",
+		"TunnelRoadEndShadow_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
+	_expect(not portal_source.contains("_add_hill(root"), "Tunnel mountain mass must use the imported 3D mountain asset, not placeholder sphere hills.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")

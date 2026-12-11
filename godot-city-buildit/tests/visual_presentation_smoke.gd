@@ -37,60 +37,55 @@ func _ready() -> void:
 		return
 	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for mountain_contract in [
-		"func _build_mountain_backdrop()",
-		"func _add_mountain_backdrop_piece(",
-		"const MOUNTAIN_EAST_WEST_Z := [-270.0, -180.0, -90.0, 0.0, 90.0, 180.0, 270.0]",
-		"Vector3(-165.0, 0.0, z)",
-		"Vector3(145.0, 0.0, z)",
-		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"const MOUNTAIN_BACKDROP_SCALE := 6.8"
+		"const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]",
+		"const MOUNTAIN_BACKDROP_SCALE := 6.8",
+		"Vector3(-85.0, 0.0, MOUNTAIN_TUNNEL_Z[index])",
+		"mountain.rotation_degrees.y = 0.0",
+		"TunnelMountain_",
+		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF"
 	]:
 		if not mountain_source.contains(mountain_contract):
-			push_error("[VisualPresentationSmoke] Mountain perimeter placement contract missing: %s" % mountain_contract)
+			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
 			get_tree().quit(1)
 			return
-	# Exercise the production builder, not only its source-code strings. The
-	# headless scene skips visual startup, so invoke the same builder explicitly
-	# and verify all fourteen imported mountain instances are actually attached
-	# inside the visible east/west backdrop envelope with renderable mesh children.
+	# Exercise the real builder and verify a mountain is attached behind each
+	# existing north/south tunnel portal, not on the east/west city edges.
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 14:
-		push_error("[VisualPresentationSmoke] Production mountain builder must create fourteen east/west mountain instances")
+	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 2:
+		push_error("[VisualPresentationSmoke] Production builder must create exactly two tunnel-aligned mountain ranges")
 		get_tree().quit(1)
 		return
-	var west_mountain_count := 0
-	var east_mountain_count := 0
+	var south_mountain_count := 0
+	var north_mountain_count := 0
 	for mountain_index in range(mountain_backdrop.get_child_count()):
 		var mountain_instance := mountain_backdrop.get_child(mountain_index) as Node3D
 		if not is_instance_valid(mountain_instance):
 			continue
-		if is_equal_approx(mountain_instance.position.x, -165.0):
-			west_mountain_count += 1
-		elif is_equal_approx(mountain_instance.position.x, 145.0):
-			east_mountain_count += 1
+		if is_equal_approx(mountain_instance.position.x, -85.0) and is_equal_approx(mountain_instance.position.z, -371.0):
+			south_mountain_count += 1
+		elif is_equal_approx(mountain_instance.position.x, -85.0) and is_equal_approx(mountain_instance.position.z, 371.0):
+			north_mountain_count += 1
 		else:
-			push_error("[VisualPresentationSmoke] Mountain instance escaped the visible east/west backdrop envelope")
+			push_error("[VisualPresentationSmoke] Mountain range is not aligned behind a north/south highway tunnel")
 			get_tree().quit(1)
 			return
 		var instance_meshes := mountain_instance.find_children("*", "MeshInstance3D", true, false)
 		var instance_has_renderable_mesh := false
 		for instance_mesh_node in instance_meshes:
 			var instance_mesh := instance_mesh_node as MeshInstance3D
-			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and not instance_mesh.visible:
-				continue
-			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0:
+			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and instance_mesh.visible:
 				instance_has_renderable_mesh = true
 		if not instance_has_renderable_mesh:
-			push_error("[VisualPresentationSmoke] Production mountain instance has no visible renderable mesh")
+			push_error("[VisualPresentationSmoke] Tunnel mountain has no visible renderable imported mesh")
 			get_tree().quit(1)
 			return
-	if west_mountain_count != 7 or east_mountain_count != 7:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must distribute seven instances on each visible east/west side")
+	if south_mountain_count != 1 or north_mountain_count != 1:
+		push_error("[VisualPresentationSmoke] One imported mountain range must frame each highway tunnel portal")
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Production mountain builder created 7 west + 7 east renderable instances inside the camera framing envelope")
-	print("[VisualPresentationSmoke] Imported mountain backdrop mesh and perimeter placement contract passed")
+	print("[VisualPresentationSmoke] Imported mountain ranges align behind both north/south highway tunnel portals")
+	print("[VisualPresentationSmoke] Tunnel mountain mesh placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
