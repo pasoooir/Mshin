@@ -39,9 +39,9 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	var normal_view_world_root := scene.get_node_or_null("World")
-	var normal_view_presentation := normal_view_world_root.get_node_or_null("WorldPresentation") as Node3D if world_root != null else null
-	var normal_view_backdrop := normal_view_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
-	var normal_view_massif := normal_view_backdrop.get_node_or_null("EastCoastalMountainMassif") as Node3D if mountain_backdrop != null else null
+	var normal_view_presentation := normal_view_world_root.get_node_or_null("WorldPresentation") as Node3D if normal_view_world_root != null else null
+	var normal_view_backdrop := normal_view_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if normal_view_presentation != null else null
+	var normal_view_massif := normal_view_backdrop.get_node_or_null("EastCoastalMountainMassif") as Node3D if normal_view_backdrop != null else null
 	var normal_view_camera := get_viewport().get_camera_3d()
 	if normal_view_massif == null or normal_view_camera == null:
 		push_error("[RoadVisualSmoke] Normal gameplay camera or coastal alpine massif is missing.")
@@ -56,12 +56,12 @@ func _run() -> void:
 		var normal_view_bounds := normal_view_mesh.mesh.get_aabb()
 		for sample_x in [0.25, 0.5, 0.75]:
 			for sample_z in [0.25, 0.5, 0.75]:
-				var normal_view_normal_view_local_sample := normal_view_bounds.position + Vector3(normal_view_bounds.size.x * sample_x, normal_view_bounds.size.y * 0.85, normal_view_bounds.size.z * sample_z)
-				var normal_view_normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_sample
+				var normal_view_local_sample := normal_view_bounds.position + Vector3(normal_view_bounds.size.x * sample_x, normal_view_bounds.size.y * 0.85, normal_view_bounds.size.z * sample_z)
+				var normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_sample
 				if normal_view_camera.is_position_behind(normal_view_world_sample):
 					continue
-				var normal_view_normal_view_screen_sample := normal_view_camera.unproject_position(normal_view_world_sample)
-				var normal_view_normal_view_viewport_size := get_viewport().get_visible_rect().size
+				var normal_view_screen_sample := normal_view_camera.unproject_position(normal_view_world_sample)
+				var normal_view_viewport_size := get_viewport().get_visible_rect().size
 				if normal_view_screen_sample.x >= 0.0 and normal_view_screen_sample.y >= 0.0 and normal_view_screen_sample.x < normal_view_viewport_size.x and normal_view_screen_sample.y < normal_view_viewport_size.y:
 					normal_view_visible_samples += 1
 	if normal_view_visible_samples < 2:
