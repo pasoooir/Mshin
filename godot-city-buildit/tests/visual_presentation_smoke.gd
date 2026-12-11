@@ -76,7 +76,7 @@ func _ready() -> void:
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
 	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 43:
-		push_error("[VisualPresentationSmoke] Production builder must create 36 mountain groups: two tunnel anchors, sixteen front-ridge groups, sixteen rear-ridge groups, seven western segments, and two overlapping east coastal massifs")
+		push_error("[VisualPresentationSmoke] Production builder must create 43 mountain groups: two tunnel anchors, sixteen front-ridge groups, sixteen rear-ridge groups, seven western segments, and two overlapping east coastal massifs")
 		get_tree().quit(1)
 		return
 	var south_mountain_count := 0
@@ -138,7 +138,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or east_massif_count != 2 or front_ridge_count != 16 or rear_ridge_count != 16 or observed_scales.size() < 8:
-		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 16 front-ridge groups, 16 rear-ridge groups, seven west perimeter groups, one continuous east massif, and varied scales")
+		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 16 front-ridge groups, 16 rear-ridge groups, seven west perimeter groups, two overlapping east massifs, and varied scales")
 		get_tree().quit(1)
 		return
 	if not mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false).is_empty():
