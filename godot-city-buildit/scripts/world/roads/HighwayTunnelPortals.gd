@@ -25,10 +25,11 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var end_z := direction * HIGHWAY_END_Z
 	var concrete_material := _material(Color("#B5B0A1"), 0.96)
 	var inner_material := _material(Color("#343B3A"), 1.0)
-	var shadow_material := _material(Color("#111918"), 1.0)
+	var shadow_material := _material(Color("#020304"), 1.0)
+	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
-	_add_dark_arch(root, "TunnelDarkOpening_%s" % _side_name(direction), portal_z + direction * 0.56, shadow_material)
+	_add_dark_arch(root, "TunnelDarkOpening_%s" % _side_name(direction), portal_z - direction * 0.56, shadow_material)
 	_add_arch_ring(root, "TunnelPortalStone_%s" % _side_name(direction), portal_z, concrete_material, 0.95)
 	_add_tunnel_interior(root, direction, portal_z, end_z, inner_material)
 	_add_box(root, "TunnelRoadEndShadow_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X, 0.19, end_z), Vector3(PORTAL_HALF_WIDTH * 2.0 - 1.0, 0.025, 0.12), shadow_material)
@@ -100,6 +101,8 @@ static func _add_dark_arch(parent: Node3D, node_name: String, portal_z: float, m
 	instance.name = node_name
 	instance.mesh = surface.commit()
 	instance.material_override = material
+	if material is StandardMaterial3D:
+		(material as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 
