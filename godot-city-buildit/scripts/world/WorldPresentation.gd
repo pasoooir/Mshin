@@ -236,6 +236,7 @@ func _build_mountain_backdrop() -> void:
 
 	var mountain_material := StandardMaterial3D.new()
 	mountain_material.albedo_color = Color(0.31, 0.33, 0.35)
+	mountain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mountain_material.roughness = 1.0
 	mountain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mountain_data in MOUNTAIN_BACKDROP_LAYOUT:
@@ -273,6 +274,7 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 		for layer in range(3):
 			var ridge_material := StandardMaterial3D.new()
 			ridge_material.albedo_color = ridge_colors[layer]
+			ridge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			ridge_material.roughness = 1.0
 			ridge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 			var ridge_name := "ContinuousGrayRidge_%s_%d" % [side, layer]

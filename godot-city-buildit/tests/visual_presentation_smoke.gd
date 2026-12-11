@@ -56,6 +56,8 @@ func _ready() -> void:
 		"Color(\"#51565A\")",
 		"geometry.material_override = mountain_material",
 		"mountain_material.albedo_color = Color(0.31, 0.33, 0.35)",
+		"mountain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
+		"ridge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
 		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
 		"ridge.scale = Vector3(1.0, 2.2, 1.0)",
 		"Color(0.28, 0.30, 0.32)",
