@@ -467,10 +467,10 @@ func _run() -> void:
 	]:
 		var side := str(tunnel_case.side)
 		# Aim from the inland tunnel approach directly toward the corresponding
-		# massif. Keep yaw inside the production +/-170 degree limit and update
+		# massif, centered on the highway axis X=-85 m. Keep yaw inside the production +/-170 degree limit and update
 		# the smoothing target as well as the current pivot, otherwise _process()
 		# eases the test camera back toward the gameplay yaw during these frames.
-		var target := Vector3(-170.0, 0.0, float(tunnel_case.z))
+		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
 		camera_rig.pan_velocity = Vector2.ZERO
 		camera_rig.is_focus_animating = false
 		camera_rig.global_position = target

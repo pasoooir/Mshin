@@ -54,9 +54,9 @@ func _ready() -> void:
 	for mountain_contract in [
 		'const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")',
 		'const MOUNTAIN_MASSIF_LAYOUT := [',
-		'{"name": "SouthMountainMassif", "position": Vector3(-170.0, 0.0, -610.0)}',
-		'{"name": "NorthMountainMassif", "position": Vector3(-170.0, 0.0, 610.0)}',
-		'massif.scale = Vector3.ONE * 0.0883',
+		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0)}',
+		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0)}',
+		'massif.scale = Vector3(0.06, 0.0883, 0.0883)',
 		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
 		'sky_material.ground_horizon_color = sky_material.sky_horizon_color',
 		'sky_material.ground_bottom_color = sky_material.sky_horizon_color'
@@ -72,12 +72,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
-		"SouthMountainMassif": Vector3(-170.0, 0.0, -610.0),
-		"NorthMountainMassif": Vector3(-170.0, 0.0, 610.0)
+		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
+		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0)
 	}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
-		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3.ONE * 0.0883) > 0.001:
+		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3(0.06, 0.0883, 0.0883)) > 0.001:
 			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
 			get_tree().quit(1)
 			return
