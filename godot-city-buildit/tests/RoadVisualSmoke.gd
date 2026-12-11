@@ -463,7 +463,7 @@ func _run() -> void:
 		return
 	for tunnel_case in [
 		{"side": "north", "z": 338.0, "yaw": 170.0, "mountain_z": 610.0, "mountain_name": "NorthMountainMassif"},
-		{"side": "south", "z": -338.0, "yaw": -170.0, "mountain_z": -610.0, "mountain_name": "SouthMountainMassif"}
+		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -610.0, "mountain_name": "SouthMountainMassif"}
 	]:
 		var side := str(tunnel_case.side)
 		# Aim from the inland tunnel approach directly toward the corresponding
