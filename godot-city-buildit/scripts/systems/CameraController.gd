@@ -258,6 +258,7 @@ func _on_focus_tween_finished() -> void:
 		_saved_view_valid = false
 	_restore_after_focus_tween = false
 	_refresh_processing()
+	_publish_camera_acceptance_state()
 
 func _cancel_focus_transition(clear_snapshot: bool) -> void:
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
