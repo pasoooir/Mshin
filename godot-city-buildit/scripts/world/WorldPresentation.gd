@@ -132,27 +132,29 @@ func _yield_startup_frame(stage: String) -> void:
 func _publish_web_loading_phase(stage: String) -> void:
 	if not OS.has_feature("web"):
 		return
+	# _yield_startup_frame() runs after a stage is built, so its label names
+	# the next operation that will occupy the main thread.
 	var stage_progress := {
-		"environment": 8,
-		"terrain": 18,
-		"city-grid": 30,
-		"highway": 40,
-		"landmarks": 50,
-		"beach": 60,
-		"shoreline": 70,
-		"coastal-details": 80,
-		"world-ready": 88
+		"environment": 12,
+		"terrain": 24,
+		"city-grid": 36,
+		"highway": 46,
+		"landmarks": 56,
+		"beach": 66,
+		"shoreline": 76,
+		"coastal-details": 86,
+		"world-ready": 90
 	}
 	var stage_labels := {
-		"environment": "Preparing city environment",
-		"terrain": "Building flat city ground and coastline",
-		"city-grid": "Preparing buildable city blocks",
-		"highway": "Building the coastal highway",
-		"landmarks": "Loading landmark buildings",
-		"beach": "Preparing the beach",
-		"shoreline": "Finishing the shoreline",
-		"coastal-details": "Preparing coastal details",
-		"world-ready": "Restoring your city and preparing 3D vegetation"
+		"environment": "Building flat city ground and coastline",
+		"terrain": "Preparing buildable city blocks",
+		"city-grid": "Building the coastal highway",
+		"highway": "Loading landmark buildings",
+		"landmarks": "Preparing the beach",
+		"beach": "Finishing the shoreline",
+		"shoreline": "Preparing coastal details",
+		"coastal-details": "Restoring saved roads, buildings and land",
+		"world-ready": "Restoring your city and preparing imported 3D vegetation"
 	}
 	var label := str(stage_labels.get(stage, "Preparing your city"))
 	var percent := int(stage_progress.get(stage, 0))
