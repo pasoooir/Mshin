@@ -181,17 +181,42 @@ func _mark_presentation_ready() -> void:
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
 const MOUNTAIN_BACKDROP_SCALE := 6.8
 const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]
-# The imported range asset is reused at varied scales to build a continuous,
-# layered skyline around the dark-green outer boundary. The first two entries
-# are deliberately centered behind the motorway portals; the remaining ranges
-# close the western, north and south edges without entering the playable city.
+# Plan 2: two staggered rows of imported mountain-range groups behind each
+# tunnel. The front ridge fills the approach skyline; the second row closes
+# gaps between peaks. Seven western pieces retain the distant city perimeter.
+# The same imported GLB is instanced, not duplicated on disk, keeping mobile
+# memory use low while presenting varied sizes and alternating orientations.
 const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0), "scale": 6.8, "rotation_y": 0.0},
 	{"name": "TunnelMountain_North", "position": Vector3(-85.0, 0.0, 371.0), "scale": 6.8, "rotation_y": 0.0},
-	{"name": "SouthMountain_West", "position": Vector3(-265.0, 0.0, -371.0), "scale": 4.7, "rotation_y": 0.0},
-	{"name": "SouthMountain_East", "position": Vector3(92.0, 0.0, -371.0), "scale": 4.0, "rotation_y": 0.0},
-	{"name": "NorthMountain_West", "position": Vector3(-265.0, 0.0, 371.0), "scale": 4.2, "rotation_y": 0.0},
-	{"name": "NorthMountain_East", "position": Vector3(92.0, 0.0, 371.0), "scale": 4.8, "rotation_y": 0.0},
+	{"name": "SouthRidge_Front_00", "position": Vector3(-365.0, 0.0, -390.0), "scale": 3.8, "rotation_y": 0.0},
+	{"name": "SouthRidge_Front_01", "position": Vector3(-295.0, 0.0, -390.0), "scale": 4.2, "rotation_y": 180.0},
+	{"name": "SouthRidge_Front_02", "position": Vector3(-225.0, 0.0, -390.0), "scale": 3.6, "rotation_y": 0.0},
+	{"name": "SouthRidge_Front_03", "position": Vector3(-155.0, 0.0, -390.0), "scale": 4.4, "rotation_y": 180.0},
+	{"name": "SouthRidge_Front_04", "position": Vector3(-15.0, 0.0, -390.0), "scale": 4.8, "rotation_y": 0.0},
+	{"name": "SouthRidge_Front_05", "position": Vector3(55.0, 0.0, -390.0), "scale": 3.7, "rotation_y": 180.0},
+	{"name": "SouthRidge_Front_06", "position": Vector3(125.0, 0.0, -390.0), "scale": 4.3, "rotation_y": 0.0},
+	{"name": "SouthRidge_Front_07", "position": Vector3(195.0, 0.0, -390.0), "scale": 3.9, "rotation_y": 180.0},
+	{"name": "NorthRidge_Front_00", "position": Vector3(-365.0, 0.0, 390.0), "scale": 3.8, "rotation_y": 0.0},
+	{"name": "NorthRidge_Front_01", "position": Vector3(-295.0, 0.0, 390.0), "scale": 4.2, "rotation_y": 180.0},
+	{"name": "NorthRidge_Front_02", "position": Vector3(-225.0, 0.0, 390.0), "scale": 3.6, "rotation_y": 0.0},
+	{"name": "NorthRidge_Front_03", "position": Vector3(-155.0, 0.0, 390.0), "scale": 4.4, "rotation_y": 180.0},
+	{"name": "NorthRidge_Front_04", "position": Vector3(-15.0, 0.0, 390.0), "scale": 4.8, "rotation_y": 0.0},
+	{"name": "NorthRidge_Front_05", "position": Vector3(55.0, 0.0, 390.0), "scale": 3.7, "rotation_y": 180.0},
+	{"name": "NorthRidge_Front_06", "position": Vector3(125.0, 0.0, 390.0), "scale": 4.3, "rotation_y": 0.0},
+	{"name": "NorthRidge_Front_07", "position": Vector3(195.0, 0.0, 390.0), "scale": 3.9, "rotation_y": 180.0},
+	{"name": "SouthRidge_Back_00", "position": Vector3(-335.0, 0.0, -440.0), "scale": 3.2, "rotation_y": 0.0},
+	{"name": "SouthRidge_Back_01", "position": Vector3(-235.0, 0.0, -440.0), "scale": 3.6, "rotation_y": 180.0},
+	{"name": "SouthRidge_Back_02", "position": Vector3(-135.0, 0.0, -440.0), "scale": 3.3, "rotation_y": 0.0},
+	{"name": "SouthRidge_Back_03", "position": Vector3(-35.0, 0.0, -440.0), "scale": 3.7, "rotation_y": 180.0},
+	{"name": "SouthRidge_Back_04", "position": Vector3(65.0, 0.0, -440.0), "scale": 3.4, "rotation_y": 0.0},
+	{"name": "SouthRidge_Back_05", "position": Vector3(165.0, 0.0, -440.0), "scale": 3.5, "rotation_y": 180.0},
+	{"name": "NorthRidge_Back_00", "position": Vector3(-335.0, 0.0, 440.0), "scale": 3.2, "rotation_y": 0.0},
+	{"name": "NorthRidge_Back_01", "position": Vector3(-235.0, 0.0, 440.0), "scale": 3.6, "rotation_y": 180.0},
+	{"name": "NorthRidge_Back_02", "position": Vector3(-135.0, 0.0, 440.0), "scale": 3.3, "rotation_y": 0.0},
+	{"name": "NorthRidge_Back_03", "position": Vector3(-35.0, 0.0, 440.0), "scale": 3.7, "rotation_y": 180.0},
+	{"name": "NorthRidge_Back_04", "position": Vector3(65.0, 0.0, 440.0), "scale": 3.4, "rotation_y": 0.0},
+	{"name": "NorthRidge_Back_05", "position": Vector3(165.0, 0.0, 440.0), "scale": 3.5, "rotation_y": 180.0},
 	{"name": "WestMountain_00", "position": Vector3(-438.0, 0.0, -270.0), "scale": 4.2, "rotation_y": 90.0},
 	{"name": "WestMountain_01", "position": Vector3(-438.0, 0.0, -180.0), "scale": 3.5, "rotation_y": 90.0},
 	{"name": "WestMountain_02", "position": Vector3(-438.0, 0.0, -90.0), "scale": 4.6, "rotation_y": 90.0},
@@ -203,8 +228,8 @@ const MOUNTAIN_BACKDROP_LAYOUT := [
 
 
 func _build_mountain_backdrop() -> void:
-	# Keep the city surface perfectly flat. Only the distant perimeter receives
-	# imported 3D mountain meshes; no terrain displacement or ground texture is added.
+	# The playable city remains flat and untextured. Mountain scenery is placed
+	# only beyond the north/south tunnel ends and along the far western boundary.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
@@ -222,7 +247,6 @@ func _build_mountain_backdrop() -> void:
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
