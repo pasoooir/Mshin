@@ -91,10 +91,10 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	# Quality-scaled MultiMesh budgets. Every tier keeps all 68 authored
 	# species in rotation; Low repeats each family enough to read as real
 	# vegetation without falling back to a dense grass carpet.
-	var tree_count := 120 if quality == "low" else (160 if quality == "balanced" else 200)
+	var tree_count := 90 if quality == "low" else (160 if quality == "balanced" else 200)
 	var dead_tree_count := 15 if quality == "low" else (20 if quality == "balanced" else 25)
 	var shrub_count := 30 if quality == "low" else (45 if quality == "balanced" else 60)
-	var ground_count := 120 if quality == "low" else (200 if quality == "balanced" else 260)
+	var ground_count := 150 if quality == "low" else (200 if quality == "balanced" else 260)
 	var rock_count := 75 if quality == "low" else (115 if quality == "balanced" else 155)
 	# Place the sparse dead-tree species before the broadleaf/conifer canopy
 	# pass. Both are large props and share the global spacing ledger; placing
