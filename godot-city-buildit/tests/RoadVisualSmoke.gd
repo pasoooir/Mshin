@@ -420,8 +420,8 @@ func _run() -> void:
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
 	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 2 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene is missing the two imported tunnel mountains or production tunnel portals.")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 13 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene is missing the two tunnel anchors, perimeter mountain ranges or production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
@@ -488,6 +488,16 @@ func _run() -> void:
 				valid_portal_parts += 1
 		if valid_portal_parts < 18:
 			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [side, valid_portal_parts])
+			await _finish(1, scene, road_system)
+			return
+		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % ("North" if side == "north" else "South")) as MeshInstance3D
+		var dark_material := dark_opening.material_override as StandardMaterial3D if dark_opening != null else null
+		if dark_opening == null or dark_opening.mesh == null or dark_material == null:
+			push_error("[RoadVisualSmoke] Dark tunnel opening mesh/material is missing at the %s portal." % side)
+			await _finish(1, scene, road_system)
+			return
+		if dark_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or dark_material.cull_mode != BaseMaterial3D.CULL_DISABLED or dark_material.albedo_color.r > 0.02 or dark_material.albedo_color.g > 0.02 or dark_material.albedo_color.b > 0.025:
+			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % side)
 			await _finish(1, scene, road_system)
 			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
