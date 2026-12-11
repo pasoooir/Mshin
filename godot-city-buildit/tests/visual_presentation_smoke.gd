@@ -49,7 +49,12 @@ func _ready() -> void:
 		'{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0)',
 		"mountain.position = mountain_data.position",
 		"TunnelMountain_",
-		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF"
+		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
+		"func _build_continuous_gray_ridges(backdrop: Node3D)",
+		"func _create_continuous_gray_ridge_mesh(layer: int, phase: float)",
+		"ContinuousGrayRidge_%s_%d",
+		"Color(\"#51565A\")",
+		"geometry.material_override = mountain_material"
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
@@ -102,7 +107,16 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 16 front-ridge groups, 12 rear-ridge groups, seven western segments and at least eight scales")
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Imported mountain ranges form dense staggered north/south tunnel ridges and a western perimeter with varied heights")
+	var continuous_ridge_count := 0
+	for ridge_node in mountain_backdrop.find_children("ContinuousGrayRidge_*", "MeshInstance3D", true, false):
+		var ridge_mesh := ridge_node as MeshInstance3D
+		if ridge_mesh != null and ridge_mesh.mesh != null and ridge_mesh.mesh.get_surface_count() > 0 and ridge_mesh.material_override != null:
+			continuous_ridge_count += 1
+	if continuous_ridge_count != 6:
+		push_error("[VisualPresentationSmoke] Both tunnel horizons must be closed by six continuous gray ridge meshes; found %d" % continuous_ridge_count)
+		get_tree().quit(1)
+		return
+	print("[VisualPresentationSmoke] Six continuous gray ridge meshes close both north/south horizons")
 	print("[VisualPresentationSmoke] Tunnel mountain mesh placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [

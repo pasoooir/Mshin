@@ -234,6 +234,10 @@ func _build_mountain_backdrop() -> void:
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
 
+	var mountain_material := StandardMaterial3D.new()
+	mountain_material.albedo_color = Color("#747B80")
+	mountain_material.roughness = 1.0
+	mountain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mountain_data in MOUNTAIN_BACKDROP_LAYOUT:
 		var mountain := MountainRangeScene.instantiate() as Node3D
 		if not is_instance_valid(mountain):
@@ -247,6 +251,61 @@ func _build_mountain_backdrop() -> void:
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			geometry.material_override = mountain_material
+
+	# The imported GLB groups alone leave gaps in the skyline. Six continuous,
+	# staggered gray ridge silhouettes now close the entire north/south horizon.
+	_build_continuous_gray_ridges(backdrop)
+
+func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
+	var anchor := backdrop.get_node_or_null("TunnelMountain_North") as Node3D
+	if anchor == null:
+		push_error("[WorldPresentation] North tunnel mountain anchor is missing for continuous ridge geometry")
+		return
+	var ridge_material := StandardMaterial3D.new()
+	ridge_material.albedo_color = Color("#687176")
+	ridge_material.roughness = 1.0
+	ridge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for side in ["North", "South"]:
+		var direction := 1.0 if side == "North" else -1.0
+		for layer in range(3):
+			var ridge := MeshInstance3D.new()
+			ridge.name = "ContinuousGrayRidge_%s_%d" % [side, layer]
+			ridge.top_level = true
+		ridge.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
+		ridge.mesh = _create_continuous_gray_ridge_mesh(layer, 0.73 if side == "North" else 1.31)
+		ridge.material_override = ridge_material
+		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			anchor.add_child(ridge)
+
+func _create_continuous_gray_ridge_mesh(layer: int, phase: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SEGMENTS := 72
+	const LEFT_EDGE := -620.0
+	const TOTAL_WIDTH := 1040.0
+	var base_y := -12.0 - float(layer) * 2.0
+	for index in range(SEGMENTS):
+		var x0 := LEFT_EDGE + TOTAL_WIDTH * float(index) / float(SEGMENTS)
+		var x1 := LEFT_EDGE + TOTAL_WIDTH * float(index + 1) / float(SEGMENTS)
+		var wave0 := absf(sin(float(index) * 0.47 + phase + float(layer) * 0.83))
+		var wave1 := absf(sin(float(index + 1) * 0.47 + phase + float(layer) * 0.83))
+		var secondary0 := absf(sin(float(index) * 0.17 + phase * 1.7))
+		var secondary1 := absf(sin(float(index + 1) * 0.17 + phase * 1.7))
+		var y0 := 34.0 + wave0 * (38.0 - float(layer) * 4.0) + secondary0 * 24.0
+		var y1 := 34.0 + wave1 * (38.0 - float(layer) * 4.0) + secondary1 * 24.0
+		var base0 := Vector3(x0, base_y, 0.0)
+		var base1 := Vector3(x1, base_y, 0.0)
+		var peak0 := Vector3(x0, y0, 0.0)
+		var peak1 := Vector3(x1, y1, 0.0)
+		surface.add_vertex(base0)
+		surface.add_vertex(peak0)
+		surface.add_vertex(base1)
+		surface.add_vertex(peak0)
+		surface.add_vertex(peak1)
+		surface.add_vertex(base1)
+	surface.generate_normals()
+	return surface.commit()
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -312,14 +371,14 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			# Pacific coastal climate: clear blue sky, luminous horizon and rich green land.
 			sky_material.sky_top_color = Color("#287BB0")
 			sky_material.sky_horizon_color = Color("#B8D9D1")
-			sky_material.ground_bottom_color = Color("#245A35")
-			sky_material.ground_horizon_color = Color("#A4C98D")
+			sky_material.ground_bottom_color = Color("#51565A")
+			sky_material.ground_horizon_color = Color("#858B8F")
 			environment.fog_light_color = Color("#C7E5D5")
 		_:
 			sky_material.sky_top_color = Color("#287BB0")
 			sky_material.sky_horizon_color = Color("#B8D9D1")
-			sky_material.ground_bottom_color = Color("#315B39")
-			sky_material.ground_horizon_color = Color("#83A96F")
+			sky_material.ground_bottom_color = Color("#51565A")
+			sky_material.ground_horizon_color = Color("#858B8F")
 			environment.fog_light_color = Color("#C0D8C4")
 
 func _on_region_changed(_region_id: String) -> void:
