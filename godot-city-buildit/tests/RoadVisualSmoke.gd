@@ -35,6 +35,22 @@ func _run() -> void:
 	# Capture the real post-intro gameplay composition before any test camera
 	# manipulation. These are production WebGL frames, not editor previews.
 	await get_tree().create_timer(2.7).timeout
+	# The CI profile can restore a progressed save with a close-up camera view.
+	# Re-establish the production startup framing so the horizon test measures
+	# the real first-play camera, not an unrelated saved/tutorial camera state.
+	camera_rig.current_zoom = 110.0
+	camera_rig.global_position = Vector3(25.0, 0.0, 0.0)
+	camera_rig.camera_pitch_degrees = 42.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
+	camera_rig._orbit_target_degrees = -45.0
+	camera_rig._tilt_target_degrees = 42.0
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig.focus_zoom_target = -1.0
+	camera_rig.is_focus_animating = false
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig._update_camera_transform()
+	for _frame in range(3):
+		await get_tree().process_frame
 	if not await _capture("11-mountain-horizon-normal-camera.png"):
 		await _finish(1, scene, road_system)
 		return
