@@ -50,7 +50,7 @@ func _ready() -> void:
 		"mountain.position = mountain_data.position",
 		"TunnelMountain_",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"func _build_continuous_gray_ridges(backdrop: Node3D)",
+		"func _build_continuous_gray_ridges(backdrop: Node3D, mountain_material: Material)",
 		"func _create_continuous_gray_ridge_mesh(layer: int, phase: float)",
 		"ContinuousGrayRidge_%s_%d",
 		"Color(\"#51565A\")",
@@ -118,7 +118,7 @@ func _ready() -> void:
 		if ridge == null:
 			continue
 		if DisplayServer.get_name() == "headless":
-			if ridge.has_meta("ridge_mesh_builder") and ridge.has_meta("ridge_side") and ridge.has_meta("ridge_layer"):
+			if ridge.has_meta("ridge_mesh_builder") and ridge.has_meta("ridge_side") and ridge.has_meta("ridge_layer") and ridge.has_meta("ridge_uses_imported_material"):
 				continuous_ridge_count += 1
 		elif ridge is MeshInstance3D:
 			var ridge_mesh := ridge as MeshInstance3D
