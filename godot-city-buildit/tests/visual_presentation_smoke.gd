@@ -49,6 +49,47 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Mountain perimeter placement contract missing: %s" % mountain_contract)
 			get_tree().quit(1)
 			return
+	# Exercise the production builder, not only its source-code strings. The
+	# headless scene skips visual startup, so invoke the same builder explicitly
+	# and verify all fourteen imported mountain instances are actually attached
+	# at the east/west perimeter with renderable mesh children.
+	presentation._build_mountain_backdrop()
+	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
+	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 14:
+		push_error("[VisualPresentationSmoke] Production mountain builder must create fourteen east/west mountain instances")
+		get_tree().quit(1)
+		return
+	var west_mountain_count := 0
+	var east_mountain_count := 0
+	for mountain_index in range(mountain_backdrop.get_child_count()):
+		var mountain_instance := mountain_backdrop.get_child(mountain_index) as Node3D
+		if not is_instance_valid(mountain_instance):
+			continue
+		if is_equal_approx(mountain_instance.position.x, -428.0):
+			west_mountain_count += 1
+		elif is_equal_approx(mountain_instance.position.x, 428.0):
+			east_mountain_count += 1
+		else:
+			push_error("[VisualPresentationSmoke] Mountain instance escaped the east/west perimeter")
+			get_tree().quit(1)
+			return
+		var instance_meshes := mountain_instance.find_children("*", "MeshInstance3D", true, false)
+		var instance_has_renderable_mesh := false
+		for instance_mesh_node in instance_meshes:
+			var instance_mesh := instance_mesh_node as MeshInstance3D
+			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0 and not instance_mesh.visible:
+				continue
+			if is_instance_valid(instance_mesh) and instance_mesh.mesh != null and instance_mesh.mesh.get_surface_count() > 0:
+				instance_has_renderable_mesh = true
+		if not instance_has_renderable_mesh:
+			push_error("[VisualPresentationSmoke] Production mountain instance has no visible renderable mesh")
+			get_tree().quit(1)
+			return
+	if west_mountain_count != 7 or east_mountain_count != 7:
+		push_error("[VisualPresentationSmoke] Mountain backdrop must distribute seven instances on each east/west side")
+		get_tree().quit(1)
+		return
+	print("[VisualPresentationSmoke] Production mountain builder created 7 west + 7 east renderable instances")
 	print("[VisualPresentationSmoke] Imported mountain backdrop mesh and perimeter placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
