@@ -50,9 +50,9 @@ func _ready() -> void:
 		"WestMountain_06",
 		"const MountainMassifScene: PackedScene = preload(\"res://assets/3d/glTF/mountain/mountain_new.glb\")",
 		"coastal_massif.name = \"EastCoastalMountainMassif\"",
-		"coastal_massif.position = Vector3(650.0, 0.0, 0.0)",
+		"coastal_massif.position = Vector3(310.0, 0.0, 0.0)",
 		"coastal_massif.rotation_degrees.y = 14.0",
-		"coastal_massif.scale = Vector3.ONE * 0.085",
+		"coastal_massif.scale = Vector3(0.06, 0.04, 0.12)",
 		"sky_material.ground_horizon_color = sky_material.sky_horizon_color",
 		"sky_material.ground_bottom_color = sky_material.sky_horizon_color",
 		"NorthRidge_Front_06",
@@ -96,7 +96,7 @@ func _ready() -> void:
 			north_mountain_count += 1
 		elif mountain_instance.position.x <= -430.0 and absf(mountain_instance.position.z) <= 270.0:
 			west_perimeter_count += 1
-		elif mountain_instance.name == "EastCoastalMountainMassif" and is_equal_approx(mountain_instance.position.x, 650.0) and is_equal_approx(mountain_instance.position.z, 0.0):
+		elif mountain_instance.name == "EastCoastalMountainMassif" and is_equal_approx(mountain_instance.position.x, 310.0) and is_equal_approx(mountain_instance.position.z, 0.0):
 			east_massif_count += 1
 		elif is_equal_approx(absf(mountain_instance.position.z), 390.0):
 			front_ridge_count += 1

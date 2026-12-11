@@ -35,7 +35,63 @@ func _run() -> void:
 	# Capture the real post-intro gameplay composition before any test camera
 	# manipulation. These are production WebGL frames, not editor previews.
 	await get_tree().create_timer(2.7).timeout
+	# The CI profile can restore a progressed save and leave a camera focus
+	# Tween running. Merely changing the rig fields below is insufficient:
+	# the live Tween continues writing its saved target on subsequent frames.
+	# Cancel that transition first, then establish a deterministic gameplay view.
+	camera_rig._cancel_focus_transition(true)
+	camera_rig.current_zoom = 110.0
+	camera_rig.global_position = Vector3(25.0, 0.0, 0.0)
+	camera_rig.camera_pitch_degrees = 42.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
+	camera_rig._orbit_target_degrees = -45.0
+	camera_rig._tilt_target_degrees = 42.0
+	camera_rig.focus_target = camera_rig.global_position
+	camera_rig.focus_zoom_target = -1.0
+	camera_rig.is_focus_animating = false
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig._update_camera_transform()
+	for _frame in range(3):
+		await get_tree().process_frame
 	if not await _capture("11-mountain-horizon-normal-camera.png"):
+		await _finish(1, scene, road_system)
+		return
+	var normal_view_world_root := scene.get_node_or_null("World")
+	var normal_view_presentation := normal_view_world_root.get_node_or_null("WorldPresentation") as Node3D if normal_view_world_root != null else null
+	var normal_view_backdrop := normal_view_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if normal_view_presentation != null else null
+	var normal_view_massif := normal_view_backdrop.get_node_or_null("EastCoastalMountainMassif") as Node3D if normal_view_backdrop != null else null
+	var normal_view_camera := get_viewport().get_camera_3d()
+	if normal_view_massif == null or normal_view_camera == null:
+		push_error("[RoadVisualSmoke] Normal gameplay camera or coastal alpine massif is missing.")
+		await _finish(1, scene, road_system)
+		return
+	var normal_view_visible_samples := 0
+	var normal_view_mesh_nodes := normal_view_massif.find_children("*", "MeshInstance3D", true, false)
+	for normal_view_mesh_node in normal_view_mesh_nodes:
+		var normal_view_mesh := normal_view_mesh_node as MeshInstance3D
+		if normal_view_mesh == null or normal_view_mesh.mesh == null:
+			continue
+		var normal_view_bounds := normal_view_mesh.mesh.get_aabb()
+		var normal_view_surface_arrays := normal_view_mesh.mesh.surface_get_arrays(0)
+		if normal_view_surface_arrays.is_empty():
+			continue
+		var normal_view_vertices: PackedVector3Array = normal_view_surface_arrays[Mesh.ARRAY_VERTEX]
+		# Sample broadly across the imported terrain. A 512-vertex stride can miss
+		# the ridge crest entirely when GLTF vertices are stored in spatial strips.
+		var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 2048))
+		for vertex_index in range(0, normal_view_vertices.size(), normal_view_vertex_stride):
+			var normal_view_local_vertex := normal_view_vertices[vertex_index]
+			if normal_view_local_vertex.y < normal_view_bounds.position.y + normal_view_bounds.size.y * 0.65:
+				continue
+			var normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_vertex
+			if normal_view_camera.is_position_behind(normal_view_world_sample):
+				continue
+			var normal_view_screen_sample := normal_view_camera.unproject_position(normal_view_world_sample)
+			var normal_view_viewport_size := get_viewport().get_visible_rect().size
+			if normal_view_screen_sample.x >= 0.0 and normal_view_screen_sample.y >= 0.0 and normal_view_screen_sample.x < normal_view_viewport_size.x and normal_view_screen_sample.y < normal_view_viewport_size.y:
+				normal_view_visible_samples += 1
+	if normal_view_visible_samples < 2:
+		push_error("[RoadVisualSmoke] Coastal alpine massif is not visible from the normal gameplay camera; projected high samples=%d." % normal_view_visible_samples)
 		await _finish(1, scene, road_system)
 		return
 	camera_rig.current_zoom = 88.0

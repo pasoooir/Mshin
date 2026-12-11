@@ -182,8 +182,8 @@ const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/m
 const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
 const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")
 # Preserve the imported GLTF material detail while correcting its atlas palette.
-# North/south tunnel ridges keep a clear highway corridor; west/east perimeter
-# chains bring the mountain silhouette into the normal coastal gameplay view.
+# North/south tunnel ridges keep a clear highway corridor; the western chain
+# and eastern alpine massif bring mountains into the coastal gameplay view.
 const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0), "scale": 4.4, "rotation_y": 0.0},
 	{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0), "scale": 4.4, "rotation_y": 0.0},
@@ -248,14 +248,14 @@ func _build_mountain_backdrop() -> void:
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Use the authored 6 km alpine terrain as the distant coastal massif.
-	# At 0.085 scale it is 510 m wide/deep and about 102 m tall. It sits
+	# At 0.06/0.12 horizontal scale it is 360 m wide and 720 m long, with a 48 m relief. It sits
 	# far beyond the coastline, with a slight yaw to avoid a square-cut horizon.
 	var coastal_massif := MountainMassifScene.instantiate() as Node3D
 	if is_instance_valid(coastal_massif):
 		coastal_massif.name = "EastCoastalMountainMassif"
-		coastal_massif.position = Vector3(650.0, 0.0, 0.0)
+		coastal_massif.position = Vector3(310.0, 0.0, 0.0)
 		coastal_massif.rotation_degrees.y = 14.0
-		coastal_massif.scale = Vector3.ONE * 0.085
+		coastal_massif.scale = Vector3(0.06, 0.04, 0.12)
 		backdrop.add_child(coastal_massif)
 		if not _apply_mountain_rock_material(coastal_massif):
 			push_error("[WorldPresentation] Could not prepare imported alpine massif surface maps")
