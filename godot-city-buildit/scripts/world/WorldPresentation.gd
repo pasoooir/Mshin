@@ -248,14 +248,14 @@ func _build_mountain_backdrop() -> void:
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Use the authored 6 km alpine terrain as the distant coastal massif.
-	# At 0.085 scale it is 510 m wide/deep and about 102 m tall. It sits
+	# At 0.08 scale it is 480 m wide/deep and about 96 m tall. It sits
 	# far beyond the coastline, with a slight yaw to avoid a square-cut horizon.
 	var coastal_massif := MountainMassifScene.instantiate() as Node3D
 	if is_instance_valid(coastal_massif):
 		coastal_massif.name = "EastCoastalMountainMassif"
-		coastal_massif.position = Vector3(650.0, 0.0, 0.0)
+		coastal_massif.position = Vector3(480.0, 0.0, 0.0)
 		coastal_massif.rotation_degrees.y = 14.0
-		coastal_massif.scale = Vector3.ONE * 0.085
+		coastal_massif.scale = Vector3(0.08, 0.08, 0.08)
 		backdrop.add_child(coastal_massif)
 		if not _apply_mountain_rock_material(coastal_massif):
 			push_error("[WorldPresentation] Could not prepare imported alpine massif surface maps")
