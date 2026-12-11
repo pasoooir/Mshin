@@ -8,8 +8,6 @@ func _ready() -> void:
 
 func _restore_city() -> void:
 	var status = get_node_or_null("HUD/StatusLabel")
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Connecting to your city profile',2);")
 	var account_ready: bool = await PlayerAccountManager.bootstrap()
 	if account_ready and PlayerAccountManager.is_authenticated() and status:
 		status.text = "Welcome back, Mayor #%d" % PlayerAccountManager.player_id
