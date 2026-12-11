@@ -1095,9 +1095,19 @@ func _test_camera_motion_limits() -> void:
 	_check(fixed_second_angle.is_equal_approx(Vector2(-1.8, -2.16)), "Holding the second finger still must also allow the first finger to control camera angles.")
 	var orbit_rig := CameraControllerScript.new()
 	orbit_rig.orbit_pivot = Node3D.new()
+	orbit_rig.orbit_pivot.name = "OrbitPivot"
+	var orbit_tilt := Node3D.new()
+	orbit_tilt.name = "TiltPivot"
+	var orbit_camera := Camera3D.new()
+	orbit_camera.name = "Camera3D"
+	orbit_tilt.add_child(orbit_camera)
+	orbit_rig.orbit_pivot.add_child(orbit_tilt)
 	orbit_rig.add_child(orbit_rig.orbit_pivot)
+	add_child(orbit_rig)
 	orbit_rig.adjust_orbit(12.0)
-	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -33.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must apply the bounded angle immediately during the active touch event.")
+	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -45.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must update the bounded target without snapping the pivot.")
+	orbit_rig.call("_process", 1.0 / 30.0)
+	_check(orbit_rig.orbit_pivot.rotation_degrees.y > -45.0 and orbit_rig.orbit_pivot.rotation_degrees.y < -33.0, "Orbit smoothing must interpolate the pivot toward its target.")
 	orbit_rig.free()
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(12.0, 0.0), Vector2(-12.0, 0.0)) == Vector2.ZERO, "A two-finger pinch must not be misclassified as a stationary-finger angle gesture.")
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(1.0, 1.0), Vector2(2.0, 1.0)) == Vector2.ZERO, "Small simultaneous finger jitter must not rotate or tilt the camera.")
@@ -2807,6 +2817,9 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._update_camera_transform()
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
+	camera_rig._gesture_pointer_ids.clear()
+	camera_rig._gesture_last_positions.clear()
+	camera_rig._multi_touch_update_pending = false
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.last_pinch_distance = 0.0
 
@@ -2854,6 +2867,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
+	camera_rig.call("_process", 1.0 / 60.0)
 	var zoomed_in_distance: float = camera_rig.current_zoom
 	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
@@ -2869,6 +2883,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
+	camera_rig.call("_process", 1.0 / 60.0)
 	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
@@ -2899,6 +2914,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	tilt_drag.index = 4
 	tilt_drag.position = center + Vector2(50.0, -30.0)
 	camera_rig._unhandled_input(tilt_drag)
+	camera_rig.call("_process", 1.0 / 60.0)
 	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "A stationary two-finger anchor plus vertical drag must raise the camera angle.")
 	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "A pure vertical tilt gesture must not alter zoom distance.")
 	var tilt_release := InputEventScreenTouch.new()
@@ -2935,6 +2951,9 @@ func _test_camera_touch_gesture_integration() -> void:
 
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
+	camera_rig._gesture_pointer_ids.clear()
+	camera_rig._gesture_last_positions.clear()
+	camera_rig._multi_touch_update_pending = false
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = original_position

@@ -33,6 +33,13 @@ func _run() -> void:
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
+	var minimum_zoom := float(rig.get("min_zoom"))
+	_check(absf(camera.position.length() - minimum_zoom) < 0.01, "minimum zoom is applied to the actual Camera3D local transform")
+	_check(absf(camera.global_position.distance_to(rig.global_position) - minimum_zoom) < 0.01, "minimum zoom is the actual world-space camera-to-rig distance")
+	rig.call("focus_on", Vector3(30.0, 0.0, 15.0), 0.5)
+	_check(absf(float(rig.get("focus_zoom_target")) - minimum_zoom) < 0.01, "object focus cannot request a sub-minimum camera distance")
+	rig.call("_cancel_focus_transition", true)
+	rig.call("_update_camera_transform")
 
 	rig.call("adjust_orbit", 45.0)
 	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
@@ -41,7 +48,10 @@ func _run() -> void:
 	rig.call("adjust_orbit", -10000.0)
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 170.0) < 0.01, "orbit lower limit is the absolute -170 degree boundary")
 	rig.call("adjust_orbit", 85.0)
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 85.0) < 0.01, "orbit input applies in the same event after the -170 degree boundary")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 85.0) < 0.01, "orbit input updates its target after the -170 degree boundary")
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit pivot does not snap on the input event")
+	rig.call("_process", 1.0 / 30.0)
+	_check(float(rig.get_node("OrbitPivot").rotation_degrees.y) < -45.0 and float(rig.get_node("OrbitPivot").rotation_degrees.y) > -85.0, "orbit pivot smoothly approaches the updated target")
 	rig.call("adjust_tilt", 100.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 90.0) < 0.01, "top-down tilt bound")
 	rig.call("adjust_tilt", -1000.0)
@@ -154,7 +164,8 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check(rig.global_position.distance_to(initial_position) > 0.01, "one-finger drag moves the camera before release")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "live touch pan never accumulates release inertia")
 
-	# A stationary first finger and a moving second finger must rotate immediately.
+	# A stationary first finger updates the orbit target; the visible pivot then
+	# follows it smoothly while the finger is still down.
 	var second_position := center + Vector2(0.0, 70.0)
 	_dispatch_touch_start(rig, 22, second_position)
 	_check(bool(rig.get("_multi_touch_gesture_active")), "second touch takes ownership of the multi-touch session")
@@ -162,14 +173,20 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var zoom_before := float(rig.get("current_zoom"))
 	var pitch_before := float(rig.get("camera_pitch_degrees"))
 	_dispatch_touch_drag(rig, 22, second_position + Vector2(24.0, 0.0))
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - yaw_before) > 0.1, "fixed-first-finger orbit applies during the active drag event")
+	_check(is_equal_approx(float(rig.get_node("OrbitPivot").rotation_degrees.y), yaw_before), "orbit does not snap on the touch event")
+	rig.call("_process", 1.0 / 30.0)
+	var yaw_target := float(rig.get("_orbit_target_degrees"))
+	var yaw_after_smoothing := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	_check(absf(yaw_target - yaw_before) > 0.1, "fixed-first-finger orbit updates the target during the active gesture frame")
+	_check(absf(yaw_after_smoothing - yaw_before) > 0.01 and absf(yaw_target - yaw_after_smoothing) < absf(yaw_target - yaw_before), "orbit interpolates while the touch remains active")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential one-finger movement is not misclassified as pinch zoom")
-	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
 
 	# The inverse ownership arrangement must work too: the second finger stays fixed.
-	var fixed_second_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var fixed_second_target_before := float(rig.get("_orbit_target_degrees"))
 	_dispatch_touch_drag(rig, 11, first_position + Vector2(44.0, 0.0))
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - fixed_second_yaw_before) > 0.1, "fixed-second-finger orbit applies during the active drag event")
+	rig.call("_process", 1.0 / 60.0)
+	_check(absf(float(rig.get("_orbit_target_degrees")) - fixed_second_target_before) > 0.1, "fixed-second-finger orbit updates the target during the active gesture frame")
 
 	# Releasing one pointer must establish a fresh baseline for the remaining finger.
 	_dispatch_touch_release(rig, 22)
@@ -183,16 +200,57 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "last pointer release leaves no residual camera motion")
 
+	# Two fingers translating together pan the map without changing zoom or yaw.
+	var parallel_first := center + Vector2(-55.0, -25.0)
+	var parallel_second := center + Vector2(55.0, -25.0)
+	_dispatch_touch_start(rig, 25, parallel_first)
+	_dispatch_touch_start(rig, 26, parallel_second)
+	var parallel_position_before := rig.global_position
+	var parallel_zoom_before := float(rig.get("current_zoom"))
+	var parallel_yaw_before := float(rig.get("_orbit_target_degrees"))
+	_dispatch_touch_drag(rig, 25, parallel_first + Vector2(18.0, 14.0))
+	_dispatch_touch_drag(rig, 26, parallel_second + Vector2(18.0, 14.0))
+	rig.call("_process", 1.0 / 60.0)
+	_check(rig.global_position.distance_to(parallel_position_before) > 0.001, "parallel two-finger translation pans the city")
+	_check(is_equal_approx(float(rig.get("current_zoom")), parallel_zoom_before), "parallel two-finger translation does not alter zoom")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), parallel_yaw_before), "parallel two-finger translation does not rotate the city")
+	_dispatch_touch_release(rig, 26)
+	_dispatch_touch_release(rig, 25)
+
+	# A combined two-finger transform must preserve simultaneous pan, pinch
+	# zoom and twist orbit rather than selecting only one gesture mode.
+	var combined_first := center + Vector2(-60.0, 0.0)
+	var combined_second := center + Vector2(60.0, 0.0)
+	_dispatch_touch_start(rig, 27, combined_first)
+	_dispatch_touch_start(rig, 28, combined_second)
+	var combined_previous: Dictionary = (rig.get("touch_points") as Dictionary).duplicate()
+	var combined_centroid := center + Vector2(12.0, 9.0)
+	var combined_axis := Vector2(134.0, 0.0).rotated(deg_to_rad(8.0))
+	var combined_points: Dictionary = rig.get("touch_points")
+	combined_points[27] = combined_centroid - combined_axis * 0.5
+	combined_points[28] = combined_centroid + combined_axis * 0.5
+	rig.set("touch_points", combined_points)
+	var combined_position_before := rig.global_position
+	var combined_zoom_before := float(rig.get("current_zoom"))
+	var combined_yaw_before := float(rig.get("_orbit_target_degrees"))
+	rig.call("_update_pinch", combined_previous)
+	_check(rig.global_position.distance_to(combined_position_before) > 0.001, "combined two-finger gesture applies midpoint pan")
+	_check(not is_equal_approx(float(rig.get("current_zoom")), combined_zoom_before), "combined two-finger gesture applies pinch zoom")
+	_check(not is_equal_approx(float(rig.get("_orbit_target_degrees")), combined_yaw_before), "combined two-finger gesture applies twist orbit")
+	_dispatch_touch_release(rig, 28)
+	_dispatch_touch_release(rig, 27)
+
 	# Radial movement with one stationary pointer must zoom, not orbit.
 	var pinch_first := center + Vector2(-60.0, 0.0)
 	var pinch_second := center + Vector2(60.0, 0.0)
 	_dispatch_touch_start(rig, 31, pinch_first)
 	_dispatch_touch_start(rig, 32, pinch_second)
 	var pinch_zoom_before := float(rig.get("current_zoom"))
-	var pinch_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var pinch_yaw_target_before := float(rig.get("_orbit_target_degrees"))
 	_dispatch_touch_drag(rig, 32, center + Vector2(75.0, 0.0))
-	_check(float(rig.get("current_zoom")) > pinch_zoom_before, "radial two-finger movement zooms during the active event")
-	_check(is_equal_approx(float(rig.get_node("OrbitPivot").rotation_degrees.y), pinch_yaw_before), "radial pinch does not rotate the camera")
+	rig.call("_process", 1.0 / 60.0)
+	_check(float(rig.get("current_zoom")) > pinch_zoom_before, "radial two-finger movement zooms during the active gesture frame")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), pinch_yaw_target_before), "radial pinch does not rotate the camera")
 	rig.set("pan_velocity", Vector2(120.0, -80.0))
 	_dispatch_touch_release(rig, 32)
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "multi-touch release explicitly clears residual pan velocity")
@@ -242,7 +300,10 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var pitch_before_tilt := float(rig.get("camera_pitch_degrees"))
 	var zoom_before_tilt := float(rig.get("current_zoom"))
 	_dispatch_touch_drag(rig, 52, tilt_second + Vector2(0.0, 20.0))
-	_check(absf(float(rig.get("camera_pitch_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt applies during the active drag event")
+	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before_tilt), "tilt does not snap on the touch event")
+	rig.call("_process", 1.0 / 30.0)
+	_check(absf(float(rig.get("_tilt_target_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt updates the target during the active gesture frame")
+	_check(absf(float(rig.get("camera_pitch_degrees")) - pitch_before_tilt) > 0.01, "tilt interpolates while the touch remains active")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "tangential vertical movement is not misclassified as pinch zoom")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)

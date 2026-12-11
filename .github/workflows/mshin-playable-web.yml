@@ -192,6 +192,10 @@ jobs:
           // game canvas directly. page.screenshot() invokes SwiftShader's
           // compositor readback and can hang for 30s on hosted Linux runners.
           await page.addInitScript(() => {
+            // The game publishes numeric camera telemetry only when this
+            // acceptance-only flag is present in the iframe.
+            window.__mshinCameraAcceptance = true;
+            window.__mshinCameraHistory = [];
             const originalGetContext = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function(type, options) {
               if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
@@ -321,6 +325,24 @@ jobs:
           if (!canvasBounds || canvasBounds.width < 320 || canvasBounds.height < 180) {
             throw new Error('Mobile landscape canvas bounds are unavailable or too small for touch acceptance');
           }
+          const readCameraState = () => mobileCanvas.evaluate(() => window.__mshinCameraState || null);
+          await page.waitForFunction(() => {
+            const frame = document.getElementById('game-frame');
+            const state = frame?.contentWindow?.__mshinCameraState;
+            return state && state.startup_intro_played && !state.is_focus_animating && Math.abs(state.current_zoom - 110) < 0.5;
+          }, null, { timeout: 20000, polling: 50 });
+          const startupCameraHistory = await mobileCanvas.evaluate(() => window.__mshinCameraHistory || []);
+          const introStart = startupCameraHistory.find(state => state.startup_intro_played && state.is_focus_animating && state.current_zoom >= 144);
+          const introEnd = introStart && startupCameraHistory.find(state => state.sampled_at_ms > introStart.sampled_at_ms && Math.abs(state.current_zoom - 110) < 0.5 && !state.is_focus_animating);
+          const introWallDurationMs = introEnd && introStart ? introEnd.sampled_at_ms - introStart.sampled_at_ms : -1;
+          const introTweenDurationMs = introEnd ? introEnd.focus_tween_elapsed_ms : -1;
+          if (!introStart || !introEnd || introTweenDurationMs < 2100 || introTweenDurationMs > 2700 || introWallDurationMs < 1500 || introWallDurationMs > 8000) {
+            throw new Error('The live WebGL startup fly-in must complete its 2.4 s tween from the 145 m coastal overview to the 110 m city framing: ' + JSON.stringify({ introStart, introEnd, introTweenDurationMs, introWallDurationMs, historyLength: startupCameraHistory.length }));
+          }
+          const initialCameraState = await readCameraState();
+          if (!initialCameraState || Math.abs(initialCameraState.camera_world_distance - initialCameraState.current_zoom) > 0.05) {
+            throw new Error('Camera telemetry does not match the actual world-space Camera3D transform: ' + JSON.stringify(initialCameraState));
+          }
           // Export the live WebGL canvas itself instead of asking Chromium's
           // software compositor to screenshot the entire page. The preserved
           // drawing buffer makes this deterministic on SwiftShader CI runners.
@@ -346,73 +368,92 @@ jobs:
           const centerX = canvasBounds.x + canvasBounds.width * 0.5;
           const centerY = canvasBounds.y + canvasBounds.height * 0.52;
           const touch = (id, x, y) => ({ id, x: Math.round(x), y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
+          const sendTouch = (type, points) => touchSession.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+          const settleCamera = async () => {
+            await page.waitForTimeout(180);
+            const state = await readCameraState();
+            if (!state || Math.abs(state.camera_world_distance - state.current_zoom) > 0.05) {
+              throw new Error('Live camera transform telemetry is missing or inconsistent: ' + JSON.stringify(state));
+            }
+            return state;
+          };
 
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(1, centerX - 42, centerY), touch(2, centerX + 42, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(1, centerX - 68, centerY), touch(2, centerX + 68, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(1, centerX - 48, centerY + 24), touch(2, centerX + 88, centerY + 24)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(1, centerX - 48, centerY - 44), touch(2, centerX + 48, centerY + 44)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
+          // Pinch strongly inward twice. The first gesture must reach the
+          // configured minimum distance; the second must remain clamped there.
+          for (let round = 0; round < 2; round++) {
+            await sendTouch('touchStart', [touch(1 + round * 2, centerX - 120, centerY), touch(2 + round * 2, centerX + 120, centerY)]);
+            await sendTouch('touchMove', [touch(1 + round * 2, centerX - 10, centerY), touch(2 + round * 2, centerX + 10, centerY)]);
+            await page.waitForTimeout(120);
+            await sendTouch('touchEnd', []);
+            await page.waitForTimeout(100);
+          }
+          const nearZoomState = await settleCamera();
+          if (nearZoomState.current_zoom > nearZoomState.min_zoom + 0.75 || nearZoomState.camera_world_distance < nearZoomState.min_zoom - 0.05) {
+            throw new Error('Strong inward pinch did not reach and respect the configured minimum camera distance: ' + JSON.stringify(nearZoomState));
+          }
           await capture('artifacts/visual-acceptance/02-near-zoom.png');
-          console.log('[acceptance stage] near zoom complete');
-          // Reverse pinch to capture the medium/overview transition.
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(4, centerX - 78, centerY), touch(5, centerX + 78, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(4, centerX - 36, centerY), touch(5, centerX + 36, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
+          console.log('[acceptance stage] verified minimum-distance near zoom ' + JSON.stringify(nearZoomState));
+
+          // Pinch outward from the minimum and require the real camera to move
+          // back to a useful city overview distance.
+          await sendTouch('touchStart', [touch(5, centerX - 10, centerY), touch(6, centerX + 10, centerY)]);
+          await sendTouch('touchMove', [touch(5, centerX - 120, centerY), touch(6, centerX + 120, centerY)]);
+          await page.waitForTimeout(120);
+          await sendTouch('touchEnd', []);
+          const mediumZoomState = await settleCamera();
+          if (mediumZoomState.current_zoom < mediumZoomState.min_zoom + 20 || mediumZoomState.current_zoom > mediumZoomState.max_zoom) {
+            throw new Error('Outward pinch did not restore a useful medium city view: ' + JSON.stringify(mediumZoomState));
+          }
           await capture('artifacts/visual-acceptance/03-medium-zoom.png');
-          console.log('[acceptance stage] medium zoom complete');
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(3, centerX, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(3, centerX + 36, centerY + 22)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          // Move the real camera toward the highway gateway, then magnify the
-          // interchange. This is a separate acceptance capture, not a crop.
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(6, centerX, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(6, centerX + 180, centerY + 18)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(250);
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(7, centerX - 48, centerY), touch(8, centerX + 48, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(7, centerX - 145, centerY), touch(8, centerX + 145, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
+          console.log('[acceptance stage] verified medium zoom ' + JSON.stringify(mediumZoomState));
+
+          // One-finger pan must move the world target while preserving camera distance.
+          const panBefore = await readCameraState();
+          await sendTouch('touchStart', [touch(7, centerX, centerY)]);
+          await page.waitForTimeout(80);
+          await sendTouch('touchMove', [touch(7, centerX + 54, centerY + 32)]);
+          await page.waitForTimeout(120);
+          await sendTouch('touchEnd', []);
+          const panAfter = await settleCamera();
+          const panDistance = Math.hypot(panAfter.rig_x - panBefore.rig_x, panAfter.rig_z - panBefore.rig_z);
+          if (panDistance < 0.05 || Math.abs(panAfter.current_zoom - panBefore.current_zoom) > 0.1) {
+            throw new Error('One-finger drag did not pan the world independently of zoom: ' + JSON.stringify({ panBefore, panAfter, panDistance }));
+          }
+
+          // A stationary first finger makes the moving second finger orbit.
+          const orbitBefore = await readCameraState();
+          await sendTouch('touchStart', [touch(8, centerX, centerY - 55), touch(9, centerX, centerY + 55)]);
+          await sendTouch('touchMove', [touch(8, centerX, centerY - 55), touch(9, centerX + 60, centerY + 55)]);
+          await page.waitForTimeout(220);
+          await sendTouch('touchEnd', []);
+          const orbitAfter = await settleCamera();
+          if (Math.abs(orbitAfter.yaw_degrees - orbitBefore.yaw_degrees) < 1.0) {
+            throw new Error('Stationary-anchor horizontal drag did not orbit the camera: ' + JSON.stringify({ orbitBefore, orbitAfter }));
+          }
+
+          // The same anchor gesture vertically adjusts tilt without changing zoom.
+          const tiltBefore = await readCameraState();
+          await sendTouch('touchStart', [touch(10, centerX - 55, centerY), touch(11, centerX + 55, centerY)]);
+          await sendTouch('touchMove', [touch(10, centerX - 55, centerY), touch(11, centerX + 55, centerY + 48)]);
+          await page.waitForTimeout(220);
+          await sendTouch('touchEnd', []);
+          const tiltAfter = await settleCamera();
+          if (Math.abs(tiltAfter.pitch_degrees - tiltBefore.pitch_degrees) < 1.0 || Math.abs(tiltAfter.current_zoom - tiltBefore.current_zoom) > 0.1) {
+            throw new Error('Stationary-anchor vertical drag did not tilt independently of zoom: ' + JSON.stringify({ tiltBefore, tiltAfter }));
+          }
+
+          // Move the actual camera target toward the highway and record a new
+          // render at the resulting world position; this is not a cropped image.
+          const highwayBefore = await readCameraState();
+          await sendTouch('touchStart', [touch(12, centerX, centerY)]);
+          await sendTouch('touchMove', [touch(12, centerX + 180, centerY + 18)]);
+          await sendTouch('touchEnd', []);
+          const highwayAfter = await settleCamera();
+          if (Math.hypot(highwayAfter.rig_x - highwayBefore.rig_x, highwayAfter.rig_z - highwayBefore.rig_z) < 0.05) {
+            throw new Error('Highway navigation drag did not move the camera target: ' + JSON.stringify({ highwayBefore, highwayAfter }));
+          }
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
-          console.log('[acceptance stage] highway detail complete');
+          console.log('[acceptance stage] highway pan and camera bounds verified');
 
           // Stage 5: exercise the real first Residential HUD button at its
           // measured responsive position while a second pointer moves on the
@@ -562,7 +603,9 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders'],
+            startupIntro: { fromZoom: introStart.current_zoom, toZoom: introEnd.current_zoom, tweenDurationMs: introTweenDurationMs, observedWallDurationMs: introWallDurationMs },
+            cameraAcceptance: { initial: initialCameraState, nearZoom: nearZoomState, mediumZoom: mediumZoomState, pan: { before: panBefore, after: panAfter, worldDistance: panDistance }, orbit: { before: orbitBefore, after: orbitAfter }, tilt: { before: tiltBefore, after: tiltAfter }, highwayPan: { before: highwayBefore, after: highwayAfter } },
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'measured 145 m to 110 m startup fly-in', 'two strong inward pinches to verified 35 m minimum camera distance', 'outward pinch back to medium city view', 'one-finger pan with distance preservation', 'stationary-anchor horizontal orbit', 'stationary-anchor vertical tilt', 'highway pan with live camera target verification', 'measured Residential HUD + city mixed-touch isolation in both start/release orders'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 

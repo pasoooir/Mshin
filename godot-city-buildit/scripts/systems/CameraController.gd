@@ -27,6 +27,9 @@ var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
+var _gesture_pointer_ids: Array[int] = []
+var _gesture_last_positions: Dictionary = {}
+var _multi_touch_update_pending: bool = false
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -41,6 +44,7 @@ var _saved_view_yaw: float = -45.0
 var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
+var _last_focus_tween_elapsed_ms: float = -1.0
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 
@@ -93,11 +97,15 @@ func _process(delta: float) -> void:
 		# Automatic focus/restore transitions are owned by one interruptible Tween.
 		# Do not run the legacy frame interpolation in parallel with that Tween.
 		if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+			_publish_camera_acceptance_state()
 			_refresh_processing()
 			return
 		is_focus_animating = false
-	if not touch_points.is_empty() or is_mouse_panning:
-		return
+	if _multi_touch_update_pending and touch_points.size() >= 2:
+		_multi_touch_update_pending = false
+		_update_pinch(_gesture_last_positions)
+	elif touch_points.size() < 2:
+		_multi_touch_update_pending = false
 	var angle_weight := 1.0 - exp(-CAMERA_ANGLE_SMOOTHING * step_delta)
 	var current_yaw := orbit_pivot.rotation_degrees.y
 	var yaw_error := wrapf(_orbit_target_degrees - current_yaw, -180.0, 180.0)
@@ -107,12 +115,13 @@ func _process(delta: float) -> void:
 	if absf(pitch_error) > 0.02:
 		camera_pitch_degrees = lerpf(camera_pitch_degrees, _tilt_target_degrees, angle_weight)
 		_update_camera_transform()
-	if pan_velocity.length() > PAN_INERTIA_STOP_SPEED:
+	if touch_points.is_empty() and not is_mouse_panning and pan_velocity.length() > PAN_INERTIA_STOP_SPEED:
 		_pan(pan_velocity * step_delta)
 		pan_velocity = decay_pan_velocity(pan_velocity, step_delta, pan_inertia_damping)
 	else:
 		pan_velocity = Vector2.ZERO
 	_refresh_processing()
+	_publish_camera_acceptance_state()
 
 func _refresh_processing() -> void:
 	var angle_pending := false
@@ -125,6 +134,7 @@ func _refresh_processing() -> void:
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or angle_pending
+		or _multi_touch_update_pending
 	)
 
 func play_startup_intro() -> void:
@@ -137,8 +147,7 @@ func play_startup_intro() -> void:
 	_startup_intro_played = true
 	_cancel_focus_transition(true)
 	pan_velocity = Vector2.ZERO
-	touch_points.clear()
-	is_mouse_panning = false
+	_reset_touch_session()
 	global_position = Vector3(10.0, 0.0, 14.0)
 	current_zoom = 145.0
 	orbit_pivot.rotation_degrees.y = -58.0
@@ -177,6 +186,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
 		_focus_tween.kill()
 	_focus_tween = null
+	_last_focus_tween_elapsed_ms = -1.0
 	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
 	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
@@ -237,6 +247,8 @@ func _apply_tweened_pitch(value: float) -> void:
 func _on_focus_tween_finished() -> void:
 	if not is_inside_tree():
 		return
+	if is_instance_valid(_focus_tween):
+		_last_focus_tween_elapsed_ms = _focus_tween.get_total_elapsed_time() * 1000.0
 	global_position = focus_target
 	if focus_zoom_target > 0.0:
 		current_zoom = clampf(focus_zoom_target, min_zoom, max_zoom)
@@ -250,6 +262,7 @@ func _on_focus_tween_finished() -> void:
 		_saved_view_valid = false
 	_restore_after_focus_tween = false
 	_refresh_processing()
+	_publish_camera_acceptance_state()
 
 func _cancel_focus_transition(clear_snapshot: bool) -> void:
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
@@ -361,26 +374,22 @@ static func is_top_down_pitch(pitch_degrees: float) -> bool:
 func adjust_orbit(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	# A bounded yaw prevents repeated touch gestures from rotating the city
-	# behind the player. Apply the accepted delta in the same input event so
-	# the camera never waits for touch release to catch up.
+	# behind the player. Register the target in this input event; frame-based
+	# interpolation keeps the response smooth while the finger remains down.
 	_orbit_target_degrees = clampf(
 		_orbit_target_degrees + delta_degrees,
 		ORBIT_MIN_DEGREES,
 		ORBIT_MAX_DEGREES
 	)
-	# Apply the small accepted gesture delta immediately; this preserves direct touch response.
-	# Frame smoothing remains responsible for settling residual keyboard/desktop input.
-	if is_instance_valid(orbit_pivot):
-		orbit_pivot.rotation_degrees.y = _orbit_target_degrees
+	# Update the target only. The frame loop interpolates the actual pivot while
+	# fingers are down and after release, avoiding event-by-event snapping.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
-	# Keep tilt responsive during the active gesture and clamp before applying it.
-	camera_pitch_degrees = _tilt_target_degrees
-	_update_camera_transform()
+	# Keep tilt target-driven; the frame loop applies it continuously during touch.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
@@ -424,14 +433,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if is_instance_valid(hud) and hud.has_method("has_active_native_ui_touch") and hud.has_active_native_ui_touch():
 			# A HUD-owned finger blocks every world-camera pointer until release.
-			touch_points.clear()
-			_multi_touch_gesture_active = false
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
-			_last_single_touch_position = Vector2.ZERO
-			pan_velocity = Vector2.ZERO
-			is_mouse_panning = false
-			_refresh_processing()
+			_reset_touch_session()
 			# Both world handlers must observe a blocked pointer to clear their own state.
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
@@ -440,14 +442,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var production_modal = hud.get("production_overlay")
 		var residential_modal = hud.get("residential_overlay")
 		if (production_modal is Control and is_instance_valid(production_modal)) or (residential_modal is Control and is_instance_valid(residential_modal)):
-			touch_points.clear()
-			_multi_touch_gesture_active = false
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
-			_last_single_touch_position = Vector2.ZERO
-			is_mouse_panning = false
-			pan_velocity = Vector2.ZERO
-			_refresh_processing()
+			_reset_touch_session()
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
 			return
@@ -503,6 +498,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
+			# Flush the last complete frame before a finger leaves; otherwise a
+			# quick release can discard the final pan/zoom/orbit movement.
+			if _multi_touch_update_pending and touch_points.size() >= 2:
+				_multi_touch_update_pending = false
+				_update_pinch(_gesture_last_positions)
+			var released_gesture_pointer := _gesture_pointer_ids.has(event.index)
 			touch_points.erase(event.index)
 			# Preserve the explicit multi-touch release safety contract: pinch
 			# motion must never leave a residual pan velocity after release.
@@ -515,15 +516,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			if touch_points.size() == 1:
 				var remaining_ids: Array = touch_points.keys()
 				_last_single_touch_position = touch_points[remaining_ids[0]]
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
+			if touch_points.size() >= 2:
+				if released_gesture_pointer:
+					_gesture_pointer_ids.clear()
+				_multi_touch_update_pending = false
+				_update_pinch_baseline()
+			else:
+				_gesture_pointer_ids.clear()
+				_gesture_last_positions.clear()
+				_multi_touch_update_pending = false
+				last_pinch_distance = 0.0
+				last_pinch_centroid = Vector2.ZERO
 		_refresh_processing()
 	elif event is InputEventScreenDrag:
 		if not touch_points.has(event.index):
 			return
 		var previous_single_position := _last_single_touch_position
 		var previous_touch_points: Dictionary = touch_points.duplicate()
-		var previous_pointer_position: Vector2 = previous_touch_points[event.index]
 		touch_points[event.index] = event.position
 		if touch_points.size() == 1:
 			# A deliberate drag takes ownership from CityInput's pending tap/hold.
@@ -535,7 +544,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_velocity = Vector2.ZERO
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
-			_update_pinch(previous_touch_points)
+			# Defer the two-finger transform until _process so all pointer
+			# updates delivered in this frame are evaluated as one gesture.
+			_multi_touch_update_pending = true
 		_refresh_processing()
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
@@ -548,6 +559,9 @@ func _reset_touch_session() -> void:
 	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
+	_gesture_pointer_ids.clear()
+	_gesture_last_positions.clear()
+	_multi_touch_update_pending = false
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -584,51 +598,89 @@ func _is_building_press_pending(pointer_id: int) -> bool:
 	var city_input = scene.get_node_or_null("CityInput") if scene else null
 	return city_input != null and city_input.has_method("is_building_press_pending") and city_input.is_building_press_pending(pointer_id)
 
-func _ordered_touch_positions() -> Array:
-	var ids: Array = touch_points.keys()
+func _ordered_touch_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for pointer_id in touch_points.keys():
+		ids.append(int(pointer_id))
 	ids.sort()
+	return ids
+
+
+# Preserve the ordered-position helper used by validation and camera probes.
+func _ordered_touch_positions() -> Array:
 	var positions: Array = []
-	for pointer_id in ids:
+	for pointer_id in _ordered_touch_ids():
 		positions.append(touch_points[pointer_id])
 	return positions
 
+
 func _update_pinch_baseline() -> void:
-	var points := _ordered_touch_positions()
-	if points.size() < 2:
-		return
-	last_pinch_distance = points[0].distance_to(points[1])
-	last_pinch_centroid = touch_centroid(points[0], points[1])
+	if _gesture_pointer_ids.size() != 2 or not touch_points.has(_gesture_pointer_ids[0]) or not touch_points.has(_gesture_pointer_ids[1]):
+		_gesture_pointer_ids.clear()
+		var available_ids := _ordered_touch_ids()
+		if available_ids.size() < 2:
+			_gesture_last_positions.clear()
+			_multi_touch_update_pending = false
+			last_pinch_distance = 0.0
+			last_pinch_centroid = Vector2.ZERO
+			return
+		_gesture_pointer_ids = [available_ids[0], available_ids[1]]
+	var first: Vector2 = touch_points[_gesture_pointer_ids[0]]
+	var second: Vector2 = touch_points[_gesture_pointer_ids[1]]
+	_gesture_last_positions = {
+		_gesture_pointer_ids[0]: first,
+		_gesture_pointer_ids[1]: second
+	}
+	_multi_touch_update_pending = false
+	last_pinch_distance = first.distance_to(second)
+	last_pinch_centroid = touch_centroid(first, second)
+
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
-	var points := _ordered_touch_positions()
-	var previous_ids: Array = previous_touch_points.keys()
-	previous_ids.sort()
-	if points.size() < 2 or previous_ids.size() < 2:
+	if _gesture_pointer_ids.size() != 2:
+		_update_pinch_baseline()
 		return
-	var distance: float = (points[0] as Vector2).distance_to(points[1] as Vector2)
-	var centroid := touch_centroid(points[0], points[1])
+	var first_id := _gesture_pointer_ids[0]
+	var second_id := _gesture_pointer_ids[1]
+	if not touch_points.has(first_id) or not touch_points.has(second_id) or not previous_touch_points.has(first_id) or not previous_touch_points.has(second_id):
+		_update_pinch_baseline()
+		return
+	var previous_first: Vector2 = previous_touch_points[first_id]
+	var previous_second: Vector2 = previous_touch_points[second_id]
+	var first: Vector2 = touch_points[first_id]
+	var second: Vector2 = touch_points[second_id]
+	var first_delta := first - previous_first
+	var second_delta := second - previous_second
+	var distance := first.distance_to(second)
+	var centroid := touch_centroid(first, second)
 	if last_pinch_distance > 0.0:
-		var previous_first: Vector2 = previous_touch_points[previous_ids[0]]
-		var previous_second: Vector2 = previous_touch_points[previous_ids[1]]
-		var first_delta: Vector2 = points[0] - previous_first
-		var second_delta: Vector2 = points[1] - previous_second
 		var angle_delta := two_finger_angle_delta(first_delta, second_delta)
-		var pinch_radial_motion := is_radial_two_finger_motion(points[0], points[1], first_delta, second_delta)
+		var pinch_radial_motion := is_radial_two_finger_motion(first, second, first_delta, second_delta)
 		if angle_delta != Vector2.ZERO and not pinch_radial_motion:
-			# Keep either finger usable as the stationary pivot. The moving
-			# finger controls horizontal orbit and vertical camera tilt.
+			# A stationary finger is an intentional orbit/tilt pivot.
 			adjust_orbit(angle_delta.x)
 			adjust_tilt(angle_delta.y)
 		else:
-			# When both fingers move, interpret the pair as a conventional pinch.
-			# Preserve the world point under the midpoint while zooming.
+			# Two moving fingers form one combined transform: centroid translation
+			# pans, distance change zooms, and axis rotation orbits. Applying all
+			# three from the same pair of samples avoids mode-switch jumps.
 			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
 			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
 			if absf(distance_delta) >= PINCH_DEADZONE:
 				_zoom(distance_delta)
+			var previous_axis := previous_second - previous_first
+			var current_axis := second - first
+			if previous_axis.length_squared() > 0.001 and current_axis.length_squared() > 0.001:
+				var twist_degrees := rad_to_deg(previous_axis.angle_to(current_axis))
+				if absf(twist_degrees) >= 0.08:
+					adjust_orbit(twist_degrees)
 			if focal_world != null:
 				_keep_ground_point_under_screen(focal_world, centroid)
 		pan_velocity = Vector2.ZERO
+	_gesture_last_positions = {
+		first_id: first,
+		second_id: second
+	}
 	last_pinch_distance = distance
 	last_pinch_centroid = centroid
 
@@ -654,6 +706,7 @@ func _keep_ground_point_under_screen(ground_point: Vector3, screen_position: Vec
 	global_position += ground_anchor_correction(ground_point, after_transform)
 	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
 	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_publish_camera_acceptance_state()
 
 func _pan_between_screen_points(previous_position: Vector2, current_position: Vector2) -> void:
 	# Ignore sub-half-pixel sensor jitter without adding a frame of latency.
@@ -670,6 +723,7 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 	global_position.y = 0.0
 	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
 	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_publish_camera_acceptance_state()
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
@@ -695,3 +749,35 @@ func _update_camera_transform() -> void:
 		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_publish_camera_acceptance_state()
+
+
+func _publish_camera_acceptance_state() -> void:
+	# CI opts into a numeric-only browser probe. Production pages do not receive
+	# camera telemetry unless the acceptance harness explicitly sets the flag.
+	if not OS.has_feature("web") or not is_instance_valid(camera) or not is_inside_tree():
+		return
+	var state := {
+		"current_zoom": current_zoom,
+		"camera_local_distance": camera.position.length(),
+		"camera_world_distance": camera.global_position.distance_to(global_position),
+		"min_zoom": min_zoom,
+		"max_zoom": max_zoom,
+		"yaw_degrees": orbit_pivot.rotation_degrees.y,
+		"pitch_degrees": camera_pitch_degrees,
+		"rig_x": global_position.x,
+		"rig_z": global_position.z,
+		"is_focus_animating": is_focus_animating,
+		"focus_tween_elapsed_ms": (_focus_tween.get_total_elapsed_time() * 1000.0) if is_instance_valid(_focus_tween) else _last_focus_tween_elapsed_ms,
+		"startup_intro_played": _startup_intro_played,
+		"sampled_at_ms": Time.get_ticks_msec()
+	}
+	JavaScriptBridge.eval(
+		"if (window.__mshinCameraAcceptance === true) {" +
+		"window.__mshinCameraState = " + JSON.stringify(state) + ";" +
+		"window.__mshinCameraState.browser_time_ms = performance.now();" +
+		"if (!Array.isArray(window.__mshinCameraHistory)) window.__mshinCameraHistory = [];" +
+		"window.__mshinCameraHistory.push(window.__mshinCameraState);" +
+		"if (window.__mshinCameraHistory.length > 360) window.__mshinCameraHistory.shift();" +
+		"}"
+	)
