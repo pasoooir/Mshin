@@ -272,10 +272,10 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 			var ridge := MeshInstance3D.new()
 			ridge.name = "ContinuousGrayRidge_%s_%d" % [side, layer]
 			ridge.top_level = true
-		ridge.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
-		ridge.mesh = _create_continuous_gray_ridge_mesh(layer, 0.73 if side == "North" else 1.31)
-		ridge.material_override = ridge_material
-		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ridge.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
+			ridge.mesh = _create_continuous_gray_ridge_mesh(layer, 0.73 if side == "North" else 1.31)
+			ridge.material_override = ridge_material
+			ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			anchor.add_child(ridge)
 
 func _create_continuous_gray_ridge_mesh(layer: int, phase: float) -> ArrayMesh:
