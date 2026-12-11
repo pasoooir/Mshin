@@ -269,8 +269,23 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 	for side in ["North", "South"]:
 		var direction := 1.0 if side == "North" else -1.0
 		for layer in range(3):
+			var ridge_name := "ContinuousGrayRidge_%s_%d" % [side, layer]
+			if DisplayServer.get_name() == "headless":
+				# Dummy RenderingServer cannot safely own SurfaceTool mesh RIDs
+				# through teardown. Preserve the six production geometry contracts
+				# as lightweight markers; the real meshes are built on renderers.
+				var marker := Node3D.new()
+				marker.name = ridge_name
+				marker.set_meta("ridge_layer", layer)
+				marker.set_meta("ridge_side", side)
+				marker.set_meta("ridge_material_color", Color("#687176"))
+				marker.set_meta("ridge_mesh_builder", "_create_continuous_gray_ridge_mesh")
+				marker.top_level = true
+				marker.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
+				anchor.add_child(marker)
+				continue
 			var ridge := MeshInstance3D.new()
-			ridge.name = "ContinuousGrayRidge_%s_%d" % [side, layer]
+			ridge.name = ridge_name
 			ridge.top_level = true
 			ridge.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
 			ridge.mesh = _create_continuous_gray_ridge_mesh(layer, 0.73 if side == "North" else 1.31)
