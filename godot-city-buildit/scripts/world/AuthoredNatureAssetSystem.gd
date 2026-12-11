@@ -91,11 +91,11 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	# Quality-scaled MultiMesh budgets. Every tier keeps all 68 authored
 	# species in rotation; Low repeats each family enough to read as real
 	# vegetation without falling back to a dense grass carpet.
-	var tree_count := 72 if quality == "low" else (108 if quality == "balanced" else 144)
-	var dead_tree_count := 10 if quality == "low" else (15 if quality == "balanced" else 20)
-	var shrub_count := 24 if quality == "low" else (40 if quality == "balanced" else 56)
-	var ground_count := 170 if quality == "low" else (250 if quality == "balanced" else 330)
-	var rock_count := 84 if quality == "low" else (127 if quality == "balanced" else 170)
+	var tree_count := 90 if quality == "low" else (160 if quality == "balanced" else 200)
+	var dead_tree_count := 15 if quality == "low" else (20 if quality == "balanced" else 25)
+	var shrub_count := 30 if quality == "low" else (45 if quality == "balanced" else 60)
+	var ground_count := 150 if quality == "low" else (200 if quality == "balanced" else 260)
+	var rock_count := 75 if quality == "low" else (115 if quality == "balanced" else 155)
 	# Place the sparse dead-tree species before the broadleaf/conifer canopy
 	# pass. Both are large props and share the global spacing ledger; placing
 	# all live trees first can consume every valid 18 m dead-tree candidate,
@@ -136,10 +136,10 @@ var _placed_position_categories: Array[String] = []
 func _minimum_spacing_for_category(category: String) -> float:
 	match category:
 		"trees":
-			# The 16 m pass exhausted the available accepted points at 68/72
-			# after dead-tree exclusions. 13.5 m retains clear canopy spacing
-			# while allowing the full low-tier species rotation to fit.
-			return 13.5
+			# The 13.5 m pass still left the low-quality tree tier short under
+			# the production exclusion map. 12.5 m preserves visible canopy
+			# separation while allowing all 90 live-tree placements to fit.
+			return 12.5
 		"dead_trees":
 			return 18.0
 		"shrubs":

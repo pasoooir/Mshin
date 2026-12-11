@@ -44,6 +44,8 @@ func _restore_city() -> void:
 	if is_instance_valid(world_presentation):
 		if not bool(world_presentation.get("is_world_geometry_ready")):
 			await world_presentation.world_geometry_ready
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',92);")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			world_presentation.build_authored_nature_after_restore()
 		if not bool(world_presentation.get("is_presentation_ready")):
@@ -57,4 +59,5 @@ func _restore_city() -> void:
 
 func _notify_web_startup_ready() -> void:
 	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('City ready',100);")
 		JavaScriptBridge.eval("if (typeof window.mshinGameReady === 'function') window.mshinGameReady();")

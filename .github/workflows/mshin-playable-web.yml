@@ -317,6 +317,34 @@ jobs:
             const diagnostics = await page.evaluate(() => window.__mshinGoogleBridgeDiagnostics);
             throw new Error('Top-level Google sign-in bridge did not return the nonce-bound credential to the game iframe: ' + JSON.stringify({ bridgeResponse, diagnostics }));
           }
+          await page.waitForFunction(() => {
+            const frame = document.getElementById('game-frame');
+            const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+            return history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+          }, null, { timeout: 90000, polling: 50 });
+          const loadingHistory = await page.evaluate(() => {
+            const frame = document.getElementById('game-frame');
+            return frame?.contentWindow?.__mshinLoadingHistory || [];
+          });
+          const requiredLoadingLabels = [
+            'Building flat city ground and coastline',
+            'Preparing buildable city blocks',
+            'Building the coastal highway',
+            'Loading landmark buildings',
+            'Preparing the beach',
+            'Finishing the shoreline',
+            'Preparing coastal details',
+            'Verifying restored roads, buildings and land',
+            'Restoring saved plots and placing 68 imported 3D species',
+            'Finalizing your city',
+            'City ready'
+          ];
+          const missingLoadingLabels = requiredLoadingLabels.filter(label => !loadingHistory.some(entry => entry.label === label));
+          const loadingProgress = loadingHistory.map(entry => entry.progress);
+          if (missingLoadingLabels.length || loadingProgress.some((value, index) => index > 0 && value < loadingProgress[index - 1])) {
+            throw new Error('Web startup did not report every real loading phase in monotonic order: ' + JSON.stringify({ missingLoadingLabels, loadingHistory }));
+          }
+          console.log('[acceptance stage] staged loading verified: ' + JSON.stringify(loadingHistory));
           const canvasBounds = await mobileCanvas.boundingBox();
           if (!canvasBounds || canvasBounds.width < 320 || canvasBounds.height < 180) {
             throw new Error('Mobile landscape canvas bounds are unavailable or too small for touch acceptance');

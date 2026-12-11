@@ -118,6 +118,7 @@ func _ready() -> void:
 	_mark_world_geometry_ready()
 
 func _yield_startup_frame(stage: String) -> void:
+	_publish_web_loading_phase(stage)
 	# Record per-stage CPU time so future startup regressions can be attributed
 	# to a concrete world subsystem instead of guessing from the total wait.
 	var now_msec := Time.get_ticks_msec()
@@ -127,6 +128,41 @@ func _yield_startup_frame(stage: String) -> void:
 	# Let the renderer present the loading overlay between expensive procedural
 	# batches instead of blocking the browser/mobile main thread for the full build.
 	await get_tree().process_frame
+
+func _publish_web_loading_phase(stage: String) -> void:
+	if not OS.has_feature("web"):
+		return
+	# _yield_startup_frame() runs after a stage is built, so its label names
+	# the next operation that will occupy the main thread.
+	var stage_progress := {
+		"environment": 12,
+		"terrain": 24,
+		"city-grid": 36,
+		"highway": 46,
+		"landmarks": 56,
+		"beach": 66,
+		"shoreline": 76,
+		"coastal-details": 86,
+		"world-ready": 90
+	}
+	var stage_labels := {
+		"environment": "Building flat city ground and coastline",
+		"terrain": "Preparing buildable city blocks",
+		"city-grid": "Building the coastal highway",
+		"highway": "Loading landmark buildings",
+		"landmarks": "Preparing the beach",
+		"beach": "Finishing the shoreline",
+		"shoreline": "Preparing coastal details",
+		"coastal-details": "Restoring saved roads, buildings and land",
+		"world-ready": "Restoring your city and preparing imported 3D vegetation"
+	}
+	var label := str(stage_labels.get(stage, "Preparing your city"))
+	var percent := int(stage_progress.get(stage, 0))
+	JavaScriptBridge.eval(
+		"if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase(" +
+		JSON.stringify(label) + "," + str(percent) + ");"
+	)
+
 
 func _mark_world_geometry_ready() -> void:
 	if is_world_geometry_ready:
@@ -257,8 +293,12 @@ func build_authored_nature_after_restore() -> void:
 	# Called once by GameBootstrap after SaveManager has restored all saved
 	# buildings and land ownership. Headless smoke tests build the same system
 	# explicitly with their controlled fixtures.
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing 68 imported 3D species',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
 	_mark_presentation_ready()
 
 
