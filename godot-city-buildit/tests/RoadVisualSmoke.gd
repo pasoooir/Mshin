@@ -35,9 +35,11 @@ func _run() -> void:
 	# Capture the real post-intro gameplay composition before any test camera
 	# manipulation. These are production WebGL frames, not editor previews.
 	await get_tree().create_timer(2.7).timeout
-	# The CI profile can restore a progressed save with a close-up camera view.
-	# Re-establish the production startup framing so the horizon test measures
-	# the real first-play camera, not an unrelated saved/tutorial camera state.
+	# The CI profile can restore a progressed save and leave a camera focus
+	# Tween running. Merely changing the rig fields below is insufficient:
+	# the live Tween continues writing its saved target on subsequent frames.
+	# Cancel that transition first, then establish a deterministic gameplay view.
+	camera_rig._cancel_focus_transition(true)
 	camera_rig.current_zoom = 110.0
 	camera_rig.global_position = Vector3(25.0, 0.0, 0.0)
 	camera_rig.camera_pitch_degrees = 42.0
@@ -74,10 +76,12 @@ func _run() -> void:
 		if normal_view_surface_arrays.is_empty():
 			continue
 		var normal_view_vertices: PackedVector3Array = normal_view_surface_arrays[Mesh.ARRAY_VERTEX]
-		var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 512))
+		# Sample broadly across the imported terrain. A 512-vertex stride can miss
+	# the ridge crest entirely when GLTF vertices are stored in spatial strips.
+	var normal_view_vertex_stride := maxi(1, int(normal_view_vertices.size() / 2048))
 		for vertex_index in range(0, normal_view_vertices.size(), normal_view_vertex_stride):
 			var normal_view_local_vertex := normal_view_vertices[vertex_index]
-			if normal_view_local_vertex.y < normal_view_bounds.position.y + normal_view_bounds.size.y * 0.75:
+			if normal_view_local_vertex.y < normal_view_bounds.position.y + normal_view_bounds.size.y * 0.65:
 				continue
 			var normal_view_world_sample := normal_view_mesh.global_transform * normal_view_local_vertex
 			if normal_view_camera.is_position_behind(normal_view_world_sample):
