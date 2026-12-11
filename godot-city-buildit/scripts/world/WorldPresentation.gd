@@ -179,40 +179,33 @@ func _mark_presentation_ready() -> void:
 	presentation_ready.emit()
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
-const MOUNTAIN_BACKDROP_SCALE := 4.0
-const MOUNTAIN_EAST_WEST_Z := [-275.0, -220.0, -165.0, -110.0, -55.0, 0.0, 55.0, 110.0, 165.0, 220.0, 275.0]
+const MOUNTAIN_BACKDROP_SCALE := 6.8
+const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]
 
 
 func _build_mountain_backdrop() -> void:
-	# Frame the actual starter-city camera view instead of placing scenery hundreds
-	# of metres beyond the terrain bounds. The west ridge sits inland beyond the
-	# starter district; the east ridge sits just offshore beyond the beach. The
-	# coastline remains visible in front of the eastern ridge.
-	# Reuse one GLB resource; static instances have no collision or shadows.
+	# The permanent highway runs north/south and already has tunnel portals at Z +/-338.
+	# Place one imported mountain ridge behind each portal so the motorway visibly
+	# enters the mountain and emerges from its opposite side. The playable city
+	# ground remains flat; these distant meshes have no collision or shadows.
 	var backdrop := Node3D.new()
 	backdrop.name = "DistantMountainBackdrop"
 	add_child(backdrop)
 
-	for index in range(MOUNTAIN_EAST_WEST_Z.size()):
-		var z := float(MOUNTAIN_EAST_WEST_Z[index])
-		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.035)
-		_add_mountain_backdrop_piece(backdrop, Vector3(-285.0, 0.0, z), 90.0, scale_factor)
-		_add_mountain_backdrop_piece(backdrop, Vector3(205.0, 0.0, z), -90.0, scale_factor * (0.97 if index % 2 == 0 else 1.0))
-
-
-func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:
-	var mountain := MountainRangeScene.instantiate() as Node3D
-	if not is_instance_valid(mountain):
-		push_error("[WorldPresentation] Could not instantiate imported mountain-range.glb")
-		return
-	mountain.name = "MountainRange_%02d" % parent.get_child_count()
-	mountain.position = world_position
-	mountain.rotation_degrees.y = yaw_degrees
-	mountain.scale = Vector3.ONE * uniform_scale
-	parent.add_child(mountain)
-	for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
-		var geometry := visual as GeometryInstance3D
-		geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for index in range(MOUNTAIN_TUNNEL_Z.size()):
+		var direction := -1.0 if index == 0 else 1.0
+		var mountain := MountainRangeScene.instantiate() as Node3D
+		if not is_instance_valid(mountain):
+			push_error("[WorldPresentation] Could not instantiate imported mountain-range.glb")
+			continue
+		mountain.name = "TunnelMountain_%s" % ("South" if direction < 0.0 else "North")
+		mountain.position = Vector3(-85.0, 0.0, MOUNTAIN_TUNNEL_Z[index])
+		mountain.rotation_degrees.y = 0.0
+		mountain.scale = Vector3.ONE * MOUNTAIN_BACKDROP_SCALE
+		backdrop.add_child(mountain)
+		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
+			var geometry := visual as GeometryInstance3D
+			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_environment() -> void:
