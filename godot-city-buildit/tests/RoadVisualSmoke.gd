@@ -475,9 +475,9 @@ func _run() -> void:
 	# Capture both real tunnel approaches with the production CameraRig. The
 	# imported mountain must occupy the camera frustum behind the portal, while
 	# the stone arch and continuous highway remain in the same live scene.
-	var normal_view_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
-	var normal_view_backdrop := normal_view_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
-	var tunnel_portals := normal_view_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
+	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
+	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
+	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
 	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 36 or tunnel_portals == null:
 		push_error("[RoadVisualSmoke] Live scene must contain 36 mountain groups, the continuous coastal massif, and production tunnel portals.")
 		await _finish(1, scene, road_system)
