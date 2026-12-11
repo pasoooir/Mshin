@@ -37,29 +37,19 @@ func _ready() -> void:
 		return
 	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for mountain_contract in [
-		"const MOUNTAIN_TUNNEL_Z := [-371.0, 371.0]",
-		"const MOUNTAIN_BACKDROP_SCALE := 6.8",
 		"const MOUNTAIN_BACKDROP_LAYOUT := [",
 		"WestMountain_06",
-		"NorthRidge_Front_07",
+		"NorthRidge_Front_06",
 		"SouthRidge_Back_05",
-		"Vector3(-365.0, 0.0, 390.0)",
-		"Vector3(165.0, 0.0, -440.0)",
+		'{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0)',
+		'{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0)',
+		"Vector3(-560.0, 0.0, 390.0)",
+		"Vector3(30.0, 0.0, 440.0)",
 		"mountain.rotation_degrees.y = float(mountain_data.rotation_y)",
-		'{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0)',
 		"mountain.position = mountain_data.position",
-		"TunnelMountain_",
+		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
-		"func _build_continuous_gray_ridges(backdrop: Node3D, mountain_material: Material)",
-		"func _create_continuous_gray_ridge_mesh(layer: int, phase: float)",
-		"ContinuousGrayRidge_%s_%d",
-		"Color(\"#51565A\")",
-"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
-		"geometry.get_active_material(0)",
-		"_build_continuous_gray_ridges(backdrop, imported_mountain_material)",
-		"ridge.material_override = mountain_material",
-		"ridge.scale = Vector3(1.0, 2.2, 1.0)",
-		"ridge_uses_imported_material"
+		"Do not add a flat generated ridge across the tunnel centerline"
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
@@ -69,8 +59,8 @@ func _ready() -> void:
 	# existing north/south tunnel portal, not on the east/west city edges.
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 37:
-		push_error("[VisualPresentationSmoke] Production builder must create 37 mountain groups: two tunnel anchors, sixteen front-ridge groups, twelve rear-ridge groups and seven western segments")
+	if not is_instance_valid(mountain_backdrop) or mountain_backdrop.get_child_count() != 35:
+		push_error("[VisualPresentationSmoke] Production builder must create 35 mountain groups: two tunnel anchors, fourteen additional front-ridge groups, twelve rear-ridge groups and seven western segments")
 		get_tree().quit(1)
 		return
 	var south_mountain_count := 0
@@ -83,9 +73,9 @@ func _ready() -> void:
 		var mountain_instance := mountain_backdrop.get_child(mountain_index) as Node3D
 		if not is_instance_valid(mountain_instance):
 			continue
-		if is_equal_approx(mountain_instance.position.x, -85.0) and is_equal_approx(mountain_instance.position.z, -371.0):
+		if mountain_instance.name == "TunnelMountain_South" and is_equal_approx(mountain_instance.position.x, -200.0) and is_equal_approx(mountain_instance.position.z, -371.0):
 			south_mountain_count += 1
-		elif is_equal_approx(mountain_instance.position.x, -85.0) and is_equal_approx(mountain_instance.position.z, 371.0):
+		elif mountain_instance.name == "TunnelMountain_North" and is_equal_approx(mountain_instance.position.x, -200.0) and is_equal_approx(mountain_instance.position.z, 371.0):
 			north_mountain_count += 1
 		elif mountain_instance.position.x <= -430.0 and absf(mountain_instance.position.z) <= 270.0:
 			west_perimeter_count += 1
@@ -108,27 +98,24 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Perimeter mountain has no visible renderable imported mesh")
 			get_tree().quit(1)
 			return
-	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or front_ridge_count != 16 or rear_ridge_count != 12 or observed_scales.size() < 8:
+	if south_mountain_count != 1 or north_mountain_count != 1 or west_perimeter_count != 7 or front_ridge_count != 14 or rear_ridge_count != 12 or observed_scales.size() < 8:
 		push_error("[VisualPresentationSmoke] Mountain backdrop must contain both tunnel anchors, 16 front-ridge groups, 12 rear-ridge groups, seven western segments and at least eight scales")
 		get_tree().quit(1)
 		return
-	var continuous_ridge_count := 0
-	for ridge_node in mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false):
-		var ridge := ridge_node as Node3D
-		if ridge == null:
-			continue
-		if DisplayServer.get_name() == "headless":
-			if ridge.has_meta("ridge_mesh_builder") and ridge.has_meta("ridge_side") and ridge.has_meta("ridge_layer") and ridge.has_meta("ridge_uses_imported_material"):
-				continuous_ridge_count += 1
-		elif ridge is MeshInstance3D:
-			var ridge_mesh := ridge as MeshInstance3D
-			if ridge_mesh.mesh != null and ridge_mesh.mesh.get_surface_count() > 0 and ridge_mesh.material_override != null:
-				continuous_ridge_count += 1
-	if continuous_ridge_count != 6:
-		push_error("[VisualPresentationSmoke] Both tunnel horizons must expose six continuous gray ridge layers; found %d" % continuous_ridge_count)
+	if not mountain_backdrop.find_children("ContinuousGrayRidge_*", "Node3D", true, false).is_empty():
+		push_error("[VisualPresentationSmoke] Generated ridge geometry must not cross the tunnel road opening")
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Six continuous gray ridge layers validated for the active renderer")
+	# No imported mountain center may occupy the road corridor between the
+	# two banks; the nearest left/right groups leave the portal unobstructed.
+	for mountain_node in mountain_backdrop.get_children():
+		if mountain_node is Node3D and not str(mountain_node.name).begins_with("WestMountain_"):
+			var mountain_position := (mountain_node as Node3D).position
+			if absf(mountain_position.z) >= 370.0 and absf(mountain_position.z) <= 440.0 and mountain_position.x > -140.0 and mountain_position.x < -30.0:
+				push_error("[VisualPresentationSmoke] Mountain group intrudes into the central highway/tunnel corridor: %s" % mountain_node.name)
+				get_tree().quit(1)
+				return
+	print("[VisualPresentationSmoke] Staggered imported mountain banks preserve the tunnel corridor")
 	print("[VisualPresentationSmoke] Tunnel mountain mesh placement contract passed")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
