@@ -13,8 +13,6 @@ func _restore_city() -> void:
 	var account_ready: bool = await PlayerAccountManager.bootstrap()
 	if account_ready and PlayerAccountManager.is_authenticated() and status:
 		status.text = "Welcome back, Mayor #%d" % PlayerAccountManager.player_id
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved buildings, roads and land',90);")
 	SaveManager.load_game()
 	var road_system = get_node_or_null("World/RoadSystem")
 
@@ -48,6 +46,8 @@ func _restore_city() -> void:
 	if is_instance_valid(world_presentation):
 		if not bool(world_presentation.get("is_world_geometry_ready")):
 			await world_presentation.world_geometry_ready
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',92);")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			world_presentation.build_authored_nature_after_restore()
 		if not bool(world_presentation.get("is_presentation_ready")):
