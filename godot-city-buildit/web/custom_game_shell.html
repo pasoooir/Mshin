@@ -59,6 +59,7 @@
       let engineStarted = false;
       let gameReady = false;
       let startupPhase = null;
+      window.__mshinLoadingHistory = [];
 
       function renderStartupPhase() {
         if (!engineStarted || !startupPhase) return;
@@ -75,6 +76,12 @@
           label: String(label || 'Preparing your city…'),
           progress: Math.max(0, Math.min(100, Number(progress) || 0))
         };
+        window.__mshinLoadingHistory.push({
+          label: startupPhase.label,
+          progress: startupPhase.progress,
+          sampledAt: performance.now()
+        });
+        if (window.__mshinLoadingHistory.length > 40) window.__mshinLoadingHistory.shift();
         renderStartupPhase();
       };
 
