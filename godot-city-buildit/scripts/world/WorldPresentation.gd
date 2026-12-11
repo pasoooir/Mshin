@@ -235,7 +235,7 @@ func _build_mountain_backdrop() -> void:
 	add_child(backdrop)
 
 	var mountain_material := StandardMaterial3D.new()
-	mountain_material.albedo_color = Color("#747B80")
+	mountain_material.albedo_color = Color(0.31, 0.33, 0.35)
 	mountain_material.roughness = 1.0
 	mountain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mountain_data in MOUNTAIN_BACKDROP_LAYOUT:
@@ -246,7 +246,8 @@ func _build_mountain_backdrop() -> void:
 		mountain.name = str(mountain_data.name)
 		mountain.position = mountain_data.position
 		mountain.rotation_degrees.y = float(mountain_data.rotation_y)
-		mountain.scale = Vector3.ONE * float(mountain_data.scale)
+		var mountain_scale := float(mountain_data.scale)
+		mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)
 		backdrop.add_child(mountain)
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
@@ -262,13 +263,18 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 	if anchor == null:
 		push_error("[WorldPresentation] North tunnel mountain anchor is missing for continuous ridge geometry")
 		return
-	var ridge_material := StandardMaterial3D.new()
-	ridge_material.albedo_color = Color("#687176")
-	ridge_material.roughness = 1.0
-	ridge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ridge_colors := [
+		Color(0.28, 0.30, 0.32),
+		Color(0.31, 0.33, 0.35),
+		Color(0.34, 0.36, 0.38)
+	]
 	for side in ["North", "South"]:
 		var direction := 1.0 if side == "North" else -1.0
 		for layer in range(3):
+			var ridge_material := StandardMaterial3D.new()
+			ridge_material.albedo_color = ridge_colors[layer]
+			ridge_material.roughness = 1.0
+			ridge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 			var ridge_name := "ContinuousGrayRidge_%s_%d" % [side, layer]
 			if DisplayServer.get_name() == "headless":
 				# Dummy RenderingServer cannot safely own SurfaceTool mesh RIDs
@@ -278,16 +284,18 @@ func _build_continuous_gray_ridges(backdrop: Node3D) -> void:
 				marker.name = ridge_name
 				marker.set_meta("ridge_layer", layer)
 				marker.set_meta("ridge_side", side)
-				marker.set_meta("ridge_material_color", Color("#687176"))
+				marker.set_meta("ridge_material_color", Color(0.31, 0.33, 0.35))
 				marker.set_meta("ridge_mesh_builder", "_create_continuous_gray_ridge_mesh")
 				marker.top_level = true
 				marker.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
+				marker.scale = Vector3(1.0, 2.2, 1.0)
 				anchor.add_child(marker)
 				continue
 			var ridge := MeshInstance3D.new()
 			ridge.name = ridge_name
 			ridge.top_level = true
 			ridge.position = Vector3(0.0, 0.0, direction * (385.0 + float(layer) * 43.0))
+			ridge.scale = Vector3(1.0, 2.2, 1.0)
 			ridge.mesh = _create_continuous_gray_ridge_mesh(layer, 0.73 if side == "North" else 1.31)
 			ridge.material_override = ridge_material
 			ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
