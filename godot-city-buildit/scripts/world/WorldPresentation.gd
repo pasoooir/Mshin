@@ -196,13 +196,13 @@ func _build_mountain_backdrop() -> void:
 	for index in range(MOUNTAIN_NORTH_SOUTH_X.size()):
 		var x := float(MOUNTAIN_NORTH_SOUTH_X[index])
 		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.0 + float(index % 3) * 0.045)
-		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, -365.0), 180.0 if index % 2 == 0 else 0.0, scale_factor)
-		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, 365.0), 0.0 if index % 2 == 0 else 180.0, scale_factor * 0.96)
+		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, -330.0), 180.0 if index % 2 == 0 else 0.0, scale_factor)
+		_add_mountain_backdrop_piece(backdrop, Vector3(x, 0.0, 330.0), 0.0 if index % 2 == 0 else 180.0, scale_factor * 0.96)
 
 	for index in range(MOUNTAIN_WEST_Z.size()):
 		var z := float(MOUNTAIN_WEST_Z[index])
 		var scale_factor := MOUNTAIN_BACKDROP_SCALE * (1.04 if index == 1 else 0.94)
-		_add_mountain_backdrop_piece(backdrop, Vector3(-465.0, 0.0, z), 90.0 if index % 2 == 0 else -90.0, scale_factor)
+		_add_mountain_backdrop_piece(backdrop, Vector3(-428.0, 0.0, z), 90.0 if index % 2 == 0 else -90.0, scale_factor)
 
 
 func _add_mountain_backdrop_piece(parent: Node3D, world_position: Vector3, yaw_degrees: float, uniform_scale: float) -> void:

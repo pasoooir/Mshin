@@ -39,9 +39,9 @@ func _ready() -> void:
 	for mountain_contract in [
 		"func _build_mountain_backdrop()",
 		"func _add_mountain_backdrop_piece(",
-		"Vector3(x, 0.0, -365.0)",
-		"Vector3(x, 0.0, 365.0)",
-		"Vector3(-465.0, 0.0, z)",
+		"Vector3(x, 0.0, -330.0)",
+		"Vector3(x, 0.0, 330.0)",
+		"Vector3(-428.0, 0.0, z)",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF",
 		"const MOUNTAIN_BACKDROP_SCALE := 5.0"
 	]:
