@@ -54,7 +54,12 @@ func _ready() -> void:
 		"func _create_continuous_gray_ridge_mesh(layer: int, phase: float)",
 		"ContinuousGrayRidge_%s_%d",
 		"Color(\"#51565A\")",
-		"geometry.material_override = mountain_material"
+		"geometry.material_override = mountain_material",
+		"mountain_material.albedo_color = Color(0.31, 0.33, 0.35)",
+		"mountain.scale = Vector3(mountain_scale * 1.9, mountain_scale * 2.2, mountain_scale * 1.9)",
+		"ridge.scale = Vector3(1.0, 2.2, 1.0)",
+		"Color(0.28, 0.30, 0.32)",
+		"Color(0.34, 0.36, 0.38)"
 	]:
 		if not mountain_source.contains(mountain_contract):
 			push_error("[VisualPresentationSmoke] Tunnel-aligned mountain placement contract missing: %s" % mountain_contract)
