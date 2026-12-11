@@ -8,9 +8,13 @@ func _ready() -> void:
 
 func _restore_city() -> void:
 	var status = get_node_or_null("HUD/StatusLabel")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Connecting to your city profile',2);")
 	var account_ready: bool = await PlayerAccountManager.bootstrap()
 	if account_ready and PlayerAccountManager.is_authenticated() and status:
 		status.text = "Welcome back, Mayor #%d" % PlayerAccountManager.player_id
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved buildings, roads and land',90);")
 	SaveManager.load_game()
 	var road_system = get_node_or_null("World/RoadSystem")
 
@@ -57,4 +61,5 @@ func _restore_city() -> void:
 
 func _notify_web_startup_ready() -> void:
 	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('City ready',100);")
 		JavaScriptBridge.eval("if (typeof window.mshinGameReady === 'function') window.mshinGameReady();")
