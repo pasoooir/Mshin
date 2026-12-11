@@ -481,11 +481,11 @@ func _run() -> void:
 	# Capture both real tunnel approaches with the production CameraRig. The
 	# imported mountain must occupy the camera frustum behind the portal, while
 	# the stone arch and continuous highway remain in the same live scene.
-	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
-	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
-	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 43 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene must contain 43 mountain groups, overlapping coastal massifs, and production tunnel portals.")
+	var tunnel_world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
+	var tunnel_mountain_backdrop := tunnel_world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if tunnel_world_presentation != null else null
+	var tunnel_portals := tunnel_world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if tunnel_world_presentation != null else null
+	if tunnel_mountain_backdrop == null or tunnel_mountain_backdrop.get_child_count() != 4 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene must contain exactly four spring mountain massifs and production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
@@ -494,8 +494,8 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	for tunnel_case in [
-		{"side": "north", "z": 338.0, "yaw": 180.0, "mountain_z": 371.0, "mountain_name": "TunnelMountain_North"},
-		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -371.0, "mountain_name": "TunnelMountain_South"}
+		{"side": "north", "z": 338.0, "yaw": 180.0, "mountain_z": 600.0, "mountain_name": "NorthMountain_West"},
+		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -600.0, "mountain_name": "SouthMountain_West"}
 	]:
 		var side := str(tunnel_case.side)
 		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
@@ -512,7 +512,7 @@ func _run() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var mountain_node: Node3D = null
-		for candidate in mountain_backdrop.get_children():
+		for candidate in tunnel_mountain_backdrop.get_children():
 			if candidate is Node3D and str((candidate as Node3D).name) == str(tunnel_case.mountain_name) and is_equal_approx((candidate as Node3D).global_position.z, float(tunnel_case.mountain_z)):
 				mountain_node = candidate as Node3D
 				break
@@ -565,24 +565,17 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 		var side_prefix := "North" if side == "north" else "South"
-		var visible_front_ridge_count := 0
-		var visible_rear_ridge_count := 0
-		for ridge_node in mountain_backdrop.get_children():
-			if not ridge_node is Node3D:
-				continue
-			var ridge_name := str(ridge_node.name)
-			if ridge_name.begins_with(side_prefix + "Ridge_Front_"):
-				visible_front_ridge_count += 1
-			if ridge_name.begins_with(side_prefix + "Ridge_Back_"):
-				visible_rear_ridge_count += 1
-		if visible_front_ridge_count != 8 or visible_rear_ridge_count != 8:
-			push_error("[RoadVisualSmoke] The %s tunnel must have eight front and eight rear groups plus its tunnel-side anchor; found %d/%d." % [side, visible_front_ridge_count, visible_rear_ridge_count])
+		# Each portal must have its own full-width paired massif row directly behind it.
+		var paired_massif_name := "NorthMountain_East" if side == "north" else "SouthMountain_East"
+		var paired_massif := tunnel_mountain_backdrop.get_node_or_null(paired_massif_name) as Node3D
+		if paired_massif == null or not is_equal_approx(paired_massif.global_position.z, float(tunnel_case.mountain_z)):
+			push_error("[RoadVisualSmoke] The paired spring massif row is incomplete behind the %s tunnel." % side)
 			await _finish(1, scene, road_system)
 			return
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		# Wider acceptance frame verifies the whole ridge fills the green skyline,
+		# Wider acceptance frame verifies the paired spring massifs fill the skyline,
 		# not just that the single anchor model intersects the close-up camera.
 		camera_rig.current_zoom = 150.0
 		camera_rig._update_camera_transform()
