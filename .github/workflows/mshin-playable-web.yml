@@ -334,8 +334,10 @@ jobs:
           const startupCameraHistory = await mobileCanvas.evaluate(() => window.__mshinCameraHistory || []);
           const introStart = startupCameraHistory.find(state => state.startup_intro_played && state.is_focus_animating && state.current_zoom >= 144);
           const introEnd = introStart && startupCameraHistory.find(state => state.sampled_at_ms > introStart.sampled_at_ms && Math.abs(state.current_zoom - 110) < 0.5 && !state.is_focus_animating);
-          if (!introStart || !introEnd || introEnd.sampled_at_ms - introStart.sampled_at_ms < 1500 || introEnd.sampled_at_ms - introStart.sampled_at_ms > 3500) {
-            throw new Error('The live WebGL startup fly-in did not travel from the 145 m coastal overview to the 110 m city framing over its expected duration: ' + JSON.stringify({ introStart, introEnd, historyLength: startupCameraHistory.length }));
+          const introWallDurationMs = introEnd && introStart ? introEnd.sampled_at_ms - introStart.sampled_at_ms : -1;
+          const introTweenDurationMs = introEnd ? introEnd.focus_tween_elapsed_ms : -1;
+          if (!introStart || !introEnd || introTweenDurationMs < 2100 || introTweenDurationMs > 2700 || introWallDurationMs < 1500 || introWallDurationMs > 8000) {
+            throw new Error('The live WebGL startup fly-in must complete its 2.4 s tween from the 145 m coastal overview to the 110 m city framing: ' + JSON.stringify({ introStart, introEnd, introTweenDurationMs, introWallDurationMs, historyLength: startupCameraHistory.length }));
           }
           const initialCameraState = await readCameraState();
           if (!initialCameraState || Math.abs(initialCameraState.camera_world_distance - initialCameraState.current_zoom) > 0.05) {
@@ -599,7 +601,7 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            startupIntro: { fromZoom: introStart.current_zoom, toZoom: introEnd.current_zoom, durationMs: introEnd.sampled_at_ms - introStart.sampled_at_ms },
+            startupIntro: { fromZoom: introStart.current_zoom, toZoom: introEnd.current_zoom, tweenDurationMs: introTweenDurationMs, observedWallDurationMs: introWallDurationMs },
             cameraAcceptance: { initial: initialCameraState, nearZoom: nearZoomState, mediumZoom: mediumZoomState, pan: { before: panBefore, after: panAfter, worldDistance: panDistance }, orbit: { before: orbitBefore, after: orbitAfter }, tilt: { before: tiltBefore, after: tiltAfter }, highwayPan: { before: highwayBefore, after: highwayAfter } },
             interactions: ['mobile landscape Godot WebGL Compatibility launch', 'measured 145 m to 110 m startup fly-in', 'two strong inward pinches to verified 35 m minimum camera distance', 'outward pinch back to medium city view', 'one-finger pan with distance preservation', 'stationary-anchor horizontal orbit', 'stationary-anchor vertical tilt', 'highway pan with live camera target verification', 'measured Residential HUD + city mixed-touch isolation in both start/release orders'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
