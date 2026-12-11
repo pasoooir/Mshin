@@ -42,7 +42,7 @@ func _ready() -> void:
 		"const MOUNTAIN_BACKDROP_LAYOUT := [",
 		"WestMountain_06",
 		"mountain.rotation_degrees.y = float(mountain_data.rotation_y)",
-		"{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0)",
+		'{"name": "TunnelMountain_South", "position": Vector3(-85.0, 0.0, -371.0)',
 		"mountain.position = mountain_data.position",
 		"TunnelMountain_",
 		"GeometryInstance3D.SHADOW_CASTING_SETTING_OFF"
