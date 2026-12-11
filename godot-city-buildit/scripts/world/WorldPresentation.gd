@@ -180,11 +180,9 @@ func _mark_presentation_ready() -> void:
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
 const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")
-# Preserve the imported GLTF's original materials and visual character. The
-# mountain wall is split into left/right banks so the highway has a clean,
-# unobstructed opening through the middle of each tunnel approach.
-# Four front-row groups on each side overlap slightly; a staggered rear row
-# closes the skyline gaps without placing any mountain mesh across the road.
+# Preserve the imported GLTF material detail while correcting its atlas palette.
+# North/south tunnel ridges keep a clear highway corridor; west/east perimeter
+# chains bring the mountain silhouette into the normal coastal gameplay view.
 const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "TunnelMountain_South", "position": Vector3(-200.0, 0.0, -371.0), "scale": 4.4, "rotation_y": 0.0},
 	{"name": "TunnelMountain_North", "position": Vector3(-200.0, 0.0, 371.0), "scale": 4.4, "rotation_y": 0.0},
@@ -220,7 +218,14 @@ const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "WestMountain_03", "position": Vector3(-438.0, 0.0, 0.0), "scale": 3.8, "rotation_y": 90.0},
 	{"name": "WestMountain_04", "position": Vector3(-438.0, 0.0, 90.0), "scale": 4.4, "rotation_y": 90.0},
 	{"name": "WestMountain_05", "position": Vector3(-438.0, 0.0, 180.0), "scale": 3.6, "rotation_y": 90.0},
-	{"name": "WestMountain_06", "position": Vector3(-438.0, 0.0, 270.0), "scale": 4.3, "rotation_y": 90.0}
+	{"name": "WestMountain_06", "position": Vector3(-438.0, 0.0, 270.0), "scale": 4.3, "rotation_y": 90.0},
+	{"name": "EastMountain_00", "position": Vector3(140.0, 0.0, -278.0), "scale": 3.8, "rotation_y": 90.0},
+	{"name": "EastMountain_01", "position": Vector3(136.0, 0.0, -188.0), "scale": 4.4, "rotation_y": 90.0},
+	{"name": "EastMountain_02", "position": Vector3(143.0, 0.0, -96.0), "scale": 3.7, "rotation_y": 90.0},
+	{"name": "EastMountain_03", "position": Vector3(138.0, 0.0, -4.0), "scale": 4.5, "rotation_y": 90.0},
+	{"name": "EastMountain_04", "position": Vector3(145.0, 0.0, 88.0), "scale": 3.9, "rotation_y": 90.0},
+	{"name": "EastMountain_05", "position": Vector3(137.0, 0.0, 182.0), "scale": 4.3, "rotation_y": 90.0},
+	{"name": "EastMountain_06", "position": Vector3(142.0, 0.0, 276.0), "scale": 3.8, "rotation_y": 90.0}
 ]
 
 
@@ -346,18 +351,20 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			sky_material.ground_horizon_color = Color("#A9A078")
 			environment.fog_light_color = Color("#D9D0B7")
 		"temperate":
-			# Pacific coastal climate: clear blue sky, luminous horizon and rich green land.
+			# Keep the lower sky hemisphere continuous with the blue horizon.
+			# The old charcoal ground hemisphere rendered as a giant gray panel
+			# behind distant scenery whenever the gameplay camera looked outward.
 			sky_material.sky_top_color = Color("#287BB0")
-			sky_material.sky_horizon_color = Color("#B8D9D1")
-			sky_material.ground_bottom_color = Color("#51565A")
-			sky_material.ground_horizon_color = Color("#858B8F")
-			environment.fog_light_color = Color("#C7E5D5")
+			sky_material.sky_horizon_color = Color("#91C6E5")
+			sky_material.ground_bottom_color = sky_material.sky_horizon_color
+			sky_material.ground_horizon_color = sky_material.sky_horizon_color
+			environment.fog_light_color = Color("#B3D6E8")
 		_:
 			sky_material.sky_top_color = Color("#287BB0")
-			sky_material.sky_horizon_color = Color("#B8D9D1")
-			sky_material.ground_bottom_color = Color("#51565A")
-			sky_material.ground_horizon_color = Color("#858B8F")
-			environment.fog_light_color = Color("#C0D8C4")
+			sky_material.sky_horizon_color = Color("#91C6E5")
+			sky_material.ground_bottom_color = sky_material.sky_horizon_color
+			sky_material.ground_horizon_color = sky_material.sky_horizon_color
+			environment.fog_light_color = Color("#B3D6E8")
 
 func _on_region_changed(_region_id: String) -> void:
 	refresh_region_appearance()
