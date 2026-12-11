@@ -179,6 +179,7 @@ func _mark_presentation_ready() -> void:
 	presentation_ready.emit()
 
 const MountainRangeScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain-range.glb")
+const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
 const MountainRockShader: Shader = preload("res://shaders/mountain_rock.gdshader")
 # Preserve the imported GLTF material detail while correcting its atlas palette.
 # North/south tunnel ridges keep a clear highway corridor; west/east perimeter
@@ -219,13 +220,7 @@ const MOUNTAIN_BACKDROP_LAYOUT := [
 	{"name": "WestMountain_04", "position": Vector3(-438.0, 0.0, 90.0), "scale": 4.4, "rotation_y": 90.0},
 	{"name": "WestMountain_05", "position": Vector3(-438.0, 0.0, 180.0), "scale": 3.6, "rotation_y": 90.0},
 	{"name": "WestMountain_06", "position": Vector3(-438.0, 0.0, 270.0), "scale": 4.3, "rotation_y": 90.0},
-	{"name": "EastMountain_00", "position": Vector3(140.0, 0.0, -278.0), "scale": 3.8, "rotation_y": 90.0},
-	{"name": "EastMountain_01", "position": Vector3(136.0, 0.0, -188.0), "scale": 4.4, "rotation_y": 90.0},
-	{"name": "EastMountain_02", "position": Vector3(143.0, 0.0, -96.0), "scale": 3.7, "rotation_y": 90.0},
-	{"name": "EastMountain_03", "position": Vector3(138.0, 0.0, -4.0), "scale": 4.5, "rotation_y": 90.0},
-	{"name": "EastMountain_04", "position": Vector3(145.0, 0.0, 88.0), "scale": 3.9, "rotation_y": 90.0},
-	{"name": "EastMountain_05", "position": Vector3(137.0, 0.0, 182.0), "scale": 4.3, "rotation_y": 90.0},
-	{"name": "EastMountain_06", "position": Vector3(142.0, 0.0, 276.0), "scale": 3.8, "rotation_y": 90.0}
+
 ]
 
 
@@ -252,9 +247,24 @@ func _build_mountain_backdrop() -> void:
 		for visual in mountain.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# No generated billboard-like ridge planes are used. They previously had no
-	# UVs and stretched the first imported material texel into giant sky-colored
-	# rectangles. The actual overlapping GLTF silhouettes are the only backdrop.
+	# Use the authored 6 km alpine terrain as the distant coastal massif.
+	# At 0.085 scale it is 510 m wide/deep and about 102 m tall; its near edge
+	# stays beyond the coastline, so it never covers playable plots or roads.
+	var coastal_massif := MountainMassifScene.instantiate() as Node3D
+	if is_instance_valid(coastal_massif):
+		coastal_massif.name = "EastCoastalMountainMassif"
+		coastal_massif.position = Vector3(390.0, 0.05, 0.0)
+		coastal_massif.scale = Vector3.ONE * 0.085
+		backdrop.add_child(coastal_massif)
+		if not _apply_mountain_rock_material(coastal_massif):
+			push_error("[WorldPresentation] Could not prepare imported alpine massif surface maps")
+		for visual in coastal_massif.find_children("*", "GeometryInstance3D", true, false):
+			var geometry := visual as GeometryInstance3D
+			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		push_error("[WorldPresentation] Could not instantiate mountain_new.glb coastal massif")
+	# No generated UV-less ridge planes are used; imported mountain silhouettes
+	# and the continuous authored alpine massif form the horizon.
 
 func _apply_mountain_rock_material(mountain: Node3D) -> bool:
 	var mesh_nodes := mountain.find_children("*", "MeshInstance3D", true, false)
