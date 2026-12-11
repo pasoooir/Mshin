@@ -564,7 +564,6 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % side)
 			await _finish(1, scene, road_system)
 			return
-		var side_prefix := "North" if side == "north" else "South"
 		# Each portal must have its own full-width paired massif row directly behind it.
 		var paired_massif_name := "NorthMountain_East" if side == "north" else "SouthMountain_East"
 		var paired_massif := tunnel_mountain_backdrop.get_node_or_null(paired_massif_name) as Node3D
@@ -585,7 +584,7 @@ func _run() -> void:
 		if not await _capture("10-tunnel-%s-ridge-wide.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		print("[RoadVisualSmoke] Tunnel %s dense ridge passed: %d front/rear mountain groups and %d anchor mesh corners in view." % [side, visible_front_ridge_count + visible_rear_ridge_count + 1, projected_mesh_corner_count])
+		print("[RoadVisualSmoke] Tunnel %s spring massif row passed: both paired massifs are placed behind the portal and %d anchor mesh corners project into view." % [side, projected_mesh_corner_count])
 
 	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
