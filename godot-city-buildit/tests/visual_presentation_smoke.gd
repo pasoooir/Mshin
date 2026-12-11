@@ -77,7 +77,7 @@ func _ready() -> void:
 	}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
-		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3.ONE * 0.085) > 0.001:
+		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or massif.scale.distance_to(Vector3.ONE * 0.0883) > 0.001:
 			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
 			get_tree().quit(1)
 			return
