@@ -414,6 +414,87 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Capture both real tunnel approaches with the production CameraRig. The
+	# imported mountain must occupy the camera frustum behind the portal, while
+	# the stone arch and continuous highway remain in the same live scene.
+	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
+	var mountain_backdrop := world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if world_presentation != null else null
+	var tunnel_portals := world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if world_presentation != null else null
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 2 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene is missing the two imported tunnel mountains or production tunnel portals.")
+		await _finish(1, scene, road_system)
+		return
+	var active_camera_for_tunnels := get_viewport().get_camera_3d()
+	if active_camera_for_tunnels == null:
+		push_error("[RoadVisualSmoke] No active camera is available for tunnel visual acceptance.")
+		await _finish(1, scene, road_system)
+		return
+	for tunnel_case in [
+		{"side": "north", "z": 338.0, "yaw": 180.0, "mountain_z": 371.0},
+		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -371.0}
+	]:
+		var side := str(tunnel_case.side)
+		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
+		camera_rig.pan_velocity = Vector2.ZERO
+		camera_rig.is_focus_animating = false
+		camera_rig.global_position = target
+		camera_rig.focus_target = target
+		camera_rig.focus_zoom_target = -1.0
+		camera_rig.current_zoom = 105.0
+		camera_rig.camera_pitch_degrees = 42.0
+		camera_rig.orbit_pivot.rotation_degrees.y = float(tunnel_case.yaw)
+		camera_rig._update_camera_transform()
+		for _frame in range(6):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var mountain_node: Node3D = null
+		for candidate in mountain_backdrop.get_children():
+			if candidate is Node3D and is_equal_approx((candidate as Node3D).global_position.z, float(tunnel_case.mountain_z)):
+				mountain_node = candidate as Node3D
+				break
+		if mountain_node == null:
+			push_error("[RoadVisualSmoke] Imported mountain is not behind the %s tunnel portal." % side)
+			await _finish(1, scene, road_system)
+			return
+		var projected_mesh_corner_count := 0
+		for mesh_node in mountain_node.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := mesh_node as MeshInstance3D
+			if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
+				continue
+			var bounds := mesh_instance.mesh.get_aabb()
+			for corner_index in range(8):
+				var local_corner := Vector3(
+					bounds.position.x if (corner_index & 1) == 0 else bounds.end.x,
+					bounds.position.y if (corner_index & 2) == 0 else bounds.end.y,
+					bounds.position.z if (corner_index & 4) == 0 else bounds.end.z
+				)
+				var world_corner := mesh_instance.global_transform * local_corner
+				if not active_camera_for_tunnels.is_position_behind(world_corner):
+					var screen_corner := active_camera_for_tunnels.unproject_position(world_corner)
+					if Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(screen_corner):
+						projected_mesh_corner_count += 1
+		if projected_mesh_corner_count < 2:
+			push_error("[RoadVisualSmoke] Mountain mesh is outside the visible %s tunnel camera frustum; projected corners=%d." % [side, projected_mesh_corner_count])
+			await _finish(1, scene, road_system)
+			return
+		var portal_name := "TunnelPortalStone_%s" % ("North" if side == "north" else "South")
+		# The production arch is intentionally assembled from two piers and sixteen
+		# crown segments; there is no parent node with the unsuffixed portal name.
+		var portal_parts := tunnel_portals.find_children("%s_*" % portal_name, "MeshInstance3D", true, false)
+		var valid_portal_parts := 0
+		for portal_part in portal_parts:
+			var portal_mesh := portal_part as MeshInstance3D
+			if portal_mesh != null and portal_mesh.mesh != null:
+				valid_portal_parts += 1
+		if valid_portal_parts < 18:
+			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [side, valid_portal_parts])
+			await _finish(1, scene, road_system)
+			return
+		if not await _capture("09-tunnel-%s-mountain.png" % side):
+			await _finish(1, scene, road_system)
+			return
+		print("[RoadVisualSmoke] Tunnel %s visual framing passed: %d imported mountain mesh corners project into the camera viewport." % [side, projected_mesh_corner_count])
+
 	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
 
