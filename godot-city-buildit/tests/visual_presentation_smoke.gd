@@ -24,13 +24,13 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var mountain_probe := mountain_scene.instantiate()
+	add_child(mountain_probe)
 	var mountain_meshes := mountain_probe.find_children("*", "MeshInstance3D", true, false)
 	var has_valid_mountain_mesh := false
 	for mountain_mesh_node in mountain_meshes:
 		var mountain_mesh_instance := mountain_mesh_node as MeshInstance3D
 		if is_instance_valid(mountain_mesh_instance) and mountain_mesh_instance.mesh != null and mountain_mesh_instance.mesh.get_surface_count() > 0:
 			has_valid_mountain_mesh = true
-	mountain_probe.free()
 	if not has_valid_mountain_mesh:
 		push_error("[VisualPresentationSmoke] Mountain backdrop GLB contains no renderable 3D mesh")
 		get_tree().quit(1)
