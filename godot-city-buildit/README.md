@@ -84,7 +84,7 @@ The historic/cultural specialization catalog now includes a City Museum, Public 
 
 ## Visual foundation — Phase 0.1 first slice
 
-The coastal environment uses local procedural assets only (no runtime downloads): multi-palette terrain vertex colors, instanced grass blades and varied tree crowns, a layered beach/shallow-water transition, animated blue/turquoise water shader, locally generated asphalt grain, raised curbs and sidewalks. Building facades include framed windows, doors, awnings, roof details, signs and industrial vents; construction completion uses a lightweight sparkle burst. Warm directional fill and atmospheric fog are configured for the GL Compatibility renderer.
+The coastal environment uses local procedural assets only (no runtime downloads): a flat untextured city-ground surface, a layered beach/shallow-water transition, animated blue/turquoise water shader, locally generated asphalt grain, raised curbs and sidewalks. Decorative grass, tree, shrub and palm mesh renderers are intentionally absent from the live viewport. Building facades include framed windows, doors, awnings, roof details, signs and industrial vents; construction completion uses a lightweight sparkle burst. Warm directional fill and atmospheric fog are configured for the GL Compatibility renderer.
 
 This is the first visual-quality slice, not the final art target: production-quality GLB building families, richer road intersections/markings, stronger shoreline foam/reflections, mobile GPU profiling and a verified 60 FPS budget remain open.
 
@@ -205,8 +205,8 @@ Popup/detail-window typography now has a 16 px minimum after UI scaling, rather 
 
 - [x] Reposition the starter Pacific shoreline beyond the buildable city and widen the beach to 36 m.
 - [x] Extend offshore water to the horizon-facing side of the map and retain the shallow turquoise shoreline band.
-- [x] Add a curved single-mesh timber promenade and 24 palms in two mobile-friendly MultiMeshes.
-- [x] Expand the lush inland greenbelt and use a Southern California coastal-green palette.
+- [x] Add a curved single-mesh timber promenade; coastal palm mesh renderers are intentionally removed.
+- [x] Keep the inland city ground flat and untextured, without generated vegetation mesh cover.
 - [x] Remove rural livestock, dirt tracks, creek and fieldstone dressing from the active starter scene.
 - [x] Set the initial camera to reveal the empty city grid, green inland edge and wide beach together.
 - [x] Add `docs/PACIFIC_COASTAL_CITY_FOUNDATION.md` with the design scope and follow-up slices.
