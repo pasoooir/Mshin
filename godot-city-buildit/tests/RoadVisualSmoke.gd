@@ -92,16 +92,24 @@ func _run() -> void:
 		return
 	print("[RoadVisualSmoke] CoastalBiome startup visibility PASS: mountains=%d palms=%d" % [visible_mountain_count, visible_palm_count])
 	var palm_frond_mesh := palm_crowns.multimesh.mesh as ArrayMesh if palm_crowns != null and palm_crowns.multimesh != null else null
-	if palm_frond_mesh == null or palm_frond_mesh.get_aabb().size.z < 4.5 or palm_frond_mesh.get_aabb().size.y < 1.4:
+	if palm_frond_mesh == null or palm_frond_mesh.get_aabb().size.x < 2.6 or palm_frond_mesh.get_aabb().size.z < 5.5 or palm_frond_mesh.get_aabb().size.y < 1.8:
 		push_error("[RoadVisualSmoke] Palm crowns are still straight bars, not curved fronds.")
 		await _finish(1, scene, road_system)
 		return
 	var build_grid := scene.get_node_or_null("World/WorldPresentation/BuildablePlotGrid") as Node3D
 	var road_grid := scene.get_node_or_null("World/WorldPresentation/RoadPlacementGrid") as Node3D
+	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
+	var citizen_feedback := scene.get_node_or_null("CitizenFeedback") as CanvasLayer
 	var saved_hud: bool = hud.visible
+	var saved_guide: bool = tutorial_guide.visible if tutorial_guide != null else false
+	var saved_feedback: bool = citizen_feedback.visible if citizen_feedback != null else false
 	var saved_grid: bool = build_grid.visible if build_grid != null else false
 	var saved_road_grid: bool = road_grid.visible if road_grid != null else false
 	hud.visible = false
+	if tutorial_guide != null:
+		tutorial_guide.visible = false
+	if citizen_feedback != null:
+		citizen_feedback.visible = false
 	if build_grid != null:
 		build_grid.visible = false
 	if road_grid != null:
@@ -151,6 +159,10 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	hud.visible = saved_hud
+	if tutorial_guide != null:
+		tutorial_guide.visible = saved_guide
+	if citizen_feedback != null:
+		citizen_feedback.visible = saved_feedback
 	if build_grid != null:
 		build_grid.visible = saved_grid
 	if road_grid != null:
