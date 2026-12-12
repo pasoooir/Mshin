@@ -1041,7 +1041,13 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 		return false
 	if x < TERRAIN_LEFT:
 		return false
-	return x <= _coastline(z) - BEACH_WIDTH
+	if x > _coastline(z) - BEACH_WIDTH:
+		return false
+	# The terrain mesh can rise outside the playable flat-city plane.
+	# Never place the authored lawn patch on those raised foothill samples.
+	if absf(_terrain_height(x, z)) > 0.001:
+		return false
+	return true
 
 
 func _build_tree_belts() -> void:
