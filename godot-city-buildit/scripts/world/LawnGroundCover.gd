@@ -14,6 +14,16 @@ const SURFACE_LIFT := 0.022
 var _retained_meshes: Array[Mesh] = []
 
 
+static func get_coverage_aabb() -> AABB:
+	# MultiMesh instances span the full playable ground, far beyond the source
+	# patch's own 12 m bounds. Explicit bounds prevent renderer frustum culling
+	# from treating the batch as a tiny mesh around the origin.
+	return AABB(
+		Vector3(COVERAGE_MIN_X - TILE_SIZE, -1.0, -COVERAGE_HALF_DEPTH - TILE_SIZE),
+		Vector3(COVERAGE_MAX_X - COVERAGE_MIN_X + TILE_SIZE * 2.0, 2.0, COVERAGE_HALF_DEPTH * 2.0 + TILE_SIZE * 2.0)
+	)
+
+
 func build(world: Node3D) -> void:
 	if world == null or not world.has_method("_is_natural_detail_position_allowed"):
 		push_warning("[LawnGroundCover] World placement contract is unavailable")
@@ -110,6 +120,11 @@ func build(world: Node3D) -> void:
 		var local_transform: Transform3D = part["transform"]
 		for instance_index in range(placements.size()):
 			multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)
+		# The source patch AABB is only 12 m wide. The batch spans more than
+		# 500 x 650 m, so keep an explicit world-sized culling bound after all
+		# transforms have been assigned. Without it WebGL can cull most of the
+		# carpet even though thousands of instances were successfully created.
+		multimesh.custom_aabb = get_coverage_aabb()
 		var batch := MultiMeshInstance3D.new()
 		batch.name = "LawnPatchPart_%d" % part_index
 		batch.multimesh = multimesh
