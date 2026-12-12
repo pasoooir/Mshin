@@ -1175,24 +1175,17 @@ if "Vector3(0.0, 0.018, 0.0)" not in world_source:
 if "multimesh.use_colors = true" not in world_source:
     errors.append("Tree instances must use per-instance natural color variation")
 
-# The city floor must not include the retired biome-patch generator at all.
-# The flat terrain is a grass-coloured safety underlay; the authored GLB lawn
-# is the visible 3D carpet and is validated separately by runtime visual smoke.
-lawn_source = (ROOT / "scripts/world/LawnGroundCover.gd").read_text(encoding="utf-8")
-for lawn_contract in [
-    "const CHUNK_SIZE := 64.0",
-    "multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)",
-    'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
-    "multimesh.instance_count = chunk_placements.size()",
-]:
-    if lawn_contract not in lawn_source:
-        errors.append(f"Authored 3D lawn implementation contract is missing: {lawn_contract}")
+# Lawn and mountain GLB assets were intentionally removed.
+if "LawnGroundCover" in world_source or "lawn-patch.glb" in world_source:
+    errors.append("Removed lawn GLB must not be referenced by the city world")
+if "MountainMassifScene" in world_source or "DistantMountainBackdrop" in world_source:
+    errors.append("Removed mountain GLBs must not be referenced by the city world")
 if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_meadow_biome_overlays()" in world_source:
     errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-    'material.albedo_color = Color("#6F9F5B")',
+    'material.albedo_color = Color("#62645F")',
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
@@ -1732,15 +1725,6 @@ for contract in [
     if contract not in gameplay_smoke_source:
         errors.append(f"Camera inertia regression test is missing: {contract}")
 
-mountain_asset_path = ROOT / "assets/3d/glTF/mountain/mountain-range.glb"
-if not mountain_asset_path.is_file():
-    errors.append("Imported coastal mountain-range GLB is missing from the project")
-if "DistantMountainBackdrop" not in world_source or "_build_mountain_backdrop()" not in world_source:
-    errors.append("Distant mountain scenery must be built as a perimeter backdrop, not omitted")
-if "_build_near_city_rock_outcrops" in world_source:
-    errors.append("Near-city rock formations must remain excluded from the starter coastal city")
-if (ROOT / "scripts/world/DistantMountainBackdrop.gd").exists():
-    errors.append("Obsolete mountain backdrop generator must be deleted")
 
 
 for contract in ["EmergencyCoveragePreview", "CoverageArea", "CoverageBoundary", "FireHazardManager.get_coverage_radius_world(definition)", 'int(definition.get("police", 0)) > 0', 'int(definition.get("health", 0)) > 0', "Color(0.18, 0.38, 0.98, 0.95)", "Color(0.20, 0.96, 0.62, 0.96)"]:

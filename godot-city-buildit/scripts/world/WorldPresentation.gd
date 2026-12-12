@@ -20,7 +20,6 @@ const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
-const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 const COMPACT_FOLIAGE_TARGET_TREES := 84
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
@@ -90,7 +89,6 @@ func _ready() -> void:
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
 	_build_environment()
-	_build_mountain_backdrop()
 	await _yield_startup_frame("environment")
 	_build_terrain()
 	await _yield_startup_frame("terrain")
@@ -178,168 +176,6 @@ func _mark_presentation_ready() -> void:
 		return
 	is_presentation_ready = true
 	presentation_ready.emit()
-
-const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")
-
-# The city is enclosed by mountains on its inland west, north and south sides.
-# The eastern edge remains open to the Pacific coastline and harbor.
-# North/south ridges sit beyond the two tunnel portals; two rotated west segments
-# join them into a broad U-shaped mountain frame without crossing the sea-facing side.
-const MOUNTAIN_MASSIF_LAYOUT := [
-	{"name": "SouthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, -610.0), "rotation_y_degrees": 0.0},
-	{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0},
-	{"name": "NorthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, 610.0), "rotation_y_degrees": 0.0},
-	{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0},
-	{"name": "WestMountainMassifFarSouth", "position": Vector3(-500.0, 0.0, -400.0), "rotation_y_degrees": 90.0},
-	{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0},
-	{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0},
-	{"name": "WestMountainMassifFarNorth", "position": Vector3(-500.0, 0.0, 400.0), "rotation_y_degrees": 90.0}
-]
-
-
-func _build_mountain_backdrop() -> void:
-	# Use only the user's imported spring alpine asset. The west segments are
-	# rotated to run along the third inland edge; the east remains the open sea.
-	var backdrop := Node3D.new()
-	backdrop.name = "DistantMountainBackdrop"
-	add_child(backdrop)
-
-	for massif_data in MOUNTAIN_MASSIF_LAYOUT:
-		var massif := MountainMassifScene.instantiate() as Node3D
-		if not is_instance_valid(massif):
-			push_error("[WorldPresentation] Could not instantiate mountain_new.glb for %s" % str(massif_data.name))
-			continue
-		massif.name = str(massif_data.name)
-		massif.position = massif_data.position
-		massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))
-		massif.scale = Vector3(0.06, 0.0883, 0.0883)
-		backdrop.add_child(massif)
-		for visual in massif.find_children("*", "GeometryInstance3D", true, false):
-			var geometry := visual as GeometryInstance3D
-			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The eight imported segments overlap into a denser U-shaped inland ridge; no mountain
-	# segment is placed along the eastern coastline or over the passenger pier.
-	_build_mountain_foothill_transition(backdrop)
-
-
-func _build_mountain_foothill_transition(parent: Node3D) -> void:
-	# The imported GLB inner toes are approximately z=+/-345 m and x=-235 m.
-	# Extend each apron strip 12 m INTO the massif footprint. This deliberate
-	# overlap hides small importer/mesh-bound inaccuracies and prevents hairline
-	# cracks at grazing camera angles. The three strips still meet on shared edges;
-	# the eastern coastline remains open.
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Build the complete three-sided apron from one shared sampling grid. The
-	# previous three independently tessellated strips met only along edge rows;
-	# their corner T-junctions could expose the flat terrain through tiny gaps at
-	# oblique WebGL camera angles. A single grid gives every shared corner the
-	# exact same vertices and keeps the eastern side outside the generated mesh.
-	_append_foothill_union_grid(surface, -247.0, 95.0, -357.0, 357.0, 136, 286)
-	surface.generate_normals()
-	var apron := MeshInstance3D.new()
-	apron.name = "MountainFoothillTransition"
-	apron.mesh = surface.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	material.metallic = 0.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	apron.material_override = material
-	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(apron)
-
-
-func _append_foothill_union_grid(surface: SurfaceTool, x_min: float, x_max: float, z_min: float, z_max: float, x_steps: int, z_steps: int) -> void:
-	for zi in range(z_steps):
-		var z0 := lerpf(z_min, z_max, float(zi) / float(z_steps))
-		var z1 := lerpf(z_min, z_max, float(zi + 1) / float(z_steps))
-		for xi in range(x_steps):
-			var x0 := lerpf(x_min, x_max, float(xi) / float(x_steps))
-			var x1 := lerpf(x_min, x_max, float(xi + 1) / float(x_steps))
-			# Skip cells wholly inside the flat city opening. Cells crossing a
-			# skirt boundary remain, so the three arms share one welded grid.
-			var f00 := _foothill_edge_factor(x0, z0)
-			var f01 := _foothill_edge_factor(x0, z1)
-			var f10 := _foothill_edge_factor(x1, z0)
-			var f11 := _foothill_edge_factor(x1, z1)
-			if maxf(maxf(f00, f01), maxf(f10, f11)) <= 0.0001:
-				continue
-			var p00 := _foothill_vertex(x0, z0)
-			var p01 := _foothill_vertex(x0, z1)
-			var p10 := _foothill_vertex(x1, z0)
-			var p11 := _foothill_vertex(x1, z1)
-			surface.set_color(_foothill_color(x0, z0))
-			surface.add_vertex(p00)
-			surface.set_color(_foothill_color(x0, z1))
-			surface.add_vertex(p01)
-			surface.set_color(_foothill_color(x1, z0))
-			surface.add_vertex(p10)
-			surface.set_color(_foothill_color(x1, z0))
-			surface.add_vertex(p10)
-			surface.set_color(_foothill_color(x0, z1))
-			surface.add_vertex(p01)
-			surface.set_color(_foothill_color(x1, z1))
-			surface.add_vertex(p11)
-
-
-func _smooth_max_foothill(a: float, b: float, radius: float = 0.18) -> float:
-	# Polynomial smooth-union (smooth max). Unlike max(), this blends the
-	# gradient where two mountain skirts meet, eliminating the hard diagonal
-	# crease and the broad, abruptly flattened corner seen from the city.
-	var blend := maxf(radius - absf(a - b), 0.0) / radius
-	return maxf(a, b) + radius * 0.25 * blend * blend
-
-
-func _foothill_edge_factor(x: float, z: float) -> float:
-	var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)
-	var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)
-	var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)
-	# Blend the three inland skirts as a smooth union. Clamp after blending so
-	# the outer GLTF overlap remains exactly at the mountain-side endpoint.
-	return clampf(_smooth_max_foothill(_smooth_max_foothill(west, north), south), 0.0, 1.0)
-
-
-func _foothill_vertex(x: float, z: float) -> Vector3:
-	var edge_factor := _foothill_edge_factor(x, z)
-	# A low, rounded ridge rises in the middle and returns to y=0 at both
-	# the flat-city edge and the imported mountain toe, preventing a hard step.
-	var envelope := sin(edge_factor * PI)
-	var broad := sin(x * 0.021 + z * 0.017) * 0.58
-	var cross := cos(z * 0.031 - x * 0.019) * 0.34
-	var ridge := sin(x * 0.047 - z * 0.039) * cos(z * 0.027 + x * 0.033) * 0.22
-	# The two independently imported massifs leave a broad inner-corner pocket.
-	# A smooth overlap cap raises that pocket between the two toe boundaries;
-	# unlike a flat filler plane, it fades to zero at both the city and GLTF toes.
-	var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)
-	var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)
-	var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)
-	var corner_overlap := maxf(minf(west, north), minf(west, south))
-	var corner_cap := sin(clampf(corner_overlap, 0.0, 1.0) * PI) * 1.8
-	# Keep procedural variation restrained so the cap remains smooth and cannot
-	# dip into a visible flat patch at either mountain junction.
-	var relief := clampf(broad + cross + ridge, -0.35, 0.35) * envelope
-	return Vector3(x, maxf(0.0, envelope * 1.65 + relief + corner_cap), z)
-
-
-func _foothill_color(x: float, z: float) -> Color:
-	var edge_factor := _foothill_edge_factor(x, z)
-	var terrain_height := _foothill_vertex(x, z).y
-	# Blend by both distance through the transition and the actual rounded
-	# relief. This avoids a painted-looking green/soil stripe on the apron.
-	var slope_blend := smoothstep(0.12, 1.35, terrain_height)
-	var toe_blend := smoothstep(0.48, 1.0, edge_factor)
-	var city_grass := Color("#6F9F5B")
-	var foothill_green := Color("#789F62")
-	var weathered_soil := Color("#887D61")
-	var mountain_soil := Color("#756F5D")
-	var terrain_color := city_grass.lerp(foothill_green, maxf(slope_blend, smoothstep(0.0, 0.42, edge_factor)))
-	terrain_color = terrain_color.lerp(weathered_soil, slope_blend * 0.42)
-	terrain_color = terrain_color.lerp(mountain_soil, toe_blend)
-	# Low-frequency color variation follows the terrain, not a tiled texture.
-	var broad_mottle := sin(x * 0.041 + z * 0.033) * 0.010
-	var fine_mottle := (sin(x * 0.113 + z * 0.079) * 0.004 + cos(x * 0.151 - z * 0.127) * 0.003) * slope_blend
-	return terrain_color.lightened(broad_mottle + fine_mottle)
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -439,7 +275,6 @@ func refresh_region_appearance() -> void:
 	_build_terrain()
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
-	await _refresh_lawn_ground_cover()
 
 
 func _on_land_expansion_changed() -> void:
@@ -456,7 +291,6 @@ func _on_land_expansion_changed() -> void:
 	_build_terrain(false)
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
-	_refresh_lawn_ground_cover()
 
 
 func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
@@ -471,7 +305,6 @@ func build_authored_nature_after_restore() -> void:
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing optimized low-poly foliage',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
-	await _refresh_lawn_ground_cover()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
 	_mark_presentation_ready()
@@ -549,18 +382,6 @@ func _build_compact_stylized_nature() -> void:
 	foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())
 	add_child(foliage_system)
 	print("[WorldPresentation] Compact foliage: %d low-poly trees; external GLTF nature catalog disabled" % positions.size())
-
-func _refresh_lawn_ground_cover() -> void:
-	if not _authored_nature_initialized or DisplayServer.get_name() == "headless":
-		return
-	var old_cover := get_node_or_null("LawnGroundCover")
-	if is_instance_valid(old_cover):
-		old_cover.free()
-	var lawn_cover := LawnGroundCoverScript.new()
-	lawn_cover.name = "LawnGroundCover"
-	add_child(lawn_cover)
-	await lawn_cover.build(self)
-
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var surface := SurfaceTool.new()
@@ -1431,13 +1252,12 @@ func _create_grass_texture() -> Texture2D:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# Keep a grass-coloured safety underlay beneath the authored 3D lawn tiles.
-	# The GLB carpet sits 2.2 cm above this plane and must be the visible ground;
-	# matching the fallback to the lawn palette prevents the old gray slab from
-	# flashing through tiny rasterization seams on mobile/WebGL.
+	# The city ground is a single flat, untextured neutral surface.
+	# Decorative vegetation is rendered as separate geometry above the ground;
+	# no lawn GLB, texture, or vertex-colour layer is required here.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#6F9F5B")
+	material.albedo_color = Color("#62645F")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED

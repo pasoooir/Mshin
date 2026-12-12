@@ -35,13 +35,12 @@ func _run() -> void:
 	# Capture the real post-intro gameplay composition before any test camera
 	# manipulation. These are production WebGL frames, not editor previews.
 	await get_tree().create_timer(2.7).timeout
-	if not await _capture("11-mountain-horizon-normal-camera.png"):
+	if not await _capture("11-city-startup-camera.png"):
 		await _finish(1, scene, road_system)
 		return
 	# The initial/tutorial gameplay camera intentionally frames the central
-	# buildable city and coastline; the distant tunnel mountains are outside that
-	# composition. Keep this real startup capture, but validate mountain visibility
-	# only from the dedicated north/south tunnel-approach cameras below.
+	# buildable city and coastline; the removed mountain backdrop is not part of
+	# the startup composition or this road-visual acceptance test.
 	camera_rig.current_zoom = 88.0
 	camera_rig.global_position = Vector3(24.0, 0.0, 42.0)
 	camera_rig.focus_target = camera_rig.global_position
@@ -52,59 +51,14 @@ func _run() -> void:
 	for _frame in range(3):
 		await get_tree().process_frame
 
-	# LawnGroundCover scans the full coastal terrain asynchronously, yielding
-	# between rows so WebGL remains responsive. Wait for its generated MultiMesh
-	# chunks before taking the acceptance screenshot; a loaded source GLB alone
-	# is not proof that the ground cover has actually been placed.
-	var lawn_cover := scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
-	var lawn_wait_frames := 0
-	while lawn_wait_frames < 1800:
-		if lawn_cover == null:
-			lawn_cover = scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
-		if lawn_cover != null and not lawn_cover.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
-			break
-		await get_tree().process_frame
-		lawn_wait_frames += 1
-	if lawn_cover == null or lawn_cover.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
-		push_error("[RoadVisualSmoke] Timed out waiting for LawnGroundCover to finish generating 3D chunks after %d frames." % lawn_wait_frames)
-		await _finish(1, scene, road_system)
-		return
-	if not await _capture("12-coastal-ground-vegetation.png"):
-		await _finish(1, scene, road_system)
-		return
-
-	# Require a real wide-area 3D lawn carpet, not merely a successfully imported source mesh.
-	var lawn_instance_count := 0
-	var lawn_chunk_count := 0
-	var lawn_min_x := INF
-	var lawn_max_x := -INF
-	var lawn_min_z := INF
-	var lawn_max_z := -INF
-	if lawn_cover != null:
-		for lawn_node in lawn_cover.find_children("*", "MultiMeshInstance3D", true, false):
-			var lawn_batch := lawn_node as MultiMeshInstance3D
-			if lawn_batch.multimesh == null:
-				continue
-			lawn_chunk_count += 1
-			for lawn_index in range(lawn_batch.multimesh.instance_count):
-				var lawn_position := lawn_batch.multimesh.get_instance_transform(lawn_index).origin
-				lawn_min_x = minf(lawn_min_x, lawn_position.x)
-				lawn_max_x = maxf(lawn_max_x, lawn_position.x)
-				lawn_min_z = minf(lawn_min_z, lawn_position.z)
-				lawn_max_z = maxf(lawn_max_z, lawn_position.z)
-				lawn_instance_count += 1
-	if lawn_instance_count < 1000 or lawn_chunk_count < 10 or lawn_min_x > -250.0 or lawn_max_x < 50.0 or lawn_min_z > -250.0 or lawn_max_z < 250.0:
-		push_error("[RoadVisualSmoke] Imported 3D lawn carpet is not covering the full terrain: instances=%d chunks=%d bounds=(%.1f, %.1f, %.1f, %.1f)." % [lawn_instance_count, lawn_chunk_count, lawn_min_x, lawn_max_x, lawn_min_z, lawn_max_z])
-		await _finish(1, scene, road_system)
-		return
-	print("[RoadVisualSmoke] Verified full 3D lawn carpet: %d instances in %d chunks; bounds x=[%.1f, %.1f] z=[%.1f, %.1f]." % [lawn_instance_count, lawn_chunk_count, lawn_min_x, lawn_max_x, lawn_min_z, lawn_max_z])
+	# No lawn GLB or generated lawn chunks are part of the ground contract.
 	camera_rig.current_zoom = 150.0
 	camera_rig.global_position = Vector3(-100.0, 0.0, 0.0)
 	camera_rig.focus_target = camera_rig.global_position
 	camera_rig._update_camera_transform()
 	for _frame in range(3):
 		await get_tree().process_frame
-	if not await _capture("13-wide-city-mountain-highway-coast.png"):
+	if not await _capture("13-wide-city-highway-coast.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -400,12 +354,17 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Runtime acceptance for the actual imported vegetation placements.
-	# Inspect every real MultiMesh instance and re-run the active-plot eligibility
-	# contract against its world placement; a source-only assertion is insufficient.
-	var nature_system := scene.get_node_or_null("World/WorldPresentation/ImportedNatureAssets") as Node3D
+	# Runtime acceptance for the current procedural foliage implementation.
+	# The external GLTF catalog was intentionally removed; verify the live
+	# StylizedFoliageSystem batches and the six low-poly landmark trees instead.
+	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
+	if world_presentation == null:
+		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
+		await _finish(1, scene, road_system)
+		return
+	var nature_system := world_presentation.get_node_or_null("StylizedFoliageSystem") as Node3D
 	if nature_system == null:
-		push_error("[RoadVisualSmoke] Live world is missing ImportedNatureAssets.")
+		push_error("[RoadVisualSmoke] Live world is missing its procedural StylizedFoliageSystem.")
 		await _finish(1, scene, road_system)
 		return
 	var checked_nature_instances := 0
@@ -413,70 +372,46 @@ func _run() -> void:
 		var nature_batch := batch_node as MultiMeshInstance3D
 		if nature_batch.multimesh == null:
 			continue
+		var chunk := nature_batch.get_parent() as Node3D
 		for instance_index in range(nature_batch.multimesh.instance_count):
-			var nature_position := nature_batch.multimesh.get_instance_transform(instance_index).origin
-			if not nature_system.call("_is_plot_grass_position_allowed", nature_position.x, nature_position.z, 0.0):
-				push_error("[RoadVisualSmoke] Imported vegetation occupies an active/buildable plot or its safety buffer at " + str(nature_position))
+			var local_position := nature_batch.multimesh.get_instance_transform(instance_index).origin
+			var nature_position := chunk.to_global(local_position) if chunk != null else nature_system.to_global(local_position)
+			if world_presentation.call("_is_owned_plot_or_terrain_buffer", nature_position.x, nature_position.z):
+				push_error("[RoadVisualSmoke] Procedural foliage occupies an owned/buildable plot or its safety buffer at " + str(nature_position))
 				await _finish(1, scene, road_system)
 				return
 			checked_nature_instances += 1
 	if checked_nature_instances <= 0:
-		push_error("[RoadVisualSmoke] No imported nature instances were available for active-plot runtime verification.")
+		push_error("[RoadVisualSmoke] Procedural foliage produced no renderable runtime instances.")
 		await _finish(1, scene, road_system)
 		return
 
-	# Runtime acceptance for the system-built western motorway landmark.
-	# Source-text checks alone cannot prove that the imported GLTF meshes were
-	# instantiated and rendered in the actual game scene.
-	var landmark := scene.get_node_or_null("World/WorldPresentation/HighwayLandmarkDistrict") as Node3D
+	# The western motorway landmark uses six curated low-poly procedural trees,
+	# not imported GLTF models. Validate the real runtime MultiMesh population.
+	var landmark := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark == null:
 		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
 		await _finish(1, scene, road_system)
 		return
-	var imported_landmark_trees := landmark.get_node_or_null("ImportedLandmarkTrees") as Node3D
-	if imported_landmark_trees == null:
-		push_error("[RoadVisualSmoke] Landmark district is missing ImportedLandmarkTrees.")
+	var landmark_foliage := landmark.get_node_or_null("LandmarkLowPolyFoliage") as Node3D
+	if landmark_foliage == null or int(landmark_foliage.get("_tree_count")) != 6:
+		push_error("[RoadVisualSmoke] Landmark must instantiate exactly six curated procedural low-poly trees.")
 		await _finish(1, scene, road_system)
 		return
-	var required_landmark_models: Array[String] = [
-		"CommonTree_2", "Pine_2", "TwistedTree_3",
-		"CommonTree_4", "Pine_4", "CommonTree_5"
-	]
-	for model_name in required_landmark_models:
-		var model_root := imported_landmark_trees.get_node_or_null(model_name)
-		if model_root == null:
-			push_error("[RoadVisualSmoke] Imported landmark GLTF model did not produce a runtime node: " + model_name)
-			await _finish(1, scene, road_system)
-			return
-		var model_batches := model_root.find_children("*", "MultiMeshInstance3D", true, false)
-		if model_batches.is_empty():
-			push_error("[RoadVisualSmoke] Imported landmark model has no renderable MultiMeshInstance3D batch: " + model_name)
-			await _finish(1, scene, road_system)
-			return
-		var model_index := required_landmark_models.find(model_name)
-		var expected_tree_positions: Array[Vector3] = [
-			Vector3(-216.0, 0.0, -38.0),
-			Vector3(-216.0, 0.0, 0.0),
-			Vector3(-216.0, 0.0, 38.0),
-			Vector3(-200.0, 0.0, 68.0),
-			Vector3(-164.0, 0.0, 68.0),
-			Vector3(-128.0, 0.0, 68.0)
-		]
-		var expected_tree_position: Vector3 = expected_tree_positions[model_index]
-		var first_batch := model_batches[0] as MultiMeshInstance3D
-		if first_batch.multimesh == null or first_batch.multimesh.instance_count != 1:
-			push_error("[RoadVisualSmoke] Landmark model must have exactly one curated tree instance: " + model_name)
-			await _finish(1, scene, road_system)
-			return
-		var actual_tree_position := first_batch.multimesh.get_instance_transform(0).origin
-		if not is_equal_approx(actual_tree_position.x, expected_tree_position.x) or not is_equal_approx(actual_tree_position.z, expected_tree_position.z):
-			push_error("[RoadVisualSmoke] Imported landmark tree is not on its visible outer perimeter position: " + model_name + " at " + str(actual_tree_position))
-			await _finish(1, scene, road_system)
-			return
-		if absf(actual_tree_position.x + 164.0) < 41.0 and absf(actual_tree_position.z - 4.0) < 56.0:
-			push_error("[RoadVisualSmoke] Imported landmark tree overlaps the paved tower campus footprint: " + model_name)
-			await _finish(1, scene, road_system)
-			return
+	var landmark_instance_count := 0
+	for landmark_batch_node in landmark_foliage.find_children("*", "MultiMeshInstance3D", true, false):
+		var landmark_batch := landmark_batch_node as MultiMeshInstance3D
+		if landmark_batch.multimesh != null:
+			landmark_instance_count += landmark_batch.multimesh.instance_count
+	# Each curated tree is represented by three distance-LOD canopy instances
+	# plus one trunk instance. The public tree count remains the authoritative
+	# count of six physical trees; the renderer therefore exposes 24 batched
+	# MultiMesh instances (6 trees x 4 render representations).
+	var expected_landmark_render_instances := int(landmark_foliage.get("_tree_count")) * 4
+	if landmark_instance_count != expected_landmark_render_instances:
+		push_error("[RoadVisualSmoke] Landmark foliage render batches must contain %d instances (three canopy LODs plus trunk per tree); found %d." % [expected_landmark_render_instances, landmark_instance_count])
+		await _finish(1, scene, road_system)
+		return
 	for obsolete_name in ["LandscapePlanter_00", "LandscapeTreeTrunk_00", "LandscapeTreeCrown_00"]:
 		if landmark.find_child(obsolete_name, true, false) != null:
 			push_error("[RoadVisualSmoke] Obsolete artificial landmark tree node remains: " + obsolete_name)
@@ -497,7 +432,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("07-landmark-imported-trees.png"):
+	if not await _capture("07-landmark-procedural-trees.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -514,135 +449,20 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-landmark-trees-clean.png"):
+	if not await _capture("08-landmark-procedural-trees-clean.png"):
 		await _finish(1, scene, road_system)
 		return
 
-	# Capture both real tunnel approaches with the production CameraRig. The
-	# imported mountain must occupy the camera frustum behind the portal, while
-	# the stone arch and continuous highway remain in the same live scene.
+	# The imported mountain backdrop was intentionally removed. Keep validating
+	# the independent production tunnel portals that frame the highway ends.
 	var tunnel_world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
-	var tunnel_mountain_backdrop := tunnel_world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if tunnel_world_presentation != null else null
 	var tunnel_portals := tunnel_world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if tunnel_world_presentation != null else null
-	if tunnel_mountain_backdrop == null or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene is missing the mountain backdrop or production tunnel portals.")
+	if tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Production highway tunnel portals are missing.")
 		await _finish(1, scene, road_system)
 		return
-	var expected_backdrop_children := [
-		"NorthMountainMassifWestWing",
-		"NorthMountainMassif",
-		"SouthMountainMassifWestWing",
-		"SouthMountainMassif",
-		"WestMountainMassifFarSouth",
-		"WestMountainMassifSouth",
-		"WestMountainMassifNorth",
-		"WestMountainMassifFarNorth",
-		"MountainFoothillTransition"
-	]
-	if tunnel_mountain_backdrop.get_child_count() != expected_backdrop_children.size():
-		push_error("[RoadVisualSmoke] Live mountain backdrop must contain eight imported ridge segments and one foothill transition mesh.")
-		await _finish(1, scene, road_system)
-		return
-	for required_massif_name in expected_backdrop_children:
-		if tunnel_mountain_backdrop.get_node_or_null(required_massif_name) == null:
-			push_error("[RoadVisualSmoke] Three-sided mountain frame component is missing %s." % required_massif_name)
-			await _finish(1, scene, road_system)
-			return
-	var live_foothill_apron := tunnel_mountain_backdrop.get_node_or_null("MountainFoothillTransition") as MeshInstance3D
-	if live_foothill_apron == null or live_foothill_apron.mesh == null or live_foothill_apron.mesh.get_surface_count() != 1:
-		push_error("[RoadVisualSmoke] Live scene foothill transition must contain its generated 3D terrain mesh.")
-		await _finish(1, scene, road_system)
-		return
-	var active_camera_for_tunnels := get_viewport().get_camera_3d()
-	if active_camera_for_tunnels == null:
-		push_error("[RoadVisualSmoke] No active camera is available for tunnel visual acceptance.")
-		await _finish(1, scene, road_system)
-		return
-	for tunnel_case in [
-		{"side": "north", "z": 338.0, "yaw": 170.0, "mountain_z": 610.0, "mountain_name": "NorthMountainMassif"},
-		{"side": "south", "z": -338.0, "yaw": 0.0, "mountain_z": -610.0, "mountain_name": "SouthMountainMassif"}
-	]:
-		var side := str(tunnel_case.side)
-		# Aim from the inland tunnel approach directly toward the corresponding
-		# massif, centered on the highway axis X=-85 m. Keep yaw inside the production +/-170 degree limit and update
-		# the smoothing target as well as the current pivot, otherwise _process()
-		# eases the test camera back toward the gameplay yaw during these frames.
-		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
-		# This is a deterministic visual acceptance camera, not an input test.
-		# Disable the rig's smoothing/inertia process while placing it; otherwise
-		# a pending focus/restore interpolation from the preceding capture can
-		# overwrite the south approach pose after the first frame.
-		camera_rig.set_process(false)
-		camera_rig.pan_velocity = Vector2.ZERO
-		camera_rig.is_focus_animating = false
-		if is_instance_valid(camera_rig._focus_tween):
-			camera_rig._focus_tween.kill()
-		camera_rig.rotation = Vector3.ZERO
-		camera_rig.global_transform = Transform3D(Basis.IDENTITY, target)
-		camera_rig.focus_target = target
-		camera_rig.focus_zoom_target = -1.0
-		# Aim from each portal directly toward its matching massif. Set both
-		# pivot transforms and the local camera distance explicitly so the
-		# acceptance view cannot inherit a stale zoom or smoothed orbit state.
-		camera_rig.current_zoom = 35.0
-		camera_rig.camera_pitch_degrees = 20.0
-		camera_rig._tilt_target_degrees = 20.0
-		camera_rig._orbit_target_degrees = float(tunnel_case.yaw)
-		camera_rig.orbit_pivot.rotation = Vector3(0.0, deg_to_rad(float(tunnel_case.yaw)), 0.0)
-		camera_rig.tilt_pivot.rotation = Vector3(deg_to_rad(-20.0), 0.0, 0.0)
-		camera_rig._update_camera_transform()
-		camera_rig.camera.position = Vector3(0.0, 0.0, 35.0)
-		camera_rig.camera.force_update_transform()
-		var expected_camera_forward: Vector3 = (Vector3(-85.0, 0.0, float(tunnel_case.mountain_z)) - camera_rig.camera.global_position).normalized()
-		if camera_rig.camera.global_position.distance_to(target) > 40.0 or camera_rig.camera.global_basis.z.dot(-expected_camera_forward) < 0.90:
-			push_error("[RoadVisualSmoke] Deterministic %s tunnel camera pose is invalid: camera=%s target=%s forward=%s." % [side, str(camera_rig.camera.global_position), str(target), str(-camera_rig.camera.global_basis.z)])
-			await _finish(1, scene, road_system)
-			return
-		for _frame in range(6):
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var mountain_node: Node3D = null
-		for candidate in tunnel_mountain_backdrop.get_children():
-			if candidate is Node3D and str((candidate as Node3D).name) == str(tunnel_case.mountain_name) and is_equal_approx((candidate as Node3D).global_position.z, float(tunnel_case.mountain_z)):
-				mountain_node = candidate as Node3D
-				break
-		if mountain_node == null:
-			push_error("[RoadVisualSmoke] Imported mountain is not behind the %s tunnel portal." % side)
-			await _finish(1, scene, road_system)
-			return
-		# Save the real tunnel frame before validating it, so a failed run still
-		# contains the exact camera evidence needed to diagnose placement.
-		if not await _capture("09-tunnel-%s-mountain.png" % side):
-			await _finish(1, scene, road_system)
-			return
-		var projected_surface_vertex_count := 0
-		var sampled_surface_vertex_count := 0
-		for mesh_node in mountain_node.find_children("*", "MeshInstance3D", true, false):
-			var mesh_instance := mesh_node as MeshInstance3D
-			if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
-				continue
-			for surface_index in range(mesh_instance.mesh.get_surface_count()):
-				var surface_arrays := mesh_instance.mesh.surface_get_arrays(surface_index)
-				if surface_arrays.is_empty() or surface_arrays[Mesh.ARRAY_VERTEX] is not PackedVector3Array:
-					continue
-				var surface_vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
-				if surface_vertices.is_empty():
-					continue
-				var vertex_stride := maxi(1, int(surface_vertices.size() / 4096))
-				for vertex_index in range(0, surface_vertices.size(), vertex_stride):
-					var world_vertex := mesh_instance.global_transform * surface_vertices[vertex_index]
-					sampled_surface_vertex_count += 1
-					if not active_camera_for_tunnels.is_position_behind(world_vertex):
-						var screen_vertex := active_camera_for_tunnels.unproject_position(world_vertex)
-						if Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(screen_vertex):
-							projected_surface_vertex_count += 1
-		if projected_surface_vertex_count < 2:
-			push_error("[RoadVisualSmoke] Mountain surface has no visible sampled vertices in the %s tunnel approach; projected=%d sampled=%d camera=%s mountain=%s." % [side, projected_surface_vertex_count, sampled_surface_vertex_count, str(active_camera_for_tunnels.global_position), str(mountain_node.global_position)])
-			await _finish(1, scene, road_system)
-			return
-		var portal_name := "TunnelPortalStone_%s" % ("North" if side == "north" else "South")
-		# The production arch is intentionally assembled from two piers and sixteen
-		# crown segments; there is no parent node with the unsuffixed portal name.
+	for portal_side in ["North", "South"]:
+		var portal_name := "TunnelPortalStone_%s" % portal_side
 		var portal_parts := tunnel_portals.find_children("%s_*" % portal_name, "MeshInstance3D", true, false)
 		var valid_portal_parts := 0
 		for portal_part in portal_parts:
@@ -650,61 +470,21 @@ func _run() -> void:
 			if portal_mesh != null and portal_mesh.mesh != null:
 				valid_portal_parts += 1
 		if valid_portal_parts < 18:
-			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [side, valid_portal_parts])
+			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [portal_side.to_lower(), valid_portal_parts])
 			await _finish(1, scene, road_system)
 			return
-		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % ("North" if side == "north" else "South")) as MeshInstance3D
+		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side) as MeshInstance3D
 		var dark_material := dark_opening.material_override as StandardMaterial3D if dark_opening != null else null
 		if dark_opening == null or dark_opening.mesh == null or dark_material == null:
-			push_error("[RoadVisualSmoke] Dark tunnel opening mesh/material is missing at the %s portal." % side)
+			push_error("[RoadVisualSmoke] Dark tunnel opening mesh/material is missing at the %s portal." % portal_side.to_lower())
 			await _finish(1, scene, road_system)
 			return
 		if dark_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or dark_material.cull_mode != BaseMaterial3D.CULL_DISABLED or dark_material.albedo_color.r > 0.02 or dark_material.albedo_color.g > 0.02 or dark_material.albedo_color.b > 0.025:
-			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % side)
-			await _finish(1, scene, road_system)
-			return
-		if not await _capture("09-tunnel-%s-mountain.png" % side):
-			await _finish(1, scene, road_system)
-			return
-		# Wider acceptance frame verifies the north/south tunnel massif fills the skyline,
-		# not just that the single anchor model intersects the close-up camera.
-		camera_rig.current_zoom = 150.0
-		camera_rig._update_camera_transform()
-		for _frame in range(4):
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		if not await _capture("10-tunnel-%s-ridge-wide.png" % side):
-			await _finish(1, scene, road_system)
-			return
-		print("[RoadVisualSmoke] Tunnel %s spring massif row passed: %d sampled mountain surface vertices project into the approach camera." % [side, projected_surface_vertex_count])
-
-	# Capture both mountain junctions at close range. These are separate from
-	# tunnel-facing captures: the camera is aimed across the actual north-west
-	# and south-west joins where the four imported GLTF pieces meet.
-	for seam_case in [
-			{"name": "north-west", "position": Vector3(-238.0, 0.0, 338.0), "yaw": 135.0},
-			{"name": "south-west", "position": Vector3(-238.0, 0.0, -338.0), "yaw": 45.0}
-	]:
-		var seam_target: Vector3 = seam_case.position
-		camera_rig.pan_velocity = Vector2.ZERO
-		camera_rig.is_focus_animating = false
-		camera_rig.global_position = seam_target
-		camera_rig.focus_target = seam_target
-		camera_rig.focus_zoom_target = -1.0
-		camera_rig.current_zoom = 42.0
-		camera_rig.camera_pitch_degrees = 24.0
-		camera_rig._tilt_target_degrees = 24.0
-		camera_rig._orbit_target_degrees = float(seam_case.yaw)
-		camera_rig.orbit_pivot.rotation_degrees.y = float(seam_case.yaw)
-		camera_rig._update_camera_transform()
-		for _frame in range(6):
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		if not await _capture("11-mountain-seam-%s-close.png" % str(seam_case.name)):
+			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % portal_side.to_lower())
 			await _finish(1, scene, road_system)
 			return
 
-	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
+	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six procedural landmark trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
