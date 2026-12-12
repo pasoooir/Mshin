@@ -19,6 +19,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
+const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -71,8 +72,13 @@ func _ready() -> void:
 	_build_environment()
 	await _yield_startup_frame("environment")
 	_build_terrain()
+	var coastal_biome := CoastalBiomeScript.new()
+	coastal_biome.name = "CoastalBiome"
+	add_child(coastal_biome)
+	coastal_biome.build(self)
 	await _yield_startup_frame("terrain")
-	# The playable city uses one flat, untextured ground surface; no vegetation meshes are spawned.
+	# The city ground remains flat inside the build boundary; procedural grass,
+	# distant mountain ridges and coastal coconut palms are batched separately.
 	_build_city_grid()
 	await _yield_startup_frame("city-grid")
 	_build_coastal_highway()
@@ -81,7 +87,7 @@ func _ready() -> void:
 	await _yield_startup_frame("landmarks")
 	_build_sandy_beach()
 	await _yield_startup_frame("beach")
-	# Retire decorative plant geometry entirely; keep the shoreline surface details.
+	# Keep shoreline surface details alongside the separately batched palm canopy.
 	_build_shoreline_foam()
 	await _yield_startup_frame("shoreline")
 	_build_shoreline_details()
@@ -785,11 +791,29 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# The city ground is a single flat, untextured neutral surface.
-	# No plant geometry, texture, or vertex-colour layer is rendered on this surface.
+	# Emerald grass uses a subtle seamless noise modulation that remains
+	# lightweight and compatible with Godot 4.3 GL Compatibility.
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.028
+	noise.fractal_octaves = 3
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(0.78, 0.86, 0.78, 1.0),
+		Color(0.92, 0.97, 0.89, 1.0),
+		Color(1.0, 1.0, 0.96, 1.0)
+	])
+	var noise_texture := NoiseTexture2D.new()
+	noise_texture.noise = noise
+	noise_texture.color_ramp = ramp
+	noise_texture.width = 512
+	noise_texture.height = 512
+	noise_texture.seamless = true
 	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#62645F")
+	material.albedo_color = Color("#4A7C59")
+	material.albedo_texture = noise_texture
+	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1509,21 +1533,20 @@ func _build_sunlight() -> void:
 func _create_warm_fill_light() -> DirectionalLight3D:
 	var sun := DirectionalLight3D.new()
 	sun.name = "CoastalWarmSun"
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(1.0, 0.88, 0.70)
-	sun.light_energy = 0.34
-	# The main scene's key DirectionalLight3D owns the single shadow map.
-	# This warm secondary light remains as a soft fill, but must not allocate a
-	# second directional shadow map or create conflicting duplicate shadows.
-	sun.shadow_enabled = false
-	sun.light_specular = 0.35
+	sun.rotation_degrees = Vector3(-45.0, -32.0, 0.0)
+	sun.light_color = Color("#FFF4E0")
+	sun.light_energy = 0.85
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.5
+	sun.directional_shadow_max_distance = 180.0
+	sun.light_specular = 0.45
 	return sun
 
 
 func _add_headless_test_markers() -> void:
 	# These names are part of the smoke-test scene contract; they intentionally
 	# contain no MeshInstance3D nodes and therefore allocate no render meshes.
-	for marker_name in ["NaturalTerrain", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
+	for marker_name in ["NaturalTerrain", "CoastalBiome", "EmeraldGrassBasePlane", "CoconutPalmTrunkBatch", "CoconutPalmCrownBatch", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
 		var marker := Node3D.new()
 		marker.name = marker_name
 		add_child(marker)
