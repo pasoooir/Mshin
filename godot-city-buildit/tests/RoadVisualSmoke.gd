@@ -158,13 +158,32 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	camera_rig.current_zoom = 38.0
-	camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)
+	# The road-marking comparison must sample unobstructed world pixels.
+	# The production tutorial coach intentionally overlays the starter-road
+	# area, so hide that presentation layer for this isolated visual acceptance.
+	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
+	if tutorial_guide != null:
+		tutorial_guide.hide()
+	# Frame the newly built road itself, not the distant city overview. The
+	# previous target at x=-9 left the road near the HUD coach bubble, causing
+	# both preview and committed white-pixel probes to read zero.
+	camera_rig.set_process(false)
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.is_focus_animating = false
+	if is_instance_valid(camera_rig._focus_tween):
+		camera_rig._focus_tween.kill()
+	camera_rig._focus_tween = null
+	camera_rig.rotation = Vector3.ZERO
+	camera_rig.global_position = Vector3(7.0, 0.0, 0.0)
 	camera_rig.focus_target = camera_rig.global_position
 	camera_rig.focus_zoom_target = -1.0
-	camera_rig.is_focus_animating = false
-	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.current_zoom = 35.0
+	camera_rig.camera_pitch_degrees = 65.0
+	camera_rig._tilt_target_degrees = 65.0
+	camera_rig._orbit_target_degrees = 0.0
+	camera_rig.orbit_pivot.rotation = Vector3.ZERO
 	camera_rig._update_camera_transform()
+	camera_rig.camera.force_update_transform()
 	road_system.clear_roads()
 	road_system.seed_starter_access()
 	await get_tree().process_frame
