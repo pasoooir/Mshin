@@ -15,9 +15,6 @@ const QUALITY_PRESETS := {
 		"terrain_divisions": 80,
 		"water_rows": 72,
 		"water_columns": 18,
-		"grass_instances": 0,
-		"shrub_clusters": 0,
-		"tree_density": 0.0
 	},
 	"balanced": {
 		"label": "Balanced",
@@ -28,9 +25,6 @@ const QUALITY_PRESETS := {
 		"terrain_divisions": 160,
 		"water_rows": 160,
 		"water_columns": 40,
-		"grass_instances": 2400,
-		"shrub_clusters": 180,
-		"tree_density": 1.0
 	},
 	"high": {
 		"label": "High",
@@ -41,9 +35,6 @@ const QUALITY_PRESETS := {
 		"terrain_divisions": 192,
 		"water_rows": 180,
 		"water_columns": 48,
-		"grass_instances": 3600,
-		"shrub_clusters": 240,
-		"tree_density": 1.0
 	}
 }
 
