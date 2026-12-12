@@ -339,7 +339,7 @@ jobs:
             'Finishing the shoreline',
             'Preparing coastal details',
             'Verifying restored roads, buildings and land',
-            'Restoring saved plots and placing optimized low-poly foliage',
+            'Finalizing the city without decorative vegetation meshes',
             'Finalizing your city',
             'City ready'
           ];
