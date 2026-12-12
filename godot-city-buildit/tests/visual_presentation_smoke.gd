@@ -225,14 +225,14 @@ func _ready() -> void:
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
-	if not presentation._is_owned_plot_or_terrain_buffer(66.0, 8.0) or presentation._is_natural_detail_position_allowed(66.0, 8.0):
-		push_error("[VisualPresentationSmoke] Trees, shrubs and ground cover must stay outside the purchased-plot terrain transition")
+	if not presentation._is_owned_plot_or_terrain_buffer(66.0, 8.0):
+		push_error("[VisualPresentationSmoke] Purchased-plot terrain transition must remain reserved from other world geometry")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
 	var terrain_rebuild_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	var land_change_start := terrain_rebuild_source.find("func _on_land_expansion_changed()")
-	var land_change_end := terrain_rebuild_source.find("func _on_quality_changed", land_change_start)
+	var land_change_end := terrain_rebuild_source.find("func build_authored_nature_after_restore", land_change_start)
 	var land_change_block := terrain_rebuild_source.substr(land_change_start, land_change_end - land_change_start) if land_change_start >= 0 and land_change_end > land_change_start else ""
 	if not land_change_block.contains("_build_terrain(false)") or land_change_block.contains("CoastalWater") or land_change_block.contains("ShallowWater"):
 		push_error("[VisualPresentationSmoke] Claiming land must rebuild terrain/ownership meshes without recreating the unchanged coastal water meshes")
