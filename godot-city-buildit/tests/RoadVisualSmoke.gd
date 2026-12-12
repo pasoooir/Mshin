@@ -496,22 +496,36 @@ func _run() -> void:
 		# the smoothing target as well as the current pivot, otherwise _process()
 		# eases the test camera back toward the gameplay yaw during these frames.
 		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
+		# This is a deterministic visual acceptance camera, not an input test.
+		# Disable the rig's smoothing/inertia process while placing it; otherwise
+		# a pending focus/restore interpolation from the preceding capture can
+		# overwrite the south approach pose after the first frame.
+		camera_rig.set_process(false)
 		camera_rig.pan_velocity = Vector2.ZERO
 		camera_rig.is_focus_animating = false
-		camera_rig.global_position = target
+		if is_instance_valid(camera_rig._focus_tween):
+			camera_rig._focus_tween.kill()
+		camera_rig.rotation = Vector3.ZERO
+		camera_rig.global_transform = Transform3D(Basis.IDENTITY, target)
 		camera_rig.focus_target = target
 		camera_rig.focus_zoom_target = -1.0
-		# A tunnel-approach view must look over the portal toward the nearby
-		# mountain toe. The old 105 m / 42-degree view aimed at the ground well
-		# before the distant ridge, so no mountain geometry could enter its frustum.
-		# Use the production minimum zoom and shallowest allowed pitch to inspect
-		# the actual mountain silhouette from the road approach.
+		# Aim from each portal directly toward its matching massif. Set both
+		# pivot transforms and the local camera distance explicitly so the
+		# acceptance view cannot inherit a stale zoom or smoothed orbit state.
 		camera_rig.current_zoom = 35.0
 		camera_rig.camera_pitch_degrees = 20.0
 		camera_rig._tilt_target_degrees = 20.0
 		camera_rig._orbit_target_degrees = float(tunnel_case.yaw)
-		camera_rig.orbit_pivot.rotation_degrees.y = float(tunnel_case.yaw)
+		camera_rig.orbit_pivot.rotation = Vector3(0.0, deg_to_rad(float(tunnel_case.yaw)), 0.0)
+		camera_rig.tilt_pivot.rotation = Vector3(deg_to_rad(-20.0), 0.0, 0.0)
 		camera_rig._update_camera_transform()
+		camera_rig.camera.position = Vector3(0.0, 0.0, 35.0)
+		camera_rig.camera.force_update_transform()
+		var expected_camera_forward := (Vector3(-85.0, 0.0, float(tunnel_case.mountain_z)) - camera_rig.camera.global_position).normalized()
+		if camera_rig.camera.global_position.distance_to(target) > 40.0 or camera_rig.camera.global_basis.z.dot(-expected_camera_forward) < 0.95:
+			push_error("[RoadVisualSmoke] Deterministic %s tunnel camera pose is invalid: camera=%s target=%s forward=%s." % [side, str(camera_rig.camera.global_position), str(target), str(-camera_rig.camera.global_basis.z)])
+			await _finish(1, scene, road_system)
+			return
 		for _frame in range(6):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
