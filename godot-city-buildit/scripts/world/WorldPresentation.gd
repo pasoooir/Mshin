@@ -1019,10 +1019,16 @@ func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
 	# Lawn is the continuous base layer beneath the entire playable city,
 	# including unlocked/owned parcels. Only actual infrastructure and the
 	# coastal beach/water boundary are excluded.
+	if not _is_lawn_ground_boundary_position_allowed(x, z):
+		return false
+	return not _is_permanent_highway_footprint(x, z) and not _is_city_road_footprint(x, z)
+
+
+func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
+	# Cheap boundary-only check used for tile corners. Road clearance is checked
+	# once at each tile center, where the road helper already includes a buffer.
 	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
-		return false
-	if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 		return false
 	return x <= _coastline(z) - BEACH_WIDTH
 
