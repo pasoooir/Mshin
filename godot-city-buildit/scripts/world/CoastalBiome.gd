@@ -139,13 +139,10 @@ func _create_palm_batches() -> void:
 			continue
 		if _world_presentation.has_method("_is_permanent_highway_footprint") and bool(_world_presentation.call("_is_permanent_highway_footprint", x, z)):
 			continue
-		coast_positions.append(Vector3(x, 0.0, z))
+		coast_positions.append(Vector3(x, _terrain_height_at(x, z), z))
 	# A few distant perimeter palms frame the land without occupying the build grid.
-	coast_positions.append_array([
-		Vector3(-260.0, 0.0, -190.0),
-		Vector3(-275.0, 0.0, 165.0),
-		Vector3(-220.0, 0.0, 245.0)
-	])
+	for perimeter_position in [Vector2(-260.0, -190.0), Vector2(-275.0, 165.0), Vector2(-220.0, 245.0)]:
+		coast_positions.append(Vector3(perimeter_position.x, _terrain_height_at(perimeter_position.x, perimeter_position.y), perimeter_position.y))
 	if coast_positions.is_empty():
 		return
 
@@ -207,6 +204,12 @@ func _create_palm_batches() -> void:
 	add_child(leaf_batch)
 
 
+func _terrain_height_at(x: float, z: float) -> float:
+	if _world_presentation != null and _world_presentation.has_method("_terrain_height"):
+		return float(_world_presentation.call("_terrain_height", x, z))
+	return 0.0
+
+
 func _create_mountain_backdrop() -> void:
 	var ranges: Array[Dictionary] = [
 		{"name": "West", "position": Vector3(-350.0, 0.0, 0.0), "yaw": PI * 0.5, "width": 260.0, "depth": 70.0, "height": 39.0},
@@ -219,7 +222,8 @@ func _create_mountain_backdrop() -> void:
 		for layer in range(2):
 			var ridge := MeshInstance3D.new()
 			ridge.name = "MountainRange%sLayer%d" % [range_data.name, layer + 1]
-			ridge.position = range_data.position + Vector3(0.0, 0.0, float(layer) * -13.0)
+			var range_position: Vector3 = range_data.position
+			ridge.position = range_position + Vector3(0.0, _terrain_height_at(range_position.x, range_position.z), float(layer) * -13.0)
 			ridge.rotation.y = float(range_data.yaw)
 			ridge.mesh = _build_ridge_mesh(
 				float(range_data.width) * (1.0 + float(layer) * 0.16),
