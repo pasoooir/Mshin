@@ -275,7 +275,7 @@ func _ready() -> void:
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if not ground_material_source.contains('material.albedo_color = Color("#4A7C59")') or not ground_material_source.contains("material.albedo_texture = noise_texture"):
+	if not ground_material_source.contains("material.albedo_color = Color.WHITE") or not ground_material_source.contains("material.albedo_texture = noise_texture") or not ground_material_source.contains('Color("#4A7C59")') or not ground_material_source.contains('Color("#5B8C6A")') or not ground_material_source.contains('Color("#3E6B4A")'):
 		push_error("[VisualPresentationSmoke] City terrain must use the emerald noise-modulated grass material")
 		presentation.free()
 		get_tree().quit(1)
