@@ -185,10 +185,14 @@ const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/
 # North/south ridges sit beyond the two tunnel portals; two rotated west segments
 # join them into a broad U-shaped mountain frame without crossing the sea-facing side.
 const MOUNTAIN_MASSIF_LAYOUT := [
+	{"name": "SouthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, -610.0), "rotation_y_degrees": 0.0},
 	{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0},
+	{"name": "NorthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, 610.0), "rotation_y_degrees": 0.0},
 	{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0},
+	{"name": "WestMountainMassifFarSouth", "position": Vector3(-500.0, 0.0, -400.0), "rotation_y_degrees": 90.0},
 	{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0},
-	{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0}
+	{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0},
+	{"name": "WestMountainMassifFarNorth", "position": Vector3(-500.0, 0.0, 400.0), "rotation_y_degrees": 90.0}
 ]
 
 
@@ -212,7 +216,7 @@ func _build_mountain_backdrop() -> void:
 		for visual in massif.find_children("*", "GeometryInstance3D", true, false):
 			var geometry := visual as GeometryInstance3D
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The four imported segments form a U around the inland city; no mountain
+	# The eight imported segments overlap into a denser U-shaped inland ridge; no mountain
 	# segment is placed along the eastern coastline or over the passenger pier.
 	_build_mountain_foothill_transition(backdrop)
 
@@ -324,10 +328,10 @@ func _foothill_color(x: float, z: float) -> Color:
 	# relief. This avoids a painted-looking green/soil stripe on the apron.
 	var slope_blend := smoothstep(0.12, 1.35, terrain_height)
 	var toe_blend := smoothstep(0.48, 1.0, edge_factor)
-	var city_grass := Color("#668A4D")
-	var foothill_green := Color("#71845B")
-	var weathered_soil := Color("#77745E")
-	var mountain_soil := Color("#62745B")
+	var city_grass := Color("#62645F")
+	var foothill_green := Color("#6B6D67")
+	var weathered_soil := Color("#77756F")
+	var mountain_soil := Color("#62645F")
 	var terrain_color := city_grass.lerp(foothill_green, maxf(slope_blend, smoothstep(0.0, 0.42, edge_factor)))
 	terrain_color = terrain_color.lerp(weathered_soil, slope_blend * 0.42)
 	terrain_color = terrain_color.lerp(mountain_soil, toe_blend)
@@ -1346,7 +1350,7 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	# modulation. This is the single flat surface beneath the city.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#668A4D")
+	material.albedo_color = Color("#62645F")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
