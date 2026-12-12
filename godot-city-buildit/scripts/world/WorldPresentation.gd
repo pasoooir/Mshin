@@ -20,9 +20,9 @@ const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
-const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
 const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
+const COMPACT_FOLIAGE_TARGET_TREES := 84
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
@@ -329,10 +329,10 @@ func _foothill_color(x: float, z: float) -> Color:
 	# relief. This avoids a painted-looking green/soil stripe on the apron.
 	var slope_blend := smoothstep(0.12, 1.35, terrain_height)
 	var toe_blend := smoothstep(0.48, 1.0, edge_factor)
-	var city_grass := Color("#62645F")
-	var foothill_green := Color("#6B6D67")
-	var weathered_soil := Color("#77756F")
-	var mountain_soil := Color("#62645F")
+	var city_grass := Color("#6F9F5B")
+	var foothill_green := Color("#789F62")
+	var weathered_soil := Color("#887D61")
+	var mountain_soil := Color("#756F5D")
 	var terrain_color := city_grass.lerp(foothill_green, maxf(slope_blend, smoothstep(0.0, 0.42, edge_factor)))
 	terrain_color = terrain_color.lerp(weathered_soil, slope_blend * 0.42)
 	terrain_color = terrain_color.lerp(mountain_soil, toe_blend)
@@ -468,7 +468,7 @@ func build_authored_nature_after_restore() -> void:
 	# buildings and land ownership. Headless smoke tests build the same system
 	# explicitly with their controlled fixtures.
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing 68 imported 3D species',94);")
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing optimized low-poly foliage',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
 	await _refresh_lawn_ground_cover()
@@ -500,8 +500,8 @@ func _flush_queued_nature_refresh() -> void:
 func _refresh_quality_scaled_nature() -> void:
 	if not _authored_nature_initialized or DisplayServer.get_name() == "headless":
 		return
-	# Build only imported 3D grass for active and inactive parcels in this pass.
-	# Trees, shrubs and decorative vegetation are intentionally deferred.
+	# Runtime vegetation uses only compact procedural low-poly foliage.
+	# Never instantiate the 68 external GLTF nature models.
 	for node_name in [
 		"TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem",
 		"CoastalMeadowShrubClusters", "ColorfulGrassDetail",
@@ -510,11 +510,45 @@ func _refresh_quality_scaled_nature() -> void:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
-	var nature_system := AuthoredNatureAssetSystemScript.new()
-	nature_system.name = "ImportedNatureAssets"
-	add_child(nature_system)
-	nature_system.build(self, _quality_preset())
+	_build_compact_stylized_nature()
 
+
+func _build_compact_stylized_nature() -> void:
+	var positions: Array[Vector3] = []
+	var candidates: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261212
+	const X_MIN := -112.0
+	const X_MAX := 92.0
+	const Z_MIN := -152.0
+	const Z_MAX := 152.0
+	# Build the complete eligible candidate field before selecting instances.
+	# This prevents the cap from filling only the first few rows of the city.
+	for row in range(24):
+		for column in range(18):
+			var x := lerpf(X_MIN, X_MAX, (float(column) + rng.randf_range(0.22, 0.78)) / 18.0)
+			var z := lerpf(Z_MIN, Z_MAX, (float(row) + rng.randf_range(0.22, 0.78)) / 24.0)
+			if absf(x) < 34.0 and absf(z) < 34.0:
+				continue
+			if _is_permanent_highway_footprint(x, z):
+				continue
+			if x > _coastline(z) - BEACH_WIDTH - 10.0:
+				continue
+			if _is_owned_plot_or_terrain_buffer(x, z):
+				continue
+			if _is_city_road_footprint(x, z):
+				continue
+			if not _is_natural_detail_position_allowed(x, z):
+				continue
+			candidates.append(Vector3(x, _terrain_height(x, z), z))
+	candidates.shuffle()
+	for candidate_index in range(mini(48 if _is_low_graphics() else COMPACT_FOLIAGE_TARGET_TREES, candidates.size())):
+		positions.append(candidates[candidate_index])
+	var foliage_system := StylizedFoliageSystemScript.new()
+	foliage_system.name = "StylizedFoliageSystem"
+	foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())
+	add_child(foliage_system)
+	print("[WorldPresentation] Compact foliage: %d low-poly trees; external GLTF nature catalog disabled" % positions.size())
 
 func _refresh_lawn_ground_cover() -> void:
 	if not _authored_nature_initialized or DisplayServer.get_name() == "headless":
@@ -1021,16 +1055,33 @@ func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
 	# coastal beach/water boundary are excluded.
 	if not _is_lawn_ground_boundary_position_allowed(x, z):
 		return false
-	return not _is_permanent_highway_footprint(x, z) and not _is_city_road_footprint(x, z)
+	if _is_permanent_highway_footprint(x, z):
+		return false
+	# Roads can only exist inside the coastal build grid. Avoid asking the
+	# RoadSystem to scan its 3x3 cell neighbourhood for every meadow tile;
+	# outside the build grid there cannot be a player road to exclude.
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return not _is_city_road_footprint(x, z)
+	return true
 
 
 func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 	# Cheap boundary-only check used for tile corners. Road clearance is checked
 	# once at each tile center, where the road helper already includes a buffer.
-	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
-	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+	# Follow the actual terrain bounds, not the smaller land-purchase boundary.
+	# The old cell check rejected the outer terrain and exposed the gray underlay.
+	if z < -TERRAIN_HALF_DEPTH or z > TERRAIN_HALF_DEPTH:
 		return false
-	return x <= _coastline(z) - BEACH_WIDTH
+	if x < TERRAIN_LEFT:
+		return false
+	if x > _coastline(z) - BEACH_WIDTH:
+		return false
+	# The terrain mesh can rise outside the playable flat-city plane.
+	# Never place the authored lawn patch on those raised foothill samples.
+	if absf(_terrain_height(x, z)) > 0.001:
+		return false
+	return true
 
 
 func _build_tree_belts() -> void:
@@ -1386,7 +1437,7 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	# flashing through tiny rasterization seams on mobile/WebGL.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#62645F")
+	material.albedo_color = Color("#6F9F5B")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED

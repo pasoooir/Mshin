@@ -1,7 +1,6 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
-const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
 const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
@@ -15,8 +14,13 @@ func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
 	var ground_fallback := presentation._create_natural_ground_material()
-	if not ground_fallback.albedo_color.is_equal_approx(Color("#62645F")) or ground_fallback.albedo_texture != null:
-		push_error("[VisualPresentationSmoke] Flat city underlay must retain one solid neutral-gray material without texture modulation")
+	if not ground_fallback.albedo_color.is_equal_approx(Color("#6F9F5B")) or ground_fallback.albedo_texture != null:
+		push_error("[VisualPresentationSmoke] Flat city fallback must remain a solid grass-matched color without texture modulation")
+		get_tree().quit(1)
+		return
+	var world_terrain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	if not world_terrain_source.contains("if absf(_terrain_height(x, z)) > 0.001:"):
+		push_error("[VisualPresentationSmoke] 3D lawn eligibility must cover all flat ground and exclude raised terrain")
 		get_tree().quit(1)
 		return
 	var lawn_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, 4))
@@ -244,173 +248,6 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	print("[VisualPresentationSmoke] Four imported spring massifs and connected three-sided foothill apron preserve the eastern sea opening")
-	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
-	for nature_contract in [
-		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
-		"var dead_tree_count := 15 if quality == \"low\" else (20 if quality == \"balanced\" else 25)",
-		"var shrub_count := 30 if quality == \"low\" else (45 if quality == \"balanced\" else 60)",
-		"var ground_count := 150 if quality == \"low\" else (200 if quality == \"balanced\" else 260)",
-		"var rock_count := 75 if quality == \"low\" else (115 if quality == \"balanced\" else 155)",
-		"_scatter_models(TREE_MODELS, tree_count",
-		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
-		"_scatter_models(SHRUB_MODELS, shrub_count",
-		"_scatter_models(GROUND_MODELS, ground_count",
-		"_scatter_models(ROCK_MODELS, rock_count",
-		"func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float = 16.0)",
-		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
-		"if LandExpansionManager.is_cell_unlocked(cell):",
-		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
-		"const NATURE_BELT_MIN_X := -96.0",
-		"const NATURE_BELT_MAX_X := 104.0",
-		"const NATURE_BELT_HALF_DEPTH := 160.0",
-		"var x_min := NATURE_BELT_MIN_X",
-		"var x_max := NATURE_BELT_MAX_X",
-		"var z_min := -NATURE_BELT_HALF_DEPTH",
-		"var z_max := NATURE_BELT_HALF_DEPTH",
-		"func _minimum_spacing_for_category(category: String)",
-		"return lerpf(5.5, 7.2, variation)",
-		"return lerpf(9.5, 11.5, variation)",
-		"return lerpf(0.65, 0.95, variation) if model_name.contains(\"Tall\") else lerpf(0.38, 0.58, variation)",
-		"func _build_model_normalization_transform(source_lowest_y: float, model_normalization: float) -> Transform3D", 
-		"placement * normalized_source_transform * local_transform",
-		"func _interleave_spatial_sectors(points: Array[Vector2], sector_columns: int = 4, sector_rows: int = 4)",
-		"var candidate_budget := target_count * 32",
-		"var spatially_ordered := _interleave_spatial_sectors(eligible)",
-		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
-		"if _world.has_method(\"_is_city_road_footprint\")",
-		"HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS.x + 14.0"
-	]:
-		if not imported_nature_source.contains(nature_contract):
-			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
-			get_tree().quit(1)
-			return
-	# The user-provided lawn GLB must import as renderable 3D geometry and
-	# the world must build its instanced carpet through the live land/road filter.
-	var lawn_asset_path := "res://assets/3d/glTF/land/lawn-patch.glb"
-	if not ResourceLoader.exists(lawn_asset_path):
-		push_error("[VisualPresentationSmoke] User-provided lawn-patch.glb is missing")
-		get_tree().quit(1)
-		return
-	var lawn_scene := load(lawn_asset_path) as PackedScene
-	if lawn_scene == null:
-		push_error("[VisualPresentationSmoke] lawn-patch.glb did not import as a PackedScene")
-		get_tree().quit(1)
-		return
-	var lawn_probe := lawn_scene.instantiate()
-	add_child(lawn_probe)
-	var lawn_mesh_count := 0
-	if lawn_probe is MeshInstance3D and (lawn_probe as MeshInstance3D).mesh != null:
-		lawn_mesh_count += 1
-	for lawn_mesh_node in lawn_probe.find_children("*", "MeshInstance3D", true, false):
-		if lawn_mesh_node is MeshInstance3D and (lawn_mesh_node as MeshInstance3D).mesh != null:
-			lawn_mesh_count += 1
-	if lawn_mesh_count == 0:
-		push_error("[VisualPresentationSmoke] lawn-patch.glb contains no renderable 3D mesh")
-		get_tree().quit(1)
-		return
-	lawn_probe.queue_free()
-	var lawn_implementation_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
-	if not lawn_implementation_source.contains("if mesh_instance == null or mesh_instance.mesh == null:") or lawn_implementation_source.contains("or not mesh_instance.visible"):
-		push_error("[VisualPresentationSmoke] Imported lawn mesh collection must not discard valid GLB geometry based on source-node visibility")
-		get_tree().quit(1)
-		return
-	for lawn_contract in [
-		'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
-		"const TILE_SIZE := 5.0",
-		"if _is_tile_allowed(world, sample_x, sample_z):",
-		"func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:",
-		'"_is_lawn_ground_position_allowed"',
-		"const CHUNK_SIZE := 64.0",
-		"var placements_by_chunk: Dictionary = {}",
-		"multimesh.instance_count = chunk_placements.size()",
-		"if row_index % 2 == 0:",
-		"await get_tree().process_frame",
-		"_is_lawn_ground_position_allowed",
-		"multimesh.set_instance_transform(instance_index, chunk_placements[instance_index] * local_transform)",
-		"get_chunk_culling_aabb(chunk_key, source_size.y)"
-	]:
-		if not lawn_implementation_source.contains(lawn_contract):
-			push_error("[VisualPresentationSmoke] Full inactive-terrain lawn contract missing: " + lawn_contract)
-			get_tree().quit(1)
-			return
-	if not mountain_source.contains('const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")') or not mountain_source.contains('lawn_cover.build(self)'):
-		push_error("[VisualPresentationSmoke] World restoration does not integrate the authored lawn patch carpet")
-		get_tree().quit(1)
-		return
-	print("[VisualPresentationSmoke] Authored lawn-patch GLB imports and is wired across playable city ground")
-	# Low quality is the fresh-install mobile default. It must still look like a
-	# living landscape: keep every authored species visible and repeat them enough
-	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
-	var low_nature_instance_budget := 90 + 15 + 30 + 150 + 75
-	if low_nature_instance_budget != 360:
-		push_error("[VisualPresentationSmoke] Low-tier vegetation budget must retain 360 visible 3D instances")
-		get_tree().quit(1)
-		return
-	var nature_height_probe := AuthoredNatureAssetSystemScript.new()
-	var sector_probe_points: Array[Vector2] = []
-	for row in range(4):
-		for column in range(4):
-			sector_probe_points.append(Vector2(
-				lerpf(-96.0, 104.0, (float(column) + 0.5) / 4.0),
-				lerpf(-160.0, 160.0, (float(row) + 0.5) / 4.0)
-			))
-	sector_probe_points.reverse()
-	var sector_ordered := nature_height_probe._interleave_spatial_sectors(sector_probe_points)
-	var first_pass_sectors: Dictionary = {}
-	for sector_index in range(mini(16, sector_ordered.size())):
-		var point: Vector2 = sector_ordered[sector_index]
-		var sector_key := Vector2i(
-			clampi(floori((point.x + 96.0) / 200.0 * 4.0), 0, 3),
-			clampi(floori((point.y + 160.0) / 320.0 * 4.0), 0, 3)
-		)
-		first_pass_sectors[sector_key] = true
-	if sector_ordered.size() != 16 or first_pass_sectors.size() != 16:
-		push_error("[VisualPresentationSmoke] Imported vegetation candidates must be interleaved across all 16 spatial sectors before repeating a sector")
-		nature_height_probe.free()
-		get_tree().quit(1)
-		return
-	var short_grass_height := nature_height_probe._target_model_height("Grass_Common_Short.gltf")
-	var tall_grass_height := nature_height_probe._target_model_height("Grass_Common_Tall.gltf")
-	var bush_height := nature_height_probe._target_model_height("Bush_Common.gltf")
-	var common_tree_height := nature_height_probe._target_model_height("CommonTree_1.gltf")
-	var pine_height := nature_height_probe._target_model_height("Pine_1.gltf")
-	var dead_tree_height := nature_height_probe._target_model_height("DeadTree_1.gltf")
-	if short_grass_height < 0.38 or short_grass_height > 0.58 or tall_grass_height < 0.65 or tall_grass_height > 0.95:
-		push_error("[VisualPresentationSmoke] Grass height tiers do not preserve short/tall proportions")
-		nature_height_probe.free()
-		get_tree().quit(1)
-		return
-	if bush_height < 1.15 or bush_height > 1.65 or common_tree_height < 7.2 or common_tree_height > 9.0 or pine_height < 9.5 or pine_height > 11.5 or dead_tree_height < 5.5 or dead_tree_height > 7.2:
-		push_error("[VisualPresentationSmoke] Tree, pine, shrub and dead-tree scale hierarchy regressed")
-		nature_height_probe.free()
-		get_tree().quit(1)
-		return
-	if pine_height <= bush_height * 4.0 or common_tree_height <= bush_height * 3.5 or tall_grass_height <= short_grass_height:
-		push_error("[VisualPresentationSmoke] Imported vegetation classes have insufficient relative size separation")
-		nature_height_probe.free()
-		get_tree().quit(1)
-		return
-	var ground_alignment := AuthoredNatureAssetSystemScript._build_model_normalization_transform(-2.0, 3.0)
-	var normalized_bottom := ground_alignment * Vector3(0.0, -2.0, 0.0)
-	var normalized_top := ground_alignment * Vector3(0.0, 2.0, 0.0)
-	if absf(normalized_bottom.y) > 0.0001 or absf((normalized_top.y - normalized_bottom.y) - 12.0) > 0.0001:
-		push_error("[VisualPresentationSmoke] Imported GLTF source-space normalization does not preserve exact target height and ground contact")
-		nature_height_probe.free()
-		get_tree().quit(1)
-		return
-	for model_path in AuthoredNatureAssetSystemScript.get_model_catalog_paths():
-		if not ResourceLoader.exists(model_path):
-			push_error("[VisualPresentationSmoke] Imported vegetation model is missing from the 68-model scale catalog: " + model_path)
-			nature_height_probe.free()
-			get_tree().quit(1)
-			return
-		var target_height := nature_height_probe._target_model_height(model_path)
-		if target_height <= 0.0:
-			push_error("[VisualPresentationSmoke] Imported vegetation model has no valid normalized height: " + model_path)
-			nature_height_probe.free()
-			get_tree().quit(1)
-			return
-	nature_height_probe.free()
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
@@ -475,11 +312,8 @@ func _ready() -> void:
 		"TOWER_SCENES[index].instantiate()",
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_",
-		"AuthoredNatureAssetSystem.new()",
-		"const LANDMARK_TREE_MODELS: Array[String] = [",
-		"build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)",
-		"CommonTree_2", "Pine_2", "TwistedTree_3",
-		"CommonTree_4", "Pine_4", "CommonTree_5"
+		"StylizedFoliageSystem.new()",
+		"foliage_system.configure_tree_positions(tree_positions, 1064, null, true)"
 	]:
 		if not landmark_source.contains(landmark_contract):
 			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
@@ -490,8 +324,8 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Procedural placeholder landscaping remains in the landmark district: " + obsolete_placeholder)
 			get_tree().quit(1)
 			return
-	if not landmark_source.contains("ImportedLandmarkTrees") or not landmark_source.contains("build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)"):
-		push_error("[VisualPresentationSmoke] Landmark trees must use imported GLTF vegetation")
+	if not landmark_source.contains("LandmarkLowPolyFoliage") or not landmark_source.contains("foliage_system.configure_tree_positions(tree_positions, 1064, null, true)"):
+		push_error("[VisualPresentationSmoke] Landmark trees must use compact procedural low-poly foliage")
 		get_tree().quit(1)
 		return
 	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)") or not world_source_for_landmarks.contains("HighwayLandmarkDistrict"):
@@ -703,54 +537,34 @@ func _ready() -> void:
 		presentation.free()
 		get_tree().quit(1)
 		return
-	var nature_system_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
-	for required_nature_contract in [
-		"const TREE_MODELS: Array[String]",
-		"const SHRUB_MODELS: Array[String]",
-		"const GROUND_MODELS: Array[String]",
-		"const ROCK_MODELS: Array[String]",
-		"MultiMesh.new()",
-		"ResourceLoader.exists(path)",
-		"placement * normalized_source_transform * local_transform",
-		"_build_model_normalization_transform(lowest_y, model_normalization)",
-		"var lowest_y := INF",
-		"var highest_y := -INF",
-		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
-		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
-		"_is_city_road_footprint",
-		"var candidate_budget := target_count * 32",
-		"_minimum_spacing_for_category(category)",
-		"_minimum_spacing_between_categories(category, previous_category)",
-		"_placed_positions.append(point)",
-		"_placed_position_categories.append(category)",
-		"_scatter_models(TREE_MODELS, tree_count",
-		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
-		"_scatter_models(SHRUB_MODELS, shrub_count",
-		"_scatter_models(GROUND_MODELS, ground_count",
-		"_scatter_models(ROCK_MODELS, rock_count",
-		"HighwayLandmarkDistrict.DISTRICT_HALF_EXTENTS",
-		"multimesh.instance_count = transforms.size()",
-		"return lerpf(0.65, 0.95, variation) if model_name.contains(\"Tall\") else lerpf(0.38, 0.58, variation)"
-	]:
-		if not nature_system_source.contains(required_nature_contract):
-			push_error("[VisualPresentationSmoke] Imported GLTF plot-grass batching is incomplete: " + required_nature_contract)
-			get_tree().quit(1)
-			return
-	var nature_model_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
-	if nature_model_paths.size() != 68:
-		push_error("[VisualPresentationSmoke] The complete 68-model authored glTF catalog must be registered; found %d" % nature_model_paths.size())
+	var nature_world_source := world_source
+	if ResourceLoader.exists("res://scripts/world/AuthoredNatureAssetSystem.gd") or nature_world_source.contains("nature_system.build(self"):
+		push_error("[VisualPresentationSmoke] External 68-model GLTF vegetation system must not be instantiated")
 		get_tree().quit(1)
 		return
-	for model_path in nature_model_paths:
-		if not FileAccess.file_exists(model_path):
-			push_error("[VisualPresentationSmoke] An authored glTF model is missing: " + model_path)
+	if not nature_world_source.contains("func _build_compact_stylized_nature()") or not nature_world_source.contains("const COMPACT_FOLIAGE_TARGET_TREES := 84") or not nature_world_source.contains("mini(48 if _is_low_graphics() else COMPACT_FOLIAGE_TARGET_TREES, candidates.size())") or not nature_world_source.contains("foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())"):
+		push_error("[VisualPresentationSmoke] Compact low-poly foliage builder or strict instance budget is missing")
+		get_tree().quit(1)
+		return
+	if not nature_world_source.contains("_is_owned_plot_or_terrain_buffer(x, z)") or not nature_world_source.contains("_is_city_road_footprint(x, z)") or not nature_world_source.contains("_is_permanent_highway_footprint(x, z)"):
+		push_error("[VisualPresentationSmoke] Compact foliage must preserve buildable plots, roads and highway exclusions")
+		get_tree().quit(1)
+		return
+	var startup_foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
+	for foliage_contract in [
+		"TreeCanopies_Species%d_LOD%d",
+		"LOD_CARDS := [10, 6, 3]",
+		"CHUNK_SIZE := 64.0",
+		"func configure_tree_positions(",
+		"func _build_chunk_trunks("
+	]:
+		if not foliage_source.contains(foliage_contract):
+			push_error("[VisualPresentationSmoke] Optimized low-poly foliage/LOD contract missing: " + foliage_contract)
 			get_tree().quit(1)
 			return
-	var nature_refresh_start := world_source.find("func _refresh_quality_scaled_nature()")
-	var nature_refresh_end := world_source.find("func _build_terrain", nature_refresh_start)
-	var nature_refresh_block := world_source.substr(nature_refresh_start, nature_refresh_end - nature_refresh_start)
-	if not nature_refresh_block.contains("AuthoredNatureAssetSystemScript.new()") or nature_refresh_block.contains("_build_tree_belts()") or nature_refresh_block.contains("_build_authored_grass_texture_cover()"):
-		push_error("[VisualPresentationSmoke] Legacy PNG/procedural vegetation must be replaced by imported glTF nature assets")
+	var lawn_source_for_nature := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+	if not nature_world_source.contains("lawn_cover.build(self)") or not ResourceLoader.exists("res://assets/3d/glTF/land/lawn-patch.glb") or not lawn_source_for_nature.contains("const TILE_SIZE := 8.0"):
+		push_error("[VisualPresentationSmoke] Optimized foliage must retain the separate 3D lawn carpet")
 		get_tree().quit(1)
 		return
 
@@ -1000,39 +814,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Imported grass must keep sidewalks clear")
 		get_tree().quit(1)
 		return
-	var plot_grass_system := AuthoredNatureAssetSystemScript.new()
-	plot_grass_system.name = "PlotGrassSmokeSystem"
-	add_child(plot_grass_system)
-	plot_grass_system._world = presentation
-	if plot_grass_system._is_plot_grass_position_allowed(0.5, 0.5):
-		push_error("[VisualPresentationSmoke] Imported nature must never spawn on owned/buildable active land, even when no building occupies the plot")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
-	if AuthoredNatureAssetSystemScript.NATURE_BELT_MIN_X <= HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + HighwayLandmarkDistrictScript.DISTRICT_HALF_EXTENTS.x + 14.0:
-		push_error("[VisualPresentationSmoke] Imported nature belt must start east of the complete western highway landmark exclusion zone")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
-	if plot_grass_system._is_position_allowed(-164.0, 4.0, 18.0):
-		push_error("[VisualPresentationSmoke] Imported nature must leave the complete system-built highway tower district clear")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
-	if not BuildManager.building_cells.is_empty():
-		var occupied_cell: Vector2i = BuildManager.building_cells.keys()[0]
-		var occupied_world := BuildManager.grid_to_world(occupied_cell)
-		if plot_grass_system._is_plot_grass_position_allowed(occupied_world.x, occupied_world.z):
-			push_error("[VisualPresentationSmoke] Plot grass must not cover an occupied building footprint")
-			plot_grass_system.free()
-			get_tree().quit(1)
-			return
-	plot_grass_system.free()
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) > 0.20 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
 		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove expensive mesh foliage and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
@@ -1159,7 +945,7 @@ func _ready() -> void:
 		"CHUNK_SIZE := 64.0",
 		"PacificPalmCrowns"
 	]:
-		var source_to_check := foliage_source if foliage_contract.begins_with("TreeCanopies") or foliage_contract.begins_with("LOD_") or foliage_contract.begins_with("CHUNK_") else world_ready_source
+		var source_to_check := startup_foliage_source if foliage_contract.begins_with("TreeCanopies") or foliage_contract.begins_with("LOD_") or foliage_contract.begins_with("CHUNK_") else world_ready_source
 		if not source_to_check.contains(foliage_contract):
 			push_error("[VisualPresentationSmoke] Starter greenbelt is missing a foliage-system contract: " + foliage_contract)
 			presentation.free()
@@ -1321,108 +1107,8 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Production lawn coverage is incomplete: only %d real GLB instances were built" % production_lawn_instances)
 			get_tree().quit(1)
 			return
-	var imported_render_probe := AuthoredNatureAssetSystemScript.new()
-	imported_render_probe.name = "ImportedNatureProductionSmokeProbe"
-	add_child(imported_render_probe)
-	imported_render_probe.build(production_world, GraphicsSettingsManager.get_quality_preset("low"))
-	GraphicsSettingsManager.quality = previous_quality
 
-	var catalog_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
-	var loaded_model_paths: Array = imported_render_probe.get("_loaded_model_paths")
-	if loaded_model_paths.size() != catalog_paths.size():
-		push_error("[VisualPresentationSmoke] Production scatter loaded %d/%d distinct GLTF models" % [loaded_model_paths.size(), catalog_paths.size()])
-		get_tree().quit(1)
-		return
-	var placed_positions: Array = imported_render_probe.get("_placed_positions")
-	var placed_clearances: Array = imported_render_probe.get("_placed_position_coast_clearances")
-	var placed_categories: Array = imported_render_probe.get("_placed_position_categories")
-	if placed_positions.size() != low_nature_instance_budget:
-		push_error("[VisualPresentationSmoke] Production low-quality scatter accepted %d/%d instances" % [placed_positions.size(), low_nature_instance_budget])
-		imported_render_probe.queue_free()
-		await get_tree().process_frame
-		get_tree().quit(1)
-		return
-	if placed_clearances.size() != placed_positions.size() or placed_categories.size() != placed_positions.size():
-		push_error("[VisualPresentationSmoke] Production low-quality scatter has incomplete exclusion/category metadata: positions=%d clearances=%d categories=%d" % [placed_positions.size(), placed_clearances.size(), placed_categories.size()])
-		imported_render_probe.queue_free()
-		await get_tree().process_frame
-		get_tree().quit(1)
-		return
-	var live_tree_placements := placed_categories.count("trees")
-	var dead_tree_placements := placed_categories.count("dead_trees")
-	if live_tree_placements < 90 or dead_tree_placements < 15:
-		push_error("[VisualPresentationSmoke] Readable tree coverage regressed: live trees=%d/90 dead trees=%d/15" % [live_tree_placements, dead_tree_placements])
-		imported_render_probe.queue_free()
-		await get_tree().process_frame
-		get_tree().quit(1)
-		return
-	var covered_sectors: Dictionary = {}
-	for point_index in range(placed_positions.size()):
-		var point: Vector2 = placed_positions[point_index]
-		var coast_clearance := float(placed_clearances[point_index])
-		var point_cell := Vector2i(floori(point.x / BuildManager.GRID_SIZE), floori(point.y / BuildManager.GRID_SIZE))
-		var point_inside_boundary := LandExpansionManager.is_cell_inside_coastal_build_boundary(point_cell)
-		var point_unlocked := LandExpansionManager.is_cell_unlocked(point_cell)
-		var point_has_building_buffer := false
-		for offset_z in range(-1, 2):
-			for offset_x in range(-1, 2):
-				if is_instance_valid(BuildManager.building_at_cell(point_cell + Vector2i(offset_x, offset_z))):
-					point_has_building_buffer = true
-		var point_natural_allowed := bool(production_world.call("_is_natural_detail_position_allowed", point.x, point.y, coast_clearance))
-		var point_road_overlap := bool(production_world.call("_is_city_road_footprint", point.x, point.y))
-		if not imported_render_probe._is_plot_grass_position_allowed(point.x, point.y, coast_clearance):
-			push_error("[VisualPresentationSmoke] Production vegetation exclusion mismatch at (%.2f, %.2f): clearance=%.1f boundary=%s unlocked=%s building_buffer=%s natural=%s road=%s" % [point.x, point.y, coast_clearance, point_inside_boundary, point_unlocked, point_has_building_buffer, point_natural_allowed, point_road_overlap])
-			get_tree().quit(1)
-			return
-		var sector_key := Vector2i(
-			clampi(floori((point.x + 96.0) / 184.0 * 4.0), 0, 3),
-			clampi(floori((point.y + 136.0) / 272.0 * 4.0), 0, 3)
-		)
-		covered_sectors[sector_key] = true
-	if covered_sectors.size() != 16:
-		push_error("[VisualPresentationSmoke] Production vegetation is spatially concentrated in only %d/16 nature sectors; all 16 must receive placements" % covered_sectors.size())
-		get_tree().quit(1)
-		return
-
-	var renderable_model_count := 0
-	var total_rendered_instances := 0
-	for model_path_value in catalog_paths:
-		var model_path := str(model_path_value)
-		var model_root := imported_render_probe.get_node_or_null(model_path.get_file().get_basename()) as Node3D
-		if model_root == null:
-			push_error("[VisualPresentationSmoke] Production scatter omitted imported model root: " + model_path)
-			get_tree().quit(1)
-			return
-		var mesh_batches := model_root.find_children("*", "MultiMeshInstance3D", true, false)
-		if mesh_batches.is_empty():
-			push_error("[VisualPresentationSmoke] Production scatter produced no visible MultiMesh geometry: " + model_path)
-			get_tree().quit(1)
-			return
-		var model_instance_count := 0
-		for mesh_batch_node in mesh_batches:
-			var mesh_batch := mesh_batch_node as MultiMeshInstance3D
-			if mesh_batch.multimesh == null or mesh_batch.multimesh.mesh == null:
-				push_error("[VisualPresentationSmoke] Production model batch lost its mesh resource: " + model_path)
-				get_tree().quit(1)
-				return
-			model_instance_count = maxi(model_instance_count, mesh_batch.multimesh.instance_count)
-		if model_instance_count <= 0:
-			push_error("[VisualPresentationSmoke] Imported GLTF model has no accepted production placements: " + model_path)
-			get_tree().quit(1)
-			return
-		total_rendered_instances += model_instance_count
-		renderable_model_count += 1
-	if renderable_model_count != 68 or total_rendered_instances != low_nature_instance_budget:
-		push_error("[VisualPresentationSmoke] Production vegetation rendered %d/68 models and %d/%d instances" % [renderable_model_count, total_rendered_instances, low_nature_instance_budget])
-		get_tree().quit(1)
-		return
-	print("[VisualPresentationSmoke] Production vegetation: %d/68 species, %d instances, %d/16 spatial sectors" % [renderable_model_count, total_rendered_instances, covered_sectors.size()])
-	print("[VisualPresentationSmoke] PASS: production GLTF vegetation scatter, exclusion rules, spatial coverage and MultiMesh rendering")
-
-	imported_render_probe.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: imported nature released")
+	print("[VisualPresentationSmoke] cleanup: compact foliage validation complete")
 	# Imported GLTF scenes contain nested MeshInstance3D nodes. Keep every
 	# referenced mesh alive while their RenderingServer instances are detached;
 	# freeing only the parent Node3D lets the dummy renderer observe a stale RID.

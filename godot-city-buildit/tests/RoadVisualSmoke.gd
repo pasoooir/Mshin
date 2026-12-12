@@ -51,9 +51,53 @@ func _run() -> void:
 	camera_rig._update_camera_transform()
 	for _frame in range(3):
 		await get_tree().process_frame
+
+	# LawnGroundCover scans the full coastal terrain asynchronously, yielding
+	# between rows so WebGL remains responsive. Wait for its generated MultiMesh
+	# chunks before taking the acceptance screenshot; a loaded source GLB alone
+	# is not proof that the ground cover has actually been placed.
+	var lawn_cover := scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
+	var lawn_wait_frames := 0
+	while lawn_wait_frames < 1800:
+		if lawn_cover == null:
+			lawn_cover = scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
+		if lawn_cover != null and not lawn_cover.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
+			break
+		await get_tree().process_frame
+		lawn_wait_frames += 1
+	if lawn_cover == null or lawn_cover.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
+		push_error("[RoadVisualSmoke] Timed out waiting for LawnGroundCover to finish generating 3D chunks after %d frames." % lawn_wait_frames)
+		await _finish(1, scene, road_system)
+		return
 	if not await _capture("12-coastal-ground-vegetation.png"):
 		await _finish(1, scene, road_system)
 		return
+
+	# Require a real wide-area 3D lawn carpet, not merely a successfully imported source mesh.
+	var lawn_instance_count := 0
+	var lawn_chunk_count := 0
+	var lawn_min_x := INF
+	var lawn_max_x := -INF
+	var lawn_min_z := INF
+	var lawn_max_z := -INF
+	if lawn_cover != null:
+		for lawn_node in lawn_cover.find_children("*", "MultiMeshInstance3D", true, false):
+			var lawn_batch := lawn_node as MultiMeshInstance3D
+			if lawn_batch.multimesh == null:
+				continue
+			lawn_chunk_count += 1
+			for lawn_index in range(lawn_batch.multimesh.instance_count):
+				var lawn_position := lawn_batch.multimesh.get_instance_transform(lawn_index).origin
+				lawn_min_x = minf(lawn_min_x, lawn_position.x)
+				lawn_max_x = maxf(lawn_max_x, lawn_position.x)
+				lawn_min_z = minf(lawn_min_z, lawn_position.z)
+				lawn_max_z = maxf(lawn_max_z, lawn_position.z)
+				lawn_instance_count += 1
+	if lawn_instance_count < 1000 or lawn_chunk_count < 10 or lawn_min_x > -250.0 or lawn_max_x < 50.0 or lawn_min_z > -250.0 or lawn_max_z < 250.0:
+		push_error("[RoadVisualSmoke] Imported 3D lawn carpet is not covering the full terrain: instances=%d chunks=%d bounds=(%.1f, %.1f, %.1f, %.1f)." % [lawn_instance_count, lawn_chunk_count, lawn_min_x, lawn_max_x, lawn_min_z, lawn_max_z])
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] Verified full 3D lawn carpet: %d instances in %d chunks; bounds x=[%.1f, %.1f] z=[%.1f, %.1f]." % [lawn_instance_count, lawn_chunk_count, lawn_min_x, lawn_max_x, lawn_min_z, lawn_max_z])
 	camera_rig.current_zoom = 150.0
 	camera_rig.global_position = Vector3(-100.0, 0.0, 0.0)
 	camera_rig.focus_target = camera_rig.global_position
@@ -114,13 +158,32 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	camera_rig.current_zoom = 38.0
-	camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)
+	# The road-marking comparison must sample unobstructed world pixels.
+	# The production tutorial coach intentionally overlays the starter-road
+	# area, so hide that presentation layer for this isolated visual acceptance.
+	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
+	if tutorial_guide != null:
+		tutorial_guide.hide()
+	# Frame the newly built road itself, not the distant city overview. The
+	# previous target at x=-9 left the road near the HUD coach bubble, causing
+	# both preview and committed white-pixel probes to read zero.
+	camera_rig.set_process(false)
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.is_focus_animating = false
+	if is_instance_valid(camera_rig._focus_tween):
+		camera_rig._focus_tween.kill()
+	camera_rig._focus_tween = null
+	camera_rig.rotation = Vector3.ZERO
+	camera_rig.global_position = Vector3(7.0, 0.0, 0.0)
 	camera_rig.focus_target = camera_rig.global_position
 	camera_rig.focus_zoom_target = -1.0
-	camera_rig.is_focus_animating = false
-	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.current_zoom = 35.0
+	camera_rig.camera_pitch_degrees = 65.0
+	camera_rig._tilt_target_degrees = 65.0
+	camera_rig._orbit_target_degrees = 0.0
+	camera_rig.orbit_pivot.rotation = Vector3.ZERO
 	camera_rig._update_camera_transform()
+	camera_rig.camera.force_update_transform()
 	road_system.clear_roads()
 	road_system.seed_starter_access()
 	await get_tree().process_frame
@@ -138,6 +201,15 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] No active 3D camera is available.")
 		await _finish(1, scene, road_system)
 		return
+	# Do not rely on CameraRig's gameplay orbit pivots for this isolated road
+	# capture. The rig's child camera retains an inherited offset after changing
+	# the root pose, which framed empty meadow instead of the player-built tiles.
+	# Place the actual Camera3D in world space and aim it at the tested road.
+	active_camera.global_position = Vector3(8.0, 14.0, 17.0)
+	active_camera.look_at(Vector3(8.0, 0.0, 0.0), Vector3.UP)
+	active_camera.force_update_transform()
+	for _frame in range(2):
+		await get_tree().process_frame
 
 	# Simulate a player's finger drag from an existing Gateway-connected tile.
 	var start_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, 0)))
@@ -496,22 +568,36 @@ func _run() -> void:
 		# the smoothing target as well as the current pivot, otherwise _process()
 		# eases the test camera back toward the gameplay yaw during these frames.
 		var target := Vector3(-85.0, 0.0, float(tunnel_case.z))
+		# This is a deterministic visual acceptance camera, not an input test.
+		# Disable the rig's smoothing/inertia process while placing it; otherwise
+		# a pending focus/restore interpolation from the preceding capture can
+		# overwrite the south approach pose after the first frame.
+		camera_rig.set_process(false)
 		camera_rig.pan_velocity = Vector2.ZERO
 		camera_rig.is_focus_animating = false
-		camera_rig.global_position = target
+		if is_instance_valid(camera_rig._focus_tween):
+			camera_rig._focus_tween.kill()
+		camera_rig.rotation = Vector3.ZERO
+		camera_rig.global_transform = Transform3D(Basis.IDENTITY, target)
 		camera_rig.focus_target = target
 		camera_rig.focus_zoom_target = -1.0
-		# A tunnel-approach view must look over the portal toward the nearby
-		# mountain toe. The old 105 m / 42-degree view aimed at the ground well
-		# before the distant ridge, so no mountain geometry could enter its frustum.
-		# Use the production minimum zoom and shallowest allowed pitch to inspect
-		# the actual mountain silhouette from the road approach.
+		# Aim from each portal directly toward its matching massif. Set both
+		# pivot transforms and the local camera distance explicitly so the
+		# acceptance view cannot inherit a stale zoom or smoothed orbit state.
 		camera_rig.current_zoom = 35.0
 		camera_rig.camera_pitch_degrees = 20.0
 		camera_rig._tilt_target_degrees = 20.0
 		camera_rig._orbit_target_degrees = float(tunnel_case.yaw)
-		camera_rig.orbit_pivot.rotation_degrees.y = float(tunnel_case.yaw)
+		camera_rig.orbit_pivot.rotation = Vector3(0.0, deg_to_rad(float(tunnel_case.yaw)), 0.0)
+		camera_rig.tilt_pivot.rotation = Vector3(deg_to_rad(-20.0), 0.0, 0.0)
 		camera_rig._update_camera_transform()
+		camera_rig.camera.position = Vector3(0.0, 0.0, 35.0)
+		camera_rig.camera.force_update_transform()
+		var expected_camera_forward: Vector3 = (Vector3(-85.0, 0.0, float(tunnel_case.mountain_z)) - camera_rig.camera.global_position).normalized()
+		if camera_rig.camera.global_position.distance_to(target) > 40.0 or camera_rig.camera.global_basis.z.dot(-expected_camera_forward) < 0.90:
+			push_error("[RoadVisualSmoke] Deterministic %s tunnel camera pose is invalid: camera=%s target=%s forward=%s." % [side, str(camera_rig.camera.global_position), str(target), str(-camera_rig.camera.global_basis.z)])
+			await _finish(1, scene, road_system)
+			return
 		for _frame in range(6):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

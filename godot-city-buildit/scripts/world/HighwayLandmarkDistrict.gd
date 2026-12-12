@@ -1,5 +1,7 @@
 extends Node3D
 class_name HighwayLandmarkDistrict
+
+const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 ## Landmark cluster on the western verge of the existing coastal motorway.
 ## Uses the locally authored LA showcase building archetypes and local Godot meshes only.
 
@@ -15,10 +17,6 @@ const BILLBOARD_POSITION := Vector3(-127.0, 0.0, 42.0)
 const TOWER_ASSET_TYPES := ["la_glass_tower", "la_dome_tower", "la_office_tower"]
 const TOWER_SCALES := [5.2, 4.8, 5.5]
 const TOWER_Z_OFFSETS := [-28.0, 0.0, 28.0]
-const LANDMARK_TREE_MODELS: Array[String] = [
-	"CommonTree_2", "Pine_2", "TwistedTree_3",
-	"CommonTree_4", "Pine_4", "CommonTree_5"
-]
 
 
 static func build(parent: Node3D) -> Node3D:
@@ -139,13 +137,8 @@ func _build_billboard() -> void:
 
 
 func _build_landscaping() -> void:
-	# Remove the old ten planter + cylinder + sphere placeholder trees.
-	# Use six actual imported glTF tree species from the 68-model catalog.
-	var imported_trees := AuthoredNatureAssetSystem.new()
-	imported_trees.name = "ImportedLandmarkTrees"
-	add_child(imported_trees)
-	# Place the six trees outside the paved campus footprint so they frame
-	# the towers instead of being hidden behind the building silhouettes.
+	# Reuse the compact procedural low-poly tree renderer. No external GLTF
+	# species are imported for this small landmark planting group.
 	var tree_positions: Array[Vector3] = [
 		Vector3(-216.0, 0.0, -38.0),
 		Vector3(-216.0, 0.0, 0.0),
@@ -154,4 +147,7 @@ func _build_landscaping() -> void:
 		Vector3(-164.0, 0.0, 68.0),
 		Vector3(-128.0, 0.0, 68.0)
 	]
-	imported_trees.build_landmark_tree_replacements(tree_positions, LANDMARK_TREE_MODELS)
+	var foliage_system := StylizedFoliageSystemScript.new()
+	foliage_system.name = "LandmarkLowPolyFoliage"
+	foliage_system.configure_tree_positions(tree_positions, 1064, null, true)
+	add_child(foliage_system)

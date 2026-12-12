@@ -339,7 +339,7 @@ jobs:
             'Finishing the shoreline',
             'Preparing coastal details',
             'Verifying restored roads, buildings and land',
-            'Restoring saved plots and placing 68 imported 3D species',
+            'Restoring saved plots and placing optimized low-poly foliage',
             'Finalizing your city',
             'City ready'
           ];
