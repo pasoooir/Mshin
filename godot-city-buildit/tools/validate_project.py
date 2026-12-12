@@ -1193,8 +1193,6 @@ for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
     'material.albedo_color = Color("#527A43")',
-    "const CHUNK_SIZE := 64.0",
-    "multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)",
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell)",
