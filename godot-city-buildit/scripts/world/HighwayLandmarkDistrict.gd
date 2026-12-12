@@ -1,5 +1,7 @@
 extends Node3D
 class_name HighwayLandmarkDistrict
+
+const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 ## Landmark cluster on the western verge of the existing coastal motorway.
 ## Uses the locally authored LA showcase building archetypes and local Godot meshes only.
 
@@ -145,7 +147,7 @@ func _build_landscaping() -> void:
 		Vector3(-164.0, 0.0, 68.0),
 		Vector3(-128.0, 0.0, 68.0)
 	]
-	var foliage_system := StylizedFoliageSystem.new()
+	var foliage_system := StylizedFoliageSystemScript.new()
 	foliage_system.name = "LandmarkLowPolyFoliage"
 	foliage_system.configure_tree_positions(tree_positions, 1064, null, true)
 	add_child(foliage_system)
