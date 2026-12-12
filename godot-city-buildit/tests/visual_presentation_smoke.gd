@@ -14,6 +14,21 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var ground_fallback := presentation._create_natural_ground_material()
+	if not ground_fallback.albedo_color.is_equal_approx(Color("#62645F")) or ground_fallback.albedo_texture != null:
+		push_error("[VisualPresentationSmoke] Flat city underlay must retain one solid neutral-gray material without texture modulation")
+		get_tree().quit(1)
+		return
+	var lawn_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, 4))
+	if lawn_chunk_bounds.size.x > 84.01 or lawn_chunk_bounds.size.z > 84.01 or lawn_chunk_bounds.size.x < 64.0 or lawn_chunk_bounds.size.z < 64.0:
+		push_error("[VisualPresentationSmoke] Lawn chunks must use bounded local culling regions, not one world-sized AABB")
+		get_tree().quit(1)
+		return
+	var lawn_initial_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+	if not lawn_initial_source.contains("multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)"):
+		push_error("[VisualPresentationSmoke] Production lawn batches must assign a per-chunk visibility bound")
+		get_tree().quit(1)
+		return
 	var mountain_asset_path := "res://assets/3d/glTF/mountain/mountain_new.glb"
 	if not ResourceLoader.exists(mountain_asset_path):
 		push_error("[VisualPresentationSmoke] User-provided spring mountain GLB is missing")
@@ -294,20 +309,23 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	lawn_probe.queue_free()
-	var lawn_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+	var lawn_implementation_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
 	for lawn_contract in [
 		'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
 		"const TILE_SIZE := 5.0",
 		"if _is_tile_allowed(world, sample_x, sample_z):",
 		"func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:",
 		'"_is_lawn_ground_position_allowed"',
-		"multimesh.instance_count = placements.size()",
+		"const CHUNK_SIZE := 64.0",
+		"var placements_by_chunk: Dictionary = {}",
+		"multimesh.instance_count = chunk_placements.size()",
 		"if row_index % 2 == 0:",
 		"await get_tree().process_frame",
 		"_is_lawn_ground_position_allowed",
-		"multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)"
+		"multimesh.set_instance_transform(instance_index, chunk_placements[instance_index] * local_transform)",
+		"get_chunk_culling_aabb(chunk_key, source_size.y)"
 	]:
-		if not lawn_source.contains(lawn_contract):
+		if not lawn_implementation_source.contains(lawn_contract):
 			push_error("[VisualPresentationSmoke] Full inactive-terrain lawn contract missing: " + lawn_contract)
 			get_tree().quit(1)
 			return
@@ -1248,6 +1266,57 @@ func _ready() -> void:
 	var production_world := main_instance.get_node("World/WorldPresentation") as Node3D
 	if not bool(production_world.get("is_presentation_ready")):
 		await production_world.presentation_ready
+	# Validate the actual production lawn node, not only source-code strings or
+	# instance allocation. Every batch must be a small spatial chunk with mesh
+	# data and a non-empty local culling bound.
+	if DisplayServer.get_name() == "headless":
+		# Godot's dummy renderer does not preserve MultiMesh instance transforms
+		# or RenderingServer mesh resources. Validate the deterministic chunk
+		# contract here; real instance/mesh visibility is covered by WebGL capture.
+		var lawn_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+		if not lawn_source.contains("multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)") or not lawn_source.contains("placements_by_chunk") or not ResourceLoader.exists("res://assets/3d/glTF/land/lawn-patch.glb"):
+			push_error("[VisualPresentationSmoke] Headless-safe lawn source/import/chunk contract is incomplete")
+			get_tree().quit(1)
+			return
+		var sample_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, -5), 4.0)
+		if sample_chunk_bounds.size.x > 84.01 or sample_chunk_bounds.size.z > 84.01 or sample_chunk_bounds.size.y <= 0.0 or not sample_chunk_bounds.has_point(Vector3(-420.0, 0.0, -320.0)):
+			push_error("[VisualPresentationSmoke] Lawn spatial chunk culling bounds do not contain their expected world-space coverage")
+			get_tree().quit(1)
+			return
+	else:
+		var production_lawn := production_world.get_node_or_null("LawnGroundCover") as Node3D
+		if production_lawn == null:
+			push_error("[VisualPresentationSmoke] Production world did not create its 3D lawn cover")
+			get_tree().quit(1)
+			return
+		var production_lawn_batches := production_lawn.find_children("*", "MultiMeshInstance3D", true, false)
+		var production_lawn_instances := 0
+		if production_lawn_batches.size() < 2:
+			push_error("[VisualPresentationSmoke] Lawn cover must be split into multiple spatial MultiMesh chunks")
+			get_tree().quit(1)
+			return
+		for lawn_batch_node in production_lawn_batches:
+			var lawn_batch := lawn_batch_node as MultiMeshInstance3D
+			if lawn_batch == null or lawn_batch.multimesh == null or lawn_batch.multimesh.mesh == null:
+				push_error("[VisualPresentationSmoke] Production lawn chunk lost its imported 3D mesh")
+				get_tree().quit(1)
+				return
+			var chunk_bounds: AABB = lawn_batch.multimesh.custom_aabb
+			if lawn_batch.multimesh.instance_count <= 0 or chunk_bounds.size.x > 84.01 or chunk_bounds.size.z > 84.01 or chunk_bounds.size.y <= 0.0:
+				push_error("[VisualPresentationSmoke] Production lawn chunk has invalid instance data or culling bounds: %s" % str(chunk_bounds))
+				get_tree().quit(1)
+				return
+			for instance_index in range(lawn_batch.multimesh.instance_count):
+				var instance_origin := lawn_batch.multimesh.get_instance_transform(instance_index).origin
+				if not chunk_bounds.has_point(instance_origin):
+					push_error("[VisualPresentationSmoke] Lawn instance %d escapes its chunk culling AABB: %s not in %s" % [instance_index, str(instance_origin), str(chunk_bounds)])
+					get_tree().quit(1)
+					return
+			production_lawn_instances += lawn_batch.multimesh.instance_count
+		if production_lawn_instances < 1000:
+			push_error("[VisualPresentationSmoke] Production lawn coverage is incomplete: only %d real GLB instances were built" % production_lawn_instances)
+			get_tree().quit(1)
+			return
 	var imported_render_probe := AuthoredNatureAssetSystemScript.new()
 	imported_render_probe.name = "ImportedNatureProductionSmokeProbe"
 	add_child(imported_render_probe)

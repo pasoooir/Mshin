@@ -1178,6 +1178,15 @@ if "multimesh.use_colors = true" not in world_source:
 # The city floor must not include the retired biome-patch generator at all.
 # Ground colour and height are supplied only by the single flat terrain surface;
 # imported grass remains separate 3D geometry in AuthoredNatureAssetSystem.
+lawn_source = (ROOT / "scripts/world/LawnGroundCover.gd").read_text(encoding="utf-8")
+for lawn_contract in [
+    "const CHUNK_SIZE := 64.0",
+    "multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)",
+    'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
+    "multimesh.instance_count = chunk_placements.size()",
+]:
+    if lawn_contract not in lawn_source:
+        errors.append(f"Authored 3D lawn implementation contract is missing: {lawn_contract}")
 if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_meadow_biome_overlays()" in world_source:
     errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
