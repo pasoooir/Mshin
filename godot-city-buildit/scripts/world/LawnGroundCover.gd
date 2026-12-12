@@ -88,6 +88,11 @@ func build(world: Node3D) -> void:
 				placements.append(placement * normalize)
 			column_index += 1
 		row_index += 1
+		# The eligibility contract performs parcel, road-surface and coastline checks.
+		# Yield during this large scan so WebGL's main thread can keep servicing
+		# input, browser bridge messages and rendering instead of freezing the page.
+		if row_index % 2 == 0:
+			await get_tree().process_frame
 	if placements.is_empty():
 		push_warning("[LawnGroundCover] No eligible inactive terrain tiles were found")
 		remove_child(source_root)
