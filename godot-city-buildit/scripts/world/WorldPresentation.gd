@@ -260,7 +260,6 @@ func _on_land_expansion_changed() -> void:
 	# terrain/ownership meshes; keep both expensive water meshes alive.
 	_build_terrain(false)
 	_build_city_grid()
-	_refresh_quality_scaled_nature()
 
 
 func build_authored_nature_after_restore() -> void:
@@ -776,7 +775,7 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 	if x > _coastline(z) - BEACH_WIDTH:
 		return false
 	# The terrain mesh can rise outside the playable flat-city plane.
-	# Never place the authored lawn patch on those raised foothill samples.
+	# Keep any future ground-level placement off those raised samples.
 	if absf(_terrain_height(x, z)) > 0.001:
 		return false
 	return true
@@ -1012,7 +1011,7 @@ func _is_permanent_highway_footprint(x: float, z: float) -> bool:
 
 func _is_city_road_footprint(x: float, z: float) -> bool:
 	# RoadSystem is a scene node, not an autoload singleton. Resolve it from
-	# the active scene once, then reuse the reference for scatter placement.
+	# the active scene once, then reuse the reference for placement checks.
 	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 	if not is_instance_valid(_road_system_cache):
 		var scene := get_tree().current_scene
@@ -1021,7 +1020,7 @@ func _is_city_road_footprint(x: float, z: float) -> bool:
 		_road_system_cache = scene.find_child("RoadSystem", true, false)
 	if not is_instance_valid(_road_system_cache):
 		return false
-	# Keep grass clear of asphalt, sidewalks and a one-cell safety margin.
+	# Keep ground-level placement checks clear of asphalt, sidewalks and a one-cell safety margin.
 	for offset_z in range(-1, 2):
 		for offset_x in range(-1, 2):
 			var sample_cell := cell + Vector2i(offset_x, offset_z)
