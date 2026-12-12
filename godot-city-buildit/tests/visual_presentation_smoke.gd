@@ -80,6 +80,7 @@ func _ready() -> void:
 		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -170.0),
 		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0)
 	}
+	var massif_world_bounds: Dictionary = {}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
 		var expected_yaw := 90.0 if massif_name.begins_with("West") else 0.0
@@ -87,7 +88,10 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
 			get_tree().quit(1)
 			return
+		var massif_min_world_x := INF
 		var massif_max_world_x := -INF
+		var massif_min_world_z := INF
+		var massif_max_world_z := -INF
 		for bounds_node in massif.find_children("*", "MeshInstance3D", true, false):
 			var bounds_mesh := bounds_node as MeshInstance3D
 			if bounds_mesh == null or bounds_mesh.mesh == null:
@@ -99,7 +103,17 @@ func _ready() -> void:
 					local_bounds.position.y if (corner_index & 2) == 0 else local_bounds.end.y,
 					local_bounds.position.z if (corner_index & 4) == 0 else local_bounds.end.z
 				)
-				massif_max_world_x = maxf(massif_max_world_x, (bounds_mesh.global_transform * local_corner).x)
+				var world_corner: Vector3 = bounds_mesh.global_transform * local_corner
+				massif_min_world_x = minf(massif_min_world_x, world_corner.x)
+				massif_max_world_x = maxf(massif_max_world_x, world_corner.x)
+				massif_min_world_z = minf(massif_min_world_z, world_corner.z)
+				massif_max_world_z = maxf(massif_max_world_z, world_corner.z)
+		massif_world_bounds[massif_name] = {
+			"min_x": massif_min_world_x,
+			"max_x": massif_max_world_x,
+			"min_z": massif_min_world_z,
+			"max_z": massif_max_world_z
+		}
 		if massif_max_world_x > 96.0:
 			push_error("[VisualPresentationSmoke] Spring massif extends offshore and may cover the passenger pier: %s max X=%.2f" % [massif_name, massif_max_world_x])
 			get_tree().quit(1)
@@ -114,6 +128,20 @@ func _ready() -> void:
 					renderable_surface_count += 1
 		if renderable_surface_count < 2:
 			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
+			get_tree().quit(1)
+			return
+	# Verify the transformed GLB AABBs actually overlap at both inland
+	# corners. This catches coordinate mistakes that a child-count test misses.
+	for corner_pair in [
+		["NorthMountainMassif", "WestMountainMassifNorth"],
+		["SouthMountainMassif", "WestMountainMassifSouth"]
+	]:
+		var first_bounds: Dictionary = massif_world_bounds[str(corner_pair[0])]
+		var second_bounds: Dictionary = massif_world_bounds[str(corner_pair[1])]
+		var overlap_x := minf(float(first_bounds.max_x), float(second_bounds.max_x)) - maxf(float(first_bounds.min_x), float(second_bounds.min_x))
+		var overlap_z := minf(float(first_bounds.max_z), float(second_bounds.max_z)) - maxf(float(first_bounds.min_z), float(second_bounds.min_z))
+		if overlap_x <= 0.0 or overlap_z <= 0.0:
+			push_error("[VisualPresentationSmoke] Imported GLB mountain corner has a geometric gap: %s / %s overlap=(%.2f, %.2f)" % [corner_pair[0], corner_pair[1], overlap_x, overlap_z])
 			get_tree().quit(1)
 			return
 	var foothill_apron := mountain_backdrop.get_node_or_null("MountainFoothillTransition") as MeshInstance3D
