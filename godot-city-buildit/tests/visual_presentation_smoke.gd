@@ -180,6 +180,8 @@ func _ready() -> void:
 		return
 	for foothill_contract in [
 		"func _build_mountain_foothill_transition(parent: Node3D)",
+		"func _append_foothill_union_grid(surface: SurfaceTool, x_min: float, x_max: float, z_min: float, z_max: float, x_steps: int, z_steps: int) -> void:",
+		"_append_foothill_union_grid(surface, -247.0, 95.0, -357.0, 357.0, 136, 286)",
 		"func _smooth_max_foothill(a: float, b: float, radius: float = 0.18) -> float:",
 		"func _foothill_edge_factor(x: float, z: float) -> float:",
 		"_smooth_max_foothill(_smooth_max_foothill(west, north), south)",
