@@ -391,10 +391,24 @@ func _run() -> void:
 			return
 	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
 		for render_node in scene.find_children("*", render_type, true, false):
-			if _is_vegetation_mesh_name(str(render_node.name)):
-					push_error("[RoadVisualSmoke] A vegetation mesh is still attached to the live viewport: " + str(render_node.name))
-					await _finish(1, scene, road_system)
-					return
+			if not _is_vegetation_mesh_name(str(render_node.name)):
+				continue
+			# The procedural coastal biome intentionally owns exactly two batched
+			# palm renderers. Accept them only under CoastalBiome and only when
+			# they contain real MultiMesh instances; all legacy/imported foliage
+			# renderers remain forbidden in the live viewport.
+			var is_approved_palm_batch := (
+				str(render_node.name) in ["CoconutPalmTrunkBatch", "CoconutPalmCrownBatch"]
+				and render_node.get_parent() == world_presentation.get_node_or_null("CoastalBiome")
+				and render_node is MultiMeshInstance3D
+				and (render_node as MultiMeshInstance3D).multimesh != null
+				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
+			)
+			if is_approved_palm_batch:
+				continue
+			push_error("[RoadVisualSmoke] An unapproved vegetation mesh is attached to the live viewport: " + str(render_node.name))
+			await _finish(1, scene, road_system)
+			return
 
 	# Aim the real game camera at the tower campus and export a full viewport
 	# capture so the vegetation-free landmark scene can be inspected.
@@ -462,7 +476,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	print("[RoadVisualSmoke] PASS: road rendering and live city/landmark viewport contain no generated vegetation meshes.")
+	print("[RoadVisualSmoke] PASS: road rendering is clear and the live viewport contains only the two approved CoastalBiome palm batches; legacy vegetation remains absent.")
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
