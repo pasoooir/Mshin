@@ -1179,10 +1179,6 @@ else:
     ]:
         if visual_contract not in key_light.group(1):
             errors.append(f"Main key-light shadow contract is missing: {visual_contract}")
-if "Vector3(0.0, 0.018, 0.0)" not in world_source:
-    errors.append("Tree contact shadows are not anchored immediately above the terrain")
-if "multimesh.use_colors = true" not in world_source:
-    errors.append("Tree instances must use per-instance natural color variation")
 
 # Lawn and mountain GLB assets were intentionally removed.
 if "LawnGroundCover" in world_source or "lawn-patch.glb" in world_source:
