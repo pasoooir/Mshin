@@ -188,6 +188,8 @@ func _ready() -> void:
 		"var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)",
 		"var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)",
 		"var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)",
+		"var corner_overlap := maxf(minf(west, north), minf(west, south))",
+		"var corner_cap := sin(clampf(corner_overlap, 0.0, 1.0) * PI) * 1.8",
 		"material.vertex_color_use_as_albedo = true"
 	]:
 		if not mountain_source.contains(foothill_contract):
