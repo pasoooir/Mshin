@@ -354,67 +354,36 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Runtime acceptance for the current procedural foliage implementation.
-	# The external GLTF catalog was intentionally removed; verify the live
-	# StylizedFoliageSystem batches and the six low-poly landmark trees instead.
+	# The entire live viewport must be free of generated vegetation meshes.
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	if world_presentation == null:
 		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
 		await _finish(1, scene, road_system)
 		return
-	var nature_system := world_presentation.get_node_or_null("StylizedFoliageSystem") as Node3D
-	if nature_system == null:
-		push_error("[RoadVisualSmoke] Live world is missing its procedural StylizedFoliageSystem.")
-		await _finish(1, scene, road_system)
-		return
-	var checked_nature_instances := 0
-	for batch_node in nature_system.find_children("*", "MultiMeshInstance3D", true, false):
-		var nature_batch := batch_node as MultiMeshInstance3D
-		if nature_batch.multimesh == null:
-			continue
-		var chunk := nature_batch.get_parent() as Node3D
-		for instance_index in range(nature_batch.multimesh.instance_count):
-			var local_position := nature_batch.multimesh.get_instance_transform(instance_index).origin
-			var nature_position := chunk.to_global(local_position) if chunk != null else nature_system.to_global(local_position)
-			if world_presentation.call("_is_owned_plot_or_terrain_buffer", nature_position.x, nature_position.z):
-				push_error("[RoadVisualSmoke] Procedural foliage occupies an owned/buildable plot or its safety buffer at " + str(nature_position))
-				await _finish(1, scene, road_system)
-				return
-			checked_nature_instances += 1
-	if checked_nature_instances <= 0:
-		push_error("[RoadVisualSmoke] Procedural foliage produced no renderable runtime instances.")
-		await _finish(1, scene, road_system)
-		return
-
-	# The western motorway landmark uses six curated low-poly procedural trees,
-	# not imported GLTF models. Validate the real runtime MultiMesh population.
 	var landmark := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark == null:
 		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
 		await _finish(1, scene, road_system)
 		return
-	var landmark_foliage := landmark.get_node_or_null("LandmarkLowPolyFoliage") as Node3D
-	if landmark_foliage == null or int(landmark_foliage.get("_tree_count")) != 6:
-		push_error("[RoadVisualSmoke] Landmark must instantiate exactly six curated procedural low-poly trees.")
-		await _finish(1, scene, road_system)
-		return
-	var landmark_instance_count := 0
-	for landmark_batch_node in landmark_foliage.find_children("*", "MultiMeshInstance3D", true, false):
-		var landmark_batch := landmark_batch_node as MultiMeshInstance3D
-		if landmark_batch.multimesh != null:
-			landmark_instance_count += landmark_batch.multimesh.instance_count
-	# Each curated tree is represented by three distance-LOD canopy instances
-	# plus one trunk instance. The public tree count remains the authoritative
-	# count of six physical trees; the renderer therefore exposes 24 batched
-	# MultiMesh instances (6 trees x 4 render representations).
-	var expected_landmark_render_instances := int(landmark_foliage.get("_tree_count")) * 4
-	if landmark_instance_count != expected_landmark_render_instances:
-		push_error("[RoadVisualSmoke] Landmark foliage render batches must contain %d instances (three canopy LODs plus trunk per tree); found %d." % [expected_landmark_render_instances, landmark_instance_count])
-		await _finish(1, scene, road_system)
-		return
-	for obsolete_name in ["LandscapePlanter_00", "LandscapeTreeTrunk_00", "LandscapeTreeCrown_00"]:
-		if landmark.find_child(obsolete_name, true, false) != null:
-			push_error("[RoadVisualSmoke] Obsolete artificial landmark tree node remains: " + obsolete_name)
+	var forbidden_vegetation_nodes := [
+		"StylizedFoliageSystem", "LandmarkLowPolyFoliage", "TreeRootBases",
+		"TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail",
+		"AuthoredGrassTextureCover", "ImportedNatureAssets", "PacificPalmTrunks",
+		"PacificPalmCrowns", "AustralianMeadowScrub"
+	]
+	for forbidden_name in forbidden_vegetation_nodes:
+		if world_presentation.find_child(forbidden_name, true, false) != null:
+			push_error("[RoadVisualSmoke] Removed vegetation mesh node is still rendered: " + forbidden_name)
+			await _finish(1, scene, road_system)
+			return
+		if landmark.find_child(forbidden_name, true, false) != null:
+			push_error("[RoadVisualSmoke] Landmark still renders a vegetation mesh node: " + forbidden_name)
+			await _finish(1, scene, road_system)
+			return
+	for render_node in world_presentation.find_children("*", "MultiMeshInstance3D", true, false):
+		var render_name := str(render_node.name).to_lower()
+		if render_name.contains("tree") or render_name.contains("grass") or render_name.contains("shrub") or render_name.contains("palm") or render_name.contains("foliage"):
+			push_error("[RoadVisualSmoke] A vegetation MultiMesh is still attached to the live world: " + str(render_node.name))
 			await _finish(1, scene, road_system)
 			return
 
@@ -432,7 +401,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("07-landmark-procedural-trees.png"):
+	if not await _capture("07-landmark-clear-campus.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -449,7 +418,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-landmark-procedural-trees-clean.png"):
+	if not await _capture("08-landmark-clear-campus-clean.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -484,7 +453,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six procedural landmark trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
+	print("[RoadVisualSmoke] PASS: road rendering and live city/landmark viewport contain no generated vegetation meshes.")
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
