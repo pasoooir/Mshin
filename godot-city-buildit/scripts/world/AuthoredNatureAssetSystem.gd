@@ -31,6 +31,18 @@ const ROCK_MODELS: Array[String] = [
 	"RockPath_Square_Thin", "RockPath_Square_Wide",
 	"Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"
 ]
+# Low tier keeps a small representative set resident. The complete 68-model
+# catalog remains available to higher quality tiers and landmark replacements.
+const LOW_TREE_MODELS: Array[String] = ["CommonTree_1", "Pine_1", "TwistedTree_1"]
+const LOW_DEAD_TREE_MODELS: Array[String] = ["DeadTree_1", "DeadTree_3"]
+const LOW_SHRUB_MODELS: Array[String] = ["Bush_Common"]
+const LOW_GROUND_MODELS: Array[String] = [
+	"Grass_Common_Short", "Grass_Common_Tall", "Fern_1",
+	"Flower_3_Group", "Plant_1", "Clover_1"
+]
+const LOW_ROCK_MODELS: Array[String] = [
+	"Pebble_Round_1", "Pebble_Square_1", "Rock_Medium_1", "RockPath_Round_Small_1"
+]
 const CREEK_CENTER_X := 36.0
 const CREEK_CLEARANCE := 7.0
 # Keep the imported nature pass close enough to the playable city to read in
@@ -88,29 +100,32 @@ func build(world: Node3D, quality_preset: Dictionary) -> void:
 	_loaded_model_paths.clear()
 	_rng.seed = 20261210
 	var quality := str(GraphicsSettingsManager.quality)
-	# Quality-scaled MultiMesh budgets. Every tier keeps all 68 authored
-	# species in rotation; Low repeats each family enough to read as real
-	# vegetation without falling back to a dense grass carpet.
+	# Keep instance counts restrained, and avoid loading dozens of one-off GLTF
+	# species on mobile/WebGL. Low uses 16 representative models; higher tiers
+	# retain the complete authored catalog.
 	var tree_count := 90 if quality == "low" else (160 if quality == "balanced" else 200)
 	var dead_tree_count := 15 if quality == "low" else (20 if quality == "balanced" else 25)
 	var shrub_count := 30 if quality == "low" else (45 if quality == "balanced" else 60)
 	var ground_count := 150 if quality == "low" else (200 if quality == "balanced" else 260)
 	var rock_count := 75 if quality == "low" else (115 if quality == "balanced" else 155)
+	var active_tree_models: Array[String] = TREE_MODELS if quality != "low" else LOW_TREE_MODELS
+	var active_dead_tree_models: Array[String] = DEAD_TREE_MODELS if quality != "low" else LOW_DEAD_TREE_MODELS
+	var active_shrub_models: Array[String] = SHRUB_MODELS if quality != "low" else LOW_SHRUB_MODELS
+	var active_ground_models: Array[String] = GROUND_MODELS if quality != "low" else LOW_GROUND_MODELS
+	var active_rock_models: Array[String] = ROCK_MODELS if quality != "low" else LOW_ROCK_MODELS
 	# Place the sparse dead-tree species before the broadleaf/conifer canopy
 	# pass. Both are large props and share the global spacing ledger; placing
 	# all live trees first can consume every valid 18 m dead-tree candidate,
 	# leaving all five dead-tree GLTFs without instances in the production batch.
-	_scatter_models(DEAD_TREE_MODELS, dead_tree_count, 20.0, Vector2(0.94, 1.16), "dead_trees")
-	_scatter_models(TREE_MODELS, tree_count, 18.0, Vector2(1.02, 1.22), "trees")
-	_scatter_models(SHRUB_MODELS, shrub_count, 8.0, Vector2(0.96, 1.20), "shrubs")
-	_scatter_models(GROUND_MODELS, ground_count, 3.8, Vector2(0.90, 1.20), "ground")
-	_scatter_models(ROCK_MODELS, rock_count, 9.0, Vector2(0.88, 1.14), "rocks")
+	_scatter_models(active_dead_tree_models, dead_tree_count, 20.0, Vector2(0.94, 1.16), "dead_trees")
+	_scatter_models(active_tree_models, tree_count, 18.0, Vector2(1.02, 1.22), "trees")
+	_scatter_models(active_shrub_models, shrub_count, 8.0, Vector2(0.96, 1.20), "shrubs")
+	_scatter_models(active_ground_models, ground_count, 3.8, Vector2(0.90, 1.20), "ground")
+	_scatter_models(active_rock_models, rock_count, 9.0, Vector2(0.88, 1.14), "rocks")
 	_flush_model_batches()
 	var target_instances := tree_count + dead_tree_count + shrub_count + ground_count + rock_count
 	var placed_instances := _placed_positions.size()
-	print("[AuthoredNature] Placed %d/%d restrained 3D instances; loaded %d/%d distinct glTF models (%s quality)" % [placed_instances, target_instances, _loaded_model_paths.size(), get_model_catalog_paths().size(), quality])
-	if _loaded_model_paths.size() != get_model_catalog_paths().size():
-		push_warning("[AuthoredNature] Only %d of 68 catalog models produced renderable mesh batches" % _loaded_model_paths.size())
+	print("[AuthoredNature] Placed %d/%d restrained 3D instances; loaded %d/%d selected glTF models from the %d-model catalog (%s quality)" % [placed_instances, target_instances, _loaded_model_paths.size(), active_tree_models.size() + active_dead_tree_models.size() + active_shrub_models.size() + active_ground_models.size() + active_rock_models.size(), get_model_catalog_paths().size(), quality])
 
 
 func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float = 16.0) -> bool:
