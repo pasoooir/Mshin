@@ -267,11 +267,21 @@ func _append_foothill_strip(surface: SurfaceTool, x_min: float, x_max: float, z_
 			surface.add_vertex(p11)
 
 
+func _smooth_max_foothill(a: float, b: float, radius: float = 0.18) -> float:
+	# Polynomial smooth-union (smooth max). Unlike max(), this blends the
+	# gradient where two mountain skirts meet, eliminating the hard diagonal
+	# crease and the broad, abruptly flattened corner seen from the city.
+	var blend := maxf(radius - absf(a - b), 0.0) / radius
+	return maxf(a, b) + radius * 0.25 * blend * blend
+
+
 func _foothill_edge_factor(x: float, z: float) -> float:
 	var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)
 	var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)
 	var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)
-	return maxf(west, maxf(north, south))
+	# Blend the three inland skirts as a smooth union. Clamp after blending so
+	# the outer GLTF overlap remains exactly at the mountain-side endpoint.
+	return clampf(_smooth_max_foothill(_smooth_max_foothill(west, north), south), 0.0, 1.0)
 
 
 func _foothill_vertex(x: float, z: float) -> Vector3:
