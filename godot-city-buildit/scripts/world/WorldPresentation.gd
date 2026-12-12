@@ -514,6 +514,7 @@ func _refresh_quality_scaled_nature() -> void:
 
 func _build_compact_stylized_nature() -> void:
 	var positions: Array[Vector3] = []
+	var candidates: Array[Vector3] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261212
 	const TARGET_TREES := 84
@@ -521,12 +522,10 @@ func _build_compact_stylized_nature() -> void:
 	const X_MAX := 92.0
 	const Z_MIN := -152.0
 	const Z_MAX := 152.0
-	# Deterministic jittered grid gives broad spatial coverage with a strict
-	# instance cap. Candidates pass ownership, road, highway and coast filters.
+	# Build the complete eligible candidate field before selecting instances.
+	# This prevents the cap from filling only the first few rows of the city.
 	for row in range(24):
 		for column in range(18):
-			if positions.size() >= TARGET_TREES:
-				break
 			var x := lerpf(X_MIN, X_MAX, (float(column) + rng.randf_range(0.22, 0.78)) / 18.0)
 			var z := lerpf(Z_MIN, Z_MAX, (float(row) + rng.randf_range(0.22, 0.78)) / 24.0)
 			if absf(x) < 34.0 and absf(z) < 34.0:
@@ -541,9 +540,10 @@ func _build_compact_stylized_nature() -> void:
 				continue
 			if not _is_natural_detail_position_allowed(x, z):
 				continue
-			positions.append(Vector3(x, _terrain_height(x, z), z))
-		if positions.size() >= TARGET_TREES:
-			break
+			candidates.append(Vector3(x, _terrain_height(x, z), z))
+	candidates.shuffle()
+	for candidate_index in range(mini(TARGET_TREES, candidates.size())):
+		positions.append(candidates[candidate_index])
 	var foliage_system := StylizedFoliageSystemScript.new()
 	foliage_system.name = "StylizedFoliageSystem"
 	foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())
