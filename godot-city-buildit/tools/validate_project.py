@@ -1182,6 +1182,8 @@ if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_mea
     errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
+    "const CHUNK_SIZE := 64.0",
+    "multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
     'material.albedo_color = Color("#527A43")',
     "const CHUNK_SIZE := 64.0",
