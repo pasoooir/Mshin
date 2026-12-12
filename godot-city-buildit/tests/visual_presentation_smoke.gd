@@ -615,14 +615,12 @@ func _ready() -> void:
 	if pebble_first.is_equal_approx(pebble_last) or pebble_first.origin.distance_to(pebble_last.origin) < 100.0:
 		push_error("[VisualPresentationSmoke] Shoreline pebble transforms must retain the full coast distribution")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
 	if presentation._shoreline_pebble_color(0).is_equal_approx(presentation._shoreline_pebble_color(1)):
 		push_error("[VisualPresentationSmoke] Shoreline stones must retain per-instance color variation")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -632,7 +630,6 @@ func _ready() -> void:
 	if warm_fill_light.shadow_enabled or not is_equal_approx(warm_fill_light.light_energy, 0.34):
 		push_error("[VisualPresentationSmoke] Warm secondary sunlight must remain a non-shadowing fill light; the main scene key light is the only shadow source")
 		warm_fill_light.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
