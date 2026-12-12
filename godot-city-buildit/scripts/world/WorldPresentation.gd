@@ -1252,13 +1252,12 @@ func _create_grass_texture() -> Texture2D:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# Keep a grass-coloured safety underlay beneath the authored 3D lawn tiles.
-	# The GLB carpet sits 2.2 cm above this plane and must be the visible ground;
-	# matching the fallback to the lawn palette prevents the old gray slab from
-	# flashing through tiny rasterization seams on mobile/WebGL.
+	# The city ground is a single flat, untextured neutral surface.
+	# Decorative vegetation is rendered as separate geometry above the ground;
+	# no lawn GLB, texture, or vertex-colour layer is required here.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#6F9F5B")
+	material.albedo_color = Color("#62645F")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
