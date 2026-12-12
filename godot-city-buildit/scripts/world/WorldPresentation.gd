@@ -1,6 +1,9 @@
 extends Node3D
 
 var _road_system_cache: Node
+
+func _is_low_graphics() -> bool:
+	return GraphicsSettingsManager.quality == "low"
 var _expansion_preview_active := false
 var _selected_expansion_tile := Vector2i(999, 999)
 var is_presentation_ready := false
