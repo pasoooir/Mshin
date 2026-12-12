@@ -54,10 +54,14 @@ func _ready() -> void:
 	for mountain_contract in [
 		'const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")',
 		'const MOUNTAIN_MASSIF_LAYOUT := [',
+		'{"name": "SouthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
 		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
+		'{"name": "NorthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
 		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
+		'{"name": "WestMountainMassifFarSouth", "position": Vector3(-500.0, 0.0, -400.0), "rotation_y_degrees": 90.0}',
 		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0}',
 		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0}',
+		'{"name": "WestMountainMassifFarNorth", "position": Vector3(-500.0, 0.0, 400.0), "rotation_y_degrees": 90.0}',
 		'massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))',
 		'massif.scale = Vector3(0.06, 0.0883, 0.0883)',
 		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
@@ -70,15 +74,19 @@ func _ready() -> void:
 			return
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 5:
-		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments plus one connected three-sided foothill apron")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 9:
+		push_error("[VisualPresentationSmoke] Backdrop must contain eight imported ridge segments plus one connected three-sided foothill apron")
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
+		"SouthMountainMassifWestWing": Vector3(-220.0, 0.0, -610.0),
 		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
+		"NorthMountainMassifWestWing": Vector3(-220.0, 0.0, 610.0),
 		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0),
+		"WestMountainMassifFarSouth": Vector3(-500.0, 0.0, -400.0),
 		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -170.0),
-		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0)
+		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0),
+		"WestMountainMassifFarNorth": Vector3(-500.0, 0.0, 400.0)
 	}
 	var massif_world_bounds: Dictionary = {}
 	for massif_name in expected_massifs:
@@ -237,8 +245,8 @@ func _ready() -> void:
 		"if LandExpansionManager.is_cell_unlocked(cell):",
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
 		"const NATURE_BELT_MIN_X := -96.0",
-		"const NATURE_BELT_MAX_X := 88.0",
-		"const NATURE_BELT_HALF_DEPTH := 136.0",
+		"const NATURE_BELT_MAX_X := 104.0",
+		"const NATURE_BELT_HALF_DEPTH := 160.0",
 		"var x_min := NATURE_BELT_MIN_X",
 		"var x_max := NATURE_BELT_MAX_X",
 		"var z_min := -NATURE_BELT_HALF_DEPTH",
@@ -273,8 +281,8 @@ func _ready() -> void:
 	for row in range(4):
 		for column in range(4):
 			sector_probe_points.append(Vector2(
-				lerpf(-96.0, 88.0, (float(column) + 0.5) / 4.0),
-				lerpf(-136.0, 136.0, (float(row) + 0.5) / 4.0)
+				lerpf(-96.0, 104.0, (float(column) + 0.5) / 4.0),
+				lerpf(-160.0, 160.0, (float(row) + 0.5) / 4.0)
 			))
 	sector_probe_points.reverse()
 	var sector_ordered := nature_height_probe._interleave_spatial_sectors(sector_probe_points)
@@ -282,8 +290,8 @@ func _ready() -> void:
 	for sector_index in range(mini(16, sector_ordered.size())):
 		var point: Vector2 = sector_ordered[sector_index]
 		var sector_key := Vector2i(
-			clampi(floori((point.x + 96.0) / 184.0 * 4.0), 0, 3),
-			clampi(floori((point.y + 136.0) / 272.0 * 4.0), 0, 3)
+			clampi(floori((point.x + 96.0) / 200.0 * 4.0), 0, 3),
+			clampi(floori((point.y + 160.0) / 320.0 * 4.0), 0, 3)
 		)
 		first_pass_sectors[sector_key] = true
 	if sector_ordered.size() != 16 or first_pass_sectors.size() != 16:
@@ -610,7 +618,7 @@ func _ready() -> void:
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#668A4D")'):
+	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#62645F")'):
 		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
 		presentation.free()
 		get_tree().quit(1)
@@ -815,7 +823,7 @@ func _ready() -> void:
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"material.albedo_color = Color(\"#668A4D\")",
+		"material.albedo_color = Color(\"#62645F\")",
 		"material.roughness = 1.0",
 		"surface.add_vertex(terrain_point)",
 	]:
