@@ -302,6 +302,8 @@ func _ready() -> void:
 		"func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:",
 		'"_is_natural_detail_position_allowed"',
 		"multimesh.instance_count = placements.size()",
+		"if row_index % 2 == 0:",
+		"await get_tree().process_frame",
 		"multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)"
 	]:
 		if not lawn_source.contains(lawn_contract):
