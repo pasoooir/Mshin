@@ -94,7 +94,7 @@ func build(world: Node3D) -> void:
 		if row_index % 2 == 0:
 			await get_tree().process_frame
 	if placements.is_empty():
-		push_warning("[LawnGroundCover] No eligible inactive terrain tiles were found")
+		push_warning("[LawnGroundCover] No playable city ground tiles were found")
 		remove_child(source_root)
 		source_root.free()
 		return
@@ -135,10 +135,9 @@ func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:
 		Vector2(half_tile, half_tile)
 	]:
 		if not bool(world.call(
-			"_is_natural_detail_position_allowed",
+			"_is_lawn_ground_position_allowed",
 			center_x + offset.x,
-			center_z + offset.y,
-			0.0
+			center_z + offset.y
 		)):
 			return false
 	return true
