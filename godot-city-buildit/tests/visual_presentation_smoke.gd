@@ -76,7 +76,7 @@ func _ready() -> void:
 		"TOWER_SCENES[index].instantiate()",
 		"BillboardEmissiveDisplay",
 		"BillboardSteelLeg_",
-		"StylizedFoliageSystem.new()",
+		"StylizedFoliageSystemScript.new()",
 		"foliage_system.configure_tree_positions(tree_positions, 1064, null, true)"
 	]:
 		if not landmark_source.contains(landmark_contract):
