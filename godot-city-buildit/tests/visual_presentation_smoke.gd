@@ -536,13 +536,15 @@ func _ready() -> void:
 			main_instance.free()
 			get_tree().quit(1)
 			return
-	for render_node in runtime_world.find_children("*", "MultiMeshInstance3D", true, false):
-		var render_name := str(render_node.name).to_lower()
-		if render_name.contains("tree") or render_name.contains("grass") or render_name.contains("shrub") or render_name.contains("palm") or render_name.contains("foliage"):
-			push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation MultiMesh: " + str(render_node.name))
-			main_instance.free()
-			get_tree().quit(1)
-			return
+	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
+		for render_node in main_instance.find_children("*", render_type, true, false):
+			var render_name := str(render_node.name).to_lower()
+			for vegetation_token in ["tree", "grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
+				if render_name.contains(vegetation_token):
+					push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation mesh: " + str(render_node.name))
+					main_instance.free()
+					get_tree().quit(1)
+					return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
