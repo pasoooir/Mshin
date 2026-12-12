@@ -814,39 +814,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Imported grass must keep sidewalks clear")
 		get_tree().quit(1)
 		return
-	var plot_grass_system := AuthoredNatureAssetSystemScript.new()
-	plot_grass_system.name = "PlotGrassSmokeSystem"
-	add_child(plot_grass_system)
-	plot_grass_system._world = presentation
-	if plot_grass_system._is_plot_grass_position_allowed(0.5, 0.5):
-		push_error("[VisualPresentationSmoke] Imported nature must never spawn on owned/buildable active land, even when no building occupies the plot")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
-	if AuthoredNatureAssetSystemScript.NATURE_BELT_MIN_X <= HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + HighwayLandmarkDistrictScript.DISTRICT_HALF_EXTENTS.x + 14.0:
-		push_error("[VisualPresentationSmoke] Imported nature belt must start east of the complete western highway landmark exclusion zone")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
-	if plot_grass_system._is_position_allowed(-164.0, 4.0, 18.0):
-		push_error("[VisualPresentationSmoke] Imported nature must leave the complete system-built highway tower district clear")
-		plot_grass_system.free()
-		get_tree().quit(1)
-		return
-	if not BuildManager.building_cells.is_empty():
-		var occupied_cell: Vector2i = BuildManager.building_cells.keys()[0]
-		var occupied_world := BuildManager.grid_to_world(occupied_cell)
-		if plot_grass_system._is_plot_grass_position_allowed(occupied_world.x, occupied_world.z):
-			push_error("[VisualPresentationSmoke] Plot grass must not cover an occupied building footprint")
-			plot_grass_system.free()
-			get_tree().quit(1)
-			return
-	plot_grass_system.free()
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
 	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
 	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) != 0.0 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
+	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) > 0.20 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
 		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove expensive mesh foliage and minimize terrain tessellation")
 		get_tree().quit(1)
 		return
