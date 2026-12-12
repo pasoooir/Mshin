@@ -47,6 +47,49 @@ func _run() -> void:
 	if not await _capture("11-city-startup-camera.png"):
 		await _finish(1, scene, road_system)
 		return
+
+	# Visual acceptance must prove the new biome is inside the real startup
+	# camera frustum, not merely present as off-screen meshes in the scene tree.
+	var biome := scene.get_node_or_null("World/WorldPresentation/CoastalBiome") as Node3D
+	var startup_camera := get_viewport().get_camera_3d() as Camera3D
+	if biome == null or startup_camera == null:
+		push_error("[RoadVisualSmoke] Startup camera or CoastalBiome is missing.")
+		await _finish(1, scene, road_system)
+		return
+	var grass_base := biome.get_node_or_null("EmeraldGrassBasePlane") as MeshInstance3D
+	var grass_material := grass_base.material_override as StandardMaterial3D if grass_base != null else null
+	if grass_base == null or not (grass_base.mesh is PlaneMesh) or grass_material == null or grass_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		push_error("[RoadVisualSmoke] Emerald grass base must be a visible PlaneMesh with palette-preserving material.")
+		await _finish(1, scene, road_system)
+		return
+
+	var viewport_rect := get_viewport().get_visible_rect()
+	var visible_mountain_count := 0
+	for biome_child in biome.get_children():
+		if not str(biome_child.name).begins_with("MountainRange") or not (biome_child is MeshInstance3D):
+			continue
+		var ridge := biome_child as MeshInstance3D
+		if ridge.mesh == null:
+			continue
+		var ridge_aabb := ridge.mesh.get_aabb()
+		var ridge_peak := ridge.to_global(Vector3(0.0, ridge_aabb.position.y + ridge_aabb.size.y, 0.0))
+		if not startup_camera.is_position_behind(ridge_peak) and viewport_rect.has_point(startup_camera.unproject_position(ridge_peak)):
+			visible_mountain_count += 1
+
+	var visible_palm_count := 0
+	var palm_crowns := biome.get_node_or_null("CoconutPalmCrownBatch") as MultiMeshInstance3D
+	if palm_crowns != null and palm_crowns.multimesh != null:
+		var fronds_per_tree := 7
+		for instance_index in range(0, palm_crowns.multimesh.instance_count, fronds_per_tree):
+			var crown_transform := palm_crowns.multimesh.get_instance_transform(instance_index)
+			var crown_world_position := palm_crowns.global_transform * crown_transform.origin
+			if not startup_camera.is_position_behind(crown_world_position) and viewport_rect.has_point(startup_camera.unproject_position(crown_world_position)):
+				visible_palm_count += 1
+	if visible_mountain_count < 1 or visible_palm_count < 1:
+		push_error("[RoadVisualSmoke] Coastal biome is not visibly framed at startup: mountains=%d palms=%d" % [visible_mountain_count, visible_palm_count])
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] CoastalBiome startup visibility PASS: mountains=%d palms=%d" % [visible_mountain_count, visible_palm_count])
 	# The initial/tutorial gameplay camera intentionally frames the central
 	# buildable city and coastline; the removed mountain backdrop is not part of
 	# the startup composition or this road-visual acceptance test.
