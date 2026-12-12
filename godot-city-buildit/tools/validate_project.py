@@ -1195,7 +1195,7 @@ for visual_contract in [
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
     "if z < -TERRAIN_HALF_DEPTH or z > TERRAIN_HALF_DEPTH:",
-    "return x <= _coastline(z) - BEACH_WIDTH",
+    "if x > _coastline(z) - BEACH_WIDTH:",
     "func _build_plot_ground_texture_layers() -> void:",
     "Deliberately empty: active and inactive parcels have no overlay meshes",
     "No permanent ownership overlays or parcel borders are rendered",
