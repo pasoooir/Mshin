@@ -472,6 +472,11 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Three-sided mountain frame component is missing %s." % required_massif_name)
 			await _finish(1, scene, road_system)
 			return
+	var live_foothill_apron := tunnel_mountain_backdrop.get_node_or_null("MountainFoothillTransition") as MeshInstance3D
+	if live_foothill_apron == null or live_foothill_apron.mesh == null or live_foothill_apron.mesh.get_surface_count() != 1:
+		push_error("[RoadVisualSmoke] Live scene foothill transition must contain its generated 3D terrain mesh.")
+		await _finish(1, scene, road_system)
+		return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
 	if active_camera_for_tunnels == null:
 		push_error("[RoadVisualSmoke] No active camera is available for tunnel visual acceptance.")
