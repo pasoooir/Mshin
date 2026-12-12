@@ -98,9 +98,9 @@ func _run() -> void:
 		return
 	var build_grid := scene.get_node_or_null("World/WorldPresentation/BuildablePlotGrid") as Node3D
 	var road_grid := scene.get_node_or_null("World/WorldPresentation/RoadPlacementGrid") as Node3D
-	var saved_hud := hud.visible
-	var saved_grid := build_grid.visible if build_grid != null else false
-	var saved_road_grid := road_grid.visible if road_grid != null else false
+	var saved_hud: bool = hud.visible
+	var saved_grid: bool = build_grid.visible if build_grid != null else false
+	var saved_road_grid: bool = road_grid.visible if road_grid != null else false
 	hud.visible = false
 	if build_grid != null:
 		build_grid.visible = false
