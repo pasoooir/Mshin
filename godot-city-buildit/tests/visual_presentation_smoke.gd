@@ -19,8 +19,8 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Flat city fallback must remain a solid grass-matched color without texture modulation")
 		get_tree().quit(1)
 		return
-	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if not world_source.contains("if absf(_terrain_height(x, z)) > 0.001:"):
+	var world_terrain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	if not world_terrain_source.contains("if absf(_terrain_height(x, z)) > 0.001:"):
 		push_error("[VisualPresentationSmoke] 3D lawn eligibility must cover all flat ground and exclude raised terrain")
 		get_tree().quit(1)
 		return
