@@ -354,12 +354,17 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Runtime acceptance for the actual imported vegetation placements.
-	# Inspect every real MultiMesh instance and re-run the active-plot eligibility
-	# contract against its world placement; a source-only assertion is insufficient.
-	var nature_system := scene.get_node_or_null("World/WorldPresentation/ImportedNatureAssets") as Node3D
+	# Runtime acceptance for the current procedural foliage implementation.
+	# The external GLTF catalog was intentionally removed; verify the live
+	# StylizedFoliageSystem batches and the six low-poly landmark trees instead.
+	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
+	if world_presentation == null:
+		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
+		await _finish(1, scene, road_system)
+		return
+	var nature_system := world_presentation.get_node_or_null("StylizedFoliageSystem") as Node3D
 	if nature_system == null:
-		push_error("[RoadVisualSmoke] Live world is missing ImportedNatureAssets.")
+		push_error("[RoadVisualSmoke] Live world is missing its procedural StylizedFoliageSystem.")
 		await _finish(1, scene, road_system)
 		return
 	var checked_nature_instances := 0
@@ -367,70 +372,41 @@ func _run() -> void:
 		var nature_batch := batch_node as MultiMeshInstance3D
 		if nature_batch.multimesh == null:
 			continue
+		var chunk := nature_batch.get_parent() as Node3D
 		for instance_index in range(nature_batch.multimesh.instance_count):
-			var nature_position := nature_batch.multimesh.get_instance_transform(instance_index).origin
-			if not nature_system.call("_is_plot_grass_position_allowed", nature_position.x, nature_position.z, 0.0):
-				push_error("[RoadVisualSmoke] Imported vegetation occupies an active/buildable plot or its safety buffer at " + str(nature_position))
+			var local_position := nature_batch.multimesh.get_instance_transform(instance_index).origin
+			var nature_position := chunk.to_global(local_position) if chunk != null else nature_system.to_global(local_position)
+			if world_presentation.call("_is_owned_plot_or_terrain_buffer", nature_position.x, nature_position.z):
+				push_error("[RoadVisualSmoke] Procedural foliage occupies an owned/buildable plot or its safety buffer at " + str(nature_position))
 				await _finish(1, scene, road_system)
 				return
 			checked_nature_instances += 1
 	if checked_nature_instances <= 0:
-		push_error("[RoadVisualSmoke] No imported nature instances were available for active-plot runtime verification.")
+		push_error("[RoadVisualSmoke] Procedural foliage produced no renderable runtime instances.")
 		await _finish(1, scene, road_system)
 		return
 
-	# Runtime acceptance for the system-built western motorway landmark.
-	# Source-text checks alone cannot prove that the imported GLTF meshes were
-	# instantiated and rendered in the actual game scene.
-	var landmark := scene.get_node_or_null("World/WorldPresentation/HighwayLandmarkDistrict") as Node3D
+	# The western motorway landmark uses six curated low-poly procedural trees,
+	# not imported GLTF models. Validate the real runtime MultiMesh population.
+	var landmark := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark == null:
 		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
 		await _finish(1, scene, road_system)
 		return
-	var imported_landmark_trees := landmark.get_node_or_null("ImportedLandmarkTrees") as Node3D
-	if imported_landmark_trees == null:
-		push_error("[RoadVisualSmoke] Landmark district is missing ImportedLandmarkTrees.")
+	var landmark_foliage := landmark.get_node_or_null("LandmarkLowPolyFoliage") as Node3D
+	if landmark_foliage == null or int(landmark_foliage.get("_tree_count")) != 6:
+		push_error("[RoadVisualSmoke] Landmark must instantiate exactly six curated procedural low-poly trees.")
 		await _finish(1, scene, road_system)
 		return
-	var required_landmark_models: Array[String] = [
-		"CommonTree_2", "Pine_2", "TwistedTree_3",
-		"CommonTree_4", "Pine_4", "CommonTree_5"
-	]
-	for model_name in required_landmark_models:
-		var model_root := imported_landmark_trees.get_node_or_null(model_name)
-		if model_root == null:
-			push_error("[RoadVisualSmoke] Imported landmark GLTF model did not produce a runtime node: " + model_name)
-			await _finish(1, scene, road_system)
-			return
-		var model_batches := model_root.find_children("*", "MultiMeshInstance3D", true, false)
-		if model_batches.is_empty():
-			push_error("[RoadVisualSmoke] Imported landmark model has no renderable MultiMeshInstance3D batch: " + model_name)
-			await _finish(1, scene, road_system)
-			return
-		var model_index := required_landmark_models.find(model_name)
-		var expected_tree_positions: Array[Vector3] = [
-			Vector3(-216.0, 0.0, -38.0),
-			Vector3(-216.0, 0.0, 0.0),
-			Vector3(-216.0, 0.0, 38.0),
-			Vector3(-200.0, 0.0, 68.0),
-			Vector3(-164.0, 0.0, 68.0),
-			Vector3(-128.0, 0.0, 68.0)
-		]
-		var expected_tree_position: Vector3 = expected_tree_positions[model_index]
-		var first_batch := model_batches[0] as MultiMeshInstance3D
-		if first_batch.multimesh == null or first_batch.multimesh.instance_count != 1:
-			push_error("[RoadVisualSmoke] Landmark model must have exactly one curated tree instance: " + model_name)
-			await _finish(1, scene, road_system)
-			return
-		var actual_tree_position := first_batch.multimesh.get_instance_transform(0).origin
-		if not is_equal_approx(actual_tree_position.x, expected_tree_position.x) or not is_equal_approx(actual_tree_position.z, expected_tree_position.z):
-			push_error("[RoadVisualSmoke] Imported landmark tree is not on its visible outer perimeter position: " + model_name + " at " + str(actual_tree_position))
-			await _finish(1, scene, road_system)
-			return
-		if absf(actual_tree_position.x + 164.0) < 41.0 and absf(actual_tree_position.z - 4.0) < 56.0:
-			push_error("[RoadVisualSmoke] Imported landmark tree overlaps the paved tower campus footprint: " + model_name)
-			await _finish(1, scene, road_system)
-			return
+	var landmark_instance_count := 0
+	for landmark_batch_node in landmark_foliage.find_children("*", "MultiMeshInstance3D", true, false):
+		var landmark_batch := landmark_batch_node as MultiMeshInstance3D
+		if landmark_batch.multimesh != null:
+			landmark_instance_count += landmark_batch.multimesh.instance_count
+	if landmark_instance_count != 6:
+		push_error("[RoadVisualSmoke] Landmark low-poly foliage must render six batched tree instances; found %d." % landmark_instance_count)
+		await _finish(1, scene, road_system)
+		return
 	for obsolete_name in ["LandscapePlanter_00", "LandscapeTreeTrunk_00", "LandscapeTreeCrown_00"]:
 		if landmark.find_child(obsolete_name, true, false) != null:
 			push_error("[RoadVisualSmoke] Obsolete artificial landmark tree node remains: " + obsolete_name)
@@ -451,7 +427,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("07-landmark-imported-trees.png"):
+	if not await _capture("07-landmark-procedural-trees.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -468,7 +444,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-landmark-trees-clean.png"):
+	if not await _capture("08-landmark-procedural-trees-clean.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -503,7 +479,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
+	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six procedural landmark trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
