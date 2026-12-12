@@ -14,6 +14,11 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var ground_fallback := presentation._create_natural_ground_material()
+	if ground_fallback.albedo_color.g <= ground_fallback.albedo_color.r * 1.2 or ground_fallback.albedo_texture != null:
+		push_error("[VisualPresentationSmoke] Flat city underlay must use a lawn-matched green fallback, not the previous gray ground slab")
+		get_tree().quit(1)
+		return
 	var lawn_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, 4))
 	if lawn_chunk_bounds.size.x > 84.01 or lawn_chunk_bounds.size.z > 84.01 or lawn_chunk_bounds.size.x < 64.0 or lawn_chunk_bounds.size.z < 64.0:
 		push_error("[VisualPresentationSmoke] Lawn chunks must use bounded local culling regions, not one world-sized AABB")
