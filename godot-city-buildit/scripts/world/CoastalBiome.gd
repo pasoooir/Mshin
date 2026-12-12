@@ -55,8 +55,8 @@ func _configure_environment() -> void:
 	environment.glow_bloom = 0.08
 	environment.glow_hdr_threshold = 1.05
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-_set_if_supported(environment, "glow_hdr_scale", 1.6)
-_set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
+	_set_if_supported(environment, "glow_hdr_scale", 1.6)
+	_set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
 
 	# SSAO/SSIL properties are configured for parity with the art direction.
 	# Godot 4.3 GL Compatibility does not render these Forward+-only effects.
