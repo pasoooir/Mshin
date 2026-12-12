@@ -60,9 +60,14 @@ func _run() -> void:
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for required in [
-		"vec3 coastal_teal = vec3(0.015, 0.16, 0.22)",
-		"vec3 mediterranean_blue = vec3(0.005, 0.04, 0.17)",
-		"vec3 pacific_blue = vec3(0.002, 0.014, 0.085)",
+		"vec3 lagoon_teal = vec3(0.035, 0.285, 0.325)",
+		"vec3 coastal_blue = vec3(0.025, 0.205, 0.315)",
+		"vec3 ocean_blue = vec3(0.012, 0.112, 0.245)",
+		"vec3 deep_pacific = vec3(0.006, 0.052, 0.135)",
+		"float cross_wave = cos(",
+		"float glint_pattern = pow(",
+		"vec3 clear_turquoise = vec3(0.055, 0.385, 0.365)",
+		"float foam_breakup = smoothstep(",
 		"wave_normal_x",
 		"shallow_wave_x",
 		"FerryGangway",
