@@ -452,13 +452,24 @@ func _run() -> void:
 	var tunnel_world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	var tunnel_mountain_backdrop := tunnel_world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if tunnel_world_presentation != null else null
 	var tunnel_portals := tunnel_world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if tunnel_world_presentation != null else null
-	if tunnel_mountain_backdrop == null or tunnel_mountain_backdrop.get_child_count() != 4 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene must contain four imported massifs framing the inland west/north/south sides and production tunnel portals.")
+	if tunnel_mountain_backdrop == null or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene is missing the mountain backdrop or production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
-	for required_massif_name in ["NorthMountainMassif", "SouthMountainMassif", "WestMountainMassifSouth", "WestMountainMassifNorth"]:
+	var expected_backdrop_children := [
+		"NorthMountainMassif",
+		"SouthMountainMassif",
+		"WestMountainMassifSouth",
+		"WestMountainMassifNorth",
+		"MountainFoothillTransition"
+	]
+	if tunnel_mountain_backdrop.get_child_count() != expected_backdrop_children.size():
+		push_error("[RoadVisualSmoke] Live mountain backdrop must contain four imported massifs and one foothill transition mesh.")
+		await _finish(1, scene, road_system)
+		return
+	for required_massif_name in expected_backdrop_children:
 		if tunnel_mountain_backdrop.get_node_or_null(required_massif_name) == null:
-			push_error("[RoadVisualSmoke] Three-sided mountain frame is missing %s." % required_massif_name)
+			push_error("[RoadVisualSmoke] Three-sided mountain frame component is missing %s." % required_massif_name)
 			await _finish(1, scene, road_system)
 			return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
