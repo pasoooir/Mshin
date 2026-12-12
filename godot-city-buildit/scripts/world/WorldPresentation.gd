@@ -1386,7 +1386,7 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	# flashing through tiny rasterization seams on mobile/WebGL.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#527A43")
+	material.albedo_color = Color("#62645F")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
