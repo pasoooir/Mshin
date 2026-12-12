@@ -550,7 +550,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Compact foliage must preserve buildable plots, roads and highway exclusions")
 		get_tree().quit(1)
 		return
-	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
+	var startup_foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
 	for foliage_contract in [
 		"TreeCanopies_Species%d_LOD%d",
 		"LOD_CARDS := [10, 6, 3]",
@@ -945,7 +945,7 @@ func _ready() -> void:
 		"CHUNK_SIZE := 64.0",
 		"PacificPalmCrowns"
 	]:
-		var source_to_check := foliage_source if foliage_contract.begins_with("TreeCanopies") or foliage_contract.begins_with("LOD_") or foliage_contract.begins_with("CHUNK_") else world_ready_source
+		var source_to_check := startup_foliage_source if foliage_contract.begins_with("TreeCanopies") or foliage_contract.begins_with("LOD_") or foliage_contract.begins_with("CHUNK_") else world_ready_source
 		if not source_to_check.contains(foliage_contract):
 			push_error("[VisualPresentationSmoke] Starter greenbelt is missing a foliage-system contract: " + foliage_contract)
 			presentation.free()
