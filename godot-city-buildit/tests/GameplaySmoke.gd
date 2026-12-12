@@ -6806,7 +6806,7 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/NaturalTerrain") != null, "Natural terrain was not generated.")
 	# The requested asset cleanup intentionally leaves the base terrain and coast,
 	# while removing all authored mountain backdrop geometry.
-	_check(not world_presentation_source.contains("mountain_new.glb") and not world_presentation_source.contains("mountain-range.glb") and not world_presentation_source.contains("DistantMountainBackdrop") and not world_presentation_source.contains("_build_mountain_backdrop"), "Removed mountain assets must not be referenced or instantiated.")
+	_check(not FileAccess.file_exists("res://assets/3d/glTF/land/lawn-patch.glb") and not FileAccess.file_exists("res://assets/3d/glTF/mountain/mountain-range.glb") and not FileAccess.file_exists("res://assets/3d/glTF/mountain/mountain_new.glb"), "Removed lawn and mountain GLB assets must not remain in the project.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/DistantMountainBackdrop") == null, "Removed mountain backdrop must not exist in the scene tree.")
 	var camera_rig := get_node_or_null("CameraRig")
 	await _test_mixed_hud_world_touch_isolation(input_node, camera_rig)
