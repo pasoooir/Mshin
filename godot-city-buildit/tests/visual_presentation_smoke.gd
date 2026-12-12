@@ -474,7 +474,6 @@ func _ready() -> void:
 		"func _build_dirt_tracks(",
 		"func _build_creek_channel(",
 		"func _build_creek_rock_edges(",
-		"MeadowFieldstoneBatch",
 		"NaturalDirtTracks",
 		"ErodedCreekBanksAndBed",
 		"MeadowCreekWater"
