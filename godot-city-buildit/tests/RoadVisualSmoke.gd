@@ -85,8 +85,8 @@ func _run() -> void:
 			var crown_world_position := palm_crowns.global_transform * crown_transform.origin
 			if not startup_camera.is_position_behind(crown_world_position) and viewport_rect.has_point(startup_camera.unproject_position(crown_world_position)):
 				visible_palm_count += 1
-	if visible_mountain_count < 1 or visible_palm_count < 1:
-		push_error("[RoadVisualSmoke] Coastal biome is not visibly framed at startup: mountains=%d palms=%d" % [visible_mountain_count, visible_palm_count])
+	if visible_mountain_count < 1 or visible_palm_count < 3:
+		push_error("[RoadVisualSmoke] Coastal biome startup framing is too sparse: mountains=%d palms=%d (need at least 3 visible palms)" % [visible_mountain_count, visible_palm_count])
 		await _finish(1, scene, road_system)
 		return
 	print("[RoadVisualSmoke] CoastalBiome startup visibility PASS: mountains=%d palms=%d" % [visible_mountain_count, visible_palm_count])
