@@ -15,8 +15,8 @@ func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
 	var ground_fallback := presentation._create_natural_ground_material()
-	if not ground_fallback.albedo_color.is_equal_approx(Color("#62645F")) or ground_fallback.albedo_texture != null:
-		push_error("[VisualPresentationSmoke] Flat city underlay must retain one solid neutral-gray material without texture modulation")
+	if not ground_fallback.albedo_color.is_equal_approx(Color("#6F9F5B")) or ground_fallback.albedo_texture != null:
+		push_error("[VisualPresentationSmoke] Flat ground fallback must match the imported 3D lawn palette and remain untextured")
 		get_tree().quit(1)
 		return
 	var lawn_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, 4))
@@ -688,7 +688,7 @@ func _ready() -> void:
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#62645F")'):
+	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#6F9F5B")'):
 		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
 		presentation.free()
 		get_tree().quit(1)
@@ -893,7 +893,7 @@ func _ready() -> void:
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"material.albedo_color = Color(\"#62645F\")",
+		"material.albedo_color = Color(\"#6F9F5B\")",
 		"material.roughness = 1.0",
 		"surface.add_vertex(terrain_point)",
 	]:

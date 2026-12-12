@@ -329,10 +329,10 @@ func _foothill_color(x: float, z: float) -> Color:
 	# relief. This avoids a painted-looking green/soil stripe on the apron.
 	var slope_blend := smoothstep(0.12, 1.35, terrain_height)
 	var toe_blend := smoothstep(0.48, 1.0, edge_factor)
-	var city_grass := Color("#62645F")
-	var foothill_green := Color("#6B6D67")
-	var weathered_soil := Color("#77756F")
-	var mountain_soil := Color("#62645F")
+	var city_grass := Color("#6F9F5B")
+	var foothill_green := Color("#789F62")
+	var weathered_soil := Color("#887D61")
+	var mountain_soil := Color("#756F5D")
 	var terrain_color := city_grass.lerp(foothill_green, maxf(slope_blend, smoothstep(0.0, 0.42, edge_factor)))
 	terrain_color = terrain_color.lerp(weathered_soil, slope_blend * 0.42)
 	terrain_color = terrain_color.lerp(mountain_soil, toe_blend)
@@ -1021,14 +1021,25 @@ func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
 	# coastal beach/water boundary are excluded.
 	if not _is_lawn_ground_boundary_position_allowed(x, z):
 		return false
-	return not _is_permanent_highway_footprint(x, z) and not _is_city_road_footprint(x, z)
+	if _is_permanent_highway_footprint(x, z):
+		return false
+	# Roads can only exist inside the coastal build grid. Avoid asking the
+	# RoadSystem to scan its 3x3 cell neighbourhood for every meadow tile;
+	# outside the build grid there cannot be a player road to exclude.
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return not _is_city_road_footprint(x, z)
+	return true
 
 
 func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 	# Cheap boundary-only check used for tile corners. Road clearance is checked
 	# once at each tile center, where the road helper already includes a buffer.
-	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
-	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+	# Follow the actual terrain bounds, not the smaller land-purchase boundary.
+	# The old cell check rejected the outer terrain and exposed the gray underlay.
+	if z < -TERRAIN_HALF_DEPTH or z > TERRAIN_HALF_DEPTH:
+		return false
+	if x < TERRAIN_LEFT:
 		return false
 	return x <= _coastline(z) - BEACH_WIDTH
 
@@ -1386,7 +1397,7 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	# flashing through tiny rasterization seams on mobile/WebGL.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#62645F")
+	material.albedo_color = Color("#6F9F5B")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
