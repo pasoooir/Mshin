@@ -69,6 +69,13 @@ _set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
 	environment.adjustment_saturation = 1.05
 	environment.adjustment_contrast = 1.08
 	environment.fog_light_color = Color("#B8C9C0")
+	var key_light := _world_presentation.get_parent().get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if key_light != null:
+		key_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
+		key_light.light_color = Color("#FFF4E0")
+		key_light.light_energy = 1.1
+		key_light.shadow_enabled = true
+		key_light.shadow_blur = 1.5
 
 
 func _has_property(target: Object, property_name: String) -> bool:
@@ -160,6 +167,7 @@ func _create_palm_batches() -> void:
 	trunk_batch.multimesh.instance_count = coast_positions.size()
 	var trunk_material := StandardMaterial3D.new()
 	trunk_material.albedo_color = PALM_TRUNK
+	trunk_material.vertex_color_use_as_albedo = true
 	trunk_material.roughness = 0.96
 	trunk_batch.material_override = trunk_material
 
