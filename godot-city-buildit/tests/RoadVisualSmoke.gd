@@ -244,7 +244,6 @@ func _run() -> void:
 	# The road-marking comparison must sample unobstructed world pixels.
 	# The production tutorial coach intentionally overlays the starter-road
 	# area, so hide that presentation layer for this isolated visual acceptance.
-	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
 	if tutorial_guide != null:
 		tutorial_guide.hide()
 	# Frame the newly built road itself, not the distant city overview. The
