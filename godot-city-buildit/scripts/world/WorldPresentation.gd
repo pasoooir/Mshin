@@ -1015,6 +1015,18 @@ func _is_natural_detail_position_allowed(x: float, z: float, coast_clearance: fl
 	return x <= _coastline(z) - BEACH_WIDTH - coast_clearance
 
 
+func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
+	# Lawn is the continuous base layer beneath the entire playable city,
+	# including unlocked/owned parcels. Only actual infrastructure and the
+	# coastal beach/water boundary are excluded.
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return false
+	if _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
+		return false
+	return x <= _coastline(z) - BEACH_WIDTH
+
+
 func _build_tree_belts() -> void:
 	var positions: Array[Vector3] = []
 	for x in [-84.0, -76.0, -62.0, -48.0, -30.0, -14.0, 8.0, 26.0, 42.0]:

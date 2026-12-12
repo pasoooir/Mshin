@@ -300,10 +300,11 @@ func _ready() -> void:
 		"const TILE_SIZE := 5.0",
 		"if _is_tile_allowed(world, sample_x, sample_z):",
 		"func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:",
-		'"_is_natural_detail_position_allowed"',
+		'"_is_lawn_ground_position_allowed"',
 		"multimesh.instance_count = placements.size()",
 		"if row_index % 2 == 0:",
 		"await get_tree().process_frame",
+		"_is_lawn_ground_position_allowed",
 		"multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)"
 	]:
 		if not lawn_source.contains(lawn_contract):
@@ -314,7 +315,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] World restoration does not integrate the authored lawn patch carpet")
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Authored lawn-patch GLB imports and is wired to instanced inactive-terrain coverage")
+	print("[VisualPresentationSmoke] Authored lawn-patch GLB imports and is wired across playable city ground")
 	# Low quality is the fresh-install mobile default. It must still look like a
 	# living landscape: keep every authored species visible and repeat them enough
 	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
