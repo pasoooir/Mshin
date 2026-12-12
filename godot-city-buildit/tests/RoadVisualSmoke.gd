@@ -3,6 +3,7 @@ extends Node
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 const OUTPUT_DIR := "artifacts/visual-acceptance"
 
 func _ready() -> void:
@@ -79,7 +80,7 @@ func _run() -> void:
 	var visible_palm_count := 0
 	var palm_crowns := biome.get_node_or_null("CoconutPalmCrownBatch") as MultiMeshInstance3D
 	if palm_crowns != null and palm_crowns.multimesh != null:
-		var fronds_per_tree := 7
+		var fronds_per_tree := CoastalBiomeScript.PALM_CROWN_FRONDS
 		for instance_index in range(0, palm_crowns.multimesh.instance_count, fronds_per_tree):
 			var crown_transform := palm_crowns.multimesh.get_instance_transform(instance_index)
 			var crown_world_position := palm_crowns.global_transform * crown_transform.origin
