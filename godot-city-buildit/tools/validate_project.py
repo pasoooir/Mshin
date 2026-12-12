@@ -1185,7 +1185,7 @@ if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_mea
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-    'material.albedo_color = Color("#6F9F5B")',
+    'material.albedo_color = Color("#62645F")',
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
