@@ -256,11 +256,11 @@ func _ready() -> void:
 		"var shrub_count := 30 if quality == \"low\" else (45 if quality == \"balanced\" else 60)",
 		"var ground_count := 150 if quality == \"low\" else (200 if quality == \"balanced\" else 260)",
 		"var rock_count := 75 if quality == \"low\" else (115 if quality == \"balanced\" else 155)",
-		"_scatter_models(TREE_MODELS, tree_count",
-		"_scatter_models(DEAD_TREE_MODELS, dead_tree_count",
-		"_scatter_models(SHRUB_MODELS, shrub_count",
-		"_scatter_models(GROUND_MODELS, ground_count",
-		"_scatter_models(ROCK_MODELS, rock_count",
+		"_scatter_models(active_tree_models, tree_count",
+		"_scatter_models(active_dead_tree_models, dead_tree_count",
+		"_scatter_models(active_shrub_models, shrub_count",
+		"_scatter_models(active_ground_models, ground_count",
+		"_scatter_models(active_rock_models, rock_count",
 		"func _is_plot_grass_position_allowed(x: float, z: float, coast_clearance: float = 16.0)",
 		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
 		"if LandExpansionManager.is_cell_unlocked(cell):",
@@ -321,7 +321,7 @@ func _ready() -> void:
 		return
 	for lawn_contract in [
 		'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
-		"const TILE_SIZE := 5.0",
+		"const TILE_SIZE := 8.0",
 		"if _is_tile_allowed(world, sample_x, sample_z):",
 		"func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:",
 		'"_is_lawn_ground_position_allowed"',
@@ -1334,7 +1334,7 @@ func _ready() -> void:
 
 	var catalog_paths := AuthoredNatureAssetSystemScript.get_model_catalog_paths()
 	var loaded_model_paths: Array = imported_render_probe.get("_loaded_model_paths")
-	if loaded_model_paths.size() != catalog_paths.size():
+	if loaded_model_paths.size() != 16:
 		push_error("[VisualPresentationSmoke] Production scatter loaded %d/%d distinct GLTF models" % [loaded_model_paths.size(), catalog_paths.size()])
 		get_tree().quit(1)
 		return
@@ -1391,7 +1391,7 @@ func _ready() -> void:
 
 	var renderable_model_count := 0
 	var total_rendered_instances := 0
-	for model_path_value in catalog_paths:
+	for model_path_value in loaded_model_paths:
 		var model_path := str(model_path_value)
 		var model_root := imported_render_probe.get_node_or_null(model_path.get_file().get_basename()) as Node3D
 		if model_root == null:
@@ -1417,11 +1417,11 @@ func _ready() -> void:
 			return
 		total_rendered_instances += model_instance_count
 		renderable_model_count += 1
-	if renderable_model_count != 68 or total_rendered_instances != low_nature_instance_budget:
-		push_error("[VisualPresentationSmoke] Production vegetation rendered %d/68 models and %d/%d instances" % [renderable_model_count, total_rendered_instances, low_nature_instance_budget])
+	if renderable_model_count != 16 or total_rendered_instances != low_nature_instance_budget:
+		push_error("[VisualPresentationSmoke] Production vegetation rendered %d/16 active low-tier models and %d/%d instances" % [renderable_model_count, total_rendered_instances, low_nature_instance_budget])
 		get_tree().quit(1)
 		return
-	print("[VisualPresentationSmoke] Production vegetation: %d/68 species, %d instances, %d/16 spatial sectors" % [renderable_model_count, total_rendered_instances, covered_sectors.size()])
+	print("[VisualPresentationSmoke] Production vegetation: %d/16 active low-tier species, %d instances, %d/16 spatial sectors" % [renderable_model_count, total_rendered_instances, covered_sectors.size()])
 	print("[VisualPresentationSmoke] PASS: production GLTF vegetation scatter, exclusion rules, spatial coverage and MultiMesh rendering")
 
 	imported_render_probe.queue_free()
