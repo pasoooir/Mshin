@@ -1,7 +1,6 @@
 extends Node3D
 class_name HighwayLandmarkDistrict
 
-const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 ## Landmark cluster on the western verge of the existing coastal motorway.
 ## Uses the locally authored LA showcase building archetypes and local Godot meshes only.
 
@@ -33,7 +32,6 @@ func _ready() -> void:
 	_build_forecourt()
 	_build_towers()
 	_build_billboard()
-	_build_landscaping()
 
 
 func _material(color: Color, roughness: float = 0.82, metallic: float = 0.0) -> StandardMaterial3D:
@@ -136,18 +134,3 @@ func _build_billboard() -> void:
 	_add_box(self, "BillboardTopLightBar", Vector3(0.16, 0.12, 16.8), BILLBOARD_POSITION + Vector3(0.96, 17.82, 0.0), top_light_material)
 
 
-func _build_landscaping() -> void:
-	# Reuse the compact procedural low-poly tree renderer. No external GLTF
-	# species are imported for this small landmark planting group.
-	var tree_positions: Array[Vector3] = [
-		Vector3(-216.0, 0.0, -38.0),
-		Vector3(-216.0, 0.0, 0.0),
-		Vector3(-216.0, 0.0, 38.0),
-		Vector3(-200.0, 0.0, 68.0),
-		Vector3(-164.0, 0.0, 68.0),
-		Vector3(-128.0, 0.0, 68.0)
-	]
-	var foliage_system := StylizedFoliageSystemScript.new()
-	foliage_system.name = "LandmarkLowPolyFoliage"
-	foliage_system.configure_tree_positions(tree_positions, 1064, null, true)
-	add_child(foliage_system)
