@@ -298,7 +298,9 @@ func _ready() -> void:
 	for lawn_contract in [
 		'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
 		"const TILE_SIZE := 5.0",
-		'world.call("_is_natural_detail_position_allowed", sample_x, sample_z, 0.0)',
+		"if _is_tile_allowed(world, sample_x, sample_z):",
+		"func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:",
+		'"_is_natural_detail_position_allowed"',
 		"multimesh.instance_count = placements.size()",
 		"multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)"
 	]:
