@@ -56,8 +56,8 @@ func _ready() -> void:
 		'const MOUNTAIN_MASSIF_LAYOUT := [',
 		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
 		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
-		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -150.0), "rotation_y_degrees": 90.0}',
-		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 150.0), "rotation_y_degrees": 90.0}',
+		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0}',
+		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0}',
 		'massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))',
 		'massif.scale = Vector3(0.06, 0.0883, 0.0883)',
 		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
@@ -70,16 +70,17 @@ func _ready() -> void:
 			return
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 4:
-		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments enclosing the inland west/north/south sides while leaving the eastern sea open")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 5:
+		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments plus one connected three-sided foothill apron")
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
 		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
 		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0),
-		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -150.0),
-		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 150.0)
+		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -170.0),
+		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0)
 	}
+	var massif_world_bounds: Dictionary = {}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
 		var expected_yaw := 90.0 if massif_name.begins_with("West") else 0.0
@@ -87,7 +88,10 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
 			get_tree().quit(1)
 			return
+		var massif_min_world_x := INF
 		var massif_max_world_x := -INF
+		var massif_min_world_z := INF
+		var massif_max_world_z := -INF
 		for bounds_node in massif.find_children("*", "MeshInstance3D", true, false):
 			var bounds_mesh := bounds_node as MeshInstance3D
 			if bounds_mesh == null or bounds_mesh.mesh == null:
@@ -99,7 +103,17 @@ func _ready() -> void:
 					local_bounds.position.y if (corner_index & 2) == 0 else local_bounds.end.y,
 					local_bounds.position.z if (corner_index & 4) == 0 else local_bounds.end.z
 				)
-				massif_max_world_x = maxf(massif_max_world_x, (bounds_mesh.global_transform * local_corner).x)
+				var world_corner: Vector3 = bounds_mesh.global_transform * local_corner
+				massif_min_world_x = minf(massif_min_world_x, world_corner.x)
+				massif_max_world_x = maxf(massif_max_world_x, world_corner.x)
+				massif_min_world_z = minf(massif_min_world_z, world_corner.z)
+				massif_max_world_z = maxf(massif_max_world_z, world_corner.z)
+		massif_world_bounds[massif_name] = {
+			"min_x": massif_min_world_x,
+			"max_x": massif_max_world_x,
+			"min_z": massif_min_world_z,
+			"max_z": massif_max_world_z
+		}
 		if massif_max_world_x > 96.0:
 			push_error("[VisualPresentationSmoke] Spring massif extends offshore and may cover the passenger pier: %s max X=%.2f" % [massif_name, massif_max_world_x])
 			get_tree().quit(1)
@@ -116,7 +130,54 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
 			get_tree().quit(1)
 			return
-	print("[VisualPresentationSmoke] Four imported spring massifs enclose the west/north/south sides and preserve the eastern sea opening")
+	# Verify the transformed GLB AABBs actually overlap at both inland
+	# corners. This catches coordinate mistakes that a child-count test misses.
+	for corner_pair in [
+		["NorthMountainMassif", "WestMountainMassifNorth"],
+		["SouthMountainMassif", "WestMountainMassifSouth"]
+	]:
+		var first_bounds: Dictionary = massif_world_bounds[str(corner_pair[0])]
+		var second_bounds: Dictionary = massif_world_bounds[str(corner_pair[1])]
+		var overlap_x := minf(float(first_bounds.max_x), float(second_bounds.max_x)) - maxf(float(first_bounds.min_x), float(second_bounds.min_x))
+		var overlap_z := minf(float(first_bounds.max_z), float(second_bounds.max_z)) - maxf(float(first_bounds.min_z), float(second_bounds.min_z))
+		if overlap_x <= 0.0 or overlap_z <= 0.0:
+			push_error("[VisualPresentationSmoke] Imported GLB mountain corner has a geometric gap: %s / %s overlap=(%.2f, %.2f)" % [corner_pair[0], corner_pair[1], overlap_x, overlap_z])
+			get_tree().quit(1)
+			return
+	var foothill_apron := mountain_backdrop.get_node_or_null("MountainFoothillTransition") as MeshInstance3D
+	if foothill_apron == null or foothill_apron.mesh == null or foothill_apron.mesh.get_surface_count() != 1:
+		push_error("[VisualPresentationSmoke] Three-sided mountain foothill transition mesh is missing")
+		get_tree().quit(1)
+		return
+	var foothill_arrays := foothill_apron.mesh.surface_get_arrays(0)
+	var foothill_vertices: PackedVector3Array = foothill_arrays[Mesh.ARRAY_VERTEX]
+	var foothill_colors: PackedColorArray = foothill_arrays[Mesh.ARRAY_COLOR]
+	if foothill_vertices.size() < 20000 or foothill_colors.size() != foothill_vertices.size():
+		push_error("[VisualPresentationSmoke] Foothill apron must have dense continuous geometry and per-vertex terrain blending")
+		get_tree().quit(1)
+		return
+	if not foothill_apron.material_override is StandardMaterial3D or not (foothill_apron.material_override as StandardMaterial3D).vertex_color_use_as_albedo:
+		push_error("[VisualPresentationSmoke] Foothill apron must render its gradual grass-to-mountain vertex palette")
+		get_tree().quit(1)
+		return
+	var apron_bounds := foothill_apron.mesh.get_aabb()
+	if apron_bounds.position.x > -234.0 or apron_bounds.end.x < 94.0 or apron_bounds.position.z > -344.0 or apron_bounds.end.z < 344.0:
+		push_error("[VisualPresentationSmoke] Foothill apron must connect the west, north and south mountain approaches without closing the eastern coast")
+		get_tree().quit(1)
+		return
+	for foothill_contract in [
+		"func _build_mountain_foothill_transition(parent: Node3D)",
+		"func _foothill_edge_factor(x: float, z: float)",
+		"var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)",
+		"var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)",
+		"var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)",
+		"material.vertex_color_use_as_albedo = true"
+	]:
+		if not mountain_source.contains(foothill_contract):
+			push_error("[VisualPresentationSmoke] Mountain foothill transition contract missing: " + foothill_contract)
+			get_tree().quit(1)
+			return
+	print("[VisualPresentationSmoke] Four imported spring massifs and connected three-sided foothill apron preserve the eastern sea opening")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
@@ -1191,20 +1252,34 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: imported nature released")
-	# Inspect and release each generated presentation child independently so
-	# any dummy-renderer teardown error can be attributed to its exact mesh node.
+	# Imported GLTF scenes contain nested MeshInstance3D nodes. Keep every
+	# referenced mesh alive while their RenderingServer instances are detached;
+	# freeing only the parent Node3D lets the dummy renderer observe a stale RID.
+	var retained_backdrop_meshes: Array[Mesh] = []
 	for presentation_child in presentation.get_children():
 		var child_name := str(presentation_child.name)
-		if presentation_child is MeshInstance3D:
-			var child_mesh: Mesh = presentation_child.mesh
-			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [child_name, "valid" if child_mesh != null else "NULL"])
-			# Release the RenderingServer mesh RID explicitly before the node is
-			# freed; the headless dummy renderer otherwise queries a null mesh RID.
-			presentation_child.mesh = null
-			child_mesh = null
+		if child_name == "DistantMountainBackdrop":
+			var nested_mesh_nodes := presentation_child.find_children("*", "MeshInstance3D", true, false)
+			for nested_mesh_node in nested_mesh_nodes:
+				var nested_mesh_instance := nested_mesh_node as MeshInstance3D
+				if nested_mesh_instance == null:
+					continue
+				var nested_mesh: Mesh = nested_mesh_instance.mesh
+				if nested_mesh != null:
+					retained_backdrop_meshes.append(nested_mesh)
+				else:
+					print("[VisualPresentationSmoke] NULL imported mesh node during teardown: " + str(nested_mesh_instance.get_path()))
+				nested_mesh_instance.queue_free()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("[VisualPresentationSmoke] cleanup: detached %d nested mountain mesh instances" % nested_mesh_nodes.size())
 		presentation_child.queue_free()
 		await get_tree().process_frame
 		print("[VisualPresentationSmoke] cleanup child released: " + child_name)
+	# Release retained imported resources only after their RenderingServer
+	# instances have completed two frame-boundary teardown passes.
+	retained_backdrop_meshes.clear()
+	await get_tree().process_frame
 	presentation.queue_free()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")

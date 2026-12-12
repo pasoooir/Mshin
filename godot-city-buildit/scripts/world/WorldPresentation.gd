@@ -187,8 +187,8 @@ const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/
 const MOUNTAIN_MASSIF_LAYOUT := [
 	{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0},
 	{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0},
-	{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -150.0), "rotation_y_degrees": 90.0},
-	{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 150.0), "rotation_y_degrees": 90.0}
+	{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0},
+	{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0}
 ]
 
 
@@ -214,6 +214,85 @@ func _build_mountain_backdrop() -> void:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The four imported segments form a U around the inland city; no mountain
 	# segment is placed along the eastern coastline or over the passenger pier.
+	_build_mountain_foothill_transition(backdrop)
+
+
+func _build_mountain_foothill_transition(parent: Node3D) -> void:
+	# The imported GLB is 6000 x 1200 x 6000 m before scaling. At production
+	# scale its north/south inner toes are z=+/-345 m and the west toe is x=-235 m.
+	# Build the apron on the CITY side of those measured bounds; the old apron
+	# sat hundreds of metres inside the massif footprints and could not close the seams.
+	# Three edge strips share exact boundaries, and the eastern coastline stays open.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_foothill_strip(surface, -235.0, -112.0, -136.0, 136.0, 40, 64)
+	_append_foothill_strip(surface, -235.0, 95.0, 136.0, 345.0, 64, 48)
+	_append_foothill_strip(surface, -235.0, 95.0, -345.0, -136.0, 64, 48)
+	surface.generate_normals()
+	var apron := MeshInstance3D.new()
+	apron.name = "MountainFoothillTransition"
+	apron.mesh = surface.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.metallic = 0.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	apron.material_override = material
+	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(apron)
+
+
+func _append_foothill_strip(surface: SurfaceTool, x_min: float, x_max: float, z_min: float, z_max: float, x_steps: int, z_steps: int) -> void:
+	for zi in range(z_steps):
+		var z0 := lerpf(z_min, z_max, float(zi) / float(z_steps))
+		var z1 := lerpf(z_min, z_max, float(zi + 1) / float(z_steps))
+		for xi in range(x_steps):
+			var x0 := lerpf(x_min, x_max, float(xi) / float(x_steps))
+			var x1 := lerpf(x_min, x_max, float(xi + 1) / float(x_steps))
+			var p00 := _foothill_vertex(x0, z0)
+			var p01 := _foothill_vertex(x0, z1)
+			var p10 := _foothill_vertex(x1, z0)
+			var p11 := _foothill_vertex(x1, z1)
+			surface.set_color(_foothill_color(x0, z0))
+			surface.add_vertex(p00)
+			surface.set_color(_foothill_color(x0, z1))
+			surface.add_vertex(p01)
+			surface.set_color(_foothill_color(x1, z0))
+			surface.add_vertex(p10)
+			surface.set_color(_foothill_color(x1, z0))
+			surface.add_vertex(p10)
+			surface.set_color(_foothill_color(x0, z1))
+			surface.add_vertex(p01)
+			surface.set_color(_foothill_color(x1, z1))
+			surface.add_vertex(p11)
+
+
+func _foothill_edge_factor(x: float, z: float) -> float:
+	var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)
+	var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)
+	var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)
+	return maxf(west, maxf(north, south))
+
+
+func _foothill_vertex(x: float, z: float) -> Vector3:
+	var edge_factor := _foothill_edge_factor(x, z)
+	# A low, rounded ridge rises in the middle and returns to y=0 at both
+	# the flat-city edge and the imported mountain toe, preventing a hard step.
+	var envelope := sin(edge_factor * PI)
+	var broad := sin(x * 0.021 + z * 0.017) * 0.58
+	var cross := cos(z * 0.031 - x * 0.019) * 0.34
+	var ridge := sin(x * 0.047 - z * 0.039) * cos(z * 0.027 + x * 0.033) * 0.22
+	var relief := (broad + cross + ridge) * envelope
+	return Vector3(x, maxf(0.0, envelope * 1.65 + relief), z)
+
+
+func _foothill_color(x: float, z: float) -> Color:
+	var edge_factor := _foothill_edge_factor(x, z)
+	var mottling := (sin(x * 0.083 + z * 0.061) * 0.012 + cos(x * 0.137 - z * 0.097) * 0.009) * sin(edge_factor * PI)
+	var city_grass := Color("#668A4D")
+	var foothill_green := Color("#657B53")
+	var mountain_soil := Color("#62745B")
+	return city_grass.lerp(foothill_green, smoothstep(0.0, 0.55, edge_factor)).lerp(mountain_soil, smoothstep(0.55, 1.0, edge_factor)).lightened(mottling)
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
