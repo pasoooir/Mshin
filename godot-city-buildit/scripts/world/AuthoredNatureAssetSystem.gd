@@ -34,9 +34,9 @@ const ROCK_MODELS: Array[String] = [
 const CREEK_CENTER_X := 36.0
 const CREEK_CLEARANCE := 7.0
 # Keep the imported nature pass close enough to the playable city to read in
-# normal camera views. The western landmark campus lies entirely outside this
-# belt; its own exclusion check remains as a second line of defense.
-const NATURE_BELT_MIN_X := -128.0
+# normal camera views. The western landmark campus remains entirely west of this belt;
+# its own exclusion check remains as a second line of defense.
+const NATURE_BELT_MIN_X := -96.0
 const NATURE_BELT_MAX_X := 104.0
 const NATURE_BELT_HALF_DEPTH := 160.0
 
