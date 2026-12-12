@@ -542,7 +542,7 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] External 68-model GLTF vegetation system must not be instantiated")
 		get_tree().quit(1)
 		return
-	if not nature_world_source.contains("func _build_compact_stylized_nature()") or not nature_world_source.contains("const TARGET_TREES := 84") or not nature_world_source.contains("foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())"):
+	if not nature_world_source.contains("func _build_compact_stylized_nature()") or not nature_world_source.contains("const COMPACT_FOLIAGE_TARGET_TREES := 84") or not nature_world_source.contains("mini(48 if _is_low_graphics() else COMPACT_FOLIAGE_TARGET_TREES, candidates.size())") or not nature_world_source.contains("foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())"):
 		push_error("[VisualPresentationSmoke] Compact low-poly foliage builder or strict instance budget is missing")
 		get_tree().quit(1)
 		return
