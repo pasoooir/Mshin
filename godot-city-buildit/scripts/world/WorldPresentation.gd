@@ -439,7 +439,7 @@ func refresh_region_appearance() -> void:
 	_build_terrain()
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
-	_refresh_lawn_ground_cover()
+	await _refresh_lawn_ground_cover()
 
 
 func _on_land_expansion_changed() -> void:
@@ -471,7 +471,7 @@ func build_authored_nature_after_restore() -> void:
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing 68 imported 3D species',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
-	_refresh_lawn_ground_cover()
+	await _refresh_lawn_ground_cover()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
 	_mark_presentation_ready()
@@ -525,7 +525,7 @@ func _refresh_lawn_ground_cover() -> void:
 	var lawn_cover := LawnGroundCoverScript.new()
 	lawn_cover.name = "LawnGroundCover"
 	add_child(lawn_cover)
-	lawn_cover.build(self)
+	await lawn_cover.build(self)
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
