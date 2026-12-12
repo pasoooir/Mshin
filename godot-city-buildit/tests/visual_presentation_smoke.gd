@@ -310,6 +310,10 @@ func _ready() -> void:
 		return
 	lawn_probe.queue_free()
 	var lawn_implementation_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+	if not lawn_implementation_source.contains("if mesh_instance == null or mesh_instance.mesh == null:") or lawn_implementation_source.contains("or not mesh_instance.visible"):
+		push_error("[VisualPresentationSmoke] Imported lawn mesh collection must not discard valid GLB geometry based on source-node visibility")
+		get_tree().quit(1)
+		return
 	for lawn_contract in [
 		'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
 		"const TILE_SIZE := 5.0",
