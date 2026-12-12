@@ -153,9 +153,9 @@ func _create_palm_batches() -> void:
 		return
 
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.12
-	trunk_mesh.bottom_radius = 0.20
-	trunk_mesh.height = 5.0
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.25
+	trunk_mesh.height = 6.5
 	trunk_mesh.radial_segments = 7
 	var trunk_batch := MultiMeshInstance3D.new()
 	trunk_batch.name = "CoconutPalmTrunkBatch"
@@ -171,7 +171,7 @@ func _create_palm_batches() -> void:
 	trunk_batch.material_override = trunk_material
 
 	var leaf_mesh := PrismMesh.new()
-	leaf_mesh.size = Vector3(0.32, 0.13, 3.0)
+	leaf_mesh.size = Vector3(0.46, 0.18, 4.6)
 	var leaf_batch := MultiMeshInstance3D.new()
 	leaf_batch.name = "CoconutPalmCrownBatch"
 	leaf_batch.multimesh = MultiMesh.new()
@@ -187,19 +187,19 @@ func _create_palm_batches() -> void:
 	var leaf_index := 0
 	for tree_index in range(coast_positions.size()):
 		var position := coast_positions[tree_index]
-		var scale := 0.86 + float((tree_index * 7) % 9) * 0.035
+		var scale := 1.22 + float((tree_index * 7) % 9) * 0.045
 		var yaw := float((tree_index * 47) % 360) * PI / 180.0
 		var trunk_basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
 		trunk_batch.multimesh.set_instance_transform(
 			tree_index,
-			Transform3D(trunk_basis, position + Vector3(0.0, 2.5 * scale, 0.0))
+			Transform3D(trunk_basis, position + Vector3(0.0, 3.25 * scale, 0.0))
 		)
 		trunk_batch.multimesh.set_instance_color(tree_index, PALM_TRUNK.lerp(Color("#8B6B4A"), float(tree_index % 4) / 8.0))
 		for frond in range(PALM_CROWN_FRONDS):
 			var angle := yaw + TAU * float(frond) / float(PALM_CROWN_FRONDS)
 			var leaf_scale := scale * (0.9 + float((tree_index + frond) % 3) * 0.08)
 			var leaf_basis := Basis(Vector3.UP, angle).scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
-			var leaf_origin := position + Vector3(cos(angle) * 1.05 * scale, 4.75 * scale, sin(angle) * 1.05 * scale)
+			var leaf_origin := position + Vector3(cos(angle) * 1.45 * scale, 6.35 * scale, sin(angle) * 1.45 * scale)
 			leaf_batch.multimesh.set_instance_transform(leaf_index, Transform3D(leaf_basis, leaf_origin))
 			leaf_batch.multimesh.set_instance_color(leaf_index, PALM_LEAF if frond % 2 == 0 else PALM_LEAF_HIGHLIGHT)
 			leaf_index += 1
