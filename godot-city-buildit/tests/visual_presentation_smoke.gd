@@ -1224,20 +1224,34 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: imported nature released")
-	# Inspect and release each generated presentation child independently so
-	# any dummy-renderer teardown error can be attributed to its exact mesh node.
+	# Imported GLTF scenes contain nested MeshInstance3D nodes. Keep every
+	# referenced mesh alive while their RenderingServer instances are detached;
+	# freeing only the parent Node3D lets the dummy renderer observe a stale RID.
+	var retained_backdrop_meshes: Array[Mesh] = []
 	for presentation_child in presentation.get_children():
 		var child_name := str(presentation_child.name)
-		if presentation_child is MeshInstance3D:
-			var child_mesh: Mesh = presentation_child.mesh
-			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [child_name, "valid" if child_mesh != null else "NULL"])
-			# Keep the mesh assigned until the MeshInstance3D is queued for
-			# deletion. Setting mesh=null first invalidates the RenderingServer
-			# RID while the dummy renderer still has a queued teardown reference.
-			child_mesh = null
+		if child_name == "DistantMountainBackdrop":
+			var nested_mesh_nodes := presentation_child.find_children("*", "MeshInstance3D", true, false)
+			for nested_mesh_node in nested_mesh_nodes:
+				var nested_mesh_instance := nested_mesh_node as MeshInstance3D
+				if nested_mesh_instance == null:
+					continue
+				var nested_mesh: Mesh = nested_mesh_instance.mesh
+				if nested_mesh != null:
+					retained_backdrop_meshes.append(nested_mesh)
+				else:
+					print("[VisualPresentationSmoke] NULL imported mesh node during teardown: " + str(nested_mesh_instance.get_path()))
+				nested_mesh_instance.queue_free()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("[VisualPresentationSmoke] cleanup: detached %d nested mountain mesh instances" % nested_mesh_nodes.size())
 		presentation_child.queue_free()
 		await get_tree().process_frame
 		print("[VisualPresentationSmoke] cleanup child released: " + child_name)
+	# Release retained imported resources only after their RenderingServer
+	# instances have completed two frame-boundary teardown passes.
+	retained_backdrop_meshes.clear()
+	await get_tree().process_frame
 	presentation.queue_free()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
