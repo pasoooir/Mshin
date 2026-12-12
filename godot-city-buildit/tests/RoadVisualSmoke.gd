@@ -457,14 +457,18 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	var expected_backdrop_children := [
+		"NorthMountainMassifWestWing",
 		"NorthMountainMassif",
+		"SouthMountainMassifWestWing",
 		"SouthMountainMassif",
+		"WestMountainMassifFarSouth",
 		"WestMountainMassifSouth",
 		"WestMountainMassifNorth",
+		"WestMountainMassifFarNorth",
 		"MountainFoothillTransition"
 	]
 	if tunnel_mountain_backdrop.get_child_count() != expected_backdrop_children.size():
-		push_error("[RoadVisualSmoke] Live mountain backdrop must contain four imported massifs and one foothill transition mesh.")
+		push_error("[RoadVisualSmoke] Live mountain backdrop must contain eight imported ridge segments and one foothill transition mesh.")
 		await _finish(1, scene, road_system)
 		return
 	for required_massif_name in expected_backdrop_children:
