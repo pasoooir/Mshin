@@ -47,7 +47,7 @@ func _restore_city() -> void:
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',92);")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
-			world_presentation.build_authored_nature_after_restore()
+			await world_presentation.build_authored_nature_after_restore()
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
 	_notify_web_startup_ready()
