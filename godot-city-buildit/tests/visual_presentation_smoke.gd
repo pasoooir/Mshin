@@ -201,6 +201,20 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Mountain corner transition collapsed or became over-steep at %s: factor=%.3f height=%.3f" % [str(corner_probe), corner_factor, corner_height])
 			get_tree().quit(1)
 			return
+	# The flat-city edge, raised middle slope, and imported-massif toe must
+	# receive visibly distinct palettes; this guards against a painted hard stripe.
+	var city_edge_color: Color = presentation._foothill_color(-112.0, 0.0)
+	var raised_slope_color: Color = presentation._foothill_color(-180.0, 0.0)
+	var massif_toe_color: Color = presentation._foothill_color(-235.0, 0.0)
+	if city_edge_color.is_equal_approx(raised_slope_color) or raised_slope_color.is_equal_approx(massif_toe_color):
+		push_error("[VisualPresentationSmoke] Foothill palette does not blend distinctly across the city edge, raised slope, and massif toe")
+		get_tree().quit(1)
+		return
+	for palette_contract in ["var terrain_height := _foothill_vertex(x, z).y", "var slope_blend := smoothstep(0.12, 1.35, terrain_height)", "var broad_mottle := sin(x * 0.041 + z * 0.033) * 0.010"]:
+		if not mountain_source.contains(palette_contract):
+			push_error("[VisualPresentationSmoke] Natural foothill color contract missing: " + palette_contract)
+			get_tree().quit(1)
+			return
 	print("[VisualPresentationSmoke] Four imported spring massifs and connected three-sided foothill apron preserve the eastern sea opening")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
