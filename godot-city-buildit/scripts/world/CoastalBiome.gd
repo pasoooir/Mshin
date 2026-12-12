@@ -15,7 +15,7 @@ const PALM_LEAF_HIGHLIGHT := Color("#3D6B4A")
 
 const PALM_COUNT := 27
 const PALM_COAST_OFFSET := 20.0
-const PALM_CROWN_FRONDS := 7
+const PALM_CROWN_FRONDS := 9
 
 var _world_presentation: Node3D
 
@@ -171,8 +171,7 @@ func _create_palm_batches() -> void:
 	trunk_material.roughness = 0.96
 	trunk_batch.material_override = trunk_material
 
-	var leaf_mesh := PrismMesh.new()
-	leaf_mesh.size = Vector3(0.62, 0.22, 6.0)
+	var leaf_mesh := _build_palm_frond_mesh()
 	var leaf_batch := MultiMeshInstance3D.new()
 	leaf_batch.name = "CoconutPalmCrownBatch"
 	leaf_batch.multimesh = MultiMesh.new()
@@ -201,7 +200,7 @@ func _create_palm_batches() -> void:
 			var angle := yaw + TAU * float(frond) / float(PALM_CROWN_FRONDS)
 			var leaf_scale := scale * (0.9 + float((tree_index + frond) % 3) * 0.08)
 			var leaf_basis := Basis(Vector3.UP, angle).scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
-			var leaf_origin := position + Vector3(cos(angle) * 2.0 * scale, 7.8 * scale, sin(angle) * 2.0 * scale)
+			var leaf_origin := position + Vector3(0.0, 7.8 * scale, 0.0)
 			leaf_batch.multimesh.set_instance_transform(leaf_index, Transform3D(leaf_basis, leaf_origin))
 			leaf_batch.multimesh.set_instance_color(leaf_index, PALM_LEAF if frond % 2 == 0 else PALM_LEAF_HIGHLIGHT)
 			leaf_index += 1
@@ -210,6 +209,33 @@ func _create_palm_batches() -> void:
 	leaf_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(trunk_batch)
 	add_child(leaf_batch)
+
+func _build_palm_frond_mesh() -> ArrayMesh:
+	# Tapered downward-curving leaf blades replace the old straight PrismMesh bars.
+	const SEGMENTS := 10
+	const LENGTH := 4.8
+	const MAX_HALF_WIDTH := 0.34
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for segment in range(SEGMENTS):
+		var t0 := float(segment) / float(SEGMENTS)
+		var t1 := float(segment + 1) / float(SEGMENTS)
+		var z0 := t0 * LENGTH
+		var z1 := t1 * LENGTH
+		var y0 := -1.65 * pow(t0, 1.45)
+		var y1 := -1.65 * pow(t1, 1.45)
+		var w0 := MAX_HALF_WIDTH * pow(maxf(0.0, sin(PI * (0.08 + t0 * 0.88))), 0.72)
+		var w1 := MAX_HALF_WIDTH * pow(maxf(0.0, sin(PI * (0.08 + t1 * 0.88))), 0.72)
+		var center0 := Vector3(0.0, y0 + 0.035, z0)
+		var left0 := Vector3(-w0, y0, z0)
+		var right0 := Vector3(w0, y0, z0)
+		var center1 := Vector3(0.0, y1 + 0.035, z1)
+		var left1 := Vector3(-w1, y1, z1)
+		var right1 := Vector3(w1, y1, z1)
+		for vertex in [left0, center0, left1, left1, center0, center1, center0, right0, center1, center1, right0, right1]:
+			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
 
 
 func _terrain_height_at(x: float, z: float) -> float:
@@ -223,11 +249,11 @@ func _create_mountain_backdrop() -> void:
 	# coordinates put most peaks 270-350 m away, outside the mobile overview
 	# frustum, so CI passed mesh construction while players saw no mountains.
 	var ranges: Array[Dictionary] = [
-		{"name": "West", "position": Vector3(-175.0, 0.0, 8.0), "yaw": PI * 0.5, "width": 260.0, "depth": 70.0, "height": 39.0},
-		{"name": "NorthWest", "position": Vector3(-125.0, 0.0, -135.0), "yaw": -0.48, "width": 240.0, "depth": 64.0, "height": 35.0},
-		{"name": "North", "position": Vector3(-12.0, 0.0, -190.0), "yaw": 0.0, "width": 280.0, "depth": 74.0, "height": 43.0},
-		{"name": "NorthEast", "position": Vector3(75.0, 0.0, -150.0), "yaw": 0.48, "width": 230.0, "depth": 62.0, "height": 34.0},
-		{"name": "East", "position": Vector3(78.0, 0.0, 135.0), "yaw": PI * 0.5, "width": 220.0, "depth": 60.0, "height": 32.0}
+		{"name": "West", "position": Vector3(-112.0, 0.0, 4.0), "yaw": PI * 0.5, "width": 235.0, "depth": 62.0, "height": 36.0},
+		{"name": "NorthWest", "position": Vector3(-92.0, 0.0, -104.0), "yaw": -0.62, "width": 225.0, "depth": 60.0, "height": 34.0},
+		{"name": "North", "position": Vector3(-4.0, 0.0, -132.0), "yaw": 0.0, "width": 250.0, "depth": 66.0, "height": 41.0},
+		{"name": "NorthEast", "position": Vector3(88.0, 0.0, -102.0), "yaw": 0.62, "width": 220.0, "depth": 58.0, "height": 35.0},
+		{"name": "East", "position": Vector3(126.0, 0.0, 8.0), "yaw": PI * 0.5, "width": 220.0, "depth": 58.0, "height": 33.0}
 	]
 	for range_data in ranges:
 		for layer in range(2):
