@@ -38,6 +38,7 @@ func _configure_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#A8C5B0")
 	environment.ambient_light_energy = 0.4
+	environment.ambient_light_sky_contribution = 0.0
 
 	# Godot 4.3 does not expose AgX. Use AgX only on engine versions that
 	# publish its contrast property; otherwise retain the requested Filmic curve.
@@ -58,8 +59,9 @@ func _configure_environment() -> void:
 	_set_if_supported(environment, "glow_hdr_scale", 1.6)
 	_set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
 
-	# SSAO/SSIL properties are configured for parity with the art direction.
-	# Godot 4.3 GL Compatibility does not render these Forward+-only effects.
+	# Keep requested post-processing values configured for renderer portability.
+	# Godot 4.3 GL Compatibility does not render glow, SSAO or SSIL; additive
+	# glow blending and glow-strength controls are also ignored by this renderer.
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.2
 	environment.ssao_intensity = 1.5
