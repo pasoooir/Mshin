@@ -4,7 +4,7 @@ class_name LawnGroundCover
 # A single authored GLB patch is reused as instanced geometry. The imported
 # mesh stays resident once; spatially chunked MultiMeshes keep culling local.
 const LAWN_PATCH_SCENE: PackedScene = preload("res://assets/3d/glTF/land/lawn-patch.glb")
-const TILE_SIZE := 5.0
+const TILE_SIZE := 8.0
 const TILE_OVERLAP := 1.035
 const COVERAGE_MIN_X := -420.0
 const COVERAGE_MAX_X := 112.0
