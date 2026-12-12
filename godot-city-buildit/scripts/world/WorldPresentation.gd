@@ -300,11 +300,22 @@ func _foothill_vertex(x: float, z: float) -> Vector3:
 
 func _foothill_color(x: float, z: float) -> Color:
 	var edge_factor := _foothill_edge_factor(x, z)
-	var mottling := (sin(x * 0.083 + z * 0.061) * 0.012 + cos(x * 0.137 - z * 0.097) * 0.009) * sin(edge_factor * PI)
+	var terrain_height := _foothill_vertex(x, z).y
+	# Blend by both distance through the transition and the actual rounded
+	# relief. This avoids a painted-looking green/soil stripe on the apron.
+	var slope_blend := smoothstep(0.12, 1.35, terrain_height)
+	var toe_blend := smoothstep(0.48, 1.0, edge_factor)
 	var city_grass := Color("#668A4D")
-	var foothill_green := Color("#657B53")
+	var foothill_green := Color("#71845B")
+	var weathered_soil := Color("#77745E")
 	var mountain_soil := Color("#62745B")
-	return city_grass.lerp(foothill_green, smoothstep(0.0, 0.55, edge_factor)).lerp(mountain_soil, smoothstep(0.55, 1.0, edge_factor)).lightened(mottling)
+	var terrain_color := city_grass.lerp(foothill_green, maxf(slope_blend, smoothstep(0.0, 0.42, edge_factor)))
+	terrain_color = terrain_color.lerp(weathered_soil, slope_blend * 0.42)
+	terrain_color = terrain_color.lerp(mountain_soil, toe_blend)
+	# Low-frequency color variation follows the terrain, not a tiled texture.
+	var broad_mottle := sin(x * 0.041 + z * 0.033) * 0.010
+	var fine_mottle := (sin(x * 0.113 + z * 0.079) * 0.004 + cos(x * 0.151 - z * 0.127) * 0.003) * slope_blend
+	return terrain_color.lightened(broad_mottle + fine_mottle)
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
