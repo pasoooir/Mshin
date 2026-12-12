@@ -1183,7 +1183,7 @@ if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_mea
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-    'material.albedo_color = Color("#668A4D")',
+    'material.albedo_color = Color("#62645F")',
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell)",
