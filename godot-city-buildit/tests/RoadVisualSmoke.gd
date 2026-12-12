@@ -452,10 +452,15 @@ func _run() -> void:
 	var tunnel_world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	var tunnel_mountain_backdrop := tunnel_world_presentation.get_node_or_null("DistantMountainBackdrop") as Node3D if tunnel_world_presentation != null else null
 	var tunnel_portals := tunnel_world_presentation.get_node_or_null("CoastalHighway/HighwayTunnelPortals") as Node3D if tunnel_world_presentation != null else null
-	if tunnel_mountain_backdrop == null or tunnel_mountain_backdrop.get_child_count() != 2 or tunnel_portals == null:
-		push_error("[RoadVisualSmoke] Live scene must contain exactly two inland spring massifs and production tunnel portals.")
+	if tunnel_mountain_backdrop == null or tunnel_mountain_backdrop.get_child_count() != 4 or tunnel_portals == null:
+		push_error("[RoadVisualSmoke] Live scene must contain four imported massifs framing the inland west/north/south sides and production tunnel portals.")
 		await _finish(1, scene, road_system)
 		return
+	for required_massif_name in ["NorthMountainMassif", "SouthMountainMassif", "WestMountainMassifSouth", "WestMountainMassifNorth"]:
+		if tunnel_mountain_backdrop.get_node_or_null(required_massif_name) == null:
+			push_error("[RoadVisualSmoke] Three-sided mountain frame is missing %s." % required_massif_name)
+			await _finish(1, scene, road_system)
+			return
 	var active_camera_for_tunnels := get_viewport().get_camera_3d()
 	if active_camera_for_tunnels == null:
 		push_error("[RoadVisualSmoke] No active camera is available for tunnel visual acceptance.")
@@ -555,7 +560,7 @@ func _run() -> void:
 		if not await _capture("09-tunnel-%s-mountain.png" % side):
 			await _finish(1, scene, road_system)
 			return
-		# Wider acceptance frame verifies the single inland spring massif fills the skyline,
+		# Wider acceptance frame verifies the north/south tunnel massif fills the skyline,
 		# not just that the single anchor model intersects the close-up camera.
 		camera_rig.current_zoom = 150.0
 		camera_rig._update_camera_transform()
