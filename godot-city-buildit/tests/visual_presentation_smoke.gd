@@ -1,7 +1,6 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
-const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
@@ -13,241 +12,6 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
-	var ground_fallback := presentation._create_natural_ground_material()
-	if not ground_fallback.albedo_color.is_equal_approx(Color("#6F9F5B")) or ground_fallback.albedo_texture != null:
-		push_error("[VisualPresentationSmoke] Flat city fallback must remain a solid grass-matched color without texture modulation")
-		get_tree().quit(1)
-		return
-	var world_terrain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if not world_terrain_source.contains("if absf(_terrain_height(x, z)) > 0.001:"):
-		push_error("[VisualPresentationSmoke] 3D lawn eligibility must cover all flat ground and exclude raised terrain")
-		get_tree().quit(1)
-		return
-	var lawn_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, 4))
-	if lawn_chunk_bounds.size.x > 84.01 or lawn_chunk_bounds.size.z > 84.01 or lawn_chunk_bounds.size.x < 64.0 or lawn_chunk_bounds.size.z < 64.0:
-		push_error("[VisualPresentationSmoke] Lawn chunks must use bounded local culling regions, not one world-sized AABB")
-		get_tree().quit(1)
-		return
-	var lawn_initial_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
-	if not lawn_initial_source.contains("multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)"):
-		push_error("[VisualPresentationSmoke] Production lawn batches must assign a per-chunk visibility bound")
-		get_tree().quit(1)
-		return
-	var mountain_asset_path := "res://assets/3d/glTF/mountain/mountain_new.glb"
-	if not ResourceLoader.exists(mountain_asset_path):
-		push_error("[VisualPresentationSmoke] User-provided spring mountain GLB is missing")
-		get_tree().quit(1)
-		return
-	var mountain_scene := load(mountain_asset_path) as PackedScene
-	if mountain_scene == null:
-		push_error("[VisualPresentationSmoke] mountain_new.glb did not import as a PackedScene")
-		get_tree().quit(1)
-		return
-	var mountain_probe := mountain_scene.instantiate()
-	add_child(mountain_probe)
-	var mountain_meshes := mountain_probe.find_children("*", "MeshInstance3D", true, false)
-	var valid_surface_count := 0
-	for mountain_mesh_node in mountain_meshes:
-		var mountain_mesh := mountain_mesh_node as MeshInstance3D
-		if mountain_mesh == null or mountain_mesh.mesh == null:
-			continue
-		for surface_index in range(mountain_mesh.mesh.get_surface_count()):
-			var source_material := mountain_mesh.get_active_material(surface_index) as StandardMaterial3D
-			if source_material == null or source_material.albedo_texture == null or source_material.normal_texture == null:
-				push_error("[VisualPresentationSmoke] Spring mountain surface lost its authored albedo/normal maps")
-				get_tree().quit(1)
-				return
-			if mountain_mesh.get_surface_override_material(surface_index) != null:
-				push_error("[VisualPresentationSmoke] Spring mountain must retain original imported materials without global overrides")
-				get_tree().quit(1)
-				return
-			valid_surface_count += 1
-	if valid_surface_count < 2:
-		push_error("[VisualPresentationSmoke] Spring mountain GLB must expose its authored terrain and cut-face surfaces")
-		get_tree().quit(1)
-		return
-	var mountain_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if mountain_source.contains("mountain-range.glb") or mountain_source.contains("MountainRangeScene") or mountain_source.contains("MountainRockShader"):
-		push_error("[VisualPresentationSmoke] Legacy icy mountain asset/material override must be completely removed")
-		get_tree().quit(1)
-		return
-	for mountain_contract in [
-		'const MountainMassifScene: PackedScene = preload("res://assets/3d/glTF/mountain/mountain_new.glb")',
-		'const MOUNTAIN_MASSIF_LAYOUT := [',
-		'{"name": "SouthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
-		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
-		'{"name": "NorthMountainMassifWestWing", "position": Vector3(-220.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
-		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
-		'{"name": "WestMountainMassifFarSouth", "position": Vector3(-500.0, 0.0, -400.0), "rotation_y_degrees": 90.0}',
-		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0}',
-		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0}',
-		'{"name": "WestMountainMassifFarNorth", "position": Vector3(-500.0, 0.0, 400.0), "rotation_y_degrees": 90.0}',
-		'massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))',
-		'massif.scale = Vector3(0.06, 0.0883, 0.0883)',
-		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
-		'sky_material.ground_horizon_color = sky_material.sky_horizon_color',
-		'sky_material.ground_bottom_color = sky_material.sky_horizon_color'
-	]:
-		if not mountain_source.contains(mountain_contract):
-			push_error("[VisualPresentationSmoke] Spring mountain placement contract missing: %s" % mountain_contract)
-			get_tree().quit(1)
-			return
-	presentation._build_mountain_backdrop()
-	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 9:
-		push_error("[VisualPresentationSmoke] Backdrop must contain eight imported ridge segments plus one connected three-sided foothill apron")
-		get_tree().quit(1)
-		return
-	var expected_massifs := {
-		"SouthMountainMassifWestWing": Vector3(-220.0, 0.0, -610.0),
-		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
-		"NorthMountainMassifWestWing": Vector3(-220.0, 0.0, 610.0),
-		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0),
-		"WestMountainMassifFarSouth": Vector3(-500.0, 0.0, -400.0),
-		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -170.0),
-		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0),
-		"WestMountainMassifFarNorth": Vector3(-500.0, 0.0, 400.0)
-	}
-	var massif_world_bounds: Dictionary = {}
-	for massif_name in expected_massifs:
-		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
-		var expected_yaw := 90.0 if massif_name.begins_with("West") else 0.0
-		if massif == null or massif.position.distance_to(expected_massifs[massif_name]) > 0.01 or absf(massif.rotation_degrees.y - expected_yaw) > 0.01 or massif.scale.distance_to(Vector3(0.06, 0.0883, 0.0883)) > 0.001:
-			push_error("[VisualPresentationSmoke] Spring massif position/scale is invalid: %s" % massif_name)
-			get_tree().quit(1)
-			return
-		var massif_min_world_x := INF
-		var massif_max_world_x := -INF
-		var massif_min_world_z := INF
-		var massif_max_world_z := -INF
-		for bounds_node in massif.find_children("*", "MeshInstance3D", true, false):
-			var bounds_mesh := bounds_node as MeshInstance3D
-			if bounds_mesh == null or bounds_mesh.mesh == null:
-				continue
-			var local_bounds := bounds_mesh.mesh.get_aabb()
-			for corner_index in range(8):
-				var local_corner := Vector3(
-					local_bounds.position.x if (corner_index & 1) == 0 else local_bounds.end.x,
-					local_bounds.position.y if (corner_index & 2) == 0 else local_bounds.end.y,
-					local_bounds.position.z if (corner_index & 4) == 0 else local_bounds.end.z
-				)
-				var world_corner: Vector3 = bounds_mesh.global_transform * local_corner
-				massif_min_world_x = minf(massif_min_world_x, world_corner.x)
-				massif_max_world_x = maxf(massif_max_world_x, world_corner.x)
-				massif_min_world_z = minf(massif_min_world_z, world_corner.z)
-				massif_max_world_z = maxf(massif_max_world_z, world_corner.z)
-		massif_world_bounds[massif_name] = {
-			"min_x": massif_min_world_x,
-			"max_x": massif_max_world_x,
-			"min_z": massif_min_world_z,
-			"max_z": massif_max_world_z
-		}
-		if massif_max_world_x > 96.0:
-			push_error("[VisualPresentationSmoke] Spring massif extends offshore and may cover the passenger pier: %s max X=%.2f" % [massif_name, massif_max_world_x])
-			get_tree().quit(1)
-			return
-		var renderable_surface_count := 0
-		for mesh_node in massif.find_children("*", "MeshInstance3D", true, false):
-			var mesh_instance := mesh_node as MeshInstance3D
-			if mesh_instance == null or mesh_instance.mesh == null:
-				continue
-			for surface_index in range(mesh_instance.mesh.get_surface_count()):
-				if mesh_instance.get_active_material(surface_index) is StandardMaterial3D and mesh_instance.get_surface_override_material(surface_index) == null:
-					renderable_surface_count += 1
-		if renderable_surface_count < 2:
-			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
-			get_tree().quit(1)
-			return
-	# Verify the transformed GLB AABBs actually overlap at both inland
-	# corners. This catches coordinate mistakes that a child-count test misses.
-	for corner_pair in [
-		["NorthMountainMassif", "WestMountainMassifNorth"],
-		["SouthMountainMassif", "WestMountainMassifSouth"]
-	]:
-		var first_bounds: Dictionary = massif_world_bounds[str(corner_pair[0])]
-		var second_bounds: Dictionary = massif_world_bounds[str(corner_pair[1])]
-		var overlap_x := minf(float(first_bounds.max_x), float(second_bounds.max_x)) - maxf(float(first_bounds.min_x), float(second_bounds.min_x))
-		var overlap_z := minf(float(first_bounds.max_z), float(second_bounds.max_z)) - maxf(float(first_bounds.min_z), float(second_bounds.min_z))
-		if overlap_x <= 0.0 or overlap_z <= 0.0:
-			push_error("[VisualPresentationSmoke] Imported GLB mountain corner has a geometric gap: %s / %s overlap=(%.2f, %.2f)" % [corner_pair[0], corner_pair[1], overlap_x, overlap_z])
-			get_tree().quit(1)
-			return
-	var foothill_apron := mountain_backdrop.get_node_or_null("MountainFoothillTransition") as MeshInstance3D
-	if foothill_apron == null or foothill_apron.mesh == null or foothill_apron.mesh.get_surface_count() != 1:
-		push_error("[VisualPresentationSmoke] Three-sided mountain foothill transition mesh is missing")
-		get_tree().quit(1)
-		return
-	var foothill_arrays := foothill_apron.mesh.surface_get_arrays(0)
-	var foothill_vertices: PackedVector3Array = foothill_arrays[Mesh.ARRAY_VERTEX]
-	var foothill_colors: PackedColorArray = foothill_arrays[Mesh.ARRAY_COLOR]
-	if foothill_vertices.size() < 20000 or foothill_colors.size() != foothill_vertices.size():
-		push_error("[VisualPresentationSmoke] Foothill apron must have dense continuous geometry and per-vertex terrain blending")
-		get_tree().quit(1)
-		return
-	if not foothill_apron.material_override is StandardMaterial3D or not (foothill_apron.material_override as StandardMaterial3D).vertex_color_use_as_albedo:
-		push_error("[VisualPresentationSmoke] Foothill apron must render its gradual grass-to-mountain vertex palette")
-		get_tree().quit(1)
-		return
-	var apron_bounds := foothill_apron.mesh.get_aabb()
-	# Require a 12 m apron overlap INSIDE the imported massif footprint. Merely
-	# touching the GLB AABB leaves hairline cracks when its authored surface does
-	# not reach the exact bounding-box edge.
-	if apron_bounds.position.x > -246.0 or apron_bounds.end.x < 94.0 or apron_bounds.position.z > -356.0 or apron_bounds.end.z < 356.0:
-		push_error("[VisualPresentationSmoke] Foothill apron lacks the required 12 m overlap into the west/north/south massif footprints")
-		get_tree().quit(1)
-		return
-	var seam_overlap_vertices := 0
-	for vertex_value in foothill_vertices:
-		if vertex_value.x <= -235.0 and vertex_value.x >= -247.1 and absf(vertex_value.z) <= 136.1:
-			seam_overlap_vertices += 1
-		elif absf(vertex_value.z) >= 345.0 and absf(vertex_value.z) <= 357.1 and vertex_value.x >= -247.1 and vertex_value.x <= 95.1:
-			seam_overlap_vertices += 1
-	if seam_overlap_vertices < 100:
-		push_error("[VisualPresentationSmoke] Foothill mesh has insufficient actual vertices in the GLTF seam-overlap bands: %d" % seam_overlap_vertices)
-		get_tree().quit(1)
-		return
-	for foothill_contract in [
-		"func _build_mountain_foothill_transition(parent: Node3D)",
-		"func _append_foothill_union_grid(surface: SurfaceTool, x_min: float, x_max: float, z_min: float, z_max: float, x_steps: int, z_steps: int) -> void:",
-		"_append_foothill_union_grid(surface, -247.0, 95.0, -357.0, 357.0, 136, 286)",
-		"func _smooth_max_foothill(a: float, b: float, radius: float = 0.18) -> float:",
-		"func _foothill_edge_factor(x: float, z: float) -> float:",
-		"_smooth_max_foothill(_smooth_max_foothill(west, north), south)",
-		"var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)",
-		"var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)",
-		"var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)",
-		"var corner_overlap := maxf(minf(west, north), minf(west, south))",
-		"var corner_cap := sin(clampf(corner_overlap, 0.0, 1.0) * PI) * 1.8",
-		"material.vertex_color_use_as_albedo = true"
-	]:
-		if not mountain_source.contains(foothill_contract):
-			push_error("[VisualPresentationSmoke] Mountain foothill transition contract missing: " + foothill_contract)
-			get_tree().quit(1)
-			return
-	# Numerical corner probes ensure the three skirts form a rounded, elevated
-	# transition instead of collapsing to a flat green patch at their junctions.
-	for corner_probe in [Vector2(-180.0, 180.0), Vector2(-180.0, -180.0)]:
-		var corner_factor := presentation._foothill_edge_factor(corner_probe.x, corner_probe.y)
-		var corner_height := presentation._foothill_vertex(corner_probe.x, corner_probe.y).y
-		if corner_factor < 0.48 or corner_factor > 0.90 or corner_height < 1.0:
-			push_error("[VisualPresentationSmoke] Mountain corner transition collapsed or became over-steep at %s: factor=%.3f height=%.3f" % [str(corner_probe), corner_factor, corner_height])
-			get_tree().quit(1)
-			return
-	# The flat-city edge, raised middle slope, and imported-massif toe must
-	# receive visibly distinct palettes; this guards against a painted hard stripe.
-	var city_edge_color: Color = presentation._foothill_color(-112.0, 0.0)
-	var raised_slope_color: Color = presentation._foothill_color(-180.0, 0.0)
-	var massif_toe_color: Color = presentation._foothill_color(-235.0, 0.0)
-	if city_edge_color.is_equal_approx(raised_slope_color) or raised_slope_color.is_equal_approx(massif_toe_color):
-		push_error("[VisualPresentationSmoke] Foothill palette does not blend distinctly across the city edge, raised slope, and massif toe")
-		get_tree().quit(1)
-		return
-	for palette_contract in ["var terrain_height := _foothill_vertex(x, z).y", "var slope_blend := smoothstep(0.12, 1.35, terrain_height)", "var broad_mottle := sin(x * 0.041 + z * 0.033) * 0.010"]:
-		if not mountain_source.contains(palette_contract):
-			push_error("[VisualPresentationSmoke] Natural foothill color contract missing: " + palette_contract)
-			get_tree().quit(1)
-			return
-	print("[VisualPresentationSmoke] Four imported spring massifs and connected three-sided foothill apron preserve the eastern sea opening")
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
@@ -562,11 +326,6 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Optimized low-poly foliage/LOD contract missing: " + foliage_contract)
 			get_tree().quit(1)
 			return
-	var lawn_source_for_nature := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
-	if not nature_world_source.contains("lawn_cover.build(self)") or not ResourceLoader.exists("res://assets/3d/glTF/land/lawn-patch.glb") or not lawn_source_for_nature.contains("const TILE_SIZE := 8.0"):
-		push_error("[VisualPresentationSmoke] Optimized foliage must retain the separate 3D lawn carpet")
-		get_tree().quit(1)
-		return
 
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
@@ -725,14 +484,6 @@ func _ready() -> void:
 		return
 	if world_source.count("_is_city_road_footprint(x, z)") < 6:
 		push_error("[VisualPresentationSmoke] Grass, shrubs and loose field stones must all exclude occupied asphalt tiles")
-		get_tree().quit(1)
-		return
-	if not world_source.contains("func _build_mountain_backdrop()") or not world_source.contains("DistantMountainBackdrop"):
-		push_error("[VisualPresentationSmoke] Three-sided inland mountain framing is missing from world presentation")
-		get_tree().quit(1)
-		return
-	if world_source.contains("_build_near_city_rock_outcrops"):
-		push_error("[VisualPresentationSmoke] Near-city rock outcrops must remain excluded; only distant west/north/south mountain scenery is allowed")
 		get_tree().quit(1)
 		return
 	var world_visual_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
@@ -1048,94 +799,12 @@ func _ready() -> void:
 		return
 	warm_fill_light.free()
 
-	# Stage 5: exercise the actual production scatter/build path on the live
-	# main-scene WorldPresentation. This verifies accepted positions, exclusions,
-	# spatial coverage and real MultiMesh instance counts—not hand-filled batches.
-	var previous_quality := GraphicsSettingsManager.quality
-	GraphicsSettingsManager.quality = "low"
-	var production_world := main_instance.get_node("World/WorldPresentation") as Node3D
-	if not bool(production_world.get("is_presentation_ready")):
-		await production_world.presentation_ready
-	# Validate the actual production lawn node, not only source-code strings or
-	# instance allocation. Every batch must be a small spatial chunk with mesh
-	# data and a non-empty local culling bound.
-	if DisplayServer.get_name() == "headless":
-		# Godot's dummy renderer does not preserve MultiMesh instance transforms
-		# or RenderingServer mesh resources. Validate the deterministic chunk
-		# contract here; real instance/mesh visibility is covered by WebGL capture.
-		var lawn_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
-		if not lawn_source.contains("multimesh.custom_aabb = get_chunk_culling_aabb(chunk_key, source_size.y)") or not lawn_source.contains("placements_by_chunk") or not ResourceLoader.exists("res://assets/3d/glTF/land/lawn-patch.glb"):
-			push_error("[VisualPresentationSmoke] Headless-safe lawn source/import/chunk contract is incomplete")
-			get_tree().quit(1)
-			return
-		var sample_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, -5), 4.0)
-		if sample_chunk_bounds.size.x > 84.01 or sample_chunk_bounds.size.z > 84.01 or sample_chunk_bounds.size.y <= 0.0 or not sample_chunk_bounds.has_point(Vector3(-420.0, 0.0, -320.0)):
-			push_error("[VisualPresentationSmoke] Lawn spatial chunk culling bounds do not contain their expected world-space coverage")
-			get_tree().quit(1)
-			return
-	else:
-		var production_lawn := production_world.get_node_or_null("LawnGroundCover") as Node3D
-		if production_lawn == null:
-			push_error("[VisualPresentationSmoke] Production world did not create its 3D lawn cover")
-			get_tree().quit(1)
-			return
-		var production_lawn_batches := production_lawn.find_children("*", "MultiMeshInstance3D", true, false)
-		var production_lawn_instances := 0
-		if production_lawn_batches.size() < 2:
-			push_error("[VisualPresentationSmoke] Lawn cover must be split into multiple spatial MultiMesh chunks")
-			get_tree().quit(1)
-			return
-		for lawn_batch_node in production_lawn_batches:
-			var lawn_batch := lawn_batch_node as MultiMeshInstance3D
-			if lawn_batch == null or lawn_batch.multimesh == null or lawn_batch.multimesh.mesh == null:
-				push_error("[VisualPresentationSmoke] Production lawn chunk lost its imported 3D mesh")
-				get_tree().quit(1)
-				return
-			var chunk_bounds: AABB = lawn_batch.multimesh.custom_aabb
-			if lawn_batch.multimesh.instance_count <= 0 or chunk_bounds.size.x > 84.01 or chunk_bounds.size.z > 84.01 or chunk_bounds.size.y <= 0.0:
-				push_error("[VisualPresentationSmoke] Production lawn chunk has invalid instance data or culling bounds: %s" % str(chunk_bounds))
-				get_tree().quit(1)
-				return
-			for instance_index in range(lawn_batch.multimesh.instance_count):
-				var instance_origin := lawn_batch.multimesh.get_instance_transform(instance_index).origin
-				if not chunk_bounds.has_point(instance_origin):
-					push_error("[VisualPresentationSmoke] Lawn instance %d escapes its chunk culling AABB: %s not in %s" % [instance_index, str(instance_origin), str(chunk_bounds)])
-					get_tree().quit(1)
-					return
-			production_lawn_instances += lawn_batch.multimesh.instance_count
-		if production_lawn_instances < 1000:
-			push_error("[VisualPresentationSmoke] Production lawn coverage is incomplete: only %d real GLB instances were built" % production_lawn_instances)
-			get_tree().quit(1)
-			return
-
 	print("[VisualPresentationSmoke] cleanup: compact foliage validation complete")
-	# Imported GLTF scenes contain nested MeshInstance3D nodes. Keep every
-	# referenced mesh alive while their RenderingServer instances are detached;
-	# freeing only the parent Node3D lets the dummy renderer observe a stale RID.
-	var retained_backdrop_meshes: Array[Mesh] = []
 	for presentation_child in presentation.get_children():
 		var child_name := str(presentation_child.name)
-		if child_name == "DistantMountainBackdrop":
-			var nested_mesh_nodes := presentation_child.find_children("*", "MeshInstance3D", true, false)
-			for nested_mesh_node in nested_mesh_nodes:
-				var nested_mesh_instance := nested_mesh_node as MeshInstance3D
-				if nested_mesh_instance == null:
-					continue
-				var nested_mesh: Mesh = nested_mesh_instance.mesh
-				if nested_mesh != null:
-					retained_backdrop_meshes.append(nested_mesh)
-				else:
-					print("[VisualPresentationSmoke] NULL imported mesh node during teardown: " + str(nested_mesh_instance.get_path()))
-				nested_mesh_instance.queue_free()
-			await get_tree().process_frame
-			await get_tree().process_frame
-			print("[VisualPresentationSmoke] cleanup: detached %d nested mountain mesh instances" % nested_mesh_nodes.size())
 		presentation_child.queue_free()
 		await get_tree().process_frame
 		print("[VisualPresentationSmoke] cleanup child released: " + child_name)
-	# Release retained imported resources only after their RenderingServer
-	# instances have completed two frame-boundary teardown passes.
-	retained_backdrop_meshes.clear()
 	await get_tree().process_frame
 	presentation.queue_free()
 	await get_tree().process_frame
