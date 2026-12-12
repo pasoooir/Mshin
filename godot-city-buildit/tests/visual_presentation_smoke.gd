@@ -282,30 +282,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	if ResourceLoader.exists("res://scripts/world/AuthoredNatureAssetSystem.gd") or nature_world_source.contains("nature_system.build(self"):
-		push_error("[VisualPresentationSmoke] External 68-model GLTF vegetation system must not be instantiated")
+	if ResourceLoader.exists("res://scripts/world/StylizedFoliageSystem.gd") or ResourceLoader.exists("res://scripts/world/FoliageSeasonManager.gd") or nature_world_source.contains("StylizedFoliageSystem") or nature_world_source.contains("func _build_tree_belts(") or nature_world_source.contains("func _build_grass_detail("):
+		push_error("[VisualPresentationSmoke] Procedural vegetation mesh scripts/builders must be absent from the project")
 		get_tree().quit(1)
 		return
-	if not nature_world_source.contains("func _build_compact_stylized_nature()") or not nature_world_source.contains("const COMPACT_FOLIAGE_TARGET_TREES := 84") or not nature_world_source.contains("mini(48 if _is_low_graphics() else COMPACT_FOLIAGE_TARGET_TREES, candidates.size())") or not nature_world_source.contains("foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())"):
-		push_error("[VisualPresentationSmoke] Compact low-poly foliage builder or strict instance budget is missing")
-		get_tree().quit(1)
-		return
-	if not nature_world_source.contains("_is_owned_plot_or_terrain_buffer(x, z)") or not nature_world_source.contains("_is_city_road_footprint(x, z)") or not nature_world_source.contains("_is_permanent_highway_footprint(x, z)"):
-		push_error("[VisualPresentationSmoke] Compact foliage must preserve buildable plots, roads and highway exclusions")
-		get_tree().quit(1)
-		return
-	var startup_foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
-	for foliage_contract in [
-		"TreeCanopies_Species%d_LOD%d",
-		"LOD_CARDS := [10, 6, 3]",
-		"CHUNK_SIZE := 64.0",
-		"func configure_tree_positions(",
-		"func _build_chunk_trunks("
-	]:
-		if not startup_foliage_source.contains(foliage_contract):
-			push_error("[VisualPresentationSmoke] Optimized low-poly foliage/LOD contract missing: " + foliage_contract)
-			get_tree().quit(1)
-			return
 
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
@@ -627,7 +607,6 @@ func _ready() -> void:
 	if not pebble_batch.multimesh.use_colors or pebble_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		push_error("[VisualPresentationSmoke] Shoreline batch must preserve per-instance color and avoid unnecessary pebble shadows")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -668,7 +647,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	presentation.queue_free()
 	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
+	print("[VisualPresentationSmoke] cleanup: presentation released")
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation released")
 	main_instance.queue_free()
