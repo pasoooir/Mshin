@@ -380,15 +380,17 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Landmark still renders a vegetation mesh node: " + forbidden_name)
 			await _finish(1, scene, road_system)
 			return
-	for render_node in world_presentation.find_children("*", "MultiMeshInstance3D", true, false):
-		var render_name := str(render_node.name).to_lower()
-		if render_name.contains("tree") or render_name.contains("grass") or render_name.contains("shrub") or render_name.contains("palm") or render_name.contains("foliage"):
-			push_error("[RoadVisualSmoke] A vegetation MultiMesh is still attached to the live world: " + str(render_node.name))
-			await _finish(1, scene, road_system)
-			return
+	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
+		for render_node in scene.find_children("*", render_type, true, false):
+			var render_name := str(render_node.name).to_lower()
+			for vegetation_token in ["tree", "grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
+				if render_name.contains(vegetation_token):
+					push_error("[RoadVisualSmoke] A vegetation mesh is still attached to the live viewport: " + str(render_node.name))
+					await _finish(1, scene, road_system)
+					return
 
 	# Aim the real game camera at the tower campus and export a full viewport
-	# capture. This makes the six imported models inspectable in the CI artifact.
+	# capture so the vegetation-free landmark scene can be inspected.
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = Vector3(-164.0, 25.0, 4.0)
