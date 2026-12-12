@@ -1176,8 +1176,8 @@ if "multimesh.use_colors = true" not in world_source:
     errors.append("Tree instances must use per-instance natural color variation")
 
 # The city floor must not include the retired biome-patch generator at all.
-# Ground colour and height are supplied only by the single flat terrain surface;
-# imported grass remains separate 3D geometry in AuthoredNatureAssetSystem.
+# The flat terrain is a grass-coloured safety underlay; the authored GLB lawn
+# is the visible 3D carpet and is validated separately by runtime visual smoke.
 lawn_source = (ROOT / "scripts/world/LawnGroundCover.gd").read_text(encoding="utf-8")
 for lawn_contract in [
     "const CHUNK_SIZE := 64.0",
@@ -1193,10 +1193,11 @@ for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
     "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
     'material.albedo_color = Color("#6F9F5B")',
-    'if absf(_terrain_height(x, z)) > 0.001:',
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
-    "LandExpansionManager.is_cell_inside_coastal_build_boundary(terrain_cell)",
+    "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
+    "if z < -TERRAIN_HALF_DEPTH or z > TERRAIN_HALF_DEPTH:",
+    "return x <= _coastline(z) - BEACH_WIDTH",
     "func _build_plot_ground_texture_layers() -> void:",
     "Deliberately empty: active and inactive parcels have no overlay meshes",
     "No permanent ownership overlays or parcel borders are rendered",
