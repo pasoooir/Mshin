@@ -201,6 +201,15 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] No active 3D camera is available.")
 		await _finish(1, scene, road_system)
 		return
+	# Do not rely on CameraRig's gameplay orbit pivots for this isolated road
+	# capture. The rig's child camera retains an inherited offset after changing
+	# the root pose, which framed empty meadow instead of the player-built tiles.
+	# Place the actual Camera3D in world space and aim it at the tested road.
+	active_camera.global_position = Vector3(8.0, 14.0, 17.0)
+	active_camera.look_at(Vector3(8.0, 0.0, 0.0), Vector3.UP)
+	active_camera.force_update_transform()
+	for _frame in range(2):
+		await get_tree().process_frame
 
 	# Simulate a player's finger drag from an existing Gateway-connected tile.
 	var start_screen := active_camera.unproject_position(BuildManager.grid_to_world(Vector2i(1, 0)))
