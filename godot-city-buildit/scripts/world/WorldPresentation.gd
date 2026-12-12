@@ -1021,7 +1021,15 @@ func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
 	# coastal beach/water boundary are excluded.
 	if not _is_lawn_ground_boundary_position_allowed(x, z):
 		return false
-	return not _is_permanent_highway_footprint(x, z) and not _is_city_road_footprint(x, z)
+	if _is_permanent_highway_footprint(x, z):
+		return false
+	# Roads can only exist inside the coastal build grid. Avoid asking the
+	# RoadSystem to scan its 3x3 cell neighbourhood for every meadow tile;
+	# outside the build grid there cannot be a player road to exclude.
+	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
+	if LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return not _is_city_road_footprint(x, z)
+	return true
 
 
 func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
