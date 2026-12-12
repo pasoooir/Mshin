@@ -588,6 +588,32 @@ func _run() -> void:
 			return
 		print("[RoadVisualSmoke] Tunnel %s spring massif row passed: %d sampled mountain surface vertices project into the approach camera." % [side, projected_surface_vertex_count])
 
+	# Capture both mountain junctions at close range. These are separate from
+	# tunnel-facing captures: the camera is aimed across the actual north-west
+	# and south-west joins where the four imported GLTF pieces meet.
+	for seam_case in [
+			{"name": "north-west", "position": Vector3(-238.0, 0.0, 338.0), "yaw": 135.0},
+			{"name": "south-west", "position": Vector3(-238.0, 0.0, -338.0), "yaw": 45.0}
+	]:
+		var seam_target: Vector3 = seam_case.position
+		camera_rig.pan_velocity = Vector2.ZERO
+		camera_rig.is_focus_animating = false
+		camera_rig.global_position = seam_target
+		camera_rig.focus_target = seam_target
+		camera_rig.focus_zoom_target = -1.0
+		camera_rig.current_zoom = 42.0
+		camera_rig.camera_pitch_degrees = 24.0
+		camera_rig._tilt_target_degrees = 24.0
+		camera_rig._orbit_target_degrees = float(seam_case.yaw)
+		camera_rig.orbit_pivot.rotation_degrees.y = float(seam_case.yaw)
+		camera_rig._update_camera_transform()
+		for _frame in range(6):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if not await _capture("11-mountain-seam-%s-close.png" % str(seam_case.name)):
+			await _finish(1, scene, road_system)
+			return
+
 	print("[RoadVisualSmoke] PASS: road rendering, %d imported nature instances clear of active plots, and all six imported landmark GLTF trees verified; obsolete artificial tree nodes absent." % checked_nature_instances)
 	await _finish(0, scene, road_system)
 

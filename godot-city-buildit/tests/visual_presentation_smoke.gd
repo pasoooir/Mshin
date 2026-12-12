@@ -161,8 +161,21 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var apron_bounds := foothill_apron.mesh.get_aabb()
-	if apron_bounds.position.x > -234.0 or apron_bounds.end.x < 94.0 or apron_bounds.position.z > -344.0 or apron_bounds.end.z < 344.0:
-		push_error("[VisualPresentationSmoke] Foothill apron must connect the west, north and south mountain approaches without closing the eastern coast")
+	# Require a 12 m apron overlap INSIDE the imported massif footprint. Merely
+	# touching the GLB AABB leaves hairline cracks when its authored surface does
+	# not reach the exact bounding-box edge.
+	if apron_bounds.position.x > -246.0 or apron_bounds.end.x < 94.0 or apron_bounds.position.z > -356.0 or apron_bounds.end.z < 356.0:
+		push_error("[VisualPresentationSmoke] Foothill apron lacks the required 12 m overlap into the west/north/south massif footprints")
+		get_tree().quit(1)
+		return
+	var seam_overlap_vertices := 0
+	for vertex_value in foothill_vertices:
+		if vertex_value.x <= -235.0 and vertex_value.x >= -247.1 and absf(vertex_value.z) <= 136.1:
+			seam_overlap_vertices += 1
+		elif absf(vertex_value.z) >= 345.0 and absf(vertex_value.z) <= 357.1 and vertex_value.x >= -247.1 and vertex_value.x <= 95.1:
+			seam_overlap_vertices += 1
+	if seam_overlap_vertices < 100:
+		push_error("[VisualPresentationSmoke] Foothill mesh has insufficient actual vertices in the GLTF seam-overlap bands: %d" % seam_overlap_vertices)
 		get_tree().quit(1)
 		return
 	for foothill_contract in [
