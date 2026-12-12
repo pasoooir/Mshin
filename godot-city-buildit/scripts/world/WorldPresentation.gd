@@ -292,7 +292,9 @@ func _foothill_vertex(x: float, z: float) -> Vector3:
 	var broad := sin(x * 0.021 + z * 0.017) * 0.58
 	var cross := cos(z * 0.031 - x * 0.019) * 0.34
 	var ridge := sin(x * 0.047 - z * 0.039) * cos(z * 0.027 + x * 0.033) * 0.22
-	var relief := (broad + cross + ridge) * envelope
+	# Keep the procedural variation restrained so corner samples cannot dip
+	# into a visually flat patch while retaining broad, natural foothill undulation.
+	var relief := clampf(broad + cross + ridge, -0.35, 0.35) * envelope
 	return Vector3(x, maxf(0.0, envelope * 1.65 + relief), z)
 
 
