@@ -127,15 +127,19 @@ func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:
 	# Test the tile center and all four corners so overlap never spills onto a
 	# road, owned parcel, building buffer, beach or coastline exclusion.
 	var half_tile := TILE_SIZE * 0.5
+	# The center check includes the expensive road/sidewalk footprint lookup.
+	# Corner checks only verify the coastal playable boundary; the center's
+	# one-cell road safety margin already protects the full 5 m patch footprint.
+	if not bool(world.call("_is_lawn_ground_position_allowed", center_x, center_z)):
+		return false
 	for offset in [
-		Vector2.ZERO,
 		Vector2(-half_tile, -half_tile),
 		Vector2(half_tile, -half_tile),
 		Vector2(-half_tile, half_tile),
 		Vector2(half_tile, half_tile)
 	]:
 		if not bool(world.call(
-			"_is_lawn_ground_position_allowed",
+			"_is_lawn_ground_boundary_position_allowed",
 			center_x + offset.x,
 			center_z + offset.y
 		)):
