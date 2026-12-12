@@ -2,6 +2,7 @@ extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
+const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
@@ -268,6 +269,48 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Imported GLTF vegetation density/height balance regressed: " + nature_contract)
 			get_tree().quit(1)
 			return
+	# The user-provided lawn GLB must import as renderable 3D geometry and
+	# the world must build its instanced carpet through the live land/road filter.
+	var lawn_asset_path := "res://assets/3d/glTF/land/lawn-patch.glb"
+	if not ResourceLoader.exists(lawn_asset_path):
+		push_error("[VisualPresentationSmoke] User-provided lawn-patch.glb is missing")
+		get_tree().quit(1)
+		return
+	var lawn_scene := load(lawn_asset_path) as PackedScene
+	if lawn_scene == null:
+		push_error("[VisualPresentationSmoke] lawn-patch.glb did not import as a PackedScene")
+		get_tree().quit(1)
+		return
+	var lawn_probe := lawn_scene.instantiate()
+	add_child(lawn_probe)
+	var lawn_mesh_count := 0
+	if lawn_probe is MeshInstance3D and (lawn_probe as MeshInstance3D).mesh != null:
+		lawn_mesh_count += 1
+	for lawn_mesh_node in lawn_probe.find_children("*", "MeshInstance3D", true, false):
+		if lawn_mesh_node is MeshInstance3D and (lawn_mesh_node as MeshInstance3D).mesh != null:
+			lawn_mesh_count += 1
+	if lawn_mesh_count == 0:
+		push_error("[VisualPresentationSmoke] lawn-patch.glb contains no renderable 3D mesh")
+		get_tree().quit(1)
+		return
+	lawn_probe.queue_free()
+	var lawn_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+	for lawn_contract in [
+		'preload("res://assets/3d/glTF/land/lawn-patch.glb")',
+		"const TILE_SIZE := 5.0",
+		'world.call("_is_natural_detail_position_allowed", sample_x, sample_z, 0.0)',
+		"multimesh.instance_count = placements.size()",
+		"multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)"
+	]:
+		if not lawn_source.contains(lawn_contract):
+			push_error("[VisualPresentationSmoke] Full inactive-terrain lawn contract missing: " + lawn_contract)
+			get_tree().quit(1)
+			return
+	if not mountain_source.contains('const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")') or not mountain_source.contains('lawn_cover.build(self)'):
+		push_error("[VisualPresentationSmoke] World restoration does not integrate the authored lawn patch carpet")
+		get_tree().quit(1)
+		return
+	print("[VisualPresentationSmoke] Authored lawn-patch GLB imports and is wired to instanced inactive-terrain coverage")
 	# Low quality is the fresh-install mobile default. It must still look like a
 	# living landscape: keep every authored species visible and repeat them enough
 	# to create readable tree/shrub/ground-cover groups instead of 68 isolated samples.
