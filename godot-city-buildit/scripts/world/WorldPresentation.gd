@@ -225,9 +225,12 @@ func _build_mountain_foothill_transition(parent: Node3D) -> void:
 	# the eastern coastline remains open.
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_foothill_strip(surface, -247.0, -112.0, -136.0, 136.0, 44, 64)
-	_append_foothill_strip(surface, -247.0, 95.0, 136.0, 357.0, 68, 52)
-	_append_foothill_strip(surface, -247.0, 95.0, -357.0, -136.0, 68, 52)
+	# Build the complete three-sided apron from one shared sampling grid. The
+	# previous three independently tessellated strips met only along edge rows;
+	# their corner T-junctions could expose the flat terrain through tiny gaps at
+	# oblique WebGL camera angles. A single grid gives every shared corner the
+	# exact same vertices and keeps the eastern side outside the generated mesh.
+	_append_foothill_union_grid(surface, -247.0, 95.0, -357.0, 357.0, 136, 286)
 	surface.generate_normals()
 	var apron := MeshInstance3D.new()
 	apron.name = "MountainFoothillTransition"
@@ -242,13 +245,21 @@ func _build_mountain_foothill_transition(parent: Node3D) -> void:
 	parent.add_child(apron)
 
 
-func _append_foothill_strip(surface: SurfaceTool, x_min: float, x_max: float, z_min: float, z_max: float, x_steps: int, z_steps: int) -> void:
+func _append_foothill_union_grid(surface: SurfaceTool, x_min: float, x_max: float, z_min: float, z_max: float, x_steps: int, z_steps: int) -> void:
 	for zi in range(z_steps):
 		var z0 := lerpf(z_min, z_max, float(zi) / float(z_steps))
 		var z1 := lerpf(z_min, z_max, float(zi + 1) / float(z_steps))
 		for xi in range(x_steps):
 			var x0 := lerpf(x_min, x_max, float(xi) / float(x_steps))
 			var x1 := lerpf(x_min, x_max, float(xi + 1) / float(x_steps))
+			# Skip cells wholly inside the flat city opening. Cells crossing a
+			# skirt boundary remain, so the three arms share one welded grid.
+			var f00 := _foothill_edge_factor(x0, z0)
+			var f01 := _foothill_edge_factor(x0, z1)
+			var f10 := _foothill_edge_factor(x1, z0)
+			var f11 := _foothill_edge_factor(x1, z1)
+			if maxf(maxf(f00, f01), maxf(f10, f11)) <= 0.0001:
+				continue
 			var p00 := _foothill_vertex(x0, z0)
 			var p01 := _foothill_vertex(x0, z1)
 			var p10 := _foothill_vertex(x1, z0)
