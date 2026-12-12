@@ -9,6 +9,15 @@ const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandma
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
 
 
+func _is_vegetation_mesh_name(node_name: String) -> bool:
+	# "street" contains the substring "tree"; exclude it before testing names.
+	var normalized := node_name.to_lower().replace("street", "")
+	for token in ["grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
+		if normalized.contains(token):
+			return true
+	return normalized.begins_with("tree") or normalized.contains("_tree") or normalized.contains("tree_")
+
+
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
@@ -538,9 +547,7 @@ func _ready() -> void:
 			return
 	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
 		for render_node in main_instance.find_children("*", render_type, true, false):
-			var render_name := str(render_node.name).to_lower()
-			for vegetation_token in ["tree", "grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
-				if render_name.contains(vegetation_token):
+			if _is_vegetation_mesh_name(str(render_node.name)):
 					push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation mesh: " + str(render_node.name))
 					main_instance.free()
 					get_tree().quit(1)
