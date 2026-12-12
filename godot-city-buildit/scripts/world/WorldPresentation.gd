@@ -812,6 +812,10 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	noise_texture.height = 512
 	noise_texture.seamless = true
 	var material := StandardMaterial3D.new()
+	# Match the requested emerald ground palette exactly in the GL
+	# Compatibility renderer; the previous lit material was washed out to
+	# pale mint under the combined key and ambient lights.
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color.WHITE
 	material.albedo_texture = noise_texture
 	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
