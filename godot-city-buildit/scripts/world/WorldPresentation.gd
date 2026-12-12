@@ -1025,10 +1025,12 @@ func _is_lawn_ground_position_allowed(x: float, z: float) -> bool:
 
 
 func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
-	# Cheap boundary-only check used for tile corners. Road clearance is checked
-	# once at each tile center, where the road helper already includes a buffer.
-	var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
-	if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+	# Cover every genuinely flat city-ground cell, not just cells accepted by
+	# the build-grid boundary. The build boundary can be narrower than the
+	# rendered ground plane and was leaving large exposed gray areas in-game.
+	# _terrain_height is the authoritative geometry contract: flat city land is
+	# exactly Y=0, while foothills/mountain transitions have positive relief.
+	if absf(_terrain_height(x, z)) > 0.001:
 		return false
 	return x <= _coastline(z) - BEACH_WIDTH
 
@@ -1380,13 +1382,12 @@ func _create_grass_texture() -> Texture2D:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# Keep a grass-coloured safety underlay beneath the authored 3D lawn tiles.
-	# The GLB carpet sits 2.2 cm above this plane and must be the visible ground;
-	# matching the fallback to the lawn palette prevents the old gray slab from
-	# flashing through tiny rasterization seams on mobile/WebGL.
+	# The imported 3D lawn is the visible ground surface. This flat material
+	# is only a seam-safe fallback beneath the overlapping GLB patches; it must
+	# never read as the previous gray slab if a mobile/WebGL pixel misses a seam.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#62645F")
+	material.albedo_color = Color("#6F9F5B")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
