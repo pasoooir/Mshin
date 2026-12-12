@@ -538,7 +538,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	if nature_world_source.contains("AuthoredNatureAssetSystemScript.new()") or nature_world_source.contains("nature_system.build(self"):
+	if ResourceLoader.exists("res://scripts/world/AuthoredNatureAssetSystem.gd") or nature_world_source.contains("nature_system.build(self"):
 		push_error("[VisualPresentationSmoke] External 68-model GLTF vegetation system must not be instantiated")
 		get_tree().quit(1)
 		return
