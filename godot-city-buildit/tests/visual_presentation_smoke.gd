@@ -70,15 +70,19 @@ func _ready() -> void:
 			return
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 5:
-		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments plus one connected three-sided foothill apron")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 9:
+		push_error("[VisualPresentationSmoke] Backdrop must contain eight imported ridge segments plus one connected three-sided foothill apron")
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
+		"SouthMountainMassifWestWing": Vector3(-220.0, 0.0, -610.0),
 		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
+		"NorthMountainMassifWestWing": Vector3(-220.0, 0.0, 610.0),
 		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0),
+		"WestMountainMassifFarSouth": Vector3(-500.0, 0.0, -400.0),
 		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -170.0),
-		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0)
+		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0),
+		"WestMountainMassifFarNorth": Vector3(-500.0, 0.0, 400.0)
 	}
 	var massif_world_bounds: Dictionary = {}
 	for massif_name in expected_massifs:
@@ -236,9 +240,9 @@ func _ready() -> void:
 		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
 		"if LandExpansionManager.is_cell_unlocked(cell):",
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
-		"const NATURE_BELT_MIN_X := -96.0",
-		"const NATURE_BELT_MAX_X := 88.0",
-		"const NATURE_BELT_HALF_DEPTH := 136.0",
+		"const NATURE_BELT_MIN_X := -128.0",
+		"const NATURE_BELT_MAX_X := 104.0",
+		"const NATURE_BELT_HALF_DEPTH := 160.0",
 		"var x_min := NATURE_BELT_MIN_X",
 		"var x_max := NATURE_BELT_MAX_X",
 		"var z_min := -NATURE_BELT_HALF_DEPTH",
@@ -815,7 +819,7 @@ func _ready() -> void:
 		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
 		"func _create_natural_ground_material() -> StandardMaterial3D:",
 		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"material.albedo_color = Color(\"#668A4D\")",
+		"material.albedo_color = Color(\"#62645F\")",
 		"material.roughness = 1.0",
 		"surface.add_vertex(terrain_point)",
 	]:
