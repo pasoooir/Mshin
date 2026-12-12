@@ -20,7 +20,6 @@ const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
-const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
 const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
@@ -468,7 +467,7 @@ func build_authored_nature_after_restore() -> void:
 	# buildings and land ownership. Headless smoke tests build the same system
 	# explicitly with their controlled fixtures.
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing 68 imported 3D species',94);")
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing optimized low-poly foliage',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
 	await _refresh_lawn_ground_cover()
@@ -500,8 +499,8 @@ func _flush_queued_nature_refresh() -> void:
 func _refresh_quality_scaled_nature() -> void:
 	if not _authored_nature_initialized or DisplayServer.get_name() == "headless":
 		return
-	# Build only imported 3D grass for active and inactive parcels in this pass.
-	# Trees, shrubs and decorative vegetation are intentionally deferred.
+	# Runtime vegetation uses only compact procedural low-poly foliage.
+	# Never instantiate the 68 external GLTF nature models.
 	for node_name in [
 		"TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem",
 		"CoastalMeadowShrubClusters", "ColorfulGrassDetail",
@@ -510,11 +509,46 @@ func _refresh_quality_scaled_nature() -> void:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
 			old_node.free()
-	var nature_system := AuthoredNatureAssetSystemScript.new()
-	nature_system.name = "ImportedNatureAssets"
-	add_child(nature_system)
-	nature_system.build(self, _quality_preset())
+	_build_compact_stylized_nature()
 
+
+func _build_compact_stylized_nature() -> void:
+	var positions: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261212
+	const TARGET_TREES := 84
+	const X_MIN := -112.0
+	const X_MAX := 92.0
+	const Z_MIN := -152.0
+	const Z_MAX := 152.0
+	# Deterministic jittered grid gives broad spatial coverage with a strict
+	# instance cap. Candidates pass ownership, road, highway and coast filters.
+	for row in range(24):
+		for column in range(18):
+			if positions.size() >= TARGET_TREES:
+				break
+			var x := lerpf(X_MIN, X_MAX, (float(column) + rng.randf_range(0.22, 0.78)) / 18.0)
+			var z := lerpf(Z_MIN, Z_MAX, (float(row) + rng.randf_range(0.22, 0.78)) / 24.0)
+			if absf(x) < 34.0 and absf(z) < 34.0:
+				continue
+			if _is_permanent_highway_footprint(x, z):
+				continue
+			if x > _coastline(z) - BEACH_WIDTH - 10.0:
+				continue
+			if _is_owned_plot_or_terrain_buffer(x, z):
+				continue
+			if _is_city_road_footprint(x, z):
+				continue
+			if not _is_natural_detail_position_allowed(x, z):
+				continue
+			positions.append(Vector3(x, _terrain_height(x, z), z))
+		if positions.size() >= TARGET_TREES:
+			break
+	var foliage_system := StylizedFoliageSystemScript.new()
+	foliage_system.name = "StylizedFoliageSystem"
+	foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())
+	add_child(foliage_system)
+	print("[WorldPresentation] Compact foliage: %d low-poly trees; external GLTF nature catalog disabled" % positions.size())
 
 func _refresh_lawn_ground_cover() -> void:
 	if not _authored_nature_initialized or DisplayServer.get_name() == "headless":
