@@ -1291,6 +1291,15 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Production lawn chunk has invalid instance data or culling bounds: %s" % str(chunk_bounds))
 			get_tree().quit(1)
 			return
+		# Verify the actual per-instance transforms are inside the AABB used by
+		# the renderer. A plausible AABB size alone does not prove that the GLB
+		# instances it is meant to protect are contained by that bound.
+		for instance_index in range(lawn_batch.multimesh.instance_count):
+			var instance_origin := lawn_batch.multimesh.get_instance_transform(instance_index).origin
+			if not chunk_bounds.has_point(instance_origin):
+				push_error("[VisualPresentationSmoke] Lawn instance %d escapes its chunk culling AABB: %s not in %s" % [instance_index, str(instance_origin), str(chunk_bounds)])
+				get_tree().quit(1)
+				return
 		production_lawn_instances += lawn_batch.multimesh.instance_count
 	if production_lawn_instances < 1000:
 		push_error("[VisualPresentationSmoke] Production lawn coverage is incomplete: only %d real GLB instances were built" % production_lawn_instances)
