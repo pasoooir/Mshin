@@ -8,6 +8,15 @@ const OUTPUT_DIR := "artifacts/visual-acceptance"
 func _ready() -> void:
 	call_deferred("_run")
 
+
+func _is_vegetation_mesh_name(node_name: String) -> bool:
+	# "street" contains the substring "tree"; exclude it before testing names.
+	var normalized := node_name.to_lower().replace("street", "")
+	for token in ["grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
+		if normalized.contains(token):
+			return true
+	return normalized.begins_with("tree") or normalized.contains("_tree") or normalized.contains("tree_")
+
 func _run() -> void:
 	var scene: Node = null
 	var road_system: Node = null
@@ -382,9 +391,7 @@ func _run() -> void:
 			return
 	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
 		for render_node in scene.find_children("*", render_type, true, false):
-			var render_name := str(render_node.name).to_lower()
-			for vegetation_token in ["tree", "grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
-				if render_name.contains(vegetation_token):
+			if _is_vegetation_mesh_name(str(render_node.name)):
 					push_error("[RoadVisualSmoke] A vegetation mesh is still attached to the live viewport: " + str(render_node.name))
 					await _finish(1, scene, road_system)
 					return
