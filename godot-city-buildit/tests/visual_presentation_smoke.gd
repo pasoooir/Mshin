@@ -14,6 +14,16 @@ const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetM
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var lawn_bounds: AABB = LawnGroundCoverScript.get_coverage_aabb()
+	if lawn_bounds.position.x > -420.0 or lawn_bounds.end.x < 112.0 or lawn_bounds.position.z > -320.0 or lawn_bounds.end.z < 320.0:
+		push_error("[VisualPresentationSmoke] Lawn MultiMesh culling bounds do not cover the full playable ground envelope")
+		get_tree().quit(1)
+		return
+	var lawn_source := FileAccess.get_file_as_string("res://scripts/world/LawnGroundCover.gd")
+	if not lawn_source.contains("multimesh.custom_aabb = get_coverage_aabb()"):
+		push_error("[VisualPresentationSmoke] Production lawn MultiMesh must assign full-ground visibility bounds")
+		get_tree().quit(1)
+		return
 	var mountain_asset_path := "res://assets/3d/glTF/mountain/mountain_new.glb"
 	if not ResourceLoader.exists(mountain_asset_path):
 		push_error("[VisualPresentationSmoke] User-provided spring mountain GLB is missing")
