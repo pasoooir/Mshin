@@ -112,11 +112,7 @@ func _create_grass_material() -> StandardMaterial3D:
 	noise.fractal_gain = 0.48
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
-	ramp.colors = PackedColorArray([
-		Color(0.78, 0.86, 0.78, 1.0),
-		Color(0.91, 0.97, 0.88, 1.0),
-		Color(1.0, 1.0, 0.96, 1.0)
-	])
+	ramp.colors = PackedColorArray([GRASS_DARK, GRASS, GRASS_LIGHT])
 	var noise_texture := NoiseTexture2D.new()
 	noise_texture.noise = noise
 	noise_texture.color_ramp = ramp
@@ -124,7 +120,7 @@ func _create_grass_material() -> StandardMaterial3D:
 	noise_texture.height = 512
 	noise_texture.seamless = true
 	var material := StandardMaterial3D.new()
-	material.albedo_color = GRASS
+	material.albedo_color = Color.WHITE
 	material.albedo_texture = noise_texture
 	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
 	material.roughness = 1.0
@@ -245,7 +241,6 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 	const ROWS := 10
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
 	for row in range(ROWS + 1):
 		var depth_ratio := float(row) / float(ROWS)
 		var depth_shape := sin(depth_ratio * PI)
@@ -258,22 +253,19 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
 			colors.append(_mountain_color(clampf(y / maxf(height, 0.001), 0.0, 1.0)))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(ROWS):
 		for segment in range(SEGMENTS):
 			var a := row * (SEGMENTS + 1) + segment
 			var b := a + 1
 			var c := a + SEGMENTS + 1
 			var d := c + 1
-			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
+			for vertex_index in [a, c, b, b, c, d]:
+				surface.set_color(colors[vertex_index])
+				surface.add_vertex(vertices[vertex_index])
+	surface.generate_normals()
+	return surface.commit()
 
 func _mountain_color(height_ratio: float) -> Color:
 	if height_ratio < 0.22:
