@@ -9,6 +9,15 @@ const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandma
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
 
 
+func _is_vegetation_mesh_name(node_name: String) -> bool:
+	# "street" contains the substring "tree"; exclude it before testing names.
+	var normalized := node_name.to_lower().replace("street", "")
+	for token in ["grass", "shrub", "palm", "foliage", "leaf", "bush", "flower", "vegetation"]:
+		if normalized.contains(token):
+			return true
+	return normalized.begins_with("tree") or normalized.contains("_tree") or normalized.contains("tree_")
+
+
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
@@ -75,25 +84,18 @@ func _ready() -> void:
 		"preload(\"res://assets/models/commercial/la_office_tower.tscn\")",
 		"TOWER_SCENES[index].instantiate()",
 		"BillboardEmissiveDisplay",
-		"BillboardSteelLeg_",
-		"StylizedFoliageSystemScript.new()",
-		"foliage_system.configure_tree_positions(tree_positions, 1064, null, true)"
+		"BillboardSteelLeg_"
 	]:
 		if not landmark_source.contains(landmark_contract):
 			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
-	for obsolete_placeholder in ["LandscapePlanter_", "LandscapeTreeTrunk_", "LandscapeTreeCrown_", "SphereMesh.new()", "CylinderMesh.new()"]:
-		if landmark_source.contains(obsolete_placeholder):
-			push_error("[VisualPresentationSmoke] Procedural placeholder landscaping remains in the landmark district: " + obsolete_placeholder)
-			get_tree().quit(1)
-			return
-	if not landmark_source.contains("LandmarkLowPolyFoliage") or not landmark_source.contains("foliage_system.configure_tree_positions(tree_positions, 1064, null, true)"):
-		push_error("[VisualPresentationSmoke] Landmark trees must use compact procedural low-poly foliage")
+	if landmark_source.contains("StylizedFoliageSystem") or landmark_source.contains("LandmarkLowPolyFoliage") or landmark_source.contains("_build_landscaping"):
+		push_error("[VisualPresentationSmoke] Landmark district must not generate vegetation meshes")
 		get_tree().quit(1)
 		return
-	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)") or not world_source_for_landmarks.contains("HighwayLandmarkDistrict"):
-		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation and headless scene contract")
+	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)"):
+		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation")
 		get_tree().quit(1)
 		return
 	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
@@ -149,21 +151,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var shrub_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if not shrub_source.contains("_build_shrubland_detail()") or not shrub_source.contains("CoastalMeadowShrubClusters"):
-		push_error("[VisualPresentationSmoke] Natural meadow must include the batched coastal shrubland layer")
-		get_tree().quit(1)
-		return
-	if presentation._is_natural_detail_position_allowed(0.0, 0.0):
-		push_error("[VisualPresentationSmoke] Optional trees, shrubs and grass must never occupy the owned starter-city plots.")
-		get_tree().quit(1)
-		return
-	if not presentation._is_natural_detail_position_allowed(60.0, 100.0):
-		push_error("[VisualPresentationSmoke] Natural detail may occupy eligible unowned meadow outside the city and road corridors.")
-		get_tree().quit(1)
-		return
-	var shrub_mesh := presentation._create_shrub_cluster_mesh()
-	if shrub_mesh == null or shrub_mesh.get_surface_count() != 1:
-		push_error("[VisualPresentationSmoke] Shrub clusters must use one shared low-poly mesh surface")
+	if shrub_source.contains("StylizedFoliageSystem") or shrub_source.contains("CoastalMeadowShrubClusters") or shrub_source.contains("ColorfulGrassDetail") or shrub_source.contains("PacificPalmCrowns"):
+		push_error("[VisualPresentationSmoke] World presentation must not retain runtime vegetation mesh builders or render nodes")
 		get_tree().quit(1)
 		return
 	if presentation.get_node_or_null("MeadowBiomePatches") != null:
@@ -245,14 +234,14 @@ func _ready() -> void:
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
-	if not presentation._is_owned_plot_or_terrain_buffer(66.0, 8.0) or presentation._is_natural_detail_position_allowed(66.0, 8.0):
-		push_error("[VisualPresentationSmoke] Trees, shrubs and ground cover must stay outside the purchased-plot terrain transition")
+	if not presentation._is_owned_plot_or_terrain_buffer(66.0, 8.0):
+		push_error("[VisualPresentationSmoke] Purchased-plot terrain transition must remain reserved from other world geometry")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
 		return
 	var terrain_rebuild_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	var land_change_start := terrain_rebuild_source.find("func _on_land_expansion_changed()")
-	var land_change_end := terrain_rebuild_source.find("func _on_quality_changed", land_change_start)
+	var land_change_end := terrain_rebuild_source.find("func build_authored_nature_after_restore", land_change_start)
 	var land_change_block := terrain_rebuild_source.substr(land_change_start, land_change_end - land_change_start) if land_change_start >= 0 and land_change_end > land_change_start else ""
 	if not land_change_block.contains("_build_terrain(false)") or land_change_block.contains("CoastalWater") or land_change_block.contains("ShallowWater"):
 		push_error("[VisualPresentationSmoke] Claiming land must rebuild terrain/ownership meshes without recreating the unchanged coastal water meshes")
@@ -302,30 +291,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	if ResourceLoader.exists("res://scripts/world/AuthoredNatureAssetSystem.gd") or nature_world_source.contains("nature_system.build(self"):
-		push_error("[VisualPresentationSmoke] External 68-model GLTF vegetation system must not be instantiated")
+	if ResourceLoader.exists("res://scripts/world/StylizedFoliageSystem.gd") or ResourceLoader.exists("res://scripts/world/FoliageSeasonManager.gd") or nature_world_source.contains("StylizedFoliageSystem") or nature_world_source.contains("func _build_tree_belts(") or nature_world_source.contains("func _build_grass_detail("):
+		push_error("[VisualPresentationSmoke] Procedural vegetation mesh scripts/builders must be absent from the project")
 		get_tree().quit(1)
 		return
-	if not nature_world_source.contains("func _build_compact_stylized_nature()") or not nature_world_source.contains("const COMPACT_FOLIAGE_TARGET_TREES := 84") or not nature_world_source.contains("mini(48 if _is_low_graphics() else COMPACT_FOLIAGE_TARGET_TREES, candidates.size())") or not nature_world_source.contains("foliage_system.configure_tree_positions(positions, 20261212, null, _is_low_graphics())"):
-		push_error("[VisualPresentationSmoke] Compact low-poly foliage builder or strict instance budget is missing")
-		get_tree().quit(1)
-		return
-	if not nature_world_source.contains("_is_owned_plot_or_terrain_buffer(x, z)") or not nature_world_source.contains("_is_city_road_footprint(x, z)") or not nature_world_source.contains("_is_permanent_highway_footprint(x, z)"):
-		push_error("[VisualPresentationSmoke] Compact foliage must preserve buildable plots, roads and highway exclusions")
-		get_tree().quit(1)
-		return
-	var startup_foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
-	for foliage_contract in [
-		"TreeCanopies_Species%d_LOD%d",
-		"LOD_CARDS := [10, 6, 3]",
-		"CHUNK_SIZE := 64.0",
-		"func configure_tree_positions(",
-		"func _build_chunk_trunks("
-	]:
-		if not startup_foliage_source.contains(foliage_contract):
-			push_error("[VisualPresentationSmoke] Optimized low-poly foliage/LOD contract missing: " + foliage_contract)
-			get_tree().quit(1)
-			return
 
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
@@ -482,24 +451,14 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Terrain and road textures must be fully local; runtime CDN/HTTP requests are forbidden")
 		get_tree().quit(1)
 		return
-	if world_source.count("_is_city_road_footprint(x, z)") < 6:
-		push_error("[VisualPresentationSmoke] Grass, shrubs and loose field stones must all exclude occupied asphalt tiles")
-		get_tree().quit(1)
-		return
 	var world_visual_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	for required_coastal_feature in [
 		"const COASTLINE_BASE_X := 110.0",
 		"const BEACH_WIDTH := 8.0",
 		"func _build_shoreline_foam(",
-		"func _build_beach_palms(",
-		"func _create_palm_frond_mesh(",
 		"PacificShoreFoam",
-		"PacificPalmTrunks",
-		"PacificPalmCrowns",
-		"COASTAL_GREEN_PALETTE",
 		"_build_sandy_beach()",
 		"_build_shoreline_foam()",
-		"_build_beach_palms()"
 	]:
 		if not world_visual_source.contains(required_coastal_feature):
 			push_error("[VisualPresentationSmoke] Los Angeles coastal world is missing: " + required_coastal_feature)
@@ -519,21 +478,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] The playable shoreline beach must remain a human-scale coastal strip, not a 56 m sand plain")
 		get_tree().quit(1)
 		return
-	var palm_mesh: ArrayMesh = presentation._create_palm_frond_mesh()
-	if palm_mesh == null or palm_mesh.get_surface_count() != 1 or palm_mesh.get_aabb().size.x < 5.0 or palm_mesh.get_aabb().size.z < 5.0:
-		push_error("[VisualPresentationSmoke] Palm crown must be a single broad radial frond mesh")
-		get_tree().quit(1)
-		return
 	for required_visual_feature in [
 		"func _terrain_height(",
 		"func _build_dirt_tracks(",
 		"func _build_creek_channel(",
 		"func _build_creek_rock_edges(",
-		"func _build_meadow_shrubs_and_stones(",
-		"func _create_meadow_shrub_mesh(",
-		"func _create_meadow_grass_clump_mesh(",
-		"AustralianMeadowScrub",
-		"MeadowFieldstoneBatch",
 		"NaturalDirtTracks",
 		"ErodedCreekBanksAndBed",
 		"MeadowCreekWater"
@@ -561,39 +510,17 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Permanent land ownership ground overlays must remain disabled")
 		get_tree().quit(1)
 		return
-	if not world_visual_source.contains("is_cell_covered_by_pedestrian_surface"):
-		push_error("[VisualPresentationSmoke] Imported grass must keep sidewalks clear")
+	if world_visual_source.contains("PacificPalmTrunks") or world_visual_source.contains("ColorfulGrassDetail"):
+		push_error("[VisualPresentationSmoke] No vegetation meshes may be created anywhere in the city world")
 		get_tree().quit(1)
 		return
 	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
-	var low_mobile_preset := GraphicsSettingsManager.get_quality_preset("low")
-	var balanced_nature_preset := GraphicsSettingsManager.get_quality_preset("balanced")
-	var high_nature_preset := GraphicsSettingsManager.get_quality_preset("high")
-	if int(low_mobile_preset.get("terrain_divisions", 999)) > 96 or int(low_mobile_preset.get("grass_instances", 999)) != 0 or int(low_mobile_preset.get("shrub_clusters", 999)) != 0 or float(low_mobile_preset.get("tree_density", 1.0)) > 0.20 or float(low_mobile_preset.get("camera_pan_sensitivity", 1.0)) > 0.70:
-		push_error("[VisualPresentationSmoke] Entry-level mobile preset must remove expensive mesh foliage and minimize terrain tessellation")
+	if graphics_quality_source.contains("grass_instances") or graphics_quality_source.contains("shrub_clusters") or graphics_quality_source.contains("tree_density"):
+		push_error("[VisualPresentationSmoke] Graphics quality tiers must not re-enable vegetation mesh rendering")
 		get_tree().quit(1)
 		return
-	if int(balanced_nature_preset.get("grass_instances", 0)) <= 0 or int(balanced_nature_preset.get("shrub_clusters", 0)) <= 0 or float(balanced_nature_preset.get("tree_density", 0.0)) <= 0.0 or int(high_nature_preset.get("grass_instances", 0)) < int(balanced_nature_preset.get("grass_instances", 0)):
-		push_error("[VisualPresentationSmoke] Balanced/high tiers must restore quality-scaled mesh grass, clustered shrubs and tree belts while Low keeps only lightweight authored texture cover")
-		get_tree().quit(1)
-		return
-	var ready_block_start := world_visual_source.find("func _ready() -> void:")
-	var ready_block_end := world_visual_source.find("\nfunc ", ready_block_start + 1)
-	var runtime_world_setup := world_visual_source.substr(ready_block_start, ready_block_end - ready_block_start)
-	if runtime_world_setup.contains("_build_tree_belts()") or runtime_world_setup.contains("_build_grass_detail()") or runtime_world_setup.contains("_build_shrubland_detail()"):
-		push_error("[VisualPresentationSmoke] Optional natural detail must be routed through the quality-tier controller, not unconditionally instantiated during world startup")
-		get_tree().quit(1)
-		return
-	if not world_visual_source.contains("GraphicsSettingsManager.quality_changed.connect(_on_quality_changed)") or not world_visual_source.contains("func _refresh_quality_scaled_nature()") or not world_visual_source.contains("_refresh_quality_scaled_nature()") or not world_visual_source.contains("_build_tree_belts()") or not world_visual_source.contains("_build_shrubland_detail()") or not world_visual_source.contains("_build_grass_detail()"):
-		push_error("[VisualPresentationSmoke] Natural detail must rebuild from actual graphics-tier changes and preserve the low-tier default")
-		get_tree().quit(1)
-		return
-	if not world_visual_source.contains("range(grass_instance_count)") or not world_visual_source.contains("range(cluster_count)") or not world_visual_source.contains("range(360)") or not world_visual_source.contains("range(300)") or not graphics_quality_source.contains('"grass_instances": 3600') or not graphics_quality_source.contains('"shrub_clusters": 240'):
-		push_error("[VisualPresentationSmoke] Quality-scaled ground cover must retain full high-preset density while allowing the low mobile preset to reduce draw cost")
-		get_tree().quit(1)
-		return
-	if not world_visual_source.contains("LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z))"):
-		push_error("[VisualPresentationSmoke] Natural ground cover must never occupy purchased buildable plots")
+	if world_visual_source.contains("StylizedFoliageSystem") or world_visual_source.contains("_build_tree_belts(") or world_visual_source.contains("_build_grass_detail(") or world_visual_source.contains("_build_shrubland_detail(") or world_visual_source.contains("_build_beach_palms("):
+		push_error("[VisualPresentationSmoke] Procedural vegetation mesh generation must be removed from the world presentation")
 		get_tree().quit(1)
 		return
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
@@ -606,6 +533,25 @@ func _ready() -> void:
 	# Wait for the same save-restoration boundary used by live startup before
 	# validating production vegetation placement against occupied parcels.
 	await main_instance.city_restored
+	var runtime_world := main_instance.get_node_or_null("World/WorldPresentation") as Node3D
+	if runtime_world == null:
+		push_error("[VisualPresentationSmoke] Restored main scene must expose WorldPresentation")
+		main_instance.free()
+		get_tree().quit(1)
+		return
+	for forbidden_vegetation in ["StylizedFoliageSystem", "LandmarkLowPolyFoliage", "TreeRootBases", "TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "PacificPalmTrunks", "PacificPalmCrowns", "AustralianMeadowScrub"]:
+		if runtime_world.find_child(forbidden_vegetation, true, false) != null:
+			push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation mesh node: " + forbidden_vegetation)
+			main_instance.free()
+			get_tree().quit(1)
+			return
+	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
+		for render_node in main_instance.find_children("*", render_type, true, false):
+			if _is_vegetation_mesh_name(str(render_node.name)):
+					push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation mesh: " + str(render_node.name))
+					main_instance.free()
+					get_tree().quit(1)
+					return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
@@ -658,116 +604,17 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	if WorldPresentationScript.COASTAL_GREEN_PALETTE.size() < 5 or WorldPresentationScript.COASTAL_GREEN_PALETTE[0].g <= WorldPresentationScript.COASTAL_GREEN_PALETTE[0].r:
-		push_error("[VisualPresentationSmoke] Starter coastal terrain must use a lush Pacific urban-green palette")
-		main_instance.free()
-		get_tree().quit(1)
-		return
-	# Keep the real main-scene WorldPresentation and RoadSystem alive for
-	# the production vegetation scatter acceptance test below.
-
-	var canopy: ArrayMesh = presentation._create_clustered_canopy_mesh()
-	var conifer_canopy: ArrayMesh = presentation._create_conifer_canopy_mesh()
-	var umbrella_canopy: ArrayMesh = presentation._create_umbrella_canopy_mesh()
-	if canopy == null or conifer_canopy == null or umbrella_canopy == null:
-		push_error("[VisualPresentationSmoke] Three distinct tree canopy meshes must be generated locally")
-		presentation.free()
-		get_tree().quit(1)
-		return
-	var broadleaf_vertices: PackedVector3Array = canopy.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var conifer_vertices: PackedVector3Array = conifer_canopy.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var umbrella_vertices: PackedVector3Array = umbrella_canopy.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	if broadleaf_vertices.size() == conifer_vertices.size() or conifer_vertices.size() == umbrella_vertices.size():
-		push_error("[VisualPresentationSmoke] Tree species must use distinct canopy geometry, not recolored copies")
-		presentation.free()
-		get_tree().quit(1)
-		return
-	if umbrella_canopy.get_aabb().size.x <= conifer_canopy.get_aabb().size.x:
-		push_error("[VisualPresentationSmoke] Umbrella crown must be visibly wider than the conifer crown")
-		presentation.free()
-		get_tree().quit(1)
-		return
-	var world_ready_source := world_source
-	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
-	for foliage_contract in [
-		"StylizedFoliageSystemScript",
-		"TreeCanopies_Species%d_LOD%d",
-		"LOD_CARDS := [10, 6, 3]",
-		"CHUNK_SIZE := 64.0",
-		"PacificPalmCrowns"
-	]:
-		var source_to_check := startup_foliage_source if foliage_contract.begins_with("TreeCanopies") or foliage_contract.begins_with("LOD_") or foliage_contract.begins_with("CHUNK_") else world_ready_source
-		if not source_to_check.contains(foliage_contract):
-			push_error("[VisualPresentationSmoke] Starter greenbelt is missing a foliage-system contract: " + foliage_contract)
-			presentation.free()
-			get_tree().quit(1)
-			return
-	if canopy == null or canopy.get_surface_count() != 1:
-		push_error("[VisualPresentationSmoke] Canopy must be a single mesh surface")
-		presentation.free()
-		get_tree().quit(1)
-		return
-
-	var bounds := canopy.get_aabb()
-	if bounds.size.x < 2.5 or bounds.size.y < 1.8 or bounds.size.z < 2.5:
-		push_error("[VisualPresentationSmoke] Canopy silhouette is unexpectedly small: %s" % bounds.size)
-		presentation.free()
-		get_tree().quit(1)
-		return
-
-	var arrays := canopy.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	if vertices.size() < 100 or normals.size() != vertices.size():
-		push_error("[VisualPresentationSmoke] Canopy geometry/normals are incomplete")
-		presentation.free()
-		get_tree().quit(1)
-		return
-
-	var positions: Array[Vector3] = [Vector3.ZERO, Vector3(5.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)]
-	var tree_batch: MultiMeshInstance3D = presentation._create_tree_multimesh("TreeCanopies", canopy, positions, 2.55)
-	# Register the MultiMeshInstance in the SceneTree so RenderingServer owns
-	# its lifecycle; freeing a detached GeometryInstance triggers dummy-renderer
-	# mesh queries against an already released RID during headless teardown.
-	presentation.add_child(tree_batch)
-	if tree_batch.multimesh == null or tree_batch.multimesh.instance_count != positions.size():
-		push_error("[VisualPresentationSmoke] Tree crowns must remain batched in a MultiMesh")
-		tree_batch.free()
-		presentation.free()
-		get_tree().quit(1)
-		return
-
-	# Headless Godot uses a dummy RenderingServer; reading MultiMesh instance
-	# transforms back from it returns identity transforms even after writes.
-	# Validate the pure transform function used by the production write path.
-	var first_transform: Transform3D = presentation._tree_instance_transform(0, positions[0], 2.55)
-	var second_transform: Transform3D = presentation._tree_instance_transform(1, positions[1], 2.55)
-	var third_transform: Transform3D = presentation._tree_instance_transform(2, positions[2], 2.55)
-	if first_transform.is_equal_approx(second_transform) or second_transform.is_equal_approx(third_transform):
-		push_error("[VisualPresentationSmoke] Tree instances must have deterministic visual variation; first=%s second=%s third=%s" % [first_transform, second_transform, third_transform])
-		tree_batch.free()
-		presentation.free()
-		get_tree().quit(1)
-		return
-	if first_transform.origin.distance_to(second_transform.origin) < 4.0:
-		push_error("[VisualPresentationSmoke] Tree instance positions were not preserved")
-		tree_batch.free()
-		presentation.free()
-		get_tree().quit(1)
-		return
-
+	# Shoreline stones remain environmental rock detail, not vegetation.
 	var pebble_batch: MultiMeshInstance3D = presentation._create_shoreline_pebble_multimesh()
 	if pebble_batch.multimesh == null or pebble_batch.multimesh.instance_count != 38:
 		push_error("[VisualPresentationSmoke] Shoreline pebbles must be batched into exactly 38 instances")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
 	if not pebble_batch.multimesh.use_colors or pebble_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		push_error("[VisualPresentationSmoke] Shoreline batch must preserve per-instance color and avoid unnecessary pebble shadows")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -776,14 +623,12 @@ func _ready() -> void:
 	if pebble_first.is_equal_approx(pebble_last) or pebble_first.origin.distance_to(pebble_last.origin) < 100.0:
 		push_error("[VisualPresentationSmoke] Shoreline pebble transforms must retain the full coast distribution")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
 	if presentation._shoreline_pebble_color(0).is_equal_approx(presentation._shoreline_pebble_color(1)):
 		push_error("[VisualPresentationSmoke] Shoreline stones must retain per-instance color variation")
 		pebble_batch.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -793,13 +638,12 @@ func _ready() -> void:
 	if warm_fill_light.shadow_enabled or not is_equal_approx(warm_fill_light.light_energy, 0.34):
 		push_error("[VisualPresentationSmoke] Warm secondary sunlight must remain a non-shadowing fill light; the main scene key light is the only shadow source")
 		warm_fill_light.free()
-		tree_batch.free()
 		presentation.free()
 		get_tree().quit(1)
 		return
 	warm_fill_light.free()
 
-	print("[VisualPresentationSmoke] cleanup: compact foliage validation complete")
+	print("[VisualPresentationSmoke] cleanup: vegetation mesh removal validation complete")
 	for presentation_child in presentation.get_children():
 		var child_name := str(presentation_child.name)
 		presentation_child.queue_free()
@@ -808,7 +652,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	presentation.queue_free()
 	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: presentation and canopy batch released")
+	print("[VisualPresentationSmoke] cleanup: presentation released")
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: presentation released")
 	main_instance.queue_free()

@@ -282,18 +282,16 @@ if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGH
     errors.append("Regional highway must remain continuous at the rebuilt X=-85 corridor")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
-    "func _build_shrubland_detail() -> void:",
-    "func _create_shrub_cluster_mesh() -> ArrayMesh:",
-    "CoastalMeadowShrubClusters",
-    "multimesh.use_colors = true",
     "func _create_coastal_water_mesh(",
     "var near_x0 := coast_x0 + shore_offset",
     "var far_x0 := coast_x0 + far_edge if far_edge <= 100.0 else far_edge",
     "var beach_fade := smoothstep(0.0, 30.0, _coastline(z) - x)",
-    "_is_city_road_footprint(x, z)",
 ]:
     if contract not in world_presentation_source:
-        errors.append(f"Coastal continuity and road-clearance contract is missing: {contract}")
+        errors.append(f"Coastal continuity contract is missing: {contract}")
+for removed_contract in ["StylizedFoliageSystem", "TreeRootBases", "TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "PacificPalmTrunks", "PacificPalmCrowns", "_build_tree_belts(", "_build_grass_detail(", "_build_shrubland_detail(", "_build_beach_palms("]:
+    if removed_contract in world_presentation_source:
+        errors.append(f"Removed vegetation mesh renderer is still referenced: {removed_contract}")
 camera_controller_source = (ROOT / "scripts/systems/CameraController.gd").read_text(encoding="utf-8")
 for contract in [
     "camera.far = 4000.0",
@@ -1145,13 +1143,24 @@ if label_update is None or "visible = false" not in label_update.group(0):
 
 world_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for visual_contract in [
-    "TreeContactShadows", "_create_tree_shadow_multimesh",
-    "_create_bark_texture", "_create_foliage_texture",
     "sun.shadow_enabled = false",
     "sun.light_specular = 0.35",
 ]:
     if visual_contract not in world_source:
         errors.append(f"World visual contract is missing: {visual_contract}")
+for removed_path in [
+    "scripts/world/StylizedFoliageSystem.gd",
+    "scripts/world/FoliageSeasonManager.gd",
+]:
+    if (ROOT / removed_path).exists():
+        errors.append(f"Removed vegetation mesh system file still exists: {removed_path}")
+landmark_source = (ROOT / "scripts/world/HighwayLandmarkDistrict.gd").read_text(encoding="utf-8")
+if "StylizedFoliageSystem" in landmark_source or "LandmarkLowPolyFoliage" in landmark_source or "_build_landscaping" in landmark_source:
+    errors.append("Highway landmark must not generate vegetation meshes")
+graphics_source = (ROOT / "scripts/autoload/GraphicsSettingsManager.gd").read_text(encoding="utf-8")
+for removed_setting in ['"grass_instances"', '"shrub_clusters"', '"tree_density"']:
+    if removed_setting in graphics_source:
+        errors.append(f"Graphics settings must not expose a vegetation mesh toggle/budget: {removed_setting}")
 
 # Keep a single shadow-map owner: the main scene key light. The secondary
 # warm sun in WorldPresentation is a non-shadowing fill, not a second sun.
@@ -1170,10 +1179,6 @@ else:
     ]:
         if visual_contract not in key_light.group(1):
             errors.append(f"Main key-light shadow contract is missing: {visual_contract}")
-if "Vector3(0.0, 0.018, 0.0)" not in world_source:
-    errors.append("Tree contact shadows are not anchored immediately above the terrain")
-if "multimesh.use_colors = true" not in world_source:
-    errors.append("Tree instances must use per-instance natural color variation")
 
 # Lawn and mountain GLB assets were intentionally removed.
 if "LawnGroundCover" in world_source or "lawn-patch.glb" in world_source:
@@ -1190,7 +1195,7 @@ for visual_contract in [
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
     "if z < -TERRAIN_HALF_DEPTH or z > TERRAIN_HALF_DEPTH:",
-    "return x <= _coastline(z) - BEACH_WIDTH",
+    "if x > _coastline(z) - BEACH_WIDTH:",
     "func _build_plot_ground_texture_layers() -> void:",
     "Deliberately empty: active and inactive parcels have no overlay meshes",
     "No permanent ownership overlays or parcel borders are rendered",
@@ -1213,19 +1218,11 @@ for visual_contract in [
     "wave_normal_x",
     "FerryGangway",
     "PassengerHarbor",
-    "func _build_beach_palms() -> void:",
-    "func _create_palm_frond_mesh() -> ArrayMesh:",
 
-    "PacificPalmTrunks",
-    "PacificPalmCrowns",
-    "const COASTAL_GREEN_PALETTE :=",
     "material.normal_enabled = true",
     "normal_image.generate_mipmaps()",
-    "Color(\"#587B43\")",
-    "Color(\"#8F9357\")",
     "func _build_creek_channel(",
     "func _build_dirt_tracks(",
-    "func _create_meadow_grass_clump_mesh(",
     "const MEADOW_SHEEP_COUNT := 12",
     "const MEADOW_CATTLE_COUNT := 3",
     "func _build_meadow_livestock()",
@@ -1303,7 +1300,7 @@ starter_world_builder = re.search(r"func _ready\(\).*?(?=\nfunc |\Z)", world_sou
 if starter_world_builder is None:
     errors.append("WorldPresentation must expose its starter-scene composition builder")
 else:
-    for rural_feature in ["_build_dirt_tracks()", "_build_creek_channel()", "_build_meadow_livestock()", "_build_meadow_shrubs_and_stones()"]:
+    for rural_feature in ["_build_dirt_tracks()", "_build_creek_channel()", "_build_meadow_livestock()"]:
         if rural_feature in starter_world_builder.group(0):
             errors.append(f"Rural feature must not appear in the Pacific coastal starter scene: {rural_feature}")
 

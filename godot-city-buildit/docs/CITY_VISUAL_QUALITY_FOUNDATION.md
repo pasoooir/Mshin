@@ -10,9 +10,9 @@ This is a staged art/technical-art plan, not a claim of visual parity with SimCi
 
 - Project settings already select Godot 4.3 and GL Compatibility for desktop and mobile.
 - The starter scene already has a single shadow-casting key DirectionalLight3D, a non-shadowing cool fill, a 46-degree camera FOV, and a mobile-friendly far plane.
-- WorldPresentation builds a 128-division procedural terrain, local grass/sand textures, regional palettes, curved coastline, shallow/deep water, promenade, palm batches, tree belts, and a procedural sky/fog environment.
+- WorldPresentation builds a flat untextured city ground, curved coastline, shallow/deep water, promenade, and procedural sky/fog. Decorative grass, shrub, tree and palm mesh renderers are intentionally removed.
 - Terrain height is intentionally flat inside the initial 48 m owned city footprint and rolls gently outside it. This is correct for build placement, but the terrain currently has no explicit vertex ambient-occlusion term.
-- Tree belts use MultiMesh for roots/trunks/crowns and a separate soft contact-shadow MultiMesh. The current broadleaf belt has one shared crown silhouette with per-instance scale/yaw/lean; palms are a separate silhouette.
+- Tree belts, palm batches and their contact-shadow meshes are no longer part of the runtime scene.
 - RoadSystem already creates connected road arms with asphalt, lane markings, raised curbs and sidewalks in a single ArrayMesh per tile. Its main cost risk is per-tile MeshInstance3D count and every tile casting shadows.
 - HUD.gd is already a large dynamic UI system with custom-drawn badges, icons, panels and production feedback. A wholesale HUD replacement would risk breaking established touch and gameplay contracts.
 - The project includes a visual smoke test and Android/Web CI. The existing visual smoke source still checks legacy meadow helper names; these checks should be retained only while those functions remain intentional compatibility fixtures, and should not be mistaken for proof that the meadow assets are active in the Pacific starter scene.
@@ -30,12 +30,9 @@ Use a clean, sunny, premium stylized 3D look: warm key light, restrained cool fi
 4. Keep the placement grid hidden outside placement/build modes; expansion borders remain a separate state. The first implementation now wires this to building placement and road edit-mode signals.
 5. Verify the coast, highway, terrain, and city plot do not z-fight or expose seams.
 
-### VQ-02 — Vegetation silhouettes and density
-1. Keep the existing MultiMesh pipeline and soft contact-shadow batch.
-2. Add two additional broadleaf crown silhouettes (conical and umbrella/round) as separate shared meshes/batches; retain palms as their own species. Implemented: the starter greenbelt now batches round broadleaf, conifer, umbrella and palm silhouettes separately.
-3. Cluster trees in designed groups and preserve road, plot, beach, and camera sightline exclusions.
-4. Add a distance tier: full geometry near, simplified crown farther away, then fade/cull. Do not add per-tree billboard nodes.
-5. Only one or two batches should cast real shadows; small foliage and distant LOD should not. Repeated city-road tile meshes also skip shadow casting while remaining shadow receivers.
+### VQ-02 — Vegetation rendering disabled
+
+The procedural tree, grass, shrub and palm mesh systems have been removed from the runtime project. No graphics preset may re-enable them. Reintroduction requires a separate explicit product decision and new visual acceptance.
 
 ### VQ-03 — Road presentation and draw-call budget
 1. Preserve the current connected-arm topology and tile connectivity.
@@ -79,13 +76,13 @@ Use a small finite-difference sample around each terrain vertex and multiply the
 - Concrete: roughness 0.88–0.98, metallic 0.0.
 - Painted metal: roughness 0.45–0.7, metallic 0.15–0.45.
 - Glass: use sparingly; avoid expensive transparency on repeated facade windows.
-- Foliage: roughness 0.9–1.0; use vertex colors and shared textures.
+- Foliage material guidance is inactive while vegetation mesh rendering remains disabled.
 
 ### Performance budgets to measure
 
 - Target 30 FPS minimum on a representative mid-range Android device at the default city overview; 60 FPS is the stretch target.
 - Avoid more than one shadowed directional light.
-- Keep foliage, shoreline stones, and repeated props in MultiMesh batches.
+- Keep non-vegetation shoreline stones and repeated props batched; do not generate plant meshes.
 - Track visible draw calls, active shadow casters, mesh surfaces, texture memory, startup build time, and frame-time p95.
 - Web and Android exports must use the same local assets and GL Compatibility path.
 
@@ -99,17 +96,13 @@ Use a small finite-difference sample around each terrain vertex and multiply the
 ### Terrain
 - [ ] Owned build plots remain level and placement coordinates remain exact.
 - [ ] Non-buildable terrain has subtle height variation with no sharp spikes or visible tessellation.
-- [ ] Grass has broad and fine color variation without a repeating obvious tile.
-- [ ] Sand/grass transition is continuous and meets water at the correct datum.
+- [x] No grass mesh or grass texture overlay is rendered on the city ground; the beach/water boundary remains continuous.
 - [ ] Build grid is absent in normal play and legible only in build/placement mode.
 - [ ] Vertex shading adds grounding without black halos or dark seams.
 
 ### Vegetation
-- [ ] At least three distinct tree silhouettes are visible in the starter region, including palms where appropriate. The procedural pipeline now creates separate broadleaf, conifer, umbrella and palm batches.
-- [ ] Scale, yaw, crown width, and color vary without obvious deterministic repetition.
-- [ ] Trees are clustered intentionally and never overlap roads, plots, buildings, or beach access.
-- [ ] Soft contact shadows remain stable and do not look like black discs.
-- [ ] Distant foliage fades without popping.
+- [x] Tree, grass, shrub and palm mesh renderers are removed from the live viewport.
+- [x] Runtime tests assert that city and landmark scenes contain no vegetation MultiMesh batches.
 
 ### Roads
 - [ ] Asphalt width reads correctly at overview and close camera distances.
@@ -129,7 +122,7 @@ Use a small finite-difference sample around each terrain vertex and multiply the
 ### Lighting and rendering
 - [ ] One clear warm key light produces readable directional form.
 - [ ] Fill light lifts shadows without flattening the scene.
-- [ ] Contact shading grounds trees and buildings without excessive darkening.
+- [x] No tree contact-shadow mesh is generated; building shadows remain governed by the existing lighting contract.
 - [ ] Fog adds depth only at distance and does not wash out the city.
 - [ ] No Compatibility-incompatible post-processing is required.
 - [ ] No visible shadow acne, detached shadows, z-fighting, or shoreline gaps.

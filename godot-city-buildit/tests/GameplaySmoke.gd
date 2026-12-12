@@ -917,7 +917,7 @@ func _test_startup_loading_contract() -> void:
 	var overlay_source := world_source.substr(overlay_start, overlay_end - overlay_start) if overlay_start >= 0 and overlay_end > overlay_start else ""
 	_check(overlay_source.contains("No permanent ownership overlays or parcel borders are rendered") and overlay_source.contains("return"), "City expansion must not add permanent ownership fills, borders or textured overlays to the flat ground.")
 	var plot_ground_start := world_source.find("func _build_plot_ground_texture_layers()")
-	var plot_ground_end := world_source.find("func _create_meadow_grass_clump_mesh()", plot_ground_start)
+	var plot_ground_end := world_source.find("func _add_parcel_overlay_vertex(", plot_ground_start)
 	var plot_ground_source := world_source.substr(plot_ground_start, plot_ground_end - plot_ground_start) if plot_ground_start >= 0 and plot_ground_end > plot_ground_start else ""
 	_check(plot_ground_source.contains("Deliberately empty: active and inactive parcels have no overlay meshes") and plot_ground_source.contains("return"), "Active and inactive plots must not generate separate ground meshes or raster/procedural ground overlays.")
 
@@ -1050,7 +1050,7 @@ func _test_camera_gesture_math() -> void:
 	var high_graphics := GraphicsSettingsManager.get_quality_preset("high")
 	_check(float(low_graphics.get("scale", 1.0)) < float(balanced_graphics.get("scale", 0.0)), "Low graphics must render the 3D scene at a smaller internal resolution.")
 	_check(int(low_graphics.get("terrain_divisions", 0)) < int(high_graphics.get("terrain_divisions", 0)), "Low graphics must reduce terrain mesh complexity.")
-	_check(int(low_graphics.get("grass_instances", 0)) < int(high_graphics.get("grass_instances", 0)), "Low graphics must reduce ground-cover instance count.")
+	_check(not low_graphics.has("grass_instances") and not balanced_graphics.has("grass_instances") and not high_graphics.has("grass_instances") and not low_graphics.has("shrub_clusters") and not high_graphics.has("tree_density"), "No graphics tier may enable vegetation mesh instances.")
 	_check(not bool(low_graphics.get("shadows", true)), "Low graphics must disable real-time directional shadows to protect mobile GPUs.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.62, 24.0), 0.56), "Sustained low frame rate must lower 3D resolution without reducing UI resolution.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.50, 60.0), 0.52), "A sustained performance headroom signal must restore resolution gradually without exceeding the mobile baseline.")
@@ -6820,7 +6820,8 @@ func _run_gameplay_test() -> void:
 	_check(WorldPresentationScript.HIGHWAY_LAMP_COUNT == 0, "The motorway must not generate light poles.")
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
-	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") != null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") != null, "Batched coastal palm trees were not generated.")
+	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
+	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
 	_check(HighwaySystemScript.TOTAL_LANE_COUNT == 14, "Permanent entrance highway must provide seven lanes in each direction.")
 	_check(is_equal_approx(HighwaySystemScript.ASPHALT_TOTAL_WIDTH, 52.6), "Permanent highway asphalt must be a genuinely wide fourteen-lane divided-motorway surface.")
 	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, TrafficManager.HIGHWAY_WORLD_X), "The rendered motorway centreline must match the traffic simulation world coordinate.")
@@ -8405,59 +8406,20 @@ func _finish(exit_code: int = 0) -> void:
 
 func _test_world_presentation_mobile_shadow_budget() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_world_presentation_mobile_shadow_budget")
-	var previous_quality := GraphicsSettingsManager.quality
-	if DisplayServer.get_name() == "headless":
-		# Mesh and MultiMesh RIDs are unavailable on the dummy renderer. Keep
-		# the authored shadow/LOD contract under test here; real batch geometry
-		# and visual acceptance remain in visual_presentation_smoke.gd.
-		var presentation_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-		var foliage_source := FileAccess.get_file_as_string("res://scripts/world/StylizedFoliageSystem.gd")
-		_check(presentation_source.contains("func _build_tree_belts(") and presentation_source.contains("func _build_grass_detail("), "World presentation must retain its dedicated tree-belt and grass-detail builders.")
-		_check(foliage_source.contains("TreeCanopies_") and foliage_source.contains("TreeTrunks") and presentation_source.contains("TreeContactShadows"), "Foliage batches must retain separate canopy, trunk and contact-shadow layers.")
-		_check(foliage_source.contains("SHADOW_CASTING_SETTING_OFF") and foliage_source.contains("visibility_range_end"), "Foliage LOD must preserve its authored mobile shadow and visibility budgets.")
-		GraphicsSettingsManager.quality = previous_quality
-		return
-	# This probe verifies the authored foliage/shadow budget, so run it against
-	# the Balanced preset explicitly; the game itself now correctly boots Low.
-	GraphicsSettingsManager.quality = "balanced"
-	var presentation := WorldPresentationScript.new()
-	presentation.name = "MobileShadowBudgetProbe"
-	add_child(presentation)
-	presentation.call("_build_tree_belts")
-	var roots := presentation.get_node_or_null("TreeRootBases") as GeometryInstance3D
-	_check(roots != null, "Tree root-base batch must be present.")
-	if roots != null:
-		_check(roots.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Tree root bases must not render redundant real-time shadows.")
-	var foliage_system := presentation.get_node_or_null("StylizedFoliageSystem") as Node3D
-	_check(foliage_system != null, "Chunked stylized foliage system must be integrated into the live world.")
-	var canopy_batch_count := 0
-	var trunk_batch_count := 0
-	if foliage_system != null:
-		for foliage_node in foliage_system.find_children("*", "MultiMeshInstance3D", true, false):
-			var foliage_batch := foliage_node as MultiMeshInstance3D
-			if foliage_batch.name.begins_with("TreeCanopies_"):
-				canopy_batch_count += 1
-				var is_near_lod := foliage_batch.name.ends_with("_LOD0")
-				var is_shadow_budget_species := foliage_batch.name.begins_with("TreeCanopies_Species0_") or foliage_batch.name.begins_with("TreeCanopies_Species6_")
-				var expected_shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_near_lod and is_shadow_budget_species else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_check(foliage_batch.cast_shadow == expected_shadow, "Only the two authored near-canopy species batches may cast real-time shadows.")
-			elif foliage_batch.name == "TreeTrunks":
-				trunk_batch_count += 1
-				_check(foliage_batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Batched trunk geometry must use the dedicated contact-shadow treatment, not duplicate real-time shadow casters.")
-	_check(canopy_batch_count > 0, "Stylized foliage system must produce chunked canopy LOD MultiMeshes.")
-	_check(trunk_batch_count > 0, "Stylized foliage system must produce chunked crown-aligned trunk MultiMeshes.")
-	var contact_shadows := presentation.get_node_or_null("TreeContactShadows") as MultiMeshInstance3D
-	_check(contact_shadows != null, "Tree contact-shadow batch must remain visible after shadow optimization.")
-	if contact_shadows != null:
-		_check(contact_shadows.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Soft tree contact shadows must not cast into the real-time shadow map.")
-	presentation.call("_build_grass_detail")
-	var grass := presentation.get_node_or_null("ColorfulGrassDetail") as MultiMeshInstance3D
-	_check(grass != null and grass.multimesh != null and grass.multimesh.instance_count > 0, "Natural grass detail must remain instanced and visible.")
-	if grass != null:
-		_check(grass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Tiny grass blades must not add a real-time shadow-caster pass.")
-	presentation.queue_free()
-	GraphicsSettingsManager.quality = previous_quality
-	await get_tree().process_frame
+	var presentation_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
+	_check(not FileAccess.file_exists("res://scripts/world/StylizedFoliageSystem.gd"), "Procedural foliage mesh renderer script must be deleted.")
+	_check(not FileAccess.file_exists("res://scripts/world/FoliageSeasonManager.gd"), "Unused foliage season manager must be deleted with the mesh renderer.")
+	_check(not presentation_source.contains("StylizedFoliageSystem") and not presentation_source.contains("_build_tree_belts(") and not presentation_source.contains("_build_grass_detail(") and not presentation_source.contains("_build_shrubland_detail(") and not presentation_source.contains("_build_beach_palms("), "World presentation must not retain runtime vegetation mesh builders.")
+	_check(not landmark_source.contains("StylizedFoliageSystem") and not landmark_source.contains("LandmarkLowPolyFoliage") and not landmark_source.contains("_build_landscaping"), "Highway landmark must not generate tree or foliage meshes.")
+	for quality_name in GraphicsSettingsManager.get_quality_names():
+		var preset := GraphicsSettingsManager.get_quality_preset(quality_name)
+		_check(not preset.has("grass_instances") and not preset.has("shrub_clusters") and not preset.has("tree_density"), "Graphics tier %s must not expose settings that can re-enable vegetation mesh rendering." % quality_name)
+	var presentation := get_node_or_null("World/WorldPresentation")
+	if presentation != null:
+		for forbidden_name in ["StylizedFoliageSystem", "LandmarkLowPolyFoliage", "TreeRootBases", "TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "PacificPalmTrunks", "PacificPalmCrowns", "AustralianMeadowScrub"]:
+			_check(presentation.find_child(forbidden_name, true, false) == null, "Live world must not contain vegetation mesh node %s." % forbidden_name)
+	print("[GameplaySmokeTrace] PASS _test_world_presentation_mobile_shadow_budget")
 
 func _test_performance_monitor_aggregation() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_performance_monitor_aggregation")

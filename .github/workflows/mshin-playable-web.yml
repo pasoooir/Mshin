@@ -339,7 +339,7 @@ jobs:
             'Finishing the shoreline',
             'Preparing coastal details',
             'Verifying restored roads, buildings and land',
-            'Restoring saved plots and placing optimized low-poly foliage',
+            'Finalizing the city without decorative vegetation meshes',
             'Finalizing your city',
             'City ready'
           ];
@@ -619,8 +619,8 @@ jobs:
           grep -F "[RoadVisualSmoke] PASS" /tmp/godot-road-visual.log
           test -s artifacts/visual-acceptance/05-road-preview.png
           test -s artifacts/visual-acceptance/06-road-committed.png
-          test -s artifacts/visual-acceptance/07-landmark-procedural-trees.png
-          test -s artifacts/visual-acceptance/08-landmark-procedural-trees-clean.png
+          test -s artifacts/visual-acceptance/07-landmark-clear-campus.png
+          test -s artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
 
       - name: Upload real WebGL visual acceptance captures
         if: always()

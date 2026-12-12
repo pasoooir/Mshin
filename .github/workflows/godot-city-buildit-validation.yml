@@ -119,12 +119,6 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-public-architecture-visual.log; then exit 1; fi
           grep -F "[PublicArchitectureVisualSmoke] PASS" /tmp/godot-public-architecture-visual.log
 
-      - name: Stylized foliage geometry, LOD and seasonal smoke test
-        run: |
-          set -o pipefail
-          timeout 60s godot --headless --path godot-city-buildit --script res://tests/foliage_system_smoke.gd 2>&1 | tee /tmp/godot-foliage.log
-          if grep -q "SCRIPT ERROR" /tmp/godot-foliage.log; then exit 1; fi
-          grep -F "[FoliageSystemSmoke] PASS" /tmp/godot-foliage.log
 
       - name: Passenger harbor, Pacific water and ferry unloading smoke test
         run: |
