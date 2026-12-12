@@ -271,17 +271,17 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 520)
+	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 1200)
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#62645F")'):
-		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
+	if not ground_material_source.contains('material.albedo_color = Color("#4A7C59")') or not ground_material_source.contains("material.albedo_texture = noise_texture"):
+		push_error("[VisualPresentationSmoke] City terrain must use the emerald noise-modulated grass material")
 		presentation.free()
 		get_tree().quit(1)
 		return
-	if terrain_vertex_source.contains("set_color") or terrain_vertex_source.contains("set_uv") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
-		push_error("[VisualPresentationSmoke] City terrain vertices must not contain colour fields, UVs or texture coordinates")
+	if not terrain_vertex_source.contains("surface.set_uv(Vector2(point.x, point.z) * 0.07)") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
+		push_error("[VisualPresentationSmoke] City terrain must map seamless grass noise across world-space UVs")
 		presentation.free()
 		get_tree().quit(1)
 		return
