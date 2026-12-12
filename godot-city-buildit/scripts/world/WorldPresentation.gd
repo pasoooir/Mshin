@@ -22,6 +22,7 @@ const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnect
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
+const COMPACT_FOLIAGE_TARGET_TREES := 84
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
@@ -517,7 +518,6 @@ func _build_compact_stylized_nature() -> void:
 	var candidates: Array[Vector3] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261212
-	const TARGET_TREES := 84
 	const X_MIN := -112.0
 	const X_MAX := 92.0
 	const Z_MIN := -152.0
@@ -542,7 +542,7 @@ func _build_compact_stylized_nature() -> void:
 				continue
 			candidates.append(Vector3(x, _terrain_height(x, z), z))
 	candidates.shuffle()
-	for candidate_index in range(mini(TARGET_TREES, candidates.size())):
+	for candidate_index in range(mini(48 if _is_low_graphics() else COMPACT_FOLIAGE_TARGET_TREES, candidates.size())):
 		positions.append(candidates[candidate_index])
 	var foliage_system := StylizedFoliageSystemScript.new()
 	foliage_system.name = "StylizedFoliageSystem"
