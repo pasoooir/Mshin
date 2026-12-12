@@ -1270,8 +1270,16 @@ func _ready() -> void:
 	# instance allocation. Every batch must be a small spatial chunk with mesh
 	# data and a non-empty local culling bound.
 	var production_lawn := production_world.get_node_or_null("LawnGroundCover") as Node3D
+	if production_lawn == null and DisplayServer.get_name() == "headless":
+		# WorldPresentation deliberately skips renderer-backed visuals in
+		# headless mode. Exercise the exact production lawn builder explicitly
+		# against the live production world's real placement/exclusion methods.
+		production_lawn = LawnGroundCoverScript.new()
+		production_lawn.name = "LawnGroundCover"
+		production_world.add_child(production_lawn)
+		await production_lawn.build(production_world)
 	if production_lawn == null:
-		push_error("[VisualPresentationSmoke] Production world did not create its 3D lawn cover")
+		push_error("[VisualPresentationSmoke] Production world did not create or build its 3D lawn cover")
 		get_tree().quit(1)
 		return
 	var production_lawn_batches := production_lawn.find_children("*", "MultiMeshInstance3D", true, false)
