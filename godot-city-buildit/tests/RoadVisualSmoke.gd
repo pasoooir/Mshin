@@ -54,6 +54,33 @@ func _run() -> void:
 	if not await _capture("12-coastal-ground-vegetation.png"):
 		await _finish(1, scene, road_system)
 		return
+
+	# Require a real wide-area 3D lawn carpet, not merely a successfully imported source mesh.
+	var lawn_cover := scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
+	var lawn_instance_count := 0
+	var lawn_chunk_count := 0
+	var lawn_min_x := INF
+	var lawn_max_x := -INF
+	var lawn_min_z := INF
+	var lawn_max_z := -INF
+	if lawn_cover != null:
+		for lawn_node in lawn_cover.find_children("*", "MultiMeshInstance3D", true, false):
+			var lawn_batch := lawn_node as MultiMeshInstance3D
+			if lawn_batch.multimesh == null:
+				continue
+			lawn_chunk_count += 1
+			for lawn_index in range(lawn_batch.multimesh.instance_count):
+				var lawn_position := lawn_batch.multimesh.get_instance_transform(lawn_index).origin
+				lawn_min_x = minf(lawn_min_x, lawn_position.x)
+				lawn_max_x = maxf(lawn_max_x, lawn_position.x)
+				lawn_min_z = minf(lawn_min_z, lawn_position.z)
+				lawn_max_z = maxf(lawn_max_z, lawn_position.z)
+				lawn_instance_count += 1
+	if lawn_instance_count < 1000 or lawn_chunk_count < 10 or lawn_min_x > -250.0 or lawn_max_x < 50.0 or lawn_min_z > -250.0 or lawn_max_z < 250.0:
+		push_error("[RoadVisualSmoke] Imported 3D lawn carpet is not covering the full terrain: instances=%d chunks=%d bounds=(%.1f, %.1f, %.1f, %.1f)." % [lawn_instance_count, lawn_chunk_count, lawn_min_x, lawn_max_x, lawn_min_z, lawn_max_z])
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] Verified full 3D lawn carpet: %d instances in %d chunks; bounds x=[%.1f, %.1f] z=[%.1f, %.1f]." % [lawn_instance_count, lawn_chunk_count, lawn_min_x, lawn_max_x, lawn_min_z, lawn_max_z])
 	camera_rig.current_zoom = 150.0
 	camera_rig.global_position = Vector3(-100.0, 0.0, 0.0)
 	camera_rig.focus_target = camera_rig.global_position
