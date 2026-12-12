@@ -180,7 +180,9 @@ func _ready() -> void:
 		return
 	for foothill_contract in [
 		"func _build_mountain_foothill_transition(parent: Node3D)",
-		"func _foothill_edge_factor(x: float, z: float)",
+		"func _smooth_max_foothill(a: float, b: float, radius: float = 0.18) -> float:",
+		"func _foothill_edge_factor(x: float, z: float) -> float:",
+		"_smooth_max_foothill(_smooth_max_foothill(west, north), south)",
 		"var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)",
 		"var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)",
 		"var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)",
@@ -188,6 +190,15 @@ func _ready() -> void:
 	]:
 		if not mountain_source.contains(foothill_contract):
 			push_error("[VisualPresentationSmoke] Mountain foothill transition contract missing: " + foothill_contract)
+			get_tree().quit(1)
+			return
+	# Numerical corner probes ensure the three skirts form a rounded, elevated
+	# transition instead of collapsing to a flat green patch at their junctions.
+	for corner_probe in [Vector2(-180.0, 180.0), Vector2(-180.0, -180.0)]:
+		var corner_factor := presentation._foothill_edge_factor(corner_probe.x, corner_probe.y)
+		var corner_height := presentation._foothill_vertex(corner_probe.x, corner_probe.y).y
+		if corner_factor < 0.48 or corner_factor > 0.90 or corner_height < 1.0:
+			push_error("[VisualPresentationSmoke] Mountain corner transition collapsed or became over-steep at %s: factor=%.3f height=%.3f" % [str(corner_probe), corner_factor, corner_height])
 			get_tree().quit(1)
 			return
 	print("[VisualPresentationSmoke] Four imported spring massifs and connected three-sided foothill apron preserve the eastern sea opening")
