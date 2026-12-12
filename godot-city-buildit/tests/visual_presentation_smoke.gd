@@ -56,8 +56,8 @@ func _ready() -> void:
 		'const MOUNTAIN_MASSIF_LAYOUT := [',
 		'{"name": "SouthMountainMassif", "position": Vector3(-85.0, 0.0, -610.0), "rotation_y_degrees": 0.0}',
 		'{"name": "NorthMountainMassif", "position": Vector3(-85.0, 0.0, 610.0), "rotation_y_degrees": 0.0}',
-		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -150.0), "rotation_y_degrees": 90.0}',
-		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 150.0), "rotation_y_degrees": 90.0}',
+		'{"name": "WestMountainMassifSouth", "position": Vector3(-500.0, 0.0, -170.0), "rotation_y_degrees": 90.0}',
+		'{"name": "WestMountainMassifNorth", "position": Vector3(-500.0, 0.0, 170.0), "rotation_y_degrees": 90.0}',
 		'massif.rotation_degrees.y = float(massif_data.get("rotation_y_degrees", 0.0))',
 		'massif.scale = Vector3(0.06, 0.0883, 0.0883)',
 		'GeometryInstance3D.SHADOW_CASTING_SETTING_OFF',
@@ -77,8 +77,8 @@ func _ready() -> void:
 	var expected_massifs := {
 		"SouthMountainMassif": Vector3(-85.0, 0.0, -610.0),
 		"NorthMountainMassif": Vector3(-85.0, 0.0, 610.0),
-		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -150.0),
-		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 150.0)
+		"WestMountainMassifSouth": Vector3(-500.0, 0.0, -170.0),
+		"WestMountainMassifNorth": Vector3(-500.0, 0.0, 170.0)
 	}
 	for massif_name in expected_massifs:
 		var massif := mountain_backdrop.get_node_or_null(massif_name) as Node3D
@@ -133,16 +133,16 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var apron_bounds := foothill_apron.mesh.get_aabb()
-	if apron_bounds.position.x > -519.0 or apron_bounds.end.x < 117.0 or apron_bounds.position.z > -641.0 or apron_bounds.end.z < 641.0:
+	if apron_bounds.position.x > -234.0 or apron_bounds.end.x < 94.0 or apron_bounds.position.z > -344.0 or apron_bounds.end.z < 344.0:
 		push_error("[VisualPresentationSmoke] Foothill apron must connect the west, north and south mountain approaches without closing the eastern coast")
 		get_tree().quit(1)
 		return
 	for foothill_contract in [
 		"func _build_mountain_foothill_transition(parent: Node3D)",
 		"func _foothill_edge_factor(x: float, z: float)",
-		"var west := clampf((-412.0 - x) / 108.0, 0.0, 1.0)",
-		"var north := clampf((z - 312.0) / 330.0, 0.0, 1.0)",
-		"var south := clampf((-312.0 - z) / 330.0, 0.0, 1.0)",
+		"var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)",
+		"var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)",
+		"var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)",
 		"material.vertex_color_use_as_albedo = true"
 	]:
 		if not mountain_source.contains(foothill_contract):
