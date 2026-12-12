@@ -815,4 +815,5 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: main scene released")
+	print("[VisualPresentationSmoke] PASS")
 	get_tree().quit(0)
