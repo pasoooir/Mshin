@@ -303,10 +303,18 @@ func _foothill_vertex(x: float, z: float) -> Vector3:
 	var broad := sin(x * 0.021 + z * 0.017) * 0.58
 	var cross := cos(z * 0.031 - x * 0.019) * 0.34
 	var ridge := sin(x * 0.047 - z * 0.039) * cos(z * 0.027 + x * 0.033) * 0.22
-	# Keep the procedural variation restrained so corner samples cannot dip
-	# into a visually flat patch while retaining broad, natural foothill undulation.
+	# The two independently imported massifs leave a broad inner-corner pocket.
+	# A smooth overlap cap raises that pocket between the two toe boundaries;
+	# unlike a flat filler plane, it fades to zero at both the city and GLTF toes.
+	var west := clampf((-112.0 - x) / 123.0, 0.0, 1.0)
+	var north := clampf((z - 136.0) / 209.0, 0.0, 1.0)
+	var south := clampf((-136.0 - z) / 209.0, 0.0, 1.0)
+	var corner_overlap := maxf(minf(west, north), minf(west, south))
+	var corner_cap := sin(clampf(corner_overlap, 0.0, 1.0) * PI) * 1.8
+	# Keep procedural variation restrained so the cap remains smooth and cannot
+	# dip into a visible flat patch at either mountain junction.
 	var relief := clampf(broad + cross + ridge, -0.35, 0.35) * envelope
-	return Vector3(x, maxf(0.0, envelope * 1.65 + relief), z)
+	return Vector3(x, maxf(0.0, envelope * 1.65 + relief + corner_cap), z)
 
 
 func _foothill_color(x: float, z: float) -> Color:
