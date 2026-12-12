@@ -15,8 +15,8 @@ func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
 	var ground_fallback := presentation._create_natural_ground_material()
-	if ground_fallback.albedo_color.g <= ground_fallback.albedo_color.r * 1.2 or ground_fallback.albedo_texture != null:
-		push_error("[VisualPresentationSmoke] Flat city underlay must use a lawn-matched green fallback, not the previous gray ground slab")
+	if not ground_fallback.albedo_color.is_equal_approx(Color("#62645F")) or ground_fallback.albedo_texture != null:
+		push_error("[VisualPresentationSmoke] Flat city underlay must retain one solid neutral-gray material without texture modulation")
 		get_tree().quit(1)
 		return
 	var lawn_chunk_bounds: AABB = LawnGroundCoverScript.get_chunk_culling_aabb(Vector2i(-7, 4))
