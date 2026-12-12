@@ -82,7 +82,7 @@ func build(world: Node3D) -> void:
 			var sample_z := float(z) + TILE_SIZE * 0.5
 			# Reuse the game's live exclusion contract: owned/buildable parcels,
 			# building buffers, roads, highway, beach and coastline stay clear.
-			if bool(world.call("_is_natural_detail_position_allowed", sample_x, sample_z, 0.0)):
+			if _is_tile_allowed(world, sample_x, sample_z):
 				var yaw := PI if ((row_index + column_index) & 1) == 1 else 0.0
 				var placement := Transform3D(Basis(Vector3.UP, yaw), Vector3(sample_x, SURFACE_LIFT, sample_z))
 				placements.append(placement * normalize)
@@ -116,3 +116,24 @@ func build(world: Node3D) -> void:
 	remove_child(source_root)
 	source_root.free()
 	print("[LawnGroundCover] Instanced %d authored lawn patches across eligible inactive terrain" % placements.size())
+
+
+func _is_tile_allowed(world: Node3D, center_x: float, center_z: float) -> bool:
+	# Test the tile center and all four corners so overlap never spills onto a
+	# road, owned parcel, building buffer, beach or coastline exclusion.
+	var half_tile := TILE_SIZE * 0.5
+	for offset in [
+		Vector2.ZERO,
+		Vector2(-half_tile, -half_tile),
+		Vector2(half_tile, -half_tile),
+		Vector2(-half_tile, half_tile),
+		Vector2(half_tile, half_tile)
+	]:
+		if not bool(world.call(
+			"_is_natural_detail_position_allowed",
+			center_x + offset.x,
+			center_z + offset.y,
+			0.0
+		)):
+			return false
+	return true
