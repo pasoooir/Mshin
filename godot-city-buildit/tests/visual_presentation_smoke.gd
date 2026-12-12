@@ -1231,9 +1231,9 @@ func _ready() -> void:
 		if presentation_child is MeshInstance3D:
 			var child_mesh: Mesh = presentation_child.mesh
 			print("[VisualPresentationSmoke] teardown mesh %s: %s" % [child_name, "valid" if child_mesh != null else "NULL"])
-			# Release the RenderingServer mesh RID explicitly before the node is
-			# freed; the headless dummy renderer otherwise queries a null mesh RID.
-			presentation_child.mesh = null
+			# Keep the mesh assigned until the MeshInstance3D is queued for
+			# deletion. Setting mesh=null first invalidates the RenderingServer
+			# RID while the dummy renderer still has a queued teardown reference.
 			child_mesh = null
 		presentation_child.queue_free()
 		await get_tree().process_frame
