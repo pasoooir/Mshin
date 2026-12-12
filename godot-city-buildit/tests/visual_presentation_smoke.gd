@@ -70,8 +70,8 @@ func _ready() -> void:
 			return
 	presentation._build_mountain_backdrop()
 	var mountain_backdrop := presentation.get_node_or_null("DistantMountainBackdrop") as Node3D
-	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 4:
-		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments enclosing the inland west/north/south sides while leaving the eastern sea open")
+	if mountain_backdrop == null or mountain_backdrop.get_child_count() != 5:
+		push_error("[VisualPresentationSmoke] Backdrop must contain four imported segments plus one connected three-sided foothill apron")
 		get_tree().quit(1)
 		return
 	var expected_massifs := {
@@ -116,7 +116,40 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] %s lost its original imported spring materials" % massif_name)
 			get_tree().quit(1)
 			return
-	print("[VisualPresentationSmoke] Four imported spring massifs enclose the west/north/south sides and preserve the eastern sea opening")
+	var foothill_apron := mountain_backdrop.get_node_or_null("MountainFoothillTransition") as MeshInstance3D
+	if foothill_apron == null or foothill_apron.mesh == null or foothill_apron.mesh.get_surface_count() != 1:
+		push_error("[VisualPresentationSmoke] Three-sided mountain foothill transition mesh is missing")
+		get_tree().quit(1)
+		return
+	var foothill_arrays := foothill_apron.mesh.surface_get_arrays(0)
+	var foothill_vertices: PackedVector3Array = foothill_arrays[Mesh.ARRAY_VERTEX]
+	var foothill_colors: PackedColorArray = foothill_arrays[Mesh.ARRAY_COLOR]
+	if foothill_vertices.size() < 20000 or foothill_colors.size() != foothill_vertices.size():
+		push_error("[VisualPresentationSmoke] Foothill apron must have dense continuous geometry and per-vertex terrain blending")
+		get_tree().quit(1)
+		return
+	if not foothill_apron.material_override is StandardMaterial3D or not (foothill_apron.material_override as StandardMaterial3D).vertex_color_use_as_albedo:
+		push_error("[VisualPresentationSmoke] Foothill apron must render its gradual grass-to-mountain vertex palette")
+		get_tree().quit(1)
+		return
+	var apron_bounds := foothill_apron.mesh.get_aabb()
+	if apron_bounds.position.x > -519.0 or apron_bounds.end.x < 117.0 or apron_bounds.position.z > -641.0 or apron_bounds.end.z < 641.0:
+		push_error("[VisualPresentationSmoke] Foothill apron must connect the west, north and south mountain approaches without closing the eastern coast")
+		get_tree().quit(1)
+		return
+	for foothill_contract in [
+		"func _build_mountain_foothill_transition(parent: Node3D)",
+		"func _foothill_edge_factor(x: float, z: float)",
+		"var west := clampf((-412.0 - x) / 108.0, 0.0, 1.0)",
+		"var north := clampf((z - 312.0) / 330.0, 0.0, 1.0)",
+		"var south := clampf((-312.0 - z) / 330.0, 0.0, 1.0)",
+		"material.vertex_color_use_as_albedo = true"
+	]:
+		if not mountain_source.contains(foothill_contract):
+			push_error("[VisualPresentationSmoke] Mountain foothill transition contract missing: " + foothill_contract)
+			get_tree().quit(1)
+			return
+	print("[VisualPresentationSmoke] Four imported spring massifs and connected three-sided foothill apron preserve the eastern sea opening")
 	var imported_nature_source := FileAccess.get_file_as_string("res://scripts/world/AuthoredNatureAssetSystem.gd")
 	for nature_contract in [
 		"var tree_count := 90 if quality == \"low\" else (160 if quality == \"balanced\" else 200)",
