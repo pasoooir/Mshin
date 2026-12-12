@@ -15,7 +15,7 @@ const PALM_LEAF_HIGHLIGHT := Color("#3D6B4A")
 
 const PALM_COUNT := 27
 const PALM_COAST_OFFSET := 20.0
-const PALM_CROWN_FRONDS := 9
+const PALM_CROWN_FRONDS := 11
 
 var _world_presentation: Node3D
 
@@ -109,12 +109,12 @@ func _create_grass_base_plane() -> void:
 func _create_grass_material() -> StandardMaterial3D:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.028
-	noise.fractal_octaves = 3
-	noise.fractal_gain = 0.48
+	noise.frequency = 0.014
+	noise.fractal_octaves = 4
+	noise.fractal_gain = 0.62
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
-	ramp.colors = PackedColorArray([GRASS_DARK, GRASS, GRASS_LIGHT])
+	ramp.colors = PackedColorArray([Color("#355F43"), GRASS, Color("#6B9877")])
 	var noise_texture := NoiseTexture2D.new()
 	noise_texture.noise = noise
 	noise_texture.color_ramp = ramp
@@ -128,7 +128,7 @@ func _create_grass_material() -> StandardMaterial3D:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color.WHITE
 	material.albedo_texture = noise_texture
-	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
+	material.uv1_scale = Vector3(7.0, 7.0, 1.0)
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -155,7 +155,7 @@ func _create_palm_batches() -> void:
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.20
 	trunk_mesh.bottom_radius = 0.30
-	trunk_mesh.height = 8.0
+	trunk_mesh.height = 8.8
 	trunk_mesh.radial_segments = 7
 	var trunk_batch := MultiMeshInstance3D.new()
 	trunk_batch.name = "CoconutPalmTrunkBatch"
@@ -193,14 +193,14 @@ func _create_palm_batches() -> void:
 		var trunk_basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
 		trunk_batch.multimesh.set_instance_transform(
 			tree_index,
-			Transform3D(trunk_basis, position + Vector3(0.0, 4.0 * scale, 0.0))
+			Transform3D(trunk_basis, position + Vector3(0.0, 4.4 * scale, 0.0))
 		)
 		trunk_batch.multimesh.set_instance_color(tree_index, PALM_TRUNK.lerp(Color("#8B6B4A"), float(tree_index % 4) / 8.0))
 		for frond in range(PALM_CROWN_FRONDS):
 			var angle := yaw + TAU * float(frond) / float(PALM_CROWN_FRONDS)
 			var leaf_scale := scale * (0.9 + float((tree_index + frond) % 3) * 0.08)
 			var leaf_basis := Basis(Vector3.UP, angle).scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
-			var leaf_origin := position + Vector3(0.0, 7.8 * scale, 0.0)
+			var leaf_origin := position + Vector3(0.0, 8.5 * scale, 0.0)
 			leaf_batch.multimesh.set_instance_transform(leaf_index, Transform3D(leaf_basis, leaf_origin))
 			leaf_batch.multimesh.set_instance_color(leaf_index, PALM_LEAF if frond % 2 == 0 else PALM_LEAF_HIGHLIGHT)
 			leaf_index += 1
@@ -211,10 +211,13 @@ func _create_palm_batches() -> void:
 	add_child(leaf_batch)
 
 func _build_palm_frond_mesh() -> ArrayMesh:
-	# Tapered downward-curving leaf blades replace the old straight PrismMesh bars.
-	const SEGMENTS := 10
-	const LENGTH := 4.8
-	const MAX_HALF_WIDTH := 0.34
+	# Build a feathered coconut frond: a curved central rachis with paired,
+	# individually tapered leaflets. This remains legible from mobile camera
+	# angles instead of collapsing into thin straight bars.
+	const SEGMENTS := 14
+	const LENGTH := 5.8
+	const RACHIS_HALF_WIDTH := 0.055
+	const LEAFLET_PAIRS := 10
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for segment in range(SEGMENTS):
@@ -222,20 +225,39 @@ func _build_palm_frond_mesh() -> ArrayMesh:
 		var t1 := float(segment + 1) / float(SEGMENTS)
 		var z0 := t0 * LENGTH
 		var z1 := t1 * LENGTH
-		var y0 := -1.65 * pow(t0, 1.45)
-		var y1 := -1.65 * pow(t1, 1.45)
-		var w0 := MAX_HALF_WIDTH * pow(maxf(0.0, sin(PI * (0.08 + t0 * 0.88))), 0.72)
-		var w1 := MAX_HALF_WIDTH * pow(maxf(0.0, sin(PI * (0.08 + t1 * 0.88))), 0.72)
-		var center0 := Vector3(0.0, y0 + 0.035, z0)
-		var left0 := Vector3(-w0, y0, z0)
-		var right0 := Vector3(w0, y0, z0)
-		var center1 := Vector3(0.0, y1 + 0.035, z1)
-		var left1 := Vector3(-w1, y1, z1)
-		var right1 := Vector3(w1, y1, z1)
-		for vertex in [left0, center0, left1, left1, center0, center1, center0, right0, center1, center1, right0, right1]:
-			surface.add_vertex(vertex)
+		var y0 := -2.05 * pow(t0, 1.38)
+		var y1 := -2.05 * pow(t1, 1.38)
+		var half_width0 := RACHIS_HALF_WIDTH * (1.0 - t0 * 0.72)
+		var half_width1 := RACHIS_HALF_WIDTH * (1.0 - t1 * 0.72)
+		var rachis_color := PALM_LEAF_HIGHLIGHT
+		_add_frond_triangle(surface, Vector3(-half_width0, y0 + 0.035, z0), Vector3(half_width0, y0 + 0.035, z0), Vector3(-half_width1, y1 + 0.035, z1), rachis_color)
+		_add_frond_triangle(surface, Vector3(half_width0, y0 + 0.035, z0), Vector3(half_width1, y1 + 0.035, z1), Vector3(-half_width1, y1 + 0.035, z1), rachis_color)
+
+	for pair_index in range(LEAFLET_PAIRS):
+		var t := 0.12 + float(pair_index) / float(LEAFLET_PAIRS - 1) * 0.76
+		var z := t * LENGTH
+		var spine_y := -2.05 * pow(t, 1.38)
+		var taper := pow(maxf(0.0, sin(PI * (0.12 + t * 0.76))), 0.72)
+		var leaflet_length := 0.48 + taper * 1.05
+		for side in [-1.0, 1.0]:
+			var base := Vector3(0.0, spine_y + 0.02, z)
+			var inner_edge := Vector3(side * leaflet_length * 0.58, spine_y - 0.03, z + 0.12)
+			var outer_edge := Vector3(side * leaflet_length, spine_y - 0.38 - taper * 0.12, z + 0.34)
+			var tip := Vector3(side * leaflet_length * 0.82, spine_y - 0.55 - taper * 0.18, z + 0.56)
+			var leaflet_color := PALM_LEAF if (pair_index + int(side)) % 3 != 0 else PALM_LEAF_HIGHLIGHT
+			_add_frond_triangle(surface, base, inner_edge, tip, leaflet_color)
+			_add_frond_triangle(surface, base, tip, outer_edge, leaflet_color)
 	surface.generate_normals()
 	return surface.commit()
+
+
+func _add_frond_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
+	surface.set_color(color)
+	surface.add_vertex(a)
+	surface.set_color(color)
+	surface.add_vertex(b)
+	surface.set_color(color)
+	surface.add_vertex(c)
 
 
 func _terrain_height_at(x: float, z: float) -> float:
@@ -291,8 +313,10 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 		for segment in range(SEGMENTS + 1):
 			var u := float(segment) / float(SEGMENTS)
 			var x := (u - 0.5) * width
-			var peak_noise := sin(u * 15.0 + float(seed_value) * 0.11) * 0.10 + cos(u * 27.0 + float(seed_value) * 0.07) * 0.045
-			var peak_shape := pow(maxf(0.0, sin(u * PI)), 0.68) * (0.88 + peak_noise)
+			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
+			var peak_envelope := pow(maxf(0.0, sin(u * PI)), 0.82)
+			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
+			var peak_shape := peak_envelope * secondary_peaks * (0.88 + peak_noise)
 			var y := height * peak_shape * depth_shape
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
