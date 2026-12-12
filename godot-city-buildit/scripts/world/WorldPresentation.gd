@@ -21,6 +21,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const AuthoredNatureAssetSystemScript = preload("res://scripts/world/AuthoredNatureAssetSystem.gd")
+const LawnGroundCoverScript = preload("res://scripts/world/LawnGroundCover.gd")
 const StylizedFoliageSystemScript = preload("res://scripts/world/StylizedFoliageSystem.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 
@@ -501,7 +502,7 @@ func _refresh_quality_scaled_nature() -> void:
 	for node_name in [
 		"TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem",
 		"CoastalMeadowShrubClusters", "ColorfulGrassDetail",
-		"AuthoredGrassTextureCover", "ImportedNatureAssets"
+		"AuthoredGrassTextureCover", "ImportedNatureAssets", "LawnGroundCover"
 	]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -510,6 +511,10 @@ func _refresh_quality_scaled_nature() -> void:
 	nature_system.name = "ImportedNatureAssets"
 	add_child(nature_system)
 	nature_system.build(self, _quality_preset())
+	var lawn_cover := LawnGroundCoverScript.new()
+	lawn_cover.name = "LawnGroundCover"
+	add_child(lawn_cover)
+	lawn_cover.build(self)
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
