@@ -289,9 +289,32 @@ for contract in [
 ]:
     if contract not in world_presentation_source:
         errors.append(f"Coastal continuity contract is missing: {contract}")
-for removed_contract in ["StylizedFoliageSystem", "TreeRootBases", "TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "PacificPalmTrunks", "PacificPalmCrowns", "_build_tree_belts(", "_build_grass_detail(", "_build_shrubland_detail(", "_build_beach_palms("]:
-    if removed_contract in world_presentation_source:
-        errors.append(f"Removed vegetation mesh renderer is still referenced: {removed_contract}")
+biome_source = (ROOT / "scripts/world/CoastalBiome.gd").read_text(encoding="utf-8")
+for biome_contract in [
+    "func _create_grass_base_plane() -> void:",
+    "PlaneMesh.new()",
+    'Color("#4A7C59")',
+    "NoiseTexture2D.new()",
+    "noise_texture.seamless = true",
+    "func _create_palm_batches() -> void:",
+    "MultiMeshInstance3D.new()",
+    'Color("#6B4E31")',
+    'Color("#2E5A3C")',
+    "func _create_mountain_backdrop() -> void:",
+    "func _build_ridge_mesh(",
+    'Color("#2F4A38")',
+    'Color("#7A8A85")',
+    "func _configure_environment() -> void:",
+    'Color("#A8C5B0")',
+    'Color("#B8C9C0")',
+    "environment.glow_intensity = 0.28",
+    "environment.ssao_enabled = true",
+    "environment.ssil_enabled = true",
+]:
+    if biome_contract not in biome_source:
+        errors.append(f"Procedural coastal biome contract is missing: {biome_contract}")
+if 'const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")' not in world_presentation_source or "coastal_biome.build(self)" not in world_presentation_source:
+    errors.append("Procedural coastal biome is not integrated into WorldPresentation")
 camera_controller_source = (ROOT / "scripts/systems/CameraController.gd").read_text(encoding="utf-8")
 for contract in [
     "camera.far = 4000.0",
@@ -1189,8 +1212,6 @@ if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_mea
     errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
     "func _create_natural_ground_material() -> StandardMaterial3D:",
-    "material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-    'material.albedo_color = Color("#62645F")',
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
