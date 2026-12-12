@@ -3,6 +3,7 @@ extends Node
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 const OUTPUT_DIR := "artifacts/visual-acceptance"
 
 func _ready() -> void:
@@ -79,7 +80,7 @@ func _run() -> void:
 	var visible_palm_count := 0
 	var palm_crowns := biome.get_node_or_null("CoconutPalmCrownBatch") as MultiMeshInstance3D
 	if palm_crowns != null and palm_crowns.multimesh != null:
-		var fronds_per_tree := 7
+		var fronds_per_tree := CoastalBiomeScript.PALM_CROWN_FRONDS
 		for instance_index in range(0, palm_crowns.multimesh.instance_count, fronds_per_tree):
 			var crown_transform := palm_crowns.multimesh.get_instance_transform(instance_index)
 			var crown_world_position := palm_crowns.global_transform * crown_transform.origin
@@ -90,6 +91,82 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	print("[RoadVisualSmoke] CoastalBiome startup visibility PASS: mountains=%d palms=%d" % [visible_mountain_count, visible_palm_count])
+	var palm_frond_mesh := palm_crowns.multimesh.mesh as ArrayMesh if palm_crowns != null and palm_crowns.multimesh != null else null
+	if palm_frond_mesh == null or palm_frond_mesh.get_aabb().size.x < 2.6 or palm_frond_mesh.get_aabb().size.z < 5.5 or palm_frond_mesh.get_aabb().size.y < 1.8:
+		push_error("[RoadVisualSmoke] Palm crowns are still straight bars, not curved fronds.")
+		await _finish(1, scene, road_system)
+		return
+	var build_grid := scene.get_node_or_null("World/WorldPresentation/BuildablePlotGrid") as Node3D
+	var road_grid := scene.get_node_or_null("World/WorldPresentation/RoadPlacementGrid") as Node3D
+	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
+	var citizen_feedback := scene.get_node_or_null("CitizenFeedback") as CanvasLayer
+	var saved_hud: bool = hud.visible
+	var saved_guide: bool = tutorial_guide.visible if tutorial_guide != null else false
+	var saved_feedback: bool = citizen_feedback.visible if citizen_feedback != null else false
+	var saved_grid: bool = build_grid.visible if build_grid != null else false
+	var saved_road_grid: bool = road_grid.visible if road_grid != null else false
+	hud.visible = false
+	if tutorial_guide != null:
+		tutorial_guide.visible = false
+	if citizen_feedback != null:
+		citizen_feedback.visible = false
+	if build_grid != null:
+		build_grid.visible = false
+	if road_grid != null:
+		road_grid.visible = false
+	camera_rig.global_position = Vector3(-150.0, 0.0, 80.0)
+	camera_rig.current_zoom = 100.0
+	camera_rig.camera_pitch_degrees = 89.99
+	camera_rig.orbit_pivot.rotation_degrees.y = 0.0
+	camera_rig._update_camera_transform()
+	for _frame in range(4):
+		await get_tree().process_frame
+	if not await _capture("08-emerald-ground.png"):
+		await _finish(1, scene, road_system)
+		return
+	var mountain_views := [
+		{"label": "north", "yaw": 0.0},
+		{"label": "northwest", "yaw": 45.0},
+		{"label": "northeast", "yaw": -45.0},
+		{"label": "west", "yaw": 90.0},
+		{"label": "east", "yaw": -90.0}
+	]
+	camera_rig.global_position = Vector3.ZERO
+	camera_rig.current_zoom = 150.0
+	camera_rig.camera_pitch_degrees = 48.0
+	for mountain_view in mountain_views:
+		camera_rig.orbit_pivot.rotation_degrees.y = float(mountain_view.yaw)
+		camera_rig._update_camera_transform()
+		for _frame in range(4):
+			await get_tree().process_frame
+		var visible_direction := _count_visible_mountain_ridges(biome, startup_camera, viewport_rect)
+		if visible_direction < 1:
+			push_error("[RoadVisualSmoke] No mountain ridge visible toward %s." % mountain_view.label)
+			await _finish(1, scene, road_system)
+			return
+		if not await _capture("09-mountains-%s.png" % mountain_view.label):
+			await _finish(1, scene, road_system)
+			return
+		print("[RoadVisualSmoke] Mountain direction %s PASS: %d ridges" % [mountain_view.label, visible_direction])
+	camera_rig.global_position = Vector3(55.0, 0.0, 42.0)
+	camera_rig.current_zoom = 65.0
+	camera_rig.camera_pitch_degrees = 48.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -90.0
+	camera_rig._update_camera_transform()
+	for _frame in range(4):
+		await get_tree().process_frame
+	if not await _capture("14-coconut-palm-detail.png"):
+		await _finish(1, scene, road_system)
+		return
+	hud.visible = saved_hud
+	if tutorial_guide != null:
+		tutorial_guide.visible = saved_guide
+	if citizen_feedback != null:
+		citizen_feedback.visible = saved_feedback
+	if build_grid != null:
+		build_grid.visible = saved_grid
+	if road_grid != null:
+		road_grid.visible = saved_road_grid
 	# The initial/tutorial gameplay camera intentionally frames the central
 	# buildable city and coastline; the removed mountain backdrop is not part of
 	# the startup composition or this road-visual acceptance test.
@@ -167,7 +244,6 @@ func _run() -> void:
 	# The road-marking comparison must sample unobstructed world pixels.
 	# The production tutorial coach intentionally overlays the starter-road
 	# area, so hide that presentation layer for this isolated visual acceptance.
-	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
 	if tutorial_guide != null:
 		tutorial_guide.hide()
 	# Frame the newly built road itself, not the distant city overview. The
@@ -544,6 +620,19 @@ func _finish(exit_code: int, scene: Node, road_system: Node) -> void:
 	await RenderingServer.frame_post_draw
 	# Quit on a deferred call so _run() first releases its local references.
 	get_tree().call_deferred("quit", exit_code)
+func _count_visible_mountain_ridges(biome: Node3D, camera: Camera3D, viewport_rect: Rect2) -> int:
+	var visible_count := 0
+	for biome_child in biome.get_children():
+		if not str(biome_child.name).begins_with("MountainRange") or not (biome_child is MeshInstance3D):
+			continue
+		var ridge := biome_child as MeshInstance3D
+		if ridge.mesh == null:
+			continue
+		var ridge_aabb := ridge.mesh.get_aabb()
+		var peak_world := ridge.to_global(Vector3(0.0, ridge_aabb.position.y + ridge_aabb.size.y, 0.0))
+		if not camera.is_position_behind(peak_world) and viewport_rect.has_point(camera.unproject_position(peak_world)):
+			visible_count += 1
+	return visible_count
 
 func _capture(file_name: String) -> bool:
 	var workspace := OS.get_environment("GITHUB_WORKSPACE")
