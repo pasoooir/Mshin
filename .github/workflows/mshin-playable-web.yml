@@ -188,6 +188,10 @@ jobs:
             stageLog('Chromium launched');
             context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
             page = await context.newPage();
+            // SwiftShader canvas readback can take about a minute for a real
+            // WebGL frame on hosted runners. Keep the visual capture gate strict,
+            // but do not fail it at Playwright's 30 s default locator timeout.
+            page.setDefaultTimeout(90000);
           // Preserve the WebGL drawing buffer so Chromium can export the actual
           // game canvas directly. page.screenshot() invokes SwiftShader's
           // compositor readback and can hang for 30s on hosted Linux runners.
