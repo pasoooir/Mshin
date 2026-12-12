@@ -801,9 +801,9 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
 	ramp.colors = PackedColorArray([
-		Color(0.78, 0.86, 0.78, 1.0),
-		Color(0.92, 0.97, 0.89, 1.0),
-		Color(1.0, 1.0, 0.96, 1.0)
+		Color("#3E6B4A"),
+		Color("#4A7C59"),
+		Color("#5B8C6A")
 	])
 	var noise_texture := NoiseTexture2D.new()
 	noise_texture.noise = noise
@@ -812,7 +812,7 @@ func _create_natural_ground_material() -> StandardMaterial3D:
 	noise_texture.height = 512
 	noise_texture.seamless = true
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#4A7C59")
+	material.albedo_color = Color.WHITE
 	material.albedo_texture = noise_texture
 	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
 	material.roughness = 1.0
