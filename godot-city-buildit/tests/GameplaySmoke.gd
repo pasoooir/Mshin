@@ -6804,16 +6804,10 @@ func _run_gameplay_test() -> void:
 	var input_node = get_node("CityInput")
 	var world = get_node_or_null("World")
 	_check(world != null and world.get_node_or_null("WorldPresentation/NaturalTerrain") != null, "Natural terrain was not generated.")
-	# Distant imported mountain scenery frames the inland perimeter; the starter city
-	# still excludes near-city rock outcrops and keeps its buildable ground flat.
-	var world_presentation_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	if DisplayServer.get_name() == "headless":
-		# Headless WorldPresentation intentionally creates lightweight markers only;
-		# verify the production builder is wired without requiring render nodes.
-		_check(world_presentation_source.contains("_build_mountain_backdrop()") and world_presentation_source.contains("func _build_mountain_backdrop()"), "The distant mountain backdrop builder must be wired into world startup.")
-	else:
-		_check(world != null and world.get_node_or_null("WorldPresentation/DistantMountainBackdrop") != null, "The distant mountain backdrop was not instantiated.")
-	_check(world_presentation_source.contains("func _build_mountain_backdrop()") and not world_presentation_source.contains("_build_near_city_rock_outcrops"), "Distant mountain scenery must be generated without adding near-city rock outcrops.")
+	# The requested asset cleanup intentionally leaves the base terrain and coast,
+	# while removing all authored mountain backdrop geometry.
+	_check(not world_presentation_source.contains("mountain_new.glb") and not world_presentation_source.contains("mountain-range.glb") and not world_presentation_source.contains("DistantMountainBackdrop") and not world_presentation_source.contains("_build_mountain_backdrop"), "Removed mountain assets must not be referenced or instantiated.")
+	_check(world != null and world.get_node_or_null("WorldPresentation/DistantMountainBackdrop") == null, "Removed mountain backdrop must not exist in the scene tree.")
 	var camera_rig := get_node_or_null("CameraRig")
 	await _test_mixed_hud_world_touch_isolation(input_node, camera_rig)
 	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("max_zoom")), 150.0), "The city camera must expose enough zoom-out range beyond its 84 m opening overview.")

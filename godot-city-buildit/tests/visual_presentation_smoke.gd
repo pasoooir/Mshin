@@ -322,7 +322,7 @@ func _ready() -> void:
 		"func configure_tree_positions(",
 		"func _build_chunk_trunks("
 	]:
-		if not foliage_source.contains(foliage_contract):
+		if not startup_foliage_source.contains(foliage_contract):
 			push_error("[VisualPresentationSmoke] Optimized low-poly foliage/LOD contract missing: " + foliage_contract)
 			get_tree().quit(1)
 			return
