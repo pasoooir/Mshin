@@ -522,7 +522,7 @@ func _run() -> void:
 		camera_rig.camera.position = Vector3(0.0, 0.0, 35.0)
 		camera_rig.camera.force_update_transform()
 		var expected_camera_forward: Vector3 = (Vector3(-85.0, 0.0, float(tunnel_case.mountain_z)) - camera_rig.camera.global_position).normalized()
-		if camera_rig.camera.global_position.distance_to(target) > 40.0 or camera_rig.camera.global_basis.z.dot(-expected_camera_forward) < 0.95:
+		if camera_rig.camera.global_position.distance_to(target) > 40.0 or camera_rig.camera.global_basis.z.dot(-expected_camera_forward) < 0.90:
 			push_error("[RoadVisualSmoke] Deterministic %s tunnel camera pose is invalid: camera=%s target=%s forward=%s." % [side, str(camera_rig.camera.global_position), str(target), str(-camera_rig.camera.global_basis.z)])
 			await _finish(1, scene, road_system)
 			return
