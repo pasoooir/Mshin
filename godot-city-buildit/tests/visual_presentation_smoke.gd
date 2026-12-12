@@ -244,7 +244,7 @@ func _ready() -> void:
 		"if _is_plot_grass_position_allowed(x, z, coast_clearance):",
 		"if LandExpansionManager.is_cell_unlocked(cell):",
 		"BuildManager.building_at_cell(cell + Vector2i(offset_x, offset_z))",
-		"const NATURE_BELT_MIN_X := -128.0",
+		"const NATURE_BELT_MIN_X := -96.0",
 		"const NATURE_BELT_MAX_X := 104.0",
 		"const NATURE_BELT_HALF_DEPTH := 160.0",
 		"var x_min := NATURE_BELT_MIN_X",
@@ -281,7 +281,7 @@ func _ready() -> void:
 	for row in range(4):
 		for column in range(4):
 			sector_probe_points.append(Vector2(
-				lerpf(-128.0, 104.0, (float(column) + 0.5) / 4.0),
+				lerpf(-96.0, 104.0, (float(column) + 0.5) / 4.0),
 				lerpf(-160.0, 160.0, (float(row) + 0.5) / 4.0)
 			))
 	sector_probe_points.reverse()
@@ -290,7 +290,7 @@ func _ready() -> void:
 	for sector_index in range(mini(16, sector_ordered.size())):
 		var point: Vector2 = sector_ordered[sector_index]
 		var sector_key := Vector2i(
-			clampi(floori((point.x + 128.0) / 232.0 * 4.0), 0, 3),
+			clampi(floori((point.x + 96.0) / 200.0 * 4.0), 0, 3),
 			clampi(floori((point.y + 160.0) / 320.0 * 4.0), 0, 3)
 		)
 		first_pass_sectors[sector_key] = true
