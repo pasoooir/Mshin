@@ -56,7 +56,7 @@ func build(world: Node3D) -> void:
 	var bounds_max := Vector3(-INF, -INF, -INF)
 	for node in mesh_nodes:
 		var mesh_instance := node as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null or not mesh_instance.visible:
+		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
 		var local_transform := root_3d.global_transform.affine_inverse() * mesh_instance.global_transform
 		var mesh_bounds := mesh_instance.mesh.get_aabb()
@@ -75,10 +75,11 @@ func build(world: Node3D) -> void:
 			"material": mesh_instance.material_override
 		})
 	if parts.is_empty():
-		push_warning("[LawnGroundCover] lawn-patch.glb contains no renderable mesh parts")
+		push_error("[LawnGroundCover] lawn-patch.glb imported, but no MeshInstance3D with a valid Mesh was collected")
 		remove_child(source_root)
 		source_root.free()
 		return
+	print("[LawnGroundCover] Collected %d renderable GLB mesh parts from %s" % [parts.size(), str(source_root.get_class())])
 	var source_size := bounds_max - bounds_min
 	if source_size.x <= 0.001 or source_size.z <= 0.001:
 		push_warning("[LawnGroundCover] lawn-patch.glb has invalid horizontal bounds: %s" % str(source_size))
