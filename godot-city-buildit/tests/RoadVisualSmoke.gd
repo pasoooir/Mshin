@@ -403,8 +403,13 @@ func _run() -> void:
 		var landmark_batch := landmark_batch_node as MultiMeshInstance3D
 		if landmark_batch.multimesh != null:
 			landmark_instance_count += landmark_batch.multimesh.instance_count
-	if landmark_instance_count != 6:
-		push_error("[RoadVisualSmoke] Landmark low-poly foliage must render six batched tree instances; found %d." % landmark_instance_count)
+	# Each curated tree is represented by three distance-LOD canopy instances
+	# plus one trunk instance. The public tree count remains the authoritative
+	# count of six physical trees; the renderer therefore exposes 24 batched
+	# MultiMesh instances (6 trees x 4 render representations).
+	var expected_landmark_render_instances := int(landmark_foliage.get("_tree_count")) * 4
+	if landmark_instance_count != expected_landmark_render_instances:
+		push_error("[RoadVisualSmoke] Landmark foliage render batches must contain %d instances (three canopy LODs plus trunk per tree); found %d." % [expected_landmark_render_instances, landmark_instance_count])
 		await _finish(1, scene, road_system)
 		return
 	for obsolete_name in ["LandscapePlanter_00", "LandscapeTreeTrunk_00", "LandscapeTreeCrown_00"]:
