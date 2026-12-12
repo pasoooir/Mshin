@@ -917,7 +917,7 @@ func _test_startup_loading_contract() -> void:
 	var overlay_source := world_source.substr(overlay_start, overlay_end - overlay_start) if overlay_start >= 0 and overlay_end > overlay_start else ""
 	_check(overlay_source.contains("No permanent ownership overlays or parcel borders are rendered") and overlay_source.contains("return"), "City expansion must not add permanent ownership fills, borders or textured overlays to the flat ground.")
 	var plot_ground_start := world_source.find("func _build_plot_ground_texture_layers()")
-	var plot_ground_end := world_source.find("func _create_meadow_grass_clump_mesh()", plot_ground_start)
+	var plot_ground_end := world_source.find("func _create_natural_ground_material()", plot_ground_start)
 	var plot_ground_source := world_source.substr(plot_ground_start, plot_ground_end - plot_ground_start) if plot_ground_start >= 0 and plot_ground_end > plot_ground_start else ""
 	_check(plot_ground_source.contains("Deliberately empty: active and inactive parcels have no overlay meshes") and plot_ground_source.contains("return"), "Active and inactive plots must not generate separate ground meshes or raster/procedural ground overlays.")
 
@@ -1050,7 +1050,7 @@ func _test_camera_gesture_math() -> void:
 	var high_graphics := GraphicsSettingsManager.get_quality_preset("high")
 	_check(float(low_graphics.get("scale", 1.0)) < float(balanced_graphics.get("scale", 0.0)), "Low graphics must render the 3D scene at a smaller internal resolution.")
 	_check(int(low_graphics.get("terrain_divisions", 0)) < int(high_graphics.get("terrain_divisions", 0)), "Low graphics must reduce terrain mesh complexity.")
-	_check(int(low_graphics.get("grass_instances", 0)) < int(high_graphics.get("grass_instances", 0)), "Low graphics must reduce ground-cover instance count.")
+	_check(not low_graphics.has("grass_instances") and not balanced_graphics.has("grass_instances") and not high_graphics.has("grass_instances") and not low_graphics.has("shrub_clusters") and not high_graphics.has("tree_density"), "No graphics tier may enable vegetation mesh instances.")
 	_check(not bool(low_graphics.get("shadows", true)), "Low graphics must disable real-time directional shadows to protect mobile GPUs.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.62, 24.0), 0.56), "Sustained low frame rate must lower 3D resolution without reducing UI resolution.")
 	_check(is_equal_approx(GraphicsSettingsManager.adaptive_low_scale(0.50, 60.0), 0.52), "A sustained performance headroom signal must restore resolution gradually without exceeding the mobile baseline.")
