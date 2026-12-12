@@ -439,6 +439,7 @@ func refresh_region_appearance() -> void:
 	_build_terrain()
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
+	_refresh_lawn_ground_cover()
 
 
 func _on_land_expansion_changed() -> void:
@@ -455,6 +456,7 @@ func _on_land_expansion_changed() -> void:
 	_build_terrain(false)
 	_build_city_grid()
 	_refresh_quality_scaled_nature()
+	_refresh_lawn_ground_cover()
 
 
 func _on_quality_changed(_quality: String, _settings: Dictionary) -> void:
@@ -469,6 +471,7 @@ func build_authored_nature_after_restore() -> void:
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Restoring saved plots and placing 68 imported 3D species',94);")
 	_authored_nature_initialized = true
 	_refresh_quality_scaled_nature()
+	_refresh_lawn_ground_cover()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
 	_mark_presentation_ready()
@@ -502,7 +505,7 @@ func _refresh_quality_scaled_nature() -> void:
 	for node_name in [
 		"TreeRootBases", "TreeContactShadows", "StylizedFoliageSystem",
 		"CoastalMeadowShrubClusters", "ColorfulGrassDetail",
-		"AuthoredGrassTextureCover", "ImportedNatureAssets", "LawnGroundCover"
+		"AuthoredGrassTextureCover", "ImportedNatureAssets"
 	]:
 		var old_node := get_node_or_null(node_name)
 		if is_instance_valid(old_node):
@@ -511,6 +514,14 @@ func _refresh_quality_scaled_nature() -> void:
 	nature_system.name = "ImportedNatureAssets"
 	add_child(nature_system)
 	nature_system.build(self, _quality_preset())
+
+
+func _refresh_lawn_ground_cover() -> void:
+	if not _authored_nature_initialized or DisplayServer.get_name() == "headless":
+		return
+	var old_cover := get_node_or_null("LawnGroundCover")
+	if is_instance_valid(old_cover):
+		old_cover.free()
 	var lawn_cover := LawnGroundCoverScript.new()
 	lawn_cover.name = "LawnGroundCover"
 	add_child(lawn_cover)
