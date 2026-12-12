@@ -51,12 +51,29 @@ func _run() -> void:
 	camera_rig._update_camera_transform()
 	for _frame in range(3):
 		await get_tree().process_frame
+
+	# LawnGroundCover scans the full coastal terrain asynchronously, yielding
+	# between rows so WebGL remains responsive. Wait for its generated MultiMesh
+	# chunks before taking the acceptance screenshot; a loaded source GLB alone
+	# is not proof that the ground cover has actually been placed.
+	var lawn_cover := scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
+	var lawn_wait_frames := 0
+	while lawn_wait_frames < 1800:
+		if lawn_cover == null:
+			lawn_cover = scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
+		if lawn_cover != null and not lawn_cover.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
+			break
+		await get_tree().process_frame
+		lawn_wait_frames += 1
+	if lawn_cover == null or lawn_cover.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
+		push_error("[RoadVisualSmoke] Timed out waiting for LawnGroundCover to finish generating 3D chunks after %d frames." % lawn_wait_frames)
+		await _finish(1, scene, road_system)
+		return
 	if not await _capture("12-coastal-ground-vegetation.png"):
 		await _finish(1, scene, road_system)
 		return
 
 	# Require a real wide-area 3D lawn carpet, not merely a successfully imported source mesh.
-	var lawn_cover := scene.get_node_or_null("World/WorldPresentation/LawnGroundCover") as Node3D
 	var lawn_instance_count := 0
 	var lawn_chunk_count := 0
 	var lawn_min_x := INF
