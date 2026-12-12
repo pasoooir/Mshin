@@ -218,16 +218,16 @@ func _build_mountain_backdrop() -> void:
 
 
 func _build_mountain_foothill_transition(parent: Node3D) -> void:
-	# The imported GLB is 6000 x 1200 x 6000 m before scaling. At production
-	# scale its north/south inner toes are z=+/-345 m and the west toe is x=-235 m.
-	# Build the apron on the CITY side of those measured bounds; the old apron
-	# sat hundreds of metres inside the massif footprints and could not close the seams.
-	# Three edge strips share exact boundaries, and the eastern coastline stays open.
+	# The imported GLB inner toes are approximately z=+/-345 m and x=-235 m.
+	# Extend each apron strip 12 m INTO the massif footprint. This deliberate
+	# overlap hides small importer/mesh-bound inaccuracies and prevents hairline
+	# cracks at grazing camera angles. The three strips still meet on shared edges;
+	# the eastern coastline remains open.
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_foothill_strip(surface, -235.0, -112.0, -136.0, 136.0, 40, 64)
-	_append_foothill_strip(surface, -235.0, 95.0, 136.0, 345.0, 64, 48)
-	_append_foothill_strip(surface, -235.0, 95.0, -345.0, -136.0, 64, 48)
+	_append_foothill_strip(surface, -247.0, -112.0, -136.0, 136.0, 44, 64)
+	_append_foothill_strip(surface, -247.0, 95.0, 136.0, 357.0, 68, 52)
+	_append_foothill_strip(surface, -247.0, 95.0, -357.0, -136.0, 68, 52)
 	surface.generate_normals()
 	var apron := MeshInstance3D.new()
 	apron.name = "MountainFoothillTransition"
