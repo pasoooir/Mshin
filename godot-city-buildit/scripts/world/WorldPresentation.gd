@@ -459,6 +459,7 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	# No UVs, textures, vertex colours, noise, biome tint or surface detail.
 	# The mesh is geometrically level throughout the playable city boundary.
 	var terrain_point := Vector3(point.x, _terrain_height(point.x, point.z), point.z)
+	surface.set_uv(Vector2(point.x, point.z) * 0.07)
 	surface.add_vertex(terrain_point)
 
 
@@ -1533,13 +1534,14 @@ func _build_sunlight() -> void:
 func _create_warm_fill_light() -> DirectionalLight3D:
 	var sun := DirectionalLight3D.new()
 	sun.name = "CoastalWarmSun"
-	sun.rotation_degrees = Vector3(-45.0, -32.0, 0.0)
-	sun.light_color = Color("#FFF4E0")
-	sun.light_energy = 0.85
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
-	sun.directional_shadow_max_distance = 180.0
-	sun.light_specular = 0.45
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_color = Color(1.0, 0.88, 0.70)
+	sun.light_energy = 0.34
+	# The main scene's key DirectionalLight3D owns the single shadow map.
+	# This warm secondary light remains as a soft fill, but must not allocate a
+	# second directional shadow map or create conflicting duplicate shadows.
+	sun.shadow_enabled = false
+	sun.light_specular = 0.35
 	return sun
 
 
