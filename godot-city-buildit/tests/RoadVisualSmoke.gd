@@ -363,7 +363,7 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# The entire live viewport must be free of generated vegetation meshes.
+	# The live viewport must contain only the validated grass base and coastal palm batches.
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	if world_presentation == null:
 		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
@@ -391,10 +391,33 @@ func _run() -> void:
 			return
 	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
 		for render_node in scene.find_children("*", render_type, true, false):
-			if _is_vegetation_mesh_name(str(render_node.name)):
-					push_error("[RoadVisualSmoke] A vegetation mesh is still attached to the live viewport: " + str(render_node.name))
-					await _finish(1, scene, road_system)
-					return
+			if not _is_vegetation_mesh_name(str(render_node.name)):
+				continue
+			# The procedural biome owns one grass base PlaneMesh and two
+			# explicitly named palm batches. Validate their concrete mesh/material
+			# contracts; do not blanket-ignore names containing "grass" or "palm".
+			var coastal_biome := world_presentation.get_node_or_null("CoastalBiome")
+			var is_owned_by_coastal_biome := render_node.get_parent() == coastal_biome
+			var is_approved_grass_base := (
+				str(render_node.name) == "EmeraldGrassBasePlane"
+				and is_owned_by_coastal_biome
+				and render_node is MeshInstance3D
+				and (render_node as MeshInstance3D).mesh is PlaneMesh
+				and (render_node as MeshInstance3D).material_override is StandardMaterial3D
+				and ((render_node as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture is NoiseTexture2D
+			)
+			var is_approved_palm_batch := (
+				str(render_node.name) in ["CoconutPalmTrunkBatch", "CoconutPalmCrownBatch"]
+				and is_owned_by_coastal_biome
+				and render_node is MultiMeshInstance3D
+				and (render_node as MultiMeshInstance3D).multimesh != null
+				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
+			)
+			if is_approved_grass_base or is_approved_palm_batch:
+				continue
+			push_error("[RoadVisualSmoke] An unapproved vegetation mesh is attached to the live viewport: " + str(render_node.name))
+			await _finish(1, scene, road_system)
+			return
 
 	# Aim the real game camera at the tower campus and export a full viewport
 	# capture so the vegetation-free landmark scene can be inspected.
@@ -462,7 +485,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	print("[RoadVisualSmoke] PASS: road rendering and live city/landmark viewport contain no generated vegetation meshes.")
+	print("[RoadVisualSmoke] PASS: road rendering is clear; the live viewport contains only the validated CoastalBiome grass base and two palm batches; legacy vegetation remains absent.")
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:

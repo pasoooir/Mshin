@@ -271,17 +271,17 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 520)
+	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 1200)
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if ground_material_source.contains("albedo_texture") or ground_material_source.contains("normal_texture") or ground_material_source.contains("vertex_color_use_as_albedo") or not ground_material_source.contains('material.albedo_color = Color("#62645F")'):
-		push_error("[VisualPresentationSmoke] City ground must use one solid material without any texture or vertex-colour modulation")
+	if not ground_material_source.contains("material.albedo_color = Color.WHITE") or not ground_material_source.contains("material.albedo_texture = noise_texture") or not ground_material_source.contains('Color("#4A7C59")') or not ground_material_source.contains('Color("#5B8C6A")') or not ground_material_source.contains('Color("#3E6B4A")'):
+		push_error("[VisualPresentationSmoke] City terrain must use the emerald noise-modulated grass material")
 		presentation.free()
 		get_tree().quit(1)
 		return
-	if terrain_vertex_source.contains("set_color") or terrain_vertex_source.contains("set_uv") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
-		push_error("[VisualPresentationSmoke] City terrain vertices must not contain colour fields, UVs or texture coordinates")
+	if not terrain_vertex_source.contains("surface.set_uv(Vector2(point.x, point.z) * 0.07)") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
+		push_error("[VisualPresentationSmoke] City terrain must map seamless grass noise across world-space UVs")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -429,22 +429,36 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# City ground is deliberately a single flat, untextured solid-colour surface.
-	var terrain_material_source := world_source
-	for required_terrain_layer in [
-		"func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
-		"func _create_natural_ground_material() -> StandardMaterial3D:",
-		"material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED",
-		"material.albedo_color = Color(\"#62645F\")",
-		"material.roughness = 1.0",
-		"surface.add_vertex(terrain_point)",
+	# The city ground must be a real emerald surface with subtle seamless noise.
+	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
+	for required_biome_contract in [
+		"func _create_grass_base_plane() -> void:",
+		"PlaneMesh.new()",
+		"Color(\"#4A7C59\")",
+		"NoiseTexture2D.new()",
+		"noise_texture.seamless = true",
+		"func _create_palm_batches() -> void:",
+		"MultiMeshInstance3D.new()",
+		"Color(\"#6B4E31\")",
+		"Color(\"#2E5A3C\")",
+		"func _create_mountain_backdrop() -> void:",
+		"func _build_ridge_mesh(",
+		"Color(\"#2F4A38\")",
+		"Color(\"#7A8A85\")",
+		"func _configure_environment() -> void:",
+		"Color(\"#A8C5B0\")",
+		"Color(\"#B8C9C0\")",
+		"Environment.TONE_MAPPER_FILMIC",
+		"environment.glow_intensity = 0.28",
+		"environment.ssao_enabled = true",
+		"environment.ssil_enabled = true"
 	]:
-		if not terrain_material_source.contains(required_terrain_layer):
-			push_error("[VisualPresentationSmoke] Flat untextured city-ground contract is incomplete: " + required_terrain_layer)
+		if not biome_source.contains(required_biome_contract):
+			push_error("[VisualPresentationSmoke] Procedural coastal biome contract is incomplete: " + required_biome_contract)
 			get_tree().quit(1)
 			return
-	if terrain_material_source.contains("var macro_field := sin(point.x * 0.019 + point.z * 0.015)") or terrain_material_source.contains("func _terrain_vertex_ao("):
-		push_error("[VisualPresentationSmoke] City ground must not restore vertex-colour patterns, procedural texture noise or cavity shading")
+	if not world_source.contains("const CoastalBiomeScript = preload(\"res://scripts/world/CoastalBiome.gd\")") or not world_source.contains("coastal_biome.build(self)"):
+		push_error("[VisualPresentationSmoke] Coastal biome must be attached to the live WorldPresentation scene")
 		get_tree().quit(1)
 		return
 	if world_source.contains("cdn.meshy.ai") or road_source.contains("cdn.meshy.ai") or world_source.contains("HTTPRequest") or road_source.contains("HTTPRequest"):
@@ -510,19 +524,6 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Permanent land ownership ground overlays must remain disabled")
 		get_tree().quit(1)
 		return
-	if world_visual_source.contains("PacificPalmTrunks") or world_visual_source.contains("ColorfulGrassDetail"):
-		push_error("[VisualPresentationSmoke] No vegetation meshes may be created anywhere in the city world")
-		get_tree().quit(1)
-		return
-	var graphics_quality_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
-	if graphics_quality_source.contains("grass_instances") or graphics_quality_source.contains("shrub_clusters") or graphics_quality_source.contains("tree_density"):
-		push_error("[VisualPresentationSmoke] Graphics quality tiers must not re-enable vegetation mesh rendering")
-		get_tree().quit(1)
-		return
-	if world_visual_source.contains("StylizedFoliageSystem") or world_visual_source.contains("_build_tree_belts(") or world_visual_source.contains("_build_grass_detail(") or world_visual_source.contains("_build_shrubland_detail(") or world_visual_source.contains("_build_beach_palms("):
-		push_error("[VisualPresentationSmoke] Procedural vegetation mesh generation must be removed from the world presentation")
-		get_tree().quit(1)
-		return
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	if main_scene == null:
 		push_error("[VisualPresentationSmoke] Main scene must load for far-clip visibility validation")
@@ -539,19 +540,11 @@ func _ready() -> void:
 		main_instance.free()
 		get_tree().quit(1)
 		return
-	for forbidden_vegetation in ["StylizedFoliageSystem", "LandmarkLowPolyFoliage", "TreeRootBases", "TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail", "PacificPalmTrunks", "PacificPalmCrowns", "AustralianMeadowScrub"]:
-		if runtime_world.find_child(forbidden_vegetation, true, false) != null:
-			push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation mesh node: " + forbidden_vegetation)
-			main_instance.free()
-			get_tree().quit(1)
-			return
-	for render_type in ["MultiMeshInstance3D", "MeshInstance3D"]:
-		for render_node in main_instance.find_children("*", render_type, true, false):
-			if _is_vegetation_mesh_name(str(render_node.name)):
-					push_error("[VisualPresentationSmoke] Runtime viewport still contains vegetation mesh: " + str(render_node.name))
-					main_instance.free()
-					get_tree().quit(1)
-					return
+	if runtime_world.get_node_or_null("CoastalBiome") == null:
+		push_error("[VisualPresentationSmoke] Runtime world must contain the procedural coastal biome node")
+		main_instance.free()
+		get_tree().quit(1)
+		return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")

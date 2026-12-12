@@ -1,0 +1,285 @@
+extends Node3D
+## Compatibility-renderer coastal biome built entirely from Godot primitives.
+
+const GRASS := Color("#4A7C59")
+const GRASS_LIGHT := Color("#5B8C6A")
+const GRASS_DARK := Color("#3E6B4A")
+const MOUNTAIN_DARK := Color("#2F4A38")
+const MOUNTAIN_MID := Color("#3A4F42")
+const MOUNTAIN_BODY := Color("#4A5A55")
+const MOUNTAIN_BODY_LIGHT := Color("#5C6B66")
+const MOUNTAIN_PEAK := Color("#7A8A85")
+const PALM_TRUNK := Color("#6B4E31")
+const PALM_LEAF := Color("#2E5A3C")
+const PALM_LEAF_HIGHLIGHT := Color("#3D6B4A")
+
+const PALM_COUNT := 27
+const PALM_COAST_OFFSET := 20.0
+const PALM_CROWN_FRONDS := 7
+
+var _world_presentation: Node3D
+
+
+func build(world_presentation: Node3D) -> void:
+	_world_presentation = world_presentation
+	_configure_environment()
+	_create_grass_base_plane()
+	_create_palm_batches()
+	_create_mountain_backdrop()
+
+
+func _configure_environment() -> void:
+	var world_environment := _world_presentation.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world_environment == null or world_environment.environment == null:
+		return
+	var environment := world_environment.environment
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#B8C9C0")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#A8C5B0")
+	environment.ambient_light_energy = 0.4
+	environment.ambient_light_sky_contribution = 0.0
+
+	# Godot 4.3 does not expose AgX. Use AgX only on engine versions that
+	# publish its contrast property; otherwise retain the requested Filmic curve.
+	if _has_property(environment, "tonemap_agx_contrast"):
+		environment.tonemap_mode = 4
+		environment.set("tonemap_agx_contrast", 1.05)
+	else:
+		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 0.92
+	environment.tonemap_white = 2.2
+
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.28
+	environment.glow_strength = 0.85
+	environment.glow_bloom = 0.08
+	environment.glow_hdr_threshold = 1.05
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	_set_if_supported(environment, "glow_hdr_scale", 1.6)
+	_set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
+
+	# Keep requested post-processing values configured for renderer portability.
+	# Godot 4.3 GL Compatibility does not render glow, SSAO or SSIL; additive
+	# glow blending and glow-strength controls are also ignored by this renderer.
+	environment.ssao_enabled = true
+	environment.ssao_radius = 1.2
+	environment.ssao_intensity = 1.5
+	environment.ssil_enabled = true
+	environment.ssil_intensity = 0.8
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = 1.05
+	environment.adjustment_contrast = 1.08
+	environment.fog_light_color = Color("#B8C9C0")
+	var key_light := _world_presentation.get_parent().get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if key_light != null:
+		key_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
+		key_light.light_color = Color("#FFF4E0")
+		key_light.light_energy = 1.1
+		key_light.shadow_enabled = true
+		key_light.shadow_blur = 1.5
+
+
+func _has_property(target: Object, property_name: String) -> bool:
+	for property_info in target.get_property_list():
+		if str(property_info.name) == property_name:
+			return true
+	return false
+
+
+func _set_if_supported(target: Object, property_name: String, value: Variant) -> void:
+	if _has_property(target, property_name):
+		target.set(property_name, value)
+
+
+func _create_grass_base_plane() -> void:
+	var ground := MeshInstance3D.new()
+	ground.name = "EmeraldGrassBasePlane"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(530.0, 640.0)
+	plane.subdivide_width = 1
+	plane.subdivide_depth = 1
+	ground.mesh = plane
+	ground.position = Vector3(-155.0, -0.055, 0.0)
+	ground.material_override = _create_grass_material()
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
+
+
+func _create_grass_material() -> StandardMaterial3D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.028
+	noise.fractal_octaves = 3
+	noise.fractal_gain = 0.48
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
+	ramp.colors = PackedColorArray([GRASS_DARK, GRASS, GRASS_LIGHT])
+	var noise_texture := NoiseTexture2D.new()
+	noise_texture.noise = noise
+	noise_texture.color_ramp = ramp
+	noise_texture.width = 512
+	noise_texture.height = 512
+	noise_texture.seamless = true
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.WHITE
+	material.albedo_texture = noise_texture
+	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
+	material.roughness = 1.0
+	material.metallic = 0.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
+
+
+func _create_palm_batches() -> void:
+	var coast_positions: Array[Vector3] = []
+	for index in range(PALM_COUNT):
+		var z := lerpf(-270.0, 270.0, float(index) / float(PALM_COUNT - 1))
+		var coast_x := 110.0 + sin(z * 0.032) * 7.0 + sin(z * 0.071) * 3.2 + sin(z * 0.013) * 4.0
+		var x := coast_x - PALM_COAST_OFFSET + sin(float(index) * 2.17) * 2.2
+		if absf(z) < 38.0:
+			continue
+		if _world_presentation.has_method("_is_permanent_highway_footprint") and bool(_world_presentation.call("_is_permanent_highway_footprint", x, z)):
+			continue
+		coast_positions.append(Vector3(x, _terrain_height_at(x, z), z))
+	# A few distant perimeter palms frame the land without occupying the build grid.
+	for perimeter_position in [Vector2(-260.0, -190.0), Vector2(-275.0, 165.0), Vector2(-220.0, 245.0)]:
+		coast_positions.append(Vector3(perimeter_position.x, _terrain_height_at(perimeter_position.x, perimeter_position.y), perimeter_position.y))
+	if coast_positions.is_empty():
+		return
+
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.12
+	trunk_mesh.bottom_radius = 0.20
+	trunk_mesh.height = 5.0
+	trunk_mesh.radial_segments = 7
+	var trunk_batch := MultiMeshInstance3D.new()
+	trunk_batch.name = "CoconutPalmTrunkBatch"
+	trunk_batch.multimesh = MultiMesh.new()
+	trunk_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_batch.multimesh.use_colors = true
+	trunk_batch.multimesh.mesh = trunk_mesh
+	trunk_batch.multimesh.instance_count = coast_positions.size()
+	var trunk_material := StandardMaterial3D.new()
+	trunk_material.albedo_color = PALM_TRUNK
+	trunk_material.vertex_color_use_as_albedo = true
+	trunk_material.roughness = 0.96
+	trunk_batch.material_override = trunk_material
+
+	var leaf_mesh := PrismMesh.new()
+	leaf_mesh.size = Vector3(0.32, 0.13, 3.0)
+	var leaf_batch := MultiMeshInstance3D.new()
+	leaf_batch.name = "CoconutPalmCrownBatch"
+	leaf_batch.multimesh = MultiMesh.new()
+	leaf_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	leaf_batch.multimesh.use_colors = true
+	leaf_batch.multimesh.mesh = leaf_mesh
+	leaf_batch.multimesh.instance_count = coast_positions.size() * PALM_CROWN_FRONDS
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.vertex_color_use_as_albedo = true
+	leaf_material.roughness = 0.94
+	leaf_batch.material_override = leaf_material
+
+	var leaf_index := 0
+	for tree_index in range(coast_positions.size()):
+		var position := coast_positions[tree_index]
+		var scale := 0.86 + float((tree_index * 7) % 9) * 0.035
+		var yaw := float((tree_index * 47) % 360) * PI / 180.0
+		var trunk_basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
+		trunk_batch.multimesh.set_instance_transform(
+			tree_index,
+			Transform3D(trunk_basis, position + Vector3(0.0, 2.5 * scale, 0.0))
+		)
+		trunk_batch.multimesh.set_instance_color(tree_index, PALM_TRUNK.lerp(Color("#8B6B4A"), float(tree_index % 4) / 8.0))
+		for frond in range(PALM_CROWN_FRONDS):
+			var angle := yaw + TAU * float(frond) / float(PALM_CROWN_FRONDS)
+			var leaf_scale := scale * (0.9 + float((tree_index + frond) % 3) * 0.08)
+			var leaf_basis := Basis(Vector3.UP, angle).scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
+			var leaf_origin := position + Vector3(cos(angle) * 1.05 * scale, 4.75 * scale, sin(angle) * 1.05 * scale)
+			leaf_batch.multimesh.set_instance_transform(leaf_index, Transform3D(leaf_basis, leaf_origin))
+			leaf_batch.multimesh.set_instance_color(leaf_index, PALM_LEAF if frond % 2 == 0 else PALM_LEAF_HIGHLIGHT)
+			leaf_index += 1
+
+	trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	leaf_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trunk_batch)
+	add_child(leaf_batch)
+
+
+func _terrain_height_at(x: float, z: float) -> float:
+	if _world_presentation != null and _world_presentation.has_method("_terrain_height"):
+		return float(_world_presentation.call("_terrain_height", x, z))
+	return 0.0
+
+
+func _create_mountain_backdrop() -> void:
+	var ranges: Array[Dictionary] = [
+		{"name": "West", "position": Vector3(-350.0, 0.0, 0.0), "yaw": PI * 0.5, "width": 260.0, "depth": 70.0, "height": 39.0},
+		{"name": "NorthWest", "position": Vector3(-270.0, 0.0, -275.0), "yaw": -0.48, "width": 240.0, "depth": 64.0, "height": 35.0},
+		{"name": "North", "position": Vector3(-95.0, 0.0, -315.0), "yaw": 0.0, "width": 280.0, "depth": 74.0, "height": 43.0},
+		{"name": "NorthEast", "position": Vector3(85.0, 0.0, -270.0), "yaw": 0.48, "width": 230.0, "depth": 62.0, "height": 34.0},
+		{"name": "East", "position": Vector3(72.0, 0.0, 210.0), "yaw": PI * 0.5, "width": 220.0, "depth": 60.0, "height": 32.0}
+	]
+	for range_data in ranges:
+		for layer in range(2):
+			var ridge := MeshInstance3D.new()
+			ridge.name = "MountainRange%sLayer%d" % [range_data.name, layer + 1]
+			var range_position: Vector3 = range_data.position
+			ridge.position = range_position + Vector3(0.0, _terrain_height_at(range_position.x, range_position.z), float(layer) * -13.0)
+			ridge.rotation.y = float(range_data.yaw)
+			ridge.mesh = _build_ridge_mesh(
+				float(range_data.width) * (1.0 + float(layer) * 0.16),
+				float(range_data.depth) * (1.0 + float(layer) * 0.12),
+				float(range_data.height) * (1.0 - float(layer) * 0.16),
+				layer + int(range_data.width)
+			)
+			var material := StandardMaterial3D.new()
+			material.vertex_color_use_as_albedo = true
+			material.roughness = 1.0
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			ridge.material_override = material
+			ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(ridge)
+
+
+func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
+	const SEGMENTS := 40
+	const ROWS := 10
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	for row in range(ROWS + 1):
+		var depth_ratio := float(row) / float(ROWS)
+		var depth_shape := sin(depth_ratio * PI)
+		for segment in range(SEGMENTS + 1):
+			var u := float(segment) / float(SEGMENTS)
+			var x := (u - 0.5) * width
+			var peak_noise := sin(u * 15.0 + float(seed_value) * 0.11) * 0.10 + cos(u * 27.0 + float(seed_value) * 0.07) * 0.045
+			var peak_shape := pow(maxf(0.0, sin(u * PI)), 0.68) * (0.88 + peak_noise)
+			var y := height * peak_shape * depth_shape
+			var z := (depth_ratio - 0.5) * depth
+			vertices.append(Vector3(x, y, z))
+			colors.append(_mountain_color(clampf(y / maxf(height, 0.001), 0.0, 1.0)))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in range(ROWS):
+		for segment in range(SEGMENTS):
+			var a := row * (SEGMENTS + 1) + segment
+			var b := a + 1
+			var c := a + SEGMENTS + 1
+			var d := c + 1
+			for vertex_index in [a, c, b, b, c, d]:
+				surface.set_color(colors[vertex_index])
+				surface.add_vertex(vertices[vertex_index])
+	surface.generate_normals()
+	return surface.commit()
+
+func _mountain_color(height_ratio: float) -> Color:
+	if height_ratio < 0.22:
+		return GRASS.lerp(MOUNTAIN_DARK, height_ratio / 0.22)
+	if height_ratio < 0.42:
+		return MOUNTAIN_DARK.lerp(MOUNTAIN_MID, (height_ratio - 0.22) / 0.20)
+	if height_ratio < 0.72:
+		return MOUNTAIN_MID.lerp(MOUNTAIN_BODY, (height_ratio - 0.42) / 0.30)
+	if height_ratio < 0.91:
+		return MOUNTAIN_BODY.lerp(MOUNTAIN_BODY_LIGHT, (height_ratio - 0.72) / 0.19)
+	return MOUNTAIN_BODY_LIGHT.lerp(MOUNTAIN_PEAK, (height_ratio - 0.91) / 0.09)
