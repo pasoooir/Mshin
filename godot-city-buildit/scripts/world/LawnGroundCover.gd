@@ -1,0 +1,118 @@
+extends Node3D
+class_name LawnGroundCover
+
+# A single authored GLB patch is reused as instanced geometry. The imported
+# mesh stays resident once; MultiMesh draws the full inactive-land carpet.
+const LAWN_PATCH_SCENE: PackedScene = preload("res://assets/3d/glTF/land/lawn-patch.glb")
+const TILE_SIZE := 5.0
+const TILE_OVERLAP := 1.035
+const COVERAGE_MIN_X := -420.0
+const COVERAGE_MAX_X := 112.0
+const COVERAGE_HALF_DEPTH := 320.0
+const SURFACE_LIFT := 0.022
+
+var _retained_meshes: Array[Mesh] = []
+
+
+func build(world: Node3D) -> void:
+	if world == null or not world.has_method("_is_natural_detail_position_allowed"):
+		push_warning("[LawnGroundCover] World placement contract is unavailable")
+		return
+	var source_root := LAWN_PATCH_SCENE.instantiate()
+	if source_root == null or not source_root is Node3D:
+		push_warning("[LawnGroundCover] Could not instantiate lawn-patch.glb")
+		if is_instance_valid(source_root):
+			source_root.free()
+		return
+	source_root.visible = false
+	add_child(source_root)
+	var root_3d := source_root as Node3D
+	var mesh_nodes: Array[Node] = []
+	if source_root is MeshInstance3D:
+		mesh_nodes.append(source_root)
+	mesh_nodes.append_array(source_root.find_children("*", "MeshInstance3D", true, false))
+	var parts: Array[Dictionary] = []
+	var bounds_min := Vector3(INF, INF, INF)
+	var bounds_max := Vector3(-INF, -INF, -INF)
+	for node in mesh_nodes:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null or not mesh_instance.visible:
+			continue
+		var local_transform := root_3d.global_transform.affine_inverse() * mesh_instance.global_transform
+		var mesh_bounds := mesh_instance.mesh.get_aabb()
+		for corner_index in range(8):
+			var corner := Vector3(
+				mesh_bounds.position.x if (corner_index & 1) == 0 else mesh_bounds.end.x,
+				mesh_bounds.position.y if (corner_index & 2) == 0 else mesh_bounds.end.y,
+				mesh_bounds.position.z if (corner_index & 4) == 0 else mesh_bounds.end.z
+			)
+			var point := local_transform * corner
+			bounds_min = bounds_min.min(point)
+			bounds_max = bounds_max.max(point)
+		parts.append({
+			"mesh": mesh_instance.mesh,
+			"transform": local_transform,
+			"material": mesh_instance.material_override
+		})
+	if parts.is_empty():
+		push_warning("[LawnGroundCover] lawn-patch.glb contains no renderable mesh parts")
+		remove_child(source_root)
+		source_root.free()
+		return
+	var source_size := bounds_max - bounds_min
+	if source_size.x <= 0.001 or source_size.z <= 0.001:
+		push_warning("[LawnGroundCover] lawn-patch.glb has invalid horizontal bounds: %s" % str(source_size))
+		remove_child(source_root)
+		source_root.free()
+		return
+
+	# Fit the authored patch to a regular, slightly overlapping 5 m grid.
+	# Centering its source bounds prevents an off-origin Blender pivot from
+	# creating cracks between adjacent instances.
+	var normalize := Transform3D(
+		Basis.IDENTITY.scaled(Vector3(TILE_SIZE * TILE_OVERLAP / source_size.x, 1.0, TILE_SIZE * TILE_OVERLAP / source_size.z)),
+		Vector3(-((bounds_min.x + bounds_max.x) * 0.5) * TILE_SIZE * TILE_OVERLAP / source_size.x, -bounds_min.y, -((bounds_min.z + bounds_max.z) * 0.5) * TILE_SIZE * TILE_OVERLAP / source_size.z)
+	)
+	var placements: Array[Transform3D] = []
+	var row_index := 0
+	for z in range(-int(COVERAGE_HALF_DEPTH), int(COVERAGE_HALF_DEPTH), int(TILE_SIZE)):
+		var column_index := 0
+		for x in range(int(COVERAGE_MIN_X), int(COVERAGE_MAX_X), int(TILE_SIZE)):
+			var sample_x := float(x) + TILE_SIZE * 0.5
+			var sample_z := float(z) + TILE_SIZE * 0.5
+			# Reuse the game's live exclusion contract: owned/buildable parcels,
+			# building buffers, roads, highway, beach and coastline stay clear.
+			if bool(world.call("_is_natural_detail_position_allowed", sample_x, sample_z, 0.0)):
+				var yaw := PI if ((row_index + column_index) & 1) == 1 else 0.0
+				var placement := Transform3D(Basis(Vector3.UP, yaw), Vector3(sample_x, SURFACE_LIFT, sample_z))
+				placements.append(placement * normalize)
+			column_index += 1
+		row_index += 1
+	if placements.is_empty():
+		push_warning("[LawnGroundCover] No eligible inactive terrain tiles were found")
+		remove_child(source_root)
+		source_root.free()
+		return
+
+	for part_index in range(parts.size()):
+		var part: Dictionary = parts[part_index]
+		var source_mesh: Mesh = part["mesh"]
+		_retained_meshes.append(source_mesh)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = source_mesh
+		multimesh.instance_count = placements.size()
+		var local_transform: Transform3D = part["transform"]
+		for instance_index in range(placements.size()):
+			multimesh.set_instance_transform(instance_index, placements[instance_index] * local_transform)
+		var batch := MultiMeshInstance3D.new()
+		batch.name = "LawnPatchPart_%d" % part_index
+		batch.multimesh = multimesh
+		if part["material"] is Material:
+			batch.material_override = part["material"]
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(batch)
+	remove_child(source_root)
+	source_root.free()
+	print("[LawnGroundCover] Instanced %d authored lawn patches across eligible inactive terrain" % placements.size())
