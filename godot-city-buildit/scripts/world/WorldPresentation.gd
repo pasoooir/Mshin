@@ -456,8 +456,8 @@ void fragment() {
 
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
-	# No UVs, textures, vertex colours, noise, biome tint or surface detail.
-	# The mesh is geometrically level throughout the playable city boundary.
+	# Keep the buildable city geometrically level while mapping world-space UVs
+	# for the subtle emerald noise texture.
 	var terrain_point := Vector3(point.x, _terrain_height(point.x, point.z), point.z)
 	surface.set_uv(Vector2(point.x, point.z) * 0.07)
 	surface.add_vertex(terrain_point)
