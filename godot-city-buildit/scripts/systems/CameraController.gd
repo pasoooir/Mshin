@@ -773,14 +773,30 @@ func _zoom(amount: float) -> void:
 	_update_camera_transform()
 
 func _update_camera_transform() -> void:
-	# This is the final safety boundary: even direct assignments, restored saves,
-	# or future callers cannot tilt the camera more than 35 degrees above or below the horizon.
+	# Keep the camera physically above the ground plane for every allowed view
+	# angle. The old rig rotated the camera's position around the target with
+	# TiltPivot, which moved it below Y=0 for either side of the horizon.
 	camera_pitch_degrees = clampf(camera_pitch_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	if not is_instance_valid(camera):
 		return
-	camera.position = Vector3(0.0, 0.0, current_zoom)
-	tilt_pivot.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
-	camera.rotation = Vector3.ZERO
+	if is_instance_valid(tilt_pivot):
+		# TiltPivot no longer controls the camera's position. It remains in the
+		# hierarchy for compatibility, but must never rotate the camera mount.
+		tilt_pivot.rotation = Vector3.ZERO
+	var mount_pitch := deg_to_rad(30.0)
+	var camera_height := maxf(8.0, current_zoom * sin(mount_pitch))
+	var horizontal_distance := current_zoom * cos(mount_pitch)
+	var local_mount_offset := Vector3(0.0, camera_height, horizontal_distance)
+	if is_instance_valid(orbit_pivot):
+		camera.global_position = orbit_pivot.global_position + orbit_pivot.global_basis * local_mount_offset
+		camera.global_rotation = Vector3(
+			-deg_to_rad(camera_pitch_degrees),
+			orbit_pivot.global_rotation.y,
+			0.0
+		)
+	else:
+		camera.position = local_mount_offset
+		camera.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
 	if is_top_down_pitch(camera_pitch_degrees):
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
