@@ -267,32 +267,69 @@ func _terrain_height_at(x: float, z: float) -> float:
 
 
 func _create_mountain_backdrop() -> void:
-	# Place the ridgelines on the actual playable-camera horizon. The old
-	# coordinates put most peaks 270-350 m away, outside the mobile overview
-	# frustum, so CI passed mesh construction while players saw no mountains.
+	# Build a continuous mountain wall on the OUTSIDE edge of the land mesh.
+	# WorldPresentation terrain bounds: x=-420..coastline(z), z=-320..320.
+	# Each ridge's inner foot starts exactly at that perimeter; no mountain
+	# mesh is placed in the city, on the beach, or beside the central roads.
+	const TERRAIN_WEST_X := -420.0
+	const TERRAIN_NORTH_Z := -320.0
+	const TERRAIN_SOUTH_Z := 320.0
+	const RIDGE_HALF_DEPTH := 55.0
+	const OUTER_LAYER_GAP := 58.0
+	var east_edge := float(_world_presentation.call("_coastline", 0.0))
 	var ranges: Array[Dictionary] = [
-		{"name": "West", "position": Vector3(-112.0, 0.0, 4.0), "yaw": PI * 0.5, "width": 235.0, "depth": 62.0, "height": 36.0},
-		{"name": "NorthWest", "position": Vector3(-92.0, 0.0, -104.0), "yaw": -0.62, "width": 225.0, "depth": 60.0, "height": 34.0},
-		{"name": "North", "position": Vector3(-4.0, 0.0, -132.0), "yaw": 0.0, "width": 250.0, "depth": 66.0, "height": 41.0},
-		{"name": "NorthEast", "position": Vector3(88.0, 0.0, -102.0), "yaw": 0.62, "width": 220.0, "depth": 58.0, "height": 35.0},
-		{"name": "East", "position": Vector3(126.0, 0.0, 8.0), "yaw": PI * 0.5, "width": 220.0, "depth": 58.0, "height": 33.0}
+		{
+			"name": "WestPerimeter",
+				"position": Vector3(TERRAIN_WEST_X - RIDGE_HALF_DEPTH, 0.0, 0.0),
+				"outward": Vector3(-1.0, 0.0, 0.0),
+				"yaw": PI * 0.5,
+				"width": 760.0, "depth": RIDGE_HALF_DEPTH * 2.0,
+				"height": 66.0
+		},
+		{
+			"name": "NorthPerimeter",
+				"position": Vector3(-155.0, 0.0, TERRAIN_NORTH_Z - RIDGE_HALF_DEPTH),
+				"outward": Vector3(0.0, 0.0, -1.0),
+				"yaw": 0.0,
+				"width": 700.0, "depth": RIDGE_HALF_DEPTH * 2.0,
+				"height": 64.0
+		},
+		{
+			"name": "SouthPerimeter",
+				"position": Vector3(-155.0, 0.0, TERRAIN_SOUTH_Z + RIDGE_HALF_DEPTH),
+				"outward": Vector3(0.0, 0.0, 1.0),
+				"yaw": 0.0,
+				"width": 700.0, "depth": RIDGE_HALF_DEPTH * 2.0,
+				"height": 62.0
+		},
+		{
+			"name": "EastPerimeter",
+				"position": Vector3(east_edge + RIDGE_HALF_DEPTH, 0.0, 0.0),
+				"outward": Vector3(1.0, 0.0, 0.0),
+				"yaw": PI * 0.5,
+				"width": 760.0, "depth": RIDGE_HALF_DEPTH * 2.0,
+				"height": 58.0
+		}
 	]
 	for range_data in ranges:
+		var outward: Vector3 = range_data.outward
 		for layer in range(2):
 			var ridge := MeshInstance3D.new()
 			ridge.name = "MountainRange%sLayer%d" % [range_data.name, layer + 1]
-			var range_position: Vector3 = range_data.position
-			ridge.position = range_position + Vector3(0.0, _terrain_height_at(range_position.x, range_position.z), float(layer) * -13.0)
+			var range_position: Vector3 = range_data.position + outward * OUTER_LAYER_GAP * float(layer)
+			ridge.position = Vector3(
+				range_position.x,
+				_terrain_height_at(range_position.x, range_position.z),
+				range_position.z
+			)
 			ridge.rotation.y = float(range_data.yaw)
 			ridge.mesh = _build_ridge_mesh(
-				float(range_data.width) * (1.0 + float(layer) * 0.16),
-				float(range_data.depth) * (1.0 + float(layer) * 0.12),
-				float(range_data.height) * (1.0 - float(layer) * 0.16),
+				float(range_data.width) * (1.0 + float(layer) * 0.08),
+				float(range_data.depth) * (1.0 + float(layer) * 0.08),
+				float(range_data.height) * (1.0 - float(layer) * 0.18),
 				layer + int(range_data.width)
 			)
 			var material := StandardMaterial3D.new()
-			# Vertex colours encode the complete green-to-rock gradient. Keep
-			# them unlit so GL Compatibility cannot bleach the foothills/peaks.
 			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			material.vertex_color_use_as_albedo = true
 			material.roughness = 1.0
