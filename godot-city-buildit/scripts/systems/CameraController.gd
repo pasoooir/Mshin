@@ -29,6 +29,9 @@ var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
+var _two_finger_gesture_mode: String = ""
+var _two_finger_moving_id: int = -1
+var _two_finger_initial_axis: Vector2 = Vector2.ZERO
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -426,6 +429,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			# A HUD-owned finger blocks every world-camera pointer until release.
 			touch_points.clear()
 			_multi_touch_gesture_active = false
+			_two_finger_gesture_mode = ""
+			_two_finger_moving_id = -1
+			_two_finger_initial_axis = Vector2.ZERO
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
@@ -442,6 +448,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (production_modal is Control and is_instance_valid(production_modal)) or (residential_modal is Control and is_instance_valid(residential_modal)):
 			touch_points.clear()
 			_multi_touch_gesture_active = false
+			_two_finger_gesture_mode = ""
+			_two_finger_moving_id = -1
+			_two_finger_initial_axis = Vector2.ZERO
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
@@ -496,6 +505,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if touch_points.size() == 1:
 				_last_single_touch_position = event.position
 			else:
+				_two_finger_gesture_mode = ""
+				_two_finger_moving_id = -1
 				_update_pinch_baseline()
 			_refresh_processing()
 		else:
@@ -517,6 +528,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_single_touch_position = touch_points[remaining_ids[0]]
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
+			_two_finger_gesture_mode = ""
+			_two_finger_moving_id = -1
+			_two_finger_initial_axis = Vector2.ZERO
 		_refresh_processing()
 	elif event is InputEventScreenDrag:
 		if not touch_points.has(event.index):
@@ -548,6 +562,9 @@ func _reset_touch_session() -> void:
 	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
+	_two_finger_gesture_mode = ""
+	_two_finger_moving_id = -1
+	_two_finger_initial_axis = Vector2.ZERO
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -598,6 +615,9 @@ func _update_pinch_baseline() -> void:
 		return
 	last_pinch_distance = points[0].distance_to(points[1])
 	last_pinch_centroid = touch_centroid(points[0], points[1])
+	_two_finger_initial_axis = points[1] - points[0]
+	_two_finger_gesture_mode = ""
+	_two_finger_moving_id = -1
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
 	var points := _ordered_touch_positions()
@@ -612,16 +632,34 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		var previous_second: Vector2 = previous_touch_points[previous_ids[1]]
 		var first_delta: Vector2 = points[0] - previous_first
 		var second_delta: Vector2 = points[1] - previous_second
-		var angle_delta := two_finger_angle_delta(first_delta, second_delta)
-		var pinch_radial_motion := is_radial_two_finger_motion(points[0], points[1], first_delta, second_delta)
-		if angle_delta != Vector2.ZERO and not pinch_radial_motion:
-			# Keep either finger usable as the stationary pivot. The moving
-			# finger controls horizontal orbit and vertical camera tilt.
-			adjust_orbit(angle_delta.x)
-			adjust_tilt(angle_delta.y)
-		else:
-			# When both fingers move, interpret the pair as a conventional pinch.
-			# Preserve the world point under the midpoint while zooming.
+		# Classify once against the original two-finger axis, then lock the
+		# mode until either finger is released. Never reclassify mid-gesture.
+		const FIXED_FINGER_EPSILON := 3.0
+		const MOVING_FINGER_DEADZONE := 3.5
+		if _two_finger_gesture_mode.is_empty():
+			var initial_active_delta := Vector2.ZERO
+			if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
+				initial_active_delta = second_delta
+			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
+				initial_active_delta = first_delta
+			if initial_active_delta != Vector2.ZERO:
+				var radial_alignment := absf(initial_active_delta.normalized().dot(_two_finger_initial_axis.normalized()))
+				_two_finger_gesture_mode = "pinch" if radial_alignment >= 0.72 else "pivot"
+			elif first_delta.length() >= MOVING_FINGER_DEADZONE and second_delta.length() >= MOVING_FINGER_DEADZONE:
+				_two_finger_gesture_mode = "pinch"
+		if _two_finger_gesture_mode == "pivot":
+			# Keep the gesture class locked, but allow the user to alternate which
+			# finger moves while the other acts as the pivot. This avoids stale
+			# pointer ownership and never turns a long vertical drag into a pinch.
+			var pivot_delta := Vector2.ZERO
+			if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
+				pivot_delta = second_delta
+			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
+				pivot_delta = first_delta
+			if pivot_delta != Vector2.ZERO:
+				adjust_orbit(pivot_delta.x * 0.05)
+				adjust_tilt(-pivot_delta.y * 0.05)
+		elif _two_finger_gesture_mode == "pinch":
 			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
 			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
 			if absf(distance_delta) >= PINCH_DEADZONE:
