@@ -183,7 +183,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	target_position = _clamp_world_target(target_position)
 	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
-	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
+	_orbit_target_degrees = clampf(target_yaw, ORBIT_MIN_DEGREES, ORBIT_MAX_DEGREES)
 	_tilt_target_degrees = safe_pitch
 	# Pure math probes instantiate this controller without a scene hierarchy.
 	# Apply their targets directly instead of creating a Tween with missing pivots.
