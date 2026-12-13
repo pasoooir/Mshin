@@ -137,7 +137,7 @@ func _publish_web_loading_phase(stage: String) -> void:
 		"beach": "Finishing the shoreline",
 		"shoreline": "Preparing coastal details",
 		"coastal-details": "Restoring saved roads, buildings and land",
-		"world-ready": "Finalizing the city and offshore tropical island"
+		"world-ready": "Finalizing the city without decorative vegetation meshes"
 	}
 	var label := str(stage_labels.get(stage, "Preparing your city"))
 	var percent := int(stage_progress.get(stage, 0))
