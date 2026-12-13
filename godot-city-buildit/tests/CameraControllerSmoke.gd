@@ -107,7 +107,7 @@ func _run() -> void:
 	_check(camera.global_position.y > 0.0, "minimum pitch keeps the camera physically above the ground plane")
 	var minimum_forward := -camera.global_transform.basis.z.normalized()
 	_check(minimum_forward.y < 0.0, "minimum pitch still points toward the ground and cannot cross the horizon")
-	_check(absf(camera.global_position.y - float(rig.get("current_zoom")) * 0.5) < 0.1, "camera mount height is independent of the selected tilt angle")
+	_check(absf(camera.global_position.y - float(rig.get("current_zoom")) * sin(deg_to_rad(25.0))) < 0.1, "camera mount height follows the selected safe pitch angle")
 
 	_check(absf(CameraControllerScript.pinch_zoom_delta(100.0, 200.0, 0.045, 100.0)) > 0.0, "pinch distance scaling")
 	_check(CameraControllerScript.is_cancelled_touch_release(_cancelled_release()), "cancelled touch release detection")
@@ -243,13 +243,13 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 		limit_second.y += 18.0
 		_dispatch_touch_drag(rig, 54, limit_first)
 		_dispatch_touch_drag(rig, 55, limit_second)
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 60.0), "two-finger downward tilt stops at the 65-degree safe maximum")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 65.0), "two-finger downward tilt stops at the 65-degree safe maximum")
 	for step in range(30):
 		limit_first.y -= 18.0
 		limit_second.y -= 18.0
 		_dispatch_touch_drag(rig, 54, limit_first)
 		_dispatch_touch_drag(rig, 55, limit_second)
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 30.0), "upward two-finger movement stops at the 25-degree safe minimum and cannot point at sky")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 25.0), "upward two-finger movement stops at the 25-degree safe minimum and cannot point at sky")
 	_dispatch_touch_release(rig, 55)
 	_dispatch_touch_release(rig, 54)
 
