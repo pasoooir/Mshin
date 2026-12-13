@@ -74,16 +74,6 @@ func _orbit_right() -> void:
 	if rig != null and rig.has_method("adjust_orbit"):
 		rig.call("adjust_orbit", 15.0)
 
-func _tilt_up() -> void:
-	var rig := _get_camera_rig()
-	if rig != null and rig.has_method("adjust_tilt"):
-		rig.call("adjust_tilt", 5.0)
-
-func _tilt_down() -> void:
-	var rig := _get_camera_rig()
-	if rig != null and rig.has_method("adjust_tilt"):
-		rig.call("adjust_tilt", -5.0)
-
 func _reset_camera() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("reset_view"):
