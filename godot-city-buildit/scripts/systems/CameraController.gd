@@ -448,6 +448,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (production_modal is Control and is_instance_valid(production_modal)) or (residential_modal is Control and is_instance_valid(residential_modal)):
 			touch_points.clear()
 			_multi_touch_gesture_active = false
+			_two_finger_gesture_mode = ""
+			_two_finger_moving_id = -1
+			_two_finger_initial_axis = Vector2.ZERO
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
