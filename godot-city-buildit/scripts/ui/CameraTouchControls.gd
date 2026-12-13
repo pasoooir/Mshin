@@ -33,8 +33,6 @@ func _ready() -> void:
 	panel.add_child(row)
 	_add_button(row, "↶", "Rotate left", Callable(self, "_orbit_left"))
 	_add_button(row, "↷", "Rotate right", Callable(self, "_orbit_right"))
-	_add_button(row, "＋", "Raise camera angle", Callable(self, "_tilt_up"))
-	_add_button(row, "－", "Lower camera angle", Callable(self, "_tilt_down"))
 	_add_button(row, "⌂", "Reset camera view", Callable(self, "_reset_camera"))
 
 func _on_viewport_size_changed() -> void:
