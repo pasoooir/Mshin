@@ -579,6 +579,68 @@ jobs:
           await runMixedTouchCase('HUD-first / HUD-release-first', true, true);
           await runMixedTouchCase('world-first / city-release-first', false, false);
           console.log('[acceptance stage] all mixed touch cases complete');
+          // Stage 6: exercise actual two-finger vertical tilt in the browser.
+          // Keep the first finger stationary and move the second vertically.
+          // Re-anchor between short sweeps so both touch points stay inside
+          // the mobile viewport while the camera accumulates toward each clamp.
+          const assertCanvasStillRendered = async label => {
+            const probe = await mobileCanvas.evaluate(canvas => {
+              const sample = document.createElement('canvas');
+              sample.width = 64;
+              sample.height = 30;
+              const context = sample.getContext('2d', { willReadFrequently: true });
+              if (!context) throw new Error('Unable to allocate camera tilt canvas probe');
+              context.drawImage(canvas, 0, 0, sample.width, sample.height);
+              const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+              let nonWhite = 0;
+              let nonBlack = 0;
+              for (let index = 0; index < pixels.length; index += 4) {
+                const r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+                if (r < 245 || g < 245 || b < 245) nonWhite++;
+                if (r > 8 || g > 8 || b > 8) nonBlack++;
+              }
+              return { nonWhiteRatio: nonWhite / (pixels.length / 4), nonBlackRatio: nonBlack / (pixels.length / 4) };
+            });
+            if (probe.nonWhiteRatio < 0.15 || probe.nonBlackRatio < 0.15) {
+              throw new Error(label + ' left the WebGL canvas blank/white after vertical tilt: ' + JSON.stringify(probe));
+            }
+            return probe;
+          };
+          const runVerticalTiltSweep = async (direction, sessionOffset) => {
+            const fixedX = centerX - 42;
+            const movingX = centerX + 42;
+            const startY = direction < 0 ? canvasBounds.y + canvasBounds.height * 0.84 : canvasBounds.y + canvasBounds.height * 0.16;
+            const endY = startY + direction * 112;
+            const firstId = 300 + sessionOffset;
+            const secondId = 400 + sessionOffset;
+            await touchSession.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, startY)]
+            });
+            for (let step = 1; step <= 8; step++) {
+              const y = startY + (endY - startY) * step / 8;
+              await touchSession.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, y)]
+              });
+            }
+            await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await page.waitForTimeout(120);
+          };
+          // Positive screen-up motion tilts toward the ground; repeat with
+          // fresh touch baselines to reach the upper pitch stop in bounded space.
+          for (let sweep = 0; sweep < 5; sweep++) {
+            await runVerticalTiltSweep(-1, sweep);
+          }
+          await assertCanvasStillRendered('Repeated upward two-finger tilt');
+          await capture('artifacts/visual-acceptance/06-tilt-ground-limit.png');
+          // Reverse the same gesture all the way back toward the minimum safe
+          // downward-facing angle; this must not cross the horizon or flip.
+          for (let sweep = 0; sweep < 10; sweep++) {
+            await runVerticalTiltSweep(1, sweep + 10);
+          }
+          await assertCanvasStillRendered('Repeated downward two-finger tilt');
+          await capture('artifacts/visual-acceptance/07-tilt-minimum-safe-angle.png');
           stageLog('detaching CDP touch session');
           await touchSession.detach();
           stageLog('CDP touch session detached');
@@ -594,13 +656,13 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
 
           }, null, 2));
-          if (captures.length !== 5) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail and mixed HUD/world PNG captures; received ' + captures.length);
+          if (captures.length !== 7) {
+            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail, mixed HUD/world and two vertical-tilt PNG captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
           } finally {
