@@ -38,7 +38,7 @@ func _run() -> void:
 	rig.call("_zoom", -10000.0)
 	_check(absf(float(rig.get("current_zoom")) - 45.0) < 0.01, "minimum building-inspection zoom distance")
 	_check(absf(float(rig.get("max_zoom")) - 190.0) < 0.01, "maximum coastal-overview zoom distance")
-	var portrait_fit := CameraControllerScript.fit_zoom_for_bounds(Vector2(96.0, 96.0), Vector2(390.0, 844.0), 62.0, 42.0, 0.0)
+	var portrait_fit := CameraControllerScript.fit_zoom_for_bounds(Vector2(96.0, 96.0), Vector2(390.0, 844.0), 62.0, 42.0, 0.0, 1.08)
 	var landscape_fit := CameraControllerScript.fit_zoom_for_bounds(Vector2(96.0, 96.0), Vector2(844.0, 390.0), 62.0, 42.0, 0.0)
 	_check(portrait_fit > landscape_fit, "city framing adapts to portrait and landscape aspect ratios")
 	_check(portrait_fit < 190.0 and portrait_fit >= 45.0 and landscape_fit <= 190.0 and landscape_fit >= 45.0, "automatic city framing fits the starter city without saturating the portrait zoom limit")
