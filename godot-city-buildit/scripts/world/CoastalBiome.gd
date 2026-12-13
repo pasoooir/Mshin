@@ -271,6 +271,8 @@ func _create_mountain_backdrop() -> void:
 	# WorldPresentation terrain bounds: x=-420..coastline(z), z=-320..320.
 	# Each ridge's inner foot starts exactly at that perimeter; no mountain
 	# mesh is placed in the city, on the beach, or beside the central roads.
+	# Taller profiles lift the distant ridgelines into the actual startup-camera
+	# horizon instead of leaving them below the top edge of the gameplay frustum.
 	const TERRAIN_WEST_X := -420.0
 	const TERRAIN_NORTH_Z := -320.0
 	const TERRAIN_SOUTH_Z := 320.0
@@ -284,7 +286,7 @@ func _create_mountain_backdrop() -> void:
 				"outward": Vector3(-1.0, 0.0, 0.0),
 				"yaw": PI * 0.5,
 				"width": 760.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 66.0
+				"height": 116.0
 		},
 		{
 			"name": "NorthPerimeter",
@@ -292,7 +294,7 @@ func _create_mountain_backdrop() -> void:
 				"outward": Vector3(0.0, 0.0, -1.0),
 				"yaw": 0.0,
 				"width": 700.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 64.0
+				"height": 124.0
 		},
 		{
 			"name": "SouthPerimeter",
@@ -300,7 +302,7 @@ func _create_mountain_backdrop() -> void:
 				"outward": Vector3(0.0, 0.0, 1.0),
 				"yaw": 0.0,
 				"width": 700.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 62.0
+				"height": 112.0
 		},
 		{
 			"name": "EastPerimeter",
@@ -308,7 +310,7 @@ func _create_mountain_backdrop() -> void:
 				"outward": Vector3(1.0, 0.0, 0.0),
 				"yaw": PI * 0.5,
 				"width": 760.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 58.0
+				"height": 104.0
 		}
 	]
 	for range_data in ranges:
