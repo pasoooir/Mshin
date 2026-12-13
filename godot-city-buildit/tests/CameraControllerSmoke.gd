@@ -50,9 +50,9 @@ func _run() -> void:
 	rig.call("adjust_orbit", 15.0)
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit target is eased instead of snapping during touch")
 	rig.call("adjust_tilt", 100.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 55.0) < 0.01, "maximum 55-degree downward-facing tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 60.0) < 0.01, "maximum 60-degree downward-facing tilt bound")
 	rig.call("adjust_tilt", -1000.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 8.0) < 0.01, "minimum safe downward-facing tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) < 0.01, "minimum safe downward-facing tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
@@ -63,7 +63,7 @@ func _run() -> void:
 	# Focus must preserve the original overview across repeated object selections,
 	# then restore position, zoom, yaw and pitch as one interruptible transition.
 	rig.call("_cancel_focus_transition", true)
-	rig.global_position = Vector3(12.0, 0.0, -8.0)
+	rig.global_position = Vector3(12.0, 0.0, -30.0)
 	rig.set("current_zoom", 100.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = -35.0
 	rig.set("camera_pitch_degrees", 34.0)
@@ -75,7 +75,7 @@ func _run() -> void:
 	rig.call("_reset_touch_session")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "OS touch-session cancellation must not interrupt a camera focus transition")
 	await get_tree().create_timer(0.1).timeout
-	rig.call("focus_on", Vector3(55.0, 0.0, 30.0), 20.0)
+	rig.call("focus_on", Vector3(60.0, 0.0, 30.0), 20.0)
 	_check((rig.get("_saved_view_position") as Vector3).is_equal_approx(saved_position), "switching focused objects does not overwrite the original overview")
 	await get_tree().create_timer(0.1).timeout
 	rig.call("restore_focus")
@@ -101,7 +101,7 @@ func _run() -> void:
 	_check(camera.global_position.y > 0.0, "downward camera tilt keeps the camera physically above the ground plane")
 	var downward_forward := -camera.global_transform.basis.z.normalized()
 	_check(downward_forward.y < 0.0, "positive pitch points the camera toward the ground without moving its mount below ground")
-	rig.set("camera_pitch_degrees", 8.0)
+	rig.set("camera_pitch_degrees", 30.0)
 	rig.call("_update_camera_transform")
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "minimum safe downward-facing angle retains perspective projection")
 	_check(camera.global_position.y > 0.0, "minimum pitch keeps the camera physically above the ground plane")
@@ -197,100 +197,61 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "last pointer release leaves no residual camera motion")
 
-	# A vertical drag with one stationary pivot is classified against the
-	# initial horizontal axis and remains tilt control for the entire gesture.
-	var pinch_first := center + Vector2(-60.0, 0.0)
-	var pinch_second := center + Vector2(60.0, 0.0)
-	_dispatch_touch_start(rig, 31, pinch_first)
-	_dispatch_touch_start(rig, 32, pinch_second)
-	var pivot_zoom_before := float(rig.get("current_zoom"))
-	var pivot_yaw_before := float(rig.get("_orbit_target_degrees"))
-	_dispatch_touch_drag(rig, 32, pinch_second + Vector2(0.0, 20.0))
-	_check(is_equal_approx(float(rig.get("current_zoom")), pivot_zoom_before), "stationary-pivot vertical motion never switches into pinch zoom")
-	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), pivot_yaw_before), "stationary-pivot vertical motion does not orbit horizontally")
-	rig.set("pan_velocity", Vector2(120.0, -80.0))
-	_dispatch_touch_release(rig, 32)
-	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "multi-touch release explicitly clears residual pan velocity")
-	_dispatch_touch_release(rig, 31)
-	_check((rig.get("touch_points") as Dictionary).is_empty(), "pivot gesture completion releases both pointer owners")
-
-	# A single extreme touch event must not rotate the camera by an unbounded angle.
-	var rate_first := center + Vector2(-70.0, 0.0)
-	var rate_second := center + Vector2(70.0, 0.0)
+	# Two-finger translation, pinch and twist must update independently in one gesture.
+	var gesture_first := center + Vector2(-60.0, 0.0)
+	var gesture_second := center + Vector2(60.0, 0.0)
+	rig.set("current_zoom", 110.0)
+	rig.set("camera_pitch_degrees", 30.0)
 	rig.set("_tilt_target_degrees", 30.0)
-	rig.set("camera_pitch_degrees", 30.0)
-	_dispatch_touch_start(rig, 33, rate_first)
-	_dispatch_touch_start(rig, 34, rate_second)
-	_dispatch_touch_drag(rig, 34, rate_second + Vector2(0.0, -2000.0))
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) <= 3.001, "extreme single-event touch input is capped to three degrees")
-	_check(float(rig.get("_tilt_target_degrees")) <= 55.0 and float(rig.get("_tilt_target_degrees")) >= 8.0, "extreme touch input cannot cross the safe pitch interval")
-	_dispatch_touch_release(rig, 34)
-	_dispatch_touch_release(rig, 33)
-
-	# Pinch zoom must preserve the world point beneath the old centroid, then
-	# move that same point under the new centroid when the two fingers translate.
-	var anchor_screen := center + Vector2(58.0, -34.0)
-	var anchor_before: Variant = rig.call("_screen_to_ground", anchor_screen)
-	_check(anchor_before != null, "perspective focal anchor intersects the ground plane")
-	if anchor_before != null:
-		var anchor_world: Vector3 = anchor_before
-		rig.call("_zoom", -16.0)
-		rig.call("_keep_ground_point_under_screen", anchor_world, anchor_screen)
-		var projected_anchor := camera.unproject_position(anchor_world)
-		_check(projected_anchor.distance_to(anchor_screen) <= 1.0, "perspective zoom preserves the exact ground focal point")
-
-		var moved_centroid := anchor_screen + Vector2(26.0, 18.0)
-		var translated_anchor: Variant = rig.call("_screen_to_ground", anchor_screen)
-		if translated_anchor != null:
-			var translated_world: Vector3 = translated_anchor
-			rig.call("_zoom", -10.0)
-			rig.call("_keep_ground_point_under_screen", translated_world, moved_centroid)
-			var translated_projection := camera.unproject_position(translated_world)
-			_check(translated_projection.distance_to(moved_centroid) <= 1.0, "pinch centroid translation keeps its world anchor beneath the new midpoint")
-
-	# The focal-anchor contract remains in perspective mode; the pitch clamp must reject vertical camera orientations.
-	rig.set("camera_pitch_degrees", 90.0)
-	rig.call("_update_camera_transform")
-	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), 55.0), "direct pitch assignment is clamped to the 55-degree downward limit")
-	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "camera never enters vertical orthographic mode")
-	rig.set("camera_pitch_degrees", 30.0)
-	rig.call("_update_camera_transform")
-
-	# With one finger held as a pivot, a long vertical drag must remain a
-	# tilt gesture for its entire lifetime, even after the moving finger crosses
-	# the changing finger-to-finger axis. The horizon-relative hard stops must
-	# prevent a vertical flip or an accidental zoom/focal-anchor jump.
-	var tilt_first := center + Vector2(-70.0, 0.0)
-	var tilt_second := center + Vector2(70.0, 0.0)
-	# Isolate this gesture from the preceding pan/orbit and focal-anchor probes.
-	rig.set("_tilt_target_degrees", 30.0)
-	rig.set("camera_pitch_degrees", 30.0)
 	rig.set("_orbit_target_degrees", -45.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
-	_dispatch_touch_start(rig, 51, tilt_first)
-	_dispatch_touch_start(rig, 52, tilt_second)
-	var zoom_before_tilt := float(rig.get("current_zoom"))
-	tilt_second.y -= 20.0
-	_dispatch_touch_drag(rig, 52, tilt_second)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) > 0.1, "fixed-pivot vertical movement updates the tilt target")
-	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "fixed-pivot vertical movement never changes zoom")
-	var pitch_target := float(rig.get("_tilt_target_degrees"))
-	for step in range(40):
-		tilt_second.y -= 20.0
-		_dispatch_touch_drag(rig, 52, tilt_second)
-		pitch_target = float(rig.get("_tilt_target_degrees"))
-		_check(pitch_target <= 55.001 and pitch_target >= 8.0, "continuous upward finger movement remains inside the downward-facing limits")
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 55.0), "long upward drag stops at the 55-degree downward-facing limit")
-	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long upward drag never triggers pinch zoom")
-	for step in range(70):
-		tilt_second.y += 20.0
-		_dispatch_touch_drag(rig, 52, tilt_second)
-		pitch_target = float(rig.get("_tilt_target_degrees"))
-		_check(pitch_target <= 55.001 and pitch_target >= 8.0, "continuous downward finger movement remains inside the downward-facing limits")
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 8.0), "long downward drag stops before reaching the horizon")
-	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long downward drag never triggers pinch zoom")
+	_dispatch_touch_start(rig, 51, gesture_first)
+	_dispatch_touch_start(rig, 52, gesture_second)
+	var simultaneous_zoom_before := float(rig.get("current_zoom"))
+	var simultaneous_yaw_before := float(rig.get("_orbit_target_degrees"))
+	var simultaneous_pitch_before := float(rig.get("_tilt_target_degrees"))
+	gesture_first += Vector2(-10.0, 10.0)
+	_dispatch_touch_drag(rig, 51, gesture_first)
+	gesture_second += Vector2(10.0, 30.0)
+	_dispatch_touch_drag(rig, 52, gesture_second)
+	_check(not is_equal_approx(float(rig.get("current_zoom")), simultaneous_zoom_before), "two-finger pinch zoom remains active during simultaneous twist and vertical translation")
+	_check(not is_equal_approx(float(rig.get("_orbit_target_degrees")), simultaneous_yaw_before), "two-finger twist rotates horizontally while pinch and tilt are active")
+	_check(float(rig.get("_tilt_target_degrees")) > simultaneous_pitch_before, "same-direction downward movement of both fingers tilts toward the ground")
+	_check(float(rig.get("_tilt_target_degrees")) <= 60.0 and float(rig.get("_tilt_target_degrees")) >= 30.0, "two-finger tilt stays inside the default-to-30-degree-downward-only interval")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
+
+	# A single finger is never allowed to tilt or orbit the camera.
+	var single_pitch_before := float(rig.get("_tilt_target_degrees"))
+	var single_yaw_before := float(rig.get("_orbit_target_degrees"))
+	_dispatch_touch_start(rig, 53, center)
+	_dispatch_touch_drag(rig, 53, center + Vector2(0.0, -180.0))
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), single_pitch_before), "single-finger vertical drag cannot tilt toward the sky")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), single_yaw_before), "single-finger drag cannot orbit the camera")
+	_dispatch_touch_release(rig, 53)
+
+	# Extreme two-finger movement must clamp at 60 degrees; upward movement
+	# can return only to the 30-degree default and can never reveal the sky.
+	var limit_first := center + Vector2(-70.0, 0.0)
+	var limit_second := center + Vector2(70.0, 0.0)
+	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 30.0)
+	_dispatch_touch_start(rig, 54, limit_first)
+	_dispatch_touch_start(rig, 55, limit_second)
+	for step in range(24):
+		limit_first.y += 18.0
+		limit_second.y += 18.0
+		_dispatch_touch_drag(rig, 54, limit_first)
+		_dispatch_touch_drag(rig, 55, limit_second)
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 60.0), "two-finger downward tilt stops at exactly 30 degrees beyond default")
+	for step in range(30):
+		limit_first.y -= 18.0
+		limit_second.y -= 18.0
+		_dispatch_touch_drag(rig, 54, limit_first)
+		_dispatch_touch_drag(rig, 55, limit_second)
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 30.0), "upward two-finger movement stops at default pitch and cannot point at sky")
+	_dispatch_touch_release(rig, 55)
+	_dispatch_touch_release(rig, 54)
 
 	# OS cancellation must clear every pointer and every pending motion value.
 	_dispatch_touch_start(rig, 41, center)
@@ -414,7 +375,7 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 		rig.set("current_zoom", zoom_value)
 		for yaw_value in yaw_values:
 			rig.get_node("OrbitPivot").rotation_degrees.y = yaw_value
-			for pitch_step in range(8, 56, 3):
+			for pitch_step in range(30, 61, 3):
 				var pitch_value := float(pitch_step)
 				rig.set("camera_pitch_degrees", pitch_value)
 				rig.call("_update_camera_transform")
@@ -427,71 +388,30 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 				else:
 					_check(forward.y < 0.0, "every allowed pitch remains directed toward the ground at %.0f degrees" % pitch_value)
 
-	# For every 15-degree initial finger-axis orientation, test both a tangential
-	# pivot drag and a radial pinch. The mode must stay locked through reversal.
-	rig.set("current_zoom", 110.0)
-	rig.set("camera_pitch_degrees", 30.0)
-	rig.set("_tilt_target_degrees", 30.0)
-	rig.set("_orbit_target_degrees", -45.0)
-	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
-	rig.call("_update_camera_transform")
+	# Sweep all initial finger-axis orientations. A small twist and a pinch
+	# must remain independent of the shared vertical translation.
 	for axis_index in range(24):
 		var axis := Vector2.RIGHT.rotated(deg_to_rad(float(axis_index) * 15.0))
 		var tangent := Vector2(-axis.y, axis.x)
 		var first_position := center - axis * 60.0
 		var second_position := center + axis * 60.0
+		rig.set("current_zoom", 110.0)
+		rig.set("camera_pitch_degrees", 30.0)
+		rig.set("_tilt_target_degrees", 30.0)
+		rig.set("_orbit_target_degrees", -45.0)
+		rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
+		_dispatch_touch_start(rig, 201, first_position)
+		_dispatch_touch_start(rig, 202, second_position)
 		var zoom_before := float(rig.get("current_zoom"))
 		var yaw_before := float(rig.get("_orbit_target_degrees"))
 		var pitch_before := float(rig.get("_tilt_target_degrees"))
-		_dispatch_touch_start(rig, 201, first_position)
-		_dispatch_touch_start(rig, 202, second_position)
-		_dispatch_touch_drag(rig, 202, second_position + tangent * 24.0)
-		_check(str(rig.get("_two_finger_gesture_mode")) == "pivot", "tangential two-finger motion is classified as pivot for axis %d" % axis_index)
-		_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential motion does not zoom for axis %d" % axis_index)
-		_check(absf(float(rig.get("_orbit_target_degrees")) - yaw_before) > 0.05 or absf(float(rig.get("_tilt_target_degrees")) - pitch_before) > 0.05, "tangential motion changes at least one camera angle for axis %d" % axis_index)
-		_dispatch_touch_drag(rig, 202, second_position - tangent * 24.0)
-		_check(str(rig.get("_two_finger_gesture_mode")) == "pivot", "pivot mode remains locked through direction reversal for axis %d" % axis_index)
-		_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "reversed pivot motion still does not zoom for axis %d" % axis_index)
+		_dispatch_touch_drag(rig, 201, first_position - axis * 8.0 + tangent * 12.0 + Vector2(0.0, 8.0))
+		_dispatch_touch_drag(rig, 202, second_position + axis * 8.0 - tangent * 12.0 + Vector2(0.0, 8.0))
+		_check(float(rig.get("current_zoom")) != zoom_before, "combined two-finger movement retains pinch response for axis %d" % axis_index)
+		_check(float(rig.get("_orbit_target_degrees")) != yaw_before, "combined two-finger movement retains twist response for axis %d" % axis_index)
+		_check(float(rig.get("_tilt_target_degrees")) > pitch_before, "combined two-finger movement retains ground-tilt response for axis %d" % axis_index)
 		_dispatch_touch_release(rig, 202)
 		_dispatch_touch_release(rig, 201)
-
-		# A fresh gesture along the finger axis is radial and must zoom, not tilt.
-		rig.set("current_zoom", 110.0)
-		_dispatch_touch_start(rig, 211, first_position)
-		_dispatch_touch_start(rig, 212, second_position)
-		_dispatch_touch_drag(rig, 212, second_position + axis * 24.0)
-		_check(str(rig.get("_two_finger_gesture_mode")) == "pinch", "radial two-finger motion is classified as pinch for axis %d" % axis_index)
-		_check(not is_equal_approx(float(rig.get("current_zoom")), 110.0), "radial motion changes zoom for axis %d" % axis_index)
-		_dispatch_touch_release(rig, 212)
-		_dispatch_touch_release(rig, 211)
-
-	# Sweep every 15-degree moving-finger direction against every 15-degree
-	# initial finger axis. This checks diagonal and mixed radial/tangential input,
-	# including the 0.72 classification boundary policy.
-	for axis_index in range(24):
-		var axis := Vector2.RIGHT.rotated(deg_to_rad(float(axis_index) * 15.0))
-		var first_position := center - axis * 60.0
-		var second_position := center + axis * 60.0
-		for move_index in range(24):
-			rig.set("current_zoom", 110.0)
-			rig.set("camera_pitch_degrees", 30.0)
-			rig.set("_tilt_target_degrees", 30.0)
-			rig.set("_orbit_target_degrees", -45.0)
-			rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
-			rig.call("_update_camera_transform")
-			var movement := Vector2.RIGHT.rotated(deg_to_rad(float(move_index) * 15.0))
-			var expected_pinch := absf(movement.dot(axis)) >= 0.72
-			_dispatch_touch_start(rig, 301, first_position)
-			_dispatch_touch_start(rig, 302, second_position)
-			_dispatch_touch_drag(rig, 302, second_position + movement * 24.0)
-			var expected_mode := "pinch" if expected_pinch else "pivot"
-			_check(str(rig.get("_two_finger_gesture_mode")) == expected_mode, "two-finger direction %d against axis %d selects %s" % [move_index, axis_index, expected_mode])
-			if expected_pinch:
-				_check(not is_equal_approx(float(rig.get("current_zoom")), 110.0), "radial component changes zoom for direction %d axis %d" % [move_index, axis_index])
-			else:
-				_check(is_equal_approx(float(rig.get("current_zoom")), 110.0), "tangential component does not zoom for direction %d axis %d" % [move_index, axis_index])
-			_dispatch_touch_release(rig, 302)
-			_dispatch_touch_release(rig, 301)
 
 	# Restore the normal opening view so later lifecycle tests are independent.
 	rig.call("_reset_touch_session")

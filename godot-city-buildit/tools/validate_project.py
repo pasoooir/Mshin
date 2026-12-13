@@ -1697,18 +1697,16 @@ for contract in [
     "func _on_viewport_size_changed() -> void:",
     "camera_orbit_left",
     "camera_orbit_right",
-    "camera_tilt_up",
-    "camera_tilt_down",
     "camera_reset",
     "MOUSE_BUTTON_MIDDLE",
 ]:
     if contract not in camera_controller_source:
         errors.append(f"Camera desktop/angle control contract is missing: {contract}")
-for contract in ["func _orbit_left() -> void:", "func _orbit_right() -> void:", "func _tilt_up() -> void:", "func _tilt_down() -> void:", "func _reset_camera() -> void:"]:
+for contract in ["func _orbit_left() -> void:", "func _orbit_right() -> void:", "func _reset_camera() -> void:"]:
     if contract not in camera_controls_source:
         errors.append(f"Touch camera HUD control is missing: {contract}")
 camera_smoke_source = (ROOT / "tests/CameraControllerSmoke.gd").read_text(encoding="utf-8")
-for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "maximum 55-degree downward-facing tilt bound", "minimum safe downward-facing tilt bound", "camera horizontal bounds include the complete inland-to-offshore world", "oversized viewport footprint is centered safely within the world", "reset yaw target", "maximum permitted city-view angle retains perspective projection", "minimum safe downward-facing angle retains perspective projection"]:
+for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "maximum 60-degree downward-facing tilt bound", "minimum safe downward-facing tilt bound", "camera horizontal bounds include the complete inland-to-offshore world", "oversized viewport footprint is centered safely within the world", "reset yaw target", "maximum permitted city-view angle retains perspective projection", "minimum safe downward-facing angle retains perspective projection"]:
     if contract not in camera_smoke_source:
         errors.append(f"Camera controller regression smoke test is missing: {contract}")
 

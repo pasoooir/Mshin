@@ -1,5 +1,5 @@
 extends Node3D
-## Mobile-first city camera: one-finger pan, pinch-only two-finger zoom,
+## Mobile-first city camera: one-finger pan, simultaneous two-finger zoom/orbit/tilt,
 ## explicit HUD/desktop orbit and tilt, focal anchoring and frame-rate-independent inertia.
 ##
 ## The rig origin is the pan target. OrbitPivot and TiltPivot isolate yaw and pitch;
@@ -14,7 +14,7 @@ extends Node3D
 @export var world_max_x: float = 1100.0
 @export var world_min_z: float = -320.0
 @export var world_max_z: float = 320.0
-@export_range(8.0, 55.0, 1.0) var camera_pitch_degrees: float = 30.0
+@export_range(30.0, 60.0, 1.0) var camera_pitch_degrees: float = 30.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 0.55, 0.05) var pan_screen_sensitivity: float = 0.5
@@ -50,15 +50,17 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 30.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
-const MIN_TILT_DEGREES := 8.0
-const MAX_TILT_DEGREES := 55.0
+const MIN_TILT_DEGREES := 30.0
+const MAX_TILT_DEGREES := 60.0
 const MAX_TOUCH_ANGLE_STEP_DEGREES := 3.0
+const TOUCH_YAW_SENSITIVITY := 0.4
+const TOUCH_TILT_SENSITIVITY := 0.07
 const ORBIT_BASE_DEGREES := -45.0
 const ORBIT_MIN_DEGREES := -60.0
 const ORBIT_MAX_DEGREES := -30.0
 
 const PAN_INERTIA_STOP_SPEED := 6.0
-const PINCH_DEADZONE := 0.35
+const PINCH_DEADZONE := 0.9
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
 const MAX_PAN_INERTIA_SPEED := 700.0
@@ -399,8 +401,6 @@ func _ensure_camera_actions() -> void:
 	var defaults := {
 		"camera_orbit_left": KEY_Q,
 		"camera_orbit_right": KEY_E,
-		"camera_tilt_up": KEY_PAGEUP,
-		"camera_tilt_down": KEY_PAGEDOWN,
 		"camera_reset": KEY_HOME
 	}
 	for action_name in defaults:
@@ -467,10 +467,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			adjust_orbit(-8.0)
 		elif Input.is_action_just_pressed("camera_orbit_right"):
 			adjust_orbit(8.0)
-		elif Input.is_action_just_pressed("camera_tilt_up"):
-			adjust_tilt(5.0)
-		elif Input.is_action_just_pressed("camera_tilt_down"):
-			adjust_tilt(-5.0)
 		elif Input.is_action_just_pressed("camera_reset"):
 			reset_view()
 		else:
@@ -621,53 +617,49 @@ func _update_pinch_baseline() -> void:
 	_two_finger_moving_id = -1
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
+	# Two fingers provide three independent, simultaneous controls:
+	# distance = zoom, line rotation = horizontal orbit, centroid Y = ground tilt.
+	# No gesture-mode lock: changing one component never disables the others.
 	var points := _ordered_touch_positions()
 	var previous_ids: Array = previous_touch_points.keys()
 	previous_ids.sort()
 	if points.size() < 2 or previous_ids.size() < 2:
 		return
-	var distance: float = (points[0] as Vector2).distance_to(points[1] as Vector2)
-	var centroid := touch_centroid(points[0], points[1])
-	if last_pinch_distance > 0.0:
-		var previous_first: Vector2 = previous_touch_points[previous_ids[0]]
-		var previous_second: Vector2 = previous_touch_points[previous_ids[1]]
-		var first_delta: Vector2 = points[0] - previous_first
-		var second_delta: Vector2 = points[1] - previous_second
-		# Classify once against the original two-finger axis, then lock the
-		# mode until either finger is released. Never reclassify mid-gesture.
-		const FIXED_FINGER_EPSILON := 3.0
-		const MOVING_FINGER_DEADZONE := 3.5
-		if _two_finger_gesture_mode.is_empty():
-			var initial_active_delta := Vector2.ZERO
-			if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
-				initial_active_delta = second_delta
-			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
-				initial_active_delta = first_delta
-			if initial_active_delta != Vector2.ZERO:
-				var radial_alignment := absf(initial_active_delta.normalized().dot(_two_finger_initial_axis.normalized()))
-				_two_finger_gesture_mode = "pinch" if radial_alignment >= 0.72 else "pivot"
-			elif first_delta.length() >= MOVING_FINGER_DEADZONE and second_delta.length() >= MOVING_FINGER_DEADZONE:
-				_two_finger_gesture_mode = "pinch"
-		if _two_finger_gesture_mode == "pivot":
-			# Keep the gesture class locked, but allow the user to alternate which
-			# finger moves while the other acts as the pivot. This avoids stale
-			# pointer ownership and never turns a long vertical drag into a pinch.
-			var pivot_delta := Vector2.ZERO
-			if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
-				pivot_delta = second_delta
-			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
-				pivot_delta = first_delta
-			if pivot_delta != Vector2.ZERO:
-				adjust_orbit(clampf(pivot_delta.x * 0.05, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
-				adjust_tilt(clampf(-pivot_delta.y * 0.05, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
-		elif _two_finger_gesture_mode == "pinch":
-			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
-			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
-			if absf(distance_delta) >= PINCH_DEADZONE:
-				_zoom(distance_delta)
-			if focal_world != null:
-				_keep_ground_point_under_screen(focal_world, centroid)
-		pan_velocity = Vector2.ZERO
+	var first: Vector2 = points[0]
+	var second: Vector2 = points[1]
+	var previous_first: Vector2 = previous_touch_points[previous_ids[0]]
+	var previous_second: Vector2 = previous_touch_points[previous_ids[1]]
+	var previous_axis := previous_second - previous_first
+	var current_axis := second - first
+	var distance := current_axis.length()
+	var centroid := touch_centroid(first, second)
+	var previous_centroid := touch_centroid(previous_first, previous_second)
+	if last_pinch_distance > 0.001 and distance > 0.001:
+		# Preserve the ground focal point for a pure pinch. When the midpoint
+		# itself moves, that translation is the deliberate pitch command instead.
+		var focal_world: Variant = null
+		var centroid_delta := centroid - previous_centroid
+		if absf(centroid_delta.y) <= 2.5:
+			focal_world = _screen_to_ground(last_pinch_centroid)
+		# 1) Pinch zoom. It remains active while the pair rotates or translates.
+		var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
+		if absf(distance_delta) >= PINCH_DEADZONE:
+			_zoom(distance_delta)
+		if focal_world != null:
+			_keep_ground_point_under_screen(focal_world, centroid)
+		# 2) Rotate the line between fingers to orbit horizontally.
+		if previous_axis.length_squared() > 0.001 and current_axis.length_squared() > 0.001:
+			var cross_value := previous_axis.x * current_axis.y - previous_axis.y * current_axis.x
+			var dot_value := previous_axis.dot(current_axis)
+			var angle_delta := atan2(cross_value, dot_value)
+			if absf(angle_delta) > 0.0005:
+				adjust_orbit(clampf(rad_to_deg(angle_delta) * TOUCH_YAW_SENSITIVITY, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
+		# 3) Move both fingers vertically together to tilt toward the ground.
+		# Downward screen travel lowers the view; upward travel may only return
+		# to the default 30-degree city view, never toward the sky.
+		if absf(centroid_delta.y) > 0.25:
+			adjust_tilt(clampf(centroid_delta.y * TOUCH_TILT_SENSITIVITY, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
+	pan_velocity = Vector2.ZERO
 	last_pinch_distance = distance
 	last_pinch_centroid = centroid
 

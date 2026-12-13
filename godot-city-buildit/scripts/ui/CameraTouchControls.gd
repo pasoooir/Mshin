@@ -33,8 +33,6 @@ func _ready() -> void:
 	panel.add_child(row)
 	_add_button(row, "↶", "Rotate left", Callable(self, "_orbit_left"))
 	_add_button(row, "↷", "Rotate right", Callable(self, "_orbit_right"))
-	_add_button(row, "＋", "Raise camera angle", Callable(self, "_tilt_up"))
-	_add_button(row, "－", "Lower camera angle", Callable(self, "_tilt_down"))
 	_add_button(row, "⌂", "Reset camera view", Callable(self, "_reset_camera"))
 
 func _on_viewport_size_changed() -> void:
@@ -75,16 +73,6 @@ func _orbit_right() -> void:
 	var rig := _get_camera_rig()
 	if rig != null and rig.has_method("adjust_orbit"):
 		rig.call("adjust_orbit", 15.0)
-
-func _tilt_up() -> void:
-	var rig := _get_camera_rig()
-	if rig != null and rig.has_method("adjust_tilt"):
-		rig.call("adjust_tilt", 5.0)
-
-func _tilt_down() -> void:
-	var rig := _get_camera_rig()
-	if rig != null and rig.has_method("adjust_tilt"):
-		rig.call("adjust_tilt", -5.0)
 
 func _reset_camera() -> void:
 	var rig := _get_camera_rig()

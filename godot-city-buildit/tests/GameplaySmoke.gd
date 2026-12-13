@@ -1129,9 +1129,9 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.adjust_orbit(30.0)
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -30.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
 	camera_probe.adjust_tilt(1000.0)
-	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 55.0), "Tilt-up must stop at the maximum permitted downward-facing pitch.")
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 60.0), "Tilt-up must stop at the maximum permitted downward-facing pitch.")
 	camera_probe.adjust_tilt(-1000.0)
-	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 8.0), "Tilt-down must stop at the minimum safe downward-facing pitch.")
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 30.0), "Tilt-down must stop at the minimum safe downward-facing pitch.")
 	camera_probe.reset_view()
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 30.0), "Reset must restore the default yaw and pitch targets.")
 	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
@@ -2882,13 +2882,13 @@ func _test_camera_touch_gesture_integration() -> void:
 	camera_rig._unhandled_input(release_first)
 	_check(not camera_rig._multi_touch_gesture_active, "The camera must release multi-touch ownership after both fingers are lifted.")
 
-	# With one finger held stationary, vertical movement of the other finger
-	# must tilt the camera rather than being misclassified as a pinch.
+	# Both fingers moving downward together tilts toward the ground without
+	# changing their separation or rotating the line between them.
 	var pitch_before_anchor_drag: float = camera_rig._tilt_target_degrees
 	var zoom_before_anchor_drag: float = camera_rig.current_zoom
 	var anchor_touch := InputEventScreenTouch.new()
 	anchor_touch.index = 3
-	anchor_touch.position = center
+	anchor_touch.position = center + Vector2(-50.0, 0.0)
 	anchor_touch.pressed = true
 	camera_rig._unhandled_input(anchor_touch)
 	var tilt_touch := InputEventScreenTouch.new()
@@ -2896,12 +2896,16 @@ func _test_camera_touch_gesture_integration() -> void:
 	tilt_touch.position = center + Vector2(50.0, 0.0)
 	tilt_touch.pressed = true
 	camera_rig._unhandled_input(tilt_touch)
-	var tilt_drag := InputEventScreenDrag.new()
-	tilt_drag.index = 4
-	tilt_drag.position = center + Vector2(50.0, -30.0)
-	camera_rig._unhandled_input(tilt_drag)
-	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "A stationary two-finger anchor plus vertical drag must raise the camera angle.")
-	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "A pure vertical tilt gesture must not alter zoom distance.")
+	var tilt_drag_first := InputEventScreenDrag.new()
+	tilt_drag_first.index = 3
+	tilt_drag_first.position = center + Vector2(-50.0, 30.0)
+	camera_rig._unhandled_input(tilt_drag_first)
+	var tilt_drag_second := InputEventScreenDrag.new()
+	tilt_drag_second.index = 4
+	tilt_drag_second.position = center + Vector2(50.0, 30.0)
+	camera_rig._unhandled_input(tilt_drag_second)
+	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "Two-finger parallel downward movement must tilt the camera toward the ground.")
+	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "Parallel two-finger vertical movement must preserve zoom distance.")
 	var tilt_release := InputEventScreenTouch.new()
 	tilt_release.index = 4
 	tilt_release.pressed = false
