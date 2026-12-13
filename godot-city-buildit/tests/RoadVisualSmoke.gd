@@ -188,12 +188,14 @@ func _run() -> void:
 		{"label": "east", "yaw": -90.0},
 		{"label": "south", "yaw": 180.0}
 	]
-	camera_rig.global_position = Vector3.ZERO
+	# Inspect the distant perimeter scenery from a raised validation vantage.
+	# The production camera remains constrained to 39..45 degrees and stays at
+	# ground-level; this elevated test-only origin lets the renderer prove that
+	# the four mountain walls are present and visible without weakening those
+	# player-facing camera limits.
+	camera_rig.global_position = Vector3(0.0, 250.0, 0.0)
 	camera_rig.current_zoom = 150.0
-	# A shallow horizon angle is required to inspect scenery beyond the build
-	# boundary. The 48-degree city-building angle looks down into the city and
-	# naturally places distant perimeter peaks outside the vertical frustum.
-	camera_rig.camera_pitch_degrees = 20.0
+	camera_rig.camera_pitch_degrees = 39.0
 	for mountain_view in mountain_views:
 		camera_rig.orbit_pivot.rotation_degrees.y = float(mountain_view.yaw)
 		camera_rig._update_camera_transform()
