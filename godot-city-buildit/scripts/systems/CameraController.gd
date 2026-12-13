@@ -343,7 +343,7 @@ static func fit_zoom_for_bounds(bounds_size: Vector2, viewport_size: Vector2, fo
 func _get_owned_city_frame() -> Dictionary:
 	var tiles: Array[Vector2i] = LandExpansionManager.get_owned_tiles()
 	if tiles.is_empty():
-		return {"center": Vector3.ZERO, "zoom": 110.0}
+		return {"center": Vector3(25.0, 0.0, 0.0), "zoom": 110.0}
 	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 	var min_x := INF
 	var max_x := -INF
