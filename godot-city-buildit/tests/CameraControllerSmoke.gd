@@ -40,8 +40,8 @@ func _run() -> void:
 	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(-900.0, -420.0, 1100.0), -420.0), "camera focus cannot leave the west world edge")
 	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(5.0, -10.0, 10.0, -20.0, 20.0), 0.0), "oversized viewport footprint is centered safely within the world")
 
-	rig.call("adjust_orbit", 45.0)
-	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
+	rig.call("adjust_orbit", 15.0)
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "orbit target clamps at the narrow right-side limit")
 	rig.call("adjust_orbit", 10000.0)
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "orbit upper limit stays 15 degrees right of the default view")
 	rig.call("adjust_orbit", -10000.0)
