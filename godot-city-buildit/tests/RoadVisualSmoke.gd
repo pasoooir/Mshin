@@ -693,11 +693,19 @@ func _count_visible_mountain_ridges(biome: Node3D, camera: Camera3D, viewport_re
 		# along its full length rather than only the centre peak: diagonal views
 		# commonly frame the wall near a corner, not at its midpoint.
 		var ridge_visible := false
-		for sample_ratio in [0.12, 0.30, 0.50, 0.70, 0.88]:
+		# The production camera is intentionally restricted to a 39..45 degree
+		# downward pitch. At that angle, the tallest peak can project above the
+		# viewport even while the lower mountain silhouette is clearly visible.
+		# Probe both the full wall length and several vertical bands so this
+		# assertion measures rendered ridge visibility, not only peak visibility.
+		for sample_ratio in [0.08, 0.24, 0.40, 0.56, 0.72, 0.88, 0.96]:
 			var sample_x := lerpf(ridge_aabb.position.x, ridge_aabb.position.x + ridge_aabb.size.x, float(sample_ratio))
-			var peak_world := ridge.to_global(Vector3(sample_x, ridge_aabb.position.y + ridge_aabb.size.y * 0.9, 0.0))
-			if not camera.is_position_behind(peak_world) and viewport_rect.has_point(camera.unproject_position(peak_world)):
-				ridge_visible = true
+			for height_ratio in [0.35, 0.50, 0.65, 0.80, 0.92]:
+				var ridge_world := ridge.to_global(Vector3(sample_x, ridge_aabb.position.y + ridge_aabb.size.y * float(height_ratio), 0.0))
+				if not camera.is_position_behind(ridge_world) and viewport_rect.has_point(camera.unproject_position(ridge_world)):
+					ridge_visible = true
+					break
+			if ridge_visible:
 				break
 		if ridge_visible:
 			visible_count += 1
