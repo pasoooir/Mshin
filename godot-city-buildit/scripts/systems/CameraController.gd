@@ -59,15 +59,13 @@ func _ready() -> void:
 	orbit_pivot.rotation_degrees.y = -45.0
 	_tilt_target_degrees = camera_pitch_degrees
 	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
-	# Frame the starter city behind the complete sandy shore and open Pacific.
-	# Keep the camera on the landward side and shift the target toward the coast,
-	# so city plots and the Pacific remain visible in the same wide overview.
-	global_position = Vector3(25.0, 0.0, 0.0)
 	camera.fov = 62.0
-	# Explicitly retain a long world-view range for the 1,100 m offshore mesh.
-	# Godot 4.3 defaults to 4,000 m; do not reduce it for the mobile city camera.
+	# Keep the complete coastal/offshore world inside the depth buffer.
 	camera.near = 0.1
 	camera.far = 4000.0
+	var city_frame := _get_owned_city_frame()
+	global_position = city_frame.center
+	current_zoom = city_frame.zoom
 	_update_camera_transform()
 	_ensure_camera_actions()
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
@@ -139,16 +137,19 @@ func play_startup_intro() -> void:
 	pan_velocity = Vector2.ZERO
 	touch_points.clear()
 	is_mouse_panning = false
-	global_position = Vector3(10.0, 0.0, 14.0)
-	current_zoom = 145.0
+	var city_frame := _get_owned_city_frame()
+	var city_center: Vector3 = city_frame.center
+	var fitted_zoom: float = city_frame.zoom
+	global_position = city_center + Vector3(-15.0, 0.0, 14.0)
+	current_zoom = clampf(maxf(145.0, fitted_zoom * 1.18), min_zoom, max_zoom)
 	orbit_pivot.rotation_degrees.y = -52.0
 	camera_pitch_degrees = 42.0
 	_orbit_target_degrees = -52.0
 	_tilt_target_degrees = 42.0
 	_update_camera_transform()
-	focus_target = Vector3(25.0, 0.0, 0.0)
-	focus_zoom_target = 110.0
-	_start_focus_tween(focus_target, 110.0, -45.0, 42.0, 2.4)
+	focus_target = city_center
+	focus_zoom_target = fitted_zoom
+	_start_focus_tween(focus_target, fitted_zoom, -45.0, 42.0, 2.4)
 
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -302,6 +303,74 @@ static func screen_pan_scale(zoom: float, fov_degrees: float, viewport_height: f
 		return 0.0
 	return (2.0 * maxf(0.0, zoom) * tan(deg_to_rad(clampf(fov_degrees, 1.0, 179.0)) * 0.5) / viewport_height) * clampf(sensitivity, 0.1, 1.0)
 
+
+static func screen_delta_to_ground_pan(screen_delta: Vector2, zoom: float, pitch_degrees: float, fov_degrees: float, viewport_size: Vector2, yaw_degrees: float, sensitivity: float = 1.0) -> Vector3:
+	# Stable screen-to-ground differential. Unlike ray/ground intersection,
+	# this remains defined at the upper edge where camera rays can face above
+	# the horizon (especially in portrait mode at the minimum camera pitch).
+	if viewport_size.y <= 0.0 or viewport_size.x <= 0.0:
+		return Vector3.ZERO
+	var half_fov_tan := tan(deg_to_rad(clampf(fov_degrees, 1.0, 179.0)) * 0.5)
+	var units_per_pixel := 2.0 * maxf(0.0, zoom) * half_fov_tan / viewport_size.y
+	var safe_pitch_sine := maxf(sin(deg_to_rad(clampf(pitch_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES))), 0.1)
+	var yaw := deg_to_rad(yaw_degrees)
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var ground_forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var scale := clampf(sensitivity, 0.0, 1.0)
+	return (
+		-right * screen_delta.x * units_per_pixel
+		+ ground_forward * screen_delta.y * units_per_pixel / safe_pitch_sine
+	) * scale
+
+
+static func fit_zoom_for_bounds(bounds_size: Vector2, viewport_size: Vector2, fov_degrees: float, pitch_degrees: float, yaw_degrees: float, margin: float = 1.18, minimum_zoom: float = 45.0, maximum_zoom: float = 190.0) -> float:
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return clampf(110.0, minimum_zoom, maximum_zoom)
+	var aspect := viewport_size.x / viewport_size.y
+	var half_vertical_tan := tan(deg_to_rad(clampf(fov_degrees, 1.0, 179.0)) * 0.5)
+	var half_horizontal_tan := half_vertical_tan * aspect
+	var yaw := deg_to_rad(yaw_degrees)
+	var right := Vector2(cos(yaw), -sin(yaw))
+	var ground_forward := Vector2(-sin(yaw), -cos(yaw))
+	var projected_width := absf(right.x) * absf(bounds_size.x) + absf(right.y) * absf(bounds_size.y)
+	var projected_depth := absf(ground_forward.x) * absf(bounds_size.x) + absf(ground_forward.y) * absf(bounds_size.y)
+	var safe_margin := clampf(margin, 1.0, 2.0)
+	var zoom_for_width := projected_width / maxf(0.001, 2.0 * half_horizontal_tan)
+	var zoom_for_depth := projected_depth * sin(deg_to_rad(clampf(pitch_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES))) / maxf(0.001, 2.0 * half_vertical_tan)
+	return clampf(maxf(zoom_for_width, zoom_for_depth) * safe_margin, minimum_zoom, maximum_zoom)
+
+
+func _get_owned_city_frame() -> Dictionary:
+	var tiles: Array[Vector2i] = LandExpansionManager.get_owned_tiles()
+	if tiles.is_empty():
+		return {"center": Vector3(25.0, 0.0, 0.0), "zoom": 110.0}
+	var tile_world_size := float(LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
+	var min_x := INF
+	var max_x := -INF
+	var min_z := INF
+	var max_z := -INF
+	for tile in tiles:
+		min_x = minf(min_x, float(tile.x) * tile_world_size)
+		max_x = maxf(max_x, float(tile.x + 1) * tile_world_size)
+		min_z = minf(min_z, float(tile.y) * tile_world_size)
+		max_z = maxf(max_z, float(tile.y + 1) * tile_world_size)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var fitted_zoom := fit_zoom_for_bounds(
+		Vector2(max_x - min_x, max_z - min_z),
+		viewport_size,
+		camera.fov if is_instance_valid(camera) else 62.0,
+		42.0,
+		-45.0,
+		1.08,
+		min_zoom,
+		max_zoom
+	)
+	return {
+		"center": Vector3(25.0, 0.0, 0.0),
+		"zoom": maxf(110.0, fitted_zoom)
+	}
+
+
 static func pinch_zoom_delta(previous_distance: float, current_distance: float, sensitivity: float, camera_distance: float = 1.0) -> float:
 	# Use a distance ratio rather than raw pixels: identical pinch scales must
 	# produce identical zoom percentages on different phone resolutions.
@@ -336,10 +405,11 @@ func adjust_tilt(delta_degrees: float) -> void:
 
 func reset_view() -> void:
 	_cancel_focus_transition(true)
-	focus_target = Vector3(25.0, 0.0, 0.0)
-	focus_zoom_target = 110.0
+	var city_frame := _get_owned_city_frame()
+	focus_target = city_frame.center
+	focus_zoom_target = city_frame.zoom
 	pan_velocity = Vector2.ZERO
-	_start_focus_tween(focus_target, 110.0, -45.0, 42.0)
+	_start_focus_tween(focus_target, focus_zoom_target, -45.0, 42.0)
 
 func _ensure_camera_actions() -> void:
 	var defaults := {
@@ -583,16 +653,24 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 
 
 func _screen_to_ground(screen_position: Vector2) -> Variant:
+	# Use the same finite ground-plane differential as map panning. A perspective
+	# ray near the horizon has no forward ground intersection; returning null
+	# there made pinch anchoring and viewport-bound calculations discontinuous.
 	if not is_instance_valid(camera):
 		return null
-	var ray_origin := camera.project_ray_origin(screen_position)
-	var ray_direction := camera.project_ray_normal(screen_position)
-	if absf(ray_direction.y) <= 0.000001:
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return null
-	var distance_to_ground := -ray_origin.y / ray_direction.y
-	if distance_to_ground < 0.0:
-		return null
-	return ray_origin + ray_direction * distance_to_ground
+	var screen_center := viewport_size * 0.5
+	var camera_target_delta := screen_delta_to_ground_pan(
+		screen_position - screen_center,
+		current_zoom,
+		camera_pitch_degrees,
+		camera.fov,
+		viewport_size,
+		orbit_pivot.rotation_degrees.y
+	)
+	return global_position - camera_target_delta
 
 static func ground_anchor_correction(anchor: Vector3, projected: Vector3) -> Vector3:
 	return Vector3(anchor.x - projected.x, 0.0, anchor.z - projected.z)
@@ -657,17 +735,22 @@ func _keep_ground_point_under_screen(ground_point: Vector3, screen_position: Vec
 	_clamp_camera_to_world_bounds()
 
 func _pan_between_screen_points(previous_position: Vector2, current_position: Vector2) -> void:
+	var screen_delta := current_position - previous_position
 	# Ignore sub-half-pixel sensor jitter without adding a frame of latency.
-	if previous_position.distance_squared_to(current_position) <= 0.25:
+	if screen_delta.length_squared() <= 0.25:
 		return
 	_cancel_focus_transition(true)
-	var previous_ground = _screen_to_ground(previous_position)
-	var current_ground = _screen_to_ground(current_position)
-	if previous_ground == null or current_ground == null:
-		return
 	is_focus_animating = false
-	var world_delta: Vector3 = previous_ground - current_ground
-	global_position += scale_pan_delta(world_delta, _effective_pan_sensitivity())
+	var world_delta := screen_delta_to_ground_pan(
+		screen_delta,
+		current_zoom,
+		camera_pitch_degrees,
+		camera.fov,
+		get_viewport().get_visible_rect().size,
+		orbit_pivot.rotation_degrees.y,
+		_effective_pan_sensitivity()
+	)
+	global_position += world_delta
 	global_position.y = 0.0
 	_clamp_camera_to_world_bounds()
 

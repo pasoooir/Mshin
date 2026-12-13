@@ -558,7 +558,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
-	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(25.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
+	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains('"center": Vector3(25.0, 0.0, 0.0)') or not camera_source.contains("fit_zoom_for_bounds(") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
 		push_error("[VisualPresentationSmoke] Opening camera must frame the ocean and buildable city together")
 		main_instance.queue_free()
 		get_tree().quit(1)

@@ -1126,8 +1126,9 @@ func _test_camera_motion_limits() -> void:
 	camera_probe.adjust_tilt(-1000.0)
 	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 25.0), "Tilt-down must stop at the minimum safe downward-facing pitch.")
 	camera_probe.reset_view()
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
-	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
+	var expected_reset_frame: Dictionary = camera_probe.call("_get_owned_city_frame")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default Pacific-facing yaw and pitch targets.")
+	_check(camera_probe.focus_target.is_equal_approx(expected_reset_frame.center) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), float(expected_reset_frame.zoom)), "Reset must restore the viewport-fitted owned-city focus and zoom target.")
 	_check((camera_probe.is_focus_animating or not camera_probe.is_inside_tree()) and camera_probe.pan_velocity == Vector2.ZERO, "Reset must cancel inertia and animate back to the opening view.")
 	camera_probe.free()
 
@@ -6752,9 +6753,10 @@ func _run_gameplay_test() -> void:
 	# Assert the real entry overview, then move the test camera into a close city view
 	# so touch/building interaction fixtures remain inside the mobile viewport.
 	var entry_camera_rig := get_node_or_null("CameraRig")
-	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), 110.0), "The opening camera must frame the Pacific coast and green city overview.")
+	var expected_entry_frame: Dictionary = entry_camera_rig.call("_get_owned_city_frame") if is_instance_valid(entry_camera_rig) else {"center": Vector3(25.0, 0.0, 0.0), "zoom": 110.0}
+	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.current_zoom), float(expected_entry_frame.zoom)), "The opening camera must use the viewport-fitted Pacific coast and owned-city overview distance.")
 	_check(entry_camera_rig != null and is_equal_approx(float(entry_camera_rig.orbit_pivot.rotation_degrees.y), -45.0), "The opening camera must look from the landward side toward the Pacific ocean instead of placing the sea behind the camera.")
-	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(Vector3(25.0, 0.0, 0.0)) < 0.1, "The opening camera target must balance the city grid and beach.")
+	_check(entry_camera_rig != null and entry_camera_rig.global_position.distance_to(expected_entry_frame.center) < 0.1, "The opening camera target must balance the owned city and Pacific coast.")
 	if entry_camera_rig != null:
 		entry_camera_rig.current_zoom = 38.0
 		entry_camera_rig.global_position = Vector3(-9.0, 0.0, 2.5)
