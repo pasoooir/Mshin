@@ -790,13 +790,13 @@ func _update_camera_transform() -> void:
 	if is_instance_valid(orbit_pivot):
 		camera.global_position = orbit_pivot.global_position + orbit_pivot.global_basis * local_mount_offset
 		camera.global_rotation = Vector3(
-			deg_to_rad(camera_pitch_degrees),
+			-deg_to_rad(camera_pitch_degrees),
 			orbit_pivot.global_rotation.y,
 			0.0
 		)
 	else:
 		camera.position = local_mount_offset
-		camera.rotation = Vector3(deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
+		camera.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
 	if is_top_down_pitch(camera_pitch_degrees):
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
