@@ -267,48 +267,82 @@ func _terrain_height_at(x: float, z: float) -> float:
 
 
 func _create_mountain_backdrop() -> void:
-	# Build a continuous mountain wall on the OUTSIDE edge of the land mesh.
-	# WorldPresentation terrain bounds: x=-420..coastline(z), z=-320..320.
-	# Each ridge's inner foot starts exactly at that perimeter; no mountain
-	# mesh is placed in the city, on the beach, or beside the central roads.
-	const TERRAIN_WEST_X := -420.0
-	const TERRAIN_NORTH_Z := -320.0
-	const TERRAIN_SOUTH_Z := 320.0
+	# The mountain wall encloses the COMPLETE playable world, including the
+	# sea. The shoreline is an internal boundary, never the eastern perimeter.
+	# Terrain bounds are x=-420..coastline(z), z=-320..320; the coastal water
+	# mesh continues offshore to x=1100. Keep the four ridges outside that full
+	# land+sea rectangle so the beach, pier, water and city remain inside it.
+	const WORLD_WEST_X := -420.0
+	const WORLD_EAST_X := 1100.0
+	const WORLD_NORTH_Z := -320.0
+	const WORLD_SOUTH_Z := 320.0
 	const RIDGE_HALF_DEPTH := 55.0
 	const OUTER_LAYER_GAP := 58.0
-	var east_edge := float(_world_presentation.call("_coastline", 0.0))
+	const WORLD_CENTER_X := (WORLD_WEST_X + WORLD_EAST_X) * 0.5
+	const NORTH_SOUTH_RIDGE_WIDTH := WORLD_EAST_X - WORLD_WEST_X + 120.0
+	const EAST_WEST_RIDGE_LENGTH := WORLD_SOUTH_Z - WORLD_NORTH_Z + 120.0
 	var ranges: Array[Dictionary] = [
 		{
 			"name": "WestPerimeter",
-				"position": Vector3(TERRAIN_WEST_X - RIDGE_HALF_DEPTH, 0.0, 0.0),
-				"outward": Vector3(-1.0, 0.0, 0.0),
-				"yaw": PI * 0.5,
-				"width": 760.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 66.0
+			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, 0.0),
+			"outward": Vector3(-1.0, 0.0, 0.0),
+			"yaw": PI * 0.5,
+			"width": EAST_WEST_RIDGE_LENGTH, "depth": RIDGE_HALF_DEPTH * 2.0,
+			"height": 116.0
 		},
 		{
 			"name": "NorthPerimeter",
-				"position": Vector3(-155.0, 0.0, TERRAIN_NORTH_Z - RIDGE_HALF_DEPTH),
-				"outward": Vector3(0.0, 0.0, -1.0),
-				"yaw": 0.0,
-				"width": 700.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 64.0
+			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
+			"outward": Vector3(0.0, 0.0, -1.0),
+			"yaw": 0.0,
+			"width": NORTH_SOUTH_RIDGE_WIDTH, "depth": RIDGE_HALF_DEPTH * 2.0,
+			"height": 124.0
 		},
 		{
 			"name": "SouthPerimeter",
-				"position": Vector3(-155.0, 0.0, TERRAIN_SOUTH_Z + RIDGE_HALF_DEPTH),
-				"outward": Vector3(0.0, 0.0, 1.0),
-				"yaw": 0.0,
-				"width": 700.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 62.0
+			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
+			"outward": Vector3(0.0, 0.0, 1.0),
+			"yaw": 0.0,
+			"width": NORTH_SOUTH_RIDGE_WIDTH, "depth": RIDGE_HALF_DEPTH * 2.0,
+			"height": 112.0
 		},
 		{
 			"name": "EastPerimeter",
-				"position": Vector3(east_edge + RIDGE_HALF_DEPTH, 0.0, 0.0),
-				"outward": Vector3(1.0, 0.0, 0.0),
-				"yaw": PI * 0.5,
-				"width": 760.0, "depth": RIDGE_HALF_DEPTH * 2.0,
-				"height": 58.0
+			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, 0.0),
+			"outward": Vector3(1.0, 0.0, 0.0),
+			"yaw": PI * 0.5,
+			"width": EAST_WEST_RIDGE_LENGTH, "depth": RIDGE_HALF_DEPTH * 2.0,
+			"height": 104.0
+		},
+		# Diagonal corner masses close the four joints between cardinal walls.
+		# Their centres sit beyond the complete land+sea rectangle, not at shore.
+		{
+			"name": "NorthwestCorner",
+			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
+			"outward": Vector3(-1.0, 0.0, -1.0).normalized(),
+			"yaw": PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
+		},
+		{
+			"name": "NortheastCorner",
+			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
+			"outward": Vector3(1.0, 0.0, -1.0).normalized(),
+			"yaw": -PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
+		},
+		{
+			"name": "SouthwestCorner",
+			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
+			"outward": Vector3(-1.0, 0.0, 1.0).normalized(),
+			"yaw": -PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
+		},
+		{
+			"name": "SoutheastCorner",
+			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
+			"outward": Vector3(1.0, 0.0, 1.0).normalized(),
+			"yaw": PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
 		}
 	]
 	for range_data in ranges:
