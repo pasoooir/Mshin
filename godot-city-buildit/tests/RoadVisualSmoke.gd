@@ -64,6 +64,31 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
+	# Mountain ranges must sit outside the exact terrain perimeter, not
+	# inside the city or along the beach. Validate all four cardinal edges.
+	var perimeter_expectations := {
+		"WestPerimeter": Vector3(-475.0, 0.0, 0.0),
+		"NorthPerimeter": Vector3(-155.0, 0.0, -375.0),
+		"SouthPerimeter": Vector3(-155.0, 0.0, 375.0)
+	}
+	for perimeter_name in perimeter_expectations:
+		var perimeter_ridge := biome.get_node_or_null("MountainRange%sLayer1" % perimeter_name) as MeshInstance3D
+		if perimeter_ridge == null:
+			push_error("[RoadVisualSmoke] Missing outer %s mountain wall." % perimeter_name)
+			await _finish(1, scene, road_system)
+			return
+		var expected_position: Vector3 = perimeter_expectations[perimeter_name]
+		if Vector2(perimeter_ridge.position.x, perimeter_ridge.position.z).distance_to(Vector2(expected_position.x, expected_position.z)) > 0.1:
+			push_error("[RoadVisualSmoke] %s mountain wall is not aligned to the outer terrain perimeter: %s" % [perimeter_name, perimeter_ridge.position])
+			await _finish(1, scene, road_system)
+			return
+	var east_ridge := biome.get_node_or_null("MountainRangeEastPerimeterLayer1") as MeshInstance3D
+	var east_boundary := float(biome._world_presentation.call("_coastline", 0.0))
+	if east_ridge == null or east_ridge.position.x <= east_boundary:
+		push_error("[RoadVisualSmoke] East mountain wall must be outside the coastline edge, not inside the city.")
+		await _finish(1, scene, road_system)
+		return
+	print("[RoadVisualSmoke] Four-sided mountain perimeter placement PASS")
 	var viewport_rect := get_viewport().get_visible_rect()
 	var visible_mountain_count := 0
 	for biome_child in biome.get_children():
@@ -168,8 +193,8 @@ func _run() -> void:
 	if road_grid != null:
 		road_grid.visible = saved_road_grid
 	# The initial/tutorial gameplay camera intentionally frames the central
-	# buildable city and coastline; the removed mountain backdrop is not part of
-	# the startup composition or this road-visual acceptance test.
+	# buildable city and coastline; perimeter mountains remain outside the
+	# build area and are verified separately from the road-visual acceptance.
 	camera_rig.current_zoom = 88.0
 	camera_rig.global_position = Vector3(24.0, 0.0, 42.0)
 	camera_rig.focus_target = camera_rig.global_position
