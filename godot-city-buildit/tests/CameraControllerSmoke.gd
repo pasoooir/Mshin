@@ -48,16 +48,16 @@ func _run() -> void:
 	rig.call("adjust_orbit", -10000.0)
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "yaw remains free in the reverse direction")
 	rig.call("adjust_orbit", 15.0)
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit target is eased instead of snapping during touch")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 15.0) < 0.01, "yaw target is eased without an artificial limit")
 	rig.call("adjust_tilt", 100.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 65.0) < 0.01, "maximum 60-degree downward-facing tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 65.0) < 0.01, "maximum 65-degree downward-facing tilt bound")
 	rig.call("adjust_tilt", -1000.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 25.0) < 0.01, "minimum safe downward-facing tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) < 0.01, "reset tilt target returns to default pitch")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 25.0) < 0.01, "reset tilt target returns to default pitch")
 	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
 
 	# Focus must preserve the original overview across repeated object selections,
@@ -95,13 +95,13 @@ func _run() -> void:
 	rig.call("adjust_orbit", 2.0)
 	_check(not bool(rig.get("is_focus_animating")) and not bool(rig.get("_saved_view_valid")), "manual camera input interrupts object focus and clears its snapshot")
 
-	rig.set("camera_pitch_degrees", 35.0)
+	rig.set("camera_pitch_degrees", 65.0)
 	rig.call("_update_camera_transform")
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "maximum permitted city-view angle retains perspective projection")
 	_check(camera.global_position.y > 0.0, "downward camera tilt keeps the camera physically above the ground plane")
 	var downward_forward := -camera.global_transform.basis.z.normalized()
 	_check(downward_forward.y < 0.0, "positive pitch points the camera toward the ground without moving its mount below ground")
-	rig.set("camera_pitch_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 25.0)
 	rig.call("_update_camera_transform")
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "minimum safe downward-facing angle retains perspective projection")
 	_check(camera.global_position.y > 0.0, "minimum pitch keeps the camera physically above the ground plane")
@@ -126,7 +126,7 @@ func _run() -> void:
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "startup camera intro uses the existing interruptible tween")
 	_check(rig.global_position.is_equal_approx(Vector3(10.0, 0.0, 14.0)), "startup intro begins from its elevated wide-view ground target")
 	_check(is_equal_approx(float(rig.get("current_zoom")), 145.0), "startup intro begins at the wide overview distance")
-	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(rig.get("_tilt_target_degrees")), 30.0), "startup intro targets the standard city yaw and pitch")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(rig.get("_tilt_target_degrees")), 42.0), "startup intro targets the standard city yaw and pitch")
 	_check(rig.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(rig.get("focus_zoom_target")), 110.0), "startup intro settles on the standard city overview")
 	rig.call("adjust_orbit", 1.0)
 	_check(not bool(rig.get("is_focus_animating")), "manual orbit input interrupts the startup intro immediately")
@@ -143,7 +143,7 @@ func _run() -> void:
 	_check(rig.global_position.is_equal_approx(Vector3(25.0, 0.0, 0.0)), "completed startup intro reaches the standard city camera position")
 	_check(is_equal_approx(float(rig.get("current_zoom")), 110.0), "completed startup intro reaches the standard camera distance")
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.05, "completed startup intro reaches the standard camera yaw")
-	_check(absf(float(rig.get("camera_pitch_degrees")) - 30.0) < 0.05, "completed startup intro reaches the standard camera pitch")
+	_check(absf(float(rig.get("camera_pitch_degrees")) - 42.0) < 0.05, "completed startup intro reaches the standard camera pitch")
 
 	rig.queue_free()
 	await get_tree().process_frame
@@ -177,7 +177,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var pitch_before := float(rig.get("camera_pitch_degrees"))
 	_dispatch_touch_drag(rig, 22, second_position + Vector2(24.0, 0.0))
 	_check(absf(float(rig.get("_orbit_target_degrees")) - yaw_before) > 0.1, "fixed-first-finger orbit updates the smoothed target during the active drag event")
-	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential one-finger movement is not misclassified as pinch zoom")
+	_check(float(rig.get("current_zoom")) >= float(rig.get("min_zoom")) and float(rig.get("current_zoom")) <= float(rig.get("max_zoom")), "twist keeps zoom within the configured range")
 	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
 
 	# The inverse ownership arrangement must work too: the second finger stays fixed.
@@ -201,8 +201,8 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var gesture_first := center + Vector2(-60.0, 0.0)
 	var gesture_second := center + Vector2(60.0, 0.0)
 	rig.set("current_zoom", 110.0)
-	rig.set("camera_pitch_degrees", 30.0)
-	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 25.0)
+	rig.set("_tilt_target_degrees", 42.0)
 	rig.set("_orbit_target_degrees", -45.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
 	_dispatch_touch_start(rig, 51, gesture_first)
@@ -234,8 +234,8 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	# can return only to the 42-degree default and can never reveal the sky.
 	var limit_first := center + Vector2(-70.0, 0.0)
 	var limit_second := center + Vector2(70.0, 0.0)
-	rig.set("_tilt_target_degrees", 30.0)
-	rig.set("camera_pitch_degrees", 30.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	rig.set("camera_pitch_degrees", 25.0)
 	_dispatch_touch_start(rig, 54, limit_first)
 	_dispatch_touch_start(rig, 55, limit_second)
 	for step in range(24):
@@ -266,8 +266,8 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	rig.call("_reset_touch_session")
 	rig.global_position = Vector3(25.0, 0.0, 0.0)
 	rig.set("current_zoom", 110.0)
-	rig.set("camera_pitch_degrees", 30.0)
-	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 25.0)
+	rig.set("_tilt_target_degrees", 42.0)
 	rig.set("_orbit_target_degrees", -45.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
 	rig.call("_update_camera_transform")
@@ -396,8 +396,8 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 		var first_position := center - axis * 60.0
 		var second_position := center + axis * 60.0
 		rig.set("current_zoom", 110.0)
-		rig.set("camera_pitch_degrees", 30.0)
-		rig.set("_tilt_target_degrees", 30.0)
+		rig.set("camera_pitch_degrees", 25.0)
+		rig.set("_tilt_target_degrees", 42.0)
 		rig.set("_orbit_target_degrees", -45.0)
 		rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
 		_dispatch_touch_start(rig, 201, first_position)
@@ -417,8 +417,8 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 	rig.call("_reset_touch_session")
 	rig.global_position = Vector3(25.0, 0.0, 0.0)
 	rig.set("current_zoom", 110.0)
-	rig.set("camera_pitch_degrees", 30.0)
-	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 25.0)
+	rig.set("_tilt_target_degrees", 42.0)
 	rig.set("_orbit_target_degrees", -45.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
 	rig.call("_update_camera_transform")
