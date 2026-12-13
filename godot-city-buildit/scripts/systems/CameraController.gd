@@ -401,8 +401,6 @@ func _ensure_camera_actions() -> void:
 	var defaults := {
 		"camera_orbit_left": KEY_Q,
 		"camera_orbit_right": KEY_E,
-		"camera_tilt_up": KEY_PAGEUP,
-		"camera_tilt_down": KEY_PAGEDOWN,
 		"camera_reset": KEY_HOME
 	}
 	for action_name in defaults:
@@ -469,10 +467,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			adjust_orbit(-8.0)
 		elif Input.is_action_just_pressed("camera_orbit_right"):
 			adjust_orbit(8.0)
-		elif Input.is_action_just_pressed("camera_tilt_up"):
-			adjust_tilt(5.0)
-		elif Input.is_action_just_pressed("camera_tilt_down"):
-			adjust_tilt(-5.0)
 		elif Input.is_action_just_pressed("camera_reset"):
 			reset_view()
 		else:
