@@ -653,16 +653,24 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 
 
 func _screen_to_ground(screen_position: Vector2) -> Variant:
+	# Use the same finite ground-plane differential as map panning. A perspective
+	# ray near the horizon has no forward ground intersection; returning null
+	# there made pinch anchoring and viewport-bound calculations discontinuous.
 	if not is_instance_valid(camera):
 		return null
-	var ray_origin := camera.project_ray_origin(screen_position)
-	var ray_direction := camera.project_ray_normal(screen_position)
-	if absf(ray_direction.y) <= 0.000001:
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return null
-	var distance_to_ground := -ray_origin.y / ray_direction.y
-	if distance_to_ground < 0.0:
-		return null
-	return ray_origin + ray_direction * distance_to_ground
+	var screen_center := viewport_size * 0.5
+	var camera_target_delta := screen_delta_to_ground_pan(
+		screen_position - screen_center,
+		current_zoom,
+		camera_pitch_degrees,
+		camera.fov,
+		viewport_size,
+		orbit_pivot.rotation_degrees.y
+	)
+	return global_position - camera_target_delta
 
 static func ground_anchor_correction(anchor: Vector3, projected: Vector3) -> Vector3:
 	return Vector3(anchor.x - projected.x, 0.0, anchor.z - projected.z)
