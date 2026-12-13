@@ -663,7 +663,6 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		# 3) Move both fingers vertically together to tilt toward the ground.
 		# Downward screen travel lowers the view; upward travel may only return
 		# to the default 30-degree city view, never toward the sky.
-		var centroid_delta := centroid - previous_centroid
 		if absf(centroid_delta.y) > 0.25:
 			adjust_tilt(clampf(centroid_delta.y * TOUCH_TILT_SENSITIVITY, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
 	pan_velocity = Vector2.ZERO
