@@ -52,7 +52,7 @@ func _run() -> void:
 	rig.call("adjust_tilt", 100.0)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 55.0) < 0.01, "maximum 55-degree downward-facing tilt bound")
 	rig.call("adjust_tilt", -1000.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 8.0) < 0.01, "maximum 35-degree upward tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 8.0) < 0.01, "minimum safe downward-facing tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
@@ -214,6 +214,19 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 31)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "pivot gesture completion releases both pointer owners")
 
+	# A single extreme touch event must not rotate the camera by an unbounded angle.
+	var rate_first := center + Vector2(-70.0, 0.0)
+	var rate_second := center + Vector2(70.0, 0.0)
+	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 30.0)
+	_dispatch_touch_start(rig, 33, rate_first)
+	_dispatch_touch_start(rig, 34, rate_second)
+	_dispatch_touch_drag(rig, 34, rate_second + Vector2(0.0, -2000.0))
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) <= 3.001, "extreme single-event touch input is capped to three degrees")
+	_check(float(rig.get("_tilt_target_degrees")) <= 55.0 and float(rig.get("_tilt_target_degrees")) >= 8.0, "extreme touch input cannot cross the safe pitch interval")
+	_dispatch_touch_release(rig, 34)
+	_dispatch_touch_release(rig, 33)
+
 	# Pinch zoom must preserve the world point beneath the old centroid, then
 	# move that same point under the new centroid when the two fingers translate.
 	var anchor_screen := center + Vector2(58.0, -34.0)
@@ -235,7 +248,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 			var translated_projection := camera.unproject_position(translated_world)
 			_check(translated_projection.distance_to(moved_centroid) <= 1.0, "pinch centroid translation keeps its world anchor beneath the new midpoint")
 
-	# The same focal-anchor contract must remain valid in orthographic top-down mode.
+	# The focal-anchor contract remains in perspective mode; the pitch clamp must reject vertical camera orientations.
 	rig.set("camera_pitch_degrees", 90.0)
 	rig.call("_update_camera_transform")
 	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), 55.0), "direct pitch assignment is clamped to the 55-degree downward limit")
