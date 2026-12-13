@@ -36,11 +36,11 @@ var _focus_tween: Tween = null
 var _saved_view_valid: bool = false
 var _saved_view_position: Vector3 = Vector3.ZERO
 var _saved_view_zoom: float = 110.0
-var _saved_view_yaw: float = -45.0
+var _saved_view_yaw: float = 0.0
 var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
-var _orbit_target_degrees: float = -45.0
+var _orbit_target_degrees: float = 0.0
 var _tilt_target_degrees: float = 42.0
 const CAMERA_ANGLE_SMOOTHING := 10.0
 const MIN_TILT_DEGREES := 25.0
@@ -56,7 +56,7 @@ const MAX_PAN_INERTIA_SPEED := 700.0
 
 func _ready() -> void:
 	rotation = Vector3.ZERO
-	orbit_pivot.rotation_degrees.y = -45.0
+	orbit_pivot.rotation_degrees.y = 0.0
 	_tilt_target_degrees = camera_pitch_degrees
 	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
 	camera.fov = 62.0
@@ -142,14 +142,14 @@ func play_startup_intro() -> void:
 	var fitted_zoom: float = city_frame.zoom
 	global_position = city_center + Vector3(-8.0, 0.0, 8.0)
 	current_zoom = clampf(fitted_zoom * 1.18, min_zoom, max_zoom)
-	orbit_pivot.rotation_degrees.y = -52.0
+	orbit_pivot.rotation_degrees.y = -8.0
 	camera_pitch_degrees = 42.0
-	_orbit_target_degrees = -52.0
+	_orbit_target_degrees = -8.0
 	_tilt_target_degrees = 42.0
 	_update_camera_transform()
 	focus_target = city_center
 	focus_zoom_target = fitted_zoom
-	_start_focus_tween(focus_target, fitted_zoom, -45.0, 42.0, 2.4)
+	_start_focus_tween(focus_target, fitted_zoom, 0.0, 42.0, 2.4)
 
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -360,8 +360,8 @@ func _get_owned_city_frame() -> Dictionary:
 		viewport_size,
 		camera.fov if is_instance_valid(camera) else 62.0,
 		42.0,
-		-45.0,
-		1.18,
+		0.0,
+		1.08,
 		min_zoom,
 		max_zoom
 	)
@@ -409,7 +409,7 @@ func reset_view() -> void:
 	focus_target = city_frame.center
 	focus_zoom_target = city_frame.zoom
 	pan_velocity = Vector2.ZERO
-	_start_focus_tween(focus_target, focus_zoom_target, -45.0, 42.0)
+	_start_focus_tween(focus_target, focus_zoom_target, 0.0, 42.0)
 
 func _ensure_camera_actions() -> void:
 	var defaults := {
