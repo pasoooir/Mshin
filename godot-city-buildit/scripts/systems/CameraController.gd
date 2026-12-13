@@ -98,17 +98,20 @@ func _process(delta: float) -> void:
 			_refresh_processing()
 			return
 		is_focus_animating = false
-	if not touch_points.is_empty() or is_mouse_panning:
-		return
+	# Smooth bounded angle changes even while the finger is still down; do not
+	# defer camera response until touch release.
 	var angle_weight := 1.0 - exp(-CAMERA_ANGLE_SMOOTHING * step_delta)
 	var current_yaw := orbit_pivot.rotation_degrees.y
-	var yaw_error := wrapf(_orbit_target_degrees - current_yaw, -180.0, 180.0)
+	var yaw_error := _orbit_target_degrees - current_yaw
 	if absf(yaw_error) > 0.02:
 		orbit_pivot.rotation_degrees.y = current_yaw + yaw_error * angle_weight
 	var pitch_error := _tilt_target_degrees - camera_pitch_degrees
 	if absf(pitch_error) > 0.02:
 		camera_pitch_degrees = lerpf(camera_pitch_degrees, _tilt_target_degrees, angle_weight)
 		_update_camera_transform()
+	if not touch_points.is_empty() or is_mouse_panning:
+		_refresh_processing()
+		return
 	if pan_velocity.length() > PAN_INERTIA_STOP_SPEED:
 		_pan(pan_velocity * step_delta)
 		pan_velocity = decay_pan_velocity(pan_velocity, step_delta, pan_inertia_damping)
@@ -143,7 +146,7 @@ func play_startup_intro() -> void:
 	is_mouse_panning = false
 	global_position = Vector3(10.0, 0.0, 14.0)
 	current_zoom = 145.0
-	orbit_pivot.rotation_degrees.y = -58.0
+	orbit_pivot.rotation_degrees.y = -52.0
 	camera_pitch_degrees = 45.0
 	_orbit_target_degrees = -52.0
 	_tilt_target_degrees = 45.0
@@ -205,7 +208,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	var duration := clampf(0.42 + maxf(maxf(position_delta * 0.012, zoom_delta * 0.008), angle_delta), 0.42, 1.2)
 	if duration_override > 0.0:
 		duration = clampf(duration_override, 0.5, 3.0)
-	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
+	_orbit_target_degrees = clampf(target_yaw, ORBIT_MIN_DEGREES, ORBIT_MAX_DEGREES)
 	_tilt_target_degrees = safe_pitch
 	if position_delta <= 0.05 and zoom_delta <= 0.05 and absf(resolved_yaw - current_yaw) <= 0.05 and absf(safe_pitch - camera_pitch_degrees) <= 0.05:
 		global_position = target_position
