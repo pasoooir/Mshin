@@ -1089,25 +1089,18 @@ func _test_camera_motion_limits() -> void:
 	_check(is_zero_approx(CameraControllerScript.screen_pan_scale(80.0, 62.0, 0.0)), "A zero-height viewport must not produce an invalid pan scale.")
 	_check(CameraControllerScript.screen_pan_scale(80.0, 62.0, 800.0) > 0.0, "A valid viewport must produce a positive screen-to-world pan scale.")
 	_check(CameraControllerScript.touch_centroid(Vector2(10.0, 20.0), Vector2(30.0, 60.0)).is_equal_approx(Vector2(20.0, 40.0)), "Two-finger focal anchoring must use the true midpoint of both touches.")
-	var fixed_first_angle := CameraControllerScript.two_finger_angle_delta(Vector2.ZERO, Vector2(20.0, -15.0))
-	_check(fixed_first_angle.is_equal_approx(Vector2(1.0, 0.75)), "Holding the first finger still while moving the second must orbit and tilt the camera.")
-	var fixed_second_angle := CameraControllerScript.two_finger_angle_delta(Vector2(-10.0, 12.0), Vector2.ZERO)
-	_check(fixed_second_angle.is_equal_approx(Vector2(-0.5, -0.6)), "Holding the second finger still must also allow the first finger to control camera angles.")
+	# The redesigned controller deliberately has no pinch-vs-twist classifier.
+	# Validate independent pair geometry through its actual input integration test.
 	var orbit_rig := CameraControllerScript.new()
 	orbit_rig.orbit_pivot = Node3D.new()
-	orbit_rig.orbit_pivot.rotation_degrees.y = -45.0
 	orbit_rig.add_child(orbit_rig.orbit_pivot)
-	orbit_rig.adjust_orbit(12.0)
-	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -45.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must update a bounded target while the render loop eases the camera.")
+	orbit_rig.orbit_pivot.rotation_degrees.y = -45.0
+	orbit_rig.adjust_orbit(360.0)
+	_check(is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), 315.0), "Orbit target must accept a complete 360-degree turn without clamping.")
 	orbit_rig.free()
-	_check(CameraControllerScript.two_finger_angle_delta(Vector2(12.0, 0.0), Vector2(-12.0, 0.0)) == Vector2.ZERO, "A two-finger pinch must not be misclassified as a stationary-finger angle gesture.")
-	_check(CameraControllerScript.two_finger_angle_delta(Vector2(1.0, 1.0), Vector2(2.0, 1.0)) == Vector2.ZERO, "Small simultaneous finger jitter must not rotate or tilt the camera.")
-	_check(CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(-20.0, 0.0)), "A sequential inward pinch event must remain a zoom gesture while the other pointer is momentarily stationary.")
-	_check(CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(20.0, 0.0)), "A sequential outward pinch event must remain a zoom gesture while the other pointer is momentarily stationary.")
-	_check(not CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(0.0, 20.0)), "Tangential single-finger movement must remain available for camera angle control.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(0.0, 120.0, 0.045)), "A missing pinch baseline must not generate a zoom jump.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(120.0, 0.0, 0.045)), "A zero current pinch distance must not generate an invalid zoom delta.")
-	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(-45.0, deg_to_rad(30.0)), -15.0), "Orbit rotation must stop 15 degrees right of the default city heading.")
+	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(-45.0, deg_to_rad(30.0)), -15.0), "Orbit angle conversion must preserve a 30-degree positive rotation.")
 
 	var camera_probe := CameraControllerScript.new()
 	var camera_probe_orbit := Node3D.new()
