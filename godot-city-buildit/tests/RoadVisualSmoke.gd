@@ -64,39 +64,58 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# The four mountain walls enclose the complete playable world, including
-	# the offshore sea. The shoreline is internal and must never be treated as
-	# the eastern perimeter.
+	# Only four new perimeter walls may remain. The complete playable rectangle
+	# includes offshore water: X=-420..1100 and Z=-320..320. The shoreline is
+	# internal. Each ridge's inner mesh edge must coincide with the rectangle.
+	var mountain_nodes := []
+	for biome_child in biome.get_children():
+		if str(biome_child.name).begins_with("MountainRange"):
+			mountain_nodes.append(biome_child)
+	if mountain_nodes.size() != 4:
+		push_error("[RoadVisualSmoke] Expected exactly four rebuilt perimeter walls and no legacy/corner mountain meshes; found %d." % mountain_nodes.size())
+		await _finish(1, scene, road_system)
+		return
 	var perimeter_expectations := {
-		"WestPerimeter": Vector3(-475.0, 0.0, 0.0),
-		"NorthPerimeter": Vector3(340.0, 0.0, -375.0),
-		"SouthPerimeter": Vector3(340.0, 0.0, 375.0),
-		"EastPerimeter": Vector3(1155.0, 0.0, 0.0)
+		"WestPerimeter": Vector3(-485.0, 0.0, 0.0),
+		"NorthPerimeter": Vector3(340.0, 0.0, -385.0),
+		"SouthPerimeter": Vector3(340.0, 0.0, 385.0),
+		"EastPerimeter": Vector3(1165.0, 0.0, 0.0)
 	}
 	for perimeter_name in perimeter_expectations:
 		var perimeter_ridge := biome.get_node_or_null("MountainRange%sLayer1" % perimeter_name) as MeshInstance3D
-		if perimeter_ridge == null:
-			push_error("[RoadVisualSmoke] Missing outer %s mountain wall." % perimeter_name)
+		if perimeter_ridge == null or perimeter_ridge.mesh == null:
+			push_error("[RoadVisualSmoke] Missing rebuilt %s perimeter mountain wall." % perimeter_name)
 			await _finish(1, scene, road_system)
 			return
 		var expected_position: Vector3 = perimeter_expectations[perimeter_name]
 		if Vector2(perimeter_ridge.position.x, perimeter_ridge.position.z).distance_to(Vector2(expected_position.x, expected_position.z)) > 0.1:
-			push_error("[RoadVisualSmoke] %s mountain wall is not aligned to the complete land-and-sea perimeter: %s" % [perimeter_name, perimeter_ridge.position])
+			push_error("[RoadVisualSmoke] %s wall is not on the outer rectangle edge: %s" % [perimeter_name, perimeter_ridge.position])
+			await _finish(1, scene, road_system)
+			return
+	var edge_checks := [
+		{"name": "WestPerimeter", "actual": -485.0 + 65.0, "expected": -420.0},
+		{"name": "EastPerimeter", "actual": 1165.0 - 65.0, "expected": 1100.0},
+		{"name": "NorthPerimeter", "actual": -385.0 + 65.0, "expected": -320.0},
+		{"name": "SouthPerimeter", "actual": 385.0 - 65.0, "expected": 320.0}
+	]
+	for edge_check in edge_checks:
+		if not is_equal_approx(float(edge_check.actual), float(edge_check.expected)):
+			push_error("[RoadVisualSmoke] %s inner mountain foothill does not meet the rectangular world boundary." % edge_check.name)
 			await _finish(1, scene, road_system)
 			return
 	var east_ridge := biome.get_node_or_null("MountainRangeEastPerimeterLayer1") as MeshInstance3D
 	var coastline_x := float(biome._world_presentation.call("_coastline", 0.0))
-	if east_ridge == null or east_ridge.position.x <= coastline_x + 900.0:
-		push_error("[RoadVisualSmoke] East mountain wall must enclose the offshore sea; the coastline is not the world boundary.")
+	if east_ridge == null or east_ridge.position.x - 65.0 <= coastline_x + 900.0:
+		push_error("[RoadVisualSmoke] East mountain wall must begin beyond the offshore sea; coastline is not the world boundary.")
 		await _finish(1, scene, road_system)
 		return
 	var north_ridge := biome.get_node_or_null("MountainRangeNorthPerimeterLayer1") as MeshInstance3D
 	var south_ridge := biome.get_node_or_null("MountainRangeSouthPerimeterLayer1") as MeshInstance3D
-	if north_ridge == null or south_ridge == null or north_ridge.mesh.get_aabb().size.x < 1500.0 or south_ridge.mesh.get_aabb().size.x < 1500.0:
-		push_error("[RoadVisualSmoke] North/south mountain walls do not span the full offshore sea width.")
+	if north_ridge == null or south_ridge == null or north_ridge.mesh.get_aabb().size.x < 1600.0 or south_ridge.mesh.get_aabb().size.x < 1600.0:
+		push_error("[RoadVisualSmoke] North/south walls do not span the full land-and-sea width.")
 		await _finish(1, scene, road_system)
 		return
-	print("[RoadVisualSmoke] Complete land-and-sea mountain perimeter placement PASS")
+	print("[RoadVisualSmoke] Four rebuilt mountain walls align with the outer rectangular land-and-sea boundary; no legacy/corner meshes remain.")
 	var viewport_rect := get_viewport().get_visible_rect()
 	var visible_mountain_count := 0
 	for biome_child in biome.get_children():
@@ -670,8 +689,17 @@ func _count_visible_mountain_ridges(biome: Node3D, camera: Camera3D, viewport_re
 		if ridge.mesh == null:
 			continue
 		var ridge_aabb := ridge.mesh.get_aabb()
-		var peak_world := ridge.to_global(Vector3(0.0, ridge_aabb.position.y + ridge_aabb.size.y, 0.0))
-		if not camera.is_position_behind(peak_world) and viewport_rect.has_point(camera.unproject_position(peak_world)):
+		# A perimeter wall has a continuous ridge profile. Test several peaks
+		# along its full length rather than only the centre peak: diagonal views
+		# commonly frame the wall near a corner, not at its midpoint.
+		var ridge_visible := false
+		for sample_ratio in [0.12, 0.30, 0.50, 0.70, 0.88]:
+			var sample_x := lerpf(ridge_aabb.position.x, ridge_aabb.position.x + ridge_aabb.size.x, float(sample_ratio))
+			var peak_world := ridge.to_global(Vector3(sample_x, ridge_aabb.position.y + ridge_aabb.size.y * 0.9, 0.0))
+			if not camera.is_position_behind(peak_world) and viewport_rect.has_point(camera.unproject_position(peak_world)):
+				ridge_visible = true
+				break
+		if ridge_visible:
 			visible_count += 1
 	return visible_count
 

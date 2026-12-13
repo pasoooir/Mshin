@@ -267,110 +267,85 @@ func _terrain_height_at(x: float, z: float) -> float:
 
 
 func _create_mountain_backdrop() -> void:
-	# The mountain wall encloses the COMPLETE playable world, including the
-	# sea. The shoreline is an internal boundary, never the eastern perimeter.
-	# Terrain bounds are x=-420..coastline(z), z=-320..320; the coastal water
-	# mesh continues offshore to x=1100. Keep the four ridges outside that full
-	# land+sea rectangle so the beach, pier, water and city remain inside it.
+	# Remove every previously generated ridge first. This makes rebuilds
+	# deterministic and prevents the former interior/corner mountains surviving.
+	for child in get_children():
+		if str(child.name).begins_with("MountainRange") or str(child.name) == "PerimeterMountains":
+			child.free()
+
+	# The complete playable rectangle includes the offshore sea:
+	# X = -420..1100, Z = -320..320. The coast at X ~= 110 is internal.
 	const WORLD_WEST_X := -420.0
 	const WORLD_EAST_X := 1100.0
 	const WORLD_NORTH_Z := -320.0
 	const WORLD_SOUTH_Z := 320.0
-	const RIDGE_HALF_DEPTH := 55.0
-	const OUTER_LAYER_GAP := 58.0
+	const RIDGE_DEPTH := 130.0
+	const RIDGE_HALF_DEPTH := RIDGE_DEPTH * 0.5
+	const RIDGE_HEIGHT := 122.0
 	const WORLD_CENTER_X := (WORLD_WEST_X + WORLD_EAST_X) * 0.5
-	const NORTH_SOUTH_RIDGE_WIDTH := WORLD_EAST_X - WORLD_WEST_X + 120.0
-	const EAST_WEST_RIDGE_LENGTH := WORLD_SOUTH_Z - WORLD_NORTH_Z + 120.0
-	var ranges: Array[Dictionary] = [
+	const WORLD_CENTER_Z := (WORLD_NORTH_Z + WORLD_SOUTH_Z) * 0.5
+
+	# Each ridge's inner foot is exactly on one rectangle edge. Its full mesh
+	# extends outward only; no ridge footprint occupies the playable rectangle.\n\t# Each wall extends a full ridge depth beyond both adjacent corners so the\n\t# four perimeter walls overlap in silhouette from diagonal camera views.
+	var perimeter_walls: Array[Dictionary] = [
 		{
 			"name": "WestPerimeter",
-			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, 0.0),
-			"outward": Vector3(-1.0, 0.0, 0.0),
+			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_CENTER_Z),
 			"yaw": PI * 0.5,
-			"width": EAST_WEST_RIDGE_LENGTH, "depth": RIDGE_HALF_DEPTH * 2.0,
-			"height": 116.0
+			"width": WORLD_SOUTH_Z - WORLD_NORTH_Z + RIDGE_DEPTH * 2.0,
+			"depth": RIDGE_DEPTH,
+			"height": RIDGE_HEIGHT
 		},
 		{
 			"name": "NorthPerimeter",
 			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
-			"outward": Vector3(0.0, 0.0, -1.0),
 			"yaw": 0.0,
-			"width": NORTH_SOUTH_RIDGE_WIDTH, "depth": RIDGE_HALF_DEPTH * 2.0,
-			"height": 124.0
+			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH * 2.0,
+			"depth": RIDGE_DEPTH,
+			"height": RIDGE_HEIGHT
 		},
 		{
 			"name": "SouthPerimeter",
 			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
-			"outward": Vector3(0.0, 0.0, 1.0),
 			"yaw": 0.0,
-			"width": NORTH_SOUTH_RIDGE_WIDTH, "depth": RIDGE_HALF_DEPTH * 2.0,
-			"height": 112.0
+			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH,
+			"depth": RIDGE_DEPTH,
+			"height": RIDGE_HEIGHT
 		},
 		{
 			"name": "EastPerimeter",
-			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, 0.0),
-			"outward": Vector3(1.0, 0.0, 0.0),
+			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_CENTER_Z),
 			"yaw": PI * 0.5,
-			"width": EAST_WEST_RIDGE_LENGTH, "depth": RIDGE_HALF_DEPTH * 2.0,
-			"height": 104.0
-		},
-		# Diagonal corner masses close the four joints between cardinal walls.
-		# Their centres sit beyond the complete land+sea rectangle, not at shore.
-		{
-			"name": "NorthwestCorner",
-			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
-			"outward": Vector3(-1.0, 0.0, -1.0).normalized(),
-			"yaw": PI * 0.25,
-			"width": 300.0, "depth": 110.0, "height": 118.0
-		},
-		{
-			"name": "NortheastCorner",
-			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
-			"outward": Vector3(1.0, 0.0, -1.0).normalized(),
-			"yaw": -PI * 0.25,
-			"width": 300.0, "depth": 110.0, "height": 118.0
-		},
-		{
-			"name": "SouthwestCorner",
-			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
-			"outward": Vector3(-1.0, 0.0, 1.0).normalized(),
-			"yaw": -PI * 0.25,
-			"width": 300.0, "depth": 110.0, "height": 118.0
-		},
-		{
-			"name": "SoutheastCorner",
-			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
-			"outward": Vector3(1.0, 0.0, 1.0).normalized(),
-			"yaw": PI * 0.25,
-			"width": 300.0, "depth": 110.0, "height": 118.0
+			"width": WORLD_SOUTH_Z - WORLD_NORTH_Z + RIDGE_DEPTH,
+			"depth": RIDGE_DEPTH,
+			"height": RIDGE_HEIGHT
 		}
 	]
-	for range_data in ranges:
-		var outward: Vector3 = range_data.outward
-		for layer in range(2):
-			var ridge := MeshInstance3D.new()
-			ridge.name = "MountainRange%sLayer%d" % [range_data.name, layer + 1]
-			var range_position: Vector3 = range_data.position + outward * OUTER_LAYER_GAP * float(layer)
-			ridge.position = Vector3(
-				range_position.x,
-				_terrain_height_at(range_position.x, range_position.z),
-				range_position.z
-			)
-			ridge.rotation.y = float(range_data.yaw)
-			ridge.mesh = _build_ridge_mesh(
-				float(range_data.width) * (1.0 + float(layer) * 0.08),
-				float(range_data.depth) * (1.0 + float(layer) * 0.08),
-				float(range_data.height) * (1.0 - float(layer) * 0.18),
-				layer + int(range_data.width)
-			)
-			var material := StandardMaterial3D.new()
-			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			material.vertex_color_use_as_albedo = true
-			material.roughness = 1.0
-			material.cull_mode = BaseMaterial3D.CULL_DISABLED
-			ridge.material_override = material
-			ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(ridge)
+
+	for wall in perimeter_walls:
+		var ridge := MeshInstance3D.new()
+		ridge.name = "MountainRange%sLayer1" % wall.name
+		var wall_position: Vector3 = wall.position
+		ridge.position = Vector3(
+			wall_position.x,
+			_terrain_height_at(wall_position.x, wall_position.z),
+			wall_position.z
+		)
+		ridge.rotation.y = float(wall.yaw)
+		ridge.mesh = _build_ridge_mesh(
+			float(wall.width),
+			float(wall.depth),
+			float(wall.height),
+			int(wall.width) + int(wall.depth)
+		)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.vertex_color_use_as_albedo = true
+		material.roughness = 1.0
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ridge.material_override = material
+		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ridge)
 
 
 func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
@@ -385,7 +360,10 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var u := float(segment) / float(SEGMENTS)
 			var x := (u - 0.5) * width
 			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
-			var peak_envelope := pow(maxf(0.0, sin(u * PI)), 0.82)
+			# Keep substantial peak height at both ends of each wall. The former
+			# zero-height envelope tapered every ridge to ground at the rectangle
+			# corners, leaving diagonal horizon views with no visible mountain.
+			var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
 			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
 			var peak_shape := peak_envelope * secondary_peaks * (0.88 + peak_noise)
 			var y := height * peak_shape * depth_shape
