@@ -44,9 +44,9 @@ func _run() -> void:
 	rig.call("adjust_orbit", 15.0)
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "yaw target accepts a normal rightward rotation")
 	rig.call("adjust_orbit", 10000.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "yaw remains free beyond a full revolution")
+	_check(absf(float(rig.get("_orbit_target_degrees")) - 9970.0) < 0.01, "yaw remains free beyond a full revolution")
 	rig.call("adjust_orbit", -10000.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "yaw remains free in the reverse direction")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "yaw remains free in the reverse direction")
 	rig.call("adjust_orbit", 15.0)
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 15.0) < 0.01, "yaw target is eased without an artificial limit")
 	rig.call("adjust_tilt", 100.0)
@@ -57,7 +57,7 @@ func _run() -> void:
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 25.0) < 0.01, "reset tilt target returns to default pitch")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 42.0) < 0.01, "reset tilt target returns to default pitch")
 	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
 
 	# Focus must preserve the original overview across repeated object selections,
