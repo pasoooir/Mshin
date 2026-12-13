@@ -641,10 +641,18 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 	var centroid := touch_centroid(first, second)
 	var previous_centroid := touch_centroid(previous_first, previous_second)
 	if last_pinch_distance > 0.001 and distance > 0.001:
+		# Preserve the ground focal point for a pure pinch. When the midpoint
+		# itself moves, that translation is the deliberate pitch command instead.
+		var focal_world: Variant = null
+		var centroid_delta := centroid - previous_centroid
+		if centroid_delta.length() <= 2.5:
+			focal_world = _screen_to_ground(last_pinch_centroid)
 		# 1) Pinch zoom. It remains active while the pair rotates or translates.
 		var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
 		if absf(distance_delta) >= PINCH_DEADZONE:
 			_zoom(distance_delta)
+		if focal_world != null:
+			_keep_ground_point_under_screen(focal_world, centroid)
 		# 2) Rotate the line between fingers to orbit horizontally.
 		if previous_axis.length_squared() > 0.001 and current_axis.length_squared() > 0.001:
 			var cross_value := previous_axis.x * current_axis.y - previous_axis.y * current_axis.x
