@@ -7,6 +7,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
+const TropicalIslandScene = preload("res://assets/3d/tropical_island.glb")
 
 
 func _is_vegetation_mesh_name(node_name: String) -> bool:
@@ -21,6 +22,41 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var island_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	for island_contract in [
+		"const TropicalIslandScene = preload(\"res://assets/3d/tropical_island.glb\")",
+		"const TROPICAL_ISLAND_POSITION := Vector3(470.0, 0.0, 95.0)",
+		"func _build_tropical_island() -> void:",
+		"island.position = TROPICAL_ISLAND_POSITION",
+		"_build_tropical_island()"
+	]:
+		if not island_source.contains(island_contract):
+			push_error("[VisualPresentationSmoke] Offshore island placement contract is missing: " + island_contract)
+			get_tree().quit(1)
+			return
+	var island_asset := TropicalIslandScene.instantiate() as Node3D
+	if island_asset == null:
+		push_error("[VisualPresentationSmoke] Tropical island GLB did not import as a Node3D scene")
+		get_tree().quit(1)
+		return
+	var island_mesh_count := 0
+	var island_surface_count := 0
+	var island_triangle_count := 0
+	for mesh_node in island_asset.find_children("*", "MeshInstance3D", true, false):
+		if mesh_node is MeshInstance3D and mesh_node.mesh != null:
+			island_mesh_count += 1
+			for surface_index in range(mesh_node.mesh.get_surface_count()):
+				island_surface_count += 1
+				var arrays: Array = mesh_node.mesh.surface_get_arrays(surface_index)
+				var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+				island_triangle_count += int(indices.size() / 3) if not indices.is_empty() else int(vertices.size() / 3)
+	if island_mesh_count < 1 or island_surface_count < 8 or island_triangle_count < 500 or island_triangle_count > 1500:
+		push_error("[VisualPresentationSmoke] Tropical island GLB geometry/material budget is invalid: meshes=%d surfaces=%d triangles=%d" % [island_mesh_count, island_surface_count, island_triangle_count])
+		get_tree().quit(1)
+		return
+	island_asset.free()
+
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
