@@ -14,7 +14,7 @@ extends Node3D
 @export var world_max_x: float = 1100.0
 @export var world_min_z: float = -320.0
 @export var world_max_z: float = 320.0
-@export_range(-35.0, 35.0, 1.0) var camera_pitch_degrees: float = 30.0
+@export_range(8.0, 55.0, 1.0) var camera_pitch_degrees: float = 30.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 0.55, 0.05) var pan_screen_sensitivity: float = 0.5
@@ -50,8 +50,9 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 30.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
-const MIN_TILT_DEGREES := -35.0
-const MAX_TILT_DEGREES := 35.0
+const MIN_TILT_DEGREES := 8.0
+const MAX_TILT_DEGREES := 55.0
+const MAX_TOUCH_ANGLE_STEP_DEGREES := 3.0
 const ORBIT_BASE_DEGREES := -45.0
 const ORBIT_MIN_DEGREES := -60.0
 const ORBIT_MAX_DEGREES := -30.0
@@ -657,8 +658,8 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
 				pivot_delta = first_delta
 			if pivot_delta != Vector2.ZERO:
-				adjust_orbit(pivot_delta.x * 0.05)
-				adjust_tilt(-pivot_delta.y * 0.05)
+				adjust_orbit(clampf(pivot_delta.x * 0.05, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
+				adjust_tilt(clampf(-pivot_delta.y * 0.05, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
 		elif _two_finger_gesture_mode == "pinch":
 			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
 			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
