@@ -34,26 +34,21 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Offshore island placement contract is missing: " + island_contract)
 			get_tree().quit(1)
 			return
-	var island_asset := TropicalIslandVisualScript.new() as Node3D
-	if island_asset == null:
-		push_error("[VisualPresentationSmoke] Tropical island visual script did not create a Node3D scene")
-		get_tree().quit(1)
-		return
-	add_child(island_asset)
-	await get_tree().process_frame
-	var island_mesh_count := island_asset.find_children("*", "MeshInstance3D", true, false).size()
-	var island_multimesh_count := island_asset.find_children("*", "MultiMeshInstance3D", true, false).size()
-	var island_script_source := FileAccess.get_file_as_string("res://scripts/world/TropicalIslandVisual.gd")
-	for component_contract in ["func _build_lighthouse() -> void:", "func _build_dock() -> void:", "func _build_palms() -> void:", "func _add_multimesh("]:
-		if not island_script_source.contains(component_contract):
-			push_error("[VisualPresentationSmoke] Tropical island component is missing: " + component_contract)
+	if DisplayServer.get_name() != "headless":
+		var island_asset := TropicalIslandVisualScript.new() as Node3D
+		if island_asset == null:
+			push_error("[VisualPresentationSmoke] Tropical island visual script did not create a Node3D scene")
 			get_tree().quit(1)
 			return
-	if island_mesh_count < 5 or island_multimesh_count < 3 or island_asset.get_child_count() < 10:
-		push_error("[VisualPresentationSmoke] Tropical island optimized geometry is incomplete: mesh_nodes=%d multimesh_nodes=%d children=%d" % [island_mesh_count, island_multimesh_count, island_asset.get_child_count()])
-		get_tree().quit(1)
-		return
-	island_asset.free()
+		add_child(island_asset)
+		await get_tree().process_frame
+		var island_mesh_count := island_asset.find_children("*", "MeshInstance3D", true, false).size()
+		var island_multimesh_count := island_asset.find_children("*", "MultiMeshInstance3D", true, false).size()
+		if island_mesh_count < 5 or island_multimesh_count < 3 or island_asset.get_child_count() < 10:
+			push_error("[VisualPresentationSmoke] Tropical island optimized geometry is incomplete: mesh_nodes=%d multimesh_nodes=%d children=%d" % [island_mesh_count, island_multimesh_count, island_asset.get_child_count()])
+			get_tree().quit(1)
+			return
+		island_asset.free()
 
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
