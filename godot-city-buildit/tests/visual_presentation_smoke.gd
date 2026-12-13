@@ -537,64 +537,64 @@ func _ready() -> void:
 	var runtime_world := main_instance.get_node_or_null("World/WorldPresentation") as Node3D
 	if runtime_world == null:
 		push_error("[VisualPresentationSmoke] Restored main scene must expose WorldPresentation")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	if runtime_world.get_node_or_null("CoastalBiome") == null:
 		push_error("[VisualPresentationSmoke] Runtime world must contain the procedural coastal biome node")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var camera_rig := main_instance.get_node_or_null("CameraRig")
-	if camera_rig == null or float(camera_rig.get("max_zoom")) > 150.0 or float(camera_rig.get("current_zoom")) > 150.0:
-		push_error("[VisualPresentationSmoke] Maximum zoom-out must keep the city, coast and sea inside a useful playable composition")
-		main_instance.free()
+	if camera_rig == null or float(camera_rig.get("max_zoom")) > 154.0 or float(camera_rig.get("current_zoom")) > 154.0:
+		push_error("[VisualPresentationSmoke] Camera zoom-out must stay within the 140 percent limit of the 110-unit opening view")
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
 	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains("global_position = Vector3(25.0, 0.0, 0.0)") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
 		push_error("[VisualPresentationSmoke] Opening camera must frame the ocean and buildable city together")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var wide_ocean: ArrayMesh = presentation._create_coastal_water_mesh(32.0, 1100.0, 180, 48, 0.015)
 	if wide_ocean == null or wide_ocean.get_aabb().size.x < 500.0 or wide_ocean.get_aabb().size.z < 280.0:
 		push_error("[VisualPresentationSmoke] Pacific ocean must form a broad visible water body, not a narrow shoreline strip")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var ocean_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	if not ocean_source.contains("const TERRAIN_HALF_DEPTH := 320.0") or not ocean_source.contains("const BEACH_WIDTH := 8.0") or not ocean_source.contains("_create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)") or not ocean_source.contains("cull_disabled, diffuse_burley, specular_schlick_ggx"):
 		push_error("[VisualPresentationSmoke] Expanded coastal world bounds and broad ocean mesh must remain in the playable scene")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var sandy_beach_mesh := presentation._create_sandy_beach_mesh() as ArrayMesh
 	if sandy_beach_mesh == null or sandy_beach_mesh.get_surface_count() == 0 or sandy_beach_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] A continuous visible sandy beach mesh must cover the full coastline")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	var shoreline_foam_mesh := presentation._create_shoreline_foam_mesh() as ArrayMesh
 	if shoreline_foam_mesh == null or shoreline_foam_mesh.get_surface_count() == 0 or shoreline_foam_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] The beach must have a visible irregular surf/foam edge")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	if not ocean_source.contains("beach.mesh = _create_sandy_beach_mesh()") or not ocean_source.contains("foam.mesh = _create_shoreline_foam_mesh()"):
 		push_error("[VisualPresentationSmoke] Production beach and surf builders must attach the tested mesh geometry")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	if not ocean_source.contains("float cross_wave") or not ocean_source.contains("float glint_pattern") or not ocean_source.contains("vec3 clear_turquoise") or not ocean_source.contains("float foam_breakup"):
 		push_error("[VisualPresentationSmoke] Pacific water must retain layered directional waves, natural turquoise shallows, specular glints and animated broken surf")
-		main_instance.free()
+		main_instance.queue_free()
 		get_tree().quit(1)
 		return
 	# Shoreline stones remain environmental rock detail, not vegetation.
