@@ -164,7 +164,8 @@ func _build_lighthouse() -> void:
 	lantern.radial_segments = 12
 	_add_mesh("LighthouseLanternRoom", lantern, "glass", Vector3(6.5, 11.75, -3.0))
 
-	var roof := ConeMesh.new()
+	var roof := CylinderMesh.new()
+	roof.top_radius = 0.08
 	roof.bottom_radius = 0.98
 	roof.height = 0.85
 	roof.radial_segments = 12
@@ -211,7 +212,8 @@ func _build_palms() -> void:
 	trunk_mesh.height = 1.0
 	trunk_mesh.radial_segments = 7
 	var trunks: Array[Transform3D] = []
-	var frond_mesh := ConeMesh.new()
+	var frond_mesh := CylinderMesh.new()
+	frond_mesh.top_radius = 0.015
 	frond_mesh.bottom_radius = 0.15
 	frond_mesh.height = 1.0
 	frond_mesh.radial_segments = 6
