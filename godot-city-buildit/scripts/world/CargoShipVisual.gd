@@ -11,6 +11,7 @@ const WALK_SPEED := 2.8
 const PASSENGER_COUNT := 8
 const UNLOAD_INTERVAL := 0.52
 const TERMINAL_X := 153.5
+const CARGO_SHIP_SCENE := "res://assets/3d/cargo_ship.glb"
 
 var _state: VoyageState = VoyageState.APPROACHING
 var _state_timer := 0.0
@@ -23,8 +24,6 @@ var _voyage_count := 0
 func _ready() -> void:
 	position = Vector3(OFFSHORE_X, 0.12, ROUTE_Z)
 	if DisplayServer.get_name() == "headless":
-		# Keep passenger actors and voyage state available to headless gameplay
-		# tests, but do not allocate renderer-backed meshes on the dummy driver.
 		_build_passengers()
 		set_process(false)
 		return
@@ -69,18 +68,21 @@ func _process(delta: float) -> void:
 				_state = VoyageState.APPROACHING
 
 func _build_ship() -> void:
-	_add_box("PassengerFerryHull", Vector3(0.0, 0.45, 0.0), Vector3(11.0, 1.05, 3.8), Color("#24495C"), Color("#102F42"))
-	_add_box("FerryWaterline", Vector3(0.0, 0.12, 0.0), Vector3(10.8, 0.22, 3.92), Color("#D7E3E4"), Color("#8BA6AB"))
-	_add_box("PassengerDeck", Vector3(-0.15, 1.05, 0.0), Vector3(9.8, 0.20, 3.5), Color("#D6D8D0"), Color("#829399"))
-	_add_box("LowerCabin", Vector3(2.15, 1.88, 0.0), Vector3(4.25, 1.42, 3.0), Color("#E9E6DB"), Color("#75858A"))
-	_add_box("CabinRoof", Vector3(2.15, 2.62, 0.0), Vector3(4.5, 0.16, 3.2), Color("#F4F0E3"), Color("#9AA5A4"))
-	_add_box("FrontGlass", Vector3(-0.05, 1.91, 1.51), Vector3(3.7, 0.78, 0.045), Color("#5B9EB3"), Color("#2E5B6C"))
-	_add_box("RearGlass", Vector3(4.29, 1.91, 0.0), Vector3(0.045, 0.78, 2.65), Color("#5B9EB3"), Color("#2E5B6C"))
-	_add_box("UpperPassengerDeck", Vector3(-2.25, 1.82, 0.0), Vector3(3.5, 0.12, 3.0), Color("#BFCBC9"), Color("#73878B"))
-	_add_box("BowStripe", Vector3(-5.48, 0.62, 0.0), Vector3(0.12, 0.46, 2.4), Color("#F1EEE4"), Color("#A9B9B9"))
-	_add_box("FerryNamePlate", Vector3(2.3, 2.74, 1.58), Vector3(2.3, 0.26, 0.06), Color("#D9E8E8"), Color("#52717C"))
-	_add_cylinder("Mast", Vector3(3.75, 3.05, -0.82), 0.055, 0.78, Color("#D8DDDA"))
-	_add_cylinder("Radar", Vector3(3.75, 3.48, -0.82), 0.19, 0.06, Color("#3E6875"))
+	var packed_ship := load(CARGO_SHIP_SCENE) as PackedScene
+	if packed_ship == null:
+		push_error("Cargo ship GLB could not be loaded: " + CARGO_SHIP_SCENE)
+		return
+	var cargo_ship := packed_ship.instantiate() as Node3D
+	if cargo_ship == null:
+		push_error("Cargo ship GLB root is not Node3D")
+		return
+	cargo_ship.name = "CargoShipModel"
+	# The GLB bow points toward -X; rotate it to face the ship's +X sailing route.
+	cargo_ship.rotation.y = PI
+	cargo_ship.scale = Vector3.ONE * 0.85
+	# Seat the hull at the waterline while retaining the existing ship root path.
+	cargo_ship.position.y = -0.16
+	add_child(cargo_ship)
 
 func _build_passengers() -> void:
 	for index in range(PASSENGER_COUNT):
@@ -88,7 +90,8 @@ func _build_passengers() -> void:
 		passenger.name = "Passenger_%02d" % index
 		var row := index / 4
 		var lane := (index % 4) - 1.5
-		passenger.position = Vector3(-3.55 + float(row) * 1.05, 1.79, lane * 0.54)
+		# Keep the existing passenger actors visible on the cargo vessel's open bow deck.
+		passenger.position = Vector3(5.0 - float(row) * 0.5, 0.82, lane * 0.48)
 		add_child(passenger)
 		_passengers_waiting.append(passenger)
 
@@ -109,7 +112,6 @@ func _create_passenger(index: int) -> Node3D:
 	body_material.roughness = 0.82
 	body.material_override = body_material
 	person.add_child(body)
-
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.145
@@ -160,48 +162,6 @@ func _reset_passengers() -> void:
 	_passenger_walkers.clear()
 	_unloaded_total = 0
 	_build_passengers()
-
-func _add_box(node_name: String, local_position: Vector3, dimensions: Vector3, color: Color, edge_color: Color) -> void:
-	var instance := MeshInstance3D.new()
-	instance.name = node_name
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	instance.mesh = mesh
-	instance.position = local_position
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.72
-	material.metallic = 0.08
-	instance.material_override = material
-	add_child(instance)
-	var outline := MeshInstance3D.new()
-	outline.name = node_name + "Edge"
-	var outline_mesh := BoxMesh.new()
-	outline_mesh.size = dimensions * Vector3(1.012, 1.012, 1.012)
-	outline.mesh = outline_mesh
-	outline.position = local_position
-	var outline_material := StandardMaterial3D.new()
-	outline_material.albedo_color = edge_color
-	outline_material.roughness = 0.9
-	outline_material.cull_mode = BaseMaterial3D.CULL_FRONT
-	outline.material_override = outline_material
-	add_child(outline)
-
-func _add_cylinder(node_name: String, local_position: Vector3, radius: float, height: float, color: Color) -> void:
-	var instance := MeshInstance3D.new()
-	instance.name = node_name
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 10
-	instance.mesh = mesh
-	instance.position = local_position
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.metallic = 0.35
-	instance.material_override = material
-	add_child(instance)
 
 func get_voyage_state() -> int:
 	return _state
