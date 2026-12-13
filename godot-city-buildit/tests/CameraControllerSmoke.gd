@@ -63,7 +63,7 @@ func _run() -> void:
 	# then restore position, zoom, yaw and pitch as one interruptible transition.
 	rig.call("_cancel_focus_transition", true)
 	rig.global_position = Vector3(12.0, 0.0, -8.0)
-	rig.set("current_zoom", 54.0)
+	rig.set("current_zoom", 100.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = 20.0
 	rig.set("camera_pitch_degrees", 50.0)
 	rig.call("_update_camera_transform")
@@ -79,13 +79,13 @@ func _run() -> void:
 	await get_tree().create_timer(0.1).timeout
 	rig.call("restore_focus")
 	_check((rig.get("focus_target") as Vector3).is_equal_approx(saved_position), "restore targets the exact saved camera position")
-	_check(absf(float(rig.get("focus_zoom_target")) - 54.0) < 0.01, "restore targets the saved zoom distance")
+	_check(absf(float(rig.get("focus_zoom_target")) - 100.0) < 0.01, "restore targets the saved zoom distance")
 	_check(bool(rig.get("_restore_after_focus_tween")), "restore transition owns snapshot cleanup")
 	# Exercise the complete object-focus lifecycle, not only its requested targets.
 	# The tween duration is distance-scaled and capped at 1.2 seconds.
 	await get_tree().create_timer(1.35).timeout
 	_check(rig.global_position.is_equal_approx(saved_position), "completed restore returns to the exact original camera position")
-	_check(absf(float(rig.get("current_zoom")) - 54.0) < 0.01, "completed restore returns to the exact original zoom")
+	_check(absf(float(rig.get("current_zoom")) - 100.0) < 0.01, "completed restore returns to the exact original zoom")
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - 20.0) < 0.05, "completed restore returns to the exact original yaw")
 	_check(absf(float(rig.get("camera_pitch_degrees")) - 50.0) < 0.05, "completed restore returns to the exact original pitch")
 	_check(not bool(rig.get("_saved_view_valid")) and not bool(rig.get("is_focus_animating")), "completed restore releases the saved view and focus animation state")
