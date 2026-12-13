@@ -33,7 +33,7 @@ func _run() -> void:
 	rig.call("_zoom", 10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
-	_check(absf(float(rig.get("current_zoom")) - 830.0) < 0.01, "zoom lower bound is 80 percent of the 110-unit opening view")
+	_check(absf(float(rig.get("current_zoom")) - 88.0) < 0.01, "zoom lower bound is 80 percent of the 110-unit opening view")
 	_check(absf(float(rig.get("max_zoom")) - 154.0) < 0.01, "zoom upper bound is 140 percent of the 110-unit opening view")
 	_check(is_equal_approx(float(rig.get("world_min_x")), -420.0) and is_equal_approx(float(rig.get("world_max_x")), 1100.0), "camera horizontal bounds include the complete inland-to-offshore world")
 	_check(is_equal_approx(float(rig.get("world_min_z")), -320.0) and is_equal_approx(float(rig.get("world_max_z")), 320.0), "camera vertical bounds include both north and south sea edges")
@@ -358,7 +358,7 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 	for direction_index in range(8):
 		var direction := Vector2.RIGHT.rotated(deg_to_rad(float(direction_index) * 45.0))
 		_dispatch_touch_start(rig, 101, center)
-		_dispatch_touch_drag(rig, 101, center + direction * 130.0)
+		_dispatch_touch_drag(rig, 101, center + direction * 18.0)
 		_check(rig.global_position.distance_to(pan_origin) > 0.001, "single-finger pan responds in compass direction %d" % direction_index)
 		_check(rig.global_position.y == 0.0, "single-finger pan keeps the rig on the ground plane in direction %d" % direction_index)
 		_check(rig.global_position.x >= float(rig.get("world_min_x")) - 0.01 and rig.global_position.x <= float(rig.get("world_max_x")) + 0.01, "single-finger pan respects east-west bounds in direction %d" % direction_index)
@@ -369,7 +369,7 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 
 	# Sweep camera zoom, yaw and pitch extrema/intermediate values. Camera mount
 	# height must remain finite and above terrain for every combination.
-	var zoom_values: Array[float] = [830.0, 110.0, 154.0]
+	var zoom_values: Array[float] = [88.0, 110.0, 154.0]
 	var yaw_values: Array[float] = [-60.0, -45.0, -30.0]
 	for zoom_value in zoom_values:
 		rig.set("current_zoom", zoom_value)
