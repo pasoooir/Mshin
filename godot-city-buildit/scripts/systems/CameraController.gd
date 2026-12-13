@@ -645,7 +645,7 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		# itself moves, that translation is the deliberate pitch command instead.
 		var focal_world: Variant = null
 		var centroid_delta := centroid - previous_centroid
-		if centroid_delta.length() <= 2.5:
+		if absf(centroid_delta.y) <= 2.5:
 			focal_world = _screen_to_ground(last_pinch_centroid)
 		# 1) Pinch zoom. It remains active while the pair rotates or translates.
 		var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
