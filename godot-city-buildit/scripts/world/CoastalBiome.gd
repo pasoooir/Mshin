@@ -308,7 +308,7 @@ func _create_mountain_backdrop() -> void:
 			"name": "SouthPerimeter",
 			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
 			"yaw": 0.0,
-			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH,
+			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH * 2.0,
 			"depth": RIDGE_DEPTH,
 			"height": RIDGE_HEIGHT
 		},
@@ -316,11 +316,11 @@ func _create_mountain_backdrop() -> void:
 			"name": "EastPerimeter",
 			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_CENTER_Z),
 			"yaw": PI * 0.5,
-			"width": WORLD_SOUTH_Z - WORLD_NORTH_Z + RIDGE_DEPTH,
+			"width": WORLD_SOUTH_Z - WORLD_NORTH_Z + RIDGE_DEPTH * 2.0,
 			"depth": RIDGE_DEPTH,
 			"height": RIDGE_HEIGHT
 		}
-	]
+]
 
 	for wall in perimeter_walls:
 		var ridge := MeshInstance3D.new()
