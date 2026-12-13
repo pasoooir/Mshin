@@ -33,8 +33,8 @@ func _run() -> void:
 	rig.call("_zoom", 10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
-	_check(absf(float(rig.get("current_zoom")) - 45.0) < 0.01, "zoom lower bound is 80 percent of the 110-unit opening view")
-	_check(absf(float(rig.get("max_zoom")) - 190.0) < 0.01, "zoom upper bound is 140 percent of the 110-unit opening view")
+	_check(absf(float(rig.get("current_zoom")) - 45.0) < 0.01, "minimum building-inspection zoom distance")
+	_check(absf(float(rig.get("max_zoom")) - 190.0) < 0.01, "maximum coastal-overview zoom distance")
 	_check(is_equal_approx(float(rig.get("world_min_x")), -420.0) and is_equal_approx(float(rig.get("world_max_x")), 1100.0), "camera horizontal bounds include the complete inland-to-offshore world")
 	_check(is_equal_approx(float(rig.get("world_min_z")), -320.0) and is_equal_approx(float(rig.get("world_max_z")), 320.0), "camera vertical bounds include both north and south sea edges")
 	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(1500.0, -420.0, 1100.0), 1100.0), "camera focus can reach the offshore edge")
@@ -42,11 +42,11 @@ func _run() -> void:
 	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(5.0, -10.0, 10.0, -20.0, 20.0), 0.0), "oversized viewport footprint is centered safely within the world")
 
 	rig.call("adjust_orbit", 15.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "orbit target clamps at the narrow right-side limit")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "yaw target accepts a normal rightward rotation")
 	rig.call("adjust_orbit", 10000.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "orbit upper limit stays 15 degrees right of the default view")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "yaw remains free beyond a full revolution")
 	rig.call("adjust_orbit", -10000.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "orbit lower limit stays 15 degrees left of the default view")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "yaw remains free in the reverse direction")
 	rig.call("adjust_orbit", 15.0)
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit target is eased instead of snapping during touch")
 	rig.call("adjust_tilt", 100.0)
@@ -57,7 +57,7 @@ func _run() -> void:
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) < 0.01, "reset tilt target")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) < 0.01, "reset tilt target returns to default pitch")
 	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
 
 	# Focus must preserve the original overview across repeated object selections,
@@ -217,7 +217,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check(not is_equal_approx(float(rig.get("current_zoom")), simultaneous_zoom_before), "two-finger pinch zoom remains active during simultaneous twist and vertical translation")
 	_check(not is_equal_approx(float(rig.get("_orbit_target_degrees")), simultaneous_yaw_before), "two-finger twist rotates horizontally while pinch and tilt are active")
 	_check(float(rig.get("_tilt_target_degrees")) > simultaneous_pitch_before, "same-direction downward movement of both fingers tilts toward the ground")
-	_check(float(rig.get("_tilt_target_degrees")) <= 65.0 and float(rig.get("_tilt_target_degrees")) >= 25.0, "two-finger tilt stays inside the default-to-30-degree-downward-only interval")
+	_check(float(rig.get("_tilt_target_degrees")) <= 65.0 and float(rig.get("_tilt_target_degrees")) >= 25.0, "two-finger tilt stays inside the 25-to-65-degree safe downward-only interval")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
 
@@ -243,13 +243,13 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 		limit_second.y += 18.0
 		_dispatch_touch_drag(rig, 54, limit_first)
 		_dispatch_touch_drag(rig, 55, limit_second)
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 60.0), "two-finger downward tilt stops at exactly 30 degrees beyond default")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 60.0), "two-finger downward tilt stops at the 65-degree safe maximum")
 	for step in range(30):
 		limit_first.y -= 18.0
 		limit_second.y -= 18.0
 		_dispatch_touch_drag(rig, 54, limit_first)
 		_dispatch_touch_drag(rig, 55, limit_second)
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 30.0), "upward two-finger movement stops at default pitch and cannot point at sky")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 30.0), "upward two-finger movement stops at the 25-degree safe minimum and cannot point at sky")
 	_dispatch_touch_release(rig, 55)
 	_dispatch_touch_release(rig, 54)
 
