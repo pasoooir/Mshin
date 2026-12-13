@@ -1121,16 +1121,16 @@ func _test_camera_motion_limits() -> void:
 	add_child(camera_probe)
 	camera_probe.current_zoom = 110.0
 	camera_probe._zoom(-1000.0)
-	_check(is_equal_approx(camera_probe.current_zoom, 35.0), "Zoom-in must stop at the safer 35 m minimum camera distance.")
+	_check(is_equal_approx(camera_probe.current_zoom, 88.0), "Zoom-in must stop at 80 percent of the 110-unit opening camera distance.")
 	camera_probe._zoom(1000.0)
 	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.max_zoom), "Zoom-out must clamp at the configured maximum camera distance.")
 	camera_probe.set("_orbit_target_degrees", 170.0)
 	camera_probe.adjust_orbit(30.0)
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), 170.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
 	camera_probe.adjust_tilt(1000.0)
-	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 90.0), "Tilt-up must stop at the true top-down limit.")
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 58.0), "Tilt-up must stop at the maximum permitted city-view angle.")
 	camera_probe.adjust_tilt(-1000.0)
-	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 20.0), "Tilt-down must stop at the configured minimum pitch.")
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 32.0), "Tilt-down must stop at the configured minimum city-view pitch.")
 	camera_probe.reset_view()
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
 	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
@@ -2675,9 +2675,9 @@ func _test_camera_focus_math() -> void:
 	orbit_pivot.add_child(tilt_pivot)
 	focus_rig.add_child(orbit_pivot)
 	add_child(focus_rig)
-	focus_rig.current_zoom = 30.0
+	focus_rig.current_zoom = 100.0
 	focus_rig.focus_on(target, 18.0)
-	_check(is_equal_approx(focus_rig.focus_zoom_target, 35.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
+	_check(is_equal_approx(focus_rig.focus_zoom_target, 88.0) and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in as well as a horizontal focus.")
 	# This probe only verifies the requested tween targets. Stop the active tween
 	# before deferred deletion so no transform callback can outlive its fixture.
 	focus_rig._cancel_focus_transition(true)
@@ -2701,10 +2701,10 @@ func _test_camera_inertia_math() -> void:
 	var pinch_out := CameraControllerScript.pinch_zoom_delta(120.0, 180.0, 0.045)
 	_check(pinch_in < 0.0 and pinch_out > 0.0, "Pinching two fingers inward must decrease camera distance (zoom in), while spreading them must increase distance (zoom out).")
 	var zoom_rig := CameraControllerScript.new()
-	zoom_rig.current_zoom = 50.0
+	zoom_rig.current_zoom = 110.0
 	zoom_rig._zoom(pinch_in)
 	var zoomed_in_distance := zoom_rig.current_zoom
-	_check(zoomed_in_distance < 50.0, "Inward pinch must move the camera closer to the city target (zoom in) while respecting the 35 m minimum.")
+	_check(zoomed_in_distance < 110.0, "Inward pinch must move the camera closer to the city target (zoom in) while respecting the 88-unit minimum.")
 	zoom_rig._zoom(pinch_out)
 	_check(zoom_rig.current_zoom > zoomed_in_distance, "Outward pinch must move the camera farther from the city target (zoom out).")
 	zoom_rig.free()
@@ -2803,7 +2803,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	var original_zoom: float = camera_rig.current_zoom
 	var viewport_size: Vector2 = camera_rig.get_viewport().get_visible_rect().size
 	var center := viewport_size * 0.5
-	camera_rig.current_zoom = 60.0
+	camera_rig.current_zoom = 110.0
 	camera_rig._update_camera_transform()
 	camera_rig.touch_points.clear()
 	camera_rig._multi_touch_gesture_active = false
@@ -6810,8 +6810,8 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/DistantMountainBackdrop") == null, "Removed mountain backdrop must not exist in the scene tree.")
 	var camera_rig := get_node_or_null("CameraRig")
 	await _test_mixed_hud_world_touch_isolation(input_node, camera_rig)
-	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("max_zoom")), 150.0), "The city camera must expose enough zoom-out range beyond its 84 m opening overview.")
-	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("world_min_x")), -300.0) and is_equal_approx(float(camera_rig.get("world_max_x")), 60.0) and is_equal_approx(float(camera_rig.get("world_min_z")), -240.0) and is_equal_approx(float(camera_rig.get("world_max_z")), 240.0), "The city camera must expose asymmetric pan bounds that cover the expanded inland city and full coastal water view.")
+	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("max_zoom")), 154.0), "The city camera must expose a bounded zoom-out range 140 percent beyond its 110-unit opening overview.")
+	_check(camera_rig != null and is_equal_approx(float(camera_rig.get("world_min_x")), -420.0) and is_equal_approx(float(camera_rig.get("world_max_x")), 1100.0) and is_equal_approx(float(camera_rig.get("world_min_z")), -320.0) and is_equal_approx(float(camera_rig.get("world_max_z")), 320.0), "The city camera must expose full rectangular pan bounds across inland land and offshore water.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalWater") != null, "Coastal water was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/BuildablePlotGrid") != null, "Buildable plot grid was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CoastalHighway") != null, "Coastal highway was not generated.")

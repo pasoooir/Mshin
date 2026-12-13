@@ -32,7 +32,13 @@ func _run() -> void:
 	rig.call("_zoom", 10000.0)
 	_check(absf(float(rig.get("current_zoom")) - float(rig.get("max_zoom"))) < 0.01, "zoom upper bound")
 	rig.call("_zoom", -10000.0)
-	_check(absf(float(rig.get("current_zoom")) - float(rig.get("min_zoom"))) < 0.01, "zoom lower bound")
+	_check(absf(float(rig.get("current_zoom")) - 88.0) < 0.01, "zoom lower bound is 80 percent of the 110-unit opening view")
+	_check(absf(float(rig.get("max_zoom")) - 154.0) < 0.01, "zoom upper bound is 140 percent of the 110-unit opening view")
+	_check(is_equal_approx(float(rig.get("world_min_x")), -420.0) and is_equal_approx(float(rig.get("world_max_x")), 1100.0), "camera horizontal bounds include the complete inland-to-offshore world")
+	_check(is_equal_approx(float(rig.get("world_min_z")), -320.0) and is_equal_approx(float(rig.get("world_max_z")), 320.0), "camera vertical bounds include both north and south sea edges")
+	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(1500.0, -420.0, 1100.0), 1100.0), "camera focus can reach the offshore edge")
+	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(-900.0, -420.0, 1100.0), -420.0), "camera focus cannot leave the west world edge")
+	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(5.0, -10.0, 10.0, -20.0, 20.0), 0.0), "oversized viewport footprint is centered safely within the world")
 
 	rig.call("adjust_orbit", 45.0)
 	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
@@ -43,9 +49,9 @@ func _run() -> void:
 	rig.call("adjust_orbit", 85.0)
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 85.0) < 0.01, "orbit input applies in the same event after the -170 degree boundary")
 	rig.call("adjust_tilt", 100.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 90.0) < 0.01, "top-down tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 58.0) < 0.01, "maximum city-view tilt bound")
 	rig.call("adjust_tilt", -1000.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 20.0) < 0.01, "low-angle tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 32.0) < 0.01, "minimum city-view tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
@@ -57,7 +63,7 @@ func _run() -> void:
 	# then restore position, zoom, yaw and pitch as one interruptible transition.
 	rig.call("_cancel_focus_transition", true)
 	rig.global_position = Vector3(12.0, 0.0, -8.0)
-	rig.set("current_zoom", 54.0)
+	rig.set("current_zoom", 100.0)
 	rig.get_node("OrbitPivot").rotation_degrees.y = 20.0
 	rig.set("camera_pitch_degrees", 50.0)
 	rig.call("_update_camera_transform")
@@ -73,13 +79,13 @@ func _run() -> void:
 	await get_tree().create_timer(0.1).timeout
 	rig.call("restore_focus")
 	_check((rig.get("focus_target") as Vector3).is_equal_approx(saved_position), "restore targets the exact saved camera position")
-	_check(absf(float(rig.get("focus_zoom_target")) - 54.0) < 0.01, "restore targets the saved zoom distance")
+	_check(absf(float(rig.get("focus_zoom_target")) - 100.0) < 0.01, "restore targets the saved zoom distance")
 	_check(bool(rig.get("_restore_after_focus_tween")), "restore transition owns snapshot cleanup")
 	# Exercise the complete object-focus lifecycle, not only its requested targets.
 	# The tween duration is distance-scaled and capped at 1.2 seconds.
 	await get_tree().create_timer(1.35).timeout
 	_check(rig.global_position.is_equal_approx(saved_position), "completed restore returns to the exact original camera position")
-	_check(absf(float(rig.get("current_zoom")) - 54.0) < 0.01, "completed restore returns to the exact original zoom")
+	_check(absf(float(rig.get("current_zoom")) - 100.0) < 0.01, "completed restore returns to the exact original zoom")
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - 20.0) < 0.05, "completed restore returns to the exact original yaw")
 	_check(absf(float(rig.get("camera_pitch_degrees")) - 50.0) < 0.05, "completed restore returns to the exact original pitch")
 	_check(not bool(rig.get("_saved_view_valid")) and not bool(rig.get("is_focus_animating")), "completed restore releases the saved view and focus animation state")
@@ -88,12 +94,12 @@ func _run() -> void:
 	rig.call("adjust_orbit", 2.0)
 	_check(not bool(rig.get("is_focus_animating")) and not bool(rig.get("_saved_view_valid")), "manual camera input interrupts object focus and clears its snapshot")
 
-	rig.set("camera_pitch_degrees", 90.0)
+	rig.set("camera_pitch_degrees", 58.0)
 	rig.call("_update_camera_transform")
-	_check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "top-down uses orthographic projection")
-	rig.set("camera_pitch_degrees", 20.0)
+	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "maximum permitted city-view angle retains perspective projection")
+	rig.set("camera_pitch_degrees", 32.0)
 	rig.call("_update_camera_transform")
-	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "street-level view uses perspective projection")
+	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "minimum permitted city-view angle retains perspective projection")
 
 	_check(absf(CameraControllerScript.pinch_zoom_delta(100.0, 200.0, 0.045, 100.0)) > 0.0, "pinch distance scaling")
 	_check(CameraControllerScript.is_cancelled_touch_release(_cancelled_release()), "cancelled touch release detection")

@@ -6,13 +6,15 @@ extends Node3D
 ## Camera3D owns only projection and distance.
 
 @export var zoom_speed: float = 0.045
-@export var min_zoom: float = 35.0
-@export var max_zoom: float = 150.0
-@export var world_min_x: float = -300.0
-@export var world_max_x: float = 60.0
-@export var world_min_z: float = -240.0
-@export var world_max_z: float = 240.0
-@export_range(20.0, 90.0, 1.0) var camera_pitch_degrees: float = 42.0
+# Distances are relative to the documented 110-unit opening view (80%-140%).
+@export var min_zoom: float = 88.0
+@export var max_zoom: float = 154.0
+# Full playable rectangle includes the offshore sea, not only the coastal landmass.
+@export var world_min_x: float = -420.0
+@export var world_max_x: float = 1100.0
+@export var world_min_z: float = -320.0
+@export var world_max_z: float = 320.0
+@export_range(32.0, 58.0, 1.0) var camera_pitch_degrees: float = 42.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.85
@@ -45,8 +47,8 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
-const MIN_TILT_DEGREES := 20.0
-const MAX_TILT_DEGREES := 90.0
+const MIN_TILT_DEGREES := 32.0
+const MAX_TILT_DEGREES := 58.0
 const ORBIT_BASE_DEGREES := -45.0
 const ORBIT_MIN_DEGREES := -170.0
 const ORBIT_MAX_DEGREES := 170.0
@@ -159,7 +161,8 @@ func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
 		_saved_view_pitch = camera_pitch_degrees
 		_saved_view_valid = true
 	_restore_after_focus_tween = false
-	focus_target = Vector3(target_position.x, global_position.y, target_position.z)
+	focus_target = _clamp_world_target(Vector3(target_position.x, global_position.y, target_position.z))
+	target_position = focus_target
 	focus_zoom_target = clampf(target_zoom, min_zoom, max_zoom) if target_zoom > 0.0 else current_zoom
 	pan_velocity = Vector2.ZERO
 	_start_focus_tween(focus_target, focus_zoom_target, orbit_pivot.rotation_degrees.y, camera_pitch_degrees)
@@ -177,6 +180,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	if is_instance_valid(_focus_tween) and _focus_tween.is_running():
 		_focus_tween.kill()
 	_focus_tween = null
+	target_position = _clamp_world_target(target_position)
 	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
 	_orbit_target_degrees = wrapf(target_yaw, -180.0, 180.0)
@@ -237,7 +241,7 @@ func _apply_tweened_pitch(value: float) -> void:
 func _on_focus_tween_finished() -> void:
 	if not is_inside_tree():
 		return
-	global_position = focus_target
+	global_position = _clamp_world_target(focus_target)
 	if focus_zoom_target > 0.0:
 		current_zoom = clampf(focus_zoom_target, min_zoom, max_zoom)
 	camera_pitch_degrees = _tilt_target_degrees
@@ -647,13 +651,64 @@ func _screen_to_ground(screen_position: Vector2) -> Variant:
 static func ground_anchor_correction(anchor: Vector3, projected: Vector3) -> Vector3:
 	return Vector3(anchor.x - projected.x, 0.0, anchor.z - projected.z)
 
+
+static func clamp_focus_axis(value: float, world_min: float, world_max: float, footprint_min_offset: float = 0.0, footprint_max_offset: float = 0.0) -> float:
+	var allowed_min := world_min - footprint_min_offset
+	var allowed_max := world_max - footprint_max_offset
+	if allowed_min > allowed_max:
+		# If the visible footprint is wider than the world, center it instead
+		# of allowing the focus point to oscillate between impossible limits.
+		return (world_min + world_max - footprint_min_offset - footprint_max_offset) * 0.5
+	return clampf(value, allowed_min, allowed_max)
+
+
+func _clamp_world_target(target: Vector3) -> Vector3:
+	return Vector3(
+		clamp_focus_axis(target.x, world_min_x, world_max_x),
+		target.y,
+		clamp_focus_axis(target.z, world_min_z, world_max_z)
+	)
+
+
+func _clamp_camera_to_world_bounds() -> void:
+	if not is_instance_valid(camera):
+		global_position = _clamp_world_target(global_position)
+		return
+	var viewport_rect := get_viewport().get_visible_rect()
+	var corners := [
+		viewport_rect.position,
+		Vector2(viewport_rect.end.x, viewport_rect.position.y),
+		viewport_rect.end,
+		Vector2(viewport_rect.position.x, viewport_rect.end.y)
+	]
+	var offsets: Array[Vector2] = []
+	for corner in corners:
+		var ground_point: Variant = _screen_to_ground(corner)
+		if ground_point != null:
+			var point: Vector3 = ground_point
+			offsets.append(Vector2(point.x - global_position.x, point.z - global_position.z))
+	if offsets.size() < 2:
+		global_position = _clamp_world_target(global_position)
+		return
+	var min_x := offsets[0].x
+	var max_x := offsets[0].x
+	var min_z := offsets[0].y
+	var max_z := offsets[0].y
+	for offset in offsets:
+		min_x = minf(min_x, offset.x)
+		max_x = maxf(max_x, offset.x)
+		min_z = minf(min_z, offset.y)
+		max_z = maxf(max_z, offset.y)
+	global_position.x = clamp_focus_axis(global_position.x, world_min_x, world_max_x, min_x, max_x)
+	global_position.z = clamp_focus_axis(global_position.z, world_min_z, world_max_z, min_z, max_z)
+
+
 func _keep_ground_point_under_screen(ground_point: Vector3, screen_position: Vector2) -> void:
 	var after_transform = _screen_to_ground(screen_position)
 	if after_transform == null:
 		return
 	global_position += ground_anchor_correction(ground_point, after_transform)
-	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
-	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_clamp_camera_to_world_bounds()
 
 func _pan_between_screen_points(previous_position: Vector2, current_position: Vector2) -> void:
 	# Ignore sub-half-pixel sensor jitter without adding a frame of latency.
@@ -668,8 +723,7 @@ func _pan_between_screen_points(previous_position: Vector2, current_position: Ve
 	var world_delta: Vector3 = previous_ground - current_ground
 	global_position += scale_pan_delta(world_delta, _effective_pan_sensitivity())
 	global_position.y = 0.0
-	global_position.x = clampf(global_position.x, world_min_x, world_max_x)
-	global_position.z = clampf(global_position.z, world_min_z, world_max_z)
+	_clamp_camera_to_world_bounds()
 
 func _pan(screen_delta: Vector2) -> void:
 	# Inertia is measured in screen pixels/second, but converted through the
