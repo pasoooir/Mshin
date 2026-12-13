@@ -313,6 +313,36 @@ func _create_mountain_backdrop() -> void:
 			"yaw": PI * 0.5,
 			"width": EAST_WEST_RIDGE_LENGTH, "depth": RIDGE_HALF_DEPTH * 2.0,
 			"height": 104.0
+		},
+		# Diagonal corner masses close the four joints between cardinal walls.
+		# Their centres sit beyond the complete land+sea rectangle, not at shore.
+		{
+			"name": "NorthwestCorner",
+			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
+			"outward": Vector3(-1.0, 0.0, -1.0).normalized(),
+			"yaw": PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
+		},
+		{
+			"name": "NortheastCorner",
+			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
+			"outward": Vector3(1.0, 0.0, -1.0).normalized(),
+			"yaw": -PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
+		},
+		{
+			"name": "SouthwestCorner",
+			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
+			"outward": Vector3(-1.0, 0.0, 1.0).normalized(),
+			"yaw": -PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
+		},
+		{
+			"name": "SoutheastCorner",
+			"position": Vector3(WORLD_EAST_X + RIDGE_HALF_DEPTH, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
+			"outward": Vector3(1.0, 0.0, 1.0).normalized(),
+			"yaw": PI * 0.25,
+			"width": 300.0, "depth": 110.0, "height": 118.0
 		}
 	]
 	for range_data in ranges:
