@@ -454,6 +454,34 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 		_dispatch_touch_release(rig, 212)
 		_dispatch_touch_release(rig, 211)
 
+	# Sweep every 15-degree moving-finger direction against every 15-degree
+	# initial finger axis. This checks diagonal and mixed radial/tangential input,
+	# including the 0.72 classification boundary policy.
+	for axis_index in range(24):
+		var axis := Vector2.RIGHT.rotated(deg_to_rad(float(axis_index) * 15.0))
+		var first_position := center - axis * 60.0
+		var second_position := center + axis * 60.0
+		for move_index in range(24):
+			rig.set("current_zoom", 110.0)
+			rig.set("camera_pitch_degrees", 30.0)
+			rig.set("_tilt_target_degrees", 30.0)
+			rig.set("_orbit_target_degrees", -45.0)
+			rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
+			rig.call("_update_camera_transform")
+			var movement := Vector2.RIGHT.rotated(deg_to_rad(float(move_index) * 15.0))
+			var expected_pinch := absf(movement.dot(axis)) >= 0.72
+			_dispatch_touch_start(rig, 301, first_position)
+			_dispatch_touch_start(rig, 302, second_position)
+			_dispatch_touch_drag(rig, 302, second_position + movement * 24.0)
+			var expected_mode := "pinch" if expected_pinch else "pivot"
+			_check(str(rig.get("_two_finger_gesture_mode")) == expected_mode, "two-finger direction %d against axis %d selects %s" % [move_index, axis_index, expected_mode])
+			if expected_pinch:
+				_check(not is_equal_approx(float(rig.get("current_zoom")), 110.0), "radial component changes zoom for direction %d axis %d" % [move_index, axis_index])
+			else:
+				_check(is_equal_approx(float(rig.get("current_zoom")), 110.0), "tangential component does not zoom for direction %d axis %d" % [move_index, axis_index])
+			_dispatch_touch_release(rig, 302)
+			_dispatch_touch_release(rig, 301)
+
 	# Restore the normal opening view so later lifecycle tests are independent.
 	rig.call("_reset_touch_session")
 	rig.global_position = Vector3(25.0, 0.0, 0.0)
