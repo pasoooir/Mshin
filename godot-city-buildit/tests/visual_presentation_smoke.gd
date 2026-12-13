@@ -36,10 +36,12 @@ func _ready() -> void:
 			return
 	var island_asset := TropicalIslandVisualScript.new() as Node3D
 	if island_asset == null:
-		push_error("[VisualPresentationSmoke] Tropical island GLB did not import as a Node3D scene")
+		push_error("[VisualPresentationSmoke] Tropical island visual script did not create a Node3D scene")
 		get_tree().quit(1)
 		return
-	var island_mesh_count := 0
+	add_child(island_asset)
+	await get_tree().process_frame
+	var island_mesh_count := island_asset.find_children("*", "MeshInstance3D", true, false).size()
 	var island_multimesh_count := island_asset.find_children("*", "MultiMeshInstance3D", true, false).size()
 	var island_script_source := FileAccess.get_file_as_string("res://scripts/world/TropicalIslandVisual.gd")
 	for component_contract in ["func _build_lighthouse() -> void:", "func _build_dock() -> void:", "func _build_palms() -> void:", "func _add_multimesh("]:
