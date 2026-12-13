@@ -634,25 +634,31 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		var second_delta: Vector2 = points[1] - previous_second
 		# Classify once against the original two-finger axis, then lock the
 		# mode until either finger is released. Never reclassify mid-gesture.
+		const FIXED_FINGER_EPSILON := 3.0
+		const MOVING_FINGER_DEADZONE := 3.5
 		if _two_finger_gesture_mode.is_empty():
-			const FIXED_FINGER_EPSILON := 3.0
-			const MOVING_FINGER_DEADZONE := 3.5
-			var active_delta := Vector2.ZERO
+			var initial_active_delta := Vector2.ZERO
 			if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
-				_two_finger_moving_id = previous_ids[1]
-				active_delta = second_delta
+				initial_active_delta = second_delta
 			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
-				_two_finger_moving_id = previous_ids[0]
-				active_delta = first_delta
-			if active_delta != Vector2.ZERO:
-				var radial_alignment := absf(active_delta.normalized().dot(_two_finger_initial_axis.normalized()))
+				initial_active_delta = first_delta
+			if initial_active_delta != Vector2.ZERO:
+				var radial_alignment := absf(initial_active_delta.normalized().dot(_two_finger_initial_axis.normalized()))
 				_two_finger_gesture_mode = "pinch" if radial_alignment >= 0.72 else "pivot"
 			elif first_delta.length() >= MOVING_FINGER_DEADZONE and second_delta.length() >= MOVING_FINGER_DEADZONE:
 				_two_finger_gesture_mode = "pinch"
-		if _two_finger_gesture_mode == "pivot" and _two_finger_moving_id >= 0:
-			var pivot_delta: Vector2 = touch_points[_two_finger_moving_id] - previous_touch_points[_two_finger_moving_id]
-			adjust_orbit(pivot_delta.x * 0.05)
-			adjust_tilt(-pivot_delta.y * 0.05)
+		if _two_finger_gesture_mode == "pivot":
+			# Keep the gesture class locked, but allow the user to alternate which
+			# finger moves while the other acts as the pivot. This avoids stale
+			# pointer ownership and never turns a long vertical drag into a pinch.
+			var pivot_delta := Vector2.ZERO
+			if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
+				pivot_delta = second_delta
+			elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
+				pivot_delta = first_delta
+			if pivot_delta != Vector2.ZERO:
+				adjust_orbit(pivot_delta.x * 0.05)
+				adjust_tilt(-pivot_delta.y * 0.05)
 		elif _two_finger_gesture_mode == "pinch":
 			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
 			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
