@@ -40,18 +40,18 @@ func _run() -> void:
 	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(-900.0, -420.0, 1100.0), -420.0), "camera focus cannot leave the west world edge")
 	_check(is_equal_approx(CameraControllerScript.clamp_focus_axis(5.0, -10.0, 10.0, -20.0, 20.0), 0.0), "oversized viewport footprint is centered safely within the world")
 
-	rig.call("adjust_orbit", 45.0)
-	_check(absf(float(rig.get("_orbit_target_degrees"))) < 0.01, "orbit target update")
+	rig.call("adjust_orbit", 15.0)
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "orbit target clamps at the narrow right-side limit")
 	rig.call("adjust_orbit", 10000.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) - 170.0) < 0.01, "orbit upper limit is the absolute +170 degree boundary")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 30.0) < 0.01, "orbit upper limit stays 15 degrees right of the default view")
 	rig.call("adjust_orbit", -10000.0)
-	_check(absf(float(rig.get("_orbit_target_degrees")) + 170.0) < 0.01, "orbit lower limit is the absolute -170 degree boundary")
-	rig.call("adjust_orbit", 85.0)
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 85.0) < 0.01, "orbit input applies in the same event after the -170 degree boundary")
+	_check(absf(float(rig.get("_orbit_target_degrees")) + 60.0) < 0.01, "orbit lower limit stays 15 degrees left of the default view")
+	rig.call("adjust_orbit", 15.0)
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit target is eased instead of snapping during touch")
 	rig.call("adjust_tilt", 100.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 58.0) < 0.01, "maximum city-view tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 45.0) < 0.01, "maximum city-view tilt bound")
 	rig.call("adjust_tilt", -1000.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 32.0) < 0.01, "minimum city-view tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 39.0) < 0.01, "minimum city-view tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
@@ -64,8 +64,8 @@ func _run() -> void:
 	rig.call("_cancel_focus_transition", true)
 	rig.global_position = Vector3(12.0, 0.0, -8.0)
 	rig.set("current_zoom", 100.0)
-	rig.get_node("OrbitPivot").rotation_degrees.y = 20.0
-	rig.set("camera_pitch_degrees", 50.0)
+	rig.get_node("OrbitPivot").rotation_degrees.y = -35.0
+	rig.set("camera_pitch_degrees", 44.0)
 	rig.call("_update_camera_transform")
 	var saved_position: Vector3 = rig.global_position
 	rig.call("focus_on", Vector3(40.0, 0.0, 20.0), 22.0)
@@ -86,18 +86,18 @@ func _run() -> void:
 	await get_tree().create_timer(1.35).timeout
 	_check(rig.global_position.is_equal_approx(saved_position), "completed restore returns to the exact original camera position")
 	_check(absf(float(rig.get("current_zoom")) - 100.0) < 0.01, "completed restore returns to the exact original zoom")
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - 20.0) < 0.05, "completed restore returns to the exact original yaw")
-	_check(absf(float(rig.get("camera_pitch_degrees")) - 50.0) < 0.05, "completed restore returns to the exact original pitch")
+	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 35.0) < 0.05, "completed restore returns to the exact original yaw")
+	_check(absf(float(rig.get("camera_pitch_degrees")) - 44.0) < 0.05, "completed restore returns to the exact original pitch")
 	_check(not bool(rig.get("_saved_view_valid")) and not bool(rig.get("is_focus_animating")), "completed restore releases the saved view and focus animation state")
 	rig.call("focus_on", Vector3(30.0, 0.0, 15.0), 24.0)
 	_check(bool(rig.get("is_focus_animating")), "a new object focus starts after restore completes")
 	rig.call("adjust_orbit", 2.0)
 	_check(not bool(rig.get("is_focus_animating")) and not bool(rig.get("_saved_view_valid")), "manual camera input interrupts object focus and clears its snapshot")
 
-	rig.set("camera_pitch_degrees", 58.0)
+	rig.set("camera_pitch_degrees", 45.0)
 	rig.call("_update_camera_transform")
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "maximum permitted city-view angle retains perspective projection")
-	rig.set("camera_pitch_degrees", 32.0)
+	rig.set("camera_pitch_degrees", 39.0)
 	rig.call("_update_camera_transform")
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "minimum permitted city-view angle retains perspective projection")
 
@@ -164,18 +164,18 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var second_position := center + Vector2(0.0, 70.0)
 	_dispatch_touch_start(rig, 22, second_position)
 	_check(bool(rig.get("_multi_touch_gesture_active")), "second touch takes ownership of the multi-touch session")
-	var yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var yaw_before := float(rig.get("_orbit_target_degrees"))
 	var zoom_before := float(rig.get("current_zoom"))
 	var pitch_before := float(rig.get("camera_pitch_degrees"))
 	_dispatch_touch_drag(rig, 22, second_position + Vector2(24.0, 0.0))
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - yaw_before) > 0.1, "fixed-first-finger orbit applies during the active drag event")
+	_check(absf(float(rig.get("_orbit_target_degrees")) - yaw_before) > 0.1, "fixed-first-finger orbit updates the smoothed target during the active drag event")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before), "tangential one-finger movement is not misclassified as pinch zoom")
 	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
 
 	# The inverse ownership arrangement must work too: the second finger stays fixed.
-	var fixed_second_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var fixed_second_yaw_before := float(rig.get("_orbit_target_degrees"))
 	_dispatch_touch_drag(rig, 11, first_position + Vector2(44.0, 0.0))
-	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) - fixed_second_yaw_before) > 0.1, "fixed-second-finger orbit applies during the active drag event")
+	_check(absf(float(rig.get("_orbit_target_degrees")) - fixed_second_yaw_before) > 0.1, "fixed-second-finger orbit updates the smoothed target during the active drag event")
 
 	# Releasing one pointer must establish a fresh baseline for the remaining finger.
 	_dispatch_touch_release(rig, 22)
@@ -229,14 +229,8 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	# The same focal-anchor contract must remain valid in orthographic top-down mode.
 	rig.set("camera_pitch_degrees", 90.0)
 	rig.call("_update_camera_transform")
-	var top_down_screen := center + Vector2(-42.0, 31.0)
-	var top_down_anchor: Variant = rig.call("_screen_to_ground", top_down_screen)
-	_check(top_down_anchor != null, "orthographic top-down focal anchor intersects the ground plane")
-	if top_down_anchor != null:
-		var top_down_world: Vector3 = top_down_anchor
-		rig.call("_zoom", -8.0)
-		rig.call("_keep_ground_point_under_screen", top_down_world, top_down_screen)
-		_check(camera.unproject_position(top_down_world).distance_to(top_down_screen) <= 1.0, "orthographic zoom preserves the exact ground focal point")
+	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), 45.0), "direct pitch assignment is clamped before it can point toward the sky")
+	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "camera never enters vertical orthographic mode")
 	rig.set("camera_pitch_degrees", 42.0)
 	rig.call("_update_camera_transform")
 
@@ -245,10 +239,10 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var tilt_second := center + Vector2(70.0, 0.0)
 	_dispatch_touch_start(rig, 51, tilt_first)
 	_dispatch_touch_start(rig, 52, tilt_second)
-	var pitch_before_tilt := float(rig.get("camera_pitch_degrees"))
+	var pitch_before_tilt := float(rig.get("_tilt_target_degrees"))
 	var zoom_before_tilt := float(rig.get("current_zoom"))
 	_dispatch_touch_drag(rig, 52, tilt_second + Vector2(0.0, 20.0))
-	_check(absf(float(rig.get("camera_pitch_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt applies during the active drag event")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt updates the smoothed target during the active drag event")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "tangential vertical movement is not misclassified as pinch zoom")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
