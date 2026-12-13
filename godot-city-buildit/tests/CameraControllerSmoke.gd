@@ -189,17 +189,17 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "last pointer release leaves no residual camera motion")
 
-	# With one finger held as a pivot, even radial-looking motion belongs to
-	# camera control. Pinch zoom is only available when both fingers move.
+	# A vertical drag with one stationary pivot is classified against the
+	# initial horizontal axis and remains tilt control for the entire gesture.
 	var pinch_first := center + Vector2(-60.0, 0.0)
 	var pinch_second := center + Vector2(60.0, 0.0)
 	_dispatch_touch_start(rig, 31, pinch_first)
 	_dispatch_touch_start(rig, 32, pinch_second)
 	var pivot_zoom_before := float(rig.get("current_zoom"))
 	var pivot_yaw_before := float(rig.get("_orbit_target_degrees"))
-	_dispatch_touch_drag(rig, 32, center + Vector2(75.0, 0.0))
-	_check(is_equal_approx(float(rig.get("current_zoom")), pivot_zoom_before), "stationary-pivot radial motion never switches into pinch zoom")
-	_check(absf(float(rig.get("_orbit_target_degrees")) - pivot_yaw_before) > 0.1, "stationary-pivot radial motion remains a camera orbit gesture")
+	_dispatch_touch_drag(rig, 32, pinch_second + Vector2(0.0, 20.0))
+	_check(is_equal_approx(float(rig.get("current_zoom")), pivot_zoom_before), "stationary-pivot vertical motion never switches into pinch zoom")
+	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), pivot_yaw_before), "stationary-pivot vertical motion does not orbit horizontally")
 	rig.set("pan_velocity", Vector2(120.0, -80.0))
 	_dispatch_touch_release(rig, 32)
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "multi-touch release explicitly clears residual pan velocity")
