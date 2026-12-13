@@ -2671,7 +2671,7 @@ func _test_camera_focus_math() -> void:
 	add_child(focus_rig)
 	focus_rig.current_zoom = 100.0
 	focus_rig.focus_on(target, 18.0)
-	_check(is_equal_approx(focus_rig.focus_zoom_target, CameraControllerScript.MIN_ZOOM) and focus_rig.focus_zoom_target < focus_rig.current_zoom and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in clamped to the safe close-inspection distance.")
+	_check(is_equal_approx(focus_rig.focus_zoom_target, focus_rig.min_zoom) and focus_rig.focus_zoom_target < focus_rig.current_zoom and focus_rig.is_focus_animating, "Selecting a building must request a smooth camera zoom-in clamped to the safe close-inspection distance.")
 	# This probe only verifies the requested tween targets. Stop the active tween
 	# before deferred deletion so no transform callback can outlive its fixture.
 	focus_rig._cancel_focus_transition(true)
