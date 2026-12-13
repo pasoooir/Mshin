@@ -1,23 +1,20 @@
 extends Node3D
-## Mobile-first city camera: one-finger pan, simultaneous two-finger zoom/orbit/tilt,
-## explicit HUD/desktop orbit and tilt, focal anchoring and frame-rate-independent inertia.
-##
-## The rig origin is the pan target. OrbitPivot and TiltPivot isolate yaw and pitch;
-## Camera3D owns only projection and distance.
+## SimCity-style mobile city camera.
+## CameraRig is the ground FocusPoint; OrbitPivot owns world-Y yaw;
+## TiltPivot is neutral; Camera3D owns pitch and distance.
 
-@export var zoom_speed: float = 0.045
-# Distances are relative to the documented 110-unit opening view (80%-140%).
-@export var min_zoom: float = 88.0
-@export var max_zoom: float = 154.0
+@export var zoom_speed: float = 0.055
+@export_range(30.0, 80.0, 1.0) var min_zoom: float = 45.0
+@export_range(120.0, 240.0, 1.0) var max_zoom: float = 190.0
 # Full playable rectangle includes the offshore sea, not only the coastal landmass.
 @export var world_min_x: float = -420.0
 @export var world_max_x: float = 1100.0
 @export var world_min_z: float = -320.0
 @export var world_max_z: float = 320.0
-@export_range(30.0, 60.0, 1.0) var camera_pitch_degrees: float = 30.0
-@export var pan_inertia_damping: float = 8.0
+@export_range(25.0, 65.0, 1.0) var camera_pitch_degrees: float = 42.0
+@export var pan_inertia_damping: float = 9.0
 @export var focus_smoothing: float = 8.0
-@export_range(0.1, 0.55, 0.05) var pan_screen_sensitivity: float = 0.5
+@export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.75
 
 @onready var orbit_pivot: Node3D = $OrbitPivot
 @onready var tilt_pivot: Node3D = $OrbitPivot/TiltPivot
@@ -29,9 +26,6 @@ var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
-var _two_finger_gesture_mode: String = ""
-var _two_finger_moving_id: int = -1
-var _two_finger_initial_axis: Vector2 = Vector2.ZERO
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -43,24 +37,19 @@ var _saved_view_valid: bool = false
 var _saved_view_position: Vector3 = Vector3.ZERO
 var _saved_view_zoom: float = 110.0
 var _saved_view_yaw: float = -45.0
-var _saved_view_pitch: float = 30.0
+var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
 var _orbit_target_degrees: float = -45.0
-var _tilt_target_degrees: float = 30.0
-
-const CAMERA_ANGLE_SMOOTHING := 12.0
-const MIN_TILT_DEGREES := 30.0
-const MAX_TILT_DEGREES := 60.0
-const MAX_TOUCH_ANGLE_STEP_DEGREES := 3.0
-const TOUCH_YAW_SENSITIVITY := 0.4
-const TOUCH_TILT_SENSITIVITY := 0.07
-const ORBIT_BASE_DEGREES := -45.0
-const ORBIT_MIN_DEGREES := -60.0
-const ORBIT_MAX_DEGREES := -30.0
-
-const PAN_INERTIA_STOP_SPEED := 6.0
-const PINCH_DEADZONE := 0.9
+var _tilt_target_degrees: float = 42.0
+const CAMERA_ANGLE_SMOOTHING := 10.0
+const MIN_TILT_DEGREES := 25.0
+const MAX_TILT_DEGREES := 65.0
+const TOUCH_YAW_SENSITIVITY := 0.85
+const TOUCH_TILT_SENSITIVITY := 0.12
+const PAN_INERTIA_STOP_SPEED := 8.0
+const PINCH_DEADZONE := 0.25
+const FOCAL_ANCHOR_MAX_CENTROID_SHIFT := 2.0
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
 const MAX_PAN_INERTIA_SPEED := 700.0
@@ -192,7 +181,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	target_position = _clamp_world_target(target_position)
 	var safe_pitch := clampf(target_pitch, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	var safe_zoom := clampf(target_zoom, min_zoom, max_zoom)
-	_orbit_target_degrees = clampf(target_yaw, ORBIT_MIN_DEGREES, ORBIT_MAX_DEGREES)
+	_orbit_target_degrees = target_yaw
 	_tilt_target_degrees = safe_pitch
 	# Pure math probes instantiate this controller without a scene hierarchy.
 	# Apply their targets directly instead of creating a Tween with missing pivots.
@@ -214,7 +203,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 	var duration := clampf(0.42 + maxf(maxf(position_delta * 0.012, zoom_delta * 0.008), angle_delta), 0.42, 1.2)
 	if duration_override > 0.0:
 		duration = clampf(duration_override, 0.5, 3.0)
-	_orbit_target_degrees = clampf(target_yaw, ORBIT_MIN_DEGREES, ORBIT_MAX_DEGREES)
+	_orbit_target_degrees = target_yaw
 	_tilt_target_degrees = safe_pitch
 	if position_delta <= 0.05 and zoom_delta <= 0.05 and absf(resolved_yaw - current_yaw) <= 0.05 and absf(safe_pitch - camera_pitch_degrees) <= 0.05:
 		global_position = target_position
@@ -326,60 +315,15 @@ static func touch_centroid(first: Vector2, second: Vector2) -> Vector2:
 	return (first + second) * 0.5
 
 
-static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2, sensitivity: float = 0.05) -> Vector2:
-	# A stationary finger is the pivot; the other finger controls yaw and pitch.
-	# If both fingers move, leave the gesture to pinch zoom and focal anchoring.
-	const FIXED_FINGER_EPSILON := 3.0
-	const MOVING_FINGER_DEADZONE := 3.5
-	var active_delta := Vector2.ZERO
-	if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
-		active_delta = second_delta
-	elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
-		active_delta = first_delta
-	else:
-		return Vector2.ZERO
-	var factor := clampf(sensitivity, 0.01, 1.0)
-	return Vector2(active_delta.x * factor, -active_delta.y * factor)
-
-static func is_radial_two_finger_motion(first_position: Vector2, second_position: Vector2, first_delta: Vector2, second_delta: Vector2) -> bool:
-	# Radial movement toward/away from the other finger is a pinch, even
-	# though touch events arrive one pointer at a time and the other delta is
-	# temporarily zero. Tangential movement remains the angle gesture.
-	const FIXED_FINGER_EPSILON := 3.0
-	const MOVING_FINGER_DEADZONE := 3.5
-	var axis := second_position - first_position
-	if axis.length_squared() <= 0.0001:
-		return false
-	var active_delta := Vector2.ZERO
-	if first_delta.length() <= FIXED_FINGER_EPSILON and second_delta.length() >= MOVING_FINGER_DEADZONE:
-		active_delta = second_delta
-	elif second_delta.length() <= FIXED_FINGER_EPSILON and first_delta.length() >= MOVING_FINGER_DEADZONE:
-		active_delta = first_delta
-	else:
-		return false
-	return absf(active_delta.normalized().dot(axis.normalized())) >= 0.72
-
-
 static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: float) -> float:
-	# Keep the yaw within a narrow 30-degree arc around the default city view.
-	return clampf(
-		current_y_degrees + rad_to_deg(angle_delta_radians),
-		ORBIT_MIN_DEGREES,
-		ORBIT_MAX_DEGREES
-	)
+	return current_y_degrees + rad_to_deg(angle_delta_radians)
 
 static func is_top_down_pitch(pitch_degrees: float) -> bool:
 	return pitch_degrees >= TOP_DOWN_PITCH_THRESHOLD
 
 func adjust_orbit(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
-	# Touch changes only the bounded target. The render loop eases toward it,
-	# avoiding abrupt rotation and preventing the player from spinning around the city.
-	_orbit_target_degrees = clampf(
-		_orbit_target_degrees + delta_degrees,
-		ORBIT_MIN_DEGREES,
-		ORBIT_MAX_DEGREES
-	)
+	_orbit_target_degrees += delta_degrees
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
@@ -395,7 +339,7 @@ func reset_view() -> void:
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 110.0
 	pan_velocity = Vector2.ZERO
-	_start_focus_tween(focus_target, 110.0, -45.0, 30.0)
+	_start_focus_tween(focus_target, 110.0, -45.0, 42.0)
 
 func _ensure_camera_actions() -> void:
 	var defaults := {
@@ -430,9 +374,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			# A HUD-owned finger blocks every world-camera pointer until release.
 			touch_points.clear()
 			_multi_touch_gesture_active = false
-			_two_finger_gesture_mode = ""
-			_two_finger_moving_id = -1
-			_two_finger_initial_axis = Vector2.ZERO
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
@@ -449,9 +390,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (production_modal is Control and is_instance_valid(production_modal)) or (residential_modal is Control and is_instance_valid(residential_modal)):
 			touch_points.clear()
 			_multi_touch_gesture_active = false
-			_two_finger_gesture_mode = ""
-			_two_finger_moving_id = -1
-			_two_finger_initial_axis = Vector2.ZERO
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
 			_last_single_touch_position = Vector2.ZERO
@@ -502,8 +440,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			if touch_points.size() == 1:
 				_last_single_touch_position = event.position
 			else:
-				_two_finger_gesture_mode = ""
-				_two_finger_moving_id = -1
 				_update_pinch_baseline()
 			_refresh_processing()
 		else:
@@ -516,18 +452,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			# motion must never leave a residual pan velocity after release.
 			if _multi_touch_gesture_active:
 				pan_velocity = Vector2.ZERO
-			# Touch is direct manipulation, not an inertial fling. Also stop
-			# immediately after a one-finger release or pointer cancellation.
-			pan_velocity = Vector2.ZERO
+			# Keep bounded one-finger velocity for a short inertial coast.
+			if _multi_touch_gesture_active:
+				pan_velocity = Vector2.ZERO
 			_multi_touch_gesture_active = touch_points.size() >= 2
 			if touch_points.size() == 1:
 				var remaining_ids: Array = touch_points.keys()
 				_last_single_touch_position = touch_points[remaining_ids[0]]
 			last_pinch_distance = 0.0
 			last_pinch_centroid = Vector2.ZERO
-			_two_finger_gesture_mode = ""
-			_two_finger_moving_id = -1
-			_two_finger_initial_axis = Vector2.ZERO
 		_refresh_processing()
 	elif event is InputEventScreenDrag:
 		if not touch_points.has(event.index):
@@ -543,7 +476,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Apply the exact finger delta immediately. Ignore driver-reported
 				# fling velocity: it caused camera motion after the finger was lifted.
 				_pan_between_screen_points(previous_single_position, event.position)
-				pan_velocity = Vector2.ZERO
+				pan_velocity = clamp_pan_velocity(event.velocity)
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
 			_update_pinch(previous_touch_points)
@@ -559,9 +492,6 @@ func _reset_touch_session() -> void:
 	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
-	_two_finger_gesture_mode = ""
-	_two_finger_moving_id = -1
-	_two_finger_initial_axis = Vector2.ZERO
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -612,18 +542,15 @@ func _update_pinch_baseline() -> void:
 		return
 	last_pinch_distance = points[0].distance_to(points[1])
 	last_pinch_centroid = touch_centroid(points[0], points[1])
-	_two_finger_initial_axis = points[1] - points[0]
-	_two_finger_gesture_mode = ""
-	_two_finger_moving_id = -1
+
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
-	# Two fingers provide three independent, simultaneous controls:
-	# distance = zoom, line rotation = horizontal orbit, centroid Y = ground tilt.
-	# No gesture-mode lock: changing one component never disables the others.
+	# Independent pair geometry: distance=zoom, axis rotation=yaw,
+	# vertical centroid translation=pitch. No gesture mode classifier or lock.
 	var points := _ordered_touch_positions()
 	var previous_ids: Array = previous_touch_points.keys()
 	previous_ids.sort()
-	if points.size() < 2 or previous_ids.size() < 2:
+	if points.size() != 2 or previous_ids.size() != 2:
 		return
 	var first: Vector2 = points[0]
 	var second: Vector2 = points[1]
@@ -631,37 +558,33 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 	var previous_second: Vector2 = previous_touch_points[previous_ids[1]]
 	var previous_axis := previous_second - previous_first
 	var current_axis := second - first
-	var distance := current_axis.length()
-	var centroid := touch_centroid(first, second)
+	var previous_distance := previous_axis.length()
+	var current_distance := current_axis.length()
+	if previous_distance <= 1.0 or current_distance <= 1.0:
+		_update_pinch_baseline()
+		return
 	var previous_centroid := touch_centroid(previous_first, previous_second)
-	if last_pinch_distance > 0.001 and distance > 0.001:
-		# Preserve the ground focal point for a pure pinch. When the midpoint
-		# itself moves, that translation is the deliberate pitch command instead.
-		var focal_world: Variant = null
-		var centroid_delta := centroid - previous_centroid
-		if absf(centroid_delta.y) <= 2.5:
-			focal_world = _screen_to_ground(last_pinch_centroid)
-		# 1) Pinch zoom. It remains active while the pair rotates or translates.
-		var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
-		if absf(distance_delta) >= PINCH_DEADZONE:
-			_zoom(distance_delta)
-		if focal_world != null:
-			_keep_ground_point_under_screen(focal_world, centroid)
-		# 2) Rotate the line between fingers to orbit horizontally.
-		if previous_axis.length_squared() > 0.001 and current_axis.length_squared() > 0.001:
-			var cross_value := previous_axis.x * current_axis.y - previous_axis.y * current_axis.x
-			var dot_value := previous_axis.dot(current_axis)
-			var angle_delta := atan2(cross_value, dot_value)
-			if absf(angle_delta) > 0.0005:
-				adjust_orbit(clampf(rad_to_deg(angle_delta) * TOUCH_YAW_SENSITIVITY, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
-		# 3) Move both fingers vertically together to tilt toward the ground.
-		# Downward screen travel lowers the view; upward travel may only return
-		# to the default 30-degree city view, never toward the sky.
-		if absf(centroid_delta.y) > 0.25:
-			adjust_tilt(clampf(centroid_delta.y * TOUCH_TILT_SENSITIVITY, -MAX_TOUCH_ANGLE_STEP_DEGREES, MAX_TOUCH_ANGLE_STEP_DEGREES))
+	var current_centroid := touch_centroid(first, second)
+	var centroid_delta := current_centroid - previous_centroid
+	var focal_world: Variant = null
+	if centroid_delta.length() <= FOCAL_ANCHOR_MAX_CENTROID_SHIFT:
+		focal_world = _screen_to_ground(previous_centroid)
+	var zoom_delta := pinch_zoom_delta(previous_distance, current_distance, zoom_speed, current_zoom)
+	if absf(zoom_delta) >= PINCH_DEADZONE:
+		_zoom(zoom_delta)
+	if focal_world != null:
+		_keep_ground_point_under_screen(focal_world, current_centroid)
+	var cross_value := previous_axis.x * current_axis.y - previous_axis.y * current_axis.x
+	var dot_value := previous_axis.dot(current_axis)
+	var angle_delta := atan2(cross_value, dot_value)
+	if absf(angle_delta) > 0.0001:
+		adjust_orbit(rad_to_deg(angle_delta) * TOUCH_YAW_SENSITIVITY)
+	if absf(centroid_delta.y) > 0.25:
+		adjust_tilt(centroid_delta.y * TOUCH_TILT_SENSITIVITY)
 	pan_velocity = Vector2.ZERO
-	last_pinch_distance = distance
-	last_pinch_centroid = centroid
+	last_pinch_distance = current_distance
+	last_pinch_centroid = current_centroid
+
 
 func _screen_to_ground(screen_position: Vector2) -> Variant:
 	if not is_instance_valid(camera):
@@ -766,32 +689,20 @@ func _zoom(amount: float) -> void:
 	_update_camera_transform()
 
 func _update_camera_transform() -> void:
-	# Keep the camera physically above the ground plane for every allowed view
-	# angle. The old rig rotated the camera's position around the target with
-	# TiltPivot, which moved it below Y=0 for either side of the horizon.
+	# FocusPoint -> world yaw -> pitch-derived camera mount -> Camera3D.
 	camera_pitch_degrees = clampf(camera_pitch_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	if not is_instance_valid(camera):
 		return
 	if is_instance_valid(tilt_pivot):
-		# TiltPivot no longer controls the camera's position. It remains in the
-		# hierarchy for compatibility, but must never rotate the camera mount.
 		tilt_pivot.rotation = Vector3.ZERO
-	var mount_pitch := deg_to_rad(30.0)
-	var camera_height := maxf(8.0, current_zoom * sin(mount_pitch))
-	var horizontal_distance := current_zoom * cos(mount_pitch)
+	var pitch_radians := deg_to_rad(camera_pitch_degrees)
+	var camera_height := maxf(4.0, current_zoom * sin(pitch_radians))
+	var horizontal_distance := current_zoom * cos(pitch_radians)
 	var local_mount_offset := Vector3(0.0, camera_height, horizontal_distance)
 	if is_instance_valid(orbit_pivot):
 		camera.global_position = orbit_pivot.global_position + orbit_pivot.global_basis * local_mount_offset
-		camera.global_rotation = Vector3(
-			-deg_to_rad(camera_pitch_degrees),
-			orbit_pivot.global_rotation.y,
-			0.0
-		)
+		camera.global_rotation = Vector3(-pitch_radians, orbit_pivot.global_rotation.y, 0.0)
 	else:
 		camera.position = local_mount_offset
-		camera.rotation = Vector3(-deg_to_rad(camera_pitch_degrees), 0.0, 0.0)
-	if is_top_down_pitch(camera_pitch_degrees):
-		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = maxf(1.0, current_zoom * 2.0 * tan(deg_to_rad(camera.fov) * 0.5))
-	else:
-		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		camera.rotation = Vector3(-pitch_radians, 0.0, 0.0)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
