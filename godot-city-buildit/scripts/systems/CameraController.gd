@@ -613,14 +613,14 @@ func _update_pinch(previous_touch_points: Dictionary) -> void:
 		var first_delta: Vector2 = points[0] - previous_first
 		var second_delta: Vector2 = points[1] - previous_second
 		var angle_delta := two_finger_angle_delta(first_delta, second_delta)
-		var pinch_radial_motion := is_radial_two_finger_motion(points[0], points[1], first_delta, second_delta)
-		if angle_delta != Vector2.ZERO and not pinch_radial_motion:
-			# Keep either finger usable as the stationary pivot. The moving
-			# finger controls horizontal orbit and vertical camera tilt.
+		if angle_delta != Vector2.ZERO:
+			# A clearly stationary finger is an explicit pivot for the whole drag.
+			# Never reclassify the moving finger as a pinch just because its path
+			# becomes radial relative to the changing finger-to-finger axis.
 			adjust_orbit(angle_delta.x)
 			adjust_tilt(angle_delta.y)
 		else:
-			# When both fingers move, interpret the pair as a conventional pinch.
+			# Pinch zoom is reserved for gestures where both fingers are moving.
 			# Preserve the world point under the midpoint while zooming.
 			var focal_world: Variant = _screen_to_ground(last_pinch_centroid)
 			var distance_delta := pinch_zoom_delta(last_pinch_distance, distance, zoom_speed, current_zoom)
