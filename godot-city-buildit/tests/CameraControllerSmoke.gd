@@ -22,6 +22,9 @@ func _run() -> void:
 	rig.set_script(CameraControllerScript)
 	add_child(rig)
 	await get_tree().process_frame
+	var initial_city_frame: Dictionary = rig.call("_get_owned_city_frame")
+	_check(rig.global_position.is_equal_approx(initial_city_frame.center), "camera initializes at the center of the actual owned city bounds")
+	_check(is_equal_approx(float(rig.get("current_zoom")), float(initial_city_frame.zoom)), "camera initializes at the viewport-fitted city distance")
 
 	await _test_touch_event_transitions(rig, camera)
 	await _test_full_touch_direction_matrix(rig, camera)
@@ -66,7 +69,8 @@ func _run() -> void:
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
 	_check(absf(float(rig.get("_orbit_target_degrees")) + 45.0) < 0.01, "reset yaw target")
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 42.0) < 0.01, "reset tilt target returns to default pitch")
-	_check(absf(float(rig.get("focus_zoom_target")) - 110.0) < 0.01, "reset zoom target")
+	var reset_frame: Dictionary = rig.call("_get_owned_city_frame")
+	_check(absf(float(rig.get("focus_zoom_target")) - float(reset_frame.zoom)) < 0.01, "reset zoom target returns to the fitted city overview")
 
 	# Focus must preserve the original overview across repeated object selections,
 	# then restore position, zoom, yaw and pitch as one interruptible transition.
@@ -129,13 +133,14 @@ func _run() -> void:
 
 	# The startup fly-in must begin from a wider coastal overview, settle on the
 	# documented city framing, and remain immediately interruptible by the player.
+	var startup_frame: Dictionary = rig.call("_get_owned_city_frame")
 	rig.call("play_startup_intro")
 	_check(bool(rig.get("_startup_intro_played")), "startup camera intro is marked as played")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "startup camera intro uses the existing interruptible tween")
-	_check(rig.global_position.is_equal_approx(Vector3(10.0, 0.0, 14.0)), "startup intro begins from its elevated wide-view ground target")
-	_check(is_equal_approx(float(rig.get("current_zoom")), 145.0), "startup intro begins at the wide overview distance")
+	_check(rig.global_position.is_equal_approx(startup_frame.center + Vector3(-8.0, 0.0, 8.0)), "startup intro begins from a wider view around the real city center")
+	_check(is_equal_approx(float(rig.get("current_zoom")), minf(float(rig.get("max_zoom")), float(startup_frame.zoom) * 1.18)), "startup intro begins wider than the fitted city overview")
 	_check(is_equal_approx(float(rig.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(rig.get("_tilt_target_degrees")), 42.0), "startup intro targets the standard city yaw and pitch")
-	_check(rig.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(rig.get("focus_zoom_target")), 110.0), "startup intro settles on the standard city overview")
+	_check(rig.focus_target.is_equal_approx(startup_frame.center) and is_equal_approx(float(rig.get("focus_zoom_target")), float(startup_frame.zoom)), "startup intro settles on the fitted city overview")
 	rig.call("adjust_orbit", 1.0)
 	_check(not bool(rig.get("is_focus_animating")), "manual orbit input interrupts the startup intro immediately")
 	rig.call("play_startup_intro")
@@ -148,8 +153,8 @@ func _run() -> void:
 	rig.call("play_startup_intro")
 	await get_tree().create_timer(2.65).timeout
 	_check(not bool(rig.get("is_focus_animating")), "completed startup intro releases its active tween state")
-	_check(rig.global_position.is_equal_approx(Vector3(25.0, 0.0, 0.0)), "completed startup intro reaches the standard city camera position")
-	_check(is_equal_approx(float(rig.get("current_zoom")), 110.0), "completed startup intro reaches the standard camera distance")
+	_check(rig.global_position.is_equal_approx(startup_frame.center), "completed startup intro reaches the actual city center")
+	_check(is_equal_approx(float(rig.get("current_zoom")), float(startup_frame.zoom)), "completed startup intro reaches the viewport-fitted city distance")
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.05, "completed startup intro reaches the standard camera yaw")
 	_check(absf(float(rig.get("camera_pitch_degrees")) - 42.0) < 0.05, "completed startup intro reaches the standard camera pitch")
 
