@@ -14,10 +14,10 @@ extends Node3D
 @export var world_max_x: float = 1100.0
 @export var world_min_z: float = -320.0
 @export var world_max_z: float = 320.0
-@export_range(32.0, 58.0, 1.0) var camera_pitch_degrees: float = 42.0
+@export_range(39.0, 45.0, 1.0) var camera_pitch_degrees: float = 42.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
-@export_range(0.1, 1.0, 0.05) var pan_screen_sensitivity: float = 0.85
+@export_range(0.1, 0.55, 0.05) var pan_screen_sensitivity: float = 0.5
 
 @onready var orbit_pivot: Node3D = $OrbitPivot
 @onready var tilt_pivot: Node3D = $OrbitPivot/TiltPivot
@@ -47,11 +47,11 @@ var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
-const MIN_TILT_DEGREES := 32.0
-const MAX_TILT_DEGREES := 58.0
+const MIN_TILT_DEGREES := 39.0
+const MAX_TILT_DEGREES := 45.0
 const ORBIT_BASE_DEGREES := -45.0
-const ORBIT_MIN_DEGREES := -170.0
-const ORBIT_MAX_DEGREES := 170.0
+const ORBIT_MIN_DEGREES := -60.0
+const ORBIT_MAX_DEGREES := -30.0
 
 const PAN_INERTIA_STOP_SPEED := 6.0
 const PINCH_DEADZONE := 0.35
@@ -144,9 +144,9 @@ func play_startup_intro() -> void:
 	global_position = Vector3(10.0, 0.0, 14.0)
 	current_zoom = 145.0
 	orbit_pivot.rotation_degrees.y = -58.0
-	camera_pitch_degrees = 54.0
-	_orbit_target_degrees = -58.0
-	_tilt_target_degrees = 54.0
+	camera_pitch_degrees = 45.0
+	_orbit_target_degrees = -52.0
+	_tilt_target_degrees = 45.0
 	_update_camera_transform()
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 110.0
@@ -289,8 +289,8 @@ func _effective_pan_sensitivity() -> float:
 	if GraphicsSettingsManager != null:
 		var preset := GraphicsSettingsManager.get_quality_preset(GraphicsSettingsManager.quality)
 		if not preset.is_empty():
-			return float(preset.get("camera_pan_sensitivity", pan_screen_sensitivity))
-	return pan_screen_sensitivity
+			return clampf(float(preset.get("camera_pan_sensitivity", pan_screen_sensitivity)), 0.1, 0.55)
+	return clampf(pan_screen_sensitivity, 0.1, 0.55)
 
 static func interpolate_focus(current: Vector3, target: Vector3, delta: float, smoothing: float) -> Vector3:
 	var weight := 1.0 - exp(-maxf(0.0, smoothing) * maxf(0.0, delta))
@@ -317,7 +317,7 @@ static func touch_centroid(first: Vector2, second: Vector2) -> Vector2:
 	return (first + second) * 0.5
 
 
-static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2, sensitivity: float = 0.18) -> Vector2:
+static func two_finger_angle_delta(first_delta: Vector2, second_delta: Vector2, sensitivity: float = 0.05) -> Vector2:
 	# A stationary finger is the pivot; the other finger controls yaw and pitch.
 	# If both fingers move, leave the gesture to pinch zoom and focal anchoring.
 	const FIXED_FINGER_EPSILON := 3.0
@@ -352,7 +352,7 @@ static func is_radial_two_finger_motion(first_position: Vector2, second_position
 
 
 static func apply_orbit_delta(current_y_degrees: float, angle_delta_radians: float) -> float:
-	# Keep the yaw inside a 170-degree total arc around the default city view.
+	# Keep the yaw within a narrow 30-degree arc around the default city view.
 	return clampf(
 		current_y_degrees + rad_to_deg(angle_delta_radians),
 		ORBIT_MIN_DEGREES,
@@ -364,27 +364,20 @@ static func is_top_down_pitch(pitch_degrees: float) -> bool:
 
 func adjust_orbit(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
-	# A bounded yaw prevents repeated touch gestures from rotating the city
-	# behind the player. Apply the accepted delta in the same input event so
-	# the camera never waits for touch release to catch up.
+	# Touch changes only the bounded target. The render loop eases toward it,
+	# avoiding abrupt rotation and preventing the player from spinning around the city.
 	_orbit_target_degrees = clampf(
 		_orbit_target_degrees + delta_degrees,
 		ORBIT_MIN_DEGREES,
 		ORBIT_MAX_DEGREES
 	)
-	# Apply the small accepted gesture delta immediately; this preserves direct touch response.
-	# Frame smoothing remains responsible for settling residual keyboard/desktop input.
-	if is_instance_valid(orbit_pivot):
-		orbit_pivot.rotation_degrees.y = _orbit_target_degrees
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
 func adjust_tilt(delta_degrees: float) -> void:
 	_cancel_focus_transition(true)
 	_tilt_target_degrees = clampf(_tilt_target_degrees + delta_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
-	# Keep tilt responsive during the active gesture and clamp before applying it.
-	camera_pitch_degrees = _tilt_target_degrees
-	_update_camera_transform()
+	# Pitch is eased in _process; never apply a raw finger delta to the camera.
 	pan_velocity = Vector2.ZERO
 	_refresh_processing()
 
@@ -739,6 +732,9 @@ func _zoom(amount: float) -> void:
 	_update_camera_transform()
 
 func _update_camera_transform() -> void:
+	# This is the final safety boundary: even direct assignments, restored saves,
+	# or future callers cannot tilt the camera toward the horizon or sky.
+	camera_pitch_degrees = clampf(camera_pitch_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	if not is_instance_valid(camera):
 		return
 	camera.position = Vector3(0.0, 0.0, current_zoom)
