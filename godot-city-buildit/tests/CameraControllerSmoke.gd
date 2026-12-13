@@ -120,6 +120,12 @@ func _run() -> void:
 	var minimum_forward := -camera.global_transform.basis.z.normalized()
 	_check(minimum_forward.y < 0.0, "minimum pitch still points toward the ground and cannot cross the horizon")
 	_check(absf(camera.global_position.y - float(rig.get("current_zoom")) * sin(deg_to_rad(25.0))) < 0.1, "camera mount height follows the selected safe pitch angle")
+	var screen_size := rig.get_viewport().get_visible_rect().size
+	var upper_edge_ground: Variant = rig.call("_screen_to_ground", Vector2(screen_size.x * 0.5, 0.0))
+	var lower_edge_ground: Variant = rig.call("_screen_to_ground", Vector2(screen_size.x * 0.5, screen_size.y))
+	_check(upper_edge_ground is Vector3 and lower_edge_ground is Vector3, "ground mapping remains defined at both viewport edges when the top ray faces the horizon")
+	if upper_edge_ground is Vector3 and lower_edge_ground is Vector3:
+		_check((upper_edge_ground as Vector3).distance_to(lower_edge_ground as Vector3) > 0.1, "upper and lower viewport edges map to distinct stable ground positions")
 
 	_check(absf(CameraControllerScript.pinch_zoom_delta(100.0, 200.0, 0.045, 100.0)) > 0.0, "pinch distance scaling")
 	_check(CameraControllerScript.is_cancelled_touch_release(_cancelled_release()), "cancelled touch release detection")
