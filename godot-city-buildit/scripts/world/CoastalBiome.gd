@@ -286,13 +286,13 @@ func _create_mountain_backdrop() -> void:
 	const WORLD_CENTER_Z := (WORLD_NORTH_Z + WORLD_SOUTH_Z) * 0.5
 
 	# Each ridge's inner foot is exactly on one rectangle edge. Its full mesh
-	# extends outward only; no ridge footprint occupies the playable rectangle.
+	# extends outward only; no ridge footprint occupies the playable rectangle.\n\t# Each wall extends a full ridge depth beyond both adjacent corners so the\n\t# four perimeter walls overlap in silhouette from diagonal camera views.
 	var perimeter_walls: Array[Dictionary] = [
 		{
 			"name": "WestPerimeter",
 			"position": Vector3(WORLD_WEST_X - RIDGE_HALF_DEPTH, 0.0, WORLD_CENTER_Z),
 			"yaw": PI * 0.5,
-			"width": WORLD_SOUTH_Z - WORLD_NORTH_Z + RIDGE_DEPTH,
+			"width": WORLD_SOUTH_Z - WORLD_NORTH_Z + RIDGE_DEPTH * 2.0,
 			"depth": RIDGE_DEPTH,
 			"height": RIDGE_HEIGHT
 		},
@@ -300,7 +300,7 @@ func _create_mountain_backdrop() -> void:
 			"name": "NorthPerimeter",
 			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
 			"yaw": 0.0,
-			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH,
+			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH * 2.0,
 			"depth": RIDGE_DEPTH,
 			"height": RIDGE_HEIGHT
 		},
