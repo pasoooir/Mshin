@@ -142,13 +142,13 @@ func play_startup_intro() -> void:
 	global_position = Vector3(10.0, 0.0, 14.0)
 	current_zoom = 145.0
 	orbit_pivot.rotation_degrees.y = -52.0
-	camera_pitch_degrees = 35.0
+	camera_pitch_degrees = 42.0
 	_orbit_target_degrees = -52.0
-	_tilt_target_degrees = 35.0
+	_tilt_target_degrees = 42.0
 	_update_camera_transform()
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 110.0
-	_start_focus_tween(focus_target, 110.0, -45.0, 30.0, 2.4)
+	_start_focus_tween(focus_target, 110.0, -45.0, 42.0, 2.4)
 
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -448,11 +448,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Do not consume the event: CityInput must also clear its matching pointer.
 				return
 			touch_points.erase(event.index)
-			# Preserve the explicit multi-touch release safety contract: pinch
-			# motion must never leave a residual pan velocity after release.
-			if _multi_touch_gesture_active:
-				pan_velocity = Vector2.ZERO
-			# Keep bounded one-finger velocity for a short inertial coast.
+			# Multi-touch never leaves pan inertia; one-finger release may coast.
 			if _multi_touch_gesture_active:
 				pan_velocity = Vector2.ZERO
 			_multi_touch_gesture_active = touch_points.size() >= 2
