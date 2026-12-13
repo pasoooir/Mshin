@@ -1708,7 +1708,7 @@ for contract in ["func _orbit_left() -> void:", "func _orbit_right() -> void:", 
     if contract not in camera_controls_source:
         errors.append(f"Touch camera HUD control is missing: {contract}")
 camera_smoke_source = (ROOT / "tests/CameraControllerSmoke.gd").read_text(encoding="utf-8")
-for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "maximum city-view tilt bound", "minimum city-view tilt bound", "camera horizontal bounds include the complete inland-to-offshore world", "oversized viewport footprint is centered safely within the world", "reset yaw target", "maximum permitted city-view angle retains perspective projection", "minimum permitted city-view angle retains perspective projection"]:
+for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "maximum 35-degree downward tilt bound", "maximum 35-degree upward tilt bound", "camera horizontal bounds include the complete inland-to-offshore world", "oversized viewport footprint is centered safely within the world", "reset yaw target", "maximum permitted city-view angle retains perspective projection", "minimum permitted city-view angle retains perspective projection"]:
     if contract not in camera_smoke_source:
         errors.append(f"Camera controller regression smoke test is missing: {contract}")
 

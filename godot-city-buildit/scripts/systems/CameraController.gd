@@ -14,7 +14,7 @@ extends Node3D
 @export var world_max_x: float = 1100.0
 @export var world_min_z: float = -320.0
 @export var world_max_z: float = 320.0
-@export_range(39.0, 45.0, 1.0) var camera_pitch_degrees: float = 42.0
+@export_range(-35.0, 35.0, 1.0) var camera_pitch_degrees: float = 30.0
 @export var pan_inertia_damping: float = 8.0
 @export var focus_smoothing: float = 8.0
 @export_range(0.1, 0.55, 0.05) var pan_screen_sensitivity: float = 0.5
@@ -40,15 +40,15 @@ var _saved_view_valid: bool = false
 var _saved_view_position: Vector3 = Vector3.ZERO
 var _saved_view_zoom: float = 110.0
 var _saved_view_yaw: float = -45.0
-var _saved_view_pitch: float = 42.0
+var _saved_view_pitch: float = 30.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
 var _orbit_target_degrees: float = -45.0
-var _tilt_target_degrees: float = 42.0
+var _tilt_target_degrees: float = 30.0
 
 const CAMERA_ANGLE_SMOOTHING := 12.0
-const MIN_TILT_DEGREES := 39.0
-const MAX_TILT_DEGREES := 45.0
+const MIN_TILT_DEGREES := -35.0
+const MAX_TILT_DEGREES := 35.0
 const ORBIT_BASE_DEGREES := -45.0
 const ORBIT_MIN_DEGREES := -60.0
 const ORBIT_MAX_DEGREES := -30.0
@@ -147,13 +147,13 @@ func play_startup_intro() -> void:
 	global_position = Vector3(10.0, 0.0, 14.0)
 	current_zoom = 145.0
 	orbit_pivot.rotation_degrees.y = -52.0
-	camera_pitch_degrees = 45.0
+	camera_pitch_degrees = 35.0
 	_orbit_target_degrees = -52.0
-	_tilt_target_degrees = 45.0
+	_tilt_target_degrees = 35.0
 	_update_camera_transform()
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 110.0
-	_start_focus_tween(focus_target, 110.0, -45.0, 42.0, 2.4)
+	_start_focus_tween(focus_target, 110.0, -45.0, 30.0, 2.4)
 
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -389,7 +389,7 @@ func reset_view() -> void:
 	focus_target = Vector3(25.0, 0.0, 0.0)
 	focus_zoom_target = 110.0
 	pan_velocity = Vector2.ZERO
-	_start_focus_tween(focus_target, 110.0, -45.0, 42.0)
+	_start_focus_tween(focus_target, 110.0, -45.0, 30.0)
 
 func _ensure_camera_actions() -> void:
 	var defaults := {
@@ -736,7 +736,7 @@ func _zoom(amount: float) -> void:
 
 func _update_camera_transform() -> void:
 	# This is the final safety boundary: even direct assignments, restored saves,
-	# or future callers cannot tilt the camera toward the horizon or sky.
+	# or future callers cannot tilt the camera more than 35 degrees above or below the horizon.
 	camera_pitch_degrees = clampf(camera_pitch_degrees, MIN_TILT_DEGREES, MAX_TILT_DEGREES)
 	if not is_instance_valid(camera):
 		return
