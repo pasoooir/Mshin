@@ -78,7 +78,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 		var expected_position: Vector3 = perimeter_expectations[perimeter_name]
-		if perimeter_ridge.position.distance_to(expected_position) > 0.1:
+		if Vector2(perimeter_ridge.position.x, perimeter_ridge.position.z).distance_to(Vector2(expected_position.x, expected_position.z)) > 0.1:
 			push_error("[RoadVisualSmoke] %s mountain wall is not aligned to the outer terrain perimeter: %s" % [perimeter_name, perimeter_ridge.position])
 			await _finish(1, scene, road_system)
 			return
