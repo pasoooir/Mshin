@@ -1097,7 +1097,7 @@ func _test_camera_motion_limits() -> void:
 	orbit_rig.orbit_pivot = Node3D.new()
 	orbit_rig.add_child(orbit_rig.orbit_pivot)
 	orbit_rig.adjust_orbit(12.0)
-	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -33.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must apply the bounded angle immediately during the active touch event.")
+	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -45.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must update a bounded target while the render loop eases the camera.")
 	orbit_rig.free()
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(12.0, 0.0), Vector2(-12.0, 0.0)) == Vector2.ZERO, "A two-finger pinch must not be misclassified as a stationary-finger angle gesture.")
 	_check(CameraControllerScript.two_finger_angle_delta(Vector2(1.0, 1.0), Vector2(2.0, 1.0)) == Vector2.ZERO, "Small simultaneous finger jitter must not rotate or tilt the camera.")
@@ -1106,7 +1106,7 @@ func _test_camera_motion_limits() -> void:
 	_check(not CameraControllerScript.is_radial_two_finger_motion(Vector2(-50.0, 0.0), Vector2(50.0, 0.0), Vector2.ZERO, Vector2(0.0, 20.0)), "Tangential single-finger movement must remain available for camera angle control.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(0.0, 120.0, 0.045)), "A missing pinch baseline must not generate a zoom jump.")
 	_check(is_zero_approx(CameraControllerScript.pinch_zoom_delta(120.0, 0.0, 0.045)), "A zero current pinch distance must not generate an invalid zoom delta.")
-	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(169.0, deg_to_rad(5.0)), 170.0), "Orbit rotation must clamp at the absolute +170-degree safety boundary.")
+	_check(is_equal_approx(CameraControllerScript.apply_orbit_delta(-45.0, deg_to_rad(30.0)), -30.0), "Orbit rotation must stop 15 degrees right of the default city heading.")
 
 	var camera_probe := CameraControllerScript.new()
 	var camera_probe_orbit := Node3D.new()
@@ -1124,13 +1124,13 @@ func _test_camera_motion_limits() -> void:
 	_check(is_equal_approx(camera_probe.current_zoom, 88.0), "Zoom-in must stop at 80 percent of the 110-unit opening camera distance.")
 	camera_probe._zoom(1000.0)
 	_check(is_equal_approx(camera_probe.current_zoom, camera_probe.max_zoom), "Zoom-out must clamp at the configured maximum camera distance.")
-	camera_probe.set("_orbit_target_degrees", 170.0)
+	camera_probe.set("_orbit_target_degrees", -30.0)
 	camera_probe.adjust_orbit(30.0)
-	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), 170.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
+	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -30.0), "Orbit input beyond the permitted arc must clamp at the maximum heading.")
 	camera_probe.adjust_tilt(1000.0)
-	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 58.0), "Tilt-up must stop at the maximum permitted city-view angle.")
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 45.0), "Tilt-up must stop at the maximum permitted city-view pitch.")
 	camera_probe.adjust_tilt(-1000.0)
-	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 32.0), "Tilt-down must stop at the configured minimum city-view pitch.")
+	_check(is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 39.0), "Tilt-down must stop at the configured minimum city-view pitch.")
 	camera_probe.reset_view()
 	_check(is_equal_approx(float(camera_probe.get("_orbit_target_degrees")), -45.0) and is_equal_approx(float(camera_probe.get("_tilt_target_degrees")), 42.0), "Reset must restore the default yaw and pitch targets.")
 	_check(camera_probe.focus_target.is_equal_approx(Vector3(25.0, 0.0, 0.0)) and is_equal_approx(float(camera_probe.get("focus_zoom_target")), 110.0), "Reset must restore the opening city focus and zoom target.")
@@ -2710,14 +2710,14 @@ func _test_camera_inertia_math() -> void:
 	zoom_rig.free()
 	var centroid := CameraControllerScript.touch_centroid(Vector2(100.0, 120.0), Vector2(300.0, 220.0))
 	_check(centroid.is_equal_approx(Vector2(200.0, 170.0)), "Pinch zoom must use the midpoint between active touches.")
-	var full_turn_yaw := 0.0
+	var full_turn_yaw := -45.0
 	for _step in range(36):
 		full_turn_yaw = CameraControllerScript.apply_orbit_delta(full_turn_yaw, deg_to_rad(10.0))
-	_check(is_equal_approx(full_turn_yaw, 170.0), "Repeated positive orbit increments must stop at the maximum permitted heading.")
-	var reverse_turn_yaw := 0.0
+	_check(is_equal_approx(full_turn_yaw, -30.0), "Repeated positive orbit increments must stop at the maximum city-view heading.")
+	var reverse_turn_yaw := -45.0
 	for _step in range(36):
 		reverse_turn_yaw = CameraControllerScript.apply_orbit_delta(reverse_turn_yaw, deg_to_rad(-10.0))
-	_check(is_equal_approx(reverse_turn_yaw, -170.0), "Repeated negative orbit increments must stop at the minimum permitted heading.")
+	_check(is_equal_approx(reverse_turn_yaw, -60.0), "Repeated negative orbit increments must stop at the minimum city-view heading.")
 	var touch_order_rig := CameraControllerScript.new()
 	touch_order_rig.touch_points[9] = Vector2(300.0, 100.0)
 	touch_order_rig.touch_points[2] = Vector2(100.0, 100.0)
