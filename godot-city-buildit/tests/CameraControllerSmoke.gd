@@ -241,6 +241,11 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	# prevent a vertical flip or an accidental zoom/focal-anchor jump.
 	var tilt_first := center + Vector2(-70.0, 0.0)
 	var tilt_second := center + Vector2(70.0, 0.0)
+	# Isolate this gesture from the preceding pan/orbit and focal-anchor probes.
+	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 30.0)
+	rig.set("_orbit_target_degrees", -45.0)
+	rig.get_node("OrbitPivot").rotation_degrees.y = -45.0
 	_dispatch_touch_start(rig, 51, tilt_first)
 	_dispatch_touch_start(rig, 52, tilt_second)
 	var zoom_before_tilt := float(rig.get("current_zoom"))
