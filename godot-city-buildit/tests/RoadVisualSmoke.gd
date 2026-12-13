@@ -689,8 +689,17 @@ func _count_visible_mountain_ridges(biome: Node3D, camera: Camera3D, viewport_re
 		if ridge.mesh == null:
 			continue
 		var ridge_aabb := ridge.mesh.get_aabb()
-		var peak_world := ridge.to_global(Vector3(0.0, ridge_aabb.position.y + ridge_aabb.size.y, 0.0))
-		if not camera.is_position_behind(peak_world) and viewport_rect.has_point(camera.unproject_position(peak_world)):
+		# A perimeter wall has a continuous ridge profile. Test several peaks
+		# along its full length rather than only the centre peak: diagonal views
+		# commonly frame the wall near a corner, not at its midpoint.
+		var ridge_visible := false
+		for sample_ratio in [0.12, 0.30, 0.50, 0.70, 0.88]:
+			var sample_x := lerpf(ridge_aabb.position.x, ridge_aabb.position.x + ridge_aabb.size.x, float(sample_ratio))
+			var peak_world := ridge.to_global(Vector3(sample_x, ridge_aabb.position.y + ridge_aabb.size.y * 0.9, 0.0))
+			if not camera.is_position_behind(peak_world) and viewport_rect.has_point(camera.unproject_position(peak_world)):
+				ridge_visible = true
+				break
+		if ridge_visible:
 			visible_count += 1
 	return visible_count
 
