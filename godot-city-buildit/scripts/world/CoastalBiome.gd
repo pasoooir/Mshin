@@ -360,7 +360,10 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var u := float(segment) / float(SEGMENTS)
 			var x := (u - 0.5) * width
 			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
-			var peak_envelope := pow(maxf(0.0, sin(u * PI)), 0.82)
+			# Keep substantial peak height at both ends of each wall. The former
+			# zero-height envelope tapered every ridge to ground at the rectangle
+			# corners, leaving diagonal horizon views with no visible mountain.
+			var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
 			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
 			var peak_shape := peak_envelope * secondary_peaks * (0.88 + peak_noise)
 			var y := height * peak_shape * depth_shape
