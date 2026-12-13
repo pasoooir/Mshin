@@ -649,18 +649,26 @@ for contract in [
 ]:
     if contract not in citizen_feedback_source:
         errors.append(f"Citizen feedback bubble contract is missing: {contract}")
+cargo_ship_asset = ROOT / "assets/3d/cargo_ship.glb"
+if not cargo_ship_asset.is_file():
+    errors.append("Imported cargo ship GLB asset is missing")
+else:
+    cargo_ship_bytes = cargo_ship_asset.read_bytes()
+    if len(cargo_ship_bytes) < 20 or cargo_ship_bytes[:4] != b"glTF" or struct.unpack_from("<I", cargo_ship_bytes, 4)[0] != 2:
+        errors.append("Imported cargo ship asset is not a valid GLB 2.0 file")
 for contract in [
     "enum VoyageState { APPROACHING, BERTHED, UNLOADING, DEPARTING, WAITING }",
     "const DOCK_X := 195.0",
     "const SAIL_SPEED := 12.0",
     "PASSENGER_COUNT := 8",
-    "PassengerFerryHull",
+    "CARGO_SHIP_SCENE := \"res://assets/3d/cargo_ship.glb\"",
+    "func _build_ship() -> void:",
     "func _release_next_passenger() -> void:",
     "func get_waiting_passenger_count() -> int:",
     "func get_last_voyage_unloaded_count() -> int:",
 ]:
     if contract not in cargo_ship_visual_source:
-        errors.append(f"Passenger ferry visual contract is missing: {contract}")
+        errors.append(f"Cargo ship visual contract is missing: {contract}")
 if "const SAVE_VERSION: int = 5" not in save_manager_source:
     errors.append("Save format must be version 5 for independent per-region warehouse inventories")
 for contract in [
