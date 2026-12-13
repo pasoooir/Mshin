@@ -248,17 +248,18 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_drag(rig, 52, tilt_second)
 	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) > 0.1, "fixed-pivot vertical movement updates the tilt target")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "fixed-pivot vertical movement never changes zoom")
+	var pitch_target := float(rig.get("_tilt_target_degrees"))
 	for step in range(40):
 		tilt_second.y -= 20.0
 		_dispatch_touch_drag(rig, 52, tilt_second)
-		var pitch_target := float(rig.get("_tilt_target_degrees"))
+		pitch_target = float(rig.get("_tilt_target_degrees"))
 		_check(pitch_target <= 35.001 and pitch_target >= -35.001, "continuous upward tilt remains inside the horizon-relative limits")
 	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 35.0), "long upward drag stops at 35 degrees below the horizon")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long upward drag never triggers pinch zoom")
 	for step in range(70):
 		tilt_second.y += 20.0
 		_dispatch_touch_drag(rig, 52, tilt_second)
-		var pitch_target := float(rig.get("_tilt_target_degrees"))
+		pitch_target = float(rig.get("_tilt_target_degrees"))
 		_check(pitch_target <= 35.001 and pitch_target >= -35.001, "continuous downward tilt remains inside the horizon-relative limits")
 	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), -35.0), "long downward drag stops at 35 degrees above the horizon")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long downward drag never triggers pinch zoom")
