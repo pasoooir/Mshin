@@ -50,9 +50,9 @@ func _run() -> void:
 	rig.call("adjust_orbit", 15.0)
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit target is eased instead of snapping during touch")
 	rig.call("adjust_tilt", 100.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 35.0) < 0.01, "maximum 35-degree downward tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 55.0) < 0.01, "maximum 55-degree downward-facing tilt bound")
 	rig.call("adjust_tilt", -1000.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - -35.0) < 0.01, "maximum 35-degree upward tilt bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 8.0) < 0.01, "minimum safe downward-facing tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
@@ -101,12 +101,12 @@ func _run() -> void:
 	_check(camera.global_position.y > 0.0, "downward camera tilt keeps the camera physically above the ground plane")
 	var downward_forward := -camera.global_transform.basis.z.normalized()
 	_check(downward_forward.y < 0.0, "positive pitch points the camera toward the ground without moving its mount below ground")
-	rig.set("camera_pitch_degrees", -35.0)
+	rig.set("camera_pitch_degrees", 8.0)
 	rig.call("_update_camera_transform")
-	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "minimum permitted city-view angle retains perspective projection")
-	_check(camera.global_position.y > 0.0, "upward camera tilt also keeps the camera physically above the ground plane")
-	var upward_forward := -camera.global_transform.basis.z.normalized()
-	_check(upward_forward.y > 0.0, "negative pitch points the camera toward the sky while its mount remains above ground")
+	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "minimum safe downward-facing angle retains perspective projection")
+	_check(camera.global_position.y > 0.0, "minimum pitch keeps the camera physically above the ground plane")
+	var minimum_forward := -camera.global_transform.basis.z.normalized()
+	_check(minimum_forward.y < 0.0, "minimum pitch still points toward the ground and cannot cross the horizon")
 	_check(absf(camera.global_position.y - float(rig.get("current_zoom")) * 0.5) < 0.1, "camera mount height is independent of the selected tilt angle")
 
 	_check(absf(CameraControllerScript.pinch_zoom_delta(100.0, 200.0, 0.045, 100.0)) > 0.0, "pinch distance scaling")
@@ -214,6 +214,19 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 31)
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "pivot gesture completion releases both pointer owners")
 
+	# A single extreme touch event must not rotate the camera by an unbounded angle.
+	var rate_first := center + Vector2(-70.0, 0.0)
+	var rate_second := center + Vector2(70.0, 0.0)
+	rig.set("_tilt_target_degrees", 30.0)
+	rig.set("camera_pitch_degrees", 30.0)
+	_dispatch_touch_start(rig, 33, rate_first)
+	_dispatch_touch_start(rig, 34, rate_second)
+	_dispatch_touch_drag(rig, 34, rate_second + Vector2(0.0, -2000.0))
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) <= 3.001, "extreme single-event touch input is capped to three degrees")
+	_check(float(rig.get("_tilt_target_degrees")) <= 55.0 and float(rig.get("_tilt_target_degrees")) >= 8.0, "extreme touch input cannot cross the safe pitch interval")
+	_dispatch_touch_release(rig, 34)
+	_dispatch_touch_release(rig, 33)
+
 	# Pinch zoom must preserve the world point beneath the old centroid, then
 	# move that same point under the new centroid when the two fingers translate.
 	var anchor_screen := center + Vector2(58.0, -34.0)
@@ -235,10 +248,10 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 			var translated_projection := camera.unproject_position(translated_world)
 			_check(translated_projection.distance_to(moved_centroid) <= 1.0, "pinch centroid translation keeps its world anchor beneath the new midpoint")
 
-	# The same focal-anchor contract must remain valid in orthographic top-down mode.
+	# The focal-anchor contract remains in perspective mode; the pitch clamp must reject vertical camera orientations.
 	rig.set("camera_pitch_degrees", 90.0)
 	rig.call("_update_camera_transform")
-	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), 35.0), "direct pitch assignment is clamped to 35 degrees from the horizon")
+	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), 55.0), "direct pitch assignment is clamped to the 55-degree downward limit")
 	_check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "camera never enters vertical orthographic mode")
 	rig.set("camera_pitch_degrees", 30.0)
 	rig.call("_update_camera_transform")
@@ -266,15 +279,15 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 		tilt_second.y -= 20.0
 		_dispatch_touch_drag(rig, 52, tilt_second)
 		pitch_target = float(rig.get("_tilt_target_degrees"))
-		_check(pitch_target <= 35.001 and pitch_target >= -35.001, "continuous upward tilt remains inside the horizon-relative limits")
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 35.0), "long upward drag stops at 35 degrees below the horizon")
+		_check(pitch_target <= 55.001 and pitch_target >= 8.0, "continuous upward finger movement remains inside the downward-facing limits")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 55.0), "long upward drag stops at the 55-degree downward-facing limit")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long upward drag never triggers pinch zoom")
 	for step in range(70):
 		tilt_second.y += 20.0
 		_dispatch_touch_drag(rig, 52, tilt_second)
 		pitch_target = float(rig.get("_tilt_target_degrees"))
-		_check(pitch_target <= 35.001 and pitch_target >= -35.001, "continuous downward tilt remains inside the horizon-relative limits")
-	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), -35.0), "long downward drag stops at 35 degrees above the horizon")
+		_check(pitch_target <= 55.001 and pitch_target >= 8.0, "continuous downward finger movement remains inside the downward-facing limits")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 8.0), "long downward drag stops before reaching the horizon")
 	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long downward drag never triggers pinch zoom")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
@@ -401,8 +414,8 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 		rig.set("current_zoom", zoom_value)
 		for yaw_value in yaw_values:
 			rig.get_node("OrbitPivot").rotation_degrees.y = yaw_value
-			for pitch_step in range(-7, 8):
-				var pitch_value := float(pitch_step) * 5.0
+			for pitch_step in range(8, 56, 3):
+				var pitch_value := float(pitch_step)
 				rig.set("camera_pitch_degrees", pitch_value)
 				rig.call("_update_camera_transform")
 				_check(is_finite(camera.global_position.x) and is_finite(camera.global_position.y) and is_finite(camera.global_position.z), "camera position remains finite at zoom %.0f yaw %.0f pitch %.0f" % [zoom_value, yaw_value, pitch_value])
@@ -411,10 +424,8 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 				var forward := -camera.global_transform.basis.z.normalized()
 				if pitch_value > 0.0:
 					_check(forward.y < 0.0, "positive pitch points toward ground at %.0f degrees" % pitch_value)
-				elif pitch_value < 0.0:
-					_check(forward.y > 0.0, "negative pitch points toward sky at %.0f degrees" % pitch_value)
 				else:
-					_check(absf(forward.y) < 0.001, "zero pitch remains parallel to horizon")
+					_check(forward.y < 0.0, "every allowed pitch remains directed toward the ground at %.0f degrees" % pitch_value)
 
 	# For every 15-degree initial finger-axis orientation, test both a tangential
 	# pivot drag and a radial pinch. The mode must stay locked through reversal.
