@@ -1095,6 +1095,7 @@ func _test_camera_motion_limits() -> void:
 	_check(fixed_second_angle.is_equal_approx(Vector2(-0.5, -0.6)), "Holding the second finger still must also allow the first finger to control camera angles.")
 	var orbit_rig := CameraControllerScript.new()
 	orbit_rig.orbit_pivot = Node3D.new()
+	orbit_rig.orbit_pivot.rotation_degrees.y = -45.0
 	orbit_rig.add_child(orbit_rig.orbit_pivot)
 	orbit_rig.adjust_orbit(12.0)
 	_check(is_equal_approx(orbit_rig.orbit_pivot.rotation_degrees.y, -45.0) and is_equal_approx(float(orbit_rig.get("_orbit_target_degrees")), -33.0), "Orbit gestures must update a bounded target while the render loop eases the camera.")
