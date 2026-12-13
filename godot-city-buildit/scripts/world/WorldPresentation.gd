@@ -14,6 +14,8 @@ signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
+const TropicalIslandScene = preload("res://assets/3d/tropical_island.glb")
+const TROPICAL_ISLAND_POSITION := Vector3(470.0, 0.0, 95.0)
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
@@ -93,6 +95,7 @@ func _ready() -> void:
 	_build_shoreline_details()
 	await _yield_startup_frame("coastal-details")
 	_build_cargo_ship_visual()
+	_build_tropical_island()
 	_build_sunlight()
 	await _yield_startup_frame("world-ready")
 	_mark_world_geometry_ready()
@@ -134,7 +137,7 @@ func _publish_web_loading_phase(stage: String) -> void:
 		"beach": "Finishing the shoreline",
 		"shoreline": "Preparing coastal details",
 		"coastal-details": "Restoring saved roads, buildings and land",
-		"world-ready": "Finalizing the city without decorative vegetation meshes"
+		"world-ready": "Finalizing the city and offshore tropical island"
 	}
 	var label := str(stage_labels.get(stage, "Preparing your city"))
 	var percent := int(stage_progress.get(stage, 0))
@@ -1512,6 +1515,18 @@ func _build_cargo_ship_visual() -> void:
 	var ship := CargoShipVisualScript.new()
 	ship.name = "CargoShipVisual"
 	add_child(ship)
+
+
+func _build_tropical_island() -> void:
+	# Keep the offshore landmark independent from the city terrain and ferry route.
+	# Its lightweight GLB contains the beach, lighthouse, timber dock and palms.
+	var island := TropicalIslandScene.instantiate() as Node3D
+	if island == null:
+		push_error("[WorldPresentation] Could not instantiate the tropical island GLB")
+		return
+	island.name = "TropicalIsland"
+	island.position = TROPICAL_ISLAND_POSITION
+	add_child(island)
 
 
 func _build_passenger_harbor() -> void:
