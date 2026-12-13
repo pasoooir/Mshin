@@ -2,6 +2,8 @@ class_name TrafficVehicle
 extends Node3D
 
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
+const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
+const HIGHWAY_CAR_TARGET_SIZE := Vector3(0.82, 0.92, 1.85)
 
 signal route_completed
 
@@ -40,7 +42,10 @@ func _ready() -> void:
 	# Traffic simulation remains active in headless tests, but its visual
 	# car meshes require renderer resources that the dummy backend cannot own.
 	if DisplayServer.get_name() != "headless":
-		_build_vehicle_mesh()
+		if vehicle_kind == "highway":
+			_build_highway_vehicle_mesh()
+		else:
+			_build_vehicle_mesh()
 	if route.size() < 2:
 		return
 	if use_initial_position:
@@ -257,6 +262,82 @@ func _build_vehicle_mesh() -> void:
 			wheel.rotation.z = PI * 0.5
 			wheel.position = Vector3(x_sign * 0.25, 0.17, z_sign * 0.48)
 			add_child(wheel)
+
+
+func _build_highway_vehicle_mesh() -> void:
+	# Highway traffic uses the imported low-poly car asset exclusively.
+	# Do not create the former procedural box car as a fallback: a missing or
+	# failed import must be visible in the logs rather than silently restoring it.
+	if not ResourceLoader.exists(HIGHWAY_CAR_SCENE_PATH):
+		push_error("[TrafficVehicle] Missing highway car asset: " + HIGHWAY_CAR_SCENE_PATH)
+		return
+	var packed_scene := load(HIGHWAY_CAR_SCENE_PATH) as PackedScene
+	if packed_scene == null:
+		push_error("[TrafficVehicle] Highway car asset did not import as a PackedScene.")
+		return
+	var visual_root := Node3D.new()
+	visual_root.name = "ImportedHighwayCar"
+	add_child(visual_root)
+	var imported_model := packed_scene.instantiate() as Node3D
+	if imported_model == null:
+		visual_root.queue_free()
+		push_error("[TrafficVehicle] Imported highway car scene root must be Node3D.")
+		return
+	visual_root.add_child(imported_model)
+	_normalize_highway_car_model(visual_root, imported_model)
+
+
+func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -> void:
+	# Normalize exporter units and pivot placement from the actual imported mesh
+	# bounds. The model remains a child of the moving vehicle root, so all route,
+	# lane, junction and return-home simulation stays unchanged.
+	var model_bounds := AABB()
+	var has_bounds := false
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(imported_model, mesh_nodes)
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh == null:
+			continue
+		var relative_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
+		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
+		if not has_bounds:
+			model_bounds = mesh_bounds
+			has_bounds = true
+		else:
+			model_bounds = model_bounds.merge(mesh_bounds)
+	if not has_bounds or model_bounds.size.length_squared() <= 0.0001:
+		push_error("[TrafficVehicle] Imported highway car contains no usable mesh bounds.")
+		visual_root.remove_child(imported_model)
+		imported_model.queue_free()
+		return
+
+	# The longest horizontal source axis is treated as the vehicle's length.
+	var source_size := model_bounds.size
+	if source_size.x > source_size.z:
+		visual_root.rotation.y = PI * 0.5
+		var swap := source_size.x
+		source_size.x = source_size.z
+		source_size.z = swap
+	var safe_size := Vector3(
+		maxf(source_size.x, 0.001),
+		maxf(source_size.y, 0.001),
+		maxf(source_size.z, 0.001)
+	)
+	visual_root.scale = Vector3(
+		HIGHWAY_CAR_TARGET_SIZE.x / safe_size.x,
+		HIGHWAY_CAR_TARGET_SIZE.y / safe_size.y,
+		HIGHWAY_CAR_TARGET_SIZE.z / safe_size.z
+	)
+	imported_model.position -= model_bounds.get_center()
+	visual_root.position.y = HIGHWAY_CAR_TARGET_SIZE.y * 0.5
+
+
+func _collect_highway_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_highway_meshes(child, output)
+
 
 func _add_box(node_name: String, box_size: Vector3, local_position: Vector3, material: Material) -> void:
 	var mesh := BoxMesh.new()
