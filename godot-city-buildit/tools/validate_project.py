@@ -1575,11 +1575,12 @@ for contract in [
     "static func decay_pan_velocity(",
     "pan_inertia_damping",
     "func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:",
-    "@export var world_min_x: float = -300.0",
-    "@export var world_max_x: float = 60.0",
-    "@export var world_min_z: float = -240.0",
-    "@export var world_max_z: float = 240.0",
-    "@export var max_zoom: float = 150.0",
+    "@export var world_min_x: float = -420.0",
+    "@export var world_max_x: float = 1100.0",
+    "@export var world_min_z: float = -320.0",
+    "@export var world_max_z: float = 320.0",
+    "@export var min_zoom: float = 88.0",
+    "@export var max_zoom: float = 154.0",
     "static func interpolate_focus(",
     "static func screen_pan_scale(",
     "static func pinch_zoom_delta(",
@@ -1707,7 +1708,7 @@ for contract in ["func _orbit_left() -> void:", "func _orbit_right() -> void:", 
     if contract not in camera_controls_source:
         errors.append(f"Touch camera HUD control is missing: {contract}")
 camera_smoke_source = (ROOT / "tests/CameraControllerSmoke.gd").read_text(encoding="utf-8")
-for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "top-down tilt bound", "low-angle tilt bound", "reset yaw target", "top-down uses orthographic projection", "street-level view uses perspective projection"]:
+for contract in ["func _run() -> void:", "zoom upper bound", "zoom lower bound", "maximum permitted city-view tilt bound", "minimum permitted city-view tilt bound", "camera horizontal bounds include the complete inland-to-offshore world", "oversized viewport footprint is centered safely within the world", "reset yaw target", "maximum permitted city-view angle retains perspective projection", "minimum permitted city-view angle retains perspective projection"]:
     if contract not in camera_smoke_source:
         errors.append(f"Camera controller regression smoke test is missing: {contract}")
 
