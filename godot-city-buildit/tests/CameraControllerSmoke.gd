@@ -49,9 +49,9 @@ func _run() -> void:
 	rig.call("adjust_orbit", 15.0)
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.01, "orbit target is eased instead of snapping during touch")
 	rig.call("adjust_tilt", 100.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 45.0) < 0.01, "maximum city-view pitch bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 45.0) < 0.01, "maximum city-view tilt bound")
 	rig.call("adjust_tilt", -1000.0)
-	_check(absf(float(rig.get("_tilt_target_degrees")) - 39.0) < 0.01, "minimum city-view pitch bound")
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 39.0) < 0.01, "minimum city-view tilt bound")
 
 	rig.call("reset_view")
 	_check(bool(rig.get("is_focus_animating")) and is_instance_valid(rig.get("_focus_tween")), "reset view must use a live interruptible Motion Tween")
