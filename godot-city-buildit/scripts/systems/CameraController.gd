@@ -201,7 +201,7 @@ func _start_focus_tween(target_position: Vector3, target_zoom: float, target_yaw
 		_refresh_processing()
 		return
 	var current_yaw := orbit_pivot.rotation_degrees.y
-	var resolved_yaw := current_yaw + wrapf(target_yaw - current_yaw, -180.0, 180.0)
+	var resolved_yaw := current_yaw + wrapf(_orbit_target_degrees - current_yaw, -180.0, 180.0)
 	var position_delta := global_position.distance_to(target_position)
 	var zoom_delta := absf(current_zoom - safe_zoom)
 	var angle_delta := maxf(absf(resolved_yaw - current_yaw) * 0.02, absf(safe_pitch - camera_pitch_degrees) * 0.02)
