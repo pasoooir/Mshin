@@ -552,8 +552,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var camera_rig := main_instance.get_node_or_null("CameraRig")
-	if camera_rig == null or float(camera_rig.get("max_zoom")) > 154.0 or float(camera_rig.get("current_zoom")) > 154.0:
-		push_error("[VisualPresentationSmoke] Camera zoom-out must stay within the 140 percent limit of the 110-unit opening view")
+	if camera_rig == null or not is_equal_approx(float(camera_rig.get("max_zoom")), 190.0) or float(camera_rig.get("current_zoom")) > float(camera_rig.get("max_zoom")):
+		push_error("[VisualPresentationSmoke] Camera zoom-out must honor the redesigned 190-unit coastal overview bound")
 		main_instance.queue_free()
 		get_tree().quit(1)
 		return
