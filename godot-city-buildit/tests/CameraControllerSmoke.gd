@@ -189,21 +189,22 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check((rig.get("touch_points") as Dictionary).is_empty(), "last pointer release clears the touch session")
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "last pointer release leaves no residual camera motion")
 
-	# Radial movement with one stationary pointer must zoom, not orbit.
+	# With one finger held as a pivot, even radial-looking motion belongs to
+	# camera control. Pinch zoom is only available when both fingers move.
 	var pinch_first := center + Vector2(-60.0, 0.0)
 	var pinch_second := center + Vector2(60.0, 0.0)
 	_dispatch_touch_start(rig, 31, pinch_first)
 	_dispatch_touch_start(rig, 32, pinch_second)
-	var pinch_zoom_before := float(rig.get("current_zoom"))
-	var pinch_yaw_before := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	var pivot_zoom_before := float(rig.get("current_zoom"))
+	var pivot_yaw_before := float(rig.get("_orbit_target_degrees"))
 	_dispatch_touch_drag(rig, 32, center + Vector2(75.0, 0.0))
-	_check(float(rig.get("current_zoom")) > pinch_zoom_before, "radial two-finger movement zooms during the active event")
-	_check(is_equal_approx(float(rig.get_node("OrbitPivot").rotation_degrees.y), pinch_yaw_before), "radial pinch does not rotate the camera")
+	_check(is_equal_approx(float(rig.get("current_zoom")), pivot_zoom_before), "stationary-pivot radial motion never switches into pinch zoom")
+	_check(absf(float(rig.get("_orbit_target_degrees")) - pivot_yaw_before) > 0.1, "stationary-pivot radial motion remains a camera orbit gesture")
 	rig.set("pan_velocity", Vector2(120.0, -80.0))
 	_dispatch_touch_release(rig, 32)
 	_check((rig.get("pan_velocity") as Vector2) == Vector2.ZERO, "multi-touch release explicitly clears residual pan velocity")
 	_dispatch_touch_release(rig, 31)
-	_check((rig.get("touch_points") as Dictionary).is_empty(), "pinch completion releases both pointer owners")
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "pivot gesture completion releases both pointer owners")
 
 	# Pinch zoom must preserve the world point beneath the old centroid, then
 	# move that same point under the new centroid when the two fingers translate.
@@ -234,16 +235,33 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	rig.set("camera_pitch_degrees", 30.0)
 	rig.call("_update_camera_transform")
 
-	# With a horizontal finger baseline, vertical motion must tilt rather than zoom.
+	# With one finger held as a pivot, a long vertical drag must remain a
+	# tilt gesture for its entire lifetime, even after the moving finger crosses
+	# the changing finger-to-finger axis. The horizon-relative hard stops must
+	# prevent a vertical flip or an accidental zoom/focal-anchor jump.
 	var tilt_first := center + Vector2(-70.0, 0.0)
 	var tilt_second := center + Vector2(70.0, 0.0)
 	_dispatch_touch_start(rig, 51, tilt_first)
 	_dispatch_touch_start(rig, 52, tilt_second)
-	var pitch_before_tilt := float(rig.get("_tilt_target_degrees"))
 	var zoom_before_tilt := float(rig.get("current_zoom"))
-	_dispatch_touch_drag(rig, 52, tilt_second + Vector2(0.0, 20.0))
-	_check(absf(float(rig.get("_tilt_target_degrees")) - pitch_before_tilt) > 0.1, "fixed-first-finger tilt updates the smoothed target during the active drag event")
-	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "tangential vertical movement is not misclassified as pinch zoom")
+	tilt_second.y -= 20.0
+	_dispatch_touch_drag(rig, 52, tilt_second)
+	_check(absf(float(rig.get("_tilt_target_degrees")) - 30.0) > 0.1, "fixed-pivot vertical movement updates the tilt target")
+	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "fixed-pivot vertical movement never changes zoom")
+	for step in range(40):
+		tilt_second.y -= 20.0
+		_dispatch_touch_drag(rig, 52, tilt_second)
+		var pitch_target := float(rig.get("_tilt_target_degrees"))
+		_check(pitch_target <= 35.001 and pitch_target >= -35.001, "continuous upward tilt remains inside the horizon-relative limits")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 35.0), "long upward drag stops at 35 degrees below the horizon")
+	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long upward drag never triggers pinch zoom")
+	for step in range(70):
+		tilt_second.y += 20.0
+		_dispatch_touch_drag(rig, 52, tilt_second)
+		var pitch_target := float(rig.get("_tilt_target_degrees"))
+		_check(pitch_target <= 35.001 and pitch_target >= -35.001, "continuous downward tilt remains inside the horizon-relative limits")
+	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), -35.0), "long downward drag stops at 35 degrees above the horizon")
+	_check(is_equal_approx(float(rig.get("current_zoom")), zoom_before_tilt), "long downward drag never triggers pinch zoom")
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
 
