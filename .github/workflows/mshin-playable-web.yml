@@ -636,7 +636,7 @@ jobs:
           await capture('artifacts/visual-acceptance/06-tilt-ground-limit.png');
           // Reverse the same gesture all the way back toward the minimum safe
           // downward-facing angle; this must not cross the horizon or flip.
-          for (let sweep = 0; sweep < 5; sweep++) {
+          for (let sweep = 0; sweep < 10; sweep++) {
             await runVerticalTiltSweep(1, sweep + 10);
           }
           await assertCanvasStillRendered('Repeated downward two-finger tilt');
