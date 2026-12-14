@@ -219,6 +219,7 @@
             ]);
           }
           const controlled = Boolean(navigator.serviceWorker.controller);
+          window.__mshinCacheWorkerControlled = controlled;
           if (!controlled) console.warn('Mshin cache worker did not control this page; continuing with network loading.');
           return controlled;
         } catch (error) {
