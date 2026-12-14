@@ -2,7 +2,6 @@ extends Node
 
 const HIGHWAY_CAR_SCRIPT = preload("res://scripts/systems/TrafficVehicle.gd")
 const HIGHWAY_TRAFFIC_RULES = preload("res://scripts/systems/HighwayTrafficRules.gd")
-const HIGHWAY_TUNNEL_PORTALS_SCRIPT = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
 const HIGHWAY_CENTER_X: float = -85.0
 const CARRIAGEWAY_OFFSET: float = 7.8
 const HIGHWAY_LENGTH: float = 700.0
@@ -143,9 +142,6 @@ func _process(delta: float) -> void:
 		if data.is_empty():
 			continue
 		var direction := int(data.get("direction", 1))
-		if not _is_vehicle_inside_legal_carriageway(vehicle, direction):
-			_retire_guardrail_violation(vehicle)
-			continue
 		var lane := int(data.get("lane", 0))
 		_update_lane_choice(vehicle, data, direction, lane)
 		data = _vehicle_data.get(vehicle.get_instance_id(), data)
@@ -183,15 +179,11 @@ func _process(delta: float) -> void:
 				data["lane_change_elapsed"] = 0.0
 			else:
 				data["lane_change_elapsed"] = elapsed
-		if not _is_vehicle_inside_legal_carriageway(vehicle, direction):
-			_retire_guardrail_violation(vehicle)
-			continue
 		_vehicle_data[vehicle_id] = data
 		var reached_end := vehicle.position.z >= HIGHWAY_EDGE_Z if direction > 0 else vehicle.position.z <= -HIGHWAY_EDGE_Z
 		if reached_end:
 			vehicle.position.z = -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
 		vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
-		vehicle.set_highway_tunnel_hidden(HIGHWAY_TUNNEL_PORTALS_SCRIPT.is_inside_tunnel(vehicle.position.z))
 	_prune_fleet()
 	_diagnostic_elapsed += delta
 	if _diagnostic_elapsed >= 5.0:
@@ -254,43 +246,12 @@ func _update_lane_choice(vehicle: TrafficVehicle, data: Dictionary, direction: i
 	if target_lane < 0 or target_lane == lane:
 		return
 	var carriageway_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
-	var target_x := carriageway_center + LANE_OFFSETS[target_lane]
-	if not _is_vehicle_center_inside_legal_carriageway(target_x, direction):
-		return
 	data["lane_change_from"] = lane
 	data["lane_change_elapsed"] = 0.0
 	data["lane_change_start_x"] = vehicle.position.x
-	data["lane_change_target_x"] = target_x
+	data["lane_change_target_x"] = carriageway_center + LANE_OFFSETS[target_lane]
 	data["lane"] = target_lane
 	_vehicle_data[vehicle.get_instance_id()] = data
-
-func _is_vehicle_inside_legal_carriageway(vehicle: TrafficVehicle, direction: int) -> bool:
-	if not is_instance_valid(vehicle):
-		return false
-	return _is_vehicle_center_inside_legal_carriageway(vehicle.global_position.x, direction)
-
-
-func _is_vehicle_center_inside_legal_carriageway(world_x: float, direction: int) -> bool:
-	return HIGHWAY_TRAFFIC_RULES.is_vehicle_center_inside_carriageway(
-		world_x,
-		direction,
-		HIGHWAY_CENTER_X,
-		CARRIAGEWAY_OFFSET,
-		14.8,
-		0.8,
-		1.8,
-		0.25
-	)
-
-
-func _retire_guardrail_violation(vehicle: TrafficVehicle) -> void:
-	if not is_instance_valid(vehicle):
-		return
-	push_warning("[HighwayTrafficManager] Retiring %s: vehicle footprint entered the central guardrail keep-out zone." % vehicle.name)
-	_vehicle_data.erase(vehicle.get_instance_id())
-	if not vehicle.is_queued_for_deletion():
-		vehicle.queue_free()
-
 
 func _get_longitudinal_progress(world_z: float, direction: int) -> float:
 	var progress := world_z + HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z - world_z
@@ -308,10 +269,6 @@ func _populate_initial_fleet() -> void:
 		for index in range(VEHICLES_PER_DIRECTION):
 			var lane_index := index % LANE_OFFSETS.size()
 			var lane_offset := LANE_OFFSETS[lane_index]
-			var lane_world_x := carriageway_center + lane_offset
-			if not _is_vehicle_center_inside_legal_carriageway(lane_world_x, direction):
-				push_error("[HighwayTrafficManager] Refusing initial spawn outside a legal carriageway lane.")
-				continue
 			var z_fraction := float(index) / float(VEHICLES_PER_DIRECTION)
 			var z_position := -HIGHWAY_EDGE_Z + z_fraction * HIGHWAY_LENGTH if direction > 0 else HIGHWAY_EDGE_Z - z_fraction * HIGHWAY_LENGTH
 			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
@@ -319,9 +276,8 @@ func _populate_initial_fleet() -> void:
 			vehicle.vehicle_kind = "highway"
 			vehicle.highway_direction = direction
 			vehicle.ground_height = 0.19
-			vehicle.position = Vector3(lane_world_x, 0.19, z_position)
+			vehicle.position = Vector3(carriageway_center + lane_offset, 0.19, z_position)
 			world.add_child(vehicle)
-			vehicle.set_highway_tunnel_hidden(HIGHWAY_TUNNEL_PORTALS_SCRIPT.is_inside_tunnel(z_position))
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
 			_vehicle_data[vehicle.get_instance_id()] = {
@@ -380,18 +336,13 @@ func _populate_missing_vehicles() -> void:
 			var lane_index := _get_least_populated_lane(direction)
 			var spawn_z := _get_largest_lane_gap_spawn_z(direction, lane_index)
 			var center_x := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
-			var lane_world_x := center_x + LANE_OFFSETS[lane_index]
-			if not _is_vehicle_center_inside_legal_carriageway(lane_world_x, direction):
-				push_error("[HighwayTrafficManager] Refusing replacement spawn outside a legal carriageway lane.")
-				break
 			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
 			vehicle.name = "MotorwayReplacement_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", int(counts[direction]) + 1]
 			vehicle.vehicle_kind = "highway"
 			vehicle.highway_direction = direction
 			vehicle.ground_height = 0.19
-			vehicle.position = Vector3(lane_world_x, 0.19, spawn_z)
+			vehicle.position = Vector3(center_x + LANE_OFFSETS[lane_index], 0.19, spawn_z)
 			world.add_child(vehicle)
-			vehicle.set_highway_tunnel_hidden(HIGHWAY_TUNNEL_PORTALS_SCRIPT.is_inside_tunnel(spawn_z))
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
 			var speed_factor := HIGHWAY_CRUISE_FACTORS[posmod(int(counts[direction]), HIGHWAY_CRUISE_FACTORS.size())]
@@ -459,8 +410,6 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 	var visible_meshes := 0
 	var missing_visuals: Array[String] = []
 	var lane_violations: Array[String] = []
-	var guardrail_violations: Array[String] = []
-	var tunnel_hidden := 0
 	var projected_vehicles: Array[Dictionary] = []
 	var camera := get_viewport().get_camera_3d()
 	for vehicle in _fleet:
@@ -485,16 +434,10 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		visible_meshes += int(visual.get("mesh_count", 0))
 		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
 			renderable += 1
-		var expected_tunnel_occlusion := bool(visual.get("tunnel_hidden", false))
 		if bool(visual.get("visible", false)):
 			visible_in_tree += 1
-		elif not expected_tunnel_occlusion:
-			# A hidden model is valid only when the vehicle has entered a tunnel.
+		else:
 			missing_visuals.append(vehicle.name)
-		if not _is_vehicle_inside_legal_carriageway(vehicle, direction):
-			guardrail_violations.append(vehicle.name)
-		if expected_tunnel_occlusion:
-			tunnel_hidden += 1
 		var expected_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
 		var expected_lane := LANE_OFFSETS
 		var lateral := absf(vehicle.global_position.x - expected_center)
@@ -511,8 +454,6 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		"westbound_distance": float(_distance_by_direction.get(-1, 0.0)),
 		"missing_visuals": missing_visuals,
 		"lane_violations": lane_violations,
-		"guardrail_violations": guardrail_violations,
-		"tunnel_hidden": tunnel_hidden,
 		"viewport_size": {"x": get_viewport().get_visible_rect().size.x, "y": get_viewport().get_visible_rect().size.y},
 		"projected_vehicles": projected_vehicles
 	}

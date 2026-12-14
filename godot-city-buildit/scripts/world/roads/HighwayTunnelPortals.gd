@@ -1,14 +1,15 @@
 extends RefCounted
 class_name HighwayTunnelPortals
 
-# Two matching portals connect the visible motorway to dark, roofed tunnel
-# interiors. Cars are visually occluded from the portal threshold to each end.
+# Lightweight stylized tunnel portals for the two ends of the permanent motorway.
+# Uses built-in meshes only: no terrain addon, CSG runtime work, or external assets.
 const HIGHWAY_CENTER_X := -85.0
+const HIGHWAY_HALF_WIDTH := 29.0
 const HIGHWAY_END_Z := 350.0
-const TUNNEL_LENGTH := 30.0
-const PORTAL_OFFSET_Z := 320.0
-const PORTAL_HALF_WIDTH := 18.5
-const PORTAL_HEIGHT := 11.0
+const PORTAL_OFFSET_Z := 338.0
+const PORTAL_HALF_WIDTH := 31.0
+const PORTAL_HEIGHT := 13.0
+const TUNNEL_LENGTH := 12.0
 
 static func build(parent: Node3D) -> Node3D:
 	var root := Node3D.new()
@@ -19,10 +20,6 @@ static func build(parent: Node3D) -> Node3D:
 	return root
 
 
-static func is_inside_tunnel(world_z: float) -> bool:
-	return absf(world_z) >= PORTAL_OFFSET_Z and absf(world_z) <= HIGHWAY_END_Z + 0.1
-
-
 static func _build_portal(root: Node3D, direction: float) -> void:
 	var portal_z := direction * PORTAL_OFFSET_Z
 	var end_z := direction * HIGHWAY_END_Z
@@ -31,16 +28,11 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var shadow_material := _material(Color("#020304"), 1.0)
 	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
+
 	_add_dark_arch(root, "TunnelDarkOpening_%s" % _side_name(direction), portal_z - direction * 0.56, shadow_material)
 	_add_arch_ring(root, "TunnelPortalStone_%s" % _side_name(direction), portal_z, concrete_material, 0.95)
 	_add_tunnel_interior(root, direction, portal_z, end_z, inner_material)
-	_add_box(
-		root,
-		"TunnelRoadEndShadow_%s" % _side_name(direction),
-		Vector3(HIGHWAY_CENTER_X, 0.19, end_z),
-		Vector3(PORTAL_HALF_WIDTH * 2.0 - 2.0, 0.025, 0.12),
-		shadow_material
-	)
+	_add_box(root, "TunnelRoadEndShadow_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X, 0.19, end_z), Vector3(PORTAL_HALF_WIDTH * 2.0 - 1.0, 0.025, 0.12), shadow_material)
 
 
 static func _side_name(direction: float) -> String:
@@ -87,7 +79,7 @@ static func _add_arch_ring(parent: Node3D, node_name: String, portal_z: float, m
 
 
 static func _add_dark_arch(parent: Node3D, node_name: String, portal_z: float, material: Material) -> void:
-	# An arch-shaped unlit surface gives the entrance a visible, dark interior.
+	# An arch-shaped unlit surface avoids the rectangular black panel look.
 	var points := PackedVector2Array()
 	points.append(Vector2(HIGHWAY_CENTER_X - PORTAL_HALF_WIDTH + 0.7, 0.12))
 	points.append(Vector2(HIGHWAY_CENTER_X + PORTAL_HALF_WIDTH - 0.7, 0.12))
@@ -118,39 +110,8 @@ static func _add_dark_arch(parent: Node3D, node_name: String, portal_z: float, m
 static func _add_tunnel_interior(parent: Node3D, direction: float, portal_z: float, end_z: float, material: Material) -> void:
 	var center_z := (portal_z + end_z) * 0.5
 	var length := absf(end_z - portal_z) + 0.3
-	var wall_x := PORTAL_HALF_WIDTH - 0.7
-	_add_box(parent, "TunnelInteriorLeft_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - wall_x, PORTAL_HEIGHT * 0.48, center_z), Vector3(1.0, PORTAL_HEIGHT * 0.96, length), material)
-	_add_box(parent, "TunnelInteriorRight_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + wall_x, PORTAL_HEIGHT * 0.48, center_z), Vector3(1.0, PORTAL_HEIGHT * 0.96, length), material)
-	_add_box(
-		parent,
-		"TunnelInteriorRoof_%s" % _side_name(direction),
-		Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 0.48, center_z),
-		Vector3(PORTAL_HALF_WIDTH * 2.0 - 1.0, 0.96, length),
-		material
-	)
-
-	# Repeated structural ribs make the tunnel read as a continuous passage,
-	# rather than a single decorative arch at the end of an open road.
-	for rib_index in range(10):
-		var distance := 1.8 + float(rib_index) * 3.0
-		if distance >= TUNNEL_LENGTH - 0.5:
-			break
-		var z := portal_z + direction * distance
+	_add_box(parent, "TunnelInteriorLeft_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - PORTAL_HALF_WIDTH + 0.7, PORTAL_HEIGHT * 0.48, center_z), Vector3(1.0, PORTAL_HEIGHT * 0.96, length), material)
+	_add_box(parent, "TunnelInteriorRight_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + PORTAL_HALF_WIDTH - 0.7, PORTAL_HEIGHT * 0.48, center_z), Vector3(1.0, PORTAL_HEIGHT * 0.96, length), material)
+	for rib_index in range(4):
+		var z := portal_z + direction * (2.0 + float(rib_index) * 3.0)
 		_add_arch_ring(parent, "TunnelInteriorRib_%s_%d" % [_side_name(direction), rib_index], z, material, 0.32)
-
-	var light_material := _material(Color("#F1D9A4"), 0.5)
-	light_material.emission_enabled = true
-	light_material.emission = Color("#D7A85D")
-	light_material.emission_energy_multiplier = 1.15
-	for light_index in range(5):
-		var distance := 3.0 + float(light_index) * 5.5
-		if distance >= TUNNEL_LENGTH - 1.0:
-			break
-		var z := portal_z + direction * distance
-		_add_box(
-			parent,
-			"TunnelCeilingLight_%s_%d" % [_side_name(direction), light_index],
-			Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 1.08, z),
-			Vector3(3.4, 0.06, 0.42),
-			light_material
-		)

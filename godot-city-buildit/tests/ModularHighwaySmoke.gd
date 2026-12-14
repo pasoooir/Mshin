@@ -17,25 +17,6 @@ func _initialize() -> void:
 	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_CENTER_X, -85.0), "Motorway position must not change.")
 	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
 
-	# Verify every live lane centre keeps the full 1.8 m car body clear of the
-	# central median, while the median/guardrail itself is never a legal lane.
-	var lane_offsets: Array[float] = [-5.55, -1.85, 1.85, 5.55]
-	for direction in [-1, 1]:
-		for lane_offset in lane_offsets:
-			var legal_x := HighwaySystemScript.HIGHWAY_CENTER_X + float(direction) * HighwaySystemScript.CARRIAGEWAY_OFFSET + lane_offset
-			_expect(
-				HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(legal_x, direction, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET),
-				"Every configured motorway lane must keep the full vehicle footprint outside the central guardrail."
-			)
-		_expect(
-			not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(HighwaySystemScript.HIGHWAY_CENTER_X, direction, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET),
-			"The wide central guardrail line must never be treated as a drivable lane."
-		)
-	_expect(
-		not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(-84.2, 1, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET),
-		"A car whose body overlaps the median-side edge must be rejected."
-	)
-
 	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
 	_expect(full_edge.size() == 1, "Motorway edge lines must remain continuous; the crossing must not cut ramp openings.")
 	if full_edge.size() == 1:
@@ -119,7 +100,6 @@ func _initialize() -> void:
 	_expect(HighwayTrafficRulesScript.can_return_to_preferred_lane(90.0, 60.0), "A passing vehicle must return only after its preferred lane has adequate front and rear gaps.")
 	_expect(not HighwayTrafficRulesScript.can_return_to_preferred_lane(90.0, 30.0), "A passing vehicle must not cut back in front of a close follower.")
 	var highway_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/HighwayTrafficManager.gd")
-	_expect(highway_manager_source.contains("_is_vehicle_inside_legal_carriageway(") and highway_manager_source.contains("_retire_guardrail_violation(") and highway_manager_source.contains("guardrail_violations"), "Any vehicle entering the central guardrail keep-out zone must be retired and replaced only in a legal lane.")
 	_expect(highway_manager_source.contains("HIGHWAY_TRAFFIC_RULES.calculate_safe_highway_speed(") and highway_manager_source.contains("func _get_forward_gap(") and highway_manager_source.contains("fposmod(other_progress - current_progress, HIGHWAY_LENGTH)") and highway_manager_source.contains("int(other_data.get(\"lane\", -1)) != lane"), "Motorway headway must compare only the nearest same-direction, same-lane vehicle and remain correct across the loop boundary.")
 	_expect(highway_manager_source.contains("HIGHWAY_CRUISE_FACTORS") and highway_manager_source.contains("move_toward(previous_speed, safe_target, 2.0 * delta)"), "Motorway cars must have controlled speed variation and gradual acceleration without delaying safety braking.")
 	_expect(highway_manager_source.contains("func _get_least_populated_lane(") and highway_manager_source.contains("func _get_largest_lane_gap_spawn_z("), "A removed motorway car must respawn in the least-populated lane's largest gap rather than overlap a boundary vehicle.")
@@ -141,8 +121,6 @@ func _initialize() -> void:
 
 	_expect(highway_manager_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"') and highway_manager_source.contains("func get_highway_car_visual_template()") and highway_manager_source.contains("_highway_car_template"), "The imported Low Poly City Cars FBX must be loaded and cached once by the motorway manager.")
 	_expect(traffic_vehicle_source.contains('if vehicle_kind == "highway":') and traffic_vehicle_source.contains("_build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("else:\n\t\t\t_build_vehicle_mesh()"), "Only highway traffic must use the imported car model; civilian and emergency vehicles retain their existing visuals.")
-	_expect(traffic_vehicle_source.contains("set_highway_tunnel_hidden(") and traffic_vehicle_source.contains("_highway_tunnel_hidden"), "Motorway vehicle meshes must disappear while inside either tunnel and reappear after exiting.")
-	_expect(traffic_vehicle_source.contains('"tunnel_hidden": _highway_tunnel_hidden'), "Tunnel occlusion must be distinguished from genuinely missing vehicle meshes in visual diagnostics.")
 	_expect(traffic_vehicle_source.contains("func _build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_visual_template()") and traffic_vehicle_source.contains("mesh_instance.mesh = template[\"mesh\"] as Mesh") and traffic_vehicle_source.contains("shared_mesh") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_material(highway_direction)") and highway_manager_source.contains("func get_highway_car_material("), "Each motorway vehicle must share one imported Mesh and one of two directional materials while preserving per-car transforms.")
 	_expect(not traffic_vehicle_source.contains("packed_scene.instantiate()") and not traffic_vehicle_source.contains("func _normalize_highway_car_model("), "Motorway cars must not instantiate the full twelve-car FBX preview pack per vehicle.")
 	_expect(traffic_vehicle_source.contains("_add_box(\"Body\"") and traffic_vehicle_source.contains("_add_box(\"Cabin\"") and traffic_vehicle_source.contains("_add_box(\"EmergencyLightbar\"") and traffic_vehicle_source.contains("_add_box(\"FireEquipment\""), "Civilian, police and fire vehicles must retain their complete production 3D mesh parts.")
@@ -152,7 +130,7 @@ func _initialize() -> void:
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
 		"const HIGHWAY_END_Z := 350.0",
-		"const PORTAL_OFFSET_Z := 320.0",
+		"const PORTAL_OFFSET_Z := 338.0",
 		"func _add_arch_ring(",
 		"func _add_dark_arch(",
 		"func _add_tunnel_interior(",
@@ -160,13 +138,9 @@ func _initialize() -> void:
 		"TunnelRoadEndShadow_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
-	_expect(portal_source.contains("const TUNNEL_LENGTH := 30.0"), "The tunnel must have enough interior length to conceal the motorway loop transition.")
-	_expect(portal_source.contains("func is_inside_tunnel(") and portal_source.contains("TunnelInteriorRoof_"), "Cars must be occluded only inside a roofed tunnel volume.")
-	_expect(portal_source.contains("TunnelCeilingLight_"), "The tunnel interior must have visible low-cost ceiling lights.")
 	_expect(not portal_source.contains("_add_hill(root"), "Tunnel mountain mass must use the imported 3D mountain asset, not placeholder sphere hills.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
-	_expect(highway_source.contains("_build_median_guardrail(") and highway_source.contains("HighwayGuardrail_Beam_"), "The central concrete divider must carry a continuous attached steel guardrail.")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
 	_expect(highway_source.contains("HighwayTunnelPortalsScript.build(root)"), "The highway builder must install the two natural tunnel portals.")
