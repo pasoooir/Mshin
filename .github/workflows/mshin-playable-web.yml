@@ -225,10 +225,15 @@ jobs:
             }
           });
           const errors = [];
+          const highwayVisualDiagnostics = [];
           page.on('pageerror', error => errors.push(error.message));
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
-          page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
+          page.on('console', message => {
+            const line = message.text();
+            console.log('[desktop console:' + message.type() + '] ' + line);
+            if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
+          });
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
           stageLog('navigating to launcher');
           await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
@@ -446,19 +451,42 @@ jobs:
           // each 3.5 m car at only a few pixels. Zoom farther into a road segment
           // so a real vehicle silhouette is inspectable in the browser capture.
           await page.waitForTimeout(500);
+          // Godot's pinch_zoom_delta returns a positive delta when finger
+          // separation grows, and _zoom adds that delta to camera distance.
+          // Therefore spreading fingers zooms OUT; closing them zooms IN.
+          // The old acceptance gesture did the opposite and kept the full
+          // 700 m motorway in frame, shrinking each car to only a few pixels.
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
-            touchPoints: [touch(9, centerX - 56, centerY), touch(10, centerX + 56, centerY)]
+            touchPoints: [touch(9, centerX - 230, centerY), touch(10, centerX + 230, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [touch(9, centerX - 230, centerY), touch(10, centerX + 230, centerY)]
+            touchPoints: [touch(9, centerX - 56, centerY), touch(10, centerX + 56, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           // Allow the independent motorway scheduler to populate the full
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
           await page.waitForTimeout(25000);
+          // Require runtime evidence from the actual imported FBX meshes.
+          // Fleet Node counts alone are insufficient: all 24 vehicles must
+          // report at least one visible MeshInstance3D surface.
+          const visualDiagnosticLine = highwayVisualDiagnostics.at(-1);
+          if (!visualDiagnosticLine) {
+            throw new Error('No runtime highway visual diagnostics were emitted by the WebGL build.');
+          }
+          const visualDiagnosticJson = visualDiagnosticLine.slice(visualDiagnosticLine.indexOf('{'));
+          let visualDiagnostic;
+          try { visualDiagnostic = JSON.parse(visualDiagnosticJson); }
+          catch (error) { throw new Error('Malformed highway visual diagnostics: ' + visualDiagnosticLine); }
+          console.log('[highway visual diagnostics] ' + JSON.stringify(visualDiagnostic));
+          if (visualDiagnostic.active !== 24 || visualDiagnostic.eastbound !== 12 || visualDiagnostic.westbound !== 12
+            || visualDiagnostic.renderable !== 24
+            || visualDiagnostic.missing_visuals?.length
+            || visualDiagnostic.lane_violations?.length) {
+            throw new Error('Highway fleet failed real visual-mesh/lane contract: ' + JSON.stringify(visualDiagnostic));
+          }
           // Verify actual motorway motion in the live WebGL canvas. The road is
           // framed near the horizontal centre of this dedicated camera state;
           // compare two frames only inside the asphalt corridor, away from HUD,
