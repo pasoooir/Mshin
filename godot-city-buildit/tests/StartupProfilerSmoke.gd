@@ -22,5 +22,11 @@ func _run() -> void:
 		push_error("[StartupProfilerSmoke] Stage duration/report contract failed.")
 		quit(1)
 		return
+	profiler.mark_ready()
+	var ready_report: Dictionary = profiler.get_report()
+	if not bool(ready_report.get("ready", false)) or not ready_report.get("open_stages", []).is_empty():
+		push_error("[StartupProfilerSmoke] READY summary must be emitted only after all stages close.")
+		quit(1)
+		return
 	print("[StartupProfilerSmoke] PASS")
 	quit(0)
