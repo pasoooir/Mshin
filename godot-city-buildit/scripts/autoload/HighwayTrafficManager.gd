@@ -60,8 +60,12 @@ func _populate_initial_fleet() -> void:
 	print("[HighwayTrafficManager] Spawned %d independent motorway vehicles (%d per direction)" % [TOTAL_HIGHWAY_VEHICLES, VEHICLES_PER_DIRECTION])
 
 func _get_world_parent() -> Node3D:
+	# This autoload also exists while isolated smoke-test scenes are running.
+	# Never attach imported FBX vehicles to those temporary scenes: doing so
+	# creates renderer resources during test teardown and can crash Godot 4.3.
+	# Highway traffic belongs exclusively to the actual playable main scene.
 	var current := get_tree().current_scene
-	if current == null:
+	if current == null or current.scene_file_path != "res://scenes/main.tscn":
 		return null
 	var world := current.get_node_or_null("World") as Node3D
 	return world if world != null else current
