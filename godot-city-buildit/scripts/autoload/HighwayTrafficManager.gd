@@ -78,6 +78,7 @@ func _process(delta: float) -> void:
 				data["lane_change_elapsed"] = 0.0
 			else:
 				data["lane_change_elapsed"] = elapsed
+		_vehicle_data[vehicle_id] = data
 		var reached_end := vehicle.position.z >= HIGHWAY_EDGE_Z if direction > 0 else vehicle.position.z <= -HIGHWAY_EDGE_Z
 		if reached_end:
 			vehicle.position.z = -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
