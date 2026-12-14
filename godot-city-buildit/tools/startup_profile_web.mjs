@@ -1,7 +1,8 @@
 import { chromium } from 'playwright';
 
 const target = process.argv[2];
-if (!target) throw new Error('Usage: node startup_profile_web.mjs <game-index-url>');
+const liveTarget = process.argv[3] || null;
+if (!target) throw new Error('Usage: node startup_profile_web.mjs <game-index-url> [live-game-index-url]');
 const browser = await chromium.launch({
   headless: true,
   timeout: 30000,
@@ -71,6 +72,83 @@ try {
       wallClockMs: median(subset.map(item => item.wallClockMs)),
       resourceTransferBytes: median(subset.map(item => item.totalResourceTransferBytes))
     }));
+  }
+  if (liveTarget) {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+    const attachLiveReadyProbe = async page => {
+      await page.addInitScript(() => {
+        window.__mshinLiveStartAt = performance.now();
+        window.__mshinLiveReady = false;
+        Object.defineProperty(window, 'mshinGameReady', {
+          configurable: true,
+          get() { return undefined; },
+          set(callback) {
+            if (typeof callback !== 'function') return;
+            Object.defineProperty(window, 'mshinGameReady', {
+              configurable: true,
+              writable: true,
+              value: function (...args) {
+                window.__mshinLiveReadyAt = performance.now();
+                window.__mshinLiveReady = true;
+                return callback.apply(this, args);
+              }
+            });
+          }
+        });
+      });
+      page.on('requestfailed', request => console.log('[LiveStartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+    };
+    const measureLive = async (kind, page) => {
+      const started = Date.now();
+      const url = new URL(liveTarget);
+      if (kind === 'cold') url.searchParams.set('startup_profile_live_run', 'cold');
+      await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForFunction(() => window.__mshinLiveReady === true, null, { timeout: 120000 });
+      const snapshot = await page.evaluate(() => {
+        const readyAt = window.__mshinLiveReadyAt;
+        const pageStart = window.__mshinLiveStartAt;
+        const resources = performance.getEntriesByType('resource')
+          .filter(entry => /\.(pck|wasm|js)(?:$|\?)/i.test(entry.name))
+          .map(entry => ({
+            url: entry.name,
+            durationMs: Math.round(entry.duration * 10) / 10,
+            transferBytes: entry.transferSize || 0,
+            encodedBytes: entry.encodedBodySize || 0,
+            decodedBytes: entry.decodedBodySize || 0,
+            responseEndMs: Math.round(entry.responseEnd * 10) / 10
+          }));
+        const lastResourceEnd = Math.max(0, ...resources.map(item => item.responseEndMs));
+        return {
+          pageToGameReadyMs: Math.round((readyAt - pageStart) * 10) / 10,
+          pageToLastCoreResourceMs: lastResourceEnd,
+          postResourceStartupMs: Math.round((readyAt - pageStart - lastResourceEnd) * 10) / 10,
+          resources,
+          totalResourceTransferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0)
+        };
+      });
+      const result = { kind, wallClockMs: Date.now() - started, ...snapshot };
+      console.log('[LiveStartupBenchmark] ' + JSON.stringify(result));
+      return result;
+    };
+    try {
+      const coldPage = await context.newPage();
+      await attachLiveReadyProbe(coldPage);
+      const cold = await measureLive('cold', coldPage);
+      await coldPage.close();
+      const warmPage = await context.newPage();
+      await attachLiveReadyProbe(warmPage);
+      const warm = await measureLive('warm', warmPage);
+      console.log('[LiveStartupBenchmark] CACHE ' + JSON.stringify({
+        cacheWarmVerified: warm.totalResourceTransferBytes <= cold.totalResourceTransferBytes * 0.1,
+        coldBytes: cold.totalResourceTransferBytes,
+        warmBytes: warm.totalResourceTransferBytes
+      }));
+      await warmPage.close();
+    } catch (error) {
+      console.log('[LiveStartupBenchmark] ERROR ' + (error?.stack || String(error)));
+    } finally {
+      await context.close();
+    }
   }
 } finally {
   await browser.close();
