@@ -29,8 +29,8 @@ def read_memory(package):
     output = adb("shell", "dumpsys", "meminfo", package, timeout=30).stdout
     result = {}
     for line in output.splitlines():
-        pss = re.search(r"TOTAL PSS:\\s*([\\d,]+)", line)
-        graphics = re.search(r"^\\s*Graphics:\\s*([\\d,]+)", line)
+        pss = re.search(r"TOTAL PSS:\s*([\d,]+)", line)
+        graphics = re.search(r"^\s*Graphics:\s*([\d,]+)", line)
         if pss:
             result["totalPssKb"] = int(pss.group(1).replace(",", ""))
         if graphics:
