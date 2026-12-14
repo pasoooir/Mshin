@@ -2331,7 +2331,7 @@ for contract in [
         errors.append(f"Land expansion/livestock regression test is missing: {contract}")
 
 ground_material_start = world_presentation_source.find("func _create_natural_ground_material()")
-ground_material_end = world_presentation_source.find("\\nfunc ", ground_material_start + 1)
+ground_material_end = world_presentation_source.find("\nfunc ", ground_material_start + 1)
 ground_material_block = world_presentation_source[ground_material_start:ground_material_end if ground_material_end >= 0 else len(world_presentation_source)]
 if "NoiseTexture2D.new()" in ground_material_block or "albedo_texture" in ground_material_block:
     errors.append("Natural city ground must remain flat and untextured; runtime noise texture generation is not allowed.")
