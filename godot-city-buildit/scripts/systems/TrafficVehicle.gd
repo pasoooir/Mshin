@@ -21,6 +21,8 @@ var city_overtake_abort: bool = false
 var city_overtake_target_id: int = 0
 var city_lane_offset_current: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET
 var ground_height: float = 0.05
+var highway_visual_mesh_count: int = 0
+var highway_visual_ready: bool = false
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0
 var initial_position: Vector3 = Vector3.ZERO
@@ -285,6 +287,8 @@ func _build_highway_vehicle_mesh() -> void:
 		return
 	visual_root.add_child(imported_model)
 	_normalize_highway_car_model(visual_root, imported_model)
+	_refresh_highway_visual_diagnostics(imported_model)
+	print("[TrafficVehicle][HighwayVisual] id=%s meshes=%d ready=%s bounds=%s scale=%s visual_y=%.3f root_y=%.3f" % [name, highway_visual_mesh_count, highway_visual_ready, _get_highway_visual_bounds(imported_model), visual_root.scale, visual_root.position.y, position.y])
 
 
 func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -> void:
@@ -331,6 +335,39 @@ func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -
 	imported_model.position -= model_bounds.get_center()
 	visual_root.position.y = HIGHWAY_CAR_TARGET_SIZE.y * 0.5
 
+
+func _refresh_highway_visual_diagnostics(imported_model: Node3D) -> void:
+	highway_visual_mesh_count = 0
+	var meshes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(imported_model, meshes)
+	for mesh_instance in meshes:
+		if mesh_instance.mesh != null and mesh_instance.visible and mesh_instance.mesh.get_surface_count() > 0:
+			highway_visual_mesh_count += 1
+	highway_visual_ready = highway_visual_mesh_count > 0
+
+func _get_highway_visual_bounds(imported_model: Node3D) -> Vector3:
+	var meshes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(imported_model, meshes)
+	var bounds := AABB()
+	var has_bounds := false
+	for mesh_instance in meshes:
+		if mesh_instance.mesh == null:
+			continue
+		var local_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
+		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * local_transform
+		bounds = mesh_bounds if not has_bounds else bounds.merge(mesh_bounds)
+		has_bounds = true
+	return bounds.size if has_bounds else Vector3.ZERO
+
+func get_highway_visual_diagnostics() -> Dictionary:
+	return {
+		"ready": highway_visual_ready,
+		"mesh_count": highway_visual_mesh_count,
+		"inside_tree": is_inside_tree(),
+		"visible": is_visible_in_tree(),
+		"position": global_position,
+		"scale": scale
+	}
 
 func _collect_highway_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
