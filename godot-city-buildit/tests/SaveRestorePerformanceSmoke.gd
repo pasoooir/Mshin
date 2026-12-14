@@ -8,10 +8,12 @@ class FakeRoadSystem:
 	var levels: Dictionary = {}
 	var connectivity_queries := 0
 	var connectivity_rebuilds := 0
+	var gateway_cell := Vector2i.ZERO
 
 	func restore_road(cell: Vector2i, level: int = 1) -> bool:
 		roads[cell] = true
-		levels[cell] = level
+		if cell != gateway_cell:
+			levels[cell] = level
 		return true
 
 	func restore_road_level(cell: Vector2i, level: int) -> void:
@@ -39,6 +41,7 @@ func _run() -> void:
 	var fake := FakeRoadSystem.new()
 	root.add_child(fake)
 	var gateway: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
+	fake.gateway_cell = gateway
 	var road_data: Array = [[gateway.x, gateway.y, 1]]
 	var road_count := 3000
 	# Deliberately store the road chain from Gateway outward. The old reverse
@@ -70,6 +73,7 @@ func _run() -> void:
 
 	# A Gateway-only save remains valid and still restores the permanent access tile.
 	var gateway_only := FakeRoadSystem.new()
+	gateway_only.gateway_cell = gateway
 	root.add_child(gateway_only)
 	if not bool(save_manager.call("_restore_roads_from_snapshot", [[gateway.x, gateway.y, 1]], gateway_only)) or gateway_only.roads.size() != 1:
 		push_error("[SaveRestorePerformanceSmoke] Empty city snapshot did not preserve the permanent Gateway tile.")
