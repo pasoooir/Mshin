@@ -585,7 +585,7 @@ func _run() -> void:
 				and render_node is MeshInstance3D
 				and (render_node as MeshInstance3D).mesh is PlaneMesh
 				and (render_node as MeshInstance3D).material_override is StandardMaterial3D
-				and ((render_node as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture is NoiseTexture2D
+				and ((render_node as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == null
 			)
 			var is_approved_palm_batch := (
 				str(render_node.name) in ["CoconutPalmTrunkBatch", "CoconutPalmCrownBatch"]

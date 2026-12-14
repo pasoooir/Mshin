@@ -911,6 +911,9 @@ func _test_startup_loading_contract() -> void:
 	_check(camera_source.contains("func play_startup_intro()") and camera_source.contains("duration_override: float = -1.0") and camera_source.contains("2.4"), "The startup camera intro must use a dedicated cinematic-duration tween while retaining the existing focus tween path.")
 	_check(startup_ready_index >= 0 and startup_intro_index > startup_ready_index, "The startup camera intro must begin only after save restoration, world presentation and browser readiness.")
 	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady"), "The browser loading overlay must distinguish file download from city preparation and remain visible until gameplay is ready.")
+	_check(world_source.contains("_startup_completed_phase_count") and world_source.contains("float(_startup_completed_phase_count) / 12.0"), "Web startup progress must advance only when a real world-construction phase completes.")
+	_check(bootstrap_source.contains("83.3333") and world_source.contains("91.6667"), "Final progress phases must wait for save verification and presentation finalization.")
+	_check(shell_source.contains("startupPhaseCount = 12") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
 	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)

@@ -2,7 +2,6 @@ class_name TrafficVehicle
 extends Node3D
 
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
-const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
 const HIGHWAY_CAR_TARGET_SIZE := Vector3(1.8, 1.5, 4.8)
 
 signal route_completed
@@ -269,77 +268,27 @@ func _build_vehicle_mesh() -> void:
 
 
 func _build_highway_vehicle_mesh() -> void:
-	# Highway traffic uses the imported low-poly car asset exclusively.
-	# Do not create the former procedural box car as a fallback: a missing or
-	# failed import must be visible in the logs rather than silently restoring it.
-	if not ResourceLoader.exists(HIGHWAY_CAR_SCENE_PATH):
-		push_error("[TrafficVehicle] Missing highway car asset: " + HIGHWAY_CAR_SCENE_PATH)
+	# All motorway vehicles share one imported mesh extracted from the source
+	# FBX pack. Do not instantiate the full twelve-car preview scene per vehicle.
+	StartupProfiler.begin_stage("asset.highway_car_instance")
+	var template: Dictionary = HighwayTrafficManager.get_highway_car_visual_template()
+	if template.is_empty():
+		StartupProfiler.end_stage("asset.highway_car_instance", {"success": false})
+		push_error("[TrafficVehicle] Shared highway car mesh template is unavailable.")
 		return
-	var packed_scene := load(HIGHWAY_CAR_SCENE_PATH) as PackedScene
-	if packed_scene == null:
-		push_error("[TrafficVehicle] Highway car asset did not import as a PackedScene.")
-		return
+	var source_bounds: AABB = template["bounds"]
+	var source_size := source_bounds.size
 	var visual_root := Node3D.new()
-	_highway_visual_root = visual_root
 	visual_root.name = "ImportedHighwayCar"
+	_highway_visual_root = visual_root
 	add_child(visual_root)
-	var imported_model := packed_scene.instantiate() as Node3D
-	if imported_model == null:
-		visual_root.queue_free()
-		push_error("[TrafficVehicle] Imported highway car scene root must be Node3D.")
-		return
-	visual_root.add_child(imported_model)
-	_normalize_highway_car_model(visual_root, imported_model)
-	_refresh_highway_visual_diagnostics(imported_model)
-	print("[TrafficVehicle][HighwayVisual] id=%s meshes=%d ready=%s bounds=%s scale=%s visual_y=%.3f root_y=%.3f" % [name, highway_visual_mesh_count, highway_visual_ready, _get_highway_visual_bounds(imported_model), visual_root.scale, visual_root.position.y, position.y])
-
-
-func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -> void:
-	# Low_Poly_City_Cars.fbx is an asset pack, not a single vehicle scene:
-	# it contains a large ground Plane and twelve car meshes laid out across
-	# the pack's preview grid. Normalizing the entire scene shrinks every car
-	# into a few centimetres. Select one complete vehicle mesh and exclude the
-	# pack plane/other display models before applying vehicle dimensions.
-	var mesh_nodes: Array[MeshInstance3D] = []
-	_collect_highway_meshes(imported_model, mesh_nodes)
-	var selected_mesh: MeshInstance3D = null
-	var selected_bounds := AABB()
-	var selected_extent := 0.0
-	for mesh_instance in mesh_nodes:
-		if mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
-			continue
-		var relative_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
-		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
-		var horizontal_extent := maxf(mesh_bounds.size.x, mesh_bounds.size.z)
-		var horizontal_minor := minf(mesh_bounds.size.x, mesh_bounds.size.z)
-		# The imported pack's Plane is 94 x 113 m with near-zero height.
-		# Reject it and tiny decorative fragments; select the largest
-		# plausible individual vehicle mesh from the twelve packed models.
-		if mesh_bounds.size.y < 0.12 or horizontal_extent < 0.5 or horizontal_minor < 0.15:
-			continue
-		if horizontal_extent > selected_extent:
-			selected_extent = horizontal_extent
-			selected_mesh = mesh_instance
-			selected_bounds = mesh_bounds
-	if selected_mesh == null or selected_bounds.size.length_squared() <= 0.0001:
-		push_error("[TrafficVehicle] FBX car pack contains no usable individual vehicle mesh.")
-		return
-
-	for mesh_instance in mesh_nodes:
-		mesh_instance.visible = mesh_instance == selected_mesh
-	# The source pack's body material is dark and low-contrast at mobile
-	# camera distances. Preserve the actual imported mesh and apply a clear
-	# direction-specific PBR body tint so the live WebGL image can distinguish
-	# both carriageways; this is a real 3D material, not a billboard/proxy.
-	var traffic_material := StandardMaterial3D.new()
-	traffic_material.albedo_color = Color("#FFB52E") if highway_direction < 0 else Color("#32C9F4")
-	traffic_material.roughness = 0.72
-	traffic_material.metallic = 0.08
-	selected_mesh.material_override = traffic_material
-	print("[TrafficVehicle][HighwayVisual] selected=%s source_bounds=%s surfaces=%d direction=%d color=%s" % [selected_mesh.name, selected_bounds.size, selected_mesh.mesh.get_surface_count(), highway_direction, traffic_material.albedo_color])
-
-	# The longest horizontal source axis is treated as the vehicle's length.
-	var source_size := selected_bounds.size
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "SharedHighwayCarMesh"
+	mesh_instance.mesh = template["mesh"] as Mesh
+	var mesh_transform: Transform3D = template["transform"]
+	mesh_instance.transform = mesh_transform
+	mesh_instance.material_override = HighwayTrafficManager.get_highway_car_material(highway_direction)
+	visual_root.add_child(mesh_instance)
 	if source_size.x > source_size.z:
 		visual_root.rotation.y = PI * 0.5
 		var swap := source_size.x
@@ -355,8 +304,15 @@ func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -
 		HIGHWAY_CAR_TARGET_SIZE.y / safe_size.y,
 		HIGHWAY_CAR_TARGET_SIZE.z / safe_size.z
 	)
-	imported_model.position -= selected_bounds.get_center()
+	mesh_instance.position -= source_bounds.get_center()
 	visual_root.position.y = HIGHWAY_CAR_TARGET_SIZE.y * 0.5
+	_refresh_highway_visual_diagnostics(visual_root)
+	StartupProfiler.end_stage("asset.highway_car_instance", {
+		"success": true,
+		"source_mesh_nodes": int(template.get("source_mesh_nodes", 0)),
+		"visible_mesh_nodes": highway_visual_mesh_count,
+		"shared_mesh": true
+	})
 
 func _refresh_highway_visual_diagnostics(imported_model: Node3D) -> void:
 	highway_visual_mesh_count = 0

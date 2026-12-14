@@ -31,6 +31,14 @@ jobs:
 
       - name: Static project validation
         run: python godot-city-buildit/tools/validate_project.py
+      - name: Audit runtime dependencies excluded from export
+        run: python3 godot-city-buildit/tools/validate_export_exclusions.py
+
+      - name: Validate bounded WebGL startup and cache fallback
+        run: python3 godot-city-buildit/tools/validate_startup_shell.py
+
+      - name: Audit startup ground materials for runtime texture generation
+        run: python3 godot-city-buildit/tools/validate_startup_resources.py
 
       - name: Validate transparent PNG icon catalog
         run: python godot-city-buildit/tools/validate_icon_assets.py
@@ -52,6 +60,20 @@ jobs:
           set -o pipefail
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
+
+      - name: Startup profiler timing contract smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/StartupProfilerSmoke.gd 2>&1 | tee /tmp/godot-startup-profiler.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-startup-profiler.log; then exit 1; fi
+          grep -F "[StartupProfilerSmoke] PASS" /tmp/godot-startup-profiler.log
+
+      - name: Linear-time saved road restoration performance smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/SaveRestorePerformanceSmoke.gd 2>&1 | tee /tmp/godot-save-restore-performance.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-save-restore-performance.log; then exit 1; fi
+          grep -F "[SaveRestorePerformanceSmoke] PASS" /tmp/godot-save-restore-performance.log
 
       - name: Camera controller gesture and bounds smoke test
         working-directory: godot-city-buildit
@@ -120,6 +142,12 @@ jobs:
           grep -F "[PublicArchitectureVisualSmoke] PASS" /tmp/godot-public-architecture-visual.log
 
 
+      - name: Profile three desktop fresh-profile and warm-profile starts
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          timeout 600s xvfb-run -a python3 godot-city-buildit/tools/startup_profile_desktop.py --godot godot --project godot-city-buildit --runs 3 --timeout-seconds 90
+
       - name: Passenger harbor, Pacific water and ferry unloading smoke test
         run: |
           set -o pipefail
@@ -149,7 +177,7 @@ jobs:
   android-debug-export:
     name: Export and verify Android Debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -262,6 +290,51 @@ jobs:
           grep -Fq "package: name='com.pasoo.citybuildit'" <<< "$BADGING"
           grep -Fq "application-label:'Pasoo City BuildIt'" <<< "$BADGING"
           sha256sum "$APK"
+          stat -c 'Android Debug APK: %s bytes' "$APK"
+
+      - name: Generate CI-only Android x86_64 emulator preset
+        run: python3 godot-city-buildit/tools/create_android_emulator_preset.py
+
+      - name: Export Android emulator benchmark APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="$GITHUB_WORKSPACE/godot-city-buildit/build/android/PasooCityBuildIt-Emulator.apk"
+          mkdir -p "$(dirname "$APK_PATH")"
+          godot --headless --path godot-city-buildit --export-debug "Android Emulator CI" "$APK_PATH"
+          test -s "$APK_PATH"
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "[AndroidEmulator] KVM hardware acceleration is available."
+          else
+            echo "[AndroidEmulator] KVM is unavailable; allowing the emulator's slower TCG fallback."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
+
+      - name: Profile Android cold and warm startup on x86_64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_2
+          target: aosp_atd
+          emulator-boot-timeout: 360
+          disable-linux-hw-accel: auto
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r godot-city-buildit/build/android/PasooCityBuildIt-Emulator.apk
+            python3 godot-city-buildit/tools/android_startup_profile.py --package com.pasoo.citybuildit --runs 3 --timeout-seconds 240
 
       - name: Upload Android Debug APK artifact
         uses: actions/upload-artifact@v4

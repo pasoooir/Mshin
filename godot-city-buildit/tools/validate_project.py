@@ -294,8 +294,6 @@ for biome_contract in [
     "func _create_grass_base_plane() -> void:",
     "PlaneMesh.new()",
     'Color("#4A7C59")',
-    "NoiseTexture2D.new()",
-    "noise_texture.seamless = true",
     "func _create_palm_batches() -> void:",
     "MultiMeshInstance3D.new()",
     'Color("#6B4E31")',
@@ -1930,7 +1928,7 @@ for contract in [
     "func is_road_connected_to_gateway(",
     "func invalidate_road_connectivity_cache()",
     "func clear_roads()",
-    "func restore_road(grid_pos: Vector2i) -> bool:",
+    "func restore_road(grid_pos: Vector2i, level: int = 1) -> bool:",
     "Road must connect to the active highway network.",
     "func is_starter_access_cell(grid_pos: Vector2i) -> bool:",
     "func is_system_seeded_gateway_entrance_cell(grid_pos: Vector2i) -> bool:",
@@ -2331,6 +2329,14 @@ for contract in [
 ]:
     if contract not in gameplay_smoke:
         errors.append(f"Land expansion/livestock regression test is missing: {contract}")
+
+ground_material_start = world_presentation_source.find("func _create_natural_ground_material()")
+ground_material_end = world_presentation_source.find("\nfunc ", ground_material_start + 1)
+ground_material_block = world_presentation_source[ground_material_start:ground_material_end if ground_material_end >= 0 else len(world_presentation_source)]
+if "NoiseTexture2D.new()" in ground_material_block or "albedo_texture" in ground_material_block:
+    errors.append("Natural city ground must remain flat and untextured; runtime noise texture generation is not allowed.")
+if "NoiseTexture2D.new()" in biome_source or "albedo_texture" in biome_source:
+    errors.append("Coastal perimeter ground must remain flat and untextured; runtime noise texture generation is not allowed.")
 
 if errors:
     print("VALIDATION FAILED")

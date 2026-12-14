@@ -107,28 +107,11 @@ func _create_grass_base_plane() -> void:
 
 
 func _create_grass_material() -> StandardMaterial3D:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.014
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.62
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
-	ramp.colors = PackedColorArray([Color("#355F43"), GRASS, Color("#6B9877")])
-	var noise_texture := NoiseTexture2D.new()
-	noise_texture.noise = noise
-	noise_texture.color_ramp = ramp
-	noise_texture.width = 512
-	noise_texture.height = 512
-	noise_texture.seamless = true
+	# Keep the perimeter ground flat and untextured, matching the city terrain.
+	# This avoids a second runtime-generated 512x512 noise texture during boot.
 	var material := StandardMaterial3D.new()
-	# Preserve the authored emerald palette on mobile/WebGL. The previous
-	# lit material was washed to pale mint by the scene's key + ambient lights,
-	# so use unshaded albedo while retaining the seamless noise colour ramp.
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color.WHITE
-	material.albedo_texture = noise_texture
-	material.uv1_scale = Vector3(7.0, 7.0, 1.0)
+	material.albedo_color = GRASS
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED

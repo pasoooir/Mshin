@@ -59,16 +59,82 @@
       let engineStarted = false;
       let gameReady = false;
       let startupPhase = null;
+      let startupPhaseStartedAt = performance.now();
+      const startupPhaseCount = 12;
+      const pageStartedAt = performance.now();
+      const progressSamples = [];
+      const startupProfile = {
+        pageStartedAt,
+        engineStartedAt: null,
+        gameReadyAt: null,
+        ready: false,
+        failure: null,
+        progressSamples,
+        snapshot() {
+          const resources = performance.getEntriesByType('resource')
+            .filter(entry => /\.(pck|wasm|js)(?:$|\?)/i.test(entry.name))
+            .map(entry => ({
+              url: entry.name.split('/').pop(),
+              fullUrl: entry.name,
+              durationMs: Math.round(entry.duration * 10) / 10,
+              transferBytes: entry.transferSize || 0,
+              encodedBytes: entry.encodedBodySize || 0,
+              decodedBytes: entry.decodedBodySize || 0
+            }));
+          return {
+            pageToEngineReadyMs: this.engineStartedAt === null ? null : Math.round((this.engineStartedAt - pageStartedAt) * 10) / 10,
+            pageToGameReadyMs: this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - pageStartedAt) * 10) / 10,
+            engineToGameReadyMs: this.engineStartedAt === null || this.gameReadyAt === null ? null : Math.round((this.gameReadyAt - this.engineStartedAt) * 10) / 10,
+            progressEvents: progressSamples.length,
+            firstProgress: progressSamples[0] || null,
+            lastProgress: progressSamples[progressSamples.length - 1] || null,
+            resources,
+            totalResourceTransferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0)
+          };
+        }
+      };
+      window.__mshinStartupProfile = startupProfile;
       window.__mshinLoadingHistory = [];
+
+      function formatElapsed(milliseconds) {
+        const totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = String(totalSeconds % 60).padStart(2, '0');
+        return minutes + ':' + seconds;
+      }
 
       function renderStartupPhase() {
         if (!engineStarted || !startupPhase) return;
-        phase.textContent = startupPhase.label;
-        const percent = Math.max(55, Math.min(99, 55 + startupPhase.progress * 0.45));
+        const completedStages = Math.min(startupPhaseCount, Math.max(0, Math.round(startupPhase.progress * startupPhaseCount / 100)));
+        const currentStage = Math.min(startupPhaseCount, completedStages + 1);
+        const percent = Math.max(55, Math.min(100, 55 + startupPhase.progress * 0.45));
+        phase.textContent = startupPhase.label + ' · Stage ' + currentStage + '/' + startupPhaseCount
+          + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
         progressTrack.classList.remove('indeterminate');
         progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
         progressFill.style.width = percent.toFixed(1) + '%';
       }
+
+      const loadingClock = window.setInterval(() => {
+        if (!initializing) return;
+        if (engineStarted) {
+          if (startupPhase) {
+            renderStartupPhase();
+          } else {
+            phase.textContent = 'Preparing game world… · ' + formatElapsed(performance.now() - pageStartedAt);
+          }
+          return;
+        }
+        const latestProgress = progressSamples.length ? progressSamples[progressSamples.length - 1] : null;
+        const filesComplete = latestProgress && Number.isFinite(latestProgress.current)
+          && latestProgress.total > 0 && latestProgress.current >= latestProgress.total;
+        const loadingLabel = filesComplete
+          ? 'Initializing engine…'
+          : latestProgress && Number.isFinite(latestProgress.current) && latestProgress.total > 0
+            ? 'Loading game files… ' + Math.round(latestProgress.current / latestProgress.total * 100) + '%'
+            : 'Initializing engine…';
+        phase.textContent = loadingLabel + ' · ' + formatElapsed(performance.now() - pageStartedAt);
+      }, 1000);
 
       // Godot reports real startup stages after the engine has loaded its files.
       window.mshinUpdateLoadingPhase = (label, progress) => {
@@ -76,11 +142,15 @@
           label: String(label || 'Preparing your city…'),
           progress: Math.max(0, Math.min(100, Number(progress) || 0))
         };
+        const sampledAt = performance.now();
+        startupPhaseStartedAt = sampledAt;
         window.__mshinLoadingHistory.push({
           label: startupPhase.label,
           progress: startupPhase.progress,
-          sampledAt: performance.now()
+          sampledAt
         });
+        progressSamples.push({ progress: startupPhase.progress, sampledAt });
+        if (progressSamples.length > 256) progressSamples.shift();
         if (window.__mshinLoadingHistory.length > 40) window.__mshinLoadingHistory.shift();
         renderStartupPhase();
       };
@@ -108,16 +178,20 @@
       function hideSplash() {
         if (!initializing) return;
         initializing = false;
+        window.clearInterval(loadingClock);
         overlay.remove();
       }
 
       function markGameReady() {
         gameReady = true;
+        startupProfile.gameReadyAt = performance.now();
+        startupProfile.ready = engineStarted;
         if (engineStarted) hideSplash();
       }
       window.mshinGameReady = markGameReady;
 
       function showFailure(error) {
+        startupProfile.failure = error instanceof Error ? error.message : String(error || 'Unknown startup error');
         console.error('Mshin startup failed:', error);
         notice.textContent = error instanceof Error ? error.message : String(error || 'An unknown startup error occurred.');
         progressTrack.style.display = 'none';
@@ -130,12 +204,63 @@
         return;
       }
 
+      async function prepareGameCache() {
+        if (!('serviceWorker' in navigator)) return false;
+        let timeoutId = null;
+        try {
+          // Offline caching is an optional warm-start optimization. A stalled
+          // registration/activation must never hold the game behind its splash.
+          const preparation = (async () => {
+            await navigator.serviceWorker.register('./mshin-cache-sw.js', {
+              scope: './',
+              updateViaCache: 'none'
+            });
+            await navigator.serviceWorker.ready;
+            if (!navigator.serviceWorker.controller) {
+              await Promise.race([
+                new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })),
+                new Promise(resolve => setTimeout(resolve, 8000))
+              ]);
+            }
+            const controlled = Boolean(navigator.serviceWorker.controller);
+            window.__mshinCacheWorkerControlled = controlled;
+            if (!controlled) console.warn('Mshin cache worker did not control this page; continuing with network loading.');
+            return controlled;
+          })();
+          const result = await Promise.race([
+            preparation,
+            new Promise(resolve => {
+              timeoutId = window.setTimeout(() => resolve(null), 1500);
+            })
+          ]);
+          if (result === null) {
+            console.warn('Mshin cache preparation exceeded 1500 ms; starting the game without waiting for offline caching.');
+            window.__mshinCachePreparationTimedOutAt = performance.now();
+            phase.textContent = 'Starting game without waiting for offline cache…';
+            window.__mshinCacheWorkerControlled = Boolean(navigator.serviceWorker.controller);
+            return false;
+          }
+          return result;
+        } catch (error) {
+          console.warn('Mshin cache worker unavailable; continuing with network loading.', error);
+          phase.textContent = 'Starting game without offline cache…';
+          window.__mshinCacheWorkerControlled = false;
+          return false;
+        } finally {
+          if (timeoutId !== null) window.clearTimeout(timeoutId);
+        }
+      }
+
       const engine = new Engine(config);
-      engine.startGame({
+      prepareGameCache().then(() => {
+        window.__mshinEngineStartCalledAt = performance.now();
+        return engine.startGame({
         canvas: document.getElementById('canvas'),
         onProgress(current, total) {
           if (engineStarted) return;
           if (Number.isFinite(current) && Number.isFinite(total) && total > 0) {
+            progressSamples.push({ progress: (current / total) * 55, current, total, sampledAt: performance.now() });
+            if (progressSamples.length > 256) progressSamples.shift();
             const percent = Math.max(0, Math.min(55, (current / total) * 55));
             phase.textContent = 'Loading game files…';
             progressTrack.classList.remove('indeterminate');
@@ -148,8 +273,11 @@
             progressFill.style.width = '24%';
           }
         }
+        });
       }).then(() => {
         engineStarted = true;
+        startupProfile.engineStartedAt = performance.now();
+        startupProfile.ready = gameReady;
         if (startupPhase) {
           renderStartupPhase();
         } else {

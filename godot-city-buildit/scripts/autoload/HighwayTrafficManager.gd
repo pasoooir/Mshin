@@ -10,6 +10,7 @@ const HIGHWAY_SPEED: float = 33.3333333
 const HIGHWAY_CRUISE_FACTORS: Array[float] = [0.88, 0.94, 0.91, 0.98, 0.90, 0.96, 0.99, 0.86, 0.95, 0.92, 1.00, 0.89]
 const VEHICLES_PER_DIRECTION: int = 12
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
+const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
 const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 
 var _fleet: Array[TrafficVehicle] = []
@@ -17,6 +18,106 @@ var _vehicle_data: Dictionary = {}
 var _enabled: bool = true
 var _diagnostic_elapsed: float = 0.0
 var _distance_by_direction: Dictionary = {-1: 0.0, 1: 0.0}
+var _highway_car_template_attempted: bool = false
+var _highway_car_template: Dictionary = {}
+var _highway_car_materials: Dictionary = {}
+
+
+## Loads the FBX asset pack once and retains only one complete vehicle mesh.
+## Each live car gets a lightweight MeshInstance3D that shares the imported Mesh.
+func get_highway_car_visual_template() -> Dictionary:
+	if not _highway_car_template.is_empty():
+		return _highway_car_template
+	if _highway_car_template_attempted:
+		return {}
+	_highway_car_template_attempted = true
+	if not ResourceLoader.exists(HIGHWAY_CAR_SCENE_PATH):
+		push_error("[HighwayTrafficManager] Missing highway car asset: " + HIGHWAY_CAR_SCENE_PATH)
+		return {}
+	StartupProfiler.begin_stage("asset.highway_car_resource_load")
+	var packed_scene := ResourceLoader.load(HIGHWAY_CAR_SCENE_PATH) as PackedScene
+	StartupProfiler.end_stage("asset.highway_car_resource_load", {"path": HIGHWAY_CAR_SCENE_PATH, "loaded": packed_scene != null})
+	if packed_scene == null:
+		push_error("[HighwayTrafficManager] Highway car FBX did not import as a PackedScene.")
+		return {}
+	StartupProfiler.begin_stage("asset.highway_car_template_extract")
+	var imported_model := packed_scene.instantiate() as Node3D
+	if imported_model == null:
+		StartupProfiler.end_stage("asset.highway_car_template_extract", {"success": false})
+		push_error("[HighwayTrafficManager] Highway car FBX root must be Node3D.")
+		return {}
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_highway_template_meshes(imported_model, mesh_nodes)
+	var selected_mesh: MeshInstance3D = null
+	var selected_bounds := AABB()
+	var selected_extent := 0.0
+	var selected_transform := Transform3D.IDENTITY
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
+			continue
+		var relative_transform := _get_template_relative_transform(imported_model, mesh_instance)
+		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
+		var horizontal_extent := maxf(mesh_bounds.size.x, mesh_bounds.size.z)
+		var horizontal_minor := minf(mesh_bounds.size.x, mesh_bounds.size.z)
+		if mesh_bounds.size.y < 0.12 or horizontal_extent < 0.5 or horizontal_minor < 0.15:
+			continue
+		if horizontal_extent > selected_extent:
+			selected_extent = horizontal_extent
+			selected_mesh = mesh_instance
+			selected_bounds = mesh_bounds
+			selected_transform = relative_transform
+	if selected_mesh == null or selected_bounds.size.length_squared() <= 0.0001:
+		imported_model.free()
+		StartupProfiler.end_stage("asset.highway_car_template_extract", {"success": false, "source_mesh_nodes": mesh_nodes.size()})
+		push_error("[HighwayTrafficManager] FBX car pack contains no usable individual vehicle mesh.")
+		return {}
+	var selected_mesh_name := selected_mesh.name
+	_highway_car_template = {
+		"mesh": selected_mesh.mesh,
+		"transform": selected_transform,
+		"bounds": selected_bounds,
+		"source_mesh_nodes": mesh_nodes.size()
+	}
+	imported_model.free()
+	StartupProfiler.end_stage("asset.highway_car_template_extract", {
+		"success": true,
+		"source_mesh_nodes": mesh_nodes.size(),
+		"selected_mesh": selected_mesh_name
+	})
+	print("[HighwayTrafficManager] Shared FBX car template ready; source_mesh_nodes=%d selected=%s" % [mesh_nodes.size(), selected_mesh_name])
+	return _highway_car_template
+
+
+
+func get_highway_car_material(direction: int) -> StandardMaterial3D:
+	var material_key := -1 if direction < 0 else 1
+	if _highway_car_materials.has(material_key):
+		return _highway_car_materials[material_key] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#FFB52E") if material_key < 0 else Color("#32C9F4")
+	material.roughness = 0.72
+	material.metallic = 0.08
+	_highway_car_materials[material_key] = material
+	return material
+
+
+func _collect_highway_template_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_highway_template_meshes(child, output)
+
+
+func _get_template_relative_transform(root: Node3D, node: Node3D) -> Transform3D:
+	var relative := Transform3D.IDENTITY
+	var current: Node = node
+	while current != root:
+		if current is Node3D:
+			relative = (current as Node3D).transform * relative
+		current = current.get_parent()
+		if current == null:
+			return Transform3D.IDENTITY
+	return relative
 
 func _ready() -> void:
 	print("[HighwayTrafficManager] Independent two-way motorway fleet online")
@@ -162,6 +263,7 @@ func _populate_initial_fleet() -> void:
 	var world := _get_world_parent()
 	if world == null:
 		return
+	StartupProfiler.begin_stage("traffic.highway_fleet_initial")
 	for direction in [-1, 1]:
 		var carriageway_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
 		for index in range(VEHICLES_PER_DIRECTION):
@@ -187,6 +289,7 @@ func _populate_initial_fleet() -> void:
 				"speed_factor": HIGHWAY_CRUISE_FACTORS[index],
 				"current_speed": HIGHWAY_SPEED * HIGHWAY_CRUISE_FACTORS[index]
 			}
+	StartupProfiler.end_stage("traffic.highway_fleet_initial", {"vehicles": _fleet.size(), "per_direction": VEHICLES_PER_DIRECTION})
 	print("[HighwayTrafficManager] Spawned %d independent motorway vehicles (%d per direction)" % [TOTAL_HIGHWAY_VEHICLES, VEHICLES_PER_DIRECTION])
 	call_deferred("_log_visual_fleet_diagnostics")
 

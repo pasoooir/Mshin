@@ -9,6 +9,7 @@ var _selected_expansion_tile := Vector2i(999, 999)
 var is_presentation_ready := false
 var is_world_geometry_ready := false
 var _startup_stage_started_msec := 0
+var _startup_completed_phase_count := 0
 signal world_geometry_ready
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
@@ -54,6 +55,10 @@ func _quality_preset() -> Dictionary:
 
 
 func _ready() -> void:
+	# Autoloads have completed their _ready callbacks before the first world
+	# presentation node starts expensive scene construction.
+	if StartupProfiler.is_stage_active("engine.autoloads"):
+		StartupProfiler.end_stage("engine.autoloads")
 	# Headless CI validates simulation and placement logic, not GPU geometry.
 	# Preserve the stable scene contract with lightweight Node3D markers while
 	# skipping all procedural meshes and MultiMesh resources.
@@ -69,31 +74,51 @@ func _ready() -> void:
 	_road_system_cache = get_parent().get_node_or_null("RoadSystem")
 	if is_instance_valid(_road_system_cache) and _road_system_cache.has_signal("road_mode_changed"):
 		_road_system_cache.connect("road_mode_changed", Callable(self, "_on_road_mode_changed"))
+	StartupProfiler.begin_stage("world.environment")
 	_build_environment()
+	StartupProfiler.end_stage("world.environment")
 	await _yield_startup_frame("environment")
+	StartupProfiler.begin_stage("world.terrain_meshes")
 	_build_terrain()
+	StartupProfiler.end_stage("world.terrain_meshes")
 	var coastal_biome := CoastalBiomeScript.new()
 	coastal_biome.name = "CoastalBiome"
 	add_child(coastal_biome)
+	StartupProfiler.begin_stage("world.coastal_biome")
 	coastal_biome.build(self)
+	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
 	# The city ground remains flat inside the build boundary; procedural grass,
 	# distant mountain ridges and coastal coconut palms are batched separately.
+	StartupProfiler.begin_stage("world.city_grid")
 	_build_city_grid()
+	StartupProfiler.end_stage("world.city_grid", {"children": get_child_count()})
 	await _yield_startup_frame("city-grid")
+	StartupProfiler.begin_stage("world.highway")
 	_build_coastal_highway()
+	StartupProfiler.end_stage("world.highway", {"children": get_child_count()})
 	await _yield_startup_frame("highway")
+	StartupProfiler.begin_stage("world.landmarks")
 	_build_highway_landmark_district()
+	StartupProfiler.end_stage("world.landmarks", {"children": get_child_count()})
 	await _yield_startup_frame("landmarks")
+	StartupProfiler.begin_stage("world.beach")
 	_build_sandy_beach()
+	StartupProfiler.end_stage("world.beach")
 	await _yield_startup_frame("beach")
 	# Keep shoreline surface details alongside the separately batched palm canopy.
+	StartupProfiler.begin_stage("world.shoreline_foam")
 	_build_shoreline_foam()
+	StartupProfiler.end_stage("world.shoreline_foam")
 	await _yield_startup_frame("shoreline")
+	StartupProfiler.begin_stage("world.shoreline_details")
 	_build_shoreline_details()
+	StartupProfiler.end_stage("world.shoreline_details", {"children": get_child_count()})
 	await _yield_startup_frame("coastal-details")
+	StartupProfiler.begin_stage("world.ship_and_lighting")
 	_build_cargo_ship_visual()
 	_build_sunlight()
+	StartupProfiler.end_stage("world.ship_and_lighting")
 	await _yield_startup_frame("world-ready")
 	_mark_world_geometry_ready()
 
@@ -107,24 +132,20 @@ func _yield_startup_frame(stage: String) -> void:
 	_startup_stage_started_msec = now_msec
 	# Let the renderer present the loading overlay between expensive procedural
 	# batches instead of blocking the browser/mobile main thread for the full build.
+	# Measure the yield separately: a long frame here can indicate renderer or
+	# first-frame shader work that is hidden by the enclosing geometry wait.
+	var yield_started_usec := Time.get_ticks_usec()
 	await get_tree().process_frame
+	var yield_duration_ms := float(Time.get_ticks_usec() - yield_started_usec) / 1000.0
+	print("[WorldPresentation] startup_frame_yield stage=%s duration_ms=%.1f" % [stage, yield_duration_ms])
 
 func _publish_web_loading_phase(stage: String) -> void:
 	if not OS.has_feature("web"):
 		return
-	# _yield_startup_frame() runs after a stage is built, so its label names
-	# the next operation that will occupy the main thread.
-	var stage_progress := {
-		"environment": 12,
-		"terrain": 24,
-		"city-grid": 36,
-		"highway": 46,
-		"landmarks": 56,
-		"beach": 66,
-		"shoreline": 76,
-		"coastal-details": 86,
-		"world-ready": 90
-	}
+	# The browser file-loader reports byte progress before the engine starts.
+	# Once running, this bar reports completed startup phases, not guessed time.
+	# There are nine world-construction phases plus save verification,
+	# presentation finalization and the final Ready transition.
 	var stage_labels := {
 		"environment": "Building flat city ground and coastline",
 		"terrain": "Preparing buildable city blocks",
@@ -136,13 +157,15 @@ func _publish_web_loading_phase(stage: String) -> void:
 		"coastal-details": "Restoring saved roads, buildings and land",
 		"world-ready": "Finalizing the city without decorative vegetation meshes"
 	}
-	var label := str(stage_labels.get(stage, "Preparing your city"))
-	var percent := int(stage_progress.get(stage, 0))
+	if not stage_labels.has(stage):
+		return
+	_startup_completed_phase_count = mini(_startup_completed_phase_count + 1, 9)
+	var completed_phase_percent := float(_startup_completed_phase_count) / 12.0 * 100.0
+	var label := str(stage_labels[stage])
 	JavaScriptBridge.eval(
 		"if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase(" +
-		JSON.stringify(label) + "," + str(percent) + ");"
+		JSON.stringify(label) + "," + str(completed_phase_percent) + ");"
 	)
-
 
 func _mark_world_geometry_ready() -> void:
 	if is_world_geometry_ready:
@@ -275,7 +298,7 @@ func build_authored_nature_after_restore() -> void:
 	# Keep the bootstrap completion contract, but deliberately create no
 	# decorative vegetation geometry in any graphics tier or camera view.
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
 	_mark_presentation_ready()
 
 
@@ -792,33 +815,12 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# Emerald grass uses a subtle seamless noise modulation that remains
-	# lightweight and compatible with Godot 4.3 GL Compatibility.
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.028
-	noise.fractal_octaves = 3
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	ramp.colors = PackedColorArray([
-		Color("#3E6B4A"),
-		Color("#4A7C59"),
-		Color("#5B8C6A")
-	])
-	var noise_texture := NoiseTexture2D.new()
-	noise_texture.noise = noise
-	noise_texture.color_ramp = ramp
-	noise_texture.width = 512
-	noise_texture.height = 512
-	noise_texture.seamless = true
+	# The city ground is intentionally flat and untextured. Avoid generating
+	# a 512x512 NoiseTexture2D at startup; grass variation belongs to 3D
+	# vegetation instances, not a screen-filling ground texture.
 	var material := StandardMaterial3D.new()
-	# Match the requested emerald ground palette exactly in the GL
-	# Compatibility renderer; the previous lit material was washed out to
-	# pale mint under the combined key and ambient lights.
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color.WHITE
-	material.albedo_texture = noise_texture
-	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
+	material.albedo_color = Color("#4A7C59")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED

@@ -275,13 +275,13 @@ func _ready() -> void:
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if not ground_material_source.contains("material.albedo_color = Color.WHITE") or not ground_material_source.contains("material.albedo_texture = noise_texture") or not ground_material_source.contains('Color("#4A7C59")') or not ground_material_source.contains('Color("#5B8C6A")') or not ground_material_source.contains('Color("#3E6B4A")'):
-		push_error("[VisualPresentationSmoke] City terrain must use the emerald noise-modulated grass material")
+	if not ground_material_source.contains('material.albedo_color = Color("#4A7C59")') or not ground_material_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED") or ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("albedo_texture"):
+		push_error("[VisualPresentationSmoke] City terrain must use a flat, untextured emerald material")
 		presentation.free()
 		get_tree().quit(1)
 		return
-	if not terrain_vertex_source.contains("surface.set_uv(Vector2(point.x, point.z) * 0.07)") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
-		push_error("[VisualPresentationSmoke] City terrain must map seamless grass noise across world-space UVs")
+	if not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
+		push_error("[VisualPresentationSmoke] City terrain must retain its authored ground mesh geometry")
 		presentation.free()
 		get_tree().quit(1)
 		return
@@ -429,14 +429,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# The city ground must be a real emerald surface with subtle seamless noise.
+	# The city ground must remain a flat, untextured emerald surface.
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	for required_biome_contract in [
 		"func _create_grass_base_plane() -> void:",
 		"PlaneMesh.new()",
 		"Color(\"#4A7C59\")",
-		"NoiseTexture2D.new()",
-		"noise_texture.seamless = true",
 		"func _create_palm_batches() -> void:",
 		"MultiMeshInstance3D.new()",
 		"Color(\"#6B4E31\")",
@@ -457,6 +455,13 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Procedural coastal biome contract is incomplete: " + required_biome_contract)
 			get_tree().quit(1)
 			return
+	var ground_material_start := world_source.find("func _create_natural_ground_material()")
+	var ground_material_end := world_source.find("\nfunc ", ground_material_start + 1)
+	ground_material_source = world_source.substr(ground_material_start, ground_material_end - ground_material_start if ground_material_end >= 0 else -1)
+	if ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("albedo_texture") or biome_source.contains("NoiseTexture2D.new()") or biome_source.contains("albedo_texture"):
+		push_error("[VisualPresentationSmoke] City and perimeter ground must not generate or use runtime textures")
+		get_tree().quit(1)
+		return
 	if not world_source.contains("const CoastalBiomeScript = preload(\"res://scripts/world/CoastalBiome.gd\")") or not world_source.contains("coastal_biome.build(self)"):
 		push_error("[VisualPresentationSmoke] Coastal biome must be attached to the live WorldPresentation scene")
 		get_tree().quit(1)

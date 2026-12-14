@@ -17,6 +17,7 @@ application/boot_splash/bg_color=Color(0.02, 0.06, 0.10, 1)
 
 [autoload]
 
+StartupProfiler="*res://scripts/autoload/StartupProfiler.gd"
 GameManager="*res://scripts/autoload/GameManager.gd"
 EconomyManager="*res://scripts/autoload/EconomyManager.gd"
 PaymentManager="*res://scripts/autoload/PaymentManager.gd"
