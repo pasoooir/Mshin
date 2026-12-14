@@ -37,6 +37,9 @@ jobs:
       - name: Validate bounded WebGL startup and cache fallback
         run: python3 godot-city-buildit/tools/validate_startup_shell.py
 
+      - name: Audit startup ground materials for runtime texture generation
+        run: python3 godot-city-buildit/tools/validate_startup_resources.py
+
       - name: Validate transparent PNG icon catalog
         run: python godot-city-buildit/tools/validate_icon_assets.py
 
