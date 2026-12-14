@@ -6,12 +6,13 @@ const VEHICLE_LENGTH: float = 4.8
 const HARD_FOLLOWING_GAP: float = 40.0
 const COMFORT_FOLLOWING_GAP: float = 72.0
 
-# Motorway vehicles occupy a 1.8 m visual footprint. Keep the complete body
-# outside the 0.8 m median and retain a small safety margin on both edges.
+# Motorway vehicles occupy a 1.8 m visual footprint. Keep a substantial
+# 0.4 m no-drive buffer beyond the median edge so cars never visually ride
+# the double white median marking, including during lane changes.
 const HIGHWAY_CARRIAGEWAY_WIDTH: float = 14.8
 const HIGHWAY_MEDIAN_WIDTH: float = 0.8
 const HIGHWAY_VEHICLE_WIDTH: float = 1.8
-const HIGHWAY_EDGE_CLEARANCE: float = 0.25
+const HIGHWAY_EDGE_CLEARANCE: float = 0.4
 
 static func is_vehicle_center_inside_carriageway(
 	world_x: float,
