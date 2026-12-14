@@ -121,6 +121,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 	var eastbound := 0
 	var westbound := 0
 	var renderable := 0
+	var visible_in_tree := 0
 	var missing_visuals: Array[String] = []
 	var lane_violations: Array[String] = []
 	for vehicle in _fleet:
@@ -135,6 +136,8 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		var visual: Dictionary = vehicle.get_highway_visual_diagnostics()
 		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
 			renderable += 1
+		if bool(visual.get("visible", false)):
+			visible_in_tree += 1
 		else:
 			missing_visuals.append(vehicle.name)
 		var expected_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
@@ -147,6 +150,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		"eastbound": eastbound,
 		"westbound": westbound,
 		"renderable": renderable,
+		"visible_in_tree": visible_in_tree,
 		"missing_visuals": missing_visuals,
 		"lane_violations": lane_violations
 	}
