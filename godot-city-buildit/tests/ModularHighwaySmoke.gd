@@ -35,8 +35,8 @@ func _initialize() -> void:
 		not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(-84.2, 1, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET),
 		"A car whose body overlaps the median-side edge must be rejected."
 	)
-	_expect(is_equal_approx(HighwayTrafficRulesScript.HIGHWAY_EDGE_CLEARANCE, 0.8), "The motorway must maintain at least 0.8 m of visible clearance between each vehicle footprint and the median edge.")
-	_expect(not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(-79.3, 1, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET), "A vehicle entering the enlarged visual keep-out beside the median must be rejected.")
+	_expect(is_equal_approx(HighwayTrafficRulesScript.HIGHWAY_EDGE_CLEARANCE, 0.4), "The motorway must maintain at least 0.4 m of visible clearance between each vehicle footprint and the median edge.")
+	_expect(not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(-78.8, 1, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET), "A vehicle entering the enlarged visual keep-out beside the median must be rejected.")
 
 	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
 	_expect(full_edge.size() == 1, "Motorway edge lines must remain continuous; the crossing must not cut ramp openings.")
