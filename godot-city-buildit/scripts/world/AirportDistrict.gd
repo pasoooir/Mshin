@@ -94,7 +94,7 @@ func _build_airfield() -> void:
 
 func _build_runway_markings() -> void:
 	for end_sign in [-1.0, 1.0]:
-		var end_z := end_sign * 49.0
+		var end_z: float = float(end_sign) * 49.0
 		for stripe in range(6):
 			var x := RUNWAY_CENTER.x - 7.5 + float(stripe) * 3.0
 			_box(self, "Threshold_%s_%02d" % [str(end_sign), stripe], Vector3(1.05, 0.025, 7.0), Vector3(x, 0.205, end_z), _mat("line"))
@@ -108,7 +108,7 @@ func _build_runway_markings() -> void:
 func _build_taxiways() -> void:
 	# Two broad connectors join the runway to the terminal apron.
 	for end_sign in [-1.0, 1.0]:
-		var z := end_sign * 31.0
+		var z: float = float(end_sign) * 31.0
 		_box(self, "TaxiwayConnector_%s" % str(end_sign), Vector3(30.0, 0.13, 9.0), Vector3(-174.0, 0.17, z), _mat("asphalt"))
 		_box(self, "TaxiwayCenter_%s" % str(end_sign), Vector3(27.0, 0.025, 0.22), Vector3(-174.0, 0.245, z), _mat("yellow"))
 	for gate in range(3):
