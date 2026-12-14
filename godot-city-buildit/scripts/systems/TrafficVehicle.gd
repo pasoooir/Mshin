@@ -376,8 +376,30 @@ func get_highway_visual_diagnostics() -> Dictionary:
 		"inside_tree": is_inside_tree(),
 		"visible": is_visible_in_tree(),
 		"position": global_position,
-		"scale": scale
+		"scale": scale,
+		"mesh_visible": _get_highway_mesh_visible(),
+		"mesh_bounds": _get_highway_mesh_bounds()
 	}
+
+func _get_highway_mesh_visible() -> bool:
+	if visual_root == null:
+		return false
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(visual_root, mesh_nodes)
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh != null and mesh_instance.visible and mesh_instance.get_surface_override_material_count() >= 0:
+			return mesh_instance.is_visible_in_tree()
+	return false
+
+func _get_highway_mesh_bounds() -> Vector3:
+	if visual_root == null:
+		return Vector3.ZERO
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(visual_root, mesh_nodes)
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh != null and mesh_instance.visible:
+			return mesh_instance.mesh.get_aabb().size
+	return Vector3.ZERO
 
 func _collect_highway_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
