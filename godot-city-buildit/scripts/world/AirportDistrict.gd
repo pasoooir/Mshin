@@ -26,6 +26,7 @@ func _ready() -> void:
 	_build_runway_markings()
 	_build_taxiways()
 	_build_terminal()
+	_build_control_tower()
 	_build_aircraft()
 	_build_apron_vehicles()
 	_build_airfield_lighting()
@@ -138,6 +139,19 @@ func _build_terminal() -> void:
 	for column in range(5):
 		_box(self, "DropoffColumn_%02d" % column, Vector3(0.65, 5.0, 0.65), Vector3(-128.0, 2.5, -25.0 + float(column) * 6.0), _mat("metal"))
 	_box(self, "AirportSignPanel", Vector3(0.28, 1.8, 11.0), Vector3(-119.5, 8.0, -13.0), _mat("blue"))
+
+func _build_control_tower() -> void:
+	var tower_x := -126.0
+	var tower_z := 45.0
+	_box(self, "AirTrafficControlShaft", Vector3(3.2, 12.0, 3.2), Vector3(tower_x, 6.0, tower_z), _mat("wall"))
+	_box(self, "ControlTowerObservationCab", Vector3(6.6, 3.0, 6.6), Vector3(tower_x, 13.2, tower_z), _mat("glass"))
+	_box(self, "ControlTowerRoof", Vector3(7.0, 0.55, 7.0), Vector3(tower_x, 15.0, tower_z), _mat("roof"))
+	_box(self, "ControlTowerSolarCanopy", Vector3(7.6, 0.18, 7.6), Vector3(tower_x, 15.42, tower_z), _mat("blue"))
+	_cylinder(self, "ControlTowerBeacon", 0.34, 0.8, Vector3(tower_x, 16.0, tower_z), _mat("red"), 10)
+	for unit in range(4):
+		var x := -144.0 + float(unit % 2) * 9.0
+		var z := -5.0 + float(unit / 2) * 12.0
+		_box(self, "TerminalRooftopHVAC_%02d" % unit, Vector3(3.2, 1.1, 2.8), Vector3(x, 8.55, z), _mat("metal"))
 
 func _build_aircraft() -> void:
 	_build_aircraft_model("PassengerJet_A", Vector3(-168.0, 0.95, -22.0), 0.0, 1.0)
