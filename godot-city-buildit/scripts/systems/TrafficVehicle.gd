@@ -23,6 +23,7 @@ var city_lane_offset_current: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET
 var ground_height: float = 0.05
 var highway_visual_mesh_count: int = 0
 var highway_visual_ready: bool = false
+var _highway_visual_root: Node3D = null
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0
 var initial_position: Vector3 = Vector3.ZERO
@@ -278,6 +279,7 @@ func _build_highway_vehicle_mesh() -> void:
 		push_error("[TrafficVehicle] Highway car asset did not import as a PackedScene.")
 		return
 	var visual_root := Node3D.new()
+	_highway_visual_root = visual_root
 	visual_root.name = "ImportedHighwayCar"
 	add_child(visual_root)
 	var imported_model := packed_scene.instantiate() as Node3D
@@ -382,17 +384,17 @@ func get_highway_visual_diagnostics() -> Dictionary:
 	}
 
 func _get_highway_mesh_visible() -> bool:
-	if visual_root == null:
+	if not is_instance_valid(_highway_visual_root):
 		return false
 	var mesh_nodes: Array[MeshInstance3D] = []
-	_collect_highway_meshes(visual_root, mesh_nodes)
+	_collect_highway_meshes(_highway_visual_root, mesh_nodes)
 	for mesh_instance in mesh_nodes:
-		if mesh_instance.mesh != null and mesh_instance.visible and mesh_instance.get_surface_override_material_count() >= 0:
+		if mesh_instance.mesh != null and mesh_instance.visible:
 			return mesh_instance.is_visible_in_tree()
 	return false
 
 func _get_highway_mesh_bounds() -> Vector3:
-	if visual_root == null:
+	if not is_instance_valid(_highway_visual_root):
 		return Vector3.ZERO
 	var mesh_nodes: Array[MeshInstance3D] = []
 	_collect_highway_meshes(visual_root, mesh_nodes)
