@@ -55,6 +55,8 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
         bufsize=1,
     )
     lines = []
+    stage_records = []
+    frame_yields = []
     ready = None
     log_lines = queue.Queue()
 
@@ -85,6 +87,21 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
             if line is None:
                 break
             lines.append(line)
+            if "[StartupProfiler] stage " in line:
+                payload = line.split("[StartupProfiler] stage ", 1)[1].strip()
+                try:
+                    record = json.loads(payload)
+                    if isinstance(record, dict):
+                        stage_records.append(record)
+                except json.JSONDecodeError:
+                    pass
+            if "startup_frame_yield " in line:
+                match = re.search(r"startup_frame_yield stage=([^ ]+) duration_ms=([0-9.]+)", line)
+                if match:
+                    frame_yields.append({
+                        "stage": match.group(1),
+                        "durationMs": round(float(match.group(2)), 1),
+                    })
             if MARKER in line:
                 payload = line.split(MARKER, 1)[1].strip()
                 ready = json.loads(payload)
@@ -116,6 +133,19 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
         "engineToReadyMs": round(float(ready.get("total_ms", 0.0)), 1),
         "completedStages": int(ready.get("completed_stages", 0)),
         "openStages": ready.get("open_stages", []),
+        "stageTotalsMs": {
+            str(record.get("stage", "")): round(float(record.get("duration_ms", 0.0)), 1)
+            for record in stage_records
+        },
+        "slowestStages": sorted(
+            [
+                {"stage": str(record.get("stage", "")), "durationMs": round(float(record.get("duration_ms", 0.0)), 1)}
+                for record in stage_records
+            ],
+            key=lambda item: item["durationMs"],
+            reverse=True,
+        )[:8],
+        "frameYieldsMs": frame_yields,
         "memoryKb": memory,
     }
     print("[AndroidStartupBenchmark] " + json.dumps(result, sort_keys=True), flush=True)
