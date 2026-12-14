@@ -528,10 +528,44 @@ jobs:
                 else eastboundChanges++;
               }
             }
-            return { totalChanges, westboundChanges, eastboundChanges, roi: { x0, x1, y0, y1 } };
+            const classifyVehiclePixels = pixels => {
+              let amber = 0;
+              let cyan = 0;
+              for (let offset = 0; offset < pixels.length; offset += 4) {
+                const r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2];
+                if (r > 175 && g > 95 && g < 205 && b < 105) amber++;
+                if (r < 110 && g > 145 && b > 175) cyan++;
+              }
+              return { amber, cyan };
+            };
+            return {
+              totalChanges, westboundChanges, eastboundChanges,
+              vehiclePixels: classifyVehiclePixels(second),
+              roi: { x0, x1, y0, y1 }
+            };
           });
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
           console.log('[highway motion probe] ' + JSON.stringify(highwayMotion));
+          // These pixels must come from the direction-tinted imported FBX car
+          // meshes, not lane markings or animated water. A missing colour on
+          // either carriageway is a visual acceptance failure.
+          if (highwayMotion.vehiclePixels.amber < 12 || highwayMotion.vehiclePixels.cyan < 12) {
+            throw new Error('WebGL screenshot did not contain enough rendered 3D car pixels in both directions: ' + JSON.stringify(highwayMotion.vehiclePixels));
+          }
+          const recentVehicleDiagnostics = highwayVisualDiagnostics.slice(-2).map(line => {
+            try { return JSON.parse(line.slice(line.indexOf('{'))); } catch { return null; }
+          }).filter(Boolean);
+          if (recentVehicleDiagnostics.length < 2) {
+            throw new Error('Insufficient independent runtime samples to verify continuous two-way traffic motion.');
+          }
+          const previousVehicleSample = recentVehicleDiagnostics.at(-2);
+          const latestVehicleSample = recentVehicleDiagnostics.at(-1);
+          const westboundTravelDelta = latestVehicleSample.westbound_distance - previousVehicleSample.westbound_distance;
+          const eastboundTravelDelta = latestVehicleSample.eastbound_distance - previousVehicleSample.eastbound_distance;
+          console.log('[highway direction travel delta] ' + JSON.stringify({ westboundTravelDelta, eastboundTravelDelta }));
+          if (westboundTravelDelta < 10 || eastboundTravelDelta < 10) {
+            throw new Error('Both motorway directions must advance between runtime samples: ' + JSON.stringify({ westboundTravelDelta, eastboundTravelDelta }));
+          }
           // Camera yaw projects both carriageways diagonally, so dividing the
           // viewport ROI into left/right halves does not map to travel direction.
           // Direction-specific motion is verified by the independent runtime
