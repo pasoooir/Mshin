@@ -95,13 +95,13 @@ func _build_airfield() -> void:
 
 func _build_runway_markings() -> void:
 	for end_sign in [-1.0, 1.0]:
-		var end_z: float = float(end_sign) * 49.0
+		var end_z: float = RUNWAY_CENTER.z + float(end_sign) * 49.0
 		for stripe in range(6):
 			var x := RUNWAY_CENTER.x - 7.5 + float(stripe) * 3.0
 			_box(self, "Threshold_%s_%02d" % [str(end_sign), stripe], Vector3(1.05, 0.025, 7.0), Vector3(x, 0.205, end_z), _mat("line"))
 		_box(self, "RunwayNumberBar_%s" % str(end_sign), Vector3(8.0, 0.026, 0.42), Vector3(RUNWAY_CENTER.x, 0.207, end_z - end_sign * 8.0), _mat("line"))
 	for dash in range(17):
-		var z := -43.0 + float(dash) * 5.4
+		var z := RUNWAY_CENTER.z - 43.0 + float(dash) * 5.4
 		_box(self, "RunwayCenterDash_%02d" % dash, Vector3(0.42, 0.027, 2.8), Vector3(RUNWAY_CENTER.x, 0.211, z), _mat("line"))
 	for side in [-1.0, 1.0]:
 		_box(self, "RunwayEdgeLine_%s" % str(side), Vector3(0.22, 0.03, 112.0), Vector3(RUNWAY_CENTER.x + side * 8.4, 0.212, 4.0), _mat("line"))
@@ -216,7 +216,7 @@ func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, s
 	var fuselage := _cylinder(plane, "Fuselage", 0.68, 13.5, Vector3(0.0, 0.0, 0.0), _mat("white"), 16)
 	fuselage.rotation.x = PI * 0.5
 	_box(plane, "MainWing", Vector3(17.0, 0.28, 3.4), Vector3(0.0, -0.02, 0.4), _mat("white"))
-	_box(plane, "FuselageNavyLivery", Vector3(0.30, 0.20, 10.8), Vector3(0.0, 0.28, -0.05), _mat("navy"))
+	_box(plane, "FuselageNavyLivery", Vector3(0.30, 0.16, 10.8), Vector3(0.0, 0.55, -0.05), _mat("navy"))
 	_box(plane, "WingTipAccent_Left", Vector3(0.18, 0.12, 2.4), Vector3(-8.2, 0.18, 0.4), _mat("red"))
 	_box(plane, "WingTipAccent_Right", Vector3(0.18, 0.12, 2.4), Vector3(8.2, 0.18, 0.4), _mat("green"))
 	_box(plane, "Tailplane", Vector3(6.0, 0.22, 1.8), Vector3(0.0, 0.25, 5.2), _mat("white"))
