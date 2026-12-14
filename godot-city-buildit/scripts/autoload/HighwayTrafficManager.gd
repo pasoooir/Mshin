@@ -13,6 +13,8 @@ const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 var _fleet: Array[TrafficVehicle] = []
 var _vehicle_data: Dictionary = {}
 var _enabled: bool = true
+var _diagnostic_elapsed: float = 0.0
+var _distance_by_direction: Dictionary = {-1: 0.0, 1: 0.0}
 
 func _ready() -> void:
 	print("[HighwayTrafficManager] Independent two-way motorway fleet online")
@@ -34,12 +36,17 @@ func _process(delta: float) -> void:
 		if data.is_empty():
 			continue
 		var direction := int(data.get("direction", 1))
+		_distance_by_direction[direction] = float(_distance_by_direction.get(direction, 0.0)) + HIGHWAY_SPEED * delta
 		vehicle.position.z += float(direction) * HIGHWAY_SPEED * delta
 		var reached_end := vehicle.position.z >= HIGHWAY_EDGE_Z if direction > 0 else vehicle.position.z <= -HIGHWAY_EDGE_Z
 		if reached_end:
 			vehicle.position.z = -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
 		vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 	_prune_fleet()
+	_diagnostic_elapsed += delta
+	if _diagnostic_elapsed >= 5.0:
+		_diagnostic_elapsed = 0.0
+		print("[HighwayTrafficManager][VisualAcceptance] %s" % JSON.stringify(get_visual_fleet_diagnostics()))
 
 func _populate_initial_fleet() -> void:
 	if not _fleet.is_empty():
@@ -151,6 +158,8 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		"westbound": westbound,
 		"renderable": renderable,
 		"visible_in_tree": visible_in_tree,
+		"eastbound_distance": float(_distance_by_direction.get(1, 0.0)),
+		"westbound_distance": float(_distance_by_direction.get(-1, 0.0)),
 		"missing_visuals": missing_visuals,
 		"lane_violations": lane_violations
 	}
