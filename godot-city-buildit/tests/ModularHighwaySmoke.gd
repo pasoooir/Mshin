@@ -88,9 +88,9 @@ func _initialize() -> void:
 	_expect(building_source.contains("var world_footprint_origin: Vector2") and save_manager_source.contains("\"world_origin\": [building.world_footprint_origin.x, building.world_footprint_origin.y]") and save_manager_source.contains("place_building_at_world_origin("), "Exact building placement coordinates must persist across save and restore.")
 	_expect(road_system_source.contains("func does_world_rect_overlap_road_surface(footprint: Rect2)") and road_system_source.contains("PlacementGeometry.rects_overlap_physical_area(footprint, surface_rect)"), "Road collision must query rendered world-space road bounds with edge contact tolerance.")
 
-	_expect(is_equal_approx(HighwayTrafficManagerScript.calculate_safe_highway_speed(30.0, 50.0), 30.0), "Motorway vehicles must retain their calibrated cruise speed when same-lane headway is comfortable.")
-	_expect(is_equal_approx(HighwayTrafficManagerScript.calculate_safe_highway_speed(30.0, 28.8), 0.0), "Motorway following control must hard-stop before the 24 m clear-gap safety boundary.")
-	var reduced_headway_speed := HighwayTrafficManagerScript.calculate_safe_highway_speed(30.0, 37.8)
+	_expect(is_equal_approx(HighwayTrafficManagerScript.calculate_safe_highway_speed(30.0, 80.0), 30.0), "Motorway vehicles must retain their calibrated cruise speed when same-lane headway is comfortable.")
+	_expect(is_equal_approx(HighwayTrafficManagerScript.calculate_safe_highway_speed(30.0, 44.8), 0.0), "Motorway following control must hard-stop before the 40 m clear-gap safety boundary.")
+	var reduced_headway_speed := HighwayTrafficManagerScript.calculate_safe_highway_speed(30.0, 62.8)
 	_expect(reduced_headway_speed > 0.0 and reduced_headway_speed < 30.0, "Motorway vehicles must proportionally brake inside the comfort headway envelope.")
 	var highway_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/HighwayTrafficManager.gd")
 	_expect(highway_manager_source.contains("func _get_forward_gap(") and highway_manager_source.contains("fposmod(other_progress - current_progress, HIGHWAY_LENGTH)") and highway_manager_source.contains("int(other_data.get(\"lane\", -1)) != lane"), "Motorway headway must compare only the nearest same-direction, same-lane vehicle and remain correct across the loop boundary.")
