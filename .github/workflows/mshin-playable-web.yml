@@ -816,13 +816,13 @@ jobs:
           test -s artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
 
       - name: Profile three independent cold and warm WebGL startup runs
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           python3 godot-city-buildit/tools/startup_profile_server.py --directory site --port 4174 >/tmp/mshin-startup-profile-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
-          timeout --signal=TERM --kill-after=15s 600s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html"
+          timeout --signal=TERM --kill-after=15s 780s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html" "https://pasoooir.github.io/Mshin/game/latest/index.html"
 
       - name: Upload real WebGL visual acceptance captures
         if: always()
