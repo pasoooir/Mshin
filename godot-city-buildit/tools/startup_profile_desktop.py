@@ -18,6 +18,23 @@ def median(values):
     return round(statistics.median(values), 1) if values else None
 
 
+def read_process_memory(pid):
+    result = {}
+    status_path = Path(f"/proc/{pid}/status")
+    if status_path.is_file():
+        for line in status_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].rstrip(":") in ("VmRSS", "VmHWM", "VmSize"):
+                result[parts[0].rstrip(":") + "_kB"] = int(parts[1])
+    rollup_path = Path(f"/proc/{pid}/smaps_rollup")
+    if rollup_path.is_file():
+        for line in rollup_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].rstrip(":") in ("Rss", "Pss", "Private_Clean", "Private_Dirty", "Shared_Clean", "Shared_Dirty", "Swap"):
+                result[parts[0].rstrip(":") + "_kB"] = int(parts[1])
+    return result
+
+
 def run_once(godot, project, home, kind, run_number, timeout_seconds):
     home = Path(home)
     home.mkdir(parents=True, exist_ok=True)
@@ -78,6 +95,7 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
             process.stdout.close()
 
     wall_ms = (time.monotonic() - started) * 1000.0
+    memory_kb = read_process_memory(process.pid) if process.poll() is None else {}
     stage_totals = {}
     for record in ready_report.get("records", []):
         name = str(record.get("stage", "unknown"))
@@ -89,6 +107,7 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
         "engineToReadyMs": round(float(ready_report.get("total_ms", 0.0)), 1),
         "completedStages": int(ready_report.get("completed_stages", 0)),
         "openStages": ready_report.get("open_stages", []),
+        "memoryKb": memory_kb,
         "stageTotalsMs": {key: round(value, 1) for key, value in stage_totals.items()},
     }
     print("[DesktopStartupBenchmark] " + json.dumps(result, sort_keys=True), flush=True)
@@ -128,6 +147,9 @@ def main():
             "runs": len(subset),
             "wallClockMs": median([item["wallClockMs"] for item in subset]),
             "engineToReadyMs": median([item["engineToReadyMs"] for item in subset]),
+            "medianRssKb": median([item.get("memoryKb", {}).get("VmRSS_kB", 0) for item in subset]),
+            "medianPeakRssKb": median([item.get("memoryKb", {}).get("VmHWM_kB", 0) for item in subset]),
+            "medianPssKb": median([item.get("memoryKb", {}).get("Pss_kB", 0) for item in subset]),
         }, sort_keys=True), flush=True)
 
 
