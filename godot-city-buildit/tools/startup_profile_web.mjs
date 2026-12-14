@@ -55,8 +55,9 @@ try {
         }
       });
       page.on('requestfailed', request => console.log('[StartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+      return cacheResponses;
     };
-    const visit = async (kind, page) => {
+    const visit = async (kind, page, cacheResponses) => {
       const started = Date.now();
       if (kind === 'cold') {
         const url = new URL(target);
