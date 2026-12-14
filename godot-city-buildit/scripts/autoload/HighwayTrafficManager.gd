@@ -173,14 +173,18 @@ func _populate_missing_vehicles() -> void:
 		counts[direction] = int(counts[direction]) + 1
 	for direction in [-1, 1]:
 		while int(counts[direction]) < VEHICLES_PER_DIRECTION:
-			var lane_index := int(counts[direction]) % LANE_OFFSETS.size()
+			# Restore the fleet in the least-populated lane and place the new
+			# vehicle halfway through that lane's largest circular gap. Never
+			# respawn a replacement on top of a car at the motorway boundary.
+			var lane_index := _get_least_populated_lane(direction)
+			var spawn_z := _get_largest_lane_gap_spawn_z(direction, lane_index)
 			var center_x := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
 			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
 			vehicle.name = "MotorwayReplacement_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", int(counts[direction]) + 1]
 			vehicle.vehicle_kind = "highway"
 			vehicle.highway_direction = direction
 			vehicle.ground_height = 0.19
-			vehicle.position = Vector3(center_x + LANE_OFFSETS[lane_index], 0.19, -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z)
+			vehicle.position = Vector3(center_x + LANE_OFFSETS[lane_index], 0.19, spawn_z)
 			world.add_child(vehicle)
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
@@ -192,6 +196,50 @@ func _populate_missing_vehicles() -> void:
 				"current_speed": HIGHWAY_SPEED * speed_factor
 			}
 			counts[direction] = int(counts[direction]) + 1
+
+func _get_least_populated_lane(direction: int) -> int:
+	var lane_counts: Array[int] = []
+	lane_counts.resize(LANE_OFFSETS.size())
+	lane_counts.fill(0)
+	for vehicle in _fleet:
+		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+			continue
+		var data: Dictionary = _vehicle_data.get(vehicle.get_instance_id(), {})
+		if int(data.get("direction", 0)) != direction:
+			continue
+		var lane := clampi(int(data.get("lane", 0)), 0, LANE_OFFSETS.size() - 1)
+		lane_counts[lane] += 1
+	var selected_lane := 0
+	for lane in range(1, lane_counts.size()):
+		if lane_counts[lane] < lane_counts[selected_lane]:
+			selected_lane = lane
+	return selected_lane
+
+func _get_largest_lane_gap_spawn_z(direction: int, lane: int) -> float:
+	var progress_positions: Array[float] = []
+	for vehicle in _fleet:
+		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+			continue
+		var data: Dictionary = _vehicle_data.get(vehicle.get_instance_id(), {})
+		if int(data.get("direction", 0)) != direction or int(data.get("lane", -1)) != lane:
+			continue
+		progress_positions.append(_get_longitudinal_progress(vehicle.position.z, direction))
+	if progress_positions.is_empty():
+		return -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
+	progress_positions.sort()
+	var largest_gap := -1.0
+	var spawn_progress := 0.0
+	for index in range(progress_positions.size()):
+		var current_progress := progress_positions[index]
+		var next_index := (index + 1) % progress_positions.size()
+		var next_progress := progress_positions[next_index]
+		var gap := next_progress - current_progress
+		if next_index == 0:
+			gap += HIGHWAY_LENGTH
+		if gap > largest_gap:
+			largest_gap = gap
+			spawn_progress = fposmod(current_progress + gap * 0.5, HIGHWAY_LENGTH)
+	return spawn_progress - HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z - spawn_progress
 
 
 func get_visual_fleet_diagnostics() -> Dictionary:
