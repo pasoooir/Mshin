@@ -321,7 +321,7 @@ func _create_mountain_backdrop() -> void:
 			float(wall.width), float(wall.depth), float(wall.height),
 			int(wall.width) + int(wall.depth),
 			tunnel_center_local_x if opens_highway_tunnel else 0.0,
-			31.5 if opens_highway_tunnel else 0.0,
+			21.0 if opens_highway_tunnel else 0.0,
 			30.0 if opens_highway_tunnel else 0.0,
 			13.0 if opens_highway_tunnel else 0.0,
 			str(wall.name) == "NorthPerimeter"

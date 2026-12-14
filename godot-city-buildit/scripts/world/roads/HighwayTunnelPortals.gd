@@ -6,7 +6,7 @@ class_name HighwayTunnelPortals
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_END_Z := 350.0
 const PORTAL_OFFSET_Z := 320.0
-const PORTAL_HALF_WIDTH := 31.5
+const PORTAL_HALF_WIDTH := 21.0
 const PORTAL_HEIGHT := 13.0
 const TUNNEL_LENGTH := 30.0
 const ARCH_SEGMENTS := 24
@@ -26,7 +26,7 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var portal_z := direction * PORTAL_OFFSET_Z
 	var end_z := direction * HIGHWAY_END_Z
 	var stone_material := _material(Color("#A69A82"), 0.96)
-	var inner_material := _material(Color("#3D403D"), 0.98)
+	var inner_material := _material(Color("#55564F"), 0.98)
 	var dark_material := _material(Color("#020304"), 1.0)
 	dark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -43,6 +43,8 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	_add_tunnel_lights(root, direction, portal_z)
 	_add_tunnel_collision(root, direction, portal_z)
 	_add_portal_rocks(root, direction, portal_z, rock_materials)
+	_add_mountain_mass(root, direction, portal_z, rock_materials)
+	_add_tunnel_lamp_fixtures(root, direction, portal_z)
 	_add_box(root, "TunnelRoadEndShadow_%s" % side, Vector3(HIGHWAY_CENTER_X, 0.19, end_z), Vector3(PORTAL_HALF_WIDTH * 2.0 - 1.0, 0.025, 0.12), dark_material)
 
 
@@ -156,8 +158,8 @@ static func _add_tunnel_lights(parent: Node3D, direction: float, portal_z: float
 		light.name = "TunnelLight_%s_%d" % [_side_name(direction), light_index]
 		light.position = Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 2.0, portal_z + direction * (5.0 + float(light_index) * 9.0))
 		light.light_color = Color("#FFDDA6")
-		light.light_energy = 0.72
-		light.omni_range = 20.0
+		light.light_energy = 1.25
+		light.omni_range = 18.0
 		light.shadow_enabled = false
 		parent.add_child(light)
 
@@ -183,6 +185,60 @@ static func _add_tunnel_collision(parent: Node3D, direction: float, portal_z: fl
 	body.add_child(roof_collision)
 	parent.add_child(body)
 
+
+
+static func _add_tunnel_lamp_fixtures(parent: Node3D, direction: float, portal_z: float) -> void:
+	var lamp_material := StandardMaterial3D.new()
+	lamp_material.albedo_color = Color("#FFE7B8")
+	lamp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lamp_material.emission_enabled = true
+	lamp_material.emission = Color("#FFCA78")
+	lamp_material.emission_energy_multiplier = 1.8
+	for index in range(LIGHT_COUNT_PER_TUNNEL):
+		var fixture := MeshInstance3D.new()
+		fixture.name = "TunnelLampFixture_%s_%d" % [_side_name(direction), index]
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.2, 0.18, 0.65)
+		fixture.mesh = mesh
+		fixture.position = Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 0.45, portal_z + direction * (5.0 + float(index) * 9.0))
+		fixture.material_override = lamp_material
+		fixture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(fixture)
+
+
+static func _add_mountain_mass(parent: Node3D, direction: float, portal_z: float, materials: Array[StandardMaterial3D]) -> void:
+	# Faceted boulder masses join the portal shoulders to the existing perimeter
+	# ridge. Their lower edges stay outside the clear 42 m tunnel aperture.
+	var side := _side_name(direction)
+	var mass := Node3D.new()
+	mass.name = "TunnelMountainMass_%s" % side
+	parent.add_child(mass)
+	var specs := [
+		{"offset": Vector3(-55.0, 14.0, 9.0), "scale": Vector3(32.0, 18.0, 30.0), "material": 0},
+		{"offset": Vector3(55.0, 14.0, 9.0), "scale": Vector3(32.0, 18.0, 30.0), "material": 1},
+		{"offset": Vector3(0.0, 39.0, 14.0), "scale": Vector3(55.0, 22.0, 34.0), "material": 2},
+		{"offset": Vector3(-82.0, 8.0, 29.0), "scale": Vector3(35.0, 24.0, 36.0), "material": 1},
+		{"offset": Vector3(82.0, 8.0, 29.0), "scale": Vector3(35.0, 24.0, 36.0), "material": 0}
+	]
+	for index in range(specs.size()):
+		var spec: Dictionary = specs[index]
+		var boulder := MeshInstance3D.new()
+		boulder.name = "TunnelMountainBoulder_%s_%d" % [side, index]
+		var mesh := SphereMesh.new()
+		mesh.radial_segments = 9
+		mesh.rings = 5
+		mesh.radius = 1.0
+		mesh.height = 1.6
+		boulder.mesh = mesh
+		boulder.position = Vector3(
+			HIGHWAY_CENTER_X + float(spec.offset.x),
+			float(spec.offset.y),
+			portal_z + direction * float(spec.offset.z)
+		)
+		boulder.scale = spec.scale
+		boulder.material_override = materials[int(spec.material)]
+		boulder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mass.add_child(boulder)
 
 static func _add_portal_rocks(parent: Node3D, direction: float, portal_z: float, materials: Array[StandardMaterial3D]) -> void:
 	var side := _side_name(direction)
