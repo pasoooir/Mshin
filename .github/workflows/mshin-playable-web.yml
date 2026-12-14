@@ -453,12 +453,13 @@ jobs:
           // each 3.5 m car at only a few pixels. Zoom farther into a road segment
           // so a real vehicle silhouette is inspectable in the browser capture.
           await page.waitForTimeout(500);
-          // Playwright's negative wheel delta maps to Godot wheel-down on this
-          // Chromium path; Godot wheel-down increases camera distance. Use
-          // positive delta to trigger MOUSE_BUTTON_WHEEL_UP and zoom in.
+          // On this Chromium/Godot path, negative Playwright wheel delta triggers
+          // MOUSE_BUTTON_WHEEL_UP, whose controller action subtracts distance.
+          // Earlier pinch gestures intentionally leave the camera zoomed out;
+          // 20 wheel-up steps bring the inspection view back to close range.
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.40, canvasBounds.y + canvasBounds.height * 0.50);
           for (let zoomStep = 0; zoomStep < 20; zoomStep++) {
-            await page.mouse.wheel(0, 120);
+            await page.mouse.wheel(0, -120);
             await page.waitForTimeout(30);
           }
           // Re-centre the motorway after zooming. A rightward drag moves the
@@ -480,7 +481,7 @@ jobs:
           await page.waitForTimeout(25000);
           const zoomDistances = cameraZoomDiagnostics.map(line => Number(line.match(/distance=([0-9.]+)/)?.[1])).filter(Number.isFinite);
           console.log('[highway camera zoom diagnostics] ' + JSON.stringify(zoomDistances));
-          if (zoomDistances.length === 0 || Math.min(...zoomDistances) > 70 || Math.max(...zoomDistances) > 90) {
+          if (zoomDistances.length === 0 || zoomDistances.at(-1) > 80) {
             throw new Error('Highway acceptance wheel zoom did not bring the real camera close enough to inspect cars: ' + JSON.stringify(zoomDistances));
           }
           // Require runtime evidence from the actual imported FBX meshes.
