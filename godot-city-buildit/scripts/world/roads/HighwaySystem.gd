@@ -164,16 +164,16 @@ static func _build_median_guardrail(parent: Node3D, segment: Vector2, segment_in
 		var rail := MeshInstance3D.new()
 		rail.name = "HighwayGuardrail_Beam_%d_%d" % [segment_index, rail_level]
 		var rail_mesh := BoxMesh.new()
-		rail_mesh.size = Vector3(0.18, 0.14, span_length)
+		rail_mesh.size = Vector3(0.34, 0.22, span_length)
 		rail.mesh = rail_mesh
-		rail.position = Vector3(HIGHWAY_CENTER_X, 0.86 + float(rail_level) * 0.28, center_z)
+		rail.position = Vector3(HIGHWAY_CENTER_X, 0.92 + float(rail_level) * 0.34, center_z)
 		rail.material_override = material
 		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rail)
 
 	# One MultiMesh keeps the regularly spaced steel posts inexpensive on mobile.
 	var post_mesh := BoxMesh.new()
-	post_mesh.size = Vector3(0.14, 0.72, 0.18)
+	post_mesh.size = Vector3(0.22, 1.05, 0.24)
 	var post_spacing := 4.0
 	var post_count := int(floor(span_length / post_spacing)) + 1
 	var posts := MultiMesh.new()
@@ -184,7 +184,7 @@ static func _build_median_guardrail(parent: Node3D, segment: Vector2, segment_in
 		var post_z := minf(segment.x + float(post_index) * post_spacing, segment.y)
 		posts.set_instance_transform(
 			post_index,
-			Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.96, post_z))
+			Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 1.12, post_z))
 		)
 	var post_instance := MultiMeshInstance3D.new()
 	post_instance.name = "HighwayGuardrail_Posts_%d" % segment_index
