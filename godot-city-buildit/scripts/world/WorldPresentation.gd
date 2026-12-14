@@ -19,7 +19,7 @@ const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
-const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
+const AirportDistrictScript = preload("res://scripts/world/AirportDistrict.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
@@ -715,7 +715,7 @@ func _is_build_overlay_active() -> bool:
 
 func _build_highway_landmark_district() -> void:
 	# Reuse locally authored LA showcase tower archetypes in a permanent 3D campus.
-	HighwayLandmarkDistrictScript.build(self)
+	AirportDistrictScript.build(self)
 
 
 func _build_coastal_highway() -> void:
