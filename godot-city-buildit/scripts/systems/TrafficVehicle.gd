@@ -304,6 +304,7 @@ func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -
 			continue
 		var relative_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
 		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
+		print("[TrafficVehicle][HighwayMeshPart] id=%s node=%s size=%s center=%s surfaces=%d" % [name, str(mesh_instance.get_path()), mesh_bounds.size, mesh_bounds.get_center(), mesh_instance.mesh.get_surface_count()])
 		if not has_bounds:
 			model_bounds = mesh_bounds
 			has_bounds = true
