@@ -193,14 +193,14 @@ static func _add_tunnel_lamp_fixtures(parent: Node3D, direction: float, portal_z
 	lamp_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lamp_material.emission_enabled = true
 	lamp_material.emission = Color("#FFCA78")
-	lamp_material.emission_energy_multiplier = 1.8
+	lamp_material.emission_energy_multiplier = 3.2
 	for index in range(LIGHT_COUNT_PER_TUNNEL):
 		var fixture := MeshInstance3D.new()
 		fixture.name = "TunnelLampFixture_%s_%d" % [_side_name(direction), index]
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(1.2, 0.18, 0.65)
+		mesh.size = Vector3(2.4, 0.24, 0.9)
 		fixture.mesh = mesh
-		fixture.position = Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 0.45, portal_z + direction * (5.0 + float(index) * 9.0))
+		fixture.position = Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 1.6, portal_z + direction * (5.0 + float(index) * 9.0))
 		fixture.material_override = lamp_material
 		fixture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(fixture)
@@ -233,7 +233,7 @@ static func _add_mountain_mass(parent: Node3D, direction: float, portal_z: float
 		boulder.position = Vector3(
 			HIGHWAY_CENTER_X + float(spec.offset.x),
 			float(spec.offset.y),
-			portal_z + direction * float(spec.offset.z)
+			portal_z - direction * float(spec.offset.z)
 		)
 		boulder.scale = spec.scale
 		boulder.material_override = materials[int(spec.material)]
@@ -257,7 +257,7 @@ static func _add_portal_rocks(parent: Node3D, direction: float, portal_z: float,
 		mesh.height = 1.6
 		rock.mesh = mesh
 		rock.scale = Vector3(2.2 + float(index % 3) * 0.6, 1.1 + float(index % 2) * 0.5, 1.6 + float(index % 2) * 0.45)
-		rock.position = Vector3(HIGHWAY_CENTER_X + spec.x * (PORTAL_HALF_WIDTH + 2.5 + float(index % 2) * 1.8), spec.y, portal_z + direction * spec.z)
+		rock.position = Vector3(HIGHWAY_CENTER_X + spec.x * (PORTAL_HALF_WIDTH + 2.5 + float(index % 2) * 1.8), spec.y, portal_z - direction * spec.z)
 		rock.material_override = materials[index % materials.size()]
 		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rock)

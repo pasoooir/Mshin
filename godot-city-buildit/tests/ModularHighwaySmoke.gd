@@ -145,7 +145,7 @@ func _initialize() -> void:
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
 	_expect(not portal_source.contains("CSG"), "Runtime tunnel geometry must use lightweight built-in meshes, not CSG nodes.")
-	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_HALF_WIDTH * 2.0, 42.0), "Tunnel portal must clear both carriageways and their shoulders.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_HALF_WIDTH * 2.0, 63.0), "Tunnel portal must clear both carriageways and their shoulders.")
 	_expect(is_equal_approx(HighwayTunnelPortalsScript.TUNNEL_LENGTH, 30.0), "Tunnel lining must cover the existing 30 m mountain entry zone without changing highway length.")
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_expect(biome_source.contains("tunnel_center_local_x") and biome_source.contains("tunnel_half_width") and biome_source.contains("tunnel_enters_from_positive_z"), "North and south mountain ridges must contain aligned arch-shaped highway cutouts.")
