@@ -31,6 +31,8 @@ jobs:
 
       - name: Static project validation
         run: python godot-city-buildit/tools/validate_project.py
+      - name: Audit runtime dependencies excluded from export
+        run: python3 godot-city-buildit/tools/validate_export_exclusions.py
 
       - name: Validate transparent PNG icon catalog
         run: python godot-city-buildit/tools/validate_icon_assets.py
