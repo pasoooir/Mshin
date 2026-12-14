@@ -22,7 +22,7 @@ try {
         if (line.includes('[StartupProfiler]')) console.log(line);
       });
       page.on('request', request => {
-        if (/\\.(pck|wasm)(?:$|\\?)/i.test(request.url())) {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(request.url())) {
           const headers = request.headers();
           console.log('[StartupBenchmark] REQUEST ' + JSON.stringify({
             url: request.url(),
@@ -33,7 +33,7 @@ try {
         }
       });
       page.on('response', response => {
-        if (/\\.(pck|wasm)(?:$|\\?)/i.test(response.url())) {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(response.url())) {
           const headers = response.headers();
           console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
             url: response.url(),
@@ -121,7 +121,7 @@ try {
         });
       });
       page.on('request', request => {
-        if (/\\.(pck|wasm)(?:$|\\?)/i.test(request.url())) {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(request.url())) {
           const headers = request.headers();
           console.log('[LiveStartupBenchmark] REQUEST ' + JSON.stringify({
             url: request.url(),
@@ -132,7 +132,7 @@ try {
         }
       });
       page.on('response', response => {
-        if (/\\.(pck|wasm)(?:$|\\?)/i.test(response.url())) {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(response.url())) {
           const headers = response.headers();
           console.log('[LiveStartupBenchmark] RESPONSE ' + JSON.stringify({
             url: response.url(),
