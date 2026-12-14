@@ -64,6 +64,8 @@ func _populate_initial_fleet() -> void:
 			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
 			vehicle.name = "MotorwayCar_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", index + 1]
 			vehicle.vehicle_kind = "highway"
+			vehicle.highway_direction = direction
+			vehicle.highway_direction = direction
 			vehicle.ground_height = 0.19
 			vehicle.position = Vector3(carriageway_center + lane_offset, 0.19, z_position)
 			world.add_child(vehicle)
