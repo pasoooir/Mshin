@@ -5,7 +5,7 @@ const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
-const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
+const AirportDistrictScript = preload("res://scripts/world/AirportDistrict.gd")
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
 
 
