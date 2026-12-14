@@ -25,7 +25,7 @@ const HIGHWAY_GRID_X: int = -42
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
 # Seven physical lanes per carriageway, measured from the highway centre line.
-const HIGHWAY_LANE_OFFSETS: Array[float] = [24.45, 20.75, 17.05, 13.35, 9.65, 5.95, 2.25]
+const HIGHWAY_LANE_OFFSETS: Array[float] = [5.55, 1.85, -1.85, -5.55]
 const EMERGENCY_SPAWN_INTERVAL: float = 12.0
 # City traffic decisions are less latency-sensitive than rendering and vehicle motion.
 # Keep vehicle motion per-frame, but schedule manager-wide scans at bounded rates.
