@@ -104,18 +104,12 @@ func _process(delta: float) -> void:
 			_update_junction_controllers(junction_delta)
 	if not vehicle_simulation_enabled:
 		return
-	# All ordinary public traffic now uses the highway -> city -> adjacent
-	# return carriageway loop. One scheduler and one global cap prevent a
-	# second city-only fleet from exceeding the empty-city traffic budget.
-	_highway_spawn_elapsed += delta
-	if _highway_spawn_elapsed >= HIGHWAY_SPAWN_INTERVAL:
-		_highway_spawn_elapsed = fmod(_highway_spawn_elapsed, HIGHWAY_SPAWN_INTERVAL)
-		if _active_highway_vehicle_count() < _get_highway_vehicle_limit() and _active_public_vehicle_count() < _get_public_vehicle_limit():
-			spawn_highway_vehicle_now()
+	# City traffic is isolated from the motorway fleet. It only creates trips
+	# from completed homes; HighwayTrafficManager owns all motorway vehicles.
 	_residential_spawn_elapsed += delta
 	if _residential_spawn_elapsed >= RESIDENTIAL_SPAWN_INTERVAL:
 		_residential_spawn_elapsed = fmod(_residential_spawn_elapsed, RESIDENTIAL_SPAWN_INTERVAL)
-		if _active_city_vehicle_count() < _get_residential_vehicle_limit() and _active_public_vehicle_count() < _get_public_vehicle_limit():
+		if _active_city_vehicle_count() < _get_public_vehicle_limit():
 			spawn_residential_vehicle_now()
 	_emergency_dispatch_scan_elapsed += delta
 	if _emergency_dispatch_scan_elapsed >= EMERGENCY_DISPATCH_SCAN_INTERVAL:
@@ -159,7 +153,8 @@ func _prune_vehicle_list() -> void:
 			break
 
 func _active_public_vehicle_count() -> int:
-	return _active_city_vehicle_count() + _active_highway_vehicle_count()
+	# Public city fleet only. Motorway vehicles are owned by their own manager.
+	return _active_city_vehicle_count()
 
 func _active_city_vehicle_count() -> int:
 	var count := 0
@@ -203,12 +198,10 @@ func _get_residential_vehicle_limit() -> int:
 	return maxi(1, _get_public_vehicle_limit() - _get_highway_vehicle_limit())
 
 func _get_public_vehicle_limit() -> int:
-	# Keep a visible baseline flow even before the player builds the city.
-	# Capacity grows gradually with real population, not with the number of
-	# road tiles, so an empty road grid cannot attract an oversized fleet.
+	# City vehicles are unlocked by actual residents, not by motorway demand.
 	var population := maxi(0, GameManager.population)
 	var population_bonus := int(float(population) / float(RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE))
-	return clampi(10 + population_bonus, 10, MAX_PUBLIC_VEHICLES)
+	return clampi(population_bonus, 0, MAX_PUBLIC_VEHICLES)
 
 func get_speed_multiplier_for_cell(_cell: Vector2i, vehicle_kind: String = "civilian") -> float:
 	return HIGHWAY_SPEED_MULTIPLIER if vehicle_kind == "highway" else CITY_SPEED_MULTIPLIER
@@ -1122,6 +1115,7 @@ func clear_active_vehicle() -> void:
 	_road_block_sources.clear()
 	_active_vehicle = null
 	_highway_spawn_elapsed = 0.0
+	HighwayTrafficManager.clear_active_vehicles()
 	_residential_spawn_elapsed = 0.0
 	_residential_home_cursor = 0
 	_highway_lane_cursor = 0
