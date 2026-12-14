@@ -115,7 +115,7 @@ static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
 
 static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, road_system: Node) -> void:
 	# One ordinary two-way city road crosses the existing motorway at grade.
-	# No ramps, bridge deck, piers, barriers, or changes to the 14 highway lanes.
+	# No ramps, bridge deck, piers, barriers, or changes to the eight highway lanes.
 	var crossing := GatewayConnectorScript.build(parent, road_system, asphalt)
 	if crossing == Vector3.ZERO:
 		push_error("[HighwaySystem] City/highway crossing could not be created.")
@@ -123,6 +123,7 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 
 static func _build_median(parent: Node3D) -> void:
 	# Leave a full-width, at-grade opening where the city connector crosses.
+	# The concrete base and attached steel guardrail form a no-drive median.
 	# The carriageways and all 8 traffic lanes remain unchanged.
 	var gateway_center_z: float = GatewayConnectorScript.get_gateway_center().z
 	var opening_half_length: float = (GatewayConnectorScript.ROAD_WIDTH + 1.0) * 0.5
@@ -133,6 +134,10 @@ static func _build_median(parent: Node3D) -> void:
 		Vector2(gateway_center_z + opening_half_length, highway_end)
 	]
 	var material := RoadMaterialsScript.make_concrete()
+	var guardrail_material := StandardMaterial3D.new()
+	guardrail_material.albedo_color = Color("#AAB4BA")
+	guardrail_material.roughness = 0.42
+	guardrail_material.metallic = 0.72
 	for index in range(median_ranges.size()):
 		var segment: Vector2 = median_ranges[index]
 		var segment_length := segment.y - segment.x
@@ -147,6 +152,46 @@ static func _build_median(parent: Node3D) -> void:
 		instance.material_override = material
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(instance)
+		_build_median_guardrail(parent, segment, index, guardrail_material)
+
+
+static func _build_median_guardrail(parent: Node3D, segment: Vector2, segment_index: int, material: Material) -> void:
+	var span_length := segment.y - segment.x
+	if span_length <= 1.0:
+		return
+	var center_z := (segment.x + segment.y) * 0.5
+	for rail_level in range(2):
+		var rail := MeshInstance3D.new()
+		rail.name = "HighwayGuardrail_Beam_%d_%d" % [segment_index, rail_level]
+		var rail_mesh := BoxMesh.new()
+		rail_mesh.size = Vector3(0.18, 0.14, span_length)
+		rail.mesh = rail_mesh
+		rail.position = Vector3(HIGHWAY_CENTER_X, 0.86 + float(rail_level) * 0.28, center_z)
+		rail.material_override = material
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(rail)
+
+	# One MultiMesh keeps the regularly spaced steel posts inexpensive on mobile.
+	var post_mesh := BoxMesh.new()
+	post_mesh.size = Vector3(0.14, 0.72, 0.18)
+	var post_spacing := 4.0
+	var post_count := int(floor(span_length / post_spacing)) + 1
+	var posts := MultiMesh.new()
+	posts.transform_format = MultiMesh.TRANSFORM_3D
+	posts.mesh = post_mesh
+	posts.instance_count = post_count
+	for post_index in range(post_count):
+		var post_z := minf(segment.x + float(post_index) * post_spacing, segment.y)
+		posts.set_instance_transform(
+			post_index,
+			Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X, 0.96, post_z))
+		)
+	var post_instance := MultiMeshInstance3D.new()
+	post_instance.name = "HighwayGuardrail_Posts_%d" % segment_index
+	post_instance.multimesh = posts
+	post_instance.material_override = material
+	post_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(post_instance)
 
 
 static func _build_lane_markings(parent: Node3D) -> void:

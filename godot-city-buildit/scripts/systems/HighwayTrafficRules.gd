@@ -6,6 +6,31 @@ const VEHICLE_LENGTH: float = 4.8
 const HARD_FOLLOWING_GAP: float = 40.0
 const COMFORT_FOLLOWING_GAP: float = 72.0
 
+# Motorway vehicles occupy a 1.8 m visual footprint. Keep the complete body
+# outside the 0.8 m median and retain a small safety margin on both edges.
+const HIGHWAY_CARRIAGEWAY_WIDTH: float = 14.8
+const HIGHWAY_MEDIAN_WIDTH: float = 0.8
+const HIGHWAY_VEHICLE_WIDTH: float = 1.8
+const HIGHWAY_EDGE_CLEARANCE: float = 0.25
+
+static func is_vehicle_center_inside_carriageway(
+	world_x: float,
+	direction: int,
+	highway_center_x: float,
+	carriageway_offset: float,
+	carriageway_width: float = HIGHWAY_CARRIAGEWAY_WIDTH,
+	median_width: float = HIGHWAY_MEDIAN_WIDTH,
+	vehicle_width: float = HIGHWAY_VEHICLE_WIDTH,
+	safety_clearance: float = HIGHWAY_EDGE_CLEARANCE
+) -> bool:
+	if direction == 0 or carriageway_width <= 0.0 or median_width < 0.0 or vehicle_width <= 0.0:
+		return false
+	var carriageway_center := highway_center_x + float(direction) * carriageway_offset
+	var lateral_distance := absf(world_x - carriageway_center)
+	var minimum_inner_center := median_width * 0.5 + vehicle_width * 0.5 + safety_clearance
+	var maximum_outer_center := carriageway_width * 0.5 - vehicle_width * 0.5 - safety_clearance
+	return lateral_distance >= minimum_inner_center and lateral_distance <= maximum_outer_center
+
 static func calculate_safe_highway_speed(cruise_speed: float, forward_gap: float) -> float:
 	var clear_gap := forward_gap - VEHICLE_LENGTH
 	if clear_gap <= HARD_FOLLOWING_GAP:

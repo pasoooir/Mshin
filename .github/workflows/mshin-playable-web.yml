@@ -470,8 +470,8 @@ jobs:
           await page.waitForTimeout(25000);
           console.log('[highway camera zoom diagnostics] ' + JSON.stringify(cameraZoomDiagnostics.slice(-8)));
           // Require runtime evidence from the actual imported FBX meshes.
-          // Fleet Node counts alone are insufficient: all 24 vehicles must
-          // report at least one visible MeshInstance3D surface.
+          // Fleet Node counts alone are insufficient: all 24 cars must remain
+          // renderable. A car inside either tunnel is intentionally occluded.
           const visualDiagnosticLine = highwayVisualDiagnostics.at(-1);
           if (!visualDiagnosticLine) {
             throw new Error('No runtime highway visual diagnostics were emitted by the WebGL build.');
@@ -482,13 +482,16 @@ jobs:
           catch (error) { throw new Error('Malformed highway visual diagnostics: ' + visualDiagnosticLine); }
           console.log('[highway visual diagnostics] ' + JSON.stringify(visualDiagnostic));
           if (visualDiagnostic.active !== 24 || visualDiagnostic.eastbound !== 12 || visualDiagnostic.westbound !== 12
-            || visualDiagnostic.renderable !== 24 || visualDiagnostic.visible_in_tree !== 24 || visualDiagnostic.visible_meshes !== 24
+            || visualDiagnostic.renderable !== 24
+            || visualDiagnostic.visible_in_tree + visualDiagnostic.tunnel_hidden !== 24
+            || visualDiagnostic.visible_meshes !== 24
             || !visualDiagnostic.viewport_size
             || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction < 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
             || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction > 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
             || visualDiagnostic.eastbound_distance < 100 || visualDiagnostic.westbound_distance < 100
             || visualDiagnostic.missing_visuals?.length
-            || visualDiagnostic.lane_violations?.length) {
+            || visualDiagnostic.lane_violations?.length
+            || visualDiagnostic.guardrail_violations?.length) {
             throw new Error('Highway fleet failed real visual-mesh/lane contract: ' + JSON.stringify(visualDiagnostic));
           }
           // Re-apply the CI-only motorway camera after earlier touch-control
