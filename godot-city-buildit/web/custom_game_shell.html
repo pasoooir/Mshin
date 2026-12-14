@@ -235,6 +235,7 @@
           ]);
           if (result === null) {
             console.warn('Mshin cache preparation exceeded 1500 ms; starting the game without waiting for offline caching.');
+            window.__mshinCachePreparationTimedOutAt = performance.now();
             window.__mshinCacheWorkerControlled = Boolean(navigator.serviceWorker.controller);
             return false;
           }
@@ -249,7 +250,9 @@
       }
 
       const engine = new Engine(config);
-      prepareGameCache().then(() => engine.startGame({
+      prepareGameCache().then(() => {
+        window.__mshinEngineStartCalledAt = performance.now();
+        return engine.startGame({
         canvas: document.getElementById('canvas'),
         onProgress(current, total) {
           if (engineStarted) return;
@@ -268,7 +271,8 @@
             progressFill.style.width = '24%';
           }
         }
-      })).then(() => {
+        });
+      }).then(() => {
         engineStarted = true;
         startupProfile.engineStartedAt = performance.now();
         startupProfile.ready = gameReady;
