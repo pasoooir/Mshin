@@ -26,6 +26,20 @@ def median(values):
     return round(statistics.median(values), 1) if values else None
 
 
+def get_process_pid(package):
+    output = adb("shell", "pidof", package, check=False, timeout=15).stdout.strip()
+    return output.split()[0] if output else None
+
+
+def wait_for_process_exit(package, timeout_seconds=10):
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if get_process_pid(package) is None:
+            return
+        time.sleep(0.2)
+    raise RuntimeError(f"Android package {package} did not stop after force-stop.")
+
+
 def read_memory(package):
     output = adb("shell", "dumpsys", "meminfo", package, timeout=30).stdout
     result = {}
@@ -36,24 +50,20 @@ def read_memory(package):
             result["totalPssKb"] = int(pss.group(1).replace(",", ""))
         if graphics:
             result["graphicsPssKb"] = int(graphics.group(1).replace(",", ""))
+    if result.get("totalPssKb", 0) <= 0:
+        raise RuntimeError(f"Android memory profile did not find a live process for {package}:\n{output}")
     return result
 
 
 def launch_and_measure(package, kind, run_number, timeout_seconds):
     adb("shell", "am", "force-stop", package, check=False)
+    wait_for_process_exit(package)
     if kind == "cold":
         cleared = adb("shell", "pm", "clear", package, timeout=60).stdout
         if "Success" not in cleared:
             raise RuntimeError("Android pm clear failed: " + cleared)
 
     adb("logcat", "-c", timeout=15)
-    logcat = subprocess.Popen(
-        ["adb", "logcat", "-v", "epoch"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
     lines = []
     stage_records = []
     frame_yields = []
@@ -65,8 +75,8 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
             log_lines.put(log_line.rstrip())
         log_lines.put(None)
 
-    reader = threading.Thread(target=pump_logcat, daemon=True)
-    reader.start()
+    reader = None
+    logcat = None
     started = time.monotonic()
     try:
         launch = adb(
@@ -76,6 +86,28 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
         )
         if launch.returncode != 0:
             raise RuntimeError("Android launcher failed: " + launch.stdout + launch.stderr)
+
+        pid_deadline = time.monotonic() + 15
+        process_pid = None
+        while time.monotonic() < pid_deadline:
+            process_pid = get_process_pid(package)
+            if process_pid:
+                break
+            time.sleep(0.1)
+        if not process_pid:
+            raise RuntimeError(f"Android launcher did not create a process for {package}.")
+
+        # Filter logcat by this launch's PID so a previous process's READY
+        # marker can never be mistaken for the current cold/warm measurement.
+        logcat = subprocess.Popen(
+            ["adb", "logcat", "-v", "epoch", f"--pid={process_pid}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        reader = threading.Thread(target=pump_logcat, daemon=True)
+        reader.start()
 
         while time.monotonic() - started < timeout_seconds:
             try:
@@ -112,9 +144,11 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
                 f"{kind} Android run {run_number} did not reach READY in "
                 f"{timeout_seconds}s.\n" + "\n".join(lines[-100:])
             )
+        if get_process_pid(package) != process_pid:
+            raise RuntimeError(f"Android process {process_pid} exited before READY could be validated.")
         memory = read_memory(package)
     finally:
-        if logcat.poll() is None:
+        if logcat is not None and logcat.poll() is None:
             logcat.terminate()
             try:
                 logcat.wait(timeout=5)
@@ -122,13 +156,16 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
                 logcat.kill()
                 logcat.wait(timeout=5)
         reader.join(timeout=5)
-        if logcat.stdout:
+        if reader is not None:
+            reader.join(timeout=5)
+        if logcat is not None and logcat.stdout:
             logcat.stdout.close()
 
     wall_ms = (time.monotonic() - started) * 1000.0
     result = {
         "kind": kind,
         "run": run_number,
+        "pid": process_pid,
         "wallClockMs": round(wall_ms, 1),
         "engineToReadyMs": round(float(ready.get("total_ms", 0.0)), 1),
         "completedStages": int(ready.get("completed_stages", 0)),
@@ -148,8 +185,14 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
         "frameYieldsMs": frame_yields,
         "memoryKb": memory,
     }
+    if wall_ms + 1000.0 < float(ready.get("total_ms", 0.0)):
+        raise RuntimeError(
+            f"Android run {run_number} received a stale or invalid READY marker: "
+            f"game={ready.get('total_ms')}ms wall={wall_ms:.1f}ms pid={process_pid}"
+        )
     print("[AndroidStartupBenchmark] " + json.dumps(result, sort_keys=True), flush=True)
     adb("shell", "am", "force-stop", package, check=False)
+    wait_for_process_exit(package)
     return result
 
 
