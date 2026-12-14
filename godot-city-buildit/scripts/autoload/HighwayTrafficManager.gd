@@ -6,6 +6,10 @@ const CARRIAGEWAY_OFFSET: float = 7.8
 const HIGHWAY_LENGTH: float = 700.0
 const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5
 const HIGHWAY_SPEED: float = 33.3333333
+const VEHICLE_LENGTH: float = 4.8
+const HARD_FOLLOWING_GAP: float = 24.0
+const COMFORT_FOLLOWING_GAP: float = 42.0
+const HIGHWAY_CRUISE_FACTORS: Array[float] = [0.94, 1.02, 0.98, 1.05, 0.96, 1.00, 1.04, 0.93, 1.01, 0.97, 1.06, 0.95]
 const VEHICLES_PER_DIRECTION: int = 12
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
 const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
@@ -29,6 +33,9 @@ func _process(delta: float) -> void:
 		_populate_initial_fleet()
 		if _fleet.is_empty():
 			return
+	# Calculate every follower's gap from the same frame snapshot before any
+	# vehicle moves. This avoids update-order advantages inside the fleet loop.
+	var frame_speeds: Dictionary = {}
 	for vehicle in _fleet:
 		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
 			continue
@@ -36,8 +43,28 @@ func _process(delta: float) -> void:
 		if data.is_empty():
 			continue
 		var direction := int(data.get("direction", 1))
-		_distance_by_direction[direction] = float(_distance_by_direction.get(direction, 0.0)) + HIGHWAY_SPEED * delta
-		vehicle.position.z += float(direction) * HIGHWAY_SPEED * delta
+		var lane := int(data.get("lane", 0))
+		var cruise_speed := HIGHWAY_SPEED * float(data.get("speed_factor", 1.0))
+		var forward_gap := _get_forward_gap(vehicle, direction, lane)
+		var safe_target := calculate_safe_highway_speed(cruise_speed, forward_gap)
+		var previous_speed := float(data.get("current_speed", cruise_speed))
+		# Braking is immediate when headway shrinks; acceleration is deliberately
+		# slower so a vehicle cannot surge into a newly formed queue.
+		var next_speed := safe_target if safe_target < previous_speed else move_toward(previous_speed, safe_target, 2.0 * delta)
+		frame_speeds[vehicle.get_instance_id()] = next_speed
+	for vehicle in _fleet:
+		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+			continue
+		var vehicle_id := vehicle.get_instance_id()
+		var data: Dictionary = _vehicle_data.get(vehicle_id, {})
+		if data.is_empty():
+			continue
+		var direction := int(data.get("direction", 1))
+		var speed := float(frame_speeds.get(vehicle_id, 0.0))
+		data["current_speed"] = speed
+		_vehicle_data[vehicle_id] = data
+		_distance_by_direction[direction] = float(_distance_by_direction.get(direction, 0.0)) + speed * delta
+		vehicle.position.z += float(direction) * speed * delta
 		var reached_end := vehicle.position.z >= HIGHWAY_EDGE_Z if direction > 0 else vehicle.position.z <= -HIGHWAY_EDGE_Z
 		if reached_end:
 			vehicle.position.z = -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
@@ -47,6 +74,36 @@ func _process(delta: float) -> void:
 	if _diagnostic_elapsed >= 5.0:
 		_diagnostic_elapsed = 0.0
 		print("[HighwayTrafficManager][VisualAcceptance] %s" % JSON.stringify(get_visual_fleet_diagnostics()))
+
+static func calculate_safe_highway_speed(cruise_speed: float, forward_gap: float) -> float:
+	# forward_gap is measured between vehicle centres along the same lane.
+	# Subtract the lead vehicle length before applying the safety envelope.
+	var clear_gap := forward_gap - VEHICLE_LENGTH
+	if clear_gap <= HARD_FOLLOWING_GAP:
+		return 0.0
+	if clear_gap >= COMFORT_FOLLOWING_GAP:
+		return maxf(0.0, cruise_speed)
+	var headway_ratio := (clear_gap - HARD_FOLLOWING_GAP) / (COMFORT_FOLLOWING_GAP - HARD_FOLLOWING_GAP)
+	return maxf(0.0, cruise_speed) * clampf(headway_ratio, 0.0, 1.0)
+
+func _get_forward_gap(vehicle: TrafficVehicle, direction: int, lane: int) -> float:
+	var current_progress := _get_longitudinal_progress(vehicle.position.z, direction)
+	var nearest_gap := HIGHWAY_LENGTH
+	for other in _fleet:
+		if other == vehicle or not is_instance_valid(other) or other.is_queued_for_deletion():
+			continue
+		var other_data: Dictionary = _vehicle_data.get(other.get_instance_id(), {})
+		if int(other_data.get("direction", 0)) != direction or int(other_data.get("lane", -1)) != lane:
+			continue
+		var other_progress := _get_longitudinal_progress(other.position.z, direction)
+		var gap := fposmod(other_progress - current_progress, HIGHWAY_LENGTH)
+		if gap > 0.01:
+			nearest_gap = minf(nearest_gap, gap)
+	return nearest_gap
+
+func _get_longitudinal_progress(world_z: float, direction: int) -> float:
+	var progress := world_z + HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z - world_z
+	return clampf(progress, 0.0, HIGHWAY_LENGTH)
 
 func _populate_initial_fleet() -> void:
 	if not _fleet.is_empty():
@@ -70,7 +127,12 @@ func _populate_initial_fleet() -> void:
 			world.add_child(vehicle)
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
-			_vehicle_data[vehicle.get_instance_id()] = {"direction": direction, "lane": lane_index}
+			_vehicle_data[vehicle.get_instance_id()] = {
+				"direction": direction,
+				"lane": lane_index,
+				"speed_factor": HIGHWAY_CRUISE_FACTORS[index],
+				"current_speed": HIGHWAY_SPEED * HIGHWAY_CRUISE_FACTORS[index]
+			}
 	print("[HighwayTrafficManager] Spawned %d independent motorway vehicles (%d per direction)" % [TOTAL_HIGHWAY_VEHICLES, VEHICLES_PER_DIRECTION])
 	call_deferred("_log_visual_fleet_diagnostics")
 
@@ -122,7 +184,13 @@ func _populate_missing_vehicles() -> void:
 			world.add_child(vehicle)
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
-			_vehicle_data[vehicle.get_instance_id()] = {"direction": direction, "lane": lane_index}
+			var speed_factor := HIGHWAY_CRUISE_FACTORS[posmod(int(counts[direction]), HIGHWAY_CRUISE_FACTORS.size())]
+			_vehicle_data[vehicle.get_instance_id()] = {
+				"direction": direction,
+				"lane": lane_index,
+				"speed_factor": speed_factor,
+				"current_speed": HIGHWAY_SPEED * speed_factor
+			}
 			counts[direction] = int(counts[direction]) + 1
 
 
