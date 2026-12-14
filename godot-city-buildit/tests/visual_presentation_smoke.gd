@@ -76,36 +76,36 @@ func _ready() -> void:
 			return
 		tower_model.queue_free()
 	await get_tree().process_frame
-	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
-	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	for landmark_contract in [
-		"preload(\"res://assets/models/residential/la_glass_tower.tscn\")",
-		"preload(\"res://assets/models/residential/la_dome_tower.tscn\")",
-		"preload(\"res://assets/models/commercial/la_office_tower.tscn\")",
-		"TOWER_SCENES[index].instantiate()",
-		"BillboardEmissiveDisplay",
-		"BillboardSteelLeg_"
+	var airport_source := FileAccess.get_file_as_string("res://scripts/world/AirportDistrict.gd")
+	var world_source_for_airport := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	for airport_contract in [
+		"class_name AirportDistrict",
+		"const FOOTPRINT := Vector2(90.0, 124.0)",
+		"func _build_airfield()",
+		"func _build_runway_markings()",
+		"func _build_taxiways()",
+		"func _build_terminal()",
+		"func _build_aircraft()",
+		"PassengerJet_A",
+		"PassengerJet_B",
+		"AirportShuttle_"
 	]:
-		if not landmark_source.contains(landmark_contract):
-			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
+		if not airport_source.contains(airport_contract):
+			push_error("[VisualPresentationSmoke] Airport district implementation is incomplete: " + airport_contract)
 			get_tree().quit(1)
 			return
-	if landmark_source.contains("StylizedFoliageSystem") or landmark_source.contains("LandmarkLowPolyFoliage") or landmark_source.contains("_build_landscaping"):
-		push_error("[VisualPresentationSmoke] Landmark district must not generate vegetation meshes")
+	if not world_source_for_airport.contains("AirportDistrictScript.build(self)") or world_source_for_airport.contains("HighwayLandmarkDistrictScript.build(self)"):
+		push_error("[VisualPresentationSmoke] The airport must replace the prebuilt tower campus in the live world")
 		get_tree().quit(1)
 		return
-	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)"):
-		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation")
-		get_tree().quit(1)
-		return
+	var airport_east_edge := AirportDistrictScript.AIRPORT_CENTER.x + AirportDistrictScript.FOOTPRINT.x * 0.5
 	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
-	var billboard_east_edge := HighwayLandmarkDistrictScript.BILLBOARD_POSITION.x + 1.6
-	if billboard_east_edge >= highway_west_clear_edge:
-		push_error("[VisualPresentationSmoke] Billboard foundation must remain outside the motorway shoulder and safety edge")
+	if airport_east_edge >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Airport must remain outside the motorway shoulder and safety edge")
 		get_tree().quit(1)
 		return
-	if HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + 41.0 >= highway_west_clear_edge:
-		push_error("[VisualPresentationSmoke] Landmark campus must remain on the western side of the motorway")
+	if AirportDistrictScript.FOOTPRINT.y < 120.0 or AirportDistrictScript.FOOTPRINT.x < 88.0:
+		push_error("[VisualPresentationSmoke] Airport footprint must fit the former tower campus without shrinking the airfield")
 		get_tree().quit(1)
 		return
 	# Every visible inland field must belong to the same expandable city domain.
