@@ -461,6 +461,19 @@ jobs:
             await page.mouse.wheel(0, -120);
             await page.waitForTimeout(30);
           }
+          // Re-centre the motorway after zooming. A rightward drag moves the
+          // camera target left in world space, bringing the west/east carriageways
+          // from the left edge into the central inspection area.
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [touch(11, centerX, centerY)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [touch(11, centerX + 300, centerY)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          await page.waitForTimeout(500);
           // Allow the independent motorway scheduler to populate the full
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
