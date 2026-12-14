@@ -236,12 +236,14 @@
           if (result === null) {
             console.warn('Mshin cache preparation exceeded 1500 ms; starting the game without waiting for offline caching.');
             window.__mshinCachePreparationTimedOutAt = performance.now();
+            phase.textContent = 'Starting game without waiting for offline cache…';
             window.__mshinCacheWorkerControlled = Boolean(navigator.serviceWorker.controller);
             return false;
           }
           return result;
         } catch (error) {
           console.warn('Mshin cache worker unavailable; continuing with network loading.', error);
+          phase.textContent = 'Starting game without offline cache…';
           window.__mshinCacheWorkerControlled = false;
           return false;
         } finally {
