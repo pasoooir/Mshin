@@ -315,11 +315,16 @@ func _create_mountain_backdrop() -> void:
 			wall_position.z
 		)
 		ridge.rotation.y = float(wall.yaw)
+		var opens_highway_tunnel := str(wall.name) in ["NorthPerimeter", "SouthPerimeter"]
+		var tunnel_center_local_x := -85.0 - WORLD_CENTER_X
 		ridge.mesh = _build_ridge_mesh(
-			float(wall.width),
-			float(wall.depth),
-			float(wall.height),
-			int(wall.width) + int(wall.depth)
+			float(wall.width), float(wall.depth), float(wall.height),
+			int(wall.width) + int(wall.depth),
+			tunnel_center_local_x if opens_highway_tunnel else 0.0,
+			31.5 if opens_highway_tunnel else 0.0,
+			30.0 if opens_highway_tunnel else 0.0,
+			13.0 if opens_highway_tunnel else 0.0,
+			str(wall.name) == "NorthPerimeter"
 		)
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -331,35 +336,60 @@ func _create_mountain_backdrop() -> void:
 		add_child(ridge)
 
 
-func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
-	const SEGMENTS := 40
-	const ROWS := 10
+func _build_ridge_mesh(
+	width: float, depth: float, height: float, seed_value: int,
+	tunnel_center_x: float = 0.0, tunnel_half_width: float = 0.0,
+	tunnel_depth: float = 0.0, tunnel_arch_height: float = 0.0,
+	tunnel_enters_from_positive_z: bool = false
+) -> ArrayMesh:
+	const BASE_SEGMENTS := 80
+	const ROWS := 24
+	var x_samples := PackedFloat32Array()
+	for segment in range(BASE_SEGMENTS + 1):
+		x_samples.append((float(segment) / float(BASE_SEGMENTS) - 0.5) * width)
+	if tunnel_half_width > 0.0:
+		for sample in range(41):
+			var ratio := float(sample) / 40.0
+			x_samples.append(tunnel_center_x - tunnel_half_width + ratio * tunnel_half_width * 2.0)
+	x_samples.sort()
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	for row in range(ROWS + 1):
 		var depth_ratio := float(row) / float(ROWS)
 		var depth_shape := sin(depth_ratio * PI)
-		for segment in range(SEGMENTS + 1):
-			var u := float(segment) / float(SEGMENTS)
-			var x := (u - 0.5) * width
+		for x in x_samples:
+			var u := (x / width) + 0.5
 			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
-			# Keep substantial peak height at both ends of each wall. The former
-			# zero-height envelope tapered every ridge to ground at the rectangle
-			# corners, leaving diagonal horizon views with no visible mountain.
 			var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
 			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
 			var peak_shape := peak_envelope * secondary_peaks * (0.88 + peak_noise)
 			var y := height * peak_shape * depth_shape
-			var z := (depth_ratio - 0.5) * depth
-			vertices.append(Vector3(x, y, z))
+			vertices.append(Vector3(x, y, (depth_ratio - 0.5) * depth))
 			colors.append(_mountain_color(clampf(y / maxf(height, 0.001), 0.0, 1.0)))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(ROWS):
-		for segment in range(SEGMENTS):
-			var a := row * (SEGMENTS + 1) + segment
+		var depth_ratio := (float(row) + 0.5) / float(ROWS)
+		var distance_from_inner_face := (1.0 - depth_ratio) * depth if tunnel_enters_from_positive_z else depth_ratio * depth
+		for segment in range(x_samples.size() - 1):
+			var x0 := x_samples[segment]
+			var x1 := x_samples[segment + 1]
+			var center_x := (x0 + x1) * 0.5
+			var tunnel_opening := false
+			if tunnel_half_width > 0.0 and distance_from_inner_face <= tunnel_depth and absf(center_x - tunnel_center_x) < tunnel_half_width:
+				var normalized_x := clampf(absf(center_x - tunnel_center_x) / tunnel_half_width, 0.0, 1.0)
+				var arch_ceiling := 0.7 + tunnel_arch_height * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+				var u := (center_x / width) + 0.5
+				var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
+				var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
+				var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
+				var surface_height := height * peak_envelope * secondary_peaks * (0.88 + peak_noise) * sin(depth_ratio * PI)
+				tunnel_opening = surface_height <= arch_ceiling
+			if tunnel_opening:
+				continue
+			var a := row * x_samples.size() + segment
 			var b := a + 1
-			var c := a + SEGMENTS + 1
+			var c := a + x_samples.size()
 			var d := c + 1
 			for vertex_index in [a, c, b, b, c, d]:
 				surface.set_color(colors[vertex_index])

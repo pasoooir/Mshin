@@ -130,15 +130,30 @@ func _initialize() -> void:
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
 		"const HIGHWAY_END_Z := 350.0",
-		"const PORTAL_OFFSET_Z := 338.0",
+		"const PORTAL_OFFSET_Z := 320.0",
+		"const TUNNEL_LENGTH := 30.0",
 		"func _add_arch_ring(",
 		"func _add_dark_arch(",
 		"func _add_tunnel_interior(",
+		"func _add_tunnel_ceiling(",
+		"func _add_tunnel_collision(",
 		"TunnelPortalStone_",
-		"TunnelRoadEndShadow_"
+		"TunnelExitDarkArch_",
+		"TunnelCeiling_",
+		"TunnelLight_",
+		"TunnelCollision_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
-	_expect(not portal_source.contains("_add_hill(root"), "Tunnel mountain mass must use the imported 3D mountain asset, not placeholder sphere hills.")
+	_expect(not portal_source.contains("CSG"), "Runtime tunnel geometry must use lightweight built-in meshes, not CSG nodes.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_HALF_WIDTH * 2.0, 63.0), "Tunnel portal must clear both carriageways and their shoulders.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.TUNNEL_LENGTH, 30.0), "Tunnel lining must cover the existing 30 m mountain entry zone without changing highway length.")
+	var tunnel_test_parent := Node3D.new()
+	var built_portals := HighwayTunnelPortalsScript.build(tunnel_test_parent)
+	_expect(built_portals.get_node_or_null("TunnelCollision_North") is StaticBody3D and built_portals.get_node_or_null("TunnelCollision_South") is StaticBody3D, "Both tunnel mouths must have physical wall/roof collision geometry.")
+	_expect(built_portals.get_node_or_null("TunnelCeiling_North") is MeshInstance3D and built_portals.get_node_or_null("TunnelCeiling_South") is MeshInstance3D, "Both tunnel directions must have a continuous 3D arched ceiling.")
+	_expect(built_portals.get_node_or_null("TunnelExitDarkArch_North") is MeshInstance3D and built_portals.get_node_or_null("TunnelExitDarkArch_South") is MeshInstance3D, "Both tunnel directions must terminate in a dark, enclosed portal.")
+	tunnel_test_parent.free()
+	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
