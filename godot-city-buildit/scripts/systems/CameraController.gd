@@ -88,7 +88,7 @@ func _focus_highway_acceptance() -> void:
 	var target := _clamp_world_target(Vector3(-85.0, global_position.y, 0.0))
 	focus_target = target
 	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
-	_start_focus_tween(target, 68.0, 0.0, 38.0, 0.8)
+	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
@@ -447,7 +447,7 @@ func _is_road_mode() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _highway_acceptance_enabled and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8:
-		focus_on(Vector3(-85.0, 0.0, 0.0), 55.0)
+		_focus_highway_acceptance()
 		return
 	# Road drawing owns the complete world gesture stream while construction is active.
 	# Let CityInput/RoadSystem receive every touch unchanged; never pinch/pan through a road stroke.
