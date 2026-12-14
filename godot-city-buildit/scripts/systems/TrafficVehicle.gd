@@ -341,7 +341,7 @@ func _refresh_highway_visual_diagnostics(imported_model: Node3D) -> void:
 	var meshes: Array[MeshInstance3D] = []
 	_collect_highway_meshes(imported_model, meshes)
 	for mesh_instance in meshes:
-		if mesh_instance.mesh != null and mesh_instance.visible and mesh_instance.mesh.get_surface_count() > 0:
+		if mesh_instance.mesh != null and mesh_instance.is_visible_in_tree() and mesh_instance.mesh.get_surface_count() > 0:
 			highway_visual_mesh_count += 1
 	highway_visual_ready = highway_visual_mesh_count > 0
 
