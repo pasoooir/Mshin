@@ -169,7 +169,7 @@ jobs:
   android-debug-export:
     name: Export and verify Android Debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -282,6 +282,32 @@ jobs:
           grep -Fq "package: name='com.pasoo.citybuildit'" <<< "$BADGING"
           grep -Fq "application-label:'Pasoo City BuildIt'" <<< "$BADGING"
           sha256sum "$APK"
+
+      - name: Generate CI-only Android x86_64 emulator preset
+        run: python3 godot-city-buildit/tools/create_android_emulator_preset.py
+
+      - name: Export Android emulator benchmark APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="$GITHUB_WORKSPACE/godot-city-buildit/build/android/PasooCityBuildIt-Emulator.apk"
+          mkdir -p "$(dirname "$APK_PATH")"
+          godot --headless --path godot-city-buildit --export-debug "Android Emulator CI" "$APK_PATH"
+          test -s "$APK_PATH"
+
+      - name: Profile Android cold and warm startup on x86_64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r godot-city-buildit/build/android/PasooCityBuildIt-Emulator.apk
+            python3 godot-city-buildit/tools/android_startup_profile.py --package com.pasoo.citybuildit --runs 3 --timeout-seconds 180
 
       - name: Upload Android Debug APK artifact
         uses: actions/upload-artifact@v4
