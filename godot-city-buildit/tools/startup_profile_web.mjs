@@ -1,0 +1,232 @@
+import { chromium } from 'playwright';
+
+const target = process.argv[2];
+const liveTarget = process.argv[3] || null;
+if (!target) throw new Error('Usage: node startup_profile_web.mjs <game-index-url> [live-game-index-url]');
+const browser = await chromium.launch({
+  headless: true,
+  timeout: 30000,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader']
+});
+const results = [];
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? null;
+};
+try {
+  for (let run = 1; run <= 3; run++) {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+    const attachDiagnostics = page => {
+      const cacheResponses = [];
+      page.on('console', message => {
+        const line = message.text();
+        if (line.includes('[StartupProfiler]')) console.log(line);
+      });
+      page.on('request', request => {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(request.url())) {
+          const headers = request.headers();
+          console.log('[StartupBenchmark] REQUEST ' + JSON.stringify({
+            url: request.url(),
+            cacheControl: headers['cache-control'] || null,
+            pragma: headers.pragma || null,
+            resourceType: request.resourceType()
+          }));
+        }
+      });
+      page.on('response', response => {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(response.url())) {
+          const headers = response.headers();
+          const cacheStatus = headers['x-mshin-cache'] || null;
+          cacheResponses.push({
+            url: response.url(),
+            cacheStatus,
+            fromServiceWorker: response.fromServiceWorker()
+          });
+          console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
+            url: response.url(),
+            status: response.status(),
+            cacheStatus,
+            fromServiceWorker: response.fromServiceWorker(),
+            cacheControl: headers['cache-control'] || null,
+            contentEncoding: headers['content-encoding'] || null,
+            etag: headers.etag || null,
+            contentLength: headers['content-length'] || null
+          }));
+        }
+      });
+      page.on('requestfailed', request => console.log('[StartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+    };
+    const visit = async (kind, page) => {
+      const started = Date.now();
+      if (kind === 'cold') {
+        const url = new URL(target);
+        url.searchParams.set('startup_profile_run', String(run));
+        await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+      } else {
+        // A second page in the same context performs a normal navigation and
+        // shares the browser cache populated by the cold page. page.reload()
+        // forces revalidation and is not a valid warm-cache measurement.
+        await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      }
+      await page.waitForFunction(() => window.__mshinStartupProfile?.ready === true, null, { timeout: 120000 });
+      const snapshot = await page.evaluate(() => ({
+        ...window.__mshinStartupProfile.snapshot(),
+        cacheWorkerControlled: Boolean(window.__mshinCacheWorkerControlled)
+      }));
+      const coreCacheResponses = cacheResponses.filter(item => /\.(?:pck|wasm)$/i.test(item.url));
+      const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot, coreCacheResponses };
+      results.push(result);
+      console.log('[StartupBenchmark] ' + JSON.stringify(result));
+      return result;
+    };
+    const coldPage = await context.newPage();
+    const coldCacheResponses = attachDiagnostics(coldPage);
+    const coldResult = await visit('cold', coldPage, coldCacheResponses);
+    // Stop the cold game before launching the warm copy. Keeping two live
+    // WebGL games in one browser context serializes GPU work and invalidates
+    // the warm-start timing, while closing a page preserves the context cache.
+    await coldPage.close();
+    const warmPage = await context.newPage();
+    const warmCacheResponses = attachDiagnostics(warmPage);
+    const warmResult = await visit('warm', warmPage, warmCacheResponses);
+    const coreAssets = ['pck', 'wasm'];
+    const coldMissesVerified = coreAssets.every(ext => coldResult.coreCacheResponses.some(item =>
+      item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'MISS'
+    ));
+    const warmHitsVerified = coreAssets.every(ext => warmResult.coreCacheResponses.some(item =>
+      item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'HIT'
+    ));
+    const cacheWarmVerified = coldResult.cacheWorkerControlled && warmResult.cacheWorkerControlled
+      && coldMissesVerified && warmHitsVerified;
+    console.log('[StartupBenchmark] CACHE ' + JSON.stringify({
+      run,
+      cacheWarmVerified,
+      cacheWorkerControlled: warmResult.cacheWorkerControlled,
+      coldMissesVerified,
+      warmHitsVerified,
+      coldCacheResponses: coldResult.coreCacheResponses,
+      warmCacheResponses: warmResult.coreCacheResponses,
+      coldBytes: coldResult.totalResourceTransferBytes,
+      warmBytes: warmResult.totalResourceTransferBytes
+    }));
+    await warmPage.close();
+    if (!cacheWarmVerified) {
+      throw new Error('Warm WebGL startup did not report service-worker HIT for both PCK and WASM resources.');
+    }
+    await context.close();
+  }
+  for (const kind of ['cold', 'warm']) {
+    const subset = results.filter(result => result.kind === kind);
+    console.log('[StartupBenchmark] MEDIAN ' + JSON.stringify({
+      kind,
+      runs: subset.length,
+      pageToGameReadyMs: median(subset.map(item => item.pageToGameReadyMs).filter(Number.isFinite)),
+      engineToGameReadyMs: median(subset.map(item => item.engineToGameReadyMs).filter(Number.isFinite)),
+      wallClockMs: median(subset.map(item => item.wallClockMs)),
+      resourceTransferBytes: median(subset.map(item => item.totalResourceTransferBytes))
+    }));
+  }
+  if (liveTarget) {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+    const attachLiveReadyProbe = async page => {
+      await page.addInitScript(() => {
+        window.__mshinLiveStartAt = performance.now();
+        window.__mshinLiveReady = false;
+        Object.defineProperty(window, 'mshinGameReady', {
+          configurable: true,
+          get() { return undefined; },
+          set(callback) {
+            if (typeof callback !== 'function') return;
+            Object.defineProperty(window, 'mshinGameReady', {
+              configurable: true,
+              writable: true,
+              value: function (...args) {
+                window.__mshinLiveReadyAt = performance.now();
+                window.__mshinLiveReady = true;
+                return callback.apply(this, args);
+              }
+            });
+          }
+        });
+      });
+      page.on('request', request => {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(request.url())) {
+          const headers = request.headers();
+          console.log('[LiveStartupBenchmark] REQUEST ' + JSON.stringify({
+            url: request.url(),
+            cacheControl: headers['cache-control'] || null,
+            pragma: headers.pragma || null,
+            resourceType: request.resourceType()
+          }));
+        }
+      });
+      page.on('response', response => {
+        if (/\.(pck|wasm)(?:$|\?)/i.test(response.url())) {
+          const headers = response.headers();
+          console.log('[LiveStartupBenchmark] RESPONSE ' + JSON.stringify({
+            url: response.url(),
+            status: response.status(),
+            cacheControl: headers['cache-control'] || null,
+            contentEncoding: headers['content-encoding'] || null,
+            etag: headers.etag || null,
+            contentLength: headers['content-length'] || null
+          }));
+        }
+      });
+      page.on('requestfailed', request => console.log('[LiveStartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+    };
+    const measureLive = async (kind, page) => {
+      const started = Date.now();
+      const url = new URL(liveTarget);
+      if (kind === 'cold') url.searchParams.set('startup_profile_live_run', 'cold');
+      await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForFunction(() => window.__mshinLiveReady === true, null, { timeout: 120000 });
+      const snapshot = await page.evaluate(() => {
+        const readyAt = window.__mshinLiveReadyAt;
+        const pageStart = window.__mshinLiveStartAt;
+        const resources = performance.getEntriesByType('resource')
+          .filter(entry => /\.(pck|wasm|js)(?:$|\?)/i.test(entry.name))
+          .map(entry => ({
+            url: entry.name,
+            durationMs: Math.round(entry.duration * 10) / 10,
+            transferBytes: entry.transferSize || 0,
+            encodedBytes: entry.encodedBodySize || 0,
+            decodedBytes: entry.decodedBodySize || 0,
+            responseEndMs: Math.round(entry.responseEnd * 10) / 10
+          }));
+        const lastResourceEnd = Math.max(0, ...resources.map(item => item.responseEndMs));
+        return {
+          pageToGameReadyMs: Math.round((readyAt - pageStart) * 10) / 10,
+          pageToLastCoreResourceMs: lastResourceEnd,
+          postResourceStartupMs: Math.round((readyAt - pageStart - lastResourceEnd) * 10) / 10,
+          resources,
+          totalResourceTransferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0)
+        };
+      });
+      const result = { kind, wallClockMs: Date.now() - started, ...snapshot };
+      console.log('[LiveStartupBenchmark] ' + JSON.stringify(result));
+      return result;
+    };
+    try {
+      const coldPage = await context.newPage();
+      await attachLiveReadyProbe(coldPage);
+      const cold = await measureLive('cold', coldPage);
+      await coldPage.close();
+      const warmPage = await context.newPage();
+      await attachLiveReadyProbe(warmPage);
+      const warm = await measureLive('warm', warmPage);
+      console.log('[LiveStartupBenchmark] CACHE ' + JSON.stringify({
+        cacheWarmVerified: warm.totalResourceTransferBytes <= cold.totalResourceTransferBytes * 0.1,
+        coldBytes: cold.totalResourceTransferBytes,
+        warmBytes: warm.totalResourceTransferBytes
+      }));
+      await warmPage.close();
+    } catch (error) {
+      console.log('[LiveStartupBenchmark] ERROR ' + (error?.stack || String(error)));
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
