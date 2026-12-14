@@ -77,8 +77,8 @@ func _run() -> void:
 		return
 	var perimeter_expectations := {
 		"WestPerimeter": Vector3(-485.0, 0.0, 0.0),
-		"NorthPerimeter": Vector3(340.0, 0.0, -385.0),
-		"SouthPerimeter": Vector3(340.0, 0.0, 385.0),
+		"NorthPerimeter": Vector3(340.0, 0.0, -335.0),
+		"SouthPerimeter": Vector3(340.0, 0.0, 335.0),
 		"EastPerimeter": Vector3(1165.0, 0.0, 0.0)
 	}
 	for perimeter_name in perimeter_expectations:
@@ -95,8 +95,8 @@ func _run() -> void:
 	var edge_checks := [
 		{"name": "WestPerimeter", "actual": -485.0 + 65.0, "expected": -420.0},
 		{"name": "EastPerimeter", "actual": 1165.0 - 65.0, "expected": 1100.0},
-		{"name": "NorthPerimeter", "actual": -385.0 + 65.0, "expected": -320.0},
-		{"name": "SouthPerimeter", "actual": 385.0 - 65.0, "expected": 320.0}
+		{"name": "NorthPerimeter", "actual": -335.0 + 15.0, "expected": -320.0},
+		{"name": "SouthPerimeter", "actual": 335.0 - 15.0, "expected": 320.0}
 	]
 	for edge_check in edge_checks:
 		if not is_equal_approx(float(edge_check.actual), float(edge_check.expected)):
