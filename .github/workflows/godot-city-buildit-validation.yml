@@ -304,17 +304,30 @@ jobs:
           godot --headless --path godot-city-buildit --export-debug "Android Emulator CI" "$APK_PATH"
           test -s "$APK_PATH"
 
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "[AndroidEmulator] KVM hardware acceleration is available."
+          else
+            echo "[AndroidEmulator] KVM is unavailable; allowing the emulator's slower TCG fallback."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
+
       - name: Profile Android cold and warm startup on x86_64 emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-          ANDROID_EMULATOR_WAIT_TIME: "360"
         with:
           api-level: 30
           arch: x86_64
           profile: pixel_2
           target: aosp_atd
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 360
           disable-linux-hw-accel: auto
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           disable-animations: true
