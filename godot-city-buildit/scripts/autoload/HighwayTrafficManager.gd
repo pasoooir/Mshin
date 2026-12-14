@@ -132,6 +132,8 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 	var visible_meshes := 0
 	var missing_visuals: Array[String] = []
 	var lane_violations: Array[String] = []
+	var projected_vehicles: Array[Dictionary] = []
+	var camera := get_viewport().get_camera_3d()
 	for vehicle in _fleet:
 		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
 			continue
@@ -142,6 +144,15 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		else:
 			westbound += 1
 		var visual: Dictionary = vehicle.get_highway_visual_diagnostics()
+		if projected_vehicles.size() < 24:
+			var screen_position := Vector2(-1.0, -1.0)
+			var camera_depth := -1.0
+			var in_front := false
+			if camera != null:
+				screen_position = camera.unproject_position(vehicle.global_position + Vector3.UP * 0.65)
+				camera_depth = -(camera.global_transform.affine_inverse() * vehicle.global_position).z
+				in_front = not camera.is_position_behind(vehicle.global_position)
+			projected_vehicles.append({"id": vehicle.name, "world": vehicle.global_position, "screen": screen_position, "depth": camera_depth, "in_front": in_front, "mesh_visible": bool(visual.get("mesh_visible", false)), "mesh_bounds": visual.get("mesh_bounds", Vector3.ZERO)})
 		visible_meshes += int(visual.get("mesh_count", 0))
 		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
 			renderable += 1
@@ -164,7 +175,8 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		"eastbound_distance": float(_distance_by_direction.get(1, 0.0)),
 		"westbound_distance": float(_distance_by_direction.get(-1, 0.0)),
 		"missing_visuals": missing_visuals,
-		"lane_violations": lane_violations
+		"lane_violations": lane_violations,
+		"projected_vehicles": projected_vehicles
 	}
 
 func get_active_count() -> int:
