@@ -506,6 +506,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	if not roads_restored:
 		return false
 	StartupProfiler.begin_stage("save.restore_buildings")
+	var restored_building_index := 0
 	for saved_building in building_data:
 		if not (saved_building is Dictionary):
 			continue
@@ -514,6 +515,8 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if grid.size() != 2 or not BuildManager.building_types.has(type_id):
 			continue
 		var saved_origin: Variant = saved_building.get("world_origin", null)
+		var building_stage_name := "save.restore_building.%d.%s" % [restored_building_index, type_id]
+		StartupProfiler.begin_stage(building_stage_name)
 		var restored := false
 		if saved_origin is Array and saved_origin.size() == 2:
 			restored = BuildManager.place_building_at_world_origin(
@@ -534,6 +537,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				true
 			)
 		if not restored:
+			StartupProfiler.end_stage(building_stage_name, {"type": type_id, "success": false})
 			push_error("Could not restore region building: " + type_id)
 			return false
 		var restored_building = BuildManager.building_at_cell(Vector2i(int(grid[0]), int(grid[1])))
@@ -548,6 +552,8 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				restored_building.current_population = maxi(0, int(restored_building.current_population))
 			if restored_building.status == "completed":
 				restored_building.set_meta("immigration_population_initialized", true)
+		StartupProfiler.end_stage(building_stage_name, {"type": type_id, "success": true, "status": saved_building.get("status", "constructing")})
+		restored_building_index += 1
 	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size()})
 	EpicProjectManager.from_save_dict(epic_data)
 	return true
