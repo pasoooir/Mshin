@@ -21,6 +21,7 @@ extends Node3D
 @onready var camera: Camera3D = $OrbitPivot/TiltPivot/Camera3D
 
 var current_zoom: float = 110.0
+var _highway_acceptance_enabled: bool = false
 var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
@@ -71,8 +72,23 @@ func _ready() -> void:
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	focus_target = global_position
+	var acceptance_query := ""
+	if OS.has_feature("web"):
+		acceptance_query = str(JavaScriptBridge.eval("window.location.search"))
+	print("[HighwayAcceptanceCamera][Ready] web=", OS.has_feature("web"), " query=", acceptance_query)
+	if acceptance_query.contains("highway_acceptance=1"):
+		_highway_acceptance_enabled = true
+		call_deferred("_focus_highway_acceptance")
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
+
+func _focus_highway_acceptance() -> void:
+	# CI-only deterministic view: align the camera with the motorway axis.
+	# The production camera controls and default framing remain unchanged.
+	var target := _clamp_world_target(Vector3(-85.0, global_position.y, 0.0))
+	focus_target = target
+	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
+	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
@@ -430,6 +446,9 @@ func _is_road_mode() -> bool:
 	return road_system != null and road_system.is_road_mode
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _highway_acceptance_enabled and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8:
+		_focus_highway_acceptance()
+		return
 	# Road drawing owns the complete world gesture stream while construction is active.
 	# Let CityInput/RoadSystem receive every touch unchanged; never pinch/pan through a road stroke.
 	if _is_road_mode() and (event is InputEventScreenTouch or event is InputEventScreenDrag):
@@ -766,6 +785,8 @@ func _zoom(amount: float) -> void:
 	_cancel_focus_transition(true)
 	current_zoom = clampf(current_zoom + amount, min_zoom, max_zoom)
 	_update_camera_transform()
+	if OS.has_feature("web"):
+		print("[CameraController][ZoomAcceptance] distance=%.2f delta=%.2f" % [current_zoom, amount])
 
 func _update_camera_transform() -> void:
 	# FocusPoint -> world yaw -> pitch-derived camera mount -> Camera3D.

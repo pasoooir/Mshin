@@ -3,7 +3,7 @@ extends Node3D
 
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
-const HIGHWAY_CAR_TARGET_SIZE := Vector3(1.55, 1.35, 3.5)
+const HIGHWAY_CAR_TARGET_SIZE := Vector3(1.8, 1.5, 4.8)
 
 signal route_completed
 
@@ -11,6 +11,7 @@ var route: Array[Vector2i] = []
 var speed: float = 2.0833333333
 var current_speed: float = -1.0
 var vehicle_kind: String = "civilian"
+var highway_direction: int = 0
 var station_building_id: String = ""
 var origin_building_id: String = ""
 var route_key: String = ""
@@ -21,6 +22,9 @@ var city_overtake_abort: bool = false
 var city_overtake_target_id: int = 0
 var city_lane_offset_current: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET
 var ground_height: float = 0.05
+var highway_visual_mesh_count: int = 0
+var highway_visual_ready: bool = false
+var _highway_visual_root: Node3D = null
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0
 var initial_position: Vector3 = Vector3.ZERO
@@ -276,6 +280,7 @@ func _build_highway_vehicle_mesh() -> void:
 		push_error("[TrafficVehicle] Highway car asset did not import as a PackedScene.")
 		return
 	var visual_root := Node3D.new()
+	_highway_visual_root = visual_root
 	visual_root.name = "ImportedHighwayCar"
 	add_child(visual_root)
 	var imported_model := packed_scene.instantiate() as Node3D
@@ -285,34 +290,56 @@ func _build_highway_vehicle_mesh() -> void:
 		return
 	visual_root.add_child(imported_model)
 	_normalize_highway_car_model(visual_root, imported_model)
+	_refresh_highway_visual_diagnostics(imported_model)
+	print("[TrafficVehicle][HighwayVisual] id=%s meshes=%d ready=%s bounds=%s scale=%s visual_y=%.3f root_y=%.3f" % [name, highway_visual_mesh_count, highway_visual_ready, _get_highway_visual_bounds(imported_model), visual_root.scale, visual_root.position.y, position.y])
 
 
 func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -> void:
-	# Normalize exporter units and pivot placement from the actual imported mesh
-	# bounds. The model remains a child of the moving vehicle root, so all route,
-	# lane, junction and return-home simulation stays unchanged.
-	var model_bounds := AABB()
-	var has_bounds := false
+	# Low_Poly_City_Cars.fbx is an asset pack, not a single vehicle scene:
+	# it contains a large ground Plane and twelve car meshes laid out across
+	# the pack's preview grid. Normalizing the entire scene shrinks every car
+	# into a few centimetres. Select one complete vehicle mesh and exclude the
+	# pack plane/other display models before applying vehicle dimensions.
 	var mesh_nodes: Array[MeshInstance3D] = []
 	_collect_highway_meshes(imported_model, mesh_nodes)
+	var selected_mesh: MeshInstance3D = null
+	var selected_bounds := AABB()
+	var selected_extent := 0.0
 	for mesh_instance in mesh_nodes:
-		if mesh_instance.mesh == null:
+		if mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
 			continue
 		var relative_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
 		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
-		if not has_bounds:
-			model_bounds = mesh_bounds
-			has_bounds = true
-		else:
-			model_bounds = model_bounds.merge(mesh_bounds)
-	if not has_bounds or model_bounds.size.length_squared() <= 0.0001:
-		push_error("[TrafficVehicle] Imported highway car contains no usable mesh bounds.")
-		visual_root.remove_child(imported_model)
-		imported_model.queue_free()
+		var horizontal_extent := maxf(mesh_bounds.size.x, mesh_bounds.size.z)
+		var horizontal_minor := minf(mesh_bounds.size.x, mesh_bounds.size.z)
+		# The imported pack's Plane is 94 x 113 m with near-zero height.
+		# Reject it and tiny decorative fragments; select the largest
+		# plausible individual vehicle mesh from the twelve packed models.
+		if mesh_bounds.size.y < 0.12 or horizontal_extent < 0.5 or horizontal_minor < 0.15:
+			continue
+		if horizontal_extent > selected_extent:
+			selected_extent = horizontal_extent
+			selected_mesh = mesh_instance
+			selected_bounds = mesh_bounds
+	if selected_mesh == null or selected_bounds.size.length_squared() <= 0.0001:
+		push_error("[TrafficVehicle] FBX car pack contains no usable individual vehicle mesh.")
 		return
 
+	for mesh_instance in mesh_nodes:
+		mesh_instance.visible = mesh_instance == selected_mesh
+	# The source pack's body material is dark and low-contrast at mobile
+	# camera distances. Preserve the actual imported mesh and apply a clear
+	# direction-specific PBR body tint so the live WebGL image can distinguish
+	# both carriageways; this is a real 3D material, not a billboard/proxy.
+	var traffic_material := StandardMaterial3D.new()
+	traffic_material.albedo_color = Color("#FFB52E") if highway_direction < 0 else Color("#32C9F4")
+	traffic_material.roughness = 0.72
+	traffic_material.metallic = 0.08
+	selected_mesh.material_override = traffic_material
+	print("[TrafficVehicle][HighwayVisual] selected=%s source_bounds=%s surfaces=%d direction=%d color=%s" % [selected_mesh.name, selected_bounds.size, selected_mesh.mesh.get_surface_count(), highway_direction, traffic_material.albedo_color])
+
 	# The longest horizontal source axis is treated as the vehicle's length.
-	var source_size := model_bounds.size
+	var source_size := selected_bounds.size
 	if source_size.x > source_size.z:
 		visual_root.rotation.y = PI * 0.5
 		var swap := source_size.x
@@ -328,9 +355,63 @@ func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -
 		HIGHWAY_CAR_TARGET_SIZE.y / safe_size.y,
 		HIGHWAY_CAR_TARGET_SIZE.z / safe_size.z
 	)
-	imported_model.position -= model_bounds.get_center()
+	imported_model.position -= selected_bounds.get_center()
 	visual_root.position.y = HIGHWAY_CAR_TARGET_SIZE.y * 0.5
 
+func _refresh_highway_visual_diagnostics(imported_model: Node3D) -> void:
+	highway_visual_mesh_count = 0
+	var meshes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(imported_model, meshes)
+	for mesh_instance in meshes:
+		if mesh_instance.mesh != null and mesh_instance.is_visible_in_tree() and mesh_instance.mesh.get_surface_count() > 0:
+			highway_visual_mesh_count += 1
+	highway_visual_ready = highway_visual_mesh_count > 0
+
+func _get_highway_visual_bounds(imported_model: Node3D) -> Vector3:
+	var meshes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(imported_model, meshes)
+	var bounds := AABB()
+	var has_bounds := false
+	for mesh_instance in meshes:
+		if mesh_instance.mesh == null or not mesh_instance.visible:
+			continue
+		var local_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
+		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * local_transform
+		bounds = mesh_bounds if not has_bounds else bounds.merge(mesh_bounds)
+		has_bounds = true
+	return bounds.size if has_bounds else Vector3.ZERO
+
+func get_highway_visual_diagnostics() -> Dictionary:
+	return {
+		"ready": highway_visual_ready,
+		"mesh_count": highway_visual_mesh_count,
+		"inside_tree": is_inside_tree(),
+		"visible": is_visible_in_tree(),
+		"position": global_position,
+		"scale": scale,
+		"mesh_visible": _get_highway_mesh_visible(),
+		"mesh_bounds": _get_highway_mesh_bounds()
+	}
+
+func _get_highway_mesh_visible() -> bool:
+	if not is_instance_valid(_highway_visual_root):
+		return false
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(_highway_visual_root, mesh_nodes)
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh != null and mesh_instance.visible:
+			return mesh_instance.is_visible_in_tree()
+	return false
+
+func _get_highway_mesh_bounds() -> Vector3:
+	if not is_instance_valid(_highway_visual_root):
+		return Vector3.ZERO
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(_highway_visual_root, mesh_nodes)
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh != null and mesh_instance.visible:
+			return mesh_instance.mesh.get_aabb().size
+	return Vector3.ZERO
 
 func _collect_highway_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:

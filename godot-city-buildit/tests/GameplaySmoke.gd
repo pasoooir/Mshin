@@ -3592,7 +3592,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must maintain twelve vehicles in each direction.")
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == 4, "Motorway traffic must use four fixed lanes on each carriageway.")
 	_check(HighwayTrafficManager.HIGHWAY_SPEED == 33.3333333, "Motorway vehicles must travel at a 120 km/h simulation speed.")
-	_check(TrafficVehicle.HIGHWAY_CAR_TARGET_SIZE == Vector3(1.55, 1.35, 3.5), "Imported motorway cars must use visible real-world proportions instead of undersized miniature meshes.")
+	_check(TrafficVehicle.HIGHWAY_CAR_TARGET_SIZE == Vector3(1.8, 1.5, 4.8), "Imported motorway cars must use visible real-world proportions instead of undersized miniature meshes.")
 	_check(HighwaySystem.LANE_COUNT_PER_CARRIAGEWAY == 4, "The rendered motorway must have four physical lanes per carriageway.")
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0

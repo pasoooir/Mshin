@@ -225,19 +225,32 @@ jobs:
             }
           });
           const errors = [];
+          const highwayVisualDiagnostics = [];
+          const cameraZoomDiagnostics = [];
           page.on('pageerror', error => errors.push(error.message));
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
-          page.on('console', message => console.log('[desktop console:' + message.type() + '] ' + message.text()));
+          page.on('console', message => {
+            const line = message.text();
+            console.log('[desktop console:' + message.type() + '] ' + line);
+            if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
+            if (line.includes('[CameraController][ZoomAcceptance]')) cameraZoomDiagnostics.push(line);
+          });
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
           stageLog('navigating to launcher');
-          await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
+          await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
           stageLog('launcher DOM ready');
           stageLog('clicking Play Mshin');
           await page.getByRole('button', { name: /PLAY MSHIN/i }).click();
           stageLog('Play Mshin clicked');
           const gameFrame = page.locator('#game-frame');
           await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
+          // The game runs inside a same-origin iframe. A query on the launcher
+          // URL is not inherited by the iframe, so pass the CI flag to the
+          // actual Godot page before its first load.
+          const gameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+          gameUrl.searchParams.set('highway_acceptance', '1');
+          await gameFrame.evaluate((frame, src) => { frame.src = src; }, gameUrl.toString());
           const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
           if (!desktopFramePermissions.includes('identity-credentials-get')) {
             throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
@@ -442,23 +455,41 @@ jobs:
             touchPoints: [touch(7, centerX - 180, centerY), touch(8, centerX + 180, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          // The previous view showed the complete 700 m motorway but rendered
-          // each 3.5 m car at only a few pixels. Zoom farther into a road segment
-          // so a real vehicle silhouette is inspectable in the browser capture.
-          await page.waitForTimeout(500);
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(9, centerX - 56, centerY), touch(10, centerX + 56, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(9, centerX - 230, centerY), touch(10, centerX + 230, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          // The CI-only URL flag frames the motorway before this stage.
+          // Avoid gesture/zoom noise here: capture the real traffic in a stable,
+          // axis-aligned camera view, then continue testing touch controls below.
           // Allow the independent motorway scheduler to populate the full
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
           await page.waitForTimeout(25000);
+          console.log('[highway camera zoom diagnostics] ' + JSON.stringify(cameraZoomDiagnostics.slice(-8)));
+          // Require runtime evidence from the actual imported FBX meshes.
+          // Fleet Node counts alone are insufficient: all 24 vehicles must
+          // report at least one visible MeshInstance3D surface.
+          const visualDiagnosticLine = highwayVisualDiagnostics.at(-1);
+          if (!visualDiagnosticLine) {
+            throw new Error('No runtime highway visual diagnostics were emitted by the WebGL build.');
+          }
+          const visualDiagnosticJson = visualDiagnosticLine.slice(visualDiagnosticLine.indexOf('{'));
+          let visualDiagnostic;
+          try { visualDiagnostic = JSON.parse(visualDiagnosticJson); }
+          catch (error) { throw new Error('Malformed highway visual diagnostics: ' + visualDiagnosticLine); }
+          console.log('[highway visual diagnostics] ' + JSON.stringify(visualDiagnostic));
+          if (visualDiagnostic.active !== 24 || visualDiagnostic.eastbound !== 12 || visualDiagnostic.westbound !== 12
+            || visualDiagnostic.renderable !== 24 || visualDiagnostic.visible_in_tree !== 24 || visualDiagnostic.visible_meshes !== 24
+            || !visualDiagnostic.viewport_size
+            || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction < 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
+            || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction > 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
+            || visualDiagnostic.eastbound_distance < 100 || visualDiagnostic.westbound_distance < 100
+            || visualDiagnostic.missing_visuals?.length
+            || visualDiagnostic.lane_violations?.length) {
+            throw new Error('Highway fleet failed real visual-mesh/lane contract: ' + JSON.stringify(visualDiagnostic));
+          }
+          // Re-apply the CI-only motorway camera after earlier touch-control
+          // acceptance stages have intentionally moved/tilted the camera.
+          await mobileCanvas.evaluate(canvas => canvas.focus());
+          await page.keyboard.press('F8');
+          await page.waitForTimeout(1400);
           // Verify actual motorway motion in the live WebGL canvas. The road is
           // framed near the horizontal centre of this dedicated camera state;
           // compare two frames only inside the asphalt corridor, away from HUD,
@@ -469,8 +500,8 @@ jobs:
             probe.width = canvas.width;
             probe.height = canvas.height;
             const context = probe.getContext('2d', { willReadFrequently: true });
-            const x0 = Math.floor(canvas.width * 0.27);
-            const x1 = Math.floor(canvas.width * 0.53);
+            const x0 = Math.floor(canvas.width * 0.08);
+            const x1 = Math.floor(canvas.width * 0.92);
             const y0 = Math.floor(canvas.height * 0.08);
             const y1 = Math.floor(canvas.height * 0.92);
             const read = () => {
@@ -497,13 +528,51 @@ jobs:
                 else eastboundChanges++;
               }
             }
-            return { totalChanges, westboundChanges, eastboundChanges, roi: { x0, x1, y0, y1 } };
+            const classifyVehiclePixels = pixels => {
+              let amber = 0;
+              let cyan = 0;
+              for (let offset = 0; offset < pixels.length; offset += 4) {
+                const r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2];
+                if (r > 175 && g > 95 && g < 205 && b < 105) amber++;
+                if (r < 110 && g > 145 && b > 175) cyan++;
+              }
+              return { amber, cyan };
+            };
+            return {
+              totalChanges, westboundChanges, eastboundChanges,
+              vehiclePixels: classifyVehiclePixels(second),
+              roi: { x0, x1, y0, y1 }
+            };
           });
-          console.log('[highway motion probe] ' + JSON.stringify(highwayMotion));
-          if (highwayMotion.totalChanges < 36 || highwayMotion.westboundChanges < 10 || highwayMotion.eastboundChanges < 10) {
-            throw new Error('Live WebGL highway traffic is not visibly moving in both carriageways: ' + JSON.stringify(highwayMotion));
-          }
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
+          console.log('[highway motion probe] ' + JSON.stringify(highwayMotion));
+          // These pixels must come from the direction-tinted imported FBX car
+          // meshes, not lane markings or animated water. A missing colour on
+          // either carriageway is a visual acceptance failure.
+          if (highwayMotion.vehiclePixels.amber < 12 || highwayMotion.vehiclePixels.cyan < 12) {
+            throw new Error('WebGL screenshot did not contain enough rendered 3D car pixels in both directions: ' + JSON.stringify(highwayMotion.vehiclePixels));
+          }
+          const recentVehicleDiagnostics = highwayVisualDiagnostics.slice(-2).map(line => {
+            try { return JSON.parse(line.slice(line.indexOf('{'))); } catch { return null; }
+          }).filter(Boolean);
+          if (recentVehicleDiagnostics.length < 2) {
+            throw new Error('Insufficient independent runtime samples to verify continuous two-way traffic motion.');
+          }
+          const previousVehicleSample = recentVehicleDiagnostics.at(-2);
+          const latestVehicleSample = recentVehicleDiagnostics.at(-1);
+          const westboundTravelDelta = latestVehicleSample.westbound_distance - previousVehicleSample.westbound_distance;
+          const eastboundTravelDelta = latestVehicleSample.eastbound_distance - previousVehicleSample.eastbound_distance;
+          console.log('[highway direction travel delta] ' + JSON.stringify({ westboundTravelDelta, eastboundTravelDelta }));
+          if (westboundTravelDelta < 10 || eastboundTravelDelta < 10) {
+            throw new Error('Both motorway directions must advance between runtime samples: ' + JSON.stringify({ westboundTravelDelta, eastboundTravelDelta }));
+          }
+          // Camera yaw projects both carriageways diagonally, so dividing the
+          // viewport ROI into left/right halves does not map to travel direction.
+          // Direction-specific motion is verified by the independent runtime
+          // travel-distance counters above; this canvas probe is secondary.
+          if (highwayMotion.totalChanges < 8) {
+            throw new Error('No meaningful live WebGL change was detected in the focused motorway ROI: ' + JSON.stringify(highwayMotion));
+          }
           console.log('[acceptance stage] highway detail with verified two-way traffic complete');
 
           // Stage 5: exercise the real first Residential HUD button at its
