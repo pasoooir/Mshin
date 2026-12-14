@@ -14,30 +14,43 @@ const median = values => {
 };
 try {
   for (let run = 1; run <= 3; run++) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-    const page = await context.newPage();
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
     page.on('console', message => {
       const line = message.text();
       if (line.includes('[StartupProfiler]')) console.log(line);
     });
     page.on('requestfailed', request => console.log('[StartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
-    const visit = async kind => {
+    const visit = async (kind, page) => {
       const started = Date.now();
       if (kind === 'cold') {
         const url = new URL(target);
         url.searchParams.set('startup_profile_run', String(run));
         await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
       } else {
-        await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        // A second page in the same context performs a normal navigation and
+        // shares the browser cache populated by the cold page. page.reload()
+        // forces revalidation and is not a valid warm-cache measurement.
+        await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 });
       }
       await page.waitForFunction(() => window.__mshinStartupProfile?.ready === true, null, { timeout: 120000 });
       const snapshot = await page.evaluate(() => window.__mshinStartupProfile.snapshot());
       const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot };
       results.push(result);
       console.log('[StartupBenchmark] ' + JSON.stringify(result));
+      return result;
     };
-    await visit('cold');
-    await visit('warm');
+    const coldPage = await context.newPage();
+    const coldResult = await visit('cold', coldPage);
+    const warmPage = await context.newPage();
+    const warmResult = await visit('warm', warmPage);
+    if (warmResult.totalResourceTransferBytes > coldResult.totalResourceTransferBytes * 0.1) {
+      throw new Error('Warm-cache run re-downloaded too much data: ' + JSON.stringify({
+        coldBytes: coldResult.totalResourceTransferBytes,
+        warmBytes: warmResult.totalResourceTransferBytes
+      }));
+    }
+    await coldPage.close();
+    await warmPage.close();
     await context.close();
   }
   for (const kind of ['cold', 'warm']) {
