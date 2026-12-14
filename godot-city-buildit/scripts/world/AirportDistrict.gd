@@ -190,8 +190,8 @@ func _build_terminal_frontage() -> void:
 
 
 func _build_control_tower() -> void:
-	var tower_x := -126.0
-	var tower_z := 45.0
+	var tower_x := -145.0
+	var tower_z := 48.0
 	_box(self, "AirTrafficControlShaft", Vector3(3.2, 12.0, 3.2), Vector3(tower_x, 6.0, tower_z), _mat("wall"))
 	_box(self, "ControlTowerObservationCab", Vector3(6.6, 3.0, 6.6), Vector3(tower_x, 13.2, tower_z), _mat("glass"))
 	_box(self, "ControlTowerRoof", Vector3(7.0, 0.55, 7.0), Vector3(tower_x, 15.0, tower_z), _mat("roof"))
@@ -204,7 +204,7 @@ func _build_control_tower() -> void:
 
 func _build_aircraft() -> void:
 	_build_aircraft_model("PassengerJet_A", Vector3(-168.0, 0.95, -22.0), 0.0, 1.0)
-	_build_aircraft_model("PassengerJet_B", Vector3(-168.0, 0.95, 20.0), 0.0, 0.78)
+	_build_aircraft_model("PassengerJet_B", Vector3(-168.0, 0.78, 20.0), 0.0, 0.78)
 
 func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, scale_factor: float) -> void:
 	var plane := Node3D.new()
