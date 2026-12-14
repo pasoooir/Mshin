@@ -115,7 +115,7 @@ static func _build_carriageways(parent: Node3D, asphalt: Material) -> void:
 
 static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, road_system: Node) -> void:
 	# One ordinary two-way city road crosses the existing motorway at grade.
-	# No ramps, bridge deck, piers, barriers, or changes to the 14 highway lanes.
+	# No ramps, bridge deck, piers, barriers, or changes to the eight highway lanes.
 	var crossing := GatewayConnectorScript.build(parent, road_system, asphalt)
 	if crossing == Vector3.ZERO:
 		push_error("[HighwaySystem] City/highway crossing could not be created.")

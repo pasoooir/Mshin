@@ -151,7 +151,7 @@ func _initialize() -> void:
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
 		"const HIGHWAY_END_Z := 350.0",
-		"const PORTAL_OFFSET_Z := 338.0",
+		"const PORTAL_OFFSET_Z := 320.0",
 		"func _add_arch_ring(",
 		"func _add_dark_arch(",
 		"func _add_tunnel_interior(",
@@ -159,7 +159,6 @@ func _initialize() -> void:
 		"TunnelRoadEndShadow_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
-	_expect(portal_source.contains("const PORTAL_OFFSET_Z := 320.0"), "Both tunnel portals must sit far enough inside the motorway for vehicles to visibly enter.")
 	_expect(portal_source.contains("const TUNNEL_LENGTH := 30.0"), "The tunnel must have enough interior length to conceal the motorway loop transition.")
 	_expect(portal_source.contains("func is_inside_tunnel(") and portal_source.contains("TunnelInteriorRoof_"), "Cars must be occluded only inside a roofed tunnel volume.")
 	_expect(portal_source.contains("TunnelCeilingLight_"), "The tunnel interior must have visible low-cost ceiling lights.")
