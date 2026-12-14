@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 
 func _build_track() -> void:
 	var rail_material := _make_material(Color("#777C82"), 0.28, 0.72)
-	var sleeper_material := _make_material(Color("#51483E"), 0.92)
+	var sleeper_material := _make_material(Color("#51483E"), 0.92, 0.0)
 	var rail_mesh := BoxMesh.new()
 	rail_mesh.size = Vector3(0.075, 0.11, TRACK_LENGTH)
 	for side in [-1.0, 1.0]:
