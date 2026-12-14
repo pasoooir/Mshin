@@ -204,8 +204,31 @@
         return;
       }
 
+      async function prepareGameCache() {
+        if (!('serviceWorker' in navigator)) return false;
+        try {
+          await navigator.serviceWorker.register('./mshin-cache-sw.js', {
+            scope: './',
+            updateViaCache: 'none'
+          });
+          await navigator.serviceWorker.ready;
+          if (!navigator.serviceWorker.controller) {
+            await Promise.race([
+              new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })),
+              new Promise(resolve => setTimeout(resolve, 8000))
+            ]);
+          }
+          const controlled = Boolean(navigator.serviceWorker.controller);
+          if (!controlled) console.warn('Mshin cache worker did not control this page; continuing with network loading.');
+          return controlled;
+        } catch (error) {
+          console.warn('Mshin cache worker unavailable; continuing with network loading.', error);
+          return false;
+        }
+      }
+
       const engine = new Engine(config);
-      engine.startGame({
+      prepareGameCache().then(() => engine.startGame({
         canvas: document.getElementById('canvas'),
         onProgress(current, total) {
           if (engineStarted) return;
@@ -224,7 +247,7 @@
             progressFill.style.width = '24%';
           }
         }
-      }).then(() => {
+      })).then(() => {
         engineStarted = true;
         startupProfile.engineStartedAt = performance.now();
         startupProfile.ready = gameReady;
