@@ -307,7 +307,9 @@ jobs:
           api-level: 30
           arch: x86_64
           profile: pixel_2
-          target: google_apis
+          target: aosp_atd
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: auto
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           disable-animations: true
           script: |
