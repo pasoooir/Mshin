@@ -6805,7 +6805,7 @@ func _run_gameplay_test() -> void:
 	_check(TrafficManager.HIGHWAY_GRID_X == -42 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -85.0), "The highway traffic grid must use the rebuilt X=-85 world centreline.")
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY, "The independent motorway fleet must use exactly four lanes per carriageway.")
 	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3, "Each four-lane carriageway must have exactly three internal dashed lane dividers.")
-	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must sustain twelve vehicles split evenly across both directions.")
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 24 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must sustain twenty-four vehicles split evenly across both directions.")
 
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
