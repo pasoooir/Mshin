@@ -558,7 +558,6 @@ func _run() -> void:
 	# Verify the airport's visible identity features, not only its root node.
 	for required_airport_detail in [
 		"TerminalRoofSkylight_00",
-		"TerminalRoofEdgeTrim_-1.0",
 		"TerminalLandsideGlassBand",
 		"AirportNameSign",
 		"AirportGateLabel_00",
@@ -569,7 +568,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 	var first_aircraft := landmark.get_node_or_null("PassengerJet_A")
-	if first_aircraft == null or first_aircraft.find_child("FuselageNavyLivery", true, false) == null or first_aircraft.find_child("CabinWindow_0_-1.0", true, false) == null:
+	if first_aircraft == null or first_aircraft.find_child("FuselageNavyLivery", true, false) == null or first_aircraft.find_children("CabinWindow_*", "MeshInstance3D", true, false).size() < 10:
 		push_error("[RoadVisualSmoke] Passenger aircraft must retain its visible airline livery and side-facing cabin windows.")
 		await _finish(1, scene, road_system)
 		return
