@@ -226,6 +226,7 @@ jobs:
           });
           const errors = [];
           const highwayVisualDiagnostics = [];
+          const cameraZoomDiagnostics = [];
           page.on('pageerror', error => errors.push(error.message));
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
@@ -233,6 +234,7 @@ jobs:
             const line = message.text();
             console.log('[desktop console:' + message.type() + '] ' + line);
             if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
+            if (line.includes('[CameraController][ZoomAcceptance]')) cameraZoomDiagnostics.push(line);
           });
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
           stageLog('navigating to launcher');
@@ -469,6 +471,11 @@ jobs:
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
           await page.waitForTimeout(25000);
+          const zoomDistances = cameraZoomDiagnostics.map(line => Number(line.match(/distance=([0-9.]+)/)?.[1])).filter(Number.isFinite);
+          console.log('[highway camera zoom diagnostics] ' + JSON.stringify(zoomDistances));
+          if (zoomDistances.length === 0 || Math.min(...zoomDistances) > 80) {
+            throw new Error('Highway acceptance pinch did not bring the real camera close enough to inspect cars: ' + JSON.stringify(zoomDistances));
+          }
           // Require runtime evidence from the actual imported FBX meshes.
           // Fleet Node counts alone are insufficient: all 24 vehicles must
           // report at least one visible MeshInstance3D surface.
