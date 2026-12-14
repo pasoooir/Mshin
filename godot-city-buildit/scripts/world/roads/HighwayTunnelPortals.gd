@@ -27,7 +27,7 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var end_z := direction * HIGHWAY_END_Z
 	var stone_material := _material(Color("#A69A82"), 0.96)
 	var inner_material := _material(Color("#3D403D"), 0.98)
-	var dark_material := _material(Color("#070A0B"), 1.0)
+	var dark_material := _material(Color("#020304"), 1.0)
 	dark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var rock_materials: Array[StandardMaterial3D] = [
