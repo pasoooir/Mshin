@@ -99,6 +99,9 @@ func _initialize() -> void:
 	_expect(traffic_source.contains("vehicle.world_route_centers[route.size() - 1] = vehicle.initial_position") and traffic_source.contains("vehicle.world_route_lane_offsets[route.size() - 1] = 0.0"), "Residential vehicles must return to the same home driveway position instead of stopping at an arbitrary road tile.")
 	var traffic_vehicle_source := FileAccess.get_file_as_string("res://scripts/systems/TrafficVehicle.gd")
 	_expect(traffic_vehicle_source.contains("civilian_palette") and traffic_vehicle_source.contains("origin_building_id"), "Residential cars must use stable, visibly varied body colours.")
+	_expect(traffic_vehicle_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"') and traffic_vehicle_source.contains("func _build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("packed_scene.instantiate()"), "Motorway traffic must instantiate the imported Low Poly City Cars FBX scene.")
+	_expect(traffic_vehicle_source.contains('if vehicle_kind == "highway":') and traffic_vehicle_source.contains("_build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("else:\n\t\t\t_build_vehicle_mesh()"), "Only highway traffic must use the imported car model; civilian and emergency vehicles retain their existing visuals.")
+	_expect(traffic_vehicle_source.contains("func _normalize_highway_car_model(") and traffic_vehicle_source.contains("_collect_highway_meshes("), "Imported motorway cars must normalize source scale and pivot from mesh bounds.")
 	_expect(traffic_vehicle_source.contains("_add_box(\"Body\"") and traffic_vehicle_source.contains("_add_box(\"Cabin\"") and traffic_vehicle_source.contains("_add_box(\"EmergencyLightbar\"") and traffic_vehicle_source.contains("_add_box(\"FireEquipment\""), "Civilian, police and fire vehicles must retain their complete production 3D mesh parts.")
 	_expect(traffic_vehicle_source.contains("if DisplayServer.get_name() != \"headless\":") and traffic_vehicle_source.contains("_build_vehicle_mesh()"), "Vehicle visual construction must be skipped only for the headless dummy renderer, not production builds.")
 	_expect(pedestrian_actor_source.contains("_add_mesh(\"Torso\"") and pedestrian_actor_source.contains("_add_mesh(\"Head\"") and pedestrian_actor_source.contains("if DisplayServer.get_name() != \"headless\":"), "Pedestrians must retain their production body meshes while omitting them only in headless tests.")
@@ -123,6 +126,8 @@ func _initialize() -> void:
 	var ramp_path := "res://scripts/world/roads/HighwayRamp.gd"
 	_expect(not FileAccess.file_exists(ramp_path), "The obsolete ramp implementation must be removed.")
 
+	_verify_highway_car_asset()
+
 	if failures.is_empty():
 		print("[ModularHighwaySmoke] PASS")
 		quit(0)
@@ -135,3 +140,34 @@ func _initialize() -> void:
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
+
+
+func _verify_highway_car_asset() -> void:
+	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
+	_expect(ResourceLoader.exists(asset_path), "The imported highway car FBX must be available to Godot at runtime.")
+	if not ResourceLoader.exists(asset_path):
+		return
+	var packed_scene := ResourceLoader.load(asset_path) as PackedScene
+	_expect(packed_scene != null, "The highway car FBX must import as a PackedScene, not only exist as a source file.")
+	if packed_scene == null:
+		return
+	var imported_root := packed_scene.instantiate()
+	_expect(imported_root is Node3D, "The imported highway car scene root must be Node3D-compatible.")
+	if imported_root == null:
+		return
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_imported_car_meshes(imported_root, mesh_nodes)
+	_expect(not mesh_nodes.is_empty(), "The imported highway car scene must contain at least one renderable MeshInstance3D.")
+	var usable_mesh_count := 0
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh != null and mesh_instance.mesh.get_aabb().size.length_squared() > 0.0001:
+			usable_mesh_count += 1
+	_expect(usable_mesh_count > 0, "The imported highway car scene must contain non-empty mesh geometry with usable bounds.")
+	imported_root.free()
+
+
+func _collect_imported_car_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_imported_car_meshes(child, output)
