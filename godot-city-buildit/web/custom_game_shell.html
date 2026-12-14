@@ -75,6 +75,7 @@
             .filter(entry => /\.(pck|wasm|js)(?:$|\?)/i.test(entry.name))
             .map(entry => ({
               url: entry.name.split('/').pop(),
+              fullUrl: entry.name,
               durationMs: Math.round(entry.duration * 10) / 10,
               transferBytes: entry.transferSize || 0,
               encodedBytes: entry.encodedBodySize || 0,
