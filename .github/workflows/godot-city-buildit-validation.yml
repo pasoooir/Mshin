@@ -60,6 +60,13 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-startup-profiler.log; then exit 1; fi
           grep -F "[StartupProfilerSmoke] PASS" /tmp/godot-startup-profiler.log
 
+      - name: Linear-time saved road restoration performance smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/SaveRestorePerformanceSmoke.gd 2>&1 | tee /tmp/godot-save-restore-performance.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-save-restore-performance.log; then exit 1; fi
+          grep -F "[SaveRestorePerformanceSmoke] PASS" /tmp/godot-save-restore-performance.log
+
       - name: Camera controller gesture and bounds smoke test
         working-directory: godot-city-buildit
         run: |
