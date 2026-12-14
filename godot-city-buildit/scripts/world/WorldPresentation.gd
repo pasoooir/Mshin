@@ -150,8 +150,8 @@ func _publish_web_loading_phase(stage: String) -> void:
 		"environment": "Building flat city ground and coastline",
 		"terrain": "Preparing buildable city blocks",
 		"city-grid": "Building the coastal highway",
-		"highway": "Loading landmark buildings",
-		"landmarks": "Preparing the beach",
+		"highway": "Building the airport terminal and runway",
+		"landmarks": "Finishing airport gates and apron",
 		"beach": "Finishing the shoreline",
 		"shoreline": "Preparing coastal details",
 		"coastal-details": "Restoring saved roads, buildings and land",
@@ -1554,7 +1554,7 @@ func _create_warm_fill_light() -> DirectionalLight3D:
 func _add_headless_test_markers() -> void:
 	# These names are part of the smoke-test scene contract; they intentionally
 	# contain no MeshInstance3D nodes and therefore allocate no render meshes.
-	for marker_name in ["NaturalTerrain", "CoastalBiome", "EmeraldGrassBasePlane", "CoconutPalmTrunkBatch", "CoconutPalmCrownBatch", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
+	for marker_name in ["NaturalTerrain", "CoastalBiome", "EmeraldGrassBasePlane", "CoconutPalmTrunkBatch", "CoconutPalmCrownBatch", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "AirportDistrict"]:
 		var marker := Node3D.new()
 		marker.name = marker_name
 		add_child(marker)
