@@ -655,14 +655,9 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [portal_side.to_lower(), valid_portal_parts])
 			await _finish(1, scene, road_system)
 			return
-		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side) as MeshInstance3D
-		var dark_material := dark_opening.material_override as StandardMaterial3D if dark_opening != null else null
-		if dark_opening == null or dark_opening.mesh == null or dark_material == null:
-			push_error("[RoadVisualSmoke] Dark tunnel opening mesh/material is missing at the %s portal." % portal_side.to_lower())
-			await _finish(1, scene, road_system)
-			return
-		if dark_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or dark_material.cull_mode != BaseMaterial3D.CULL_DISABLED or dark_material.albedo_color.r > 0.02 or dark_material.albedo_color.g > 0.02 or dark_material.albedo_color.b > 0.025:
-			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % portal_side.to_lower())
+		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side)
+		if dark_opening != null:
+			push_error("[RoadVisualSmoke] Tunnel entrance must reveal the lined interior; a black face may only close the far exit at %s." % portal_side)
 			await _finish(1, scene, road_system)
 			return
 		var tunnel_ceiling := tunnel_portals.get_node_or_null("TunnelCeiling_%s" % portal_side) as MeshInstance3D
@@ -678,8 +673,9 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Tunnel side/roof collision contract is incomplete at %s." % portal_side)
 			await _finish(1, scene, road_system)
 			return
-		if tunnel_exit == null or tunnel_exit.mesh == null or tunnel_lights.size() != 3:
-			push_error("[RoadVisualSmoke] Dark exit or three interior lights are missing at %s." % portal_side)
+		var exit_material := tunnel_exit.material_override as StandardMaterial3D if tunnel_exit != null else null
+		if tunnel_exit == null or tunnel_exit.mesh == null or exit_material == null or exit_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or tunnel_lights.size() != 3:
+			push_error("[RoadVisualSmoke] Near-black far exit or three interior lights are missing at %s." % portal_side)
 			await _finish(1, scene, road_system)
 			return
 
