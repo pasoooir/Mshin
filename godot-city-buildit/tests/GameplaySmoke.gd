@@ -3587,45 +3587,19 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
-	var highway_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
-	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external eight-lane motorway must spawn its own traffic fleet.")
-	if is_instance_valid(highway_vehicle):
-		_check(highway_vehicle.route_key.begins_with("coastal-highway-"), "Motorway vehicles must start on the external motorway and follow a connected route through the city Gateway.")
-		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must transition onto the city's legal right-hand lane geometry at the Gateway.")
-		_check(highway_vehicle.route.has(road_system.GATEWAY_ROAD_CELL), "Motorway vehicle routes must enter the city through the permanent Gateway.")
-		_check(highway_vehicle.route.any(func(cell): return cell.x > TrafficManager.HIGHWAY_GRID_X), "Motorway vehicle routes must continue beyond the highway boundary into the city road network.")
-		var expected_highway_start := highway_vehicle._lane_position(highway_vehicle.route[0], highway_vehicle.route[1] - highway_vehicle.route[0])
-		_check(highway_vehicle.position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
-		_check(highway_vehicle.route.front() == highway_vehicle.route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
-		highway_vehicle._segment_index = highway_vehicle.route.size() - 1
-		highway_vehicle._process(0.0)
-		_check(highway_vehicle.is_queued_for_deletion(), "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city.")
-		await get_tree().process_frame
-		TrafficManager._prune_vehicle_list()
-	_check(TrafficManager._active_public_vehicle_count() == 0, "Completed highway trips must be removed from the active traffic fleet.")
-
+	HighwayTrafficManager.clear_active_vehicles()
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12, "The independent motorway fleet must contain twelve continuously circulating vehicles.")
+	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must maintain six vehicles in each direction.")
+	_check(HighwayTrafficManager.LANE_OFFSETS.size() == 4, "Motorway traffic must use four fixed lanes on each carriageway.")
+	_check(HighwayTrafficManager.HIGHWAY_SPEED == 33.3333333, "Motorway vehicles must travel at a 120 km/h simulation speed.")
+	_check(HighwaySystem.LANE_COUNT_PER_CARRIAGEWAY == 4, "The rendered motorway must have four physical lanes per carriageway.")
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0
-	_check(TrafficManager._get_public_vehicle_limit() == 10, "An empty city must retain a bounded but visibly continuous ten-vehicle public traffic budget.")
-	_check(TrafficManager._get_highway_vehicle_limit() == 7 and TrafficManager._get_residential_vehicle_limit() == 3, "The empty-city fleet must reserve seven slots for motorway flow and three for residential trips.")
-	_check(is_equal_approx(TrafficManager.HIGHWAY_SPAWN_INTERVAL, 3.5), "Motorway traffic must replenish at a sustained 3.5-second interval.")
+	_check(TrafficManager._get_public_vehicle_limit() == 0, "An empty city must not create city traffic without residents.")
+	_check(TrafficManager._active_public_vehicle_count() == 0, "The city traffic counter must exclude the independent motorway fleet.")
 	GameManager.population = TrafficManager.RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE
-	_check(TrafficManager._get_public_vehicle_limit() == 11, "Public traffic capacity must grow gradually with real city population.")
-	GameManager.population = 0
-	var capped_highway_fleet: Array[TrafficVehicle] = []
-	for _vehicle_index in range(10):
-		var capped_vehicle: TrafficVehicle = TrafficVehicle.new()
-		traffic_test_world.add_child(capped_vehicle)
-		capped_vehicle.vehicle_kind = "highway"
-		capped_highway_fleet.append(capped_vehicle)
-		TrafficManager._active_vehicles.append(capped_vehicle)
-	_check(capped_highway_fleet.size() == 10, "Highway entry must stop spawning when the shared empty-city fleet reaches ten vehicles.")
-	_check(TrafficManager._active_public_vehicle_count() == 10, "The ten-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
-	_check(TrafficManager.spawn_highway_vehicle_now() == null, "An additional highway vehicle must be rejected while the shared empty-city traffic loop is full.")
-	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
-	for capped_vehicle in capped_highway_fleet:
-		TrafficManager._active_vehicles.erase(capped_vehicle)
-		capped_vehicle.queue_free()
+	_check(TrafficManager._get_public_vehicle_limit() == 1, "City traffic capacity must grow from real population only.")
+	_check(TrafficManager.spawn_highway_vehicle_now() == null, "The city traffic manager must not spawn or own motorway vehicles.")
 	GameManager.population = saved_traffic_population
 	var world := traffic_test_world
 	# Emergency service fixtures must satisfy the new player-built street rule.
