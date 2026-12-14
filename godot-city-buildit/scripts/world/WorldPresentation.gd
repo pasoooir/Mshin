@@ -9,6 +9,7 @@ var _selected_expansion_tile := Vector2i(999, 999)
 var is_presentation_ready := false
 var is_world_geometry_ready := false
 var _startup_stage_started_msec := 0
+var _startup_completed_phase_count := 0
 signal world_geometry_ready
 signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
@@ -136,19 +137,10 @@ func _yield_startup_frame(stage: String) -> void:
 func _publish_web_loading_phase(stage: String) -> void:
 	if not OS.has_feature("web"):
 		return
-	# _yield_startup_frame() runs after a stage is built, so its label names
-	# the next operation that will occupy the main thread.
-	var stage_progress := {
-		"environment": 12,
-		"terrain": 24,
-		"city-grid": 36,
-		"highway": 46,
-		"landmarks": 56,
-		"beach": 66,
-		"shoreline": 76,
-		"coastal-details": 86,
-		"world-ready": 90
-	}
+	# The browser file-loader reports byte progress before the engine starts.
+	# Once running, this bar reports completed startup phases, not guessed time.
+	# There are nine world-construction phases plus save verification,
+	# presentation finalization and the final Ready transition.
 	var stage_labels := {
 		"environment": "Building flat city ground and coastline",
 		"terrain": "Preparing buildable city blocks",
@@ -160,13 +152,15 @@ func _publish_web_loading_phase(stage: String) -> void:
 		"coastal-details": "Restoring saved roads, buildings and land",
 		"world-ready": "Finalizing the city without decorative vegetation meshes"
 	}
-	var label := str(stage_labels.get(stage, "Preparing your city"))
-	var percent := int(stage_progress.get(stage, 0))
+	if not stage_labels.has(stage):
+		return
+	_startup_completed_phase_count = mini(_startup_completed_phase_count + 1, 9)
+	var completed_phase_percent := float(_startup_completed_phase_count) / 12.0 * 100.0
+	var label := str(stage_labels[stage])
 	JavaScriptBridge.eval(
 		"if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase(" +
-		JSON.stringify(label) + "," + str(percent) + ");"
+		JSON.stringify(label) + "," + str(completed_phase_percent) + ");"
 	)
-
 
 func _mark_world_geometry_ready() -> void:
 	if is_world_geometry_ready:
@@ -299,7 +293,7 @@ func build_authored_nature_after_restore() -> void:
 	# Keep the bootstrap completion contract, but deliberately create no
 	# decorative vegetation geometry in any graphics tier or camera view.
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',98);")
+		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
 	_mark_presentation_ready()
 
 
