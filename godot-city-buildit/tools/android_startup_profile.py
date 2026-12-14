@@ -155,7 +155,6 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
             except subprocess.TimeoutExpired:
                 logcat.kill()
                 logcat.wait(timeout=5)
-        reader.join(timeout=5)
         if reader is not None:
             reader.join(timeout=5)
         if logcat is not None and logcat.stdout:
