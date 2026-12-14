@@ -85,6 +85,8 @@ func _ready() -> void:
 		"func _build_runway_markings()",
 		"func _build_taxiways()",
 		"func _build_terminal()",
+		"func _build_control_tower()",
+		"AirTrafficControlShaft",
 		"func _build_aircraft()",
 		"PassengerJet_A",
 		"PassengerJet_B",
