@@ -348,8 +348,8 @@ func _build_ridge_mesh(
 	for segment in range(BASE_SEGMENTS + 1):
 		x_samples.append((float(segment) / float(BASE_SEGMENTS) - 0.5) * width)
 	if tunnel_half_width > 0.0:
-		for sample in range(41):
-			var ratio := float(sample) / 40.0
+		for sample in range(61):
+			var ratio := float(sample) / 60.0
 			x_samples.append(tunnel_center_x - tunnel_half_width + ratio * tunnel_half_width * 2.0)
 	x_samples.sort()
 	var vertices := PackedVector3Array()

@@ -6,7 +6,7 @@ class_name HighwayTunnelPortals
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_END_Z := 350.0
 const PORTAL_OFFSET_Z := 320.0
-const PORTAL_HALF_WIDTH := 21.0
+const PORTAL_HALF_WIDTH := 31.5
 const PORTAL_HEIGHT := 13.0
 const TUNNEL_LENGTH := 30.0
 const ARCH_SEGMENTS := 24
