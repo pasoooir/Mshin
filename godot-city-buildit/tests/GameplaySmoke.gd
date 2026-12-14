@@ -3606,19 +3606,19 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0
-	_check(TrafficManager._get_public_vehicle_limit() == 4, "An empty city must cap the complete public traffic loop at four vehicles.")
+	_check(TrafficManager._get_public_vehicle_limit() == 10, "An empty city must retain a bounded but visibly continuous ten-vehicle public traffic budget.")
 	GameManager.population = TrafficManager.RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE
-	_check(TrafficManager._get_public_vehicle_limit() == 5, "Public traffic capacity must grow gradually with real city population.")
+	_check(TrafficManager._get_public_vehicle_limit() == 11, "Public traffic capacity must grow gradually with real city population.")
 	GameManager.population = 0
 	var capped_highway_fleet: Array[TrafficVehicle] = []
-	for _vehicle_index in range(4):
+	for _vehicle_index in range(10):
 		var capped_vehicle: TrafficVehicle = TrafficVehicle.new()
 		traffic_test_world.add_child(capped_vehicle)
 		capped_vehicle.vehicle_kind = "highway"
 		capped_highway_fleet.append(capped_vehicle)
 		TrafficManager._active_vehicles.append(capped_vehicle)
-	_check(capped_highway_fleet.size() == 4, "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles.")
-	_check(TrafficManager._active_public_vehicle_count() == 4, "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
+	_check(capped_highway_fleet.size() == 10, "Highway entry must stop spawning when the shared empty-city fleet reaches ten vehicles.")
+	_check(TrafficManager._active_public_vehicle_count() == 10, "The ten-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
 	_check(TrafficManager.spawn_highway_vehicle_now() == null, "A fifth highway vehicle must be rejected while the empty-city traffic loop is full.")
 	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
 	for capped_vehicle in capped_highway_fleet:
