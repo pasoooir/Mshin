@@ -17,6 +17,7 @@ try {
   for (let run = 1; run <= 3; run++) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
     const attachDiagnostics = page => {
+      const cacheResponses = [];
       page.on('console', message => {
         const line = message.text();
         if (line.includes('[StartupProfiler]')) console.log(line);
@@ -35,9 +36,17 @@ try {
       page.on('response', response => {
         if (/\.(pck|wasm)(?:$|\?)/i.test(response.url())) {
           const headers = response.headers();
+          const cacheStatus = headers['x-mshin-cache'] || null;
+          cacheResponses.push({
+            url: response.url(),
+            cacheStatus,
+            fromServiceWorker: response.fromServiceWorker()
+          });
           console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
             url: response.url(),
             status: response.status(),
+            cacheStatus,
+            fromServiceWorker: response.fromServiceWorker(),
             cacheControl: headers['cache-control'] || null,
             contentEncoding: headers['content-encoding'] || null,
             etag: headers.etag || null,
@@ -64,33 +73,45 @@ try {
         ...window.__mshinStartupProfile.snapshot(),
         cacheWorkerControlled: Boolean(window.__mshinCacheWorkerControlled)
       }));
-      const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot };
+      const coreCacheResponses = cacheResponses.filter(item => /\.(?:pck|wasm)$/i.test(item.url));
+      const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot, coreCacheResponses };
       results.push(result);
       console.log('[StartupBenchmark] ' + JSON.stringify(result));
       return result;
     };
     const coldPage = await context.newPage();
-    attachDiagnostics(coldPage);
-    const coldResult = await visit('cold', coldPage);
+    const coldCacheResponses = attachDiagnostics(coldPage);
+    const coldResult = await visit('cold', coldPage, coldCacheResponses);
     // Stop the cold game before launching the warm copy. Keeping two live
     // WebGL games in one browser context serializes GPU work and invalidates
     // the warm-start timing, while closing a page preserves the context cache.
     await coldPage.close();
     const warmPage = await context.newPage();
-    attachDiagnostics(warmPage);
-    const warmResult = await visit('warm', warmPage);
-    const cacheWarmVerified = warmResult.cacheWorkerControlled
-      && warmResult.totalResourceTransferBytes <= coldResult.totalResourceTransferBytes * 0.1;
+    const warmCacheResponses = attachDiagnostics(warmPage);
+    const warmResult = await visit('warm', warmPage, warmCacheResponses);
+    const coreAssets = ['pck', 'wasm'];
+    const coldMissesVerified = coreAssets.every(ext => coldResult.coreCacheResponses.some(item =>
+      item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'MISS'
+    ));
+    const warmHitsVerified = coreAssets.every(ext => warmResult.coreCacheResponses.some(item =>
+      item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'HIT'
+    ));
+    const cacheWarmVerified = coldResult.cacheWorkerControlled && warmResult.cacheWorkerControlled
+      && coldMissesVerified && warmHitsVerified;
     console.log('[StartupBenchmark] CACHE ' + JSON.stringify({
       run,
       cacheWarmVerified,
       cacheWorkerControlled: warmResult.cacheWorkerControlled,
+      coldMissesVerified,
+      warmHitsVerified,
+      coldCacheResponses: coldResult.coreCacheResponses,
+      warmCacheResponses: warmResult.coreCacheResponses,
       coldBytes: coldResult.totalResourceTransferBytes,
       warmBytes: warmResult.totalResourceTransferBytes
     }));
     await warmPage.close();
     if (!cacheWarmVerified) {
-      throw new Error('Warm WebGL startup did not reuse cached PCK/WASM resources.');
+      throw new Error('Warm WebGL startup did not report service-worker HIT for both PCK and WASM resources.');
     }
     await context.close();
   }
