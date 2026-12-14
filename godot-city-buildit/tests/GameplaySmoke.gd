@@ -3607,6 +3607,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0
 	_check(TrafficManager._get_public_vehicle_limit() == 10, "An empty city must retain a bounded but visibly continuous ten-vehicle public traffic budget.")
+	_check(TrafficManager._get_highway_vehicle_limit() == 7 and TrafficManager._get_residential_vehicle_limit() == 3, "The empty-city fleet must reserve seven slots for motorway flow and three for residential trips.")
+	_check(is_equal_approx(TrafficManager.HIGHWAY_SPAWN_INTERVAL, 3.5), "Motorway traffic must replenish at a sustained 3.5-second interval.")
 	GameManager.population = TrafficManager.RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE
 	_check(TrafficManager._get_public_vehicle_limit() == 11, "Public traffic capacity must grow gradually with real city population.")
 	GameManager.population = 0
@@ -3619,7 +3621,7 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 		TrafficManager._active_vehicles.append(capped_vehicle)
 	_check(capped_highway_fleet.size() == 10, "Highway entry must stop spawning when the shared empty-city fleet reaches ten vehicles.")
 	_check(TrafficManager._active_public_vehicle_count() == 10, "The ten-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
-	_check(TrafficManager.spawn_highway_vehicle_now() == null, "A fifth highway vehicle must be rejected while the empty-city traffic loop is full.")
+	_check(TrafficManager.spawn_highway_vehicle_now() == null, "An additional highway vehicle must be rejected while the shared empty-city traffic loop is full.")
 	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
 	for capped_vehicle in capped_highway_fleet:
 		TrafficManager._active_vehicles.erase(capped_vehicle)
