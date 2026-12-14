@@ -142,6 +142,8 @@ func _build_terminal() -> void:
 	_box(self, "AirportSignPanel", Vector3(0.28, 1.8, 11.0), Vector3(-119.5, 8.0, -13.0), _mat("blue"))
 	_build_terminal_roof_details()
 	_build_terminal_frontage()
+	_build_landside_curb_and_parking()
+	_build_terminal_facade_detail()
 
 func _build_terminal_roof_details() -> void:
 	# Break up the oversized roof silhouette with visible glass skylights,
@@ -267,3 +269,45 @@ func _build_perimeter() -> void:
 		_box(self, "AirportPerimeterEdge_%s" % str(side), Vector3(0.28, 0.08, 120.0), Vector3(AIRPORT_CENTER.x + side * 43.0, 0.12, AIRPORT_CENTER.z), edge)
 	for end_sign in [-1.0, 1.0]:
 		_box(self, "AirportPerimeterEnd_%s" % str(end_sign), Vector3(86.0, 0.08, 0.28), Vector3(AIRPORT_CENTER.x, 0.12, AIRPORT_CENTER.z + end_sign * 60.0), edge)
+
+
+func _build_landside_curb_and_parking() -> void:
+	# A legible passenger forecourt with drop-off lanes and marked parking bays.
+	_box(self, "AirportForecourtPaving", Vector3(19.0, 0.12, 48.0), Vector3(-107.0, 0.10, 4.0), _mat("concrete"))
+	_box(self, "ForecourtDriveLane", Vector3(6.0, 0.14, 48.0), Vector3(-117.0, 0.16, 4.0), _mat("asphalt"))
+	_box(self, "ForecourtCurb", Vector3(0.42, 0.32, 48.0), Vector3(-113.6, 0.22, 4.0), _mat("line"))
+	for bay in range(8):
+		var z := -17.5 + float(bay) * 5.0
+		_box(self, "ParkingBayDivider_%02d" % bay, Vector3(0.12, 0.025, 4.2), Vector3(-101.0, 0.19, z), _mat("line"))
+	for row in [-1.0, 1.0]:
+		_box(self, "ParkingRowEdge_%s" % str(row), Vector3(0.16, 0.025, 43.0), Vector3(-96.8, 0.19, 4.0 + row * 22.0), _mat("line"))
+	for island in range(4):
+		var z := -18.0 + float(island) * 14.0
+		_box(self, "ForecourtPlanter_%02d" % island, Vector3(2.2, 0.38, 3.2), Vector3(-94.0, 0.28, z), _mat("green"))
+		_cylinder(self, "ForecourtTreeTrunk_%02d" % island, 0.22, 2.2, Vector3(-94.0, 1.45, z), _mat("trim"), 8)
+		var crown := MeshInstance3D.new()
+		crown.name = "ForecourtTreeCrown_%02d" % island
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 1.15
+		crown_mesh.height = 2.3
+		crown.mesh = crown_mesh
+		crown.position = Vector3(-94.0, 2.8, z)
+		crown.material_override = _mat("green")
+		crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(crown)
+	_box(self, "AirportForecourtWayfinding", Vector3(0.35, 3.2, 1.0), Vector3(-116.0, 1.8, -24.0), _mat("navy"))
+	_box(self, "AirportForecourtSignFace", Vector3(0.12, 1.1, 2.8), Vector3(-115.78, 2.6, -24.0), _mat("yellow"))
+
+
+func _build_terminal_facade_detail() -> void:
+	# Repeated structural bays, deep glazing and a strong entrance frame
+	# make the terminal readable at the normal isometric gameplay distance.
+	for bay in range(10):
+		var z := -22.0 + float(bay) * 5.0
+		_box(self, "TerminalFacadeMullion_%02d" % bay, Vector3(0.20, 4.8, 0.24), Vector3(-153.0, 3.5, z), _mat("trim"))
+		_box(self, "TerminalFacadeWindow_%02d" % bay, Vector3(0.10, 3.6, 4.3), Vector3(-152.82, 3.6, z + 2.35), _mat("blue"))
+	_box(self, "TerminalEntrancePortalTop", Vector3(0.7, 0.55, 15.0), Vector3(-118.0, 5.5, -13.0), _mat("yellow"))
+	for side in [-1.0, 1.0]:
+		_box(self, "TerminalEntrancePortalPost_%s" % str(side), Vector3(0.7, 5.0, 0.7), Vector3(-118.0, 2.8, -13.0 + side * 7.5), _mat("navy"))
+	for level in range(3):
+		_box(self, "CheckInHallHorizontalBand_%02d" % level, Vector3(0.18, 0.22, 23.0), Vector3(-118.25, 2.0 + float(level) * 2.8, -13.0), _mat("trim"))
