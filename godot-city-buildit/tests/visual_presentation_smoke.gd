@@ -429,14 +429,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# The city ground must be a real emerald surface with subtle seamless noise.
+	# The city ground must remain a flat, untextured emerald surface.
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	for required_biome_contract in [
 		"func _create_grass_base_plane() -> void:",
 		"PlaneMesh.new()",
 		"Color(\"#4A7C59\")",
-		"NoiseTexture2D.new()",
-		"noise_texture.seamless = true",
 		"func _create_palm_batches() -> void:",
 		"MultiMeshInstance3D.new()",
 		"Color(\"#6B4E31\")",
@@ -457,6 +455,13 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Procedural coastal biome contract is incomplete: " + required_biome_contract)
 			get_tree().quit(1)
 			return
+	var ground_material_start := world_source.find("func _create_natural_ground_material()")
+	var ground_material_end := world_source.find("\\nfunc ", ground_material_start + 1)
+	var ground_material_source := world_source.substr(ground_material_start, ground_material_end - ground_material_start if ground_material_end >= 0 else -1)
+	if ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("albedo_texture") or biome_source.contains("NoiseTexture2D.new()") or biome_source.contains("albedo_texture"):
+		push_error("[VisualPresentationSmoke] City and perimeter ground must not generate or use runtime textures")
+		get_tree().quit(1)
+		return
 	if not world_source.contains("const CoastalBiomeScript = preload(\"res://scripts/world/CoastalBiome.gd\")") or not world_source.contains("coastal_biome.build(self)"):
 		push_error("[VisualPresentationSmoke] Coastal biome must be attached to the live WorldPresentation scene")
 		get_tree().quit(1)
