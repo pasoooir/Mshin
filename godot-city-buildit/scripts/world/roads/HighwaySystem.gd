@@ -9,8 +9,8 @@ const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTun
 
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_LENGTH := 700.0
-const CARRIAGEWAY_WIDTH := 25.9
-const CARRIAGEWAY_OFFSET := 13.35
+const CARRIAGEWAY_WIDTH := 14.8
+const CARRIAGEWAY_OFFSET := 7.8
 const SHOULDER_WIDTH := 1.5
 const SHOULDER_EDGE_OVERLAP := 0.04
 const SHOULDER_CENTER_OFFSET := CARRIAGEWAY_OFFSET + CARRIAGEWAY_WIDTH * 0.5 + SHOULDER_WIDTH * 0.5 - SHOULDER_EDGE_OVERLAP
@@ -22,21 +22,15 @@ const TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2
 const ASPHALT_TOTAL_WIDTH := CARRIAGEWAY_WIDTH * 2.0 + MEDIAN_WIDTH
 const LANE_WIDTH := CARRIAGEWAY_WIDTH / float(LANE_COUNT_PER_CARRIAGEWAY)
 const LANE_CENTER_OFFSETS: Array[float] = [
-	CARRIAGEWAY_OFFSET + LANE_WIDTH * 3.0,
-	CARRIAGEWAY_OFFSET + LANE_WIDTH * 2.0,
-	CARRIAGEWAY_OFFSET + LANE_WIDTH,
-	CARRIAGEWAY_OFFSET,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH * 2.0,
-	CARRIAGEWAY_OFFSET - LANE_WIDTH * 3.0
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 1.5,
+	CARRIAGEWAY_OFFSET + LANE_WIDTH * 0.5,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 0.5,
+	CARRIAGEWAY_OFFSET - LANE_WIDTH * 1.5
 ]
 const LANE_DIVIDER_OFFSETS: Array[float] = [
-	-LANE_WIDTH * 2.5,
-	-LANE_WIDTH * 1.5,
-	-LANE_WIDTH * 0.5,
-	LANE_WIDTH * 0.5,
-	LANE_WIDTH * 1.5,
-	LANE_WIDTH * 2.5
+	-LANE_WIDTH,
+	0.0,
+	LANE_WIDTH
 ]
 const EDGE_LINE_OFFSET := CARRIAGEWAY_WIDTH * 0.5 - 0.35
 const DASH_LENGTH := 3.0
@@ -129,7 +123,7 @@ static func _build_continuous_ramp_gateway(parent: Node3D, asphalt: Material, ro
 
 static func _build_median(parent: Node3D) -> void:
 	# Leave a full-width, at-grade opening where the city connector crosses.
-	# The carriageways and all 14 traffic lanes remain unchanged.
+	# The carriageways and all 8 traffic lanes remain unchanged.
 	var gateway_center_z: float = GatewayConnectorScript.get_gateway_center().z
 	var opening_half_length: float = (GatewayConnectorScript.ROAD_WIDTH + 1.0) * 0.5
 	var highway_start := -HIGHWAY_LENGTH * 0.5
@@ -156,7 +150,7 @@ static func _build_median(parent: Node3D) -> void:
 
 
 static func _build_lane_markings(parent: Node3D) -> void:
-	# Six dashed dividers create seven clearly separated lanes per carriageway.
+	# Three dashed dividers create four clearly separated lanes per carriageway.
 	var dash := BoxMesh.new()
 	dash.size = Vector3(0.09, 0.012, DASH_LENGTH)
 	var surface := SurfaceTool.new()
