@@ -21,6 +21,9 @@ func begin_stage(stage_name: String) -> void:
 		return
 	_active_stages[stage_name] = Time.get_ticks_usec()
 
+func is_stage_active(stage_name: String) -> bool:
+	return _active_stages.has(stage_name)
+
 func end_stage(stage_name: String, details: Dictionary = {}) -> float:
 	if not _active_stages.has(stage_name):
 		push_warning("[StartupProfiler] stage end without begin: " + stage_name)
