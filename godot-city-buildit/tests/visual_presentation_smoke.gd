@@ -275,13 +275,13 @@ func _ready() -> void:
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if not ground_material_source.contains("material.albedo_color = Color.WHITE") or not ground_material_source.contains("material.albedo_texture = noise_texture") or not ground_material_source.contains('Color("#4A7C59")') or not ground_material_source.contains('Color("#5B8C6A")') or not ground_material_source.contains('Color("#3E6B4A")'):
-		push_error("[VisualPresentationSmoke] City terrain must use the emerald noise-modulated grass material")
+	if not ground_material_source.contains('material.albedo_color = Color("#4A7C59")') or not ground_material_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED") or ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("albedo_texture"):
+		push_error("[VisualPresentationSmoke] City terrain must use a flat, untextured emerald material")
 		presentation.free()
 		get_tree().quit(1)
 		return
-	if not terrain_vertex_source.contains("surface.set_uv(Vector2(point.x, point.z) * 0.07)") or not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
-		push_error("[VisualPresentationSmoke] City terrain must map seamless grass noise across world-space UVs")
+	if not terrain_vertex_source.contains("surface.add_vertex(terrain_point)"):
+		push_error("[VisualPresentationSmoke] City terrain must retain its authored ground mesh geometry")
 		presentation.free()
 		get_tree().quit(1)
 		return
