@@ -154,6 +154,7 @@ func _initialize() -> void:
 	_expect(built_portals.get_node_or_null("TunnelExitDarkArch_North") is MeshInstance3D and built_portals.get_node_or_null("TunnelExitDarkArch_South") is MeshInstance3D, "Both tunnel directions must terminate in a dark, enclosed portal.")
 	tunnel_test_parent.free()
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
+	_expect(biome_source.contains("tunnel_center_local_x") and biome_source.contains("tunnel_half_width") and biome_source.contains("tunnel_enters_from_positive_z"), "North and south mountain ridges must contain aligned arch-shaped highway cutouts.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
