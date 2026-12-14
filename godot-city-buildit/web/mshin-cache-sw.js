@@ -2,7 +2,7 @@
 const BUILD_SHA = "__BUILD_SHA__";
 const CACHE_PREFIX = "mshin-game-";
 const CACHE_NAME = CACHE_PREFIX + BUILD_SHA;
-const CORE_ASSET_PATTERN = /\\.(?:pck|wasm|js)$/i;
+const CORE_ASSET_PATTERN = /\.(?:pck|wasm|js)$/i;
 
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
