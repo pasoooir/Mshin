@@ -21,6 +21,30 @@ try {
         const line = message.text();
         if (line.includes('[StartupProfiler]')) console.log(line);
       });
+      page.on('request', request => {
+        if (/\\.(pck|wasm)(?:$|\\?)/i.test(request.url())) {
+          const headers = request.headers();
+          console.log('[StartupBenchmark] REQUEST ' + JSON.stringify({
+            url: request.url(),
+            cacheControl: headers['cache-control'] || null,
+            pragma: headers.pragma || null,
+            resourceType: request.resourceType()
+          }));
+        }
+      });
+      page.on('response', response => {
+        if (/\\.(pck|wasm)(?:$|\\?)/i.test(response.url())) {
+          const headers = response.headers();
+          console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
+            url: response.url(),
+            status: response.status(),
+            cacheControl: headers['cache-control'] || null,
+            contentEncoding: headers['content-encoding'] || null,
+            etag: headers.etag || null,
+            contentLength: headers['content-length'] || null
+          }));
+        }
+      });
       page.on('requestfailed', request => console.log('[StartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
     };
     const visit = async (kind, page) => {
@@ -95,6 +119,30 @@ try {
             });
           }
         });
+      });
+      page.on('request', request => {
+        if (/\\.(pck|wasm)(?:$|\\?)/i.test(request.url())) {
+          const headers = request.headers();
+          console.log('[LiveStartupBenchmark] REQUEST ' + JSON.stringify({
+            url: request.url(),
+            cacheControl: headers['cache-control'] || null,
+            pragma: headers.pragma || null,
+            resourceType: request.resourceType()
+          }));
+        }
+      });
+      page.on('response', response => {
+        if (/\\.(pck|wasm)(?:$|\\?)/i.test(response.url())) {
+          const headers = response.headers();
+          console.log('[LiveStartupBenchmark] RESPONSE ' + JSON.stringify({
+            url: response.url(),
+            status: response.status(),
+            cacheControl: headers['cache-control'] || null,
+            contentEncoding: headers['content-encoding'] || null,
+            etag: headers.etag || null,
+            contentLength: headers['content-length'] || null
+          }));
+        }
       });
       page.on('requestfailed', request => console.log('[LiveStartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
     };
