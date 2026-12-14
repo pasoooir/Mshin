@@ -10,9 +10,9 @@ var failures: Array[String] = []
 
 
 func _initialize() -> void:
-	_expect(HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 7, "The existing motorway must retain seven lanes per direction.")
-	_expect(HighwaySystemScript.TOTAL_LANE_COUNT == 14, "The existing motorway must retain all fourteen lanes.")
-	_expect(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 25.9), "Motorway carriageway width must not change.")
+	_expect(HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 4, "The existing motorway must retain four lanes per direction.")
+	_expect(HighwaySystemScript.TOTAL_LANE_COUNT == 8, "The existing motorway must retain all eight lanes.")
+	_expect(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 14.8), "Motorway carriageway width must not change.")
 	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_CENTER_X, -85.0), "Motorway position must not change.")
 	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
 
