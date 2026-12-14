@@ -15,11 +15,13 @@ const median = values => {
 try {
   for (let run = 1; run <= 3; run++) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
-    page.on('console', message => {
-      const line = message.text();
-      if (line.includes('[StartupProfiler]')) console.log(line);
-    });
-    page.on('requestfailed', request => console.log('[StartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+    const attachDiagnostics = page => {
+      page.on('console', message => {
+        const line = message.text();
+        if (line.includes('[StartupProfiler]')) console.log(line);
+      });
+      page.on('requestfailed', request => console.log('[StartupBenchmark] request_failed ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
+    };
     const visit = async (kind, page) => {
       const started = Date.now();
       if (kind === 'cold') {
@@ -40,8 +42,10 @@ try {
       return result;
     };
     const coldPage = await context.newPage();
+    attachDiagnostics(coldPage);
     const coldResult = await visit('cold', coldPage);
     const warmPage = await context.newPage();
+    attachDiagnostics(warmPage);
     const warmResult = await visit('warm', warmPage);
     if (warmResult.totalResourceTransferBytes > coldResult.totalResourceTransferBytes * 0.1) {
       throw new Error('Warm-cache run re-downloaded too much data: ' + JSON.stringify({
