@@ -21,8 +21,10 @@ def main() -> int:
         errors.append("Optional service-worker preparation must have a bounded 1500 ms wait.")
     if "Mshin cache preparation exceeded 1500 ms" not in shell:
         errors.append("The cache-timeout fallback must be diagnosable.")
-    if "prepareGameCache().then(() => engine.startGame({" not in shell:
-        errors.append("Engine startup must proceed after bounded cache preparation.")
+    if "prepareGameCache().then(() => {" not in shell or "window.__mshinEngineStartCalledAt = performance.now();" not in shell:
+        errors.append("Engine start must be invoked after bounded cache preparation and timestamped.")
+    if "window.__mshinCachePreparationTimedOutAt = performance.now();" not in shell:
+        errors.append("A stalled optional cache setup must be observable in startup diagnostics.")
     if ".catch(showFailure)" not in shell:
         errors.append("Engine startup failures must remain visible to the player.")
 
