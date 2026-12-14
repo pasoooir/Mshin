@@ -572,6 +572,31 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Passenger aircraft must retain its visible airline livery and side-facing cabin windows.")
 		await _finish(1, scene, road_system)
 		return
+	# The airport must include the adjacent commercial shuttle launch campus.
+	var spaceport := landmark.get_node_or_null("ShuttleSpaceport") as Node3D
+	if spaceport == null:
+		push_error("[RoadVisualSmoke] Live airport is missing its ShuttleSpaceport campus.")
+		await _finish(1, scene, road_system)
+		return
+	for required_spaceport_detail in [
+		"VehicleAssemblyHall",
+		"AssemblyHallFrontPortal",
+		"MissionControlBuilding",
+		"ShuttleLaunchPadFoundation",
+		"ReusableOrbiterStack",
+		"NASAProgramPartnerPlaque",
+		"NASAProgramContractSign",
+		"SpaceportIdentitySign"
+	]:
+		if spaceport.find_child(required_spaceport_detail, true, false) == null:
+			push_error("[RoadVisualSmoke] Shuttle spaceport detail is missing: " + required_spaceport_detail)
+			await _finish(1, scene, road_system)
+			return
+	var shuttle_stack := spaceport.get_node_or_null("ReusableOrbiterStack")
+	if shuttle_stack == null or shuttle_stack.find_child("ExternalPropellantTank", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_Left", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_Right", true, false) == null or shuttle_stack.find_child("ReusableOrbiter", true, false) == null:
+		push_error("[RoadVisualSmoke] Shuttle stack is missing its orbiter, external tank or twin boosters.")
+		await _finish(1, scene, road_system)
+		return
 	var forbidden_vegetation_nodes := [
 		"StylizedFoliageSystem", "LandmarkLowPolyFoliage", "TreeRootBases",
 		"TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail",

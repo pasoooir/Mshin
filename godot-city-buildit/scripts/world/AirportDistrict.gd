@@ -31,6 +31,7 @@ func _ready() -> void:
 	_build_apron_vehicles()
 	_build_airfield_lighting()
 	_build_perimeter()
+	_build_shuttle_spaceport()
 
 func _mat(key: String) -> Material:
 	return _materials[key] as Material
@@ -45,7 +46,11 @@ func _create_materials() -> void:
 		"dark": Color("#26333B"), "blue": Color("#2879A8"),
 		"white": Color("#F4F4EF"), "red": Color("#C94D43"),
 		"green": Color("#4D9A70"), "light": Color("#FFF2C4"),
-		"metal": Color("#66737A"), "tarmac_edge": Color("#BAC2C1")
+		"metal": Color("#66737A"), "tarmac_edge": Color("#BAC2C1"),
+		"space_navy": Color("#102B45"), "space_blue": Color("#1675B9"),
+		"space_white": Color("#E8EEF2"), "space_silver": Color("#9BAAB5"),
+		"space_orange": Color("#E97832"), "space_glass": Color("#42A6C8"),
+		"space_gold": Color("#E4B85A"), "space_dark": Color("#17232E")
 	}
 	for key in colors:
 		var material := StandardMaterial3D.new()
@@ -311,3 +316,148 @@ func _build_terminal_facade_detail() -> void:
 		_box(self, "TerminalEntrancePortalPost_%s" % str(side), Vector3(0.7, 5.0, 0.7), Vector3(-118.0, 2.8, -13.0 + side * 7.5), _mat("navy"))
 	for level in range(3):
 		_box(self, "CheckInHallHorizontalBand_%02d" % level, Vector3(0.18, 0.22, 23.0), Vector3(-118.25, 2.0 + float(level) * 2.8, -13.0), _mat("trim"))
+
+
+# Commercial spaceflight campus: a fictional NASA-program contractor facility.
+# It is visually adjacent to the airport but uses original, non-official branding.
+func _build_shuttle_spaceport() -> void:
+	var campus := Node3D.new()
+	campus.name = "ShuttleSpaceport"
+	add_child(campus)
+	_box(campus, "SpaceportApron", Vector3(76.0, 0.14, 88.0), Vector3(-48.0, 0.08, 4.0), _mat("space_navy"))
+	_box(campus, "SpaceportPerimeterWest", Vector3(0.35, 0.18, 88.0), Vector3(-86.0, 0.18, 4.0), _mat("space_silver"))
+	_box(campus, "SpaceportPerimeterEast", Vector3(0.35, 0.18, 88.0), Vector3(-10.0, 0.18, 4.0), _mat("space_silver"))
+	_box(campus, "SpaceportAccessRoad", Vector3(8.0, 0.12, 26.0), Vector3(-91.0, 0.13, 4.0), _mat("asphalt"))
+	_box(campus, "SpaceportRoadCenterline", Vector3(0.22, 0.025, 24.0), Vector3(-91.0, 0.205, 4.0), _mat("yellow"))
+	_build_vehicle_assembly_building(campus)
+	_build_mission_control(campus)
+	_build_shuttle_launch_pad(campus)
+	_build_spaceport_ground_equipment(campus)
+	_build_spaceport_lighting(campus)
+
+
+func _build_vehicle_assembly_building(parent: Node3D) -> void:
+	# High-bay assembly hall with a monumental portal, glazed office wing and ribs.
+	_box(parent, "VehicleAssemblyHall", Vector3(27.0, 27.0, 34.0), Vector3(-63.0, 13.6, -20.0), _mat("space_silver"))
+	_box(parent, "AssemblyHallDarkFacade", Vector3(27.3, 21.0, 0.42), Vector3(-63.0, 13.0, -2.85), _mat("space_navy"))
+	_box(parent, "AssemblyHallRoof", Vector3(28.0, 1.0, 35.0), Vector3(-63.0, 27.5, -20.0), _mat("space_dark"))
+	_box(parent, "AssemblyHallFrontPortal", Vector3(18.0, 22.0, 0.7), Vector3(-63.0, 11.5, -2.45), _mat("space_blue"))
+	_box(parent, "AssemblyHallDoor", Vector3(15.0, 19.0, 0.35), Vector3(-63.0, 10.0, -2.0), _mat("space_dark"))
+	for rib in range(7):
+		var x := -75.0 + float(rib) * 4.0
+		_box(parent, "AssemblyHallFacadeRib_%02d" % rib, Vector3(0.32, 25.0, 0.65), Vector3(x, 13.6, -2.45), _mat("space_silver"))
+	for panel in range(5):
+		var x := -73.0 + float(panel) * 5.0
+		_box(parent, "AssemblyHallRoofLight_%02d" % panel, Vector3(2.4, 0.16, 29.0), Vector3(x, 28.1, -20.0), _mat("space_glass"))
+	_box(parent, "AssemblyHallOfficeWing", Vector3(22.0, 8.0, 12.0), Vector3(-43.0, 4.2, -10.0), _mat("space_blue"))
+	_box(parent, "AssemblyOfficeGlazing", Vector3(0.2, 5.4, 10.0), Vector3(-31.85, 4.5, -10.0), _mat("space_glass"))
+	for floor in range(3):
+		_box(parent, "AssemblyOfficeFloorBand_%02d" % floor, Vector3(0.25, 0.18, 10.0), Vector3(-31.7, 2.0 + float(floor) * 2.1, -10.0), _mat("space_silver"))
+	_add_spaceport_sign(parent, "AssemblyHallSign", "ORBITAL VEHICLE ASSEMBLY", Vector3(-62.0, 24.0, -2.0), 30)
+
+
+func _build_mission_control(parent: Node3D) -> void:
+	_box(parent, "MissionControlBuilding", Vector3(24.0, 8.0, 18.0), Vector3(-27.0, 4.1, -25.0), _mat("space_dark"))
+	_box(parent, "MissionControlGlassFront", Vector3(0.24, 4.8, 16.0), Vector3(-14.85, 4.5, -25.0), _mat("space_glass"))
+	_box(parent, "MissionControlRoof", Vector3(25.0, 0.8, 19.0), Vector3(-27.0, 8.5, -25.0), _mat("space_silver"))
+	for bay in range(6):
+		var z := -32.0 + float(bay) * 2.8
+		_box(parent, "MissionControlWindowFrame_%02d" % bay, Vector3(0.30, 5.0, 0.18), Vector3(-14.65, 4.5, z), _mat("space_white"))
+	_add_spaceport_sign(parent, "MissionControlSign", "MISSION CONTROL", Vector3(-14.4, 7.0, -25.0), 26)
+	_box(parent, "MissionControlAntennaMast", Vector3(0.45, 7.0, 0.45), Vector3(-26.0, 12.0, -25.0), _mat("space_silver"))
+	for dish in range(2):
+		var dish_mesh := MeshInstance3D.new()
+		dish_mesh.name = "MissionControlDish_%02d" % dish
+		var sphere := SphereMesh.new()
+		sphere.radius = 1.1
+		sphere.height = 0.5
+		dish_mesh.mesh = sphere
+		dish_mesh.position = Vector3(-26.0 + float(dish) * 5.0, 15.0, -25.0)
+		dish_mesh.material_override = _mat("space_white")
+		dish_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(dish_mesh)
+
+
+func _build_shuttle_launch_pad(parent: Node3D) -> void:
+	var pad_center := Vector3(-26.0, 0.0, 25.0)
+	_box(parent, "ShuttleLaunchPadFoundation", Vector3(27.0, 0.65, 27.0), pad_center + Vector3(0.0, 0.32, 0.0), _mat("space_silver"))
+	_box(parent, "LaunchPadDeck", Vector3(23.0, 0.25, 23.0), pad_center + Vector3(0.0, 0.78, 0.0), _mat("space_dark"))
+	for side in [-1.0, 1.0]:
+		_box(parent, "LaunchPadServiceTrench_%s" % str(side), Vector3(2.0, 0.8, 22.0), pad_center + Vector3(side * 10.0, 1.0, 0.0), _mat("space_blue"))
+	_build_shuttle_stack(parent, pad_center + Vector3(0.0, 1.0, 0.0))
+	# Four lightning towers and cross-braced service gantry.
+	for side in [-1.0, 1.0]:
+		for end in [-1.0, 1.0]:
+			var x: float = pad_center.x + float(side) * 13.0
+			var z: float = pad_center.z + float(end) * 13.0
+			_cylinder(parent, "LaunchPadLightningTower_%s_%s" % [str(side), str(end)], 0.22, 22.0, Vector3(x, 11.0, z), _mat("space_silver"), 8)
+			_cylinder(parent, "LaunchPadBeacon_%s_%s" % [str(side), str(end)], 0.32, 0.65, Vector3(x, 22.3, z), _mat("space_orange"), 8)
+	_box(parent, "LaunchPadServiceBridge", Vector3(9.0, 0.55, 1.2), pad_center + Vector3(-8.0, 10.0, 0.0), _mat("space_blue"))
+	_box(parent, "LaunchPadServiceBridgeUpper", Vector3(8.0, 0.42, 1.0), pad_center + Vector3(-8.0, 15.0, 0.0), _mat("space_blue"))
+	_add_spaceport_sign(parent, "LaunchPadIdentifier", "LAUNCH COMPLEX 01", Vector3(-26.0, 2.2, 39.0), 22)
+
+
+func _build_shuttle_stack(parent: Node3D, origin: Vector3) -> void:
+	var stack := Node3D.new()
+	stack.name = "ReusableOrbiterStack"
+	stack.position = origin
+	parent.add_child(stack)
+	# External tank and twin solid boosters create a recognizable shuttle stack silhouette.
+	_cylinder(stack, "ExternalPropellantTank", 1.35, 17.0, Vector3(0.0, 10.0, 0.0), _mat("space_orange"), 16)
+	_cylinder(stack, "TankNoseCap", 0.12, 2.0, Vector3(0.0, 19.3, 0.0), _mat("space_orange"), 12)
+	for side_index in range(2):
+		var side: float = -1.0 if side_index == 0 else 1.0
+		var booster_suffix := "Left" if side_index == 0 else "Right"
+		_cylinder(stack, "SolidRocketBooster_%s" % booster_suffix, 0.82, 19.0, Vector3(side * 2.0, 9.5, 0.0), _mat("space_white"), 14)
+		_cylinder(stack, "BoosterNose_%s" % booster_suffix, 0.12, 1.6, Vector3(side * 2.0, 19.8, 0.0), _mat("space_white"), 12)
+		_cylinder(stack, "BoosterNozzle_%s" % booster_suffix, 0.55, 1.2, Vector3(side * 2.0, 0.4, 0.0), _mat("space_dark"), 12)
+	# Orbiter mounted alongside the tank, nose pointing toward the front of the pad.
+	var orbiter := Node3D.new()
+	orbiter.name = "ReusableOrbiter"
+	orbiter.position = Vector3(1.35, 11.0, -0.15)
+	orbiter.rotation.z = PI * 0.5
+	stack.add_child(orbiter)
+	_box(orbiter, "OrbiterFuselage", Vector3(2.0, 10.0, 1.8), Vector3(0.0, 0.0, 0.0), _mat("space_white"))
+	_box(orbiter, "OrbiterDeltaWing", Vector3(11.0, 0.28, 4.2), Vector3(0.0, -0.3, 1.1), _mat("space_white"))
+	_box(orbiter, "OrbiterBlackThermalBelly", Vector3(7.5, 0.12, 2.2), Vector3(0.0, -0.48, 0.6), _mat("space_dark"))
+	_box(orbiter, "OrbiterCockpit", Vector3(1.55, 1.1, 1.3), Vector3(0.0, 4.0, -0.2), _mat("space_glass"))
+	_box(orbiter, "OrbiterTailFin", Vector3(0.28, 2.4, 2.0), Vector3(0.0, -3.2, 1.3), _mat("space_white"))
+	for engine in range(3):
+		_cylinder(orbiter, "OrbiterMainEngine_%02d" % engine, 0.34, 0.8, Vector3(-0.55 + float(engine) * 0.55, -4.8, 0.0), _mat("space_dark"), 12)
+
+
+func _build_spaceport_ground_equipment(parent: Node3D) -> void:
+	for vehicle in range(2):
+		var z := 12.0 + float(vehicle) * 9.0
+		_box(parent, "ShuttleTransporter_%02d" % vehicle, Vector3(4.0, 1.1, 7.0), Vector3(-48.0 + float(vehicle) * 8.0, 0.75, z), _mat("space_blue"))
+		_box(parent, "TransporterCab_%02d" % vehicle, Vector3(3.2, 1.3, 2.0), Vector3(-48.0 + float(vehicle) * 8.0, 1.55, z - 2.2), _mat("space_glass"))
+	for tank in range(3):
+		_cylinder(parent, "CryogenicStorageTank_%02d" % tank, 1.6, 8.0, Vector3(-16.0, 4.0, 3.0 + float(tank) * 8.0), _mat("space_white"), 16)
+		_cylinder(parent, "CryogenicTankCap_%02d" % tank, 1.62, 0.45, Vector3(-16.0, 8.2, 3.0 + float(tank) * 8.0), _mat("space_blue"), 16)
+	for marker in range(8):
+		var x := -79.0 + float(marker) * 8.5
+		_cylinder(parent, "ApronEdgeBeacon_%02d" % marker, 0.16, 0.65, Vector3(x, 0.55, 47.0), _mat("space_orange"), 8)
+	_box(parent, "NASAProgramPartnerPlaque", Vector3(0.25, 2.0, 12.0), Vector3(-30.0, 5.0, -14.0), _mat("space_blue"))
+	_add_spaceport_sign(parent, "NASAProgramContractSign", "NASA COMMERCIAL PROGRAM CONTRACTOR", Vector3(-30.0, 3.8, -14.0), 15)
+	_add_spaceport_sign(parent, "SpaceportIdentitySign", "ORBITAL FRONTIER SYSTEMS", Vector3(-30.0, 7.0, -14.0), 24)
+
+
+func _build_spaceport_lighting(parent: Node3D) -> void:
+	for index in range(10):
+		var x := -80.0 + float(index) * 7.0
+		_cylinder(parent, "SpaceportApronLight_%02d" % index, 0.12, 5.5, Vector3(x, 2.8, 48.0), _mat("space_white"), 8)
+		_cylinder(parent, "SpaceportApronLamp_%02d" % index, 0.28, 0.35, Vector3(x, 5.7, 48.0), _mat("space_gold"), 8)
+
+
+func _add_spaceport_sign(parent: Node3D, node_name: String, caption: String, position_3d: Vector3, font_size_value: int) -> void:
+	var label := Label3D.new()
+	label.name = node_name
+	label.text = caption
+	label.font_size = font_size_value
+	label.pixel_size = 0.012
+	label.modulate = Color("#F3F8FC")
+	label.outline_size = 7
+	label.outline_modulate = Color("#0B2034")
+	label.position = position_3d
+	label.rotation.y = -PI * 0.5
+	parent.add_child(label)
