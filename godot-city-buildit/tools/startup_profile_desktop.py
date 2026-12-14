@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import selectors
 import statistics
 import subprocess
@@ -58,6 +59,7 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
     lines = []
     ready_report = None
     memory_kb = {}
+    frame_yields = []
     selector = selectors.DefaultSelector()
     selector.register(process.stdout, selectors.EVENT_READ)
     try:
@@ -73,6 +75,13 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
                     break
                 continue
             lines.append(line.rstrip())
+            if "[WorldPresentation] startup_frame_yield " in line:
+                match = re.search(r"stage=([^ ]+) duration_ms=([0-9.]+)", line)
+                if match:
+                    frame_yields.append({
+                        "stage": match.group(1),
+                        "durationMs": round(float(match.group(2)), 1),
+                    })
             if MARKER in line:
                 payload = line.split(MARKER, 1)[1].strip()
                 ready_report = json.loads(payload)
@@ -109,6 +118,7 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
         "completedStages": int(ready_report.get("completed_stages", 0)),
         "openStages": ready_report.get("open_stages", []),
         "memoryKb": memory_kb,
+        "frameYieldsMs": frame_yields,
         "stageTotalsMs": {key: round(value, 1) for key, value in stage_totals.items()},
     }
     print("[DesktopStartupBenchmark] " + json.dumps(result, sort_keys=True), flush=True)
