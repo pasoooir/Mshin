@@ -37,9 +37,11 @@ try {
         if (/\.(pck|wasm)(?:$|\?)/i.test(response.url())) {
           const headers = response.headers();
           const cacheStatus = headers['x-mshin-cache'] || null;
+          const payloadBytes = Number(headers['x-mshin-payload-length'] || 0);
           cacheResponses.push({
             url: response.url(),
             cacheStatus,
+            payloadBytes: Number.isFinite(payloadBytes) ? payloadBytes : 0,
             fromServiceWorker: response.fromServiceWorker()
           });
           console.log('[StartupBenchmark] RESPONSE ' + JSON.stringify({
@@ -75,7 +77,18 @@ try {
         cacheWorkerControlled: Boolean(window.__mshinCacheWorkerControlled)
       }));
       const coreCacheResponses = cacheResponses.filter(item => /\.(?:pck|wasm)$/i.test(item.url));
-      const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot, coreCacheResponses };
+      const measuredCoreTransferBytes = coreCacheResponses
+        .filter(item => item.cacheStatus === 'MISS')
+        .reduce((sum, item) => sum + item.payloadBytes, 0);
+      const result = {
+        run,
+        kind,
+        wallClockMs: Date.now() - started,
+        ...snapshot,
+        resourceTimingTransferBytes: snapshot.totalResourceTransferBytes,
+        totalResourceTransferBytes: measuredCoreTransferBytes,
+        coreCacheResponses
+      };
       results.push(result);
       console.log('[StartupBenchmark] ' + JSON.stringify(result));
       return result;
