@@ -132,7 +132,12 @@ func _yield_startup_frame(stage: String) -> void:
 	_startup_stage_started_msec = now_msec
 	# Let the renderer present the loading overlay between expensive procedural
 	# batches instead of blocking the browser/mobile main thread for the full build.
+	# Measure the yield separately: a long frame here can indicate renderer or
+	# first-frame shader work that is hidden by the enclosing geometry wait.
+	var yield_started_usec := Time.get_ticks_usec()
 	await get_tree().process_frame
+	var yield_duration_ms := float(Time.get_ticks_usec() - yield_started_usec) / 1000.0
+	print("[WorldPresentation] startup_frame_yield stage=%s duration_ms=%.1f" % [stage, yield_duration_ms])
 
 func _publish_web_loading_phase(stage: String) -> void:
 	if not OS.has_feature("web"):
