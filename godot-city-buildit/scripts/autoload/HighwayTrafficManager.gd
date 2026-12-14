@@ -2,13 +2,13 @@ extends Node
 
 const HIGHWAY_CAR_SCRIPT = preload("res://scripts/systems/TrafficVehicle.gd")
 const HIGHWAY_CENTER_X: float = -85.0
-const CARRIAGEWAY_OFFSET: float = 13.35
+const CARRIAGEWAY_OFFSET: float = 7.8
 const HIGHWAY_LENGTH: float = 700.0
 const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5
 const HIGHWAY_SPEED: float = 33.3333333
 const VEHICLES_PER_DIRECTION: int = 6
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
-const LANE_OFFSETS: Array[float] = [-9.7125, -3.2375, 3.2375, 9.7125]
+const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 
 var _fleet: Array[TrafficVehicle] = []
 var _vehicle_data: Dictionary = {}
