@@ -77,12 +77,13 @@ func _build_track() -> void:
 func _build_single_train() -> void:
 	_train = Node3D.new()
 	_train.name = "MetroTrain_Single"
-	_train.position = Vector3(HIGHWAY_CENTER_X, TRACK_Y + 0.1, -PORTAL_Z)
+	_train.position = Vector3(HIGHWAY_CENTER_X, 0.74, -PORTAL_Z)
 	add_child(_train)
 	var body_material := _make_material(Color("#DDE6E9"), 0.32, 0.08)
 	var lower_material := _make_material(Color("#176A86"), 0.38, 0.12)
 	var glass_material := _make_material(Color("#173D50"), 0.18, 0.18)
 	var accent_material := _make_material(Color("#F4B942"), 0.35, 0.08)
+	var wheel_material := _make_material(Color("#25292C"), 0.72, 0.35)
 	_add_train_box("TrainUnderframe", Vector3(0.0, 0.48, 0.0), Vector3(1.05, 0.42, 13.8), lower_material)
 	_add_train_box("TrainMainBody", Vector3(0.0, 1.28, 0.0), Vector3(1.22, 1.45, 14.8), body_material)
 	_add_train_box("TrainRoof", Vector3(0.0, 2.04, 0.0), Vector3(1.16, 0.12, 13.9), lower_material)
@@ -97,6 +98,19 @@ func _build_single_train() -> void:
 			_add_train_box("PassengerWindow_%s_%d" % [str(side), window_index], Vector3(float(side) * 0.616, 1.55, z), Vector3(0.035, 0.58, 1.22), glass_material)
 		for bogie_z in [-5.0, 5.0]:
 			_add_train_box("Bogie_%s_%s" % [str(side), str(bogie_z)], Vector3(float(side) * 0.42, 0.18, bogie_z), Vector3(0.18, 0.2, 1.55), lower_material)
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = 0.11
+			wheel.bottom_radius = 0.11
+			wheel.height = 0.14
+			wheel.radial_segments = 12
+			var wheel_instance := MeshInstance3D.new()
+			wheel_instance.name = "RailWheel_%s_%s" % [str(side), str(bogie_z)]
+			wheel_instance.mesh = wheel
+			wheel_instance.position = Vector3(float(side) * 0.31, 0.18, bogie_z)
+			wheel_instance.rotation.z = PI * 0.5
+			wheel_instance.material_override = wheel_material
+			wheel_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_train.add_child(wheel_instance)
 	_train.rotation.y = 0.0
 
 func _add_train_box(node_name: String, local_position: Vector3, dimensions: Vector3, material: Material) -> void:
