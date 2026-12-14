@@ -11,7 +11,7 @@ if 'name="Android Emulator CI"' in source:
     print("[AndroidEmulatorPreset] already present")
     sys.exit(0)
 
-match = re.search(r"(?ms)^\\[preset\\.1\\]\\n.*?(?=^\\[preset\\.2\\]|\\Z)", source)
+match = re.search(r"(?ms)^\[preset\.1\]\n.*?(?=^\[preset\.2\]|\Z)", source)
 if not match:
     raise SystemExit("[AndroidEmulatorPreset] Android Debug preset [preset.1] not found")
 
