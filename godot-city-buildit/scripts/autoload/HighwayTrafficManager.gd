@@ -6,7 +6,7 @@ const CARRIAGEWAY_OFFSET: float = 7.8
 const HIGHWAY_LENGTH: float = 700.0
 const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5
 const HIGHWAY_SPEED: float = 33.3333333
-const VEHICLES_PER_DIRECTION: int = 6
+const VEHICLES_PER_DIRECTION: int = 12
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
 const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 
