@@ -703,7 +703,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("10-north-tunnel-entrance.png"):
+	if not await _capture("10-south-tunnel-entrance.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -715,7 +715,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("11-north-tunnel-interior.png"):
+	if not await _capture("11-south-tunnel-interior.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -730,7 +730,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("12-live-vehicle-at-north-tunnel.png"):
+	if not await _capture("12-live-vehicle-at-south-tunnel.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -742,7 +742,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("13-south-tunnel-entrance.png"):
+	if not await _capture("13-north-tunnel-entrance.png"):
 		await _finish(1, scene, road_system)
 		return
 

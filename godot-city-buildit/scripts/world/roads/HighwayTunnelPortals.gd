@@ -26,7 +26,10 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var portal_z := direction * PORTAL_OFFSET_Z
 	var end_z := direction * HIGHWAY_END_Z
 	var stone_material := _material(Color("#A69A82"), 0.96)
-	var inner_material := _material(Color("#55564F"), 0.98)
+	var inner_material := _material(Color("#77766D"), 0.98)
+	inner_material.emission_enabled = true
+	inner_material.emission = Color("#292B28")
+	inner_material.emission_energy_multiplier = 0.35
 	var dark_material := _material(Color("#020304"), 1.0)
 	dark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -48,7 +51,7 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 
 
 static func _side_name(direction: float) -> String:
-	return "North" if direction > 0.0 else "South"
+	return "South" if direction > 0.0 else "North"
 
 
 static func _material(color: Color, roughness: float) -> StandardMaterial3D:
@@ -157,8 +160,8 @@ static func _add_tunnel_lights(parent: Node3D, direction: float, portal_z: float
 		light.name = "TunnelLight_%s_%d" % [_side_name(direction), light_index]
 		light.position = Vector3(HIGHWAY_CENTER_X, PORTAL_HEIGHT - 2.0, portal_z + direction * (5.0 + float(light_index) * 9.0))
 		light.light_color = Color("#FFDDA6")
-		light.light_energy = 1.25
-		light.omni_range = 18.0
+		light.light_energy = 2.4
+		light.omni_range = 24.0
 		light.shadow_enabled = false
 		parent.add_child(light)
 
@@ -232,7 +235,7 @@ static func _add_mountain_mass(parent: Node3D, direction: float, portal_z: float
 		boulder.position = Vector3(
 			HIGHWAY_CENTER_X + float(spec.offset.x),
 			float(spec.offset.y),
-			portal_z - direction * float(spec.offset.z)
+			portal_z + direction * float(spec.offset.z)
 		)
 		boulder.scale = spec.scale
 		boulder.material_override = materials[int(spec.material)]
@@ -256,7 +259,7 @@ static func _add_portal_rocks(parent: Node3D, direction: float, portal_z: float,
 		mesh.height = 1.6
 		rock.mesh = mesh
 		rock.scale = Vector3(2.2 + float(index % 3) * 0.6, 1.1 + float(index % 2) * 0.5, 1.6 + float(index % 2) * 0.45)
-		rock.position = Vector3(HIGHWAY_CENTER_X + spec.x * (PORTAL_HALF_WIDTH + 2.5 + float(index % 2) * 1.8), spec.y, portal_z - direction * spec.z)
+		rock.position = Vector3(HIGHWAY_CENTER_X + spec.x * (PORTAL_HALF_WIDTH + 2.5 + float(index % 2) * 1.8), spec.y, portal_z + direction * spec.z)
 		rock.material_override = materials[index % materials.size()]
 		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rock)
