@@ -3,7 +3,7 @@ extends Node3D
 
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
-const HIGHWAY_CAR_TARGET_SIZE := Vector3(0.82, 0.92, 1.85)
+const HIGHWAY_CAR_TARGET_SIZE := Vector3(1.55, 1.35, 3.5)
 
 signal route_completed
 
