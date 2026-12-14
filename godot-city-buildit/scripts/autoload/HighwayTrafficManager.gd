@@ -152,7 +152,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 				screen_position = camera.unproject_position(vehicle.global_position + Vector3.UP * 0.65)
 				camera_depth = -(camera.global_transform.affine_inverse() * vehicle.global_position).z
 				in_front = not camera.is_position_behind(vehicle.global_position)
-			projected_vehicles.append({"id": vehicle.name, "world": vehicle.global_position, "screen": screen_position, "depth": camera_depth, "in_front": in_front, "mesh_visible": bool(visual.get("mesh_visible", false)), "mesh_bounds": visual.get("mesh_bounds", Vector3.ZERO)})
+			projected_vehicles.append({"id": vehicle.name, "world": {"x": vehicle.global_position.x, "y": vehicle.global_position.y, "z": vehicle.global_position.z}, "screen": {"x": screen_position.x, "y": screen_position.y}, "direction": direction, "depth": camera_depth, "in_front": in_front, "mesh_visible": bool(visual.get("mesh_visible", false)), "mesh_bounds": {"x": float(visual.get("mesh_bounds", Vector3.ZERO).x), "y": float(visual.get("mesh_bounds", Vector3.ZERO).y), "z": float(visual.get("mesh_bounds", Vector3.ZERO).z)}})
 		visible_meshes += int(visual.get("mesh_count", 0))
 		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
 			renderable += 1
@@ -176,6 +176,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		"westbound_distance": float(_distance_by_direction.get(-1, 0.0)),
 		"missing_visuals": missing_visuals,
 		"lane_violations": lane_violations,
+		"viewport_size": {"x": get_viewport().get_visible_rect().size.x, "y": get_viewport().get_visible_rect().size.y},
 		"projected_vehicles": projected_vehicles
 	}
 
