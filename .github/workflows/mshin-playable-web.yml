@@ -429,7 +429,7 @@ jobs:
           });
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [touch(6, centerX + 180, centerY + 18)]
+            touchPoints: [touch(6, centerX + 300, centerY + 18)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(250);
@@ -439,15 +439,59 @@ jobs:
           });
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [touch(7, centerX - 145, centerY), touch(8, centerX + 145, centerY)]
+            touchPoints: [touch(7, centerX - 180, centerY), touch(8, centerX + 180, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           // Allow the independent motorway scheduler to populate the full
-          // baseline highway fleet before capturing this acceptance frame.
+          // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
           await page.waitForTimeout(25000);
+          // Verify actual motorway motion in the live WebGL canvas. The road is
+          // framed near the horizontal centre of this dedicated camera state;
+          // compare two frames only inside the asphalt corridor, away from HUD,
+          // coastline and animated water. Each carriageway must independently
+          // contain moving pixels, otherwise the browser acceptance fails.
+          const highwayMotion = await mobileCanvas.evaluate(async canvas => {
+            const probe = document.createElement('canvas');
+            probe.width = canvas.width;
+            probe.height = canvas.height;
+            const context = probe.getContext('2d', { willReadFrequently: true });
+            const x0 = Math.floor(canvas.width * 0.35);
+            const x1 = Math.floor(canvas.width * 0.43);
+            const y0 = Math.floor(canvas.height * 0.08);
+            const y1 = Math.floor(canvas.height * 0.92);
+            const read = () => {
+              context.drawImage(canvas, 0, 0);
+              return context.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+            };
+            const first = read();
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const second = read();
+            const width = x1 - x0;
+            const height = y1 - y0;
+            let westboundChanges = 0;
+            let eastboundChanges = 0;
+            let totalChanges = 0;
+            for (let y = 2; y < height - 2; y += 2) {
+              for (let x = 2; x < width - 2; x += 2) {
+                const offset = (y * width + x) * 4;
+                const changed = Math.abs(first[offset] - second[offset]) > 28
+                  || Math.abs(first[offset + 1] - second[offset + 1]) > 28
+                  || Math.abs(first[offset + 2] - second[offset + 2]) > 28;
+                if (!changed) continue;
+                totalChanges++;
+                if (x < width * 0.5) westboundChanges++;
+                else eastboundChanges++;
+              }
+            }
+            return { totalChanges, westboundChanges, eastboundChanges, roi: { x0, x1, y0, y1 } };
+          });
+          console.log('[highway motion probe] ' + JSON.stringify(highwayMotion));
+          if (highwayMotion.totalChanges < 18 || highwayMotion.westboundChanges < 4 || highwayMotion.eastboundChanges < 4) {
+            throw new Error('Live WebGL highway traffic is not visibly moving in both carriageways: ' + JSON.stringify(highwayMotion));
+          }
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
-          console.log('[acceptance stage] highway detail with sustained traffic complete');
+          console.log('[acceptance stage] highway detail with verified two-way traffic complete');
 
           // Stage 5: exercise the real first Residential HUD button at its
           // measured responsive position while a second pointer moves on the

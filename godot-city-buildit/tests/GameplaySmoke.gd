@@ -3588,10 +3588,11 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	HighwayTrafficManager.clear_active_vehicles()
-	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12, "The independent motorway fleet must contain twelve continuously circulating vehicles.")
-	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must maintain six vehicles in each direction.")
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 24, "The independent motorway fleet must contain twenty-four continuously circulating vehicles.")
+	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must maintain twelve vehicles in each direction.")
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == 4, "Motorway traffic must use four fixed lanes on each carriageway.")
 	_check(HighwayTrafficManager.HIGHWAY_SPEED == 33.3333333, "Motorway vehicles must travel at a 120 km/h simulation speed.")
+	_check(TrafficVehicle.HIGHWAY_CAR_TARGET_SIZE == Vector3(1.55, 1.35, 3.5), "Imported motorway cars must use visible real-world proportions instead of undersized miniature meshes.")
 	_check(HighwaySystem.LANE_COUNT_PER_CARRIAGEWAY == 4, "The rendered motorway must have four physical lanes per carriageway.")
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0
@@ -6805,7 +6806,7 @@ func _run_gameplay_test() -> void:
 	_check(TrafficManager.HIGHWAY_GRID_X == -42 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -85.0), "The highway traffic grid must use the rebuilt X=-85 world centreline.")
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY, "The independent motorway fleet must use exactly four lanes per carriageway.")
 	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3, "Each four-lane carriageway must have exactly three internal dashed lane dividers.")
-	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must sustain twelve vehicles split evenly across both directions.")
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 24 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must sustain twenty-four vehicles split evenly across both directions.")
 
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")

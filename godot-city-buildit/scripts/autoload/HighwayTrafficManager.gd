@@ -6,7 +6,7 @@ const CARRIAGEWAY_OFFSET: float = 7.8
 const HIGHWAY_LENGTH: float = 700.0
 const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5
 const HIGHWAY_SPEED: float = 33.3333333
-const VEHICLES_PER_DIRECTION: int = 6
+const VEHICLES_PER_DIRECTION: int = 12
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
 const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 
@@ -57,8 +57,8 @@ func _populate_initial_fleet() -> void:
 			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
 			vehicle.name = "MotorwayCar_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", index + 1]
 			vehicle.vehicle_kind = "highway"
-			vehicle.ground_height = 0.15
-			vehicle.position = Vector3(carriageway_center + lane_offset, 0.15, z_position)
+			vehicle.ground_height = 0.19
+			vehicle.position = Vector3(carriageway_center + lane_offset, 0.19, z_position)
 			world.add_child(vehicle)
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
@@ -103,8 +103,8 @@ func _populate_missing_vehicles() -> void:
 			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
 			vehicle.name = "MotorwayReplacement_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", int(counts[direction]) + 1]
 			vehicle.vehicle_kind = "highway"
-			vehicle.ground_height = 0.15
-			vehicle.position = Vector3(center_x + LANE_OFFSETS[lane_index], 0.15, -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z)
+			vehicle.ground_height = 0.19
+			vehicle.position = Vector3(center_x + LANE_OFFSETS[lane_index], 0.19, -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z)
 			world.add_child(vehicle)
 			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
 			_fleet.append(vehicle)
