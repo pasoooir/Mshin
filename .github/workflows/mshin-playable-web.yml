@@ -429,7 +429,7 @@ jobs:
           });
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [touch(6, centerX + 180, centerY + 18)]
+            touchPoints: [touch(6, centerX + 300, centerY + 18)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await page.waitForTimeout(250);
@@ -439,11 +439,11 @@ jobs:
           });
           await touchSession.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [touch(7, centerX - 145, centerY), touch(8, centerX + 145, centerY)]
+            touchPoints: [touch(7, centerX - 180, centerY), touch(8, centerX + 180, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           // Allow the independent motorway scheduler to populate the full
-          // baseline highway fleet before capturing this acceptance frame.
+          // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
           await page.waitForTimeout(25000);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
