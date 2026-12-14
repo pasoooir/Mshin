@@ -485,13 +485,15 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		visible_meshes += int(visual.get("mesh_count", 0))
 		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
 			renderable += 1
+		var expected_tunnel_occlusion := bool(visual.get("tunnel_hidden", false))
 		if bool(visual.get("visible", false)):
 			visible_in_tree += 1
-		else:
+		elif not expected_tunnel_occlusion:
+			# A hidden model is valid only when the vehicle has entered a tunnel.
 			missing_visuals.append(vehicle.name)
 		if not _is_vehicle_inside_legal_carriageway(vehicle, direction):
 			guardrail_violations.append(vehicle.name)
-		if HIGHWAY_TUNNEL_PORTALS_SCRIPT.is_inside_tunnel(vehicle.position.z):
+		if expected_tunnel_occlusion:
 			tunnel_hidden += 1
 		var expected_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
 		var expected_lane := LANE_OFFSETS
