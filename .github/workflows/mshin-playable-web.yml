@@ -453,12 +453,12 @@ jobs:
           // each 3.5 m car at only a few pixels. Zoom farther into a road segment
           // so a real vehicle silhouette is inspectable in the browser capture.
           await page.waitForTimeout(500);
-          // Use the camera's explicit wheel-up path for deterministic zoom-in.
-          // The prior pinch test generated a zoom-out delta despite reversed
-          // touch coordinates, so it is no longer used as the close-up gate.
+          // Playwright's negative wheel delta maps to Godot wheel-down on this
+          // Chromium path; Godot wheel-down increases camera distance. Use
+          // positive delta to trigger MOUSE_BUTTON_WHEEL_UP and zoom in.
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.40, canvasBounds.y + canvasBounds.height * 0.50);
           for (let zoomStep = 0; zoomStep < 20; zoomStep++) {
-            await page.mouse.wheel(0, -120);
+            await page.mouse.wheel(0, 120);
             await page.waitForTimeout(30);
           }
           // Re-centre the motorway after zooming. A rightward drag moves the
@@ -480,8 +480,8 @@ jobs:
           await page.waitForTimeout(25000);
           const zoomDistances = cameraZoomDiagnostics.map(line => Number(line.match(/distance=([0-9.]+)/)?.[1])).filter(Number.isFinite);
           console.log('[highway camera zoom diagnostics] ' + JSON.stringify(zoomDistances));
-          if (zoomDistances.length === 0 || Math.min(...zoomDistances) > 80) {
-            throw new Error('Highway acceptance pinch did not bring the real camera close enough to inspect cars: ' + JSON.stringify(zoomDistances));
+          if (zoomDistances.length === 0 || Math.min(...zoomDistances) > 70 || Math.max(...zoomDistances) > 90) {
+            throw new Error('Highway acceptance wheel zoom did not bring the real camera close enough to inspect cars: ' + JSON.stringify(zoomDistances));
           }
           // Require runtime evidence from the actual imported FBX meshes.
           // Fleet Node counts alone are insufficient: all 24 vehicles must
