@@ -442,9 +442,12 @@ jobs:
             touchPoints: [touch(7, centerX - 145, centerY), touch(8, centerX + 145, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(350);
+          // Allow the independent motorway scheduler to populate the full
+          // baseline highway fleet before capturing this acceptance frame.
+          // The capture must show live traffic, not merely empty road geometry.
+          await page.waitForTimeout(25000);
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
-          console.log('[acceptance stage] highway detail complete');
+          console.log('[acceptance stage] highway detail with sustained traffic complete');
 
           // Stage 5: exercise the real first Residential HUD button at its
           // measured responsive position while a second pointer moves on the

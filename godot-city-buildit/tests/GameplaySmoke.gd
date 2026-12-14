@@ -3587,43 +3587,19 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
-	var highway_vehicle: TrafficVehicle = TrafficManager.spawn_highway_vehicle_now()
-	_check(is_instance_valid(highway_vehicle) and highway_vehicle.vehicle_kind == "highway", "The visible external eight-lane motorway must spawn its own traffic fleet.")
-	if is_instance_valid(highway_vehicle):
-		_check(highway_vehicle.route_key.begins_with("coastal-highway-"), "Motorway vehicles must start on the external motorway and follow a connected route through the city Gateway.")
-		_check(is_equal_approx(highway_vehicle.lane_offset, TrafficManager.LANE_CENTER_OFFSET), "Motorway vehicles must transition onto the city's legal right-hand lane geometry at the Gateway.")
-		_check(highway_vehicle.route.has(road_system.GATEWAY_ROAD_CELL), "Motorway vehicle routes must enter the city through the permanent Gateway.")
-		_check(highway_vehicle.route.any(func(cell): return cell.x > TrafficManager.HIGHWAY_GRID_X), "Motorway vehicle routes must continue beyond the highway boundary into the city road network.")
-		var expected_highway_start := highway_vehicle._lane_position(highway_vehicle.route[0], highway_vehicle.route[1] - highway_vehicle.route[0])
-		_check(highway_vehicle.position.distance_to(expected_highway_start) < 0.001, "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector.")
-		_check(highway_vehicle.route.front() == highway_vehicle.route.back(), "A highway trip must finish back at its motorway exit after completing the city loop.")
-		highway_vehicle._segment_index = highway_vehicle.route.size() - 1
-		highway_vehicle._process(0.0)
-		_check(highway_vehicle.is_queued_for_deletion(), "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city.")
-		await get_tree().process_frame
-		TrafficManager._prune_vehicle_list()
-	_check(TrafficManager._active_public_vehicle_count() == 0, "Completed highway trips must be removed from the active traffic fleet.")
-
+	HighwayTrafficManager.clear_active_vehicles()
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12, "The independent motorway fleet must contain twelve continuously circulating vehicles.")
+	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must maintain six vehicles in each direction.")
+	_check(HighwayTrafficManager.LANE_OFFSETS.size() == 4, "Motorway traffic must use four fixed lanes on each carriageway.")
+	_check(HighwayTrafficManager.HIGHWAY_SPEED == 33.3333333, "Motorway vehicles must travel at a 120 km/h simulation speed.")
+	_check(HighwaySystem.LANE_COUNT_PER_CARRIAGEWAY == 4, "The rendered motorway must have four physical lanes per carriageway.")
 	var saved_traffic_population := GameManager.population
 	GameManager.population = 0
-	_check(TrafficManager._get_public_vehicle_limit() == 4, "An empty city must cap the complete public traffic loop at four vehicles.")
+	_check(TrafficManager._get_public_vehicle_limit() == 0, "An empty city must not create city traffic without residents.")
+	_check(TrafficManager._active_public_vehicle_count() == 0, "The city traffic counter must exclude the independent motorway fleet.")
 	GameManager.population = TrafficManager.RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE
-	_check(TrafficManager._get_public_vehicle_limit() == 5, "Public traffic capacity must grow gradually with real city population.")
-	GameManager.population = 0
-	var capped_highway_fleet: Array[TrafficVehicle] = []
-	for _vehicle_index in range(4):
-		var capped_vehicle: TrafficVehicle = TrafficVehicle.new()
-		traffic_test_world.add_child(capped_vehicle)
-		capped_vehicle.vehicle_kind = "highway"
-		capped_highway_fleet.append(capped_vehicle)
-		TrafficManager._active_vehicles.append(capped_vehicle)
-	_check(capped_highway_fleet.size() == 4, "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles.")
-	_check(TrafficManager._active_public_vehicle_count() == 4, "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit.")
-	_check(TrafficManager.spawn_highway_vehicle_now() == null, "A fifth highway vehicle must be rejected while the empty-city traffic loop is full.")
-	_check(TrafficManager.spawn_vehicle_now() == null, "A city-side trip must also be rejected when the shared highway/city traffic cap is full.")
-	for capped_vehicle in capped_highway_fleet:
-		TrafficManager._active_vehicles.erase(capped_vehicle)
-		capped_vehicle.queue_free()
+	_check(TrafficManager._get_public_vehicle_limit() == 1, "City traffic capacity must grow from real population only.")
+	_check(TrafficManager.spawn_highway_vehicle_now() == null, "The city traffic manager must not spawn or own motorway vehicles.")
 	GameManager.population = saved_traffic_population
 	var world := traffic_test_world
 	# Emergency service fixtures must satisfy the new player-built street rule.
@@ -6822,25 +6798,15 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
-	_check(HighwaySystemScript.TOTAL_LANE_COUNT == 14, "Permanent entrance highway must provide seven lanes in each direction.")
-	_check(is_equal_approx(HighwaySystemScript.ASPHALT_TOTAL_WIDTH, 52.6), "Permanent highway asphalt must be a genuinely wide fourteen-lane divided-motorway surface.")
+	_check(HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 4 and HighwaySystemScript.TOTAL_LANE_COUNT == 8, "Permanent entrance highway must provide four lanes in each direction.")
+	_check(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 14.8), "Each four-lane carriageway must retain the specified 14.8-metre width.")
+	_check(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_OFFSET, 7.8), "The two four-lane carriageways must use the matching 7.8-metre centre offset.")
 	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, TrafficManager.HIGHWAY_WORLD_X), "The rendered motorway centreline must match the traffic simulation world coordinate.")
 	_check(TrafficManager.HIGHWAY_GRID_X == -42 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -85.0), "The highway traffic grid must use the rebuilt X=-85 world centreline.")
-	_check(HighwaySystemScript.LANE_CENTER_OFFSETS.size() == TrafficManager.HIGHWAY_LANE_OFFSETS.size(), "Rendered and simulated motorway lane counts must match.")
-	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
-		var lane_offset := TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]
-		_check(is_equal_approx(HighwaySystemScript.LANE_CENTER_OFFSETS[lane_index], lane_offset), "Rendered lane centre and vehicle lane offset must match for lane %d." % lane_index)
-		_check(lane_offset > HighwaySystemScript.MEDIAN_WIDTH * 0.5 + 0.28 and lane_offset < HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.EDGE_LINE_OFFSET - 0.28, "Every vehicle lane must stay between the median and shoulder boundaries.")
-	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 6 and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[0], -9.25) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[1], -5.55) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[2], -1.85) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[3], 1.85) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[4], 5.55) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[5], 9.25), "Both seven-lane carriageways must have six divider markings at their exact lane boundaries.")
-	var geometry_lane_probe := TrafficVehicle.new()
-	geometry_lane_probe.vehicle_kind = "highway"
-	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
-		geometry_lane_probe.lane_index = lane_index
-		var northbound_lane := geometry_lane_probe._lane_position(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(0, -1))
-		var southbound_lane := geometry_lane_probe._lane_position(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(0, 1))
-		_check(is_equal_approx(northbound_lane.x, TrafficManager.HIGHWAY_WORLD_X + TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]), "Northbound vehicles must occupy the rendered northbound lane centre.")
-		_check(is_equal_approx(southbound_lane.x, TrafficManager.HIGHWAY_WORLD_X - TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]), "Southbound vehicles must occupy the rendered southbound lane centre.")
-	geometry_lane_probe.free()
+	_check(HighwayTrafficManager.LANE_OFFSETS.size() == HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY, "The independent motorway fleet must use exactly four lanes per carriageway.")
+	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3, "Each four-lane carriageway must have exactly three internal dashed lane dividers.")
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must sustain twelve vehicles split evenly across both directions.")
+
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
 	_check(EconomyManager.simoleons >= 25000, "Starter Simoleons grant is too small.")

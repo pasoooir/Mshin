@@ -17,7 +17,7 @@ const CITY_SPEED_MULTIPLIER: float = 4.0
 const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
-const HIGHWAY_SPAWN_INTERVAL: float = 1.5
+const HIGHWAY_SPAWN_INTERVAL: float = 3.5
 const RESIDENTIAL_SPAWN_INTERVAL: float = 3.5
 const HIGHWAY_WORLD_X: float = -85.0
 const HIGHWAY_GRID_X: int = -42
@@ -25,7 +25,7 @@ const HIGHWAY_GRID_X: int = -42
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
 # Seven physical lanes per carriageway, measured from the highway centre line.
-const HIGHWAY_LANE_OFFSETS: Array[float] = [24.45, 20.75, 17.05, 13.35, 9.65, 5.95, 2.25]
+const HIGHWAY_LANE_OFFSETS: Array[float] = [5.55, 1.85, -1.85, -5.55]
 const EMERGENCY_SPAWN_INTERVAL: float = 12.0
 # City traffic decisions are less latency-sensitive than rendering and vehicle motion.
 # Keep vehicle motion per-frame, but schedule manager-wide scans at bounded rates.
@@ -104,18 +104,12 @@ func _process(delta: float) -> void:
 			_update_junction_controllers(junction_delta)
 	if not vehicle_simulation_enabled:
 		return
-	# All ordinary public traffic now uses the highway -> city -> adjacent
-	# return carriageway loop. One scheduler and one global cap prevent a
-	# second city-only fleet from exceeding the empty-city traffic budget.
-	_highway_spawn_elapsed += delta
-	if _highway_spawn_elapsed >= HIGHWAY_SPAWN_INTERVAL:
-		_highway_spawn_elapsed = fmod(_highway_spawn_elapsed, HIGHWAY_SPAWN_INTERVAL)
-		if _active_highway_vehicle_count() < _get_highway_vehicle_limit() and _active_public_vehicle_count() < _get_public_vehicle_limit():
-			spawn_highway_vehicle_now()
+	# City traffic is isolated from the motorway fleet. It only creates trips
+	# from completed homes; HighwayTrafficManager owns all motorway vehicles.
 	_residential_spawn_elapsed += delta
 	if _residential_spawn_elapsed >= RESIDENTIAL_SPAWN_INTERVAL:
 		_residential_spawn_elapsed = fmod(_residential_spawn_elapsed, RESIDENTIAL_SPAWN_INTERVAL)
-		if _active_city_vehicle_count() < _get_residential_vehicle_limit() and _active_public_vehicle_count() < _get_public_vehicle_limit():
+		if _active_city_vehicle_count() < _get_public_vehicle_limit():
 			spawn_residential_vehicle_now()
 	_emergency_dispatch_scan_elapsed += delta
 	if _emergency_dispatch_scan_elapsed >= EMERGENCY_DISPATCH_SCAN_INTERVAL:
@@ -159,7 +153,8 @@ func _prune_vehicle_list() -> void:
 			break
 
 func _active_public_vehicle_count() -> int:
-	return _active_city_vehicle_count() + _active_highway_vehicle_count()
+	# Public city fleet only. Motorway vehicles are owned by their own manager.
+	return _active_city_vehicle_count()
 
 func _active_city_vehicle_count() -> int:
 	var count := 0
@@ -197,18 +192,16 @@ func _active_emergency_vehicle_count() -> int:
 	return count
 
 func _get_highway_vehicle_limit() -> int:
-	return maxi(1, floori(float(_get_public_vehicle_limit()) * 0.5))
+	return maxi(1, ceili(float(_get_public_vehicle_limit()) * 0.7))
 
 func _get_residential_vehicle_limit() -> int:
 	return maxi(1, _get_public_vehicle_limit() - _get_highway_vehicle_limit())
 
 func _get_public_vehicle_limit() -> int:
-	# A city with no residents starts with four circulating public vehicles.
-	# Capacity grows gradually with real population, not with the number of
-	# road tiles, so an empty road grid cannot attract an oversized fleet.
+	# City vehicles are unlocked by actual residents, not by motorway demand.
 	var population := maxi(0, GameManager.population)
 	var population_bonus := int(float(population) / float(RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE))
-	return clampi(4 + population_bonus, 4, MAX_PUBLIC_VEHICLES)
+	return clampi(population_bonus, 0, MAX_PUBLIC_VEHICLES)
 
 func get_speed_multiplier_for_cell(_cell: Vector2i, vehicle_kind: String = "civilian") -> float:
 	return HIGHWAY_SPEED_MULTIPLIER if vehicle_kind == "highway" else CITY_SPEED_MULTIPLIER
@@ -1019,30 +1012,10 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			vehicle.world_route_lane_offsets[route_index] = 1.85 if route_index <= first_gateway_index else -1.85
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
-	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
-		return null
-	var world := _get_world_parent()
-	if not world:
-		return null
-	var northbound := posmod(_highway_direction_cursor, 2) == 0
-	_highway_direction_cursor += 1
-	var route := build_highway_city_round_trip_route(northbound)
-	if route.size() < 2:
-		return null
-	var vehicle := TrafficVehicle.new()
-	vehicle.route = route
-	vehicle.vehicle_kind = "highway"
-	vehicle.ground_height = 0.15
-	vehicle.speed = VEHICLE_BASE_SPEED
-	vehicle.route_key = "coastal-highway-city-northbound" if northbound else "coastal-highway-city-southbound"
-	vehicle.lane_index = _highway_lane_cursor % HIGHWAY_LANE_OFFSETS.size()
-	vehicle.lane_offset = LANE_CENTER_OFFSET
-	_configure_highway_vehicle_world_route(vehicle, route, northbound)
-	_highway_lane_cursor += 1
-	vehicle.route_completed.connect(_on_vehicle_route_completed)
-	world.add_child(vehicle)
-	_active_vehicles.append(vehicle)
-	return vehicle
+	# Motorway vehicles are exclusively owned and spawned by HighwayTrafficManager.
+	# Keep this compatibility entry point inert so legacy callers cannot recreate
+	# the former highway-to-city round-trip fleet.
+	return null
 
 func spawn_emergency_vehicle(station: Node3D) -> TrafficVehicle:
 	if not is_instance_valid(station) or _active_emergency_vehicle_count() >= MAX_EMERGENCY_VEHICLES:
@@ -1122,6 +1095,7 @@ func clear_active_vehicle() -> void:
 	_road_block_sources.clear()
 	_active_vehicle = null
 	_highway_spawn_elapsed = 0.0
+	HighwayTrafficManager.clear_active_vehicles()
 	_residential_spawn_elapsed = 0.0
 	_residential_home_cursor = 0
 	_highway_lane_cursor = 0

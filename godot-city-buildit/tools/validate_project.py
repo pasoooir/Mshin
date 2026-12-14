@@ -1268,8 +1268,8 @@ if highway_body is None or "HighwaySystemScript.build" not in highway_body.group
     errors.append("The permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "LANE_COUNT_PER_CARRIAGEWAY := 7" not in highway_system_source or "TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2" not in highway_system_source:
-    errors.append("The fourteen-lane permanent highway must define seven lanes per carriageway")
+if "LANE_COUNT_PER_CARRIAGEWAY := 4" not in highway_system_source or "TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2" not in highway_system_source:
+    errors.append("The eight-lane permanent highway must define four lanes per carriageway")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
 if "HighwayConcreteMedian" not in highway_system_source or "HighwayEdgeLines" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
     errors.append("Modular HighwaySystem must render both carriageways, median and continuous edge lines")
@@ -1280,8 +1280,8 @@ for contract in [
     "Mesh.ARRAY_NORMAL",
     "Mesh.ARRAY_TEX_UV",
     "HIGHWAY_CENTER_X := -85.0",
-    "CARRIAGEWAY_WIDTH := 25.9",
-    "CARRIAGEWAY_OFFSET := 13.35",
+    "CARRIAGEWAY_WIDTH := 14.8",
+    "CARRIAGEWAY_OFFSET := 7.8",
 ]:
     if contract not in road_geometry_source + highway_system_source:
         errors.append(f"Modular highway geometry contract is missing: {contract}")
@@ -2051,7 +2051,7 @@ for contract in [
     "CITY_SPEED_MULTIPLIER: float = 4.0",
     "HIGHWAY_SPEED_MULTIPLIER: float = 16.0",
     "RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE: int = 5000",
-    "HIGHWAY_LANE_OFFSETS: Array[float] = [24.45, 20.75, 17.05, 13.35, 9.65, 5.95, 2.25]",
+    "HIGHWAY_LANE_OFFSETS: Array[float] = [5.55, 1.85, -1.85, -5.55]",
     "func _get_active_lane_index(vehicle: TrafficVehicle) -> int:",
     "func get_road_cell_vehicle_load(grid_cell: Vector2i) -> int:",
     "LANE_CENTER_OFFSET: float = RoadProfiles.LEGACY_TRAFFIC_LANE_OFFSET",
@@ -2097,31 +2097,20 @@ for contract in [
     "The simulated vehicle must advance along its road route",
     "The city route planner must find a valid path between connected road destinations",
     "The city traffic network must count vehicles currently occupying a road segment",
-    "Motorway vehicles must contribute to city road occupancy after entering the city",
-    "Highway vehicles with different motorway lane indices must still follow the same city lane safely",
-    "Merged highway traffic must obey the city-road minimum following gap",
     "Route planning must divert around a heavily occupied road when a connected alternative has lower travel cost",
     "func _test_traffic_lane_rules_and_emergency_fleet(",
     "City vehicles must use the required 4x speed multiplier",
     "External highway vehicles must use the required 16x speed multiplier",
+    "The independent motorway fleet must contain twelve continuously circulating vehicles",
+    "The motorway must maintain six vehicles in each direction",
+    "Motorway traffic must use four fixed lanes on each carriageway",
+    "The rendered motorway must have four physical lanes per carriageway",
+    "An empty city must not create city traffic without residents",
+    "The city traffic counter must exclude the independent motorway fleet",
+    "City traffic capacity must grow from real population only",
+    "The city traffic manager must not spawn or own motorway vehicles",
     "Northbound motorway traffic must run only toward the north exit",
     "Southbound motorway traffic must run only toward the south exit",
-    "visible external eight-lane motorway must spawn its own traffic fleet",
-    "Motorway vehicles must start in their assigned physical motorway lane before merging onto the city connector",
-    "A highway trip must finish back at its motorway exit after completing the city loop",
-    "Highway entry and city exit must use opposite directions on adjacent carriageways",
-    "Highway entry and exit must occupy physically separate adjacent carriageways",
-    "Each motorway lane index must map to its own physical lane position",
-    "All four motorway lanes per carriageway must remain physically separated",
-    "An empty city must cap the complete public traffic loop at four vehicles",
-    "Public traffic capacity must grow gradually with real city population",
-    "Highway entry must stop spawning when the shared empty-city fleet reaches four vehicles",
-    "The four-vehicle empty-city cap must include every vehicle between highway entry, city roads and highway exit",
-    "A fifth highway vehicle must be rejected while the empty-city traffic loop is full",
-    "A city-side trip must also be rejected when the shared highway/city traffic cap is full",
-    "A vehicle must retire after completing its full highway-city-highway route instead of remaining parked in the city",
-    "Completed highway trips must be removed from the active traffic fleet",
-    "Motorway vehicle routes must enter the city through the permanent Gateway",
     "Only the frontmost stopped vehicle may resume controlled crawl after four seconds",
     "A queued junction approach must receive an initial green phase",
     "A missing junction controller phase must never be treated as implicit green permission",
