@@ -24,6 +24,7 @@ var ground_height: float = 0.05
 var highway_visual_mesh_count: int = 0
 var highway_visual_ready: bool = false
 var _highway_visual_root: Node3D = null
+var _highway_tunnel_hidden: bool = false
 var lane_direction: Vector2i = Vector2i.ZERO
 var route_distance: float = 0.0
 var initial_position: Vector3 = Vector3.ZERO
@@ -201,8 +202,8 @@ func _lane_position(cell: Vector2i, travel_direction: Vector2i) -> Vector3:
 	var is_gateway_connector := vehicle_kind == "highway" and cell.y == -1 and cell.x >= TrafficManager.HIGHWAY_GRID_X and cell.x <= -23
 	var uses_city_lanes := vehicle_kind == "civilian" or (vehicle_kind == "highway" and not is_motorway_segment and not is_gateway_connector)
 	var lateral_offset := city_lane_offset_current if uses_city_lanes else lane_offset
-	# On the six-lane motorway, lane_index selects one of three physical
-	# lanes on the driver's right-hand carriageway. On the city connector and
+	# On the divided eight-lane motorway, lane_index selects one of four
+	# physical lanes on the driver's right-hand carriageway. On the city connector and
 	# city roads, vehicles merge back to the standard city lane offset.
 	if vehicle_kind == "highway" and cell.x == TrafficManager.HIGHWAY_GRID_X and travel_direction.x == 0:
 		var highway_offsets: Array[float] = TrafficManager.HIGHWAY_LANE_OFFSETS
@@ -306,13 +307,22 @@ func _build_highway_vehicle_mesh() -> void:
 	)
 	mesh_instance.position -= source_bounds.get_center()
 	visual_root.position.y = HIGHWAY_CAR_TARGET_SIZE.y * 0.5
+	# Count the mesh while visible, then apply tunnel occlusion. This keeps
+	# readiness diagnostics accurate for vehicles spawned inside a tunnel.
 	_refresh_highway_visual_diagnostics(visual_root)
+	visual_root.visible = not _highway_tunnel_hidden
 	StartupProfiler.end_stage("asset.highway_car_instance", {
 		"success": true,
 		"source_mesh_nodes": int(template.get("source_mesh_nodes", 0)),
 		"visible_mesh_nodes": highway_visual_mesh_count,
 		"shared_mesh": true
 	})
+
+func set_highway_tunnel_hidden(hidden: bool) -> void:
+	_highway_tunnel_hidden = hidden
+	if is_instance_valid(_highway_visual_root):
+		_highway_visual_root.visible = not hidden
+
 
 func _refresh_highway_visual_diagnostics(imported_model: Node3D) -> void:
 	highway_visual_mesh_count = 0

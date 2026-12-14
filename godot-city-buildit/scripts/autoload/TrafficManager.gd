@@ -24,7 +24,7 @@ const HIGHWAY_GRID_X: int = -42
 # Cell centres cover the complete 700 m rendered motorway: z=-349 m through z=349 m.
 const HIGHWAY_MIN_GRID_Z: int = -175
 const HIGHWAY_MAX_GRID_Z: int = 174
-# Seven physical lanes per carriageway, measured from the highway centre line.
+# Four physical lanes per carriageway, measured from the highway centre line.
 const HIGHWAY_LANE_OFFSETS: Array[float] = [5.55, 1.85, -1.85, -5.55]
 const EMERGENCY_SPAWN_INTERVAL: float = 12.0
 # City traffic decisions are less latency-sensitive than rendering and vehicle motion.
