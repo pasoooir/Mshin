@@ -17,7 +17,7 @@ const CITY_SPEED_MULTIPLIER: float = 4.0
 const CITY_SPEED_LIMIT_KMH: float = 30.0
 const HIGHWAY_SPEED_MULTIPLIER: float = 16.0
 const HIGHWAY_SPEED_LIMIT_KMH: float = 120.0
-const HIGHWAY_SPAWN_INTERVAL: float = 1.5
+const HIGHWAY_SPAWN_INTERVAL: float = 3.5
 const RESIDENTIAL_SPAWN_INTERVAL: float = 3.5
 const HIGHWAY_WORLD_X: float = -85.0
 const HIGHWAY_GRID_X: int = -42
@@ -197,7 +197,7 @@ func _active_emergency_vehicle_count() -> int:
 	return count
 
 func _get_highway_vehicle_limit() -> int:
-	return maxi(1, floori(float(_get_public_vehicle_limit()) * 0.5))
+	return maxi(1, ceili(float(_get_public_vehicle_limit()) * 0.7))
 
 func _get_residential_vehicle_limit() -> int:
 	return maxi(1, _get_public_vehicle_limit() - _get_highway_vehicle_limit())
