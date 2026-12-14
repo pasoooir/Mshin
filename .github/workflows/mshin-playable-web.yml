@@ -458,7 +458,7 @@ jobs:
           // Earlier pinch gestures intentionally leave the camera zoomed out;
           // 20 wheel-up steps bring the inspection view back to close range.
           await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.40, canvasBounds.y + canvasBounds.height * 0.50);
-          for (let zoomStep = 0; zoomStep < 20; zoomStep++) {
+          for (let zoomStep = 0; zoomStep < 24; zoomStep++) {
             await page.mouse.wheel(0, -120);
             await page.waitForTimeout(30);
           }
@@ -481,7 +481,7 @@ jobs:
           await page.waitForTimeout(25000);
           const zoomDistances = cameraZoomDiagnostics.map(line => Number(line.match(/distance=([0-9.]+)/)?.[1])).filter(Number.isFinite);
           console.log('[highway camera zoom diagnostics] ' + JSON.stringify(zoomDistances));
-          if (zoomDistances.length === 0 || zoomDistances.at(-1) > 80) {
+          if (zoomDistances.length === 0 || zoomDistances.at(-1) > 50) {
             throw new Error('Highway acceptance wheel zoom did not bring the real camera close enough to inspect cars: ' + JSON.stringify(zoomDistances));
           }
           // Require runtime evidence from the actual imported FBX meshes.
