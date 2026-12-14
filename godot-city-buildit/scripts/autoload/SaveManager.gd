@@ -598,9 +598,8 @@ func _restore_roads_from_snapshot(road_data: Array, road_system: Node) -> bool:
 			if not pending_levels.has(neighbour):
 				continue
 			var saved_level := int(pending_levels[neighbour])
-			if not bool(road_system.call("restore_road", neighbour)):
+			if not bool(road_system.call("restore_road", neighbour, saved_level)):
 				continue
-			road_system.call("restore_road_level", neighbour, saved_level)
 			pending_levels.erase(neighbour)
 			frontier.append(neighbour)
 
