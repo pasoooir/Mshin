@@ -4,15 +4,25 @@ signal city_restored
 var is_city_restored := false
 
 func _ready() -> void:
+	StartupProfiler.end_stage("engine.autoloads")
+	StartupProfiler.begin_stage("game.bootstrap")
 	call_deferred("_restore_city")
 
 func _restore_city() -> void:
 	var status = get_node_or_null("HUD/StatusLabel")
+	StartupProfiler.begin_stage("game.account_bootstrap")
 	var account_ready: bool = await PlayerAccountManager.bootstrap()
+	StartupProfiler.end_stage("game.account_bootstrap", {"authenticated": PlayerAccountManager.is_authenticated(), "bootstrap_result": account_ready})
 	if account_ready and PlayerAccountManager.is_authenticated() and status:
 		status.text = "Welcome back, Mayor #%d" % PlayerAccountManager.player_id
-	SaveManager.load_game()
+	StartupProfiler.begin_stage("game.save_restore")
+	var save_loaded: bool = SaveManager.load_game()
 	var road_system = get_node_or_null("World/RoadSystem")
+	StartupProfiler.end_stage("game.save_restore", {
+		"loaded": save_loaded,
+		"roads": road_system.roads.size() if is_instance_valid(road_system) else 0,
+		"buildings": BuildManager.buildings.size()
+	})
 
 	# Keep the free starter road access, but never place a sample house.
 	if road_system and road_system.roads.is_empty():
@@ -42,14 +52,22 @@ func _restore_city() -> void:
 	# local save restoration have both completed. Native exports ignore this hook.
 	var world_presentation := get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(world_presentation):
+		StartupProfiler.begin_stage("game.wait_world_geometry")
 		if not bool(world_presentation.get("is_world_geometry_ready")):
 			await world_presentation.world_geometry_ready
+		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',92);")
+		StartupProfiler.begin_stage("game.authored_nature")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			await world_presentation.build_authored_nature_after_restore()
+		StartupProfiler.end_stage("game.authored_nature", {"presentation_ready": bool(world_presentation.get("is_presentation_ready"))})
+		StartupProfiler.begin_stage("game.wait_presentation")
 		if not bool(world_presentation.get("is_presentation_ready")):
 			await world_presentation.presentation_ready
+		StartupProfiler.end_stage("game.wait_presentation", {"ready": bool(world_presentation.get("is_presentation_ready"))})
+	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
+	StartupProfiler.mark_ready()
 	_notify_web_startup_ready()
 	# Start the cinematic fly-in only after account/save restoration and the
 	# procedural world are ready. The browser loading overlay is released first.
