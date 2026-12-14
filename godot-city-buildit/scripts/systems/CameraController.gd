@@ -430,6 +430,10 @@ func _is_road_mode() -> bool:
 	return road_system != null and road_system.is_road_mode
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Temporary deterministic camera framing hook used only by the WebGL highway acceptance test.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8:
+		focus_on(Vector3(-85.0, 0.0, 0.0), 65.0)
+		return
 	# Road drawing owns the complete world gesture stream while construction is active.
 	# Let CityInput/RoadSystem receive every touch unchanged; never pinch/pan through a road stroke.
 	if _is_road_mode() and (event is InputEventScreenTouch or event is InputEventScreenDrag):
