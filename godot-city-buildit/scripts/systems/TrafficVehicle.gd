@@ -352,7 +352,9 @@ func get_highway_visual_diagnostics() -> Dictionary:
 		"ready": highway_visual_ready,
 		"mesh_count": highway_visual_mesh_count,
 		"inside_tree": is_inside_tree(),
-		"visible": is_visible_in_tree(),
+		# Report the actual imported mesh visibility, not the vehicle root:
+		# the root intentionally remains in-tree while its visual child is hidden.
+		"visible": _get_highway_mesh_visible(),
 		"position": global_position,
 		"scale": scale,
 		"mesh_visible": _get_highway_mesh_visible(),
