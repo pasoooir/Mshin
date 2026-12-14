@@ -550,9 +550,9 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
 		await _finish(1, scene, road_system)
 		return
-	var landmark := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
+	var landmark := world_presentation.get_node_or_null("AirportDistrict") as Node3D
 	if landmark == null:
-		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
+		push_error("[RoadVisualSmoke] Live world is missing AirportDistrict.")
 		await _finish(1, scene, road_system)
 		return
 	var forbidden_vegetation_nodes := [
@@ -600,8 +600,8 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	# Aim the real game camera at the tower campus and export a full viewport
-	# capture so the vegetation-free landmark scene can be inspected.
+	# Aim the real game camera at the airport campus and export a full viewport
+	# capture so the vegetation-free airport scene can be inspected.
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
 	camera_rig.global_position = Vector3(-164.0, 25.0, 4.0)
@@ -614,7 +614,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("07-landmark-clear-campus.png"):
+	if not await _capture("07-airport-clear-campus.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -631,7 +631,7 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-landmark-clear-campus-clean.png"):
+	if not await _capture("08-airport-clear-campus-clean.png"):
 		await _finish(1, scene, road_system)
 		return
 
