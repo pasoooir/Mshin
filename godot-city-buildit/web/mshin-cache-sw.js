@@ -42,16 +42,16 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(request, { ignoreSearch: true });
-    if (cached) return cached;
+    if (cached) return taggedResponse(cached, "HIT");
 
     const response = await fetch(request);
     if (response.ok && response.status === 200) {
       try {
-        await cache.put(request, response.clone());
+        await cache.put(request, taggedResponse(response.clone(), "MISS"));
       } catch (error) {
         console.warn("[MshinCache] Unable to persist asset; serving network response.", error);
       }
     }
-    return response;
+    return taggedResponse(response, "MISS");
   })());
 });
