@@ -379,9 +379,11 @@ func _build_mission_control(parent: Node3D) -> void:
 
 
 func _build_shuttle_launch_pad(parent: Node3D) -> void:
-	var pad_center := Vector3(-26.0, 0.0, 25.0)
-	_box(parent, "ShuttleLaunchPadFoundation", Vector3(27.0, 0.65, 27.0), pad_center + Vector3(0.0, 0.32, 0.0), _mat("space_silver"))
-	_box(parent, "LaunchPadDeck", Vector3(23.0, 0.25, 23.0), pad_center + Vector3(0.0, 0.78, 0.0), _mat("space_dark"))
+	var pad_center := Vector3(-25.0, 0.0, 27.0)
+	_box(parent, "ShuttleLaunchPadFoundation", Vector3(30.0, 0.75, 30.0), pad_center + Vector3(0.0, 0.38, 0.0), _mat("space_silver"))
+	_box(parent, "LaunchPadDeck", Vector3(26.0, 0.28, 26.0), pad_center + Vector3(0.0, 0.90, 0.0), _mat("space_dark"))
+	_box(parent, "LaunchPadPerimeterStripe", Vector3(28.0, 0.12, 0.65), pad_center + Vector3(0.0, 0.98, -14.1), _mat("space_orange"))
+	_box(parent, "LaunchPadBlastDeflector", Vector3(13.0, 0.65, 5.0), pad_center + Vector3(0.0, 1.12, 13.0), _mat("space_blue"))
 	for side in [-1.0, 1.0]:
 		_box(parent, "LaunchPadServiceTrench_%s" % str(side), Vector3(2.0, 0.8, 22.0), pad_center + Vector3(side * 10.0, 1.0, 0.0), _mat("space_blue"))
 	_build_shuttle_stack(parent, pad_center + Vector3(0.0, 1.0, 0.0))
@@ -403,27 +405,31 @@ func _build_shuttle_stack(parent: Node3D, origin: Vector3) -> void:
 	stack.position = origin
 	parent.add_child(stack)
 	# External tank and twin solid boosters create a recognizable shuttle stack silhouette.
-	_cylinder(stack, "ExternalPropellantTank", 1.35, 17.0, Vector3(0.0, 10.0, 0.0), _mat("space_orange"), 16)
-	_cylinder(stack, "TankNoseCap", 0.12, 2.0, Vector3(0.0, 19.3, 0.0), _mat("space_orange"), 12)
+	_cylinder(stack, "ExternalPropellantTank", 1.45, 18.5, Vector3(0.0, 10.4, 0.0), _mat("space_orange"), 20)
+	_cylinder(stack, "TankNoseCap", 0.10, 2.2, Vector3(0.0, 20.75, 0.0), _mat("space_orange"), 16)
+	_cylinder(stack, "TankAftSkirt", 1.52, 1.0, Vector3(0.0, 1.2, 0.0), _mat("space_dark"), 16)
 	for side_index in range(2):
 		var side: float = -1.0 if side_index == 0 else 1.0
 		var booster_suffix := "Left" if side_index == 0 else "Right"
-		_cylinder(stack, "SolidRocketBooster_%s" % booster_suffix, 0.82, 19.0, Vector3(side * 2.0, 9.5, 0.0), _mat("space_white"), 14)
-		_cylinder(stack, "BoosterNose_%s" % booster_suffix, 0.12, 1.6, Vector3(side * 2.0, 19.8, 0.0), _mat("space_white"), 12)
-		_cylinder(stack, "BoosterNozzle_%s" % booster_suffix, 0.55, 1.2, Vector3(side * 2.0, 0.4, 0.0), _mat("space_dark"), 12)
+		_cylinder(stack, "SolidRocketBooster_%s" % booster_suffix, 0.88, 20.0, Vector3(side * 2.45, 10.0, 0.0), _mat("space_white"), 16)
+		_cylinder(stack, "BoosterNose_%s" % booster_suffix, 0.10, 1.8, Vector3(side * 2.45, 20.9, 0.0), _mat("space_white"), 14)
+		_cylinder(stack, "BoosterNozzle_%s" % booster_suffix, 0.58, 1.4, Vector3(side * 2.45, 0.45, 0.0), _mat("space_dark"), 14)
+		_cylinder(stack, "BoosterBand_%s" % booster_suffix, 0.90, 0.38, Vector3(side * 2.45, 15.2, 0.0), _mat("space_blue"), 16)
 	# Orbiter mounted alongside the tank, nose pointing toward the front of the pad.
 	var orbiter := Node3D.new()
 	orbiter.name = "ReusableOrbiter"
-	orbiter.position = Vector3(1.35, 11.0, -0.15)
-	orbiter.rotation.z = PI * 0.5
+	orbiter.position = Vector3(1.15, 11.2, -0.15)
 	stack.add_child(orbiter)
-	_box(orbiter, "OrbiterFuselage", Vector3(2.0, 10.0, 1.8), Vector3(0.0, 0.0, 0.0), _mat("space_white"))
-	_box(orbiter, "OrbiterDeltaWing", Vector3(11.0, 0.28, 4.2), Vector3(0.0, -0.3, 1.1), _mat("space_white"))
-	_box(orbiter, "OrbiterBlackThermalBelly", Vector3(7.5, 0.12, 2.2), Vector3(0.0, -0.48, 0.6), _mat("space_dark"))
-	_box(orbiter, "OrbiterCockpit", Vector3(1.55, 1.1, 1.3), Vector3(0.0, 4.0, -0.2), _mat("space_glass"))
-	_box(orbiter, "OrbiterTailFin", Vector3(0.28, 2.4, 2.0), Vector3(0.0, -3.2, 1.3), _mat("space_white"))
+	_box(orbiter, "OrbiterFuselage", Vector3(1.9, 10.8, 1.7), Vector3(0.0, 0.0, 0.0), _mat("space_white"))
+	_cylinder(orbiter, "OrbiterNoseCone", 0.82, 1.7, Vector3(0.0, 5.9, 0.0), _mat("space_white"), 12)
+	_box(orbiter, "OrbiterDeltaWing", Vector3(12.2, 0.32, 4.8), Vector3(0.0, -0.55, 1.0), _mat("space_white"))
+	_box(orbiter, "OrbiterBlackThermalBelly", Vector3(8.8, 0.16, 2.7), Vector3(0.0, -0.76, 0.55), _mat("space_dark"))
+	_box(orbiter, "OrbiterCockpit", Vector3(1.5, 1.0, 1.25), Vector3(0.0, 4.3, -0.18), _mat("space_glass"))
+	_box(orbiter, "OrbiterTailFin", Vector3(0.3, 2.6, 2.2), Vector3(0.0, -3.6, 1.4), _mat("space_white"))
+	_box(orbiter, "OrbiterNoseMarking", Vector3(0.24, 3.0, 0.10), Vector3(0.0, 1.2, -0.88), _mat("space_blue"))
 	for engine in range(3):
-		_cylinder(orbiter, "OrbiterMainEngine_%02d" % engine, 0.34, 0.8, Vector3(-0.55 + float(engine) * 0.55, -4.8, 0.0), _mat("space_dark"), 12)
+		_cylinder(orbiter, "OrbiterMainEngine_%02d" % engine, 0.38, 0.95, Vector3(-0.58 + float(engine) * 0.58, -5.15, 0.0), _mat("space_dark"), 14)
+		_cylinder(orbiter, "OrbiterEngineBell_%02d" % engine, 0.30, 0.55, Vector3(-0.58 + float(engine) * 0.58, -5.85, 0.0), _mat("space_silver"), 14)
 
 
 func _build_spaceport_ground_equipment(parent: Node3D) -> void:
