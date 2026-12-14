@@ -1,14 +1,12 @@
 extends Node
 
 const HIGHWAY_CAR_SCRIPT = preload("res://scripts/systems/TrafficVehicle.gd")
+const HIGHWAY_TRAFFIC_RULES = preload("res://scripts/systems/HighwayTrafficRules.gd")
 const HIGHWAY_CENTER_X: float = -85.0
 const CARRIAGEWAY_OFFSET: float = 7.8
 const HIGHWAY_LENGTH: float = 700.0
 const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5
 const HIGHWAY_SPEED: float = 33.3333333
-const VEHICLE_LENGTH: float = 4.8
-const HARD_FOLLOWING_GAP: float = 40.0
-const COMFORT_FOLLOWING_GAP: float = 72.0
 const HIGHWAY_CRUISE_FACTORS: Array[float] = [0.88, 0.94, 0.91, 0.98, 0.90, 0.96, 0.99, 0.86, 0.95, 0.92, 1.00, 0.89]
 const VEHICLES_PER_DIRECTION: int = 12
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
@@ -46,7 +44,7 @@ func _process(delta: float) -> void:
 		var lane := int(data.get("lane", 0))
 		var cruise_speed := HIGHWAY_SPEED * float(data.get("speed_factor", 1.0))
 		var forward_gap := _get_forward_gap(vehicle, direction, lane)
-		var safe_target := calculate_safe_highway_speed(cruise_speed, forward_gap)
+		var safe_target := HIGHWAY_TRAFFIC_RULES.calculate_safe_highway_speed(cruise_speed, forward_gap)
 		var previous_speed := float(data.get("current_speed", cruise_speed))
 		# Braking is immediate when headway shrinks; acceleration is deliberately
 		# slower so a vehicle cannot surge into a newly formed queue.
@@ -74,17 +72,6 @@ func _process(delta: float) -> void:
 	if _diagnostic_elapsed >= 5.0:
 		_diagnostic_elapsed = 0.0
 		print("[HighwayTrafficManager][VisualAcceptance] %s" % JSON.stringify(get_visual_fleet_diagnostics()))
-
-static func calculate_safe_highway_speed(cruise_speed: float, forward_gap: float) -> float:
-	# forward_gap is measured between vehicle centres along the same lane.
-	# Subtract the lead vehicle length before applying the safety envelope.
-	var clear_gap := forward_gap - VEHICLE_LENGTH
-	if clear_gap <= HARD_FOLLOWING_GAP:
-		return 0.0
-	if clear_gap >= COMFORT_FOLLOWING_GAP:
-		return maxf(0.0, cruise_speed)
-	var headway_ratio := (clear_gap - HARD_FOLLOWING_GAP) / (COMFORT_FOLLOWING_GAP - HARD_FOLLOWING_GAP)
-	return maxf(0.0, cruise_speed) * clampf(headway_ratio, 0.0, 1.0)
 
 func _get_forward_gap(vehicle: TrafficVehicle, direction: int, lane: int) -> float:
 	var current_progress := _get_longitudinal_progress(vehicle.position.z, direction)
