@@ -209,18 +209,21 @@ static func _add_tunnel_lamp_fixtures(parent: Node3D, direction: float, portal_z
 
 
 static func _add_mountain_mass(parent: Node3D, direction: float, portal_z: float, materials: Array[StandardMaterial3D]) -> void:
-	# Faceted boulder masses join the portal shoulders to the existing perimeter
-	# ridge. Their lower edges stay outside the clear 42 m tunnel aperture.
+	# The ridge is an open terrain shell. Its tunnel cutout intentionally leaves
+	# a full-width corridor, so close the exposed shell around that corridor with
+	# overlapping low-poly rock masses. Keep every inner rock edge outside the
+	# 63 m road aperture and place the crown above the portal arch.
 	var side := _side_name(direction)
 	var mass := Node3D.new()
 	mass.name = "TunnelMountainMass_%s" % side
 	parent.add_child(mass)
 	var specs := [
-		{"offset": Vector3(-44.0, 10.0, 6.0), "scale": Vector3(22.0, 14.0, 20.0), "material": 0},
-		{"offset": Vector3(44.0, 10.0, 6.0), "scale": Vector3(22.0, 14.0, 20.0), "material": 1},
-		{"offset": Vector3(0.0, 33.0, 9.0), "scale": Vector3(58.0, 16.0, 20.0), "material": 2},
-		{"offset": Vector3(-72.0, 7.0, 18.0), "scale": Vector3(26.0, 18.0, 24.0), "material": 1},
-		{"offset": Vector3(72.0, 7.0, 18.0), "scale": Vector3(26.0, 18.0, 24.0), "material": 0}
+		{"offset": Vector3(-62.0, 9.0, 15.0), "scale": Vector3(30.0, 13.0, 42.0), "material": 0},
+		{"offset": Vector3(62.0, 9.0, 15.0), "scale": Vector3(30.0, 13.0, 42.0), "material": 1},
+		{"offset": Vector3(0.0, 48.0, 18.0), "scale": Vector3(92.0, 38.0, 48.0), "material": 2},
+		{"offset": Vector3(-112.0, 20.0, 28.0), "scale": Vector3(62.0, 28.0, 52.0), "material": 1},
+		{"offset": Vector3(112.0, 20.0, 28.0), "scale": Vector3(62.0, 28.0, 52.0), "material": 0},
+		{"offset": Vector3(0.0, 16.0, 48.0), "scale": Vector3(112.0, 22.0, 34.0), "material": 1}
 	]
 	for index in range(specs.size()):
 		var spec: Dictionary = specs[index]
