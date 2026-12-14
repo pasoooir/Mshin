@@ -206,25 +206,45 @@
 
       async function prepareGameCache() {
         if (!('serviceWorker' in navigator)) return false;
+        let timeoutId = null;
         try {
-          await navigator.serviceWorker.register('./mshin-cache-sw.js', {
-            scope: './',
-            updateViaCache: 'none'
-          });
-          await navigator.serviceWorker.ready;
-          if (!navigator.serviceWorker.controller) {
-            await Promise.race([
-              new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })),
-              new Promise(resolve => setTimeout(resolve, 8000))
-            ]);
+          // Offline caching is an optional warm-start optimization. A stalled
+          // registration/activation must never hold the game behind its splash.
+          const preparation = (async () => {
+            await navigator.serviceWorker.register('./mshin-cache-sw.js', {
+              scope: './',
+              updateViaCache: 'none'
+            });
+            await navigator.serviceWorker.ready;
+            if (!navigator.serviceWorker.controller) {
+              await Promise.race([
+                new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })),
+                new Promise(resolve => setTimeout(resolve, 8000))
+              ]);
+            }
+            const controlled = Boolean(navigator.serviceWorker.controller);
+            window.__mshinCacheWorkerControlled = controlled;
+            if (!controlled) console.warn('Mshin cache worker did not control this page; continuing with network loading.');
+            return controlled;
+          })();
+          const result = await Promise.race([
+            preparation,
+            new Promise(resolve => {
+              timeoutId = window.setTimeout(() => resolve(null), 1500);
+            })
+          ]);
+          if (result === null) {
+            console.warn('Mshin cache preparation exceeded 1500 ms; starting the game without waiting for offline caching.');
+            window.__mshinCacheWorkerControlled = Boolean(navigator.serviceWorker.controller);
+            return false;
           }
-          const controlled = Boolean(navigator.serviceWorker.controller);
-          window.__mshinCacheWorkerControlled = controlled;
-          if (!controlled) console.warn('Mshin cache worker did not control this page; continuing with network loading.');
-          return controlled;
+          return result;
         } catch (error) {
           console.warn('Mshin cache worker unavailable; continuing with network loading.', error);
+          window.__mshinCacheWorkerControlled = false;
           return false;
+        } finally {
+          if (timeoutId !== null) window.clearTimeout(timeoutId);
         }
       }
 
