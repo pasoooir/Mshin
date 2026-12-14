@@ -44,12 +44,12 @@ func _run() -> void:
 	var started_usec := Time.get_ticks_usec()
 	var restored: bool = SaveManager._restore_roads_from_snapshot(road_data, fake)
 	var elapsed_ms := float(Time.get_ticks_usec() - started_usec) / 1000.0
-	var expected_roads := ROAD_COUNT + 1
+	var expected_roads := road_count + 1
 	if not restored:
 		push_error("[SaveRestorePerformanceSmoke] Large connected road snapshot did not restore.")
 		quit(1)
 		return
-	if fake.roads.size() != expected_roads or fake.levels.size() != ROAD_COUNT:
+	if fake.roads.size() != expected_roads or fake.levels.size() != road_count:
 		push_error("[SaveRestorePerformanceSmoke] Restored road or level count changed.")
 		quit(1)
 		return
@@ -57,7 +57,7 @@ func _run() -> void:
 		push_error("[SaveRestorePerformanceSmoke] Road restore must not recompute Gateway connectivity per tile.")
 		quit(1)
 		return
-	if int(fake.levels.get(Vector2i(gateway.x + 1, gateway.y), 0)) != 2 or int(fake.levels.get(Vector2i(gateway.x + ROAD_COUNT, gateway.y), 0)) != 1 + (ROAD_COUNT % 4):
+	if int(fake.levels.get(Vector2i(gateway.x + 1, gateway.y), 0)) != 2 or int(fake.levels.get(Vector2i(gateway.x + road_count, gateway.y), 0)) != 1 + (road_count % 4):
 		push_error("[SaveRestorePerformanceSmoke] Saved road upgrade levels were not preserved.")
 		quit(1)
 		return
