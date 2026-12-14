@@ -44,6 +44,10 @@ try {
     const coldPage = await context.newPage();
     attachDiagnostics(coldPage);
     const coldResult = await visit('cold', coldPage);
+    // Stop the cold game before launching the warm copy. Keeping two live
+    // WebGL games in one browser context serializes GPU work and invalidates
+    // the warm-start timing, while closing a page preserves the context cache.
+    await coldPage.close();
     const warmPage = await context.newPage();
     attachDiagnostics(warmPage);
     const warmResult = await visit('warm', warmPage);
@@ -53,7 +57,6 @@ try {
         warmBytes: warmResult.totalResourceTransferBytes
       }));
     }
-    await coldPage.close();
     await warmPage.close();
     await context.close();
   }
