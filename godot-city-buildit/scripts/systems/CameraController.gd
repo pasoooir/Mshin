@@ -83,6 +83,7 @@ func _focus_highway_acceptance() -> void:
 	# The production camera controls and default framing remain unchanged.
 	var target := _clamp_world_target(Vector3(-85.0, global_position.y, 0.0))
 	focus_target = target
+	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
 	_start_focus_tween(target, 68.0, 0.0, 38.0, 0.8)
 
 func _process(delta: float) -> void:
