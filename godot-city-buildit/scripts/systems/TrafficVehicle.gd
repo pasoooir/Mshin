@@ -11,6 +11,7 @@ var route: Array[Vector2i] = []
 var speed: float = 2.0833333333
 var current_speed: float = -1.0
 var vehicle_kind: String = "civilian"
+var highway_direction: int = 0
 var station_building_id: String = ""
 var origin_building_id: String = ""
 var route_key: String = ""
@@ -326,7 +327,16 @@ func _normalize_highway_car_model(visual_root: Node3D, imported_model: Node3D) -
 
 	for mesh_instance in mesh_nodes:
 		mesh_instance.visible = mesh_instance == selected_mesh
-	print("[TrafficVehicle][HighwayVisual] selected=%s source_bounds=%s surfaces=%d" % [selected_mesh.name, selected_bounds.size, selected_mesh.mesh.get_surface_count()])
+	# The source pack's body material is dark and low-contrast at mobile
+	# camera distances. Preserve the actual imported mesh and apply a clear
+	# direction-specific PBR body tint so the live WebGL image can distinguish
+	# both carriageways; this is a real 3D material, not a billboard/proxy.
+	var traffic_material := StandardMaterial3D.new()
+	traffic_material.albedo_color = Color("#FFB52E") if highway_direction < 0 else Color("#32C9F4")
+	traffic_material.roughness = 0.72
+	traffic_material.metallic = 0.08
+	selected_mesh.material_override = traffic_material
+	print("[TrafficVehicle][HighwayVisual] selected=%s source_bounds=%s surfaces=%d direction=%d color=%s" % [selected_mesh.name, selected_bounds.size, selected_mesh.mesh.get_surface_count(), highway_direction, traffic_material.albedo_color])
 
 	# The longest horizontal source axis is treated as the vehicle's length.
 	var source_size := selected_bounds.size
