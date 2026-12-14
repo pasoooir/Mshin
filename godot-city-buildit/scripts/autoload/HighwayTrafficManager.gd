@@ -64,6 +64,11 @@ func _populate_initial_fleet() -> void:
 			_fleet.append(vehicle)
 			_vehicle_data[vehicle.get_instance_id()] = {"direction": direction, "lane": lane_index}
 	print("[HighwayTrafficManager] Spawned %d independent motorway vehicles (%d per direction)" % [TOTAL_HIGHWAY_VEHICLES, VEHICLES_PER_DIRECTION])
+	call_deferred("_log_visual_fleet_diagnostics")
+
+func _log_visual_fleet_diagnostics() -> void:
+	await get_tree().process_frame
+	print("[HighwayTrafficManager][VisualAcceptance] %s" % JSON.stringify(get_visual_fleet_diagnostics()))
 
 func _get_world_parent() -> Node3D:
 	# This autoload also exists while isolated smoke-test scenes are running.
@@ -110,6 +115,41 @@ func _populate_missing_vehicles() -> void:
 			_fleet.append(vehicle)
 			_vehicle_data[vehicle.get_instance_id()] = {"direction": direction, "lane": lane_index}
 			counts[direction] = int(counts[direction]) + 1
+
+
+func get_visual_fleet_diagnostics() -> Dictionary:
+	var eastbound := 0
+	var westbound := 0
+	var renderable := 0
+	var missing_visuals: Array[String] = []
+	var lane_violations: Array[String] = []
+	for vehicle in _fleet:
+		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+			continue
+		var data: Dictionary = _vehicle_data.get(vehicle.get_instance_id(), {})
+		var direction := int(data.get("direction", 0))
+		if direction > 0:
+			eastbound += 1
+		else:
+			westbound += 1
+		var visual: Dictionary = vehicle.get_highway_visual_diagnostics()
+		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
+			renderable += 1
+		else:
+			missing_visuals.append(vehicle.name)
+		var expected_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
+		var expected_lane := LANE_OFFSETS
+		var lateral := absf(vehicle.global_position.x - expected_center)
+		if lateral > expected_lane[expected_lane.size() - 1] + 0.75:
+			lane_violations.append(vehicle.name)
+	return {
+		"active": _fleet.size(),
+		"eastbound": eastbound,
+		"westbound": westbound,
+		"renderable": renderable,
+		"missing_visuals": missing_visuals,
+		"lane_violations": lane_violations
+	}
 
 func get_active_count() -> int:
 	_prune_fleet()
