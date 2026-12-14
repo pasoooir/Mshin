@@ -561,18 +561,21 @@ func _restore_roads_from_snapshot(road_data: Array, road_system: Node) -> bool:
 	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
 	var pending_levels: Dictionary = {}
 	var gateway_was_saved := false
+	var non_gateway_entry_count := 0
 	for road_variant in road_data:
-		if not road_variant is Array or road_variant.size() < 2:
-			continue
-		var road_position := Vector2i(int(road_variant[0]), int(road_variant[1]))
-		if road_position == gateway_position:
-			gateway_was_saved = true
-			continue
-		var saved_level := int(road_variant[2]) if road_variant.size() >= 3 else 1
-		# Preserve the old reverse-scan behavior if malformed input repeats a cell.
-		pending_levels[road_position] = saved_level
+		if road_variant is Array and road_variant.size() >= 2:
+			var road_position := Vector2i(int(road_variant[0]), int(road_variant[1]))
+			if road_position == gateway_position:
+				gateway_was_saved = true
+				continue
+			non_gateway_entry_count += 1
+			var saved_level := int(road_variant[2]) if road_variant.size() >= 3 else 1
+			# Preserve the old reverse-scan behavior if malformed input repeats a cell.
+			pending_levels[road_position] = saved_level
+		else:
+			non_gateway_entry_count += 1
 
-	if not gateway_was_saved and not pending_levels.is_empty():
+	if not gateway_was_saved and non_gateway_entry_count > 0:
 		push_error("Saved region road network is missing its permanent highway gateway tile.")
 		return false
 	if not bool(road_system.call("restore_road", gateway_position)):
