@@ -56,7 +56,7 @@ func _restore_city() -> void:
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
 		if OS.has_feature("web"):
-			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',92);")
+			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',83.3333);")
 		StartupProfiler.begin_stage("game.authored_nature")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			await world_presentation.build_authored_nature_after_restore()
