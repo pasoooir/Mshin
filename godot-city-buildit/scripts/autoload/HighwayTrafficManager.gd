@@ -70,6 +70,7 @@ func get_highway_car_visual_template() -> Dictionary:
 		StartupProfiler.end_stage("asset.highway_car_template_extract", {"success": false, "source_mesh_nodes": mesh_nodes.size()})
 		push_error("[HighwayTrafficManager] FBX car pack contains no usable individual vehicle mesh.")
 		return {}
+	var selected_mesh_name := selected_mesh.name
 	_highway_car_template = {
 		"mesh": selected_mesh.mesh,
 		"transform": selected_transform,
@@ -80,9 +81,9 @@ func get_highway_car_visual_template() -> Dictionary:
 	StartupProfiler.end_stage("asset.highway_car_template_extract", {
 		"success": true,
 		"source_mesh_nodes": mesh_nodes.size(),
-		"selected_mesh": selected_mesh.name
+		"selected_mesh": selected_mesh_name
 	})
-	print("[HighwayTrafficManager] Shared FBX car template ready; source_mesh_nodes=%d selected=%s" % [mesh_nodes.size(), selected_mesh.name])
+	print("[HighwayTrafficManager] Shared FBX car template ready; source_mesh_nodes=%d selected=%s" % [mesh_nodes.size(), selected_mesh_name])
 	return _highway_car_template
 
 
@@ -95,10 +96,11 @@ func _collect_highway_template_meshes(node: Node, output: Array[MeshInstance3D])
 
 func _get_template_relative_transform(root: Node3D, node: Node3D) -> Transform3D:
 	var relative := Transform3D.IDENTITY
-	var current: Node3D = node
+	var current: Node = node
 	while current != root:
-		relative = current.transform * relative
-		current = current.get_parent() as Node3D
+		if current is Node3D:
+			relative = (current as Node3D).transform * relative
+		current = current.get_parent()
 		if current == null:
 			return Transform3D.IDENTITY
 	return relative
