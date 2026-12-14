@@ -7,6 +7,8 @@ const CORE_ASSET_PATTERN = /\.(?:pck|wasm|js)$/i;
 function taggedResponse(response, cacheStatus) {
   const headers = new Headers(response.headers);
   headers.set("X-Mshin-Cache", cacheStatus);
+  const payloadLength = response.headers.get("Content-Length");
+  if (payloadLength) headers.set("X-Mshin-Payload-Length", payloadLength);
   // Fetch exposes decoded response bodies. Remove wire-encoding metadata before
   // rebuilding the response so cached bytes are never decoded a second time.
   headers.delete("Content-Encoding");
