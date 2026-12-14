@@ -21,6 +21,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _enabled:
 		return
+	# The main scene may become current after this autoload's _ready() runs.
+	# Retry the evenly spaced initial layout once the playable world is ready.
+	if _fleet.is_empty():
+		_populate_initial_fleet()
+		if _fleet.is_empty():
+			return
 	for vehicle in _fleet:
 		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
 			continue
