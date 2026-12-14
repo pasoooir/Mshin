@@ -13,9 +13,10 @@ EXCLUDED_FILES = (
     "assets/texture/Background1new.png",
     "assets/texture/Background2new.png.png",
 )
-EXCLUDED_DIRECTORIES = ("tests/**", "tools/**")
+EXCLUDED_DIRECTORIES = ("tests/**", "tools/**", "assets/3d/Textures/**")
 RUNTIME_SUFFIXES = {
-    ".gd", ".tscn", ".tres", ".godot", ".gdshader", ".shader", ".html", ".json"
+    ".gd", ".tscn", ".tres", ".godot", ".gdshader", ".shader", ".html", ".json",
+    ".gltf", ".import"
 }
 
 
@@ -56,9 +57,22 @@ def main():
         for excluded in EXCLUDED_FILES:
             if excluded in source:
                 errors.append(f"Runtime file {relative} references excluded asset {excluded}")
-        for directory in ("res://tests/", "res://tools/"):
+        for directory in (
+            "res://tests/",
+            "res://tools/",
+            "res://assets/3d/Textures/",
+            "assets/3d/Textures/",
+        ):
             if directory in source:
                 errors.append(f"Runtime file {relative} references excluded runtime path {directory}")
+
+    ignored_texture_dir = PROJECT / "assets/3d/Textures/.gdignore"
+    if not ignored_texture_dir.is_file():
+        errors.append("The excluded 3D source-texture directory must remain explicitly ignored by Godot.")
+
+    # Current runtime GLTFs embed their small material maps as data URIs. If a
+    # future model starts linking external files under the excluded source
+    # texture folder, the path scan above must fail before an export is shipped.
 
     audit = PROJECT / "assets/icons/ICON_CATALOG_AUDIT.txt"
     audit_text = audit.read_text(encoding="utf-8", errors="ignore") if audit.is_file() else ""
@@ -70,7 +84,7 @@ def main():
         for error in errors:
             print(f"[ExportResourceAudit] ERROR: {error}")
         return 1
-    print("[ExportResourceAudit] PASS: 5 audited unused images and CI-only tests/tools are excluded; all source files remain in the repository.")
+    print("[ExportResourceAudit] PASS: audited unused images, ignored 3D source textures and CI-only tests/tools are excluded; runtime files contain no references to excluded paths.")
     return 0
 
 
