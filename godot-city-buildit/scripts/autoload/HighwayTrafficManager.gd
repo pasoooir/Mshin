@@ -1,0 +1,113 @@
+extends Node
+
+const HIGHWAY_CAR_SCRIPT = preload("res://scripts/systems/TrafficVehicle.gd")
+const HIGHWAY_CENTER_X: float = -85.0
+const CARRIAGEWAY_OFFSET: float = 13.35
+const HIGHWAY_LENGTH: float = 700.0
+const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5
+const HIGHWAY_SPEED: float = 33.3333333
+const VEHICLES_PER_DIRECTION: int = 6
+const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
+const LANE_OFFSETS: Array[float] = [-9.7125, -3.2375, 3.2375, 9.7125]
+
+var _fleet: Array[TrafficVehicle] = []
+var _vehicle_data: Dictionary = {}
+var _enabled: bool = true
+
+func _ready() -> void:
+	print("[HighwayTrafficManager] Independent two-way motorway fleet online")
+	call_deferred("_populate_initial_fleet")
+
+func _process(delta: float) -> void:
+	if not _enabled:
+		return
+	for vehicle in _fleet:
+		if not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion():
+			continue
+		var data: Dictionary = _vehicle_data.get(vehicle.get_instance_id(), {})
+		if data.is_empty():
+			continue
+		var direction := int(data.get("direction", 1))
+		vehicle.position.z += float(direction) * HIGHWAY_SPEED * delta
+		var reached_end := vehicle.position.z >= HIGHWAY_EDGE_Z if direction > 0 else vehicle.position.z <= -HIGHWAY_EDGE_Z
+		if reached_end:
+			vehicle.position.z = -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
+		vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
+	_prune_fleet()
+
+func _populate_initial_fleet() -> void:
+	if not _fleet.is_empty():
+		return
+	var world := _get_world_parent()
+	if world == null:
+		return
+	for direction in [-1, 1]:
+		var carriageway_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
+		for index in range(VEHICLES_PER_DIRECTION):
+			var lane_index := index % LANE_OFFSETS.size()
+			var lane_offset := LANE_OFFSETS[lane_index]
+			var z_fraction := float(index) / float(VEHICLES_PER_DIRECTION)
+			var z_position := -HIGHWAY_EDGE_Z + z_fraction * HIGHWAY_LENGTH if direction > 0 else HIGHWAY_EDGE_Z - z_fraction * HIGHWAY_LENGTH
+			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
+			vehicle.name = "MotorwayCar_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", index + 1]
+			vehicle.vehicle_kind = "highway"
+			vehicle.ground_height = 0.15
+			vehicle.position = Vector3(carriageway_center + lane_offset, 0.15, z_position)
+			world.add_child(vehicle)
+			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
+			_fleet.append(vehicle)
+			_vehicle_data[vehicle.get_instance_id()] = {"direction": direction, "lane": lane_index}
+	print("[HighwayTrafficManager] Spawned %d independent motorway vehicles (%d per direction)" % [TOTAL_HIGHWAY_VEHICLES, VEHICLES_PER_DIRECTION])
+
+func _get_world_parent() -> Node3D:
+	var current := get_tree().current_scene
+	if current == null:
+		return null
+	var world := current.get_node_or_null("World") as Node3D
+	return world if world != null else current
+
+func _prune_fleet() -> void:
+	var valid: Array[TrafficVehicle] = []
+	for vehicle in _fleet:
+		if is_instance_valid(vehicle) and not vehicle.is_queued_for_deletion():
+			valid.append(vehicle)
+		else:
+			_vehicle_data.erase(vehicle.get_instance_id() if is_instance_valid(vehicle) else 0)
+	_fleet = valid
+	if _fleet.size() < TOTAL_HIGHWAY_VEHICLES:
+		_populate_missing_vehicles()
+
+func _populate_missing_vehicles() -> void:
+	var world := _get_world_parent()
+	if world == null:
+		return
+	var counts := {-1: 0, 1: 0}
+	for vehicle in _fleet:
+		var data: Dictionary = _vehicle_data.get(vehicle.get_instance_id(), {})
+		var direction := int(data.get("direction", 1))
+		counts[direction] = int(counts[direction]) + 1
+	for direction in [-1, 1]:
+		while int(counts[direction]) < VEHICLES_PER_DIRECTION:
+			var lane_index := int(counts[direction]) % LANE_OFFSETS.size()
+			var center_x := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
+			var vehicle := HIGHWAY_CAR_SCRIPT.new() as TrafficVehicle
+			vehicle.name = "MotorwayReplacement_%s_%02d" % ["Eastbound" if direction > 0 else "Westbound", int(counts[direction]) + 1]
+			vehicle.vehicle_kind = "highway"
+			vehicle.ground_height = 0.15
+			vehicle.position = Vector3(center_x + LANE_OFFSETS[lane_index], 0.15, -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z)
+			world.add_child(vehicle)
+			vehicle.look_at(vehicle.position + Vector3(0.0, 0.0, float(direction)), Vector3.UP)
+			_fleet.append(vehicle)
+			_vehicle_data[vehicle.get_instance_id()] = {"direction": direction, "lane": lane_index}
+			counts[direction] = int(counts[direction]) + 1
+
+func get_active_count() -> int:
+	_prune_fleet()
+	return _fleet.size()
+
+func clear_active_vehicles() -> void:
+	for vehicle in _fleet:
+		if is_instance_valid(vehicle) and not vehicle.is_queued_for_deletion():
+			vehicle.queue_free()
+	_fleet.clear()
+	_vehicle_data.clear()
