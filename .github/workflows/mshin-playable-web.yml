@@ -245,6 +245,12 @@ jobs:
           stageLog('Play Mshin clicked');
           const gameFrame = page.locator('#game-frame');
           await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
+          // The game runs inside a same-origin iframe. A query on the launcher
+          // URL is not inherited by the iframe, so pass the CI flag to the
+          // actual Godot page before its first load.
+          const gameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+          gameUrl.searchParams.set('highway_acceptance', '1');
+          await gameFrame.evaluate((frame, src) => { frame.src = src; }, gameUrl.toString());
           const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
           if (!desktopFramePermissions.includes('identity-credentials-get')) {
             throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
