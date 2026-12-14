@@ -1268,7 +1268,7 @@ if highway_body is None or "HighwaySystemScript.build" not in highway_body.group
     errors.append("The permanent highway must be owned by the modular HighwaySystem")
 road_geometry_source = (ROOT / "scripts/world/roads/RoadGeometry.gd").read_text(encoding="utf-8")
 highway_system_source = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "LANE_COUNT_PER_CARRIAGEWAY := 7" not in highway_system_source or "TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2" not in highway_system_source:
+if "LANE_COUNT_PER_CARRIAGEWAY := 4" not in highway_system_source or "TOTAL_LANE_COUNT := LANE_COUNT_PER_CARRIAGEWAY * 2" not in highway_system_source:
     errors.append("The eight-lane permanent highway must define four lanes per carriageway")
 gateway_source = (ROOT / "scripts/world/roads/GatewayConnector.gd").read_text(encoding="utf-8")
 if "HighwayConcreteMedian" not in highway_system_source or "HighwayEdgeLines" not in highway_system_source or "HighwayCarriageway_Westbound" not in highway_system_source or "HighwayCarriageway_Eastbound" not in highway_system_source:
