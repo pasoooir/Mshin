@@ -72,7 +72,11 @@ func _ready() -> void:
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	focus_target = global_position
-	if OS.has_feature("web") and bool(JavaScriptBridge.eval("window.location.search.includes('highway_acceptance=1')")):
+	var acceptance_query := ""
+	if OS.has_feature("web"):
+		acceptance_query = str(JavaScriptBridge.eval("window.location.search"))
+	print("[HighwayAcceptanceCamera][Ready] web=", OS.has_feature("web"), " query=", acceptance_query)
+	if acceptance_query.contains("highway_acceptance=1"):
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
