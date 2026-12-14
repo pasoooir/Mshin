@@ -597,6 +597,11 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Shuttle stack is missing its orbiter, external tank or twin boosters.")
 		await _finish(1, scene, road_system)
 		return
+	var shuttle_orbiter := shuttle_stack.get_node_or_null("ReusableOrbiter") as Node3D
+	if shuttle_orbiter == null or not is_zero_approx(shuttle_orbiter.rotation.z) or shuttle_orbiter.find_child("OrbiterDeltaWing", true, false) == null or shuttle_orbiter.find_child("OrbiterNoseCone", true, false) == null:
+		push_error("[RoadVisualSmoke] Shuttle orbiter must stand vertically alongside the external tank with visible delta wings and nose.")
+		await _finish(1, scene, road_system)
+		return
 	var forbidden_vegetation_nodes := [
 		"StylizedFoliageSystem", "LandmarkLowPolyFoliage", "TreeRootBases",
 		"TreeContactShadows", "CoastalMeadowShrubClusters", "ColorfulGrassDetail",
@@ -646,10 +651,10 @@ func _run() -> void:
 	# capture so the vegetation-free airport scene can be inspected.
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
-	camera_rig.global_position = Vector3(-164.0, 25.0, 4.0)
+	camera_rig.global_position = Vector3(-112.0, 25.0, 4.0)
 	camera_rig.focus_target = camera_rig.global_position
 	camera_rig.focus_zoom_target = -1.0
-	camera_rig.current_zoom = 130.0
+	camera_rig.current_zoom = 172.0
 	camera_rig.camera_pitch_degrees = 42.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
 	camera_rig._update_camera_transform()
@@ -667,13 +672,13 @@ func _run() -> void:
 		var overlay := scene.get_node_or_null(overlay_name)
 		if overlay != null:
 			overlay.visible = false
-	camera_rig.current_zoom = 118.0
-	camera_rig.orbit_pivot.rotation_degrees.y = -20.0
+	camera_rig.current_zoom = 178.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -12.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-airport-clear-campus-clean.png"):
+	if not await _capture("08-spaceport-full-campus.png"):
 		await _finish(1, scene, road_system)
 		return
 
