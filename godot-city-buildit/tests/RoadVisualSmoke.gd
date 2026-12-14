@@ -678,7 +678,10 @@ func _run() -> void:
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-spaceport-full-campus.png"):
+	if not await _capture("08-airport-clear-campus-clean.png"):
+		await _finish(1, scene, road_system)
+		return
+	if not await _capture("15-spaceport-full-campus.png"):
 		await _finish(1, scene, road_system)
 		return
 
