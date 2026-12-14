@@ -357,7 +357,9 @@ func load_game() -> bool:
 		push_error("Could not read city save file: %s" % FileAccess.get_open_error())
 		load_completed.emit(false)
 		return false
+	StartupProfiler.begin_stage("save.json_parse")
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	StartupProfiler.end_stage("save.json_parse", {"bytes": file.get_length()})
 	file.close()
 	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) < 1 or int(parsed.get("version", 0)) > SAVE_VERSION:
 		push_warning("City save is invalid or uses an unsupported version.")
@@ -396,7 +398,10 @@ func load_game() -> bool:
 	_apply_saved_region_storage(region_snapshot, storage_data)
 	TradeManager.from_save_dict(parsed.get("trade", {}))
 
-	if not _restore_region_world(region_roads, region_buildings, region_epic_projects, false, region_snapshot.get("land_expansion", {})):
+	StartupProfiler.begin_stage("save.restore_region_world")
+	var restore_ok := _restore_region_world(region_roads, region_buildings, region_epic_projects, false, region_snapshot.get("land_expansion", {}))
+	StartupProfiler.end_stage("save.restore_region_world", {"roads": region_roads.size(), "buildings": region_buildings.size(), "success": restore_ok})
+	if not restore_ok:
 		is_loading = false
 		load_completed.emit(false)
 		return false
@@ -470,6 +475,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	var road_system = scene.get_node_or_null("World/RoadSystem")
 	if road_system == null:
 		return false
+	StartupProfiler.begin_stage("save.restore_land_expansion")
 	LandExpansionManager.from_save_dict(land_expansion_data)
 	if land_expansion_data.is_empty():
 		LandExpansionManager.migrate_legacy_land(road_data, building_data)
@@ -484,6 +490,8 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	# Clear the secondary occupancy index before rebuilding; otherwise stale
 	# references to queued old buildings block every restored footprint.
 	BuildManager.building_cells.clear()
+	StartupProfiler.end_stage("save.restore_land_expansion")
+	StartupProfiler.begin_stage("save.restore_roads")
 	BuildManager.factory_count = 0
 	# Restore the saved starter-corridor boundary before any road tile can be
 	# removed or rebuilt. Inferring it dynamically after edits turns the surviving
@@ -534,6 +542,8 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 		if not placed_road_this_pass:
 			push_error("Saved region road network contains disconnected or invalid tiles.")
 			return false
+	StartupProfiler.end_stage("save.restore_roads", {"roads": road_data.size(), "road_nodes": road_system.get_child_count()})
+	StartupProfiler.begin_stage("save.restore_buildings")
 	for saved_building in building_data:
 		if not (saved_building is Dictionary):
 			continue
@@ -576,6 +586,7 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 				restored_building.current_population = maxi(0, int(restored_building.current_population))
 			if restored_building.status == "completed":
 				restored_building.set_meta("immigration_population_initialized", true)
+	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size()})
 	EpicProjectManager.from_save_dict(epic_data)
 	return true
 
