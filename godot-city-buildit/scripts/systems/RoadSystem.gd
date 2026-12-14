@@ -771,7 +771,7 @@ func place_road(grid_pos: Vector2i) -> bool:
 	_queue_service_recalculation()
 	return true
 
-func restore_road(grid_pos: Vector2i) -> bool:
+func restore_road(grid_pos: Vector2i, level: int = 1) -> bool:
 	# Save restoration bypasses new-placement restrictions (e.g. reserved asphalt),
 	# but still requires the saved tile to belong to the restored city land.
 	var build_manager := _get_optional_autoload("BuildManager")
@@ -781,7 +781,14 @@ func restore_road(grid_pos: Vector2i) -> bool:
 	if roads.has(grid_pos):
 		return true
 	roads[grid_pos] = null
+	var restored_level := 1 if grid_pos == GATEWAY_ROAD_CELL else clampi(level, 1, 4)
+	if restored_level <= 1:
+		road_levels.erase(grid_pos)
+	else:
+		road_levels[grid_pos] = restored_level
 	invalidate_road_connectivity_cache()
+	# Apply the saved level before building the tile mesh. This avoids creating
+	# an L1 mesh and rebuilding it immediately after restore_road_level().
 	_refresh_road_neighborhood(grid_pos)
 	road_placed.emit(grid_pos)
 	_queue_service_recalculation()
