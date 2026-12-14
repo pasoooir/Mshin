@@ -279,7 +279,7 @@ func _is_vehicle_center_inside_legal_carriageway(world_x: float, direction: int)
 		14.8,
 		0.8,
 		1.8,
-		HIGHWAY_TRAFFIC_RULES.HIGHWAY_EDGE_CLEARANCE
+		0.25
 	)
 
 
