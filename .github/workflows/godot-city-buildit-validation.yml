@@ -31,6 +31,8 @@ jobs:
 
       - name: Static project validation
         run: python godot-city-buildit/tools/validate_project.py
+      - name: Audit runtime dependencies excluded from export
+        run: python3 godot-city-buildit/tools/validate_export_exclusions.py
 
       - name: Validate transparent PNG icon catalog
         run: python godot-city-buildit/tools/validate_icon_assets.py
@@ -282,6 +284,7 @@ jobs:
           grep -Fq "package: name='com.pasoo.citybuildit'" <<< "$BADGING"
           grep -Fq "application-label:'Pasoo City BuildIt'" <<< "$BADGING"
           sha256sum "$APK"
+          stat -c 'Android Debug APK: %s bytes' "$APK"
 
       - name: Generate CI-only Android x86_64 emulator preset
         run: python3 godot-city-buildit/tools/create_android_emulator_preset.py
