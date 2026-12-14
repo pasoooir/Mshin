@@ -1930,7 +1930,7 @@ for contract in [
     "func is_road_connected_to_gateway(",
     "func invalidate_road_connectivity_cache()",
     "func clear_roads()",
-    "func restore_road(grid_pos: Vector2i) -> bool:",
+    "func restore_road(grid_pos: Vector2i, level: int = 1) -> bool:",
     "Road must connect to the active highway network.",
     "func is_starter_access_cell(grid_pos: Vector2i) -> bool:",
     "func is_system_seeded_gateway_entrance_cell(grid_pos: Vector2i) -> bool:",
