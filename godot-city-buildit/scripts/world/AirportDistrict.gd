@@ -405,10 +405,12 @@ func _build_shuttle_stack(parent: Node3D, origin: Vector3) -> void:
 	# External tank and twin solid boosters create a recognizable shuttle stack silhouette.
 	_cylinder(stack, "ExternalPropellantTank", 1.35, 17.0, Vector3(0.0, 10.0, 0.0), _mat("space_orange"), 16)
 	_cylinder(stack, "TankNoseCap", 0.12, 2.0, Vector3(0.0, 19.3, 0.0), _mat("space_orange"), 12)
-	for side in [-1.0, 1.0]:
-		_cylinder(stack, "SolidRocketBooster_%s" % str(side), 0.82, 19.0, Vector3(side * 2.0, 9.5, 0.0), _mat("space_white"), 14)
-		_cylinder(stack, "BoosterNose_%s" % str(side), 0.12, 1.6, Vector3(side * 2.0, 19.8, 0.0), _mat("space_white"), 12)
-		_cylinder(stack, "BoosterNozzle_%s" % str(side), 0.55, 1.2, Vector3(side * 2.0, 0.4, 0.0), _mat("space_dark"), 12)
+	for side_index in range(2):
+		var side: float = -1.0 if side_index == 0 else 1.0
+		var booster_suffix := "Left" if side_index == 0 else "Right"
+		_cylinder(stack, "SolidRocketBooster_%s" % booster_suffix, 0.82, 19.0, Vector3(side * 2.0, 9.5, 0.0), _mat("space_white"), 14)
+		_cylinder(stack, "BoosterNose_%s" % booster_suffix, 0.12, 1.6, Vector3(side * 2.0, 19.8, 0.0), _mat("space_white"), 12)
+		_cylinder(stack, "BoosterNozzle_%s" % booster_suffix, 0.55, 1.2, Vector3(side * 2.0, 0.4, 0.0), _mat("space_dark"), 12)
 	# Orbiter mounted alongside the tank, nose pointing toward the front of the pad.
 	var orbiter := Node3D.new()
 	orbiter.name = "ReusableOrbiter"
