@@ -766,6 +766,8 @@ func _zoom(amount: float) -> void:
 	_cancel_focus_transition(true)
 	current_zoom = clampf(current_zoom + amount, min_zoom, max_zoom)
 	_update_camera_transform()
+	if OS.has_feature("web"):
+		print("[CameraController][ZoomAcceptance] distance=%.2f delta=%.2f" % [current_zoom, amount])
 
 func _update_camera_transform() -> void:
 	# FocusPoint -> world yaw -> pitch-derived camera mount -> Camera3D.
