@@ -815,33 +815,12 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 
 
 func _create_natural_ground_material() -> StandardMaterial3D:
-	# Emerald grass uses a subtle seamless noise modulation that remains
-	# lightweight and compatible with Godot 4.3 GL Compatibility.
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.028
-	noise.fractal_octaves = 3
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	ramp.colors = PackedColorArray([
-		Color("#3E6B4A"),
-		Color("#4A7C59"),
-		Color("#5B8C6A")
-	])
-	var noise_texture := NoiseTexture2D.new()
-	noise_texture.noise = noise
-	noise_texture.color_ramp = ramp
-	noise_texture.width = 512
-	noise_texture.height = 512
-	noise_texture.seamless = true
+	# The city ground is intentionally flat and untextured. Avoid generating
+	# a 512x512 NoiseTexture2D at startup; grass variation belongs to 3D
+	# vegetation instances, not a screen-filling ground texture.
 	var material := StandardMaterial3D.new()
-	# Match the requested emerald ground palette exactly in the GL
-	# Compatibility renderer; the previous lit material was washed out to
-	# pale mint under the combined key and ambient lights.
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color.WHITE
-	material.albedo_texture = noise_texture
-	material.uv1_scale = Vector3(14.0, 14.0, 1.0)
+	material.albedo_color = Color("#4A7C59")
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
