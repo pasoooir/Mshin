@@ -116,14 +116,22 @@
 
       const loadingClock = window.setInterval(() => {
         if (!initializing) return;
-        if (engineStarted && startupPhase) {
-          renderStartupPhase();
+        if (engineStarted) {
+          if (startupPhase) {
+            renderStartupPhase();
+          } else {
+            phase.textContent = 'Preparing game world… · ' + formatElapsed(performance.now() - pageStartedAt);
+          }
           return;
         }
         const latestProgress = progressSamples.length ? progressSamples[progressSamples.length - 1] : null;
-        const loadingLabel = latestProgress && Number.isFinite(latestProgress.current) && latestProgress.total > 0
-          ? 'Loading game files… ' + Math.round(latestProgress.current / latestProgress.total * 100) + '%'
-          : 'Initializing engine…';
+        const filesComplete = latestProgress && Number.isFinite(latestProgress.current)
+          && latestProgress.total > 0 && latestProgress.current >= latestProgress.total;
+        const loadingLabel = filesComplete
+          ? 'Initializing engine…'
+          : latestProgress && Number.isFinite(latestProgress.current) && latestProgress.total > 0
+            ? 'Loading game files… ' + Math.round(latestProgress.current / latestProgress.total * 100) + '%'
+            : 'Initializing engine…';
         phase.textContent = loadingLabel + ' · ' + formatElapsed(performance.now() - pageStartedAt);
       }, 1000);
 
