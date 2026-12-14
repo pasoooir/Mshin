@@ -593,7 +593,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 	var shuttle_stack := spaceport.get_node_or_null("ReusableOrbiterStack")
-	if shuttle_stack == null or shuttle_stack.find_child("ExternalPropellantTank", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_1.0", true, false) == null or shuttle_stack.find_child("ReusableOrbiter", true, false) == null:
+	if shuttle_stack == null or shuttle_stack.find_child("ExternalPropellantTank", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_Left", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_Right", true, false) == null or shuttle_stack.find_child("ReusableOrbiter", true, false) == null:
 		push_error("[RoadVisualSmoke] Shuttle stack is missing its orbiter, external tank or twin boosters.")
 		await _finish(1, scene, road_system)
 		return
