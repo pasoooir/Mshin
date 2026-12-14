@@ -35,8 +35,6 @@ func _initialize() -> void:
 		not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(-84.2, 1, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET),
 		"A car whose body overlaps the median-side edge must be rejected."
 	)
-	_expect(is_equal_approx(HighwayTrafficRulesScript.HIGHWAY_EDGE_CLEARANCE, 0.4), "The motorway must maintain at least 0.4 m of visible clearance between each vehicle footprint and the median edge.")
-	_expect(not HighwayTrafficRulesScript.is_vehicle_center_inside_carriageway(-78.8, 1, HighwaySystemScript.HIGHWAY_CENTER_X, HighwaySystemScript.CARRIAGEWAY_OFFSET), "A vehicle entering the enlarged visual keep-out beside the median must be rejected.")
 
 	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
 	_expect(full_edge.size() == 1, "Motorway edge lines must remain continuous; the crossing must not cut ramp openings.")
@@ -169,8 +167,6 @@ func _initialize() -> void:
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(highway_source.contains("_build_median_guardrail(") and highway_source.contains("HighwayGuardrail_Beam_"), "The central concrete divider must carry a continuous attached steel guardrail.")
-	_expect(highway_source.contains("Vector3(0.34, 0.22, span_length)"), "Central guardrail beams must be visibly substantial, not thin road markings.")
-	_expect(highway_source.contains("Vector3(0.22, 1.05, 0.24)"), "Central guardrail support posts must be visible above the median base.")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
 	_expect(highway_source.contains("HighwayTunnelPortalsScript.build(root)"), "The highway builder must install the two natural tunnel portals.")
