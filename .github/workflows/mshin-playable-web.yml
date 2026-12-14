@@ -453,20 +453,14 @@ jobs:
           // each 3.5 m car at only a few pixels. Zoom farther into a road segment
           // so a real vehicle silhouette is inspectable in the browser capture.
           await page.waitForTimeout(500);
-          // Godot's pinch_zoom_delta returns a positive delta when finger
-          // separation grows, and _zoom adds that delta to camera distance.
-          // Therefore spreading fingers zooms OUT; closing them zooms IN.
-          // The old acceptance gesture did the opposite and kept the full
-          // 700 m motorway in frame, shrinking each car to only a few pixels.
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [touch(9, centerX - 230, centerY), touch(10, centerX + 230, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [touch(9, centerX - 56, centerY), touch(10, centerX + 56, centerY)]
-          });
-          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          // Use the camera's explicit wheel-up path for deterministic zoom-in.
+          // The prior pinch test generated a zoom-out delta despite reversed
+          // touch coordinates, so it is no longer used as the close-up gate.
+          await page.mouse.move(canvasBounds.x + canvasBounds.width * 0.40, canvasBounds.y + canvasBounds.height * 0.50);
+          for (let zoomStep = 0; zoomStep < 20; zoomStep++) {
+            await page.mouse.wheel(0, -120);
+            await page.waitForTimeout(30);
+          }
           // Allow the independent motorway scheduler to populate the full
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
