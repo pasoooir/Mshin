@@ -54,6 +54,11 @@ func mark_ready() -> void:
 		"open_stages": _active_stages.keys(),
 		"records": _records.duplicate(true)
 	}
+	print("[StartupProfiler] READY_SUMMARY " + JSON.stringify({
+		"total_ms": report["total_ms"],
+		"completed_stages": report["completed_stages"],
+		"open_stages": report["open_stages"]
+	}))
 	print("[StartupProfiler] READY " + JSON.stringify(report))
 
 func get_report() -> Dictionary:
