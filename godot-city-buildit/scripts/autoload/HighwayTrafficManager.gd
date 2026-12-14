@@ -162,6 +162,7 @@ func _populate_initial_fleet() -> void:
 	var world := _get_world_parent()
 	if world == null:
 		return
+	StartupProfiler.begin_stage("traffic.highway_fleet_initial")
 	for direction in [-1, 1]:
 		var carriageway_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
 		for index in range(VEHICLES_PER_DIRECTION):
@@ -187,6 +188,7 @@ func _populate_initial_fleet() -> void:
 				"speed_factor": HIGHWAY_CRUISE_FACTORS[index],
 				"current_speed": HIGHWAY_SPEED * HIGHWAY_CRUISE_FACTORS[index]
 			}
+	StartupProfiler.end_stage("traffic.highway_fleet_initial", {"vehicles": _fleet.size(), "per_direction": VEHICLES_PER_DIRECTION})
 	print("[HighwayTrafficManager] Spawned %d independent motorway vehicles (%d per direction)" % [TOTAL_HIGHWAY_VEHICLES, VEHICLES_PER_DIRECTION])
 	call_deferred("_log_visual_fleet_diagnostics")
 
