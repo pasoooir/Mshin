@@ -70,7 +70,7 @@
         progressSamples,
         snapshot() {
           const resources = performance.getEntriesByType('resource')
-            .filter(entry => /\\.(pck|wasm|js)(?:$|\\?)/i.test(entry.name))
+            .filter(entry => /\.(pck|wasm|js)(?:$|\?)/i.test(entry.name))
             .map(entry => ({
               url: entry.name.split('/').pop(),
               durationMs: Math.round(entry.duration * 10) / 10,
