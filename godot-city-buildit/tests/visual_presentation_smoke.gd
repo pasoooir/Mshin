@@ -457,7 +457,7 @@ func _ready() -> void:
 			return
 	var ground_material_start := world_source.find("func _create_natural_ground_material()")
 	var ground_material_end := world_source.find("\nfunc ", ground_material_start + 1)
-	var ground_material_source := world_source.substr(ground_material_start, ground_material_end - ground_material_start if ground_material_end >= 0 else -1)
+	ground_material_source = world_source.substr(ground_material_start, ground_material_end - ground_material_start if ground_material_end >= 0 else -1)
 	if ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("albedo_texture") or biome_source.contains("NoiseTexture2D.new()") or biome_source.contains("albedo_texture"):
 		push_error("[VisualPresentationSmoke] City and perimeter ground must not generate or use runtime textures")
 		get_tree().quit(1)
