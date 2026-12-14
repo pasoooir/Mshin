@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Profile Android cold and warm app starts through StartupProfiler READY_SUMMARY."""
+import argparse
+import json
+import re
+import selectors
+import statistics
+import subprocess
+import time
+
+MARKER = "[StartupProfiler] READY_SUMMARY "
+
+
+def adb(*args, timeout=30, check=True):
+    return subprocess.run(
+        ["adb", *args],
+        check=check,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+def median(values):
+    return round(statistics.median(values), 1) if values else None
+
+
+def read_memory(package):
+    output = adb("shell", "dumpsys", "meminfo", package, timeout=30).stdout
+    result = {}
+    for line in output.splitlines():
+        pss = re.search(r"TOTAL PSS:\\s*([\\d,]+)", line)
+        graphics = re.search(r"^\\s*Graphics:\\s*([\\d,]+)", line)
+        if pss:
+            result["totalPssKb"] = int(pss.group(1).replace(",", ""))
+        if graphics:
+            result["graphicsPssKb"] = int(graphics.group(1).replace(",", ""))
+    return result
+
+
+def launch_and_measure(package, kind, run_number, timeout_seconds):
+    adb("shell", "am", "force-stop", package, check=False)
+    if kind == "cold":
+        cleared = adb("shell", "pm", "clear", package, timeout=60).stdout
+        if "Success" not in cleared:
+            raise RuntimeError("Android pm clear failed: " + cleared)
+
+    adb("logcat", "-c", timeout=15)
+    logcat = subprocess.Popen(
+        ["adb", "logcat", "-v", "epoch"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    selector = selectors.DefaultSelector()
+    selector.register(logcat.stdout, selectors.EVENT_READ)
+    lines = []
+    ready = None
+    started = time.monotonic()
+    try:
+        launch = adb(
+            "shell", "monkey", "-p", package,
+            "-c", "android.intent.category.LAUNCHER", "1",
+            timeout=30,
+        )
+        if launch.returncode != 0:
+            raise RuntimeError("Android launcher failed: " + launch.stdout + launch.stderr)
+
+        while time.monotonic() - started < timeout_seconds:
+            events = selector.select(timeout=0.5)
+            if not events:
+                if logcat.poll() is not None:
+                    break
+                continue
+            line = logcat.stdout.readline()
+            if not line:
+                if logcat.poll() is not None:
+                    break
+                continue
+            lines.append(line.rstrip())
+            if MARKER in line:
+                payload = line.split(MARKER, 1)[1].strip()
+                ready = json.loads(payload)
+                break
+
+        if ready is None:
+            raise RuntimeError(
+                f"{kind} Android run {run_number} did not reach READY in "
+                f"{timeout_seconds}s.\n" + "\n".join(lines[-100:])
+            )
+        memory = read_memory(package)
+    finally:
+        selector.close()
+        if logcat.poll() is None:
+            logcat.terminate()
+            try:
+                logcat.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                logcat.kill()
+                logcat.wait(timeout=5)
+        if logcat.stdout:
+            logcat.stdout.close()
+
+    wall_ms = (time.monotonic() - started) * 1000.0
+    result = {
+        "kind": kind,
+        "run": run_number,
+        "wallClockMs": round(wall_ms, 1),
+        "engineToReadyMs": round(float(ready.get("total_ms", 0.0)), 1),
+        "completedStages": int(ready.get("completed_stages", 0)),
+        "openStages": ready.get("open_stages", []),
+        "memoryKb": memory,
+    }
+    print("[AndroidStartupBenchmark] " + json.dumps(result, sort_keys=True), flush=True)
+    adb("shell", "am", "force-stop", package, check=False)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--package", required=True)
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--timeout-seconds", type=int, default=180)
+    args = parser.parse_args()
+
+    adb("wait-for-device", timeout=120)
+    booted = adb("shell", "getprop", "sys.boot_completed", timeout=30).stdout.strip()
+    if booted != "1":
+        raise RuntimeError("Android emulator did not report boot_completed=1")
+
+    results = []
+    for run_number in range(1, args.runs + 1):
+        results.append(launch_and_measure(args.package, "cold", run_number, args.timeout_seconds))
+
+    adb("shell", "pm", "clear", args.package, timeout=60)
+    launch_and_measure(args.package, "warmup", 0, args.timeout_seconds)
+    for run_number in range(1, args.runs + 1):
+        results.append(launch_and_measure(args.package, "warm", run_number, args.timeout_seconds))
+
+    for kind in ("cold", "warm"):
+        subset = [item for item in results if item["kind"] == kind]
+        print("[AndroidStartupBenchmark] MEDIAN " + json.dumps({
+            "kind": kind,
+            "runs": len(subset),
+            "wallClockMs": median([item["wallClockMs"] for item in subset]),
+            "engineToReadyMs": median([item["engineToReadyMs"] for item in subset]),
+            "medianTotalPssKb": median([item["memoryKb"].get("totalPssKb", 0) for item in subset]),
+            "medianGraphicsPssKb": median([item["memoryKb"].get("graphicsPssKb", 0) for item in subset]),
+        }, sort_keys=True), flush=True)
+
+
+if __name__ == "__main__":
+    main()
