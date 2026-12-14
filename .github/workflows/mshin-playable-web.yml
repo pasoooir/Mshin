@@ -482,7 +482,7 @@ jobs:
           catch (error) { throw new Error('Malformed highway visual diagnostics: ' + visualDiagnosticLine); }
           console.log('[highway visual diagnostics] ' + JSON.stringify(visualDiagnostic));
           if (visualDiagnostic.active !== 24 || visualDiagnostic.eastbound !== 12 || visualDiagnostic.westbound !== 12
-            || visualDiagnostic.renderable !== 24
+            || visualDiagnostic.renderable !== 24 || visualDiagnostic.visible_in_tree !== 24
             || visualDiagnostic.missing_visuals?.length
             || visualDiagnostic.lane_violations?.length) {
             throw new Error('Highway fleet failed real visual-mesh/lane contract: ' + JSON.stringify(visualDiagnostic));
