@@ -493,7 +493,6 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	StartupProfiler.end_stage("save.restore_land_expansion")
 	StartupProfiler.begin_stage("save.restore_roads")
 	BuildManager.factory_count = 0
-	StartupProfiler.begin_stage("save.restore_roads")
 	# Restore the saved starter-corridor boundary before any road tile can be
 	# removed or rebuilt. Connectivity is reconstructed once from the Gateway.
 	road_system.configure_starter_access_from_saved_roads(road_data)
