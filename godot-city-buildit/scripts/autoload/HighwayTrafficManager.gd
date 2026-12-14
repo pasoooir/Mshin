@@ -129,6 +129,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 	var westbound := 0
 	var renderable := 0
 	var visible_in_tree := 0
+	var visible_meshes := 0
 	var missing_visuals: Array[String] = []
 	var lane_violations: Array[String] = []
 	for vehicle in _fleet:
@@ -141,6 +142,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		else:
 			westbound += 1
 		var visual: Dictionary = vehicle.get_highway_visual_diagnostics()
+		visible_meshes += int(visual.get("mesh_count", 0))
 		if bool(visual.get("ready", false)) and int(visual.get("mesh_count", 0)) > 0:
 			renderable += 1
 		if bool(visual.get("visible", false)):
@@ -158,6 +160,7 @@ func get_visual_fleet_diagnostics() -> Dictionary:
 		"westbound": westbound,
 		"renderable": renderable,
 		"visible_in_tree": visible_in_tree,
+		"visible_meshes": visible_meshes,
 		"eastbound_distance": float(_distance_by_direction.get(1, 0.0)),
 		"westbound_distance": float(_distance_by_direction.get(-1, 0.0)),
 		"missing_visuals": missing_visuals,
