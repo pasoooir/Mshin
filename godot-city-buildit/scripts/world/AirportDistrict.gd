@@ -134,14 +134,14 @@ func _build_terminal() -> void:
 		_box(self, "JetBridgeWindow_%02d" % gate, Vector3(7.0, 0.55, 1.4), Vector3(-157.2, 4.15, z), _mat("glass"))
 		_box(self, "GatePylon_%02d" % gate, Vector3(1.2, 3.8, 1.2), Vector3(-160.5, 1.9, z), _mat("metal"))
 	# Airside canopy and curbside passenger entrance.
-	_box(self, "PassengerDropoffCanopy", Vector3(28.0, 0.55, 7.0), Vector3(-116.0, 5.3, -13.0), _mat("roof"))
+	_box(self, "PassengerDropoffCanopy", Vector3(18.0, 0.55, 7.0), Vector3(-128.0, 5.3, -13.0), _mat("roof"))
 	for column in range(5):
-		_box(self, "DropoffColumn_%02d" % column, Vector3(0.65, 5.0, 0.65), Vector3(-116.0, 2.5, -25.0 + float(column) * 6.0), _mat("metal"))
-	_box(self, "AirportSignPanel", Vector3(0.28, 1.8, 11.0), Vector3(-114.8, 8.0, -13.0), _mat("blue"))
+		_box(self, "DropoffColumn_%02d" % column, Vector3(0.65, 5.0, 0.65), Vector3(-128.0, 2.5, -25.0 + float(column) * 6.0), _mat("metal"))
+	_box(self, "AirportSignPanel", Vector3(0.28, 1.8, 11.0), Vector3(-119.5, 8.0, -13.0), _mat("blue"))
 
 func _build_aircraft() -> void:
-	_build_aircraft_model("PassengerJet_A", Vector3(-164.0, 0.55, -22.0), 0.0, 1.0)
-	_build_aircraft_model("PassengerJet_B", Vector3(-164.0, 0.55, 20.0), 0.0, 0.78)
+	_build_aircraft_model("PassengerJet_A", Vector3(-168.0, 0.95, -22.0), 0.0, 1.0)
+	_build_aircraft_model("PassengerJet_B", Vector3(-168.0, 0.95, 20.0), 0.0, 0.78)
 
 func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, scale_factor: float) -> void:
 	var plane := Node3D.new()
@@ -160,6 +160,11 @@ func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, s
 		engine.rotation.x = PI * 0.5
 		_box(plane, "EnginePylon_%s" % str(side), Vector3(0.28, 0.75, 1.2), Vector3(side * 4.2, -0.35, 0.5), _mat("metal"))
 	_box(plane, "CockpitGlass", Vector3(0.82, 0.38, 1.35), Vector3(0.0, 0.2, -6.25), _mat("blue"))
+	for gear_side in [-1.0, 1.0]:
+		var main_wheel := _cylinder(plane, "MainLandingGear_%s" % str(gear_side), 0.24, 0.16, Vector3(gear_side * 0.92, -0.52, 2.8), _mat("dark"), 10)
+		main_wheel.rotation.z = PI * 0.5
+	var nose_wheel := _cylinder(plane, "NoseLandingGear", 0.20, 0.14, Vector3(0.0, -0.52, -5.2), _mat("dark"), 10)
+	nose_wheel.rotation.z = PI * 0.5
 	for window in range(10):
 		for side in [-1.0, 1.0]:
 			_cylinder(plane, "CabinWindow_%d_%s" % [window, str(side)], 0.075, 0.045, Vector3(side * 0.66, 0.2, -4.4 + float(window) * 0.85), _mat("blue"), 8)
@@ -171,7 +176,7 @@ func _build_apron_vehicles() -> void:
 		_box(self, "ApronServiceVan_%02d" % vehicle_index, Vector3(2.0, 1.25, 4.2), Vector3(vehicle_x, 0.9, z), _mat("white"))
 		_box(self, "ApronVanWindow_%02d" % vehicle_index, Vector3(2.04, 0.48, 1.55), Vector3(vehicle_x, 1.35, z - 0.65), _mat("blue"))
 	for baggage in range(3):
-		_box(self, "BaggageCart_%02d" % baggage, Vector3(1.5, 0.75, 2.4), Vector3(-174.0, 0.62, -18.0 + float(baggage) * 7.0), _mat("yellow"))
+		_box(self, "BaggageCart_%02d" % baggage, Vector3(1.5, 0.75, 2.4), Vector3(-182.0, 0.62, -18.0 + float(baggage) * 7.0), _mat("yellow"))
 	for bus_index in range(2):
 		_box(self, "AirportShuttle_%02d" % bus_index, Vector3(2.2, 1.8, 6.5), Vector3(-119.0, 1.0, 23.0 + float(bus_index) * 9.0), _mat("yellow"))
 		_box(self, "ShuttleWindows_%02d" % bus_index, Vector3(2.24, 0.72, 5.6), Vector3(-119.0, 1.45, 23.0 + float(bus_index) * 9.0), _mat("blue"))
