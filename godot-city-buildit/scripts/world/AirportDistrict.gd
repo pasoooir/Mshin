@@ -324,11 +324,13 @@ func _build_shuttle_spaceport() -> void:
 	var campus := Node3D.new()
 	campus.name = "ShuttleSpaceport"
 	add_child(campus)
-	_box(campus, "SpaceportApron", Vector3(76.0, 0.14, 88.0), Vector3(-48.0, 0.08, 4.0), _mat("space_navy"))
-	_box(campus, "SpaceportPerimeterWest", Vector3(0.35, 0.18, 88.0), Vector3(-86.0, 0.18, 4.0), _mat("space_silver"))
-	_box(campus, "SpaceportPerimeterEast", Vector3(0.35, 0.18, 88.0), Vector3(-10.0, 0.18, 4.0), _mat("space_silver"))
-	_box(campus, "SpaceportAccessRoad", Vector3(8.0, 0.12, 26.0), Vector3(-91.0, 0.13, 4.0), _mat("asphalt"))
-	_box(campus, "SpaceportRoadCenterline", Vector3(0.22, 0.025, 24.0), Vector3(-91.0, 0.205, 4.0), _mat("yellow"))
+	_box(campus, "SpaceportApron", Vector3(82.0, 0.18, 96.0), Vector3(-48.0, 0.08, 4.0), _mat("space_navy"))
+	_box(campus, "SpaceportPerimeterWest", Vector3(0.42, 0.24, 96.0), Vector3(-89.0, 0.18, 4.0), _mat("space_silver"))
+	_box(campus, "SpaceportPerimeterEast", Vector3(0.42, 0.24, 96.0), Vector3(-7.0, 0.18, 4.0), _mat("space_silver"))
+	_box(campus, "SpaceportAccessRoad", Vector3(8.0, 0.12, 26.0), Vector3(-94.0, 0.13, 4.0), _mat("asphalt"))
+	_box(campus, "SpaceportRoadCenterline", Vector3(0.22, 0.025, 24.0), Vector3(-94.0, 0.205, 4.0), _mat("yellow"))
+	_box(campus, "SpaceportApronCenterStripe", Vector3(0.24, 0.03, 68.0), Vector3(-48.0, 0.205, 4.0), _mat("space_gold"))
+	_box(campus, "SpaceportApronLaunchAxis", Vector3(54.0, 0.03, 0.24), Vector3(-48.0, 0.21, 25.0), _mat("space_gold"))
 	_build_vehicle_assembly_building(campus)
 	_build_mission_control(campus)
 	_build_shuttle_launch_pad(campus)
@@ -338,22 +340,28 @@ func _build_shuttle_spaceport() -> void:
 
 func _build_vehicle_assembly_building(parent: Node3D) -> void:
 	# High-bay assembly hall with a monumental portal, glazed office wing and ribs.
-	_box(parent, "VehicleAssemblyHall", Vector3(27.0, 27.0, 34.0), Vector3(-63.0, 13.6, -20.0), _mat("space_silver"))
-	_box(parent, "AssemblyHallDarkFacade", Vector3(27.3, 21.0, 0.42), Vector3(-63.0, 13.0, -2.85), _mat("space_navy"))
-	_box(parent, "AssemblyHallRoof", Vector3(28.0, 1.0, 35.0), Vector3(-63.0, 27.5, -20.0), _mat("space_dark"))
-	_box(parent, "AssemblyHallFrontPortal", Vector3(18.0, 22.0, 0.7), Vector3(-63.0, 11.5, -2.45), _mat("space_blue"))
-	_box(parent, "AssemblyHallDoor", Vector3(15.0, 19.0, 0.35), Vector3(-63.0, 10.0, -2.0), _mat("space_dark"))
+	_box(parent, "VehicleAssemblyHall", Vector3(24.0, 24.0, 31.0), Vector3(-63.0, 12.2, -20.0), _mat("space_silver"))
+	_box(parent, "AssemblyHallDarkFacade", Vector3(24.3, 18.5, 0.42), Vector3(-63.0, 11.8, -4.25), _mat("space_navy"))
+	_box(parent, "AssemblyHallRoof", Vector3(25.0, 1.0, 32.0), Vector3(-63.0, 24.9, -20.0), _mat("space_dark"))
+	_box(parent, "AssemblyHallFrontPortal", Vector3(16.0, 19.0, 0.7), Vector3(-63.0, 10.0, -3.85), _mat("space_blue"))
+	_box(parent, "AssemblyHallDoor", Vector3(13.5, 16.5, 0.35), Vector3(-63.0, 8.7, -3.45), _mat("space_dark"))
+	_box(parent, "AssemblyHallPortalHeader", Vector3(18.0, 1.1, 0.9), Vector3(-63.0, 20.0, -3.8), _mat("space_gold"))
+	_box(parent, "AssemblyHallBasePlinth", Vector3(25.0, 0.8, 32.0), Vector3(-63.0, 0.55, -20.0), _mat("space_dark"))
 	for rib in range(7):
-		var x := -75.0 + float(rib) * 4.0
-		_box(parent, "AssemblyHallFacadeRib_%02d" % rib, Vector3(0.32, 25.0, 0.65), Vector3(x, 13.6, -2.45), _mat("space_silver"))
+		var x := -74.0 + float(rib) * 3.65
+		_box(parent, "AssemblyHallFacadeRib_%02d" % rib, Vector3(0.34, 22.0, 0.72), Vector3(x, 12.2, -3.85), _mat("space_silver"))
 	for panel in range(5):
-		var x := -73.0 + float(panel) * 5.0
-		_box(parent, "AssemblyHallRoofLight_%02d" % panel, Vector3(2.4, 0.16, 29.0), Vector3(x, 28.1, -20.0), _mat("space_glass"))
+		var x := -72.0 + float(panel) * 4.5
+		_box(parent, "AssemblyHallRoofLight_%02d" % panel, Vector3(2.1, 0.18, 27.0), Vector3(x, 25.55, -20.0), _mat("space_glass"))
+	for floor in range(4):
+		_box(parent, "AssemblyHallSideCladding_%02d" % floor, Vector3(0.22, 3.2, 28.0), Vector3(-50.85, 3.0 + float(floor) * 5.6, -20.0), _mat("space_blue"))
+	for bay in range(3):
+		_box(parent, "AssemblyHallServiceWindow_%02d" % bay, Vector3(0.16, 2.4, 6.0), Vector3(-50.65, 5.0 + float(bay) * 5.0, -20.0), _mat("space_glass"))
 	_box(parent, "AssemblyHallOfficeWing", Vector3(22.0, 8.0, 12.0), Vector3(-43.0, 4.2, -10.0), _mat("space_blue"))
 	_box(parent, "AssemblyOfficeGlazing", Vector3(0.2, 5.4, 10.0), Vector3(-31.85, 4.5, -10.0), _mat("space_glass"))
 	for floor in range(3):
 		_box(parent, "AssemblyOfficeFloorBand_%02d" % floor, Vector3(0.25, 0.18, 10.0), Vector3(-31.7, 2.0 + float(floor) * 2.1, -10.0), _mat("space_silver"))
-	_add_spaceport_sign(parent, "AssemblyHallSign", "ORBITAL VEHICLE ASSEMBLY", Vector3(-62.0, 24.0, -2.0), 30)
+	_add_spaceport_sign(parent, "AssemblyHallSign", "ORBITAL VEHICLE ASSEMBLY", Vector3(-62.0, 21.8, -3.2), 28)
 
 
 func _build_mission_control(parent: Node3D) -> void:
@@ -379,9 +387,11 @@ func _build_mission_control(parent: Node3D) -> void:
 
 
 func _build_shuttle_launch_pad(parent: Node3D) -> void:
-	var pad_center := Vector3(-26.0, 0.0, 25.0)
-	_box(parent, "ShuttleLaunchPadFoundation", Vector3(27.0, 0.65, 27.0), pad_center + Vector3(0.0, 0.32, 0.0), _mat("space_silver"))
-	_box(parent, "LaunchPadDeck", Vector3(23.0, 0.25, 23.0), pad_center + Vector3(0.0, 0.78, 0.0), _mat("space_dark"))
+	var pad_center := Vector3(-25.0, 0.0, 27.0)
+	_box(parent, "ShuttleLaunchPadFoundation", Vector3(30.0, 0.75, 30.0), pad_center + Vector3(0.0, 0.38, 0.0), _mat("space_silver"))
+	_box(parent, "LaunchPadDeck", Vector3(26.0, 0.28, 26.0), pad_center + Vector3(0.0, 0.90, 0.0), _mat("space_dark"))
+	_box(parent, "LaunchPadPerimeterStripe", Vector3(28.0, 0.12, 0.65), pad_center + Vector3(0.0, 0.98, -14.1), _mat("space_orange"))
+	_box(parent, "LaunchPadBlastDeflector", Vector3(13.0, 0.65, 5.0), pad_center + Vector3(0.0, 1.12, 13.0), _mat("space_blue"))
 	for side in [-1.0, 1.0]:
 		_box(parent, "LaunchPadServiceTrench_%s" % str(side), Vector3(2.0, 0.8, 22.0), pad_center + Vector3(side * 10.0, 1.0, 0.0), _mat("space_blue"))
 	_build_shuttle_stack(parent, pad_center + Vector3(0.0, 1.0, 0.0))
@@ -403,27 +413,31 @@ func _build_shuttle_stack(parent: Node3D, origin: Vector3) -> void:
 	stack.position = origin
 	parent.add_child(stack)
 	# External tank and twin solid boosters create a recognizable shuttle stack silhouette.
-	_cylinder(stack, "ExternalPropellantTank", 1.35, 17.0, Vector3(0.0, 10.0, 0.0), _mat("space_orange"), 16)
-	_cylinder(stack, "TankNoseCap", 0.12, 2.0, Vector3(0.0, 19.3, 0.0), _mat("space_orange"), 12)
+	_cylinder(stack, "ExternalPropellantTank", 1.45, 18.5, Vector3(0.0, 10.4, 0.0), _mat("space_orange"), 20)
+	_cylinder(stack, "TankNoseCap", 0.10, 2.2, Vector3(0.0, 20.75, 0.0), _mat("space_orange"), 16)
+	_cylinder(stack, "TankAftSkirt", 1.52, 1.0, Vector3(0.0, 1.2, 0.0), _mat("space_dark"), 16)
 	for side_index in range(2):
 		var side: float = -1.0 if side_index == 0 else 1.0
 		var booster_suffix := "Left" if side_index == 0 else "Right"
-		_cylinder(stack, "SolidRocketBooster_%s" % booster_suffix, 0.82, 19.0, Vector3(side * 2.0, 9.5, 0.0), _mat("space_white"), 14)
-		_cylinder(stack, "BoosterNose_%s" % booster_suffix, 0.12, 1.6, Vector3(side * 2.0, 19.8, 0.0), _mat("space_white"), 12)
-		_cylinder(stack, "BoosterNozzle_%s" % booster_suffix, 0.55, 1.2, Vector3(side * 2.0, 0.4, 0.0), _mat("space_dark"), 12)
+		_cylinder(stack, "SolidRocketBooster_%s" % booster_suffix, 0.88, 20.0, Vector3(side * 2.45, 10.0, 0.0), _mat("space_white"), 16)
+		_cylinder(stack, "BoosterNose_%s" % booster_suffix, 0.10, 1.8, Vector3(side * 2.45, 20.9, 0.0), _mat("space_white"), 14)
+		_cylinder(stack, "BoosterNozzle_%s" % booster_suffix, 0.58, 1.4, Vector3(side * 2.45, 0.45, 0.0), _mat("space_dark"), 14)
+		_cylinder(stack, "BoosterBand_%s" % booster_suffix, 0.90, 0.38, Vector3(side * 2.45, 15.2, 0.0), _mat("space_blue"), 16)
 	# Orbiter mounted alongside the tank, nose pointing toward the front of the pad.
 	var orbiter := Node3D.new()
 	orbiter.name = "ReusableOrbiter"
-	orbiter.position = Vector3(1.35, 11.0, -0.15)
-	orbiter.rotation.z = PI * 0.5
+	orbiter.position = Vector3(1.15, 11.2, -0.15)
 	stack.add_child(orbiter)
-	_box(orbiter, "OrbiterFuselage", Vector3(2.0, 10.0, 1.8), Vector3(0.0, 0.0, 0.0), _mat("space_white"))
-	_box(orbiter, "OrbiterDeltaWing", Vector3(11.0, 0.28, 4.2), Vector3(0.0, -0.3, 1.1), _mat("space_white"))
-	_box(orbiter, "OrbiterBlackThermalBelly", Vector3(7.5, 0.12, 2.2), Vector3(0.0, -0.48, 0.6), _mat("space_dark"))
-	_box(orbiter, "OrbiterCockpit", Vector3(1.55, 1.1, 1.3), Vector3(0.0, 4.0, -0.2), _mat("space_glass"))
-	_box(orbiter, "OrbiterTailFin", Vector3(0.28, 2.4, 2.0), Vector3(0.0, -3.2, 1.3), _mat("space_white"))
+	_box(orbiter, "OrbiterFuselage", Vector3(1.9, 10.8, 1.7), Vector3(0.0, 0.0, 0.0), _mat("space_white"))
+	_cylinder(orbiter, "OrbiterNoseCone", 0.82, 1.7, Vector3(0.0, 5.9, 0.0), _mat("space_white"), 12)
+	_box(orbiter, "OrbiterDeltaWing", Vector3(12.2, 0.32, 4.8), Vector3(0.0, -0.55, 1.0), _mat("space_white"))
+	_box(orbiter, "OrbiterBlackThermalBelly", Vector3(8.8, 0.16, 2.7), Vector3(0.0, -0.76, 0.55), _mat("space_dark"))
+	_box(orbiter, "OrbiterCockpit", Vector3(1.5, 1.0, 1.25), Vector3(0.0, 4.3, -0.18), _mat("space_glass"))
+	_box(orbiter, "OrbiterTailFin", Vector3(0.3, 2.6, 2.2), Vector3(0.0, -3.6, 1.4), _mat("space_white"))
+	_box(orbiter, "OrbiterNoseMarking", Vector3(0.24, 3.0, 0.10), Vector3(0.0, 1.2, -0.88), _mat("space_blue"))
 	for engine in range(3):
-		_cylinder(orbiter, "OrbiterMainEngine_%02d" % engine, 0.34, 0.8, Vector3(-0.55 + float(engine) * 0.55, -4.8, 0.0), _mat("space_dark"), 12)
+		_cylinder(orbiter, "OrbiterMainEngine_%02d" % engine, 0.38, 0.95, Vector3(-0.58 + float(engine) * 0.58, -5.15, 0.0), _mat("space_dark"), 14)
+		_cylinder(orbiter, "OrbiterEngineBell_%02d" % engine, 0.30, 0.55, Vector3(-0.58 + float(engine) * 0.58, -5.85, 0.0), _mat("space_silver"), 14)
 
 
 func _build_spaceport_ground_equipment(parent: Node3D) -> void:
