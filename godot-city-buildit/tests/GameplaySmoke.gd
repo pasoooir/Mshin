@@ -3588,8 +3588,8 @@ func _test_traffic_lane_rules_and_emergency_fleet(road_system) -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	HighwayTrafficManager.clear_active_vehicles()
-	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12, "The independent motorway fleet must contain twelve continuously circulating vehicles.")
-	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must maintain six vehicles in each direction.")
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 24, "The independent motorway fleet must contain twenty-four continuously circulating vehicles.")
+	_check(HighwayTrafficManager.VEHICLES_PER_DIRECTION == 12, "The motorway must maintain twelve vehicles in each direction.")
 	_check(HighwayTrafficManager.LANE_OFFSETS.size() == 4, "Motorway traffic must use four fixed lanes on each carriageway.")
 	_check(HighwayTrafficManager.HIGHWAY_SPEED == 33.3333333, "Motorway vehicles must travel at a 120 km/h simulation speed.")
 	_check(HighwaySystem.LANE_COUNT_PER_CARRIAGEWAY == 4, "The rendered motorway must have four physical lanes per carriageway.")
