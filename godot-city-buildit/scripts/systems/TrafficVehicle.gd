@@ -287,11 +287,7 @@ func _build_highway_vehicle_mesh() -> void:
 	mesh_instance.mesh = template["mesh"] as Mesh
 	var mesh_transform: Transform3D = template["transform"]
 	mesh_instance.transform = mesh_transform
-	var traffic_material := StandardMaterial3D.new()
-	traffic_material.albedo_color = Color("#FFB52E") if highway_direction < 0 else Color("#32C9F4")
-	traffic_material.roughness = 0.72
-	traffic_material.metallic = 0.08
-	mesh_instance.material_override = traffic_material
+	mesh_instance.material_override = HighwayTrafficManager.get_highway_car_material(highway_direction)
 	visual_root.add_child(mesh_instance)
 	if source_size.x > source_size.z:
 		visual_root.rotation.y = PI * 0.5
