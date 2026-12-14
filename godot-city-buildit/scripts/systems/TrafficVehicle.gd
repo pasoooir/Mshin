@@ -361,7 +361,7 @@ func _get_highway_visual_bounds(imported_model: Node3D) -> Vector3:
 	var bounds := AABB()
 	var has_bounds := false
 	for mesh_instance in meshes:
-		if mesh_instance.mesh == null:
+		if mesh_instance.mesh == null or not mesh_instance.visible:
 			continue
 		var local_transform := imported_model.global_transform.affine_inverse() * mesh_instance.global_transform
 		var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * local_transform
