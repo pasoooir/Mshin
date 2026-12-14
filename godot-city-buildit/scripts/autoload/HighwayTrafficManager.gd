@@ -20,6 +20,7 @@ var _diagnostic_elapsed: float = 0.0
 var _distance_by_direction: Dictionary = {-1: 0.0, 1: 0.0}
 var _highway_car_template_attempted: bool = false
 var _highway_car_template: Dictionary = {}
+var _highway_car_materials: Dictionary = {}
 
 
 ## Loads the FBX asset pack once and retains only one complete vehicle mesh.
@@ -85,6 +86,19 @@ func get_highway_car_visual_template() -> Dictionary:
 	})
 	print("[HighwayTrafficManager] Shared FBX car template ready; source_mesh_nodes=%d selected=%s" % [mesh_nodes.size(), selected_mesh_name])
 	return _highway_car_template
+
+
+
+func get_highway_car_material(direction: int) -> StandardMaterial3D:
+	var material_key := -1 if direction < 0 else 1
+	if _highway_car_materials.has(material_key):
+		return _highway_car_materials[material_key] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#FFB52E") if material_key < 0 else Color("#32C9F4")
+	material.roughness = 0.72
+	material.metallic = 0.08
+	_highway_car_materials[material_key] = material
+	return material
 
 
 func _collect_highway_template_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
