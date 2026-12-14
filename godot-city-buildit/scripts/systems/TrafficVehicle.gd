@@ -286,7 +286,8 @@ func _build_highway_vehicle_mesh() -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = "SharedHighwayCarMesh"
 	mesh_instance.mesh = template["mesh"] as Mesh
-	mesh_instance.transform = template["transform"] as Transform3D
+	var mesh_transform: Transform3D = template["transform"]
+	mesh_instance.transform = mesh_transform
 	var traffic_material := StandardMaterial3D.new()
 	traffic_material.albedo_color = Color("#FFB52E") if highway_direction < 0 else Color("#32C9F4")
 	traffic_material.roughness = 0.72
