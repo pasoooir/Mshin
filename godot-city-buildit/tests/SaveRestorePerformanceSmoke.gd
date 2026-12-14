@@ -11,8 +11,7 @@ class FakeRoadSystem:
 
 	func restore_road(cell: Vector2i, level: int = 1) -> bool:
 		roads[cell] = true
-		if level > 1:
-			levels[cell] = level
+		levels[cell] = level
 		return true
 
 	func restore_road_level(cell: Vector2i, level: int) -> void:
