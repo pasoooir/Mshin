@@ -1,0 +1,192 @@
+extends Node3D
+class_name AirportDistrict
+
+## Compact coastal international airport replacing the prebuilt tower showcase.
+## All visible assets are lightweight procedural 3D meshes for Godot 4.3 GL Compatibility.
+
+const AIRPORT_CENTER := Vector3(-164.0, 0.0, 4.0)
+const FOOTPRINT := Vector2(90.0, 124.0)
+const RUNWAY_CENTER := Vector3(-190.0, 0.0, 4.0)
+const TERMINAL_CENTER := Vector3(-137.0, 0.0, 4.0)
+
+var _materials: Dictionary = {}
+
+static func build(parent: Node3D) -> Node3D:
+	var existing := parent.get_node_or_null("AirportDistrict") as Node3D
+	if existing != null:
+		return existing
+	var airport := AirportDistrict.new()
+	airport.name = "AirportDistrict"
+	parent.add_child(airport)
+	return airport
+
+func _ready() -> void:
+	_create_materials()
+	_build_airfield()
+	_build_runway_markings()
+	_build_taxiways()
+	_build_terminal()
+	_build_aircraft()
+	_build_apron_vehicles()
+	_build_airfield_lighting()
+	_build_perimeter()
+
+func _mat(key: String) -> Material:
+	return _materials[key] as Material
+
+func _create_materials() -> void:
+	var colors := {
+		"asphalt": Color("#343D43"), "concrete": Color("#858D91"),
+		"apron": Color("#697579"), "line": Color("#F2F0DF"),
+		"yellow": Color("#F3C64D"), "glass": Color("#65B9D2"),
+		"wall": Color("#D9DEE0"), "roof": Color("#AEB9BE"),
+		"dark": Color("#26333B"), "blue": Color("#2879A8"),
+		"white": Color("#F4F4EF"), "red": Color("#C94D43"),
+		"green": Color("#4D9A70"), "light": Color("#FFF2C4"),
+		"metal": Color("#66737A"), "tarmac_edge": Color("#BAC2C1")
+	}
+	for key in colors:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = colors[key]
+		material.roughness = 0.82 if key not in ["glass", "metal"] else 0.38
+		material.metallic = 0.24 if key == "metal" else 0.0
+		if key == "glass":
+			material.metallic = 0.18
+			material.roughness = 0.22
+		_materials[key] = material
+
+func _box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, material: Material, rotation_y: float = 0.0) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.position = pos
+	instance.rotation.y = rotation_y
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+	return instance
+
+func _cylinder(parent: Node3D, node_name: String, radius: float, height: float, pos: Vector3, material: Material, radial: int = 12) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = radial
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+	return instance
+
+func _build_airfield() -> void:
+	_box(self, "AirportGroundApron", Vector3(88.0, 0.12, 122.0), AIRPORT_CENTER + Vector3(0.0, 0.025, 0.0), _mat("apron"))
+	_box(self, "MainRunway", Vector3(20.0, 0.16, 120.0), RUNWAY_CENTER + Vector3(0.0, 0.11, 0.0), _mat("asphalt"))
+	_box(self, "RunwayShoulderWest", Vector3(2.0, 0.17, 120.0), RUNWAY_CENTER + Vector3(-11.0, 0.105, 0.0), _mat("tarmac_edge"))
+	_box(self, "RunwayShoulderEast", Vector3(2.0, 0.17, 120.0), RUNWAY_CENTER + Vector3(11.0, 0.105, 0.0), _mat("tarmac_edge"))
+	_box(self, "TerminalApron", Vector3(38.0, 0.14, 76.0), Vector3(-160.0, 0.12, 4.0), _mat("concrete"))
+	_box(self, "ServiceRoad", Vector3(8.0, 0.10, 112.0), Vector3(-122.0, 0.09, 4.0), _mat("asphalt"))
+
+func _build_runway_markings() -> void:
+	for end_sign in [-1.0, 1.0]:
+		var end_z := end_sign * 49.0
+		for stripe in range(6):
+			var x := RUNWAY_CENTER.x - 7.5 + float(stripe) * 3.0
+			_box(self, "Threshold_%s_%02d" % [str(end_sign), stripe], Vector3(1.05, 0.025, 7.0), Vector3(x, 0.205, end_z), _mat("line"))
+		_box(self, "RunwayNumberBar_%s" % str(end_sign), Vector3(8.0, 0.026, 0.42), Vector3(RUNWAY_CENTER.x, 0.207, end_z - end_sign * 8.0), _mat("line"))
+	for dash in range(17):
+		var z := -43.0 + float(dash) * 5.4
+		_box(self, "RunwayCenterDash_%02d" % dash, Vector3(0.42, 0.027, 2.8), Vector3(RUNWAY_CENTER.x, 0.211, z), _mat("line"))
+	for side in [-1.0, 1.0]:
+		_box(self, "RunwayEdgeLine_%s" % str(side), Vector3(0.22, 0.03, 112.0), Vector3(RUNWAY_CENTER.x + side * 8.4, 0.212, 4.0), _mat("line"))
+
+func _build_taxiways() -> void:
+	# Two broad connectors join the runway to the terminal apron.
+	for end_sign in [-1.0, 1.0]:
+		var z := end_sign * 31.0
+		_box(self, "TaxiwayConnector_%s" % str(end_sign), Vector3(30.0, 0.13, 9.0), Vector3(-174.0, 0.17, z), _mat("asphalt"))
+		_box(self, "TaxiwayCenter_%s" % str(end_sign), Vector3(27.0, 0.025, 0.22), Vector3(-174.0, 0.245, z), _mat("yellow"))
+	for gate in range(3):
+		var z := -22.0 + float(gate) * 22.0
+		_box(self, "GateLead_%02d" % gate, Vector3(13.0, 0.025, 0.22), Vector3(-151.0, 0.245, z), _mat("yellow"))
+		_box(self, "GateStopBar_%02d" % gate, Vector3(0.22, 0.026, 8.0), Vector3(-144.5, 0.246, z), _mat("line"))
+
+func _build_terminal() -> void:
+	# Long glazed concourse with a taller central check-in hall and two wings.
+	_box(self, "TerminalMainVolume", Vector3(31.0, 7.2, 60.0), TERMINAL_CENTER + Vector3(0.0, 3.65, 0.0), _mat("wall"))
+	_box(self, "TerminalRoof", Vector3(33.0, 0.9, 62.0), TERMINAL_CENTER + Vector3(0.0, 7.55, 0.0), _mat("roof"))
+	_box(self, "TerminalGlassFacade", Vector3(0.34, 4.7, 54.0), Vector3(-153.35, 3.45, 4.0), _mat("glass"))
+	_box(self, "TerminalUpperGlassBand", Vector3(0.36, 1.0, 56.0), Vector3(-153.4, 6.25, 4.0), _mat("glass"))
+	_box(self, "TerminalCheckInHall", Vector3(25.0, 10.0, 25.0), Vector3(-131.0, 5.0, -13.0), _mat("wall"))
+	_box(self, "CheckInHallRoof", Vector3(27.0, 0.8, 27.0), Vector3(-131.0, 10.4, -13.0), _mat("roof"))
+	_box(self, "TerminalArrivalsWing", Vector3(23.0, 5.2, 21.0), Vector3(-131.0, 2.7, 35.0), _mat("wall"))
+	_box(self, "ArrivalsWingRoof", Vector3(24.0, 0.65, 22.0), Vector3(-131.0, 5.6, 35.0), _mat("roof"))
+	for panel in range(8):
+		var z := -21.0 + float(panel) * 7.0
+		_box(self, "ConcourseWindow_%02d" % panel, Vector3(0.12, 3.5, 4.8), Vector3(-153.12, 3.6, z), _mat("blue"))
+	for gate in range(3):
+		var z := -22.0 + float(gate) * 22.0
+		_box(self, "GateJetBridge_%02d" % gate, Vector3(7.5, 1.6, 2.2), Vector3(-157.2, 4.0, z), _mat("wall"))
+		_box(self, "JetBridgeWindow_%02d" % gate, Vector3(7.0, 0.55, 1.4), Vector3(-157.2, 4.15, z), _mat("glass"))
+		_box(self, "GatePylon_%02d" % gate, Vector3(1.2, 3.8, 1.2), Vector3(-160.5, 1.9, z), _mat("metal"))
+	# Airside canopy and curbside passenger entrance.
+	_box(self, "PassengerDropoffCanopy", Vector3(28.0, 0.55, 7.0), Vector3(-116.0, 5.3, -13.0), _mat("roof"))
+	for column in range(5):
+		_box(self, "DropoffColumn_%02d" % column, Vector3(0.65, 5.0, 0.65), Vector3(-116.0, 2.5, -25.0 + float(column) * 6.0), _mat("metal"))
+	_box(self, "AirportSignPanel", Vector3(0.28, 1.8, 11.0), Vector3(-114.8, 8.0, -13.0), _mat("blue"))
+
+func _build_aircraft() -> void:
+	_build_aircraft_model("PassengerJet_A", Vector3(-164.0, 0.55, -22.0), 0.0, 1.0)
+	_build_aircraft_model("PassengerJet_B", Vector3(-164.0, 0.55, 20.0), 0.0, 0.78)
+
+func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, scale_factor: float) -> void:
+	var plane := Node3D.new()
+	plane.name = node_name
+	plane.position = origin
+	plane.rotation.y = heading
+	plane.scale = Vector3.ONE * scale_factor
+	add_child(plane)
+	var fuselage := _cylinder(plane, "Fuselage", 0.68, 13.5, Vector3(0.0, 0.0, 0.0), _mat("white"), 16)
+	fuselage.rotation.x = PI * 0.5
+	_box(plane, "MainWing", Vector3(17.0, 0.28, 3.4), Vector3(0.0, -0.02, 0.4), _mat("white"))
+	_box(plane, "Tailplane", Vector3(6.0, 0.22, 1.8), Vector3(0.0, 0.25, 5.2), _mat("white"))
+	_box(plane, "VerticalFin", Vector3(0.32, 2.0, 2.3), Vector3(0.0, 1.0, 5.3), _mat("white"))
+	for side in [-1.0, 1.0]:
+		var engine := _cylinder(plane, "Engine_%s" % str(side), 0.52, 2.4, Vector3(side * 4.2, -0.55, 0.5), _mat("metal"), 12)
+		engine.rotation.x = PI * 0.5
+		_box(plane, "EnginePylon_%s" % str(side), Vector3(0.28, 0.75, 1.2), Vector3(side * 4.2, -0.35, 0.5), _mat("metal"))
+	_box(plane, "CockpitGlass", Vector3(0.82, 0.38, 1.35), Vector3(0.0, 0.2, -6.25), _mat("blue"))
+	for window in range(10):
+		for side in [-1.0, 1.0]:
+			_cylinder(plane, "CabinWindow_%d_%s" % [window, str(side)], 0.075, 0.045, Vector3(side * 0.66, 0.2, -4.4 + float(window) * 0.85), _mat("blue"), 8)
+
+func _build_apron_vehicles() -> void:
+	for vehicle_index in range(5):
+		var z := -31.0 + float(vehicle_index) * 15.0
+		var vehicle_x := -148.0 if vehicle_index % 2 == 0 else -143.0
+		_box(self, "ApronServiceVan_%02d" % vehicle_index, Vector3(2.0, 1.25, 4.2), Vector3(vehicle_x, 0.9, z), _mat("white"))
+		_box(self, "ApronVanWindow_%02d" % vehicle_index, Vector3(2.04, 0.48, 1.55), Vector3(vehicle_x, 1.35, z - 0.65), _mat("blue"))
+	for baggage in range(3):
+		_box(self, "BaggageCart_%02d" % baggage, Vector3(1.5, 0.75, 2.4), Vector3(-174.0, 0.62, -18.0 + float(baggage) * 7.0), _mat("yellow"))
+	for bus_index in range(2):
+		_box(self, "AirportShuttle_%02d" % bus_index, Vector3(2.2, 1.8, 6.5), Vector3(-119.0, 1.0, 23.0 + float(bus_index) * 9.0), _mat("yellow"))
+		_box(self, "ShuttleWindows_%02d" % bus_index, Vector3(2.24, 0.72, 5.6), Vector3(-119.0, 1.45, 23.0 + float(bus_index) * 9.0), _mat("blue"))
+
+func _build_airfield_lighting() -> void:
+	for side in [-1.0, 1.0]:
+		for index in range(16):
+			var z := -55.0 + float(index) * 7.3
+			_cylinder(self, "RunwayEdgeLight_%s_%02d" % [str(side), index], 0.13, 0.32, Vector3(RUNWAY_CENTER.x + side * 9.5, 0.34, z), _mat("light"), 8)
+	for gate in range(3):
+		_cylinder(self, "ApronGateBeacon_%02d" % gate, 0.18, 0.7, Vector3(-170.0, 0.55, -22.0 + float(gate) * 22.0), _mat("yellow"), 8)
+
+func _build_perimeter() -> void:
+	var edge := _mat("line")
+	for side in [-1.0, 1.0]:
+		_box(self, "AirportPerimeterEdge_%s" % str(side), Vector3(0.28, 0.08, 120.0), Vector3(AIRPORT_CENTER.x + side * 43.0, 0.12, AIRPORT_CENTER.z), edge)
+	for end_sign in [-1.0, 1.0]:
+		_box(self, "AirportPerimeterEnd_%s" % str(end_sign), Vector3(86.0, 0.08, 0.28), Vector3(AIRPORT_CENTER.x, 0.12, AIRPORT_CENTER.z + end_sign * 60.0), edge)
