@@ -53,6 +53,13 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Startup profiler timing contract smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/StartupProfilerSmoke.gd 2>&1 | tee /tmp/godot-startup-profiler.log
+          if grep -q "SCRIPT ERROR" /tmp/godot-startup-profiler.log; then exit 1; fi
+          grep -F "[StartupProfilerSmoke] PASS" /tmp/godot-startup-profiler.log
+
       - name: Camera controller gesture and bounds smoke test
         working-directory: godot-city-buildit
         run: |
