@@ -126,6 +126,8 @@ func _initialize() -> void:
 	var ramp_path := "res://scripts/world/roads/HighwayRamp.gd"
 	_expect(not FileAccess.file_exists(ramp_path), "The obsolete ramp implementation must be removed.")
 
+	_verify_highway_car_asset()
+
 	if failures.is_empty():
 		print("[ModularHighwaySmoke] PASS")
 		quit(0)
@@ -138,3 +140,34 @@ func _initialize() -> void:
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
+
+
+func _verify_highway_car_asset() -> void:
+	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
+	_expect(ResourceLoader.exists(asset_path), "The imported highway car FBX must be available to Godot at runtime.")
+	if not ResourceLoader.exists(asset_path):
+		return
+	var packed_scene := ResourceLoader.load(asset_path) as PackedScene
+	_expect(packed_scene != null, "The highway car FBX must import as a PackedScene, not only exist as a source file.")
+	if packed_scene == null:
+		return
+	var imported_root := packed_scene.instantiate()
+	_expect(imported_root is Node3D, "The imported highway car scene root must be Node3D-compatible.")
+	if imported_root == null:
+		return
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_imported_car_meshes(imported_root, mesh_nodes)
+	_expect(not mesh_nodes.is_empty(), "The imported highway car scene must contain at least one renderable MeshInstance3D.")
+	var usable_mesh_count := 0
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh != null and mesh_instance.mesh.get_aabb().size.length_squared() > 0.0001:
+			usable_mesh_count += 1
+	_expect(usable_mesh_count > 0, "The imported highway car scene must contain non-empty mesh geometry with usable bounds.")
+	imported_root.free()
+
+
+func _collect_imported_car_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_imported_car_meshes(child, output)
