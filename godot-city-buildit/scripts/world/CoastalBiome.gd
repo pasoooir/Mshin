@@ -264,6 +264,7 @@ func _create_mountain_backdrop() -> void:
 	const WORLD_SOUTH_Z := 320.0
 	const RIDGE_DEPTH := 130.0
 	const RIDGE_HALF_DEPTH := RIDGE_DEPTH * 0.5
+	const TUNNEL_RIDGE_DEPTH := 30.0
 	const RIDGE_HEIGHT := 122.0
 	const WORLD_CENTER_X := (WORLD_WEST_X + WORLD_EAST_X) * 0.5
 	const WORLD_CENTER_Z := (WORLD_NORTH_Z + WORLD_SOUTH_Z) * 0.5
@@ -281,18 +282,18 @@ func _create_mountain_backdrop() -> void:
 		},
 		{
 			"name": "NorthPerimeter",
-			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_NORTH_Z - RIDGE_HALF_DEPTH),
+			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_NORTH_Z - TUNNEL_RIDGE_DEPTH * 0.5),
 			"yaw": 0.0,
 			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH * 2.0,
-			"depth": RIDGE_DEPTH,
+			"depth": TUNNEL_RIDGE_DEPTH,
 			"height": RIDGE_HEIGHT
 		},
 		{
 			"name": "SouthPerimeter",
-			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_SOUTH_Z + RIDGE_HALF_DEPTH),
+			"position": Vector3(WORLD_CENTER_X, 0.0, WORLD_SOUTH_Z + TUNNEL_RIDGE_DEPTH * 0.5),
 			"yaw": 0.0,
 			"width": WORLD_EAST_X - WORLD_WEST_X + RIDGE_DEPTH * 2.0,
-			"depth": RIDGE_DEPTH,
+			"depth": TUNNEL_RIDGE_DEPTH,
 			"height": RIDGE_HEIGHT
 		},
 		{
@@ -375,16 +376,22 @@ func _build_ridge_mesh(
 			var x0 := x_samples[segment]
 			var x1 := x_samples[segment + 1]
 			var center_x := (x0 + x1) * 0.5
-			# The ridge is a single open terrain shell, not a solid volume. Testing
-			# its surface height against the arch only removed the first few metres
-			# of the 30 m corridor: the rising inner slope then filled the portal
-			# from the player's approach view. Clear the complete tunnel envelope
-			# from the ridge shell; the separately built arched ceiling and side
-			# walls provide the actual tunnel interior and roof.
+			# Keep the mountain shell above the tunnel arch. The north/south
+			# ridges are exactly the 30 m lined tunnel depth, so the arch-shaped
+			# aperture opens at both the inner and outer ridge faces without
+			# creating a full-height slot that exposes sky around the portal.
+			var normalized_x := clampf(absf(center_x - tunnel_center_x) / maxf(tunnel_half_width, 0.001), 0.0, 1.0)
+			var arch_ceiling := 0.7 + tunnel_arch_height * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+			var u := (center_x / width) + 0.5
+			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
+			var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
+			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
+			var surface_height := height * peak_envelope * secondary_peaks * (0.88 + peak_noise) * sin(depth_ratio * PI)
 			var tunnel_opening := (
 				tunnel_half_width > 0.0
 				and distance_from_inner_face <= tunnel_depth
 				and absf(center_x - tunnel_center_x) < tunnel_half_width
+				and surface_height <= arch_ceiling
 			)
 			if tunnel_opening:
 				continue
