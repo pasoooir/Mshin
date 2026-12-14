@@ -71,8 +71,15 @@ func _ready() -> void:
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	focus_target = global_position
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("window.location.search.includes('highway_acceptance=1')")):
+		call_deferred("_focus_highway_acceptance")
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
+
+func _focus_highway_acceptance() -> void:
+	# CI-only URL flag: place the motorway centre in the camera focus so
+	# the browser capture can inspect real cars instead of an unrelated city view.
+	focus_on(Vector3(-85.0, 0.0, 0.0), 65.0)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
