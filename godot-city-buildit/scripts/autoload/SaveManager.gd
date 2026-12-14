@@ -584,7 +584,7 @@ func _restore_roads_from_snapshot(road_data: Array, road_system: Node) -> bool:
 
 	var frontier: Array[Vector2i] = [gateway_position]
 	var cursor := 0
-	const CARDINAL_DIRECTIONS: Array[Vector2i] = [
+	var cardinal_directions: Array[Vector2i] = [
 		Vector2i.UP,
 		Vector2i.DOWN,
 		Vector2i.LEFT,
@@ -593,7 +593,7 @@ func _restore_roads_from_snapshot(road_data: Array, road_system: Node) -> bool:
 	while cursor < frontier.size():
 		var connected_cell := frontier[cursor]
 		cursor += 1
-		for direction in CARDINAL_DIRECTIONS:
+		for direction in cardinal_directions:
 			var neighbour := connected_cell + direction
 			if not pending_levels.has(neighbour):
 				continue
