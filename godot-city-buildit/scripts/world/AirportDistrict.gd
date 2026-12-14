@@ -388,8 +388,8 @@ func _build_shuttle_launch_pad(parent: Node3D) -> void:
 	# Four lightning towers and cross-braced service gantry.
 	for side in [-1.0, 1.0]:
 		for end in [-1.0, 1.0]:
-			var x := pad_center.x + side * 13.0
-			var z := pad_center.z + end * 13.0
+			var x: float = pad_center.x + float(side) * 13.0
+			var z: float = pad_center.z + float(end) * 13.0
 			_cylinder(parent, "LaunchPadLightningTower_%s_%s" % [str(side), str(end)], 0.22, 22.0, Vector3(x, 11.0, z), _mat("space_silver"), 8)
 			_cylinder(parent, "LaunchPadBeacon_%s_%s" % [str(side), str(end)], 0.32, 0.65, Vector3(x, 22.3, z), _mat("space_orange"), 8)
 	_box(parent, "LaunchPadServiceBridge", Vector3(9.0, 0.55, 1.2), pad_center + Vector3(-8.0, 10.0, 0.0), _mat("space_blue"))
