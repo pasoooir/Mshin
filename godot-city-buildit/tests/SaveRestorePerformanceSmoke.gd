@@ -34,11 +34,11 @@ func _run() -> void:
 	root.add_child(fake)
 	var gateway: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
 	var road_data: Array = [[gateway.x, gateway.y, 1]]
-	const ROAD_COUNT := 3000
+	var road_count := 3000
 	# Deliberately store the road chain from Gateway outward. The old reverse
 	# scan walked from the far end and repeatedly rebuilt connectivity for each
 	# newly restored tile; the BFS implementation must still finish in one pass.
-	for offset in range(1, ROAD_COUNT + 1):
+	for offset in range(1, road_count + 1):
 		road_data.append([gateway.x + offset, gateway.y, 1 + (offset % 4)])
 
 	var started_usec := Time.get_ticks_usec()
