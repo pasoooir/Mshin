@@ -493,56 +493,19 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 	StartupProfiler.end_stage("save.restore_land_expansion")
 	StartupProfiler.begin_stage("save.restore_roads")
 	BuildManager.factory_count = 0
+	StartupProfiler.begin_stage("save.restore_roads")
 	# Restore the saved starter-corridor boundary before any road tile can be
-	# removed or rebuilt. Inferring it dynamically after edits turns the surviving
-	# shadow row into a false traffic route and keeps disconnected buildings online.
+	# removed or rebuilt. Connectivity is reconstructed once from the Gateway.
 	road_system.configure_starter_access_from_saved_roads(road_data)
 	road_system.clear_roads()
-	var pending_roads: Array = road_data.duplicate(true)
-	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
-	var gateway_index := -1
-	for index in range(pending_roads.size()):
-		var road: Variant = pending_roads[index]
-		if road is Array and road.size() >= 2 and Vector2i(int(road[0]), int(road[1])) == gateway_position:
-			gateway_index = index
-			break
-	if gateway_index < 0:
-		if not pending_roads.is_empty():
-			push_error("Saved region road network is missing its permanent highway gateway tile.")
-			return false
-		if not road_system.restore_road(gateway_position):
-			return false
-	else:
-		if not road_system.restore_road(gateway_position):
-			push_error("Saved region highway gateway could not be restored.")
-			return false
-		pending_roads.remove_at(gateway_index)
-	while not pending_roads.is_empty():
-		var placed_road_this_pass := false
-		for index in range(pending_roads.size() - 1, -1, -1):
-			var road: Variant = pending_roads[index]
-			if not (road is Array) or road.size() < 2:
-				pending_roads.remove_at(index)
-				continue
-			var road_position := Vector2i(int(road[0]), int(road[1]))
-			if road_system.has_road(road_position):
-				pending_roads.remove_at(index)
-				placed_road_this_pass = true
-				continue
-			var connected := false
-			for direction in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if road_system.is_road_connected_to_gateway(road_position + direction):
-					connected = true
-					break
-			if connected and road_system.restore_road(road_position):
-				var saved_road_level := int(road[2]) if road.size() >= 3 else 1
-				road_system.restore_road_level(road_position, saved_road_level)
-				pending_roads.remove_at(index)
-				placed_road_this_pass = true
-		if not placed_road_this_pass:
-			push_error("Saved region road network contains disconnected or invalid tiles.")
-			return false
-	StartupProfiler.end_stage("save.restore_roads", {"roads": road_data.size(), "road_nodes": road_system.get_child_count()})
+	var roads_restored := _restore_roads_from_snapshot(road_data, road_system)
+	StartupProfiler.end_stage("save.restore_roads", {
+		"roads": road_data.size(),
+		"restored": road_system.roads.size(),
+		"success": roads_restored
+	})
+	if not roads_restored:
+		return false
 	StartupProfiler.begin_stage("save.restore_buildings")
 	for saved_building in building_data:
 		if not (saved_building is Dictionary):
@@ -587,7 +550,64 @@ func _restore_region_world(road_data: Array, building_data: Array, epic_data: Di
 			if restored_building.status == "completed":
 				restored_building.set_meta("immigration_population_initialized", true)
 	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size()})
+	StartupProfiler.end_stage("save.restore_buildings", {"buildings": building_data.size(), "restored": BuildManager.buildings.size()})
 	EpicProjectManager.from_save_dict(epic_data)
+	return true
+
+## Restore a road snapshot in O(N) expected time. The old repeated-pass loop
+## invalidated the gateway-connectivity cache after each tile, then recomputed
+## the full connected component for the next tile.
+func _restore_roads_from_snapshot(road_data: Array, road_system: Node) -> bool:
+	var gateway_position: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
+	var pending_levels: Dictionary = {}
+	var gateway_was_saved := false
+	for road_variant in road_data:
+		if not road_variant is Array or road_variant.size() < 2:
+			continue
+		var road_position := Vector2i(int(road_variant[0]), int(road_variant[1]))
+		if road_position == gateway_position:
+			gateway_was_saved = true
+			continue
+		var saved_level := int(road_variant[2]) if road_variant.size() >= 3 else 1
+		# Preserve the old reverse-scan behavior if malformed input repeats a cell.
+		pending_levels[road_position] = saved_level
+
+	if not gateway_was_saved and not pending_levels.is_empty():
+		push_error("Saved region road network is missing its permanent highway gateway tile.")
+		return false
+	if not bool(road_system.call("restore_road", gateway_position)):
+		push_error("Saved region highway gateway could not be restored.")
+		return false
+
+	var frontier: Array[Vector2i] = [gateway_position]
+	var cursor := 0
+	const CARDINAL_DIRECTIONS: Array[Vector2i] = [
+		Vector2i.UP,
+		Vector2i.DOWN,
+		Vector2i.LEFT,
+		Vector2i.RIGHT
+	]
+	while cursor < frontier.size():
+		var connected_cell := frontier[cursor]
+		cursor += 1
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbour := connected_cell + direction
+			if not pending_levels.has(neighbour):
+				continue
+			var saved_level := int(pending_levels[neighbour])
+			if not bool(road_system.call("restore_road", neighbour)):
+				continue
+			road_system.call("restore_road_level", neighbour, saved_level)
+			pending_levels.erase(neighbour)
+			frontier.append(neighbour)
+
+	if not pending_levels.is_empty():
+		push_error("Saved region road network contains disconnected or invalid tiles (%d remaining)." % pending_levels.size())
+		return false
+	# All restore_road() calls invalidated the cache. Build it once after the
+	# complete connected graph exists, not once for every restored road tile.
+	if road_system.has_method("get_gateway_connected_roads"):
+		road_system.call("get_gateway_connected_roads")
 	return true
 
 func load_region_snapshot(snapshot: Dictionary) -> bool:
