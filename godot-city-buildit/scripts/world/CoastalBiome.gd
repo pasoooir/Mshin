@@ -375,16 +375,17 @@ func _build_ridge_mesh(
 			var x0 := x_samples[segment]
 			var x1 := x_samples[segment + 1]
 			var center_x := (x0 + x1) * 0.5
-			var tunnel_opening := false
-			if tunnel_half_width > 0.0 and distance_from_inner_face <= tunnel_depth and absf(center_x - tunnel_center_x) < tunnel_half_width:
-				var normalized_x := clampf(absf(center_x - tunnel_center_x) / tunnel_half_width, 0.0, 1.0)
-				var arch_ceiling := 0.7 + tunnel_arch_height * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
-				var u := (center_x / width) + 0.5
-				var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
-				var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
-				var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
-				var surface_height := height * peak_envelope * secondary_peaks * (0.88 + peak_noise) * sin(depth_ratio * PI)
-				tunnel_opening = surface_height <= arch_ceiling
+			# The ridge is a single open terrain shell, not a solid volume. Testing
+			# its surface height against the arch only removed the first few metres
+			# of the 30 m corridor: the rising inner slope then filled the portal
+			# from the player's approach view. Clear the complete tunnel envelope
+			# from the ridge shell; the separately built arched ceiling and side
+			# walls provide the actual tunnel interior and roof.
+			var tunnel_opening := (
+				tunnel_half_width > 0.0
+				and distance_from_inner_face <= tunnel_depth
+				and absf(center_x - tunnel_center_x) < tunnel_half_width
+			)
 			if tunnel_opening:
 				continue
 			var a := row * x_samples.size() + segment
