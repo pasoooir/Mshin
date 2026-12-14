@@ -60,7 +60,10 @@ try {
         await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 });
       }
       await page.waitForFunction(() => window.__mshinStartupProfile?.ready === true, null, { timeout: 120000 });
-      const snapshot = await page.evaluate(() => window.__mshinStartupProfile.snapshot());
+      const snapshot = await page.evaluate(() => ({
+        ...window.__mshinStartupProfile.snapshot(),
+        cacheWorkerControlled: Boolean(window.__mshinCacheWorkerControlled)
+      }));
       const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot };
       results.push(result);
       console.log('[StartupBenchmark] ' + JSON.stringify(result));
@@ -76,14 +79,19 @@ try {
     const warmPage = await context.newPage();
     attachDiagnostics(warmPage);
     const warmResult = await visit('warm', warmPage);
-    const cacheWarmVerified = warmResult.totalResourceTransferBytes <= coldResult.totalResourceTransferBytes * 0.1;
+    const cacheWarmVerified = warmResult.cacheWorkerControlled
+      && warmResult.totalResourceTransferBytes <= coldResult.totalResourceTransferBytes * 0.1;
     console.log('[StartupBenchmark] CACHE ' + JSON.stringify({
       run,
       cacheWarmVerified,
+      cacheWorkerControlled: warmResult.cacheWorkerControlled,
       coldBytes: coldResult.totalResourceTransferBytes,
       warmBytes: warmResult.totalResourceTransferBytes
     }));
     await warmPage.close();
+    if (!cacheWarmVerified) {
+      throw new Error('Warm WebGL startup did not reuse cached PCK/WASM resources.');
+    }
     await context.close();
   }
   for (const kind of ['cold', 'warm']) {
