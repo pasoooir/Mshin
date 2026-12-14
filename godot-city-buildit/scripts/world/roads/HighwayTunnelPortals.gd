@@ -34,10 +34,12 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	dark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var rock_materials: Array[StandardMaterial3D] = [
-		_material(Color("#77766D"), 1.0),
-		_material(Color("#898477"), 1.0),
-		_material(Color("#666B65"), 1.0)
+		_material(Color("#58645B"), 1.0),
+		_material(Color("#6B7067"), 1.0),
+		_material(Color("#4F5B55"), 1.0)
 	]
+	for rock_material in rock_materials:
+		rock_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_add_arch_ring(root, "TunnelPortalStone_%s" % side, portal_z, stone_material, 1.25)
 	_add_tunnel_interior(root, direction, portal_z, end_z, inner_material)
 	_add_tunnel_ceiling(root, direction, portal_z, end_z, inner_material)
@@ -216,19 +218,19 @@ static func _add_mountain_mass(parent: Node3D, direction: float, portal_z: float
 	mass.name = "TunnelMountainMass_%s" % side
 	parent.add_child(mass)
 	var specs := [
-		{"offset": Vector3(-44.0, 10.0, 6.0), "scale": Vector3(22.0, 14.0, 20.0), "material": 0},
-		{"offset": Vector3(44.0, 10.0, 6.0), "scale": Vector3(22.0, 14.0, 20.0), "material": 1},
-		{"offset": Vector3(0.0, 33.0, 9.0), "scale": Vector3(58.0, 16.0, 20.0), "material": 2},
-		{"offset": Vector3(-72.0, 7.0, 18.0), "scale": Vector3(26.0, 18.0, 24.0), "material": 1},
-		{"offset": Vector3(72.0, 7.0, 18.0), "scale": Vector3(26.0, 18.0, 24.0), "material": 0}
+		{"offset": Vector3(-43.0, 8.0, 6.0), "scale": Vector3(18.0, 11.0, 17.0), "material": 0},
+		{"offset": Vector3(43.0, 8.0, 6.0), "scale": Vector3(18.0, 11.0, 17.0), "material": 1},
+		{"offset": Vector3(0.0, 20.0, 8.0), "scale": Vector3(36.0, 13.0, 16.0), "material": 2},
+		{"offset": Vector3(-67.0, 6.0, 16.0), "scale": Vector3(20.0, 12.0, 18.0), "material": 1},
+		{"offset": Vector3(67.0, 6.0, 16.0), "scale": Vector3(20.0, 12.0, 18.0), "material": 0}
 	]
 	for index in range(specs.size()):
 		var spec: Dictionary = specs[index]
 		var boulder := MeshInstance3D.new()
 		boulder.name = "TunnelMountainBoulder_%s_%d" % [side, index]
 		var mesh := SphereMesh.new()
-		mesh.radial_segments = 9
-		mesh.rings = 5
+		mesh.radial_segments = 7
+		mesh.rings = 3
 		mesh.radius = 1.0
 		mesh.height = 1.6
 		boulder.mesh = mesh
@@ -253,8 +255,8 @@ static func _add_portal_rocks(parent: Node3D, direction: float, portal_z: float,
 		var rock := MeshInstance3D.new()
 		rock.name = "TunnelPortalRock_%s_%d" % [side, index]
 		var mesh := SphereMesh.new()
-		mesh.radial_segments = 8
-		mesh.rings = 4
+		mesh.radial_segments = 7
+		mesh.rings = 3
 		mesh.radius = 1.0
 		mesh.height = 1.6
 		rock.mesh = mesh

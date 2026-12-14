@@ -688,6 +688,9 @@ func _run() -> void:
 	camera_rig.camera_pitch_degrees = 45.0
 	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
 	camera_rig._update_camera_transform()
+	camera_rig.camera.global_position = Vector3(-85.0, 650.0, 0.0)
+	camera_rig.camera.look_at(Vector3(-85.0, 0.0, 0.0), Vector3.FORWARD)
+	camera_rig.camera.force_update_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -707,10 +710,10 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	camera_rig.global_position = Vector3(-85.0, 0.0, 339.0)
+	camera_rig.global_position = Vector3(-85.0, 0.0, 350.0)
 	camera_rig.current_zoom = 15.0
 	camera_rig.camera_pitch_degrees = 30.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 0.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
