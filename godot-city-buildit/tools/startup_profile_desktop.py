@@ -57,6 +57,7 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
     )
     lines = []
     ready_report = None
+    memory_kb = {}
     selector = selectors.DefaultSelector()
     selector.register(process.stdout, selectors.EVENT_READ)
     try:
@@ -82,6 +83,7 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
                 f"{kind} desktop run {run_number} did not reach READY in "
                 f"{timeout_seconds}s. Process exit={process.poll()}\n{tail}"
             )
+        memory_kb = read_process_memory(process.pid)
     finally:
         selector.close()
         if process.poll() is None:
@@ -95,7 +97,6 @@ def run_once(godot, project, home, kind, run_number, timeout_seconds):
             process.stdout.close()
 
     wall_ms = (time.monotonic() - started) * 1000.0
-    memory_kb = read_process_memory(process.pid) if process.poll() is None else {}
     stage_totals = {}
     for record in ready_report.get("records", []):
         name = str(record.get("stage", "unknown"))
