@@ -40,7 +40,8 @@ func _create_materials() -> void:
 		"asphalt": Color("#343D43"), "concrete": Color("#858D91"),
 		"apron": Color("#697579"), "line": Color("#F2F0DF"),
 		"yellow": Color("#F3C64D"), "glass": Color("#65B9D2"),
-		"wall": Color("#D9DEE0"), "roof": Color("#AEB9BE"),
+		"wall": Color("#B9C6CC"), "roof": Color("#71838B"),
+		"roof_glass": Color("#3E879F"), "trim": Color("#526A75"), "navy": Color("#244E70"),
 		"dark": Color("#26333B"), "blue": Color("#2879A8"),
 		"white": Color("#F4F4EF"), "red": Color("#C94D43"),
 		"green": Color("#4D9A70"), "light": Color("#FFF2C4"),
@@ -139,6 +140,54 @@ func _build_terminal() -> void:
 	for column in range(5):
 		_box(self, "DropoffColumn_%02d" % column, Vector3(0.65, 5.0, 0.65), Vector3(-128.0, 2.5, -25.0 + float(column) * 6.0), _mat("metal"))
 	_box(self, "AirportSignPanel", Vector3(0.28, 1.8, 11.0), Vector3(-119.5, 8.0, -13.0), _mat("blue"))
+	_build_terminal_roof_details()
+	_build_terminal_frontage()
+
+func _build_terminal_roof_details() -> void:
+	# Break up the oversized roof silhouette with visible glass skylights,
+	# structural ribs and a contrasting perimeter fascia.
+	for panel in range(5):
+		var x := -149.0 + float(panel) * 6.2
+		_box(self, "TerminalRoofSkylight_%02d" % panel, Vector3(2.5, 0.16, 46.0), Vector3(x, 8.08, 4.0), _mat("roof_glass"))
+		_box(self, "TerminalRoofRib_%02d" % panel, Vector3(0.22, 0.20, 58.0), Vector3(x + 1.45, 8.12, 4.0), _mat("trim"))
+	for side in [-1.0, 1.0]:
+		_box(self, "TerminalRoofEdgeTrim_%s" % str(side), Vector3(0.55, 0.28, 61.0), Vector3(-137.0 + side * 16.3, 8.05, 4.0), _mat("trim"))
+	_box(self, "TerminalRoofCentralCanopy", Vector3(20.0, 0.28, 4.2), Vector3(-137.0, 8.18, -13.0), _mat("navy"))
+	_box(self, "TerminalRoofCanopyGlass", Vector3(18.5, 0.10, 2.8), Vector3(-137.0, 8.38, -13.0), _mat("roof_glass"))
+	var sign := Label3D.new()
+	sign.name = "AirportNameSign"
+	sign.text = "MSHIN INTERNATIONAL"
+	sign.font_size = 48
+	sign.pixel_size = 0.012
+	sign.modulate = Color("#F7FAFC")
+	sign.outline_size = 8
+	sign.outline_modulate = Color("#17394F")
+	sign.position = Vector3(-118.1, 8.2, -13.0)
+	sign.rotation.y = -PI * 0.5
+	add_child(sign)
+
+
+func _build_terminal_frontage() -> void:
+	# A glazed landside elevation makes the terminal read as an airport,
+	# rather than a plain rectangular building, from the gameplay camera.
+	_box(self, "TerminalLandsideGlassBand", Vector3(0.22, 3.8, 18.0), Vector3(-118.36, 3.1, -13.0), _mat("glass"))
+	_box(self, "TerminalLandsideCanopy", Vector3(5.8, 0.38, 21.0), Vector3(-116.0, 5.2, -13.0), _mat("navy"))
+	for column in range(6):
+		var z := -22.0 + float(column) * 3.6
+		_box(self, "TerminalLandsideMullion_%02d" % column, Vector3(0.28, 4.1, 0.20), Vector3(-118.20, 3.1, z), _mat("trim"))
+	for gate in range(3):
+		var gate_label := Label3D.new()
+		gate_label.name = "AirportGateLabel_%02d" % gate
+		gate_label.text = "GATE %02d" % (gate + 1)
+		gate_label.font_size = 28
+		gate_label.pixel_size = 0.009
+		gate_label.modulate = Color("#FFF4CF")
+		gate_label.outline_size = 5
+		gate_label.outline_modulate = Color("#17394F")
+		gate_label.position = Vector3(-160.2, 5.2, -22.0 + float(gate) * 22.0)
+		gate_label.rotation.y = PI * 0.5
+		add_child(gate_label)
+
 
 func _build_control_tower() -> void:
 	var tower_x := -126.0
@@ -167,6 +216,9 @@ func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, s
 	var fuselage := _cylinder(plane, "Fuselage", 0.68, 13.5, Vector3(0.0, 0.0, 0.0), _mat("white"), 16)
 	fuselage.rotation.x = PI * 0.5
 	_box(plane, "MainWing", Vector3(17.0, 0.28, 3.4), Vector3(0.0, -0.02, 0.4), _mat("white"))
+	_box(plane, "FuselageNavyLivery", Vector3(0.30, 0.20, 10.8), Vector3(0.0, 0.28, -0.05), _mat("navy"))
+	_box(plane, "WingTipAccent_Left", Vector3(0.18, 0.12, 2.4), Vector3(-8.2, 0.18, 0.4), _mat("red"))
+	_box(plane, "WingTipAccent_Right", Vector3(0.18, 0.12, 2.4), Vector3(8.2, 0.18, 0.4), _mat("green"))
 	_box(plane, "Tailplane", Vector3(6.0, 0.22, 1.8), Vector3(0.0, 0.25, 5.2), _mat("white"))
 	_box(plane, "VerticalFin", Vector3(0.32, 2.0, 2.3), Vector3(0.0, 1.0, 5.3), _mat("white"))
 	for side in [-1.0, 1.0]:
@@ -181,9 +233,15 @@ func _build_aircraft_model(node_name: String, origin: Vector3, heading: float, s
 	nose_wheel.rotation.z = PI * 0.5
 	for window in range(10):
 		for side in [-1.0, 1.0]:
-			_cylinder(plane, "CabinWindow_%d_%s" % [window, str(side)], 0.075, 0.045, Vector3(side * 0.66, 0.2, -4.4 + float(window) * 0.85), _mat("blue"), 8)
+			var cabin_window := _cylinder(plane, "CabinWindow_%d_%s" % [window, str(side)], 0.075, 0.045, Vector3(side * 0.66, 0.2, -4.4 + float(window) * 0.85), _mat("blue"), 8)
+			cabin_window.rotation.z = PI * 0.5
 
 func _build_apron_vehicles() -> void:
+	# Apron stand markings and numbered parking stops clarify the gate layout.
+	for stand in range(3):
+		var z := -22.0 + float(stand) * 22.0
+		_box(self, "AircraftStandCenterline_%02d" % stand, Vector3(0.18, 0.025, 14.0), Vector3(-169.0, 0.255, z), _mat("yellow"))
+		_box(self, "AircraftStandStop_%02d" % stand, Vector3(7.5, 0.025, 0.18), Vector3(-169.0, 0.255, z - 7.0), _mat("line"))
 	for vehicle_index in range(5):
 		var z := -31.0 + float(vehicle_index) * 15.0
 		var vehicle_x := -148.0 if vehicle_index % 2 == 0 else -143.0
