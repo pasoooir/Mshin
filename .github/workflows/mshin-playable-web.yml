@@ -442,6 +442,19 @@ jobs:
             touchPoints: [touch(7, centerX - 180, centerY), touch(8, centerX + 180, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          // The previous view showed the complete 700 m motorway but rendered
+          // each 3.5 m car at only a few pixels. Zoom farther into a road segment
+          // so a real vehicle silhouette is inspectable in the browser capture.
+          await page.waitForTimeout(500);
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [touch(9, centerX - 56, centerY), touch(10, centerX + 56, centerY)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [touch(9, centerX - 230, centerY), touch(10, centerX + 230, centerY)]
+          });
+          await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           // Allow the independent motorway scheduler to populate the full
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
@@ -456,8 +469,8 @@ jobs:
             probe.width = canvas.width;
             probe.height = canvas.height;
             const context = probe.getContext('2d', { willReadFrequently: true });
-            const x0 = Math.floor(canvas.width * 0.35);
-            const x1 = Math.floor(canvas.width * 0.43);
+            const x0 = Math.floor(canvas.width * 0.27);
+            const x1 = Math.floor(canvas.width * 0.53);
             const y0 = Math.floor(canvas.height * 0.08);
             const y1 = Math.floor(canvas.height * 0.92);
             const read = () => {
@@ -487,7 +500,7 @@ jobs:
             return { totalChanges, westboundChanges, eastboundChanges, roi: { x0, x1, y0, y1 } };
           });
           console.log('[highway motion probe] ' + JSON.stringify(highwayMotion));
-          if (highwayMotion.totalChanges < 18 || highwayMotion.westboundChanges < 4 || highwayMotion.eastboundChanges < 4) {
+          if (highwayMotion.totalChanges < 36 || highwayMotion.westboundChanges < 10 || highwayMotion.eastboundChanges < 10) {
             throw new Error('Live WebGL highway traffic is not visibly moving in both carriageways: ' + JSON.stringify(highwayMotion));
           }
           await capture('artifacts/visual-acceptance/04-highway-detail.png');
