@@ -264,6 +264,7 @@ jobs:
           grep -Fq "package: name='com.pasoo.citybuildit'" <<< "$BADGING"
           grep -Fq "application-label:'Pasoo City BuildIt'" <<< "$BADGING"
           sha256sum "$APK"
+          stat -c 'Android Debug APK: %s bytes' "$APK"
 
       - name: Upload Android Debug APK artifact
         uses: actions/upload-artifact@v4
