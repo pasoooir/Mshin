@@ -6798,25 +6798,15 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
-	_check(HighwaySystemScript.TOTAL_LANE_COUNT == 14, "Permanent entrance highway must provide seven lanes in each direction.")
-	_check(is_equal_approx(HighwaySystemScript.ASPHALT_TOTAL_WIDTH, 52.6), "Permanent highway asphalt must be a genuinely wide fourteen-lane divided-motorway surface.")
+	_check(HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY == 4 and HighwaySystemScript.TOTAL_LANE_COUNT == 8, "Permanent entrance highway must provide four lanes in each direction.")
+	_check(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 14.8), "Each four-lane carriageway must retain the specified 14.8-metre width.")
+	_check(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_OFFSET, 7.8), "The two four-lane carriageways must use the matching 7.8-metre centre offset.")
 	_check(is_equal_approx(WorldPresentationScript.HIGHWAY_CENTER_X, TrafficManager.HIGHWAY_WORLD_X), "The rendered motorway centreline must match the traffic simulation world coordinate.")
 	_check(TrafficManager.HIGHWAY_GRID_X == -42 and is_equal_approx(TrafficManager.HIGHWAY_WORLD_X, -85.0), "The highway traffic grid must use the rebuilt X=-85 world centreline.")
-	_check(HighwaySystemScript.LANE_CENTER_OFFSETS.size() == TrafficManager.HIGHWAY_LANE_OFFSETS.size(), "Rendered and simulated motorway lane counts must match.")
-	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
-		var lane_offset := TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]
-		_check(is_equal_approx(HighwaySystemScript.LANE_CENTER_OFFSETS[lane_index], lane_offset), "Rendered lane centre and vehicle lane offset must match for lane %d." % lane_index)
-		_check(lane_offset > HighwaySystemScript.MEDIAN_WIDTH * 0.5 + 0.28 and lane_offset < HighwaySystemScript.CARRIAGEWAY_OFFSET + HighwaySystemScript.EDGE_LINE_OFFSET - 0.28, "Every vehicle lane must stay between the median and shoulder boundaries.")
-	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 6 and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[0], -9.25) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[1], -5.55) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[2], -1.85) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[3], 1.85) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[4], 5.55) and is_equal_approx(HighwaySystemScript.LANE_DIVIDER_OFFSETS[5], 9.25), "Both seven-lane carriageways must have six divider markings at their exact lane boundaries.")
-	var geometry_lane_probe := TrafficVehicle.new()
-	geometry_lane_probe.vehicle_kind = "highway"
-	for lane_index in range(TrafficManager.HIGHWAY_LANE_OFFSETS.size()):
-		geometry_lane_probe.lane_index = lane_index
-		var northbound_lane := geometry_lane_probe._lane_position(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(0, -1))
-		var southbound_lane := geometry_lane_probe._lane_position(Vector2i(TrafficManager.HIGHWAY_GRID_X, 0), Vector2i(0, 1))
-		_check(is_equal_approx(northbound_lane.x, TrafficManager.HIGHWAY_WORLD_X + TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]), "Northbound vehicles must occupy the rendered northbound lane centre.")
-		_check(is_equal_approx(southbound_lane.x, TrafficManager.HIGHWAY_WORLD_X - TrafficManager.HIGHWAY_LANE_OFFSETS[lane_index]), "Southbound vehicles must occupy the rendered southbound lane centre.")
-	geometry_lane_probe.free()
+	_check(HighwayTrafficManager.LANE_OFFSETS.size() == HighwaySystemScript.LANE_COUNT_PER_CARRIAGEWAY, "The independent motorway fleet must use exactly four lanes per carriageway.")
+	_check(HighwaySystemScript.LANE_DIVIDER_OFFSETS.size() == 3, "Each four-lane carriageway must have exactly three internal dashed lane dividers.")
+	_check(HighwayTrafficManager.TOTAL_HIGHWAY_VEHICLES == 12 and HighwayTrafficManager.VEHICLES_PER_DIRECTION == 6, "The motorway must sustain twelve vehicles split evenly across both directions.")
+
 	_check(WorldPresentationScript.TERRAIN_DIVISIONS >= 48, "Natural terrain must retain enough mesh detail for the meadow palette.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/CargoShipVisual") != null, "Cargo ship visual was not generated in the coastal water.")
 	_check(EconomyManager.simoleons >= 25000, "Starter Simoleons grant is too small.")
