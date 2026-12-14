@@ -134,6 +134,12 @@ jobs:
           grep -F "[PublicArchitectureVisualSmoke] PASS" /tmp/godot-public-architecture-visual.log
 
 
+      - name: Profile three desktop fresh-profile and warm-profile starts
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          timeout 600s xvfb-run -a python3 godot-city-buildit/tools/startup_profile_desktop.py --godot godot --project godot-city-buildit --runs 3 --timeout-seconds 90
+
       - name: Passenger harbor, Pacific water and ferry unloading smoke test
         run: |
           set -o pipefail
