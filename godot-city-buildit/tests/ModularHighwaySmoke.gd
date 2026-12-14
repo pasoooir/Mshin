@@ -149,6 +149,7 @@ func _initialize() -> void:
 	_expect(is_equal_approx(HighwayTunnelPortalsScript.TUNNEL_LENGTH, 30.0), "Tunnel lining must cover the existing 30 m mountain entry zone without changing highway length.")
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_expect(biome_source.contains("tunnel_center_local_x") and biome_source.contains("tunnel_half_width") and biome_source.contains("tunnel_enters_from_positive_z"), "North and south mountain ridges must contain aligned arch-shaped highway cutouts.")
+	_expect(biome_source.contains("Clear the complete tunnel envelope") and biome_source.contains("distance_from_inner_face <= tunnel_depth") and biome_source.contains("absf(center_x - tunnel_center_x) < tunnel_half_width"), "The full 30 m highway corridor must be cleared from the mountain shell so the rising inner slope cannot occlude the portal.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
