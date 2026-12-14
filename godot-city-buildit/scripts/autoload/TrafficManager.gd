@@ -1012,30 +1012,10 @@ func _configure_highway_vehicle_world_route(vehicle: TrafficVehicle, route: Arra
 			vehicle.world_route_lane_offsets[route_index] = 1.85 if route_index <= first_gateway_index else -1.85
 
 func spawn_highway_vehicle_now() -> TrafficVehicle:
-	if _active_public_vehicle_count() >= _get_public_vehicle_limit():
-		return null
-	var world := _get_world_parent()
-	if not world:
-		return null
-	var northbound := posmod(_highway_direction_cursor, 2) == 0
-	_highway_direction_cursor += 1
-	var route := build_highway_city_round_trip_route(northbound)
-	if route.size() < 2:
-		return null
-	var vehicle := TrafficVehicle.new()
-	vehicle.route = route
-	vehicle.vehicle_kind = "highway"
-	vehicle.ground_height = 0.15
-	vehicle.speed = VEHICLE_BASE_SPEED
-	vehicle.route_key = "coastal-highway-city-northbound" if northbound else "coastal-highway-city-southbound"
-	vehicle.lane_index = _highway_lane_cursor % HIGHWAY_LANE_OFFSETS.size()
-	vehicle.lane_offset = LANE_CENTER_OFFSET
-	_configure_highway_vehicle_world_route(vehicle, route, northbound)
-	_highway_lane_cursor += 1
-	vehicle.route_completed.connect(_on_vehicle_route_completed)
-	world.add_child(vehicle)
-	_active_vehicles.append(vehicle)
-	return vehicle
+	# Motorway vehicles are exclusively owned and spawned by HighwayTrafficManager.
+	# Keep this compatibility entry point inert so legacy callers cannot recreate
+	# the former highway-to-city round-trip fleet.
+	return null
 
 func spawn_emergency_vehicle(station: Node3D) -> TrafficVehicle:
 	if not is_instance_valid(station) or _active_emergency_vehicle_count() >= MAX_EMERGENCY_VEHICLES:
