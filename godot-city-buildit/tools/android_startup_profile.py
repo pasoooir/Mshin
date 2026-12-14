@@ -3,7 +3,8 @@
 import argparse
 import json
 import re
-import selectors
+import queue
+import threading
 import statistics
 import subprocess
 import time
@@ -53,10 +54,17 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
         text=True,
         bufsize=1,
     )
-    selector = selectors.DefaultSelector()
-    selector.register(logcat.stdout, selectors.EVENT_READ)
     lines = []
     ready = None
+    log_lines = queue.Queue()
+
+    def pump_logcat():
+        for log_line in logcat.stdout:
+            log_lines.put(log_line.rstrip())
+        log_lines.put(None)
+
+    reader = threading.Thread(target=pump_logcat, daemon=True)
+    reader.start()
     started = time.monotonic()
     try:
         launch = adb(
@@ -68,17 +76,15 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
             raise RuntimeError("Android launcher failed: " + launch.stdout + launch.stderr)
 
         while time.monotonic() - started < timeout_seconds:
-            events = selector.select(timeout=0.5)
-            if not events:
+            try:
+                line = log_lines.get(timeout=0.5)
+            except queue.Empty:
                 if logcat.poll() is not None:
                     break
                 continue
-            line = logcat.stdout.readline()
-            if not line:
-                if logcat.poll() is not None:
-                    break
-                continue
-            lines.append(line.rstrip())
+            if line is None:
+                break
+            lines.append(line)
             if MARKER in line:
                 payload = line.split(MARKER, 1)[1].strip()
                 ready = json.loads(payload)
@@ -91,7 +97,6 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
             )
         memory = read_memory(package)
     finally:
-        selector.close()
         if logcat.poll() is None:
             logcat.terminate()
             try:
@@ -99,6 +104,7 @@ def launch_and_measure(package, kind, run_number, timeout_seconds):
             except subprocess.TimeoutExpired:
                 logcat.kill()
                 logcat.wait(timeout=5)
+        reader.join(timeout=5)
         if logcat.stdout:
             logcat.stdout.close()
 
