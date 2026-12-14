@@ -30,6 +30,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var save_manager := root.get_node_or_null("SaveManager")
+	if not is_instance_valid(save_manager):
+		push_error("[SaveRestorePerformanceSmoke] SaveManager autoload is missing.")
+		quit(1)
+		return
 	var fake := FakeRoadSystem.new()
 	root.add_child(fake)
 	var gateway: Vector2i = RoadSystemScript.GATEWAY_ROAD_CELL
@@ -42,7 +47,7 @@ func _run() -> void:
 		road_data.append([gateway.x + offset, gateway.y, 1 + (offset % 4)])
 
 	var started_usec := Time.get_ticks_usec()
-	var restored: bool = SaveManager._restore_roads_from_snapshot(road_data, fake)
+	var restored: bool = bool(save_manager.call("_restore_roads_from_snapshot", road_data, fake))
 	var elapsed_ms := float(Time.get_ticks_usec() - started_usec) / 1000.0
 	var expected_roads := road_count + 1
 	if not restored:
@@ -65,7 +70,7 @@ func _run() -> void:
 	# A Gateway-only save remains valid and still restores the permanent access tile.
 	var gateway_only := FakeRoadSystem.new()
 	root.add_child(gateway_only)
-	if not SaveManager._restore_roads_from_snapshot([[gateway.x, gateway.y, 1]], gateway_only) or gateway_only.roads.size() != 1:
+	if not bool(save_manager.call("_restore_roads_from_snapshot", [[gateway.x, gateway.y, 1]], gateway_only)) or gateway_only.roads.size() != 1:
 		push_error("[SaveRestorePerformanceSmoke] Empty city snapshot did not preserve the permanent Gateway tile.")
 		quit(1)
 		return
