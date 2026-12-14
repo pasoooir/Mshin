@@ -500,8 +500,8 @@ jobs:
             probe.width = canvas.width;
             probe.height = canvas.height;
             const context = probe.getContext('2d', { willReadFrequently: true });
-            const x0 = Math.floor(canvas.width * 0.27);
-            const x1 = Math.floor(canvas.width * 0.53);
+            const x0 = Math.floor(canvas.width * 0.08);
+            const x1 = Math.floor(canvas.width * 0.92);
             const y0 = Math.floor(canvas.height * 0.08);
             const y1 = Math.floor(canvas.height * 0.92);
             const read = () => {
