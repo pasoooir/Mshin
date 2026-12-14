@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Measure full desktop process startup through StartupProfiler READY."""
+import argparse
+import json
+import os
+import selectors
+import statistics
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+MARKER = "[StartupProfiler] READY "
+
+
+def median(values):
+    return round(statistics.median(values), 1) if values else None
+
+
+def run_once(godot, project, home, kind, run_number, timeout_seconds):
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env["HOME"] = str(home)
+    env["XDG_DATA_HOME"] = str(home / ".local" / "share")
+    env["XDG_CONFIG_HOME"] = str(home / ".config")
+    env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+    env["GODOT_SILENCE_ROOT_WARNING"] = "1"
+    command = [godot, "--audio-driver", "Dummy", "--path", str(project)]
+    started = time.monotonic()
+    process = subprocess.Popen(
+        command,
+        cwd=str(project),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    lines = []
+    ready_report = None
+    selector = selectors.DefaultSelector()
+    selector.register(process.stdout, selectors.EVENT_READ)
+    try:
+        while time.monotonic() - started < timeout_seconds:
+            events = selector.select(timeout=0.5)
+            if not events:
+                if process.poll() is not None:
+                    break
+                continue
+            line = process.stdout.readline()
+            if not line:
+                if process.poll() is not None:
+                    break
+                continue
+            lines.append(line.rstrip())
+            if MARKER in line:
+                payload = line.split(MARKER, 1)[1].strip()
+                ready_report = json.loads(payload)
+                break
+        if ready_report is None:
+            tail = "\n".join(lines[-80:])
+            raise RuntimeError(
+                f"{kind} desktop run {run_number} did not reach READY in "
+                f"{timeout_seconds}s. Process exit={process.poll()}\n{tail}"
+            )
+    finally:
+        selector.close()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        if process.stdout:
+            process.stdout.close()
+
+    wall_ms = (time.monotonic() - started) * 1000.0
+    stage_totals = {}
+    for record in ready_report.get("records", []):
+        name = str(record.get("stage", "unknown"))
+        stage_totals[name] = stage_totals.get(name, 0.0) + float(record.get("duration_ms", 0.0))
+    result = {
+        "kind": kind,
+        "run": run_number,
+        "wallClockMs": round(wall_ms, 1),
+        "engineToReadyMs": round(float(ready_report.get("total_ms", 0.0)), 1),
+        "completedStages": int(ready_report.get("completed_stages", 0)),
+        "openStages": ready_report.get("open_stages", []),
+        "stageTotalsMs": {key: round(value, 1) for key, value in stage_totals.items()},
+    }
+    print("[DesktopStartupBenchmark] " + json.dumps(result, sort_keys=True), flush=True)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--godot", default="godot")
+    parser.add_argument("--project", default="godot-city-buildit")
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--timeout-seconds", type=int, default=90)
+    args = parser.parse_args()
+    project = Path(args.project).resolve()
+    results = []
+    with tempfile.TemporaryDirectory(prefix="mshin-desktop-startup-") as temp_root:
+        temp_root = Path(temp_root)
+        for run_number in range(1, args.runs + 1):
+            results.append(run_once(
+                args.godot, project, temp_root / f"cold-profile-{run_number}",
+                "cold", run_number, args.timeout_seconds
+            ))
+        warm_home = temp_root / "warm-profile-shared"
+        # Prime the same user profile once; only the following three starts
+        # are included in warm medians.
+        run_once(args.godot, project, warm_home, "warmup", 0, args.timeout_seconds)
+        for run_number in range(1, args.runs + 1):
+            results.append(run_once(
+                args.godot, project, warm_home, "warm", run_number,
+                args.timeout_seconds
+            ))
+
+    for kind in ("cold", "warm"):
+        subset = [item for item in results if item["kind"] == kind]
+        print("[DesktopStartupBenchmark] MEDIAN " + json.dumps({
+            "kind": kind,
+            "runs": len(subset),
+            "wallClockMs": median([item["wallClockMs"] for item in subset]),
+            "engineToReadyMs": median([item["engineToReadyMs"] for item in subset]),
+        }, sort_keys=True), flush=True)
+
+
+if __name__ == "__main__":
+    main()
