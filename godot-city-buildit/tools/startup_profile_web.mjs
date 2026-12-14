@@ -30,7 +30,7 @@ try {
       } else {
         await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       }
-      await page.waitForFunction(() => window.__mshinStartupProfile?.ready === true, { timeout: 120000 });
+      await page.waitForFunction(() => window.__mshinStartupProfile?.ready === true, null, { timeout: 120000 });
       const snapshot = await page.evaluate(() => window.__mshinStartupProfile.snapshot());
       const result = { run, kind, wallClockMs: Date.now() - started, ...snapshot };
       results.push(result);
