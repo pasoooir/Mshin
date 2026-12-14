@@ -485,6 +485,11 @@ jobs:
             || visualDiagnostic.lane_violations?.length) {
             throw new Error('Highway fleet failed real visual-mesh/lane contract: ' + JSON.stringify(visualDiagnostic));
           }
+          // Re-apply the CI-only motorway camera after earlier touch-control
+          // acceptance stages have intentionally moved/tilted the camera.
+          await mobileCanvas.evaluate(canvas => canvas.focus());
+          await page.keyboard.press('F8');
+          await page.waitForTimeout(1400);
           // Verify actual motorway motion in the live WebGL canvas. The road is
           // framed near the horizontal centre of this dedicated camera state;
           // compare two frames only inside the asphalt corridor, away from HUD,
