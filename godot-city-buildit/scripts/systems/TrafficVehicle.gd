@@ -275,7 +275,9 @@ func _build_highway_vehicle_mesh() -> void:
 	if not ResourceLoader.exists(HIGHWAY_CAR_SCENE_PATH):
 		push_error("[TrafficVehicle] Missing highway car asset: " + HIGHWAY_CAR_SCENE_PATH)
 		return
+	StartupProfiler.begin_stage("asset.highway_car_resource_load")
 	var packed_scene := load(HIGHWAY_CAR_SCENE_PATH) as PackedScene
+	StartupProfiler.end_stage("asset.highway_car_resource_load", {"path": HIGHWAY_CAR_SCENE_PATH, "cached_resource": packed_scene != null})
 	if packed_scene == null:
 		push_error("[TrafficVehicle] Highway car asset did not import as a PackedScene.")
 		return
@@ -283,14 +285,19 @@ func _build_highway_vehicle_mesh() -> void:
 	_highway_visual_root = visual_root
 	visual_root.name = "ImportedHighwayCar"
 	add_child(visual_root)
+	StartupProfiler.begin_stage("asset.highway_car_pack_instantiate")
 	var imported_model := packed_scene.instantiate() as Node3D
 	if imported_model == null:
+		StartupProfiler.end_stage("asset.highway_car_pack_instantiate", {"success": false})
 		visual_root.queue_free()
 		push_error("[TrafficVehicle] Imported highway car scene root must be Node3D.")
 		return
 	visual_root.add_child(imported_model)
+	var source_meshes: Array[MeshInstance3D] = []
+	_collect_highway_meshes(imported_model, source_meshes)
 	_normalize_highway_car_model(visual_root, imported_model)
 	_refresh_highway_visual_diagnostics(imported_model)
+	StartupProfiler.end_stage("asset.highway_car_pack_instantiate", {"success": true, "source_mesh_nodes": source_meshes.size(), "visible_mesh_nodes": highway_visual_mesh_count})
 	print("[TrafficVehicle][HighwayVisual] id=%s meshes=%d ready=%s bounds=%s scale=%s visual_y=%.3f root_y=%.3f" % [name, highway_visual_mesh_count, highway_visual_ready, _get_highway_visual_bounds(imported_model), visual_root.scale, visual_root.position.y, position.y])
 
 
