@@ -4,7 +4,6 @@ signal city_restored
 var is_city_restored := false
 
 func _ready() -> void:
-	StartupProfiler.end_stage("engine.autoloads")
 	StartupProfiler.begin_stage("game.bootstrap")
 	call_deferred("_restore_city")
 
