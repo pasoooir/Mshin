@@ -397,7 +397,7 @@ func _get_highway_mesh_bounds() -> Vector3:
 	if not is_instance_valid(_highway_visual_root):
 		return Vector3.ZERO
 	var mesh_nodes: Array[MeshInstance3D] = []
-	_collect_highway_meshes(visual_root, mesh_nodes)
+	_collect_highway_meshes(_highway_visual_root, mesh_nodes)
 	for mesh_instance in mesh_nodes:
 		if mesh_instance.mesh != null and mesh_instance.visible:
 			return mesh_instance.mesh.get_aabb().size
