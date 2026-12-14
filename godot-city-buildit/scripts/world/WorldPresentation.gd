@@ -54,6 +54,9 @@ func _quality_preset() -> Dictionary:
 
 
 func _ready() -> void:
+	# Autoloads have completed their _ready callbacks before the first world
+	# presentation node starts expensive scene construction.
+	StartupProfiler.end_stage("engine.autoloads")
 	# Headless CI validates simulation and placement logic, not GPU geometry.
 	# Preserve the stable scene contract with lightweight Node3D markers while
 	# skipping all procedural meshes and MultiMesh resources.
