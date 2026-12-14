@@ -48,6 +48,8 @@ jobs:
 
       - name: Validate project structure
         run: python godot-city-buildit/tools/validate_project.py
+      - name: Audit runtime dependencies excluded from export
+        run: python3 godot-city-buildit/tools/validate_export_exclusions.py
 
       - name: Import and parse project
         run: godot --headless --editor --path godot-city-buildit --import
