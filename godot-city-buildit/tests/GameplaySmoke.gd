@@ -918,7 +918,7 @@ func _test_startup_loading_contract() -> void:
 	_check(ready_signal_index >= 0 and fleet_start_index > ready_signal_index, "The imported highway fleet must start only after the browser and city report game-ready.")
 	_check(FileAccess.get_file_as_string("res://scripts/autoload/HighwayTrafficManager.gd").contains("if not _enabled or not _startup_fleet_enabled"), "Highway traffic must remain dormant until GameBootstrap explicitly enables the initial fleet.")
 	_check(shell_source.contains("startupPhaseCount = 12") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
-	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
+	_check(graphics_source.contains('"terrain_divisions": 56') and graphics_source.contains('"terrain_divisions": 128'), "Low and balanced graphics tiers must use the reduced terrain mesh budgets; high quality remains unchanged.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
 	var overlay_source := world_source.substr(overlay_start, overlay_end - overlay_start) if overlay_start >= 0 and overlay_end > overlay_start else ""
