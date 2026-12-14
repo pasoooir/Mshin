@@ -655,16 +655,108 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [portal_side.to_lower(), valid_portal_parts])
 			await _finish(1, scene, road_system)
 			return
-		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side) as MeshInstance3D
-		var dark_material := dark_opening.material_override as StandardMaterial3D if dark_opening != null else null
-		if dark_opening == null or dark_opening.mesh == null or dark_material == null:
-			push_error("[RoadVisualSmoke] Dark tunnel opening mesh/material is missing at the %s portal." % portal_side.to_lower())
+		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side)
+		if dark_opening != null:
+			push_error("[RoadVisualSmoke] Tunnel entrance must reveal the lined interior; a black face may only close the far exit at %s." % portal_side)
 			await _finish(1, scene, road_system)
 			return
-		if dark_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or dark_material.cull_mode != BaseMaterial3D.CULL_DISABLED or dark_material.albedo_color.r > 0.02 or dark_material.albedo_color.g > 0.02 or dark_material.albedo_color.b > 0.025:
-			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % portal_side.to_lower())
+		var tunnel_ceiling := tunnel_portals.get_node_or_null("TunnelCeiling_%s" % portal_side) as MeshInstance3D
+		var tunnel_collision := tunnel_portals.get_node_or_null("TunnelCollision_%s" % portal_side) as StaticBody3D
+		var tunnel_exit := tunnel_portals.get_node_or_null("TunnelExitDarkArch_%s" % portal_side) as MeshInstance3D
+		var entrance_blackout := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side)
+		var tunnel_lights := tunnel_portals.find_children("TunnelLight_%s_*" % portal_side, "OmniLight3D", true, false)
+		if tunnel_ceiling == null or tunnel_ceiling.mesh == null or tunnel_ceiling.mesh.get_surface_count() == 0:
+			push_error("[RoadVisualSmoke] Continuous arched tunnel ceiling is missing at %s." % portal_side)
 			await _finish(1, scene, road_system)
 			return
+		if tunnel_collision == null or tunnel_collision.get_child_count() != 3:
+			push_error("[RoadVisualSmoke] Tunnel side/roof collision contract is incomplete at %s." % portal_side)
+			await _finish(1, scene, road_system)
+			return
+		var exit_material := tunnel_exit.material_override as StandardMaterial3D if tunnel_exit != null else null
+		if tunnel_exit == null or tunnel_exit.mesh == null or exit_material == null or exit_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or tunnel_lights.size() != 3:
+			push_error("[RoadVisualSmoke] Near-black far exit or three interior lights are missing at %s." % portal_side)
+			await _finish(1, scene, road_system)
+			return
+
+	# Capture real production-camera evidence for both mountain mouths, the
+	# lined interior, a vehicle crossing the portal and an overhead lane view.
+	camera_rig.pan_velocity = Vector2.ZERO
+	camera_rig.is_focus_animating = false
+	camera_rig.global_position = Vector3(-85.0, 0.0, 0.0)
+	camera_rig.current_zoom = 138.0
+	camera_rig.camera_pitch_degrees = 45.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("09-highway-two-mountain-tunnels-overview.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	camera_rig.global_position = Vector3(-85.0, 0.0, 320.0)
+	camera_rig.current_zoom = 52.0
+	camera_rig.camera_pitch_degrees = 40.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("10-south-tunnel-entrance.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	camera_rig.global_position = Vector3(-85.0, 0.0, 339.0)
+	camera_rig.current_zoom = 15.0
+	camera_rig.camera_pitch_degrees = 30.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("11-south-tunnel-interior.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	# The 12-car northbound fleet naturally traverses z=320..350. Wait for a
+	# live vehicle pass; do not spawn, teleport or alter the production fleet.
+	await get_tree().create_timer(2.2).timeout
+	camera_rig.global_position = Vector3(-85.0, 0.0, 318.0)
+	camera_rig.current_zoom = 55.0
+	camera_rig.camera_pitch_degrees = 38.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("12-live-vehicle-at-south-tunnel.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	camera_rig.global_position = Vector3(-85.0, 0.0, -320.0)
+	camera_rig.current_zoom = 52.0
+	camera_rig.camera_pitch_degrees = 40.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 0.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("13-north-tunnel-entrance.png"):
+		await _finish(1, scene, road_system)
+		return
+
+	camera_rig.global_position = Vector3(-85.0, 0.0, 0.0)
+	camera_rig.current_zoom = 150.0
+	camera_rig.camera_pitch_degrees = 65.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
+	camera_rig._update_camera_transform()
+	for _frame in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not await _capture("14-highway-overhead.png"):
+		await _finish(1, scene, road_system)
+		return
 
 	print("[RoadVisualSmoke] PASS: road rendering is clear; the live viewport contains only the validated CoastalBiome grass base and two palm batches; legacy vegetation remains absent.")
 	await _finish(0, scene, road_system)
