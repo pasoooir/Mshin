@@ -34,6 +34,9 @@ jobs:
       - name: Audit runtime dependencies excluded from export
         run: python3 godot-city-buildit/tools/validate_export_exclusions.py
 
+      - name: Validate bounded WebGL startup and cache fallback
+        run: python3 godot-city-buildit/tools/validate_startup_shell.py
+
       - name: Validate transparent PNG icon catalog
         run: python godot-city-buildit/tools/validate_icon_assets.py
 
