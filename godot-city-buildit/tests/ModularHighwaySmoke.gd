@@ -152,6 +152,11 @@ func _initialize() -> void:
 	_expect(biome_source.contains("Clear the complete tunnel envelope") and biome_source.contains("distance_from_inner_face <= tunnel_depth") and biome_source.contains("absf(center_x - tunnel_center_x) < tunnel_half_width"), "The full 30 m highway corridor must be cleared from the mountain shell so the rising inner slope cannot occlude the portal.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
+	var metro_source := FileAccess.get_file_as_string("res://scripts/world/roads/MetroTransitSystem.gd")
+	_expect(highway_source.contains("MetroTransitSystemScript.new()") and highway_source.contains("MetroTransitSystem"), "The production coastal highway must install the metro transit system.")
+	_expect(metro_source.contains("const TRAVEL_SECONDS := 15.0") and metro_source.contains("const DWELL_SECONDS := 15.0"), "The single metro must cross the full highway in 15 seconds and wait 15 seconds before reversing.")
+	_expect(metro_source.contains("MetroTrain_Single") and metro_source.contains("func _build_single_train()") and metro_source.contains("func _process(delta: float)"), "The metro route must own exactly one animated train instance.")
+	_expect(metro_source.contains("const HIGHWAY_CENTER_X := -85.0") and metro_source.contains("PORTAL_Z := 350.0"), "The metro rails must follow the exact highway centerline between both tunnel exits.")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
 	_expect(highway_source.contains("HighwayTunnelPortalsScript.build(root)"), "The highway builder must install the two natural tunnel portals.")
