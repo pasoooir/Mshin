@@ -401,7 +401,7 @@ func _build_shuttle_stack(parent: Node3D, origin: Vector3) -> void:
 	var stack := Node3D.new()
 	stack.name = "ReusableOrbiterStack"
 	stack.position = origin
-	add_child(stack)
+	parent.add_child(stack)
 	# External tank and twin solid boosters create a recognizable shuttle stack silhouette.
 	_cylinder(stack, "ExternalPropellantTank", 1.35, 17.0, Vector3(0.0, 10.0, 0.0), _mat("space_orange"), 16)
 	_cylinder(stack, "TankNoseCap", 0.12, 2.0, Vector3(0.0, 19.3, 0.0), _mat("space_orange"), 12)
@@ -436,7 +436,8 @@ func _build_spaceport_ground_equipment(parent: Node3D) -> void:
 		var x := -79.0 + float(marker) * 8.5
 		_cylinder(parent, "ApronEdgeBeacon_%02d" % marker, 0.16, 0.65, Vector3(x, 0.55, 47.0), _mat("space_orange"), 8)
 	_box(parent, "NASAProgramPartnerPlaque", Vector3(0.25, 2.0, 12.0), Vector3(-30.0, 5.0, -14.0), _mat("space_blue"))
-	_add_spaceport_sign(parent, "SpaceportIdentitySign", "COMMERCIAL SPACE SYSTEMS", Vector3(-30.0, 7.0, -14.0), 24)
+	_add_spaceport_sign(parent, "NASAProgramContractSign", "NASA COMMERCIAL PROGRAM CONTRACTOR", Vector3(-30.0, 3.8, -14.0), 15)
+	_add_spaceport_sign(parent, "SpaceportIdentitySign", "ORBITAL FRONTIER SYSTEMS", Vector3(-30.0, 7.0, -14.0), 24)
 
 
 func _build_spaceport_lighting(parent: Node3D) -> void:
