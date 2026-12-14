@@ -203,12 +203,12 @@ func _get_residential_vehicle_limit() -> int:
 	return maxi(1, _get_public_vehicle_limit() - _get_highway_vehicle_limit())
 
 func _get_public_vehicle_limit() -> int:
-	# A city with no residents starts with four circulating public vehicles.
+	# Keep a visible baseline flow even before the player builds the city.
 	# Capacity grows gradually with real population, not with the number of
 	# road tiles, so an empty road grid cannot attract an oversized fleet.
 	var population := maxi(0, GameManager.population)
 	var population_bonus := int(float(population) / float(RESIDENTS_PER_ADDITIONAL_TRAFFIC_VEHICLE))
-	return clampi(4 + population_bonus, 4, MAX_PUBLIC_VEHICLES)
+	return clampi(10 + population_bonus, 10, MAX_PUBLIC_VEHICLES)
 
 func get_speed_multiplier_for_cell(_cell: Vector2i, vehicle_kind: String = "civilian") -> float:
 	return HIGHWAY_SPEED_MULTIPLIER if vehicle_kind == "highway" else CITY_SPEED_MULTIPLIER
