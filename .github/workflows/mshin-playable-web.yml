@@ -474,7 +474,8 @@ jobs:
             touchPoints: [touch(11, centerX + 300, centerY)]
           });
           await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await page.waitForTimeout(500);
+          await page.keyboard.press('F8');
+          await page.waitForTimeout(1800);
           // Allow the independent motorway scheduler to populate the full
           // full-density highway fleet before capturing this acceptance frame.
           // The capture must show live traffic, not merely empty road geometry.
