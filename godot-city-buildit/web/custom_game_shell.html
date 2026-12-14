@@ -106,9 +106,9 @@
         if (!engineStarted || !startupPhase) return;
         const completedStages = Math.min(startupPhaseCount, Math.max(0, Math.round(startupPhase.progress * startupPhaseCount / 100)));
         const currentStage = Math.min(startupPhaseCount, completedStages + 1);
-        const percent = Math.max(55, Math.min(99, 55 + startupPhase.progress * 0.45));
+        const percent = Math.max(55, Math.min(100, 55 + startupPhase.progress * 0.45));
         phase.textContent = startupPhase.label + ' · Stage ' + currentStage + '/' + startupPhaseCount
-          + ' · ' + Math.round(startupPhase.progress) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
+          + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
         progressTrack.classList.remove('indeterminate');
         progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
         progressFill.style.width = percent.toFixed(1) + '%';
