@@ -79,9 +79,11 @@ func _ready() -> void:
 	set_process(false)
 
 func _focus_highway_acceptance() -> void:
-	# CI-only URL flag: place the motorway centre in the camera focus so
-	# the browser capture can inspect real cars instead of an unrelated city view.
-	focus_on(Vector3(-85.0, 0.0, 0.0), 55.0)
+	# CI-only deterministic view: align the camera with the motorway axis.
+	# The production camera controls and default framing remain unchanged.
+	var target := _clamp_world_target(Vector3(-85.0, global_position.y, 0.0))
+	focus_target = target
+	_start_focus_tween(target, 68.0, 0.0, 38.0, 0.8)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
