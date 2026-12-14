@@ -42,6 +42,9 @@ func _process(delta: float) -> void:
 			continue
 		var direction := int(data.get("direction", 1))
 		var lane := int(data.get("lane", 0))
+		_update_lane_choice(vehicle, data, direction, lane)
+		data = _vehicle_data.get(vehicle.get_instance_id(), data)
+		lane = int(data.get("lane", lane))
 		var cruise_speed := HIGHWAY_SPEED * float(data.get("speed_factor", 1.0))
 		var forward_gap := _get_forward_gap(vehicle, direction, lane)
 		var safe_target := HIGHWAY_TRAFFIC_RULES.calculate_safe_highway_speed(cruise_speed, forward_gap)
@@ -63,6 +66,19 @@ func _process(delta: float) -> void:
 		_vehicle_data[vehicle_id] = data
 		_distance_by_direction[direction] = float(_distance_by_direction.get(direction, 0.0)) + speed * delta
 		vehicle.position.z += float(direction) * speed * delta
+		var lane_change_from := int(data.get("lane_change_from", -1))
+		if lane_change_from >= 0:
+			var elapsed := float(data.get("lane_change_elapsed", 0.0)) + delta
+			var duration := 1.35
+			var blend := smoothstep(0.0, 1.0, clampf(elapsed / duration, 0.0, 1.0))
+			vehicle.position.x = lerpf(float(data.get("lane_change_start_x", vehicle.position.x)), float(data.get("lane_change_target_x", vehicle.position.x)), blend)
+			if elapsed >= duration:
+				vehicle.position.x = float(data.get("lane_change_target_x", vehicle.position.x))
+				data["lane_change_from"] = -1
+				data["lane_change_elapsed"] = 0.0
+			else:
+				data["lane_change_elapsed"] = elapsed
+		_vehicle_data[vehicle_id] = data
 		var reached_end := vehicle.position.z >= HIGHWAY_EDGE_Z if direction > 0 else vehicle.position.z <= -HIGHWAY_EDGE_Z
 		if reached_end:
 			vehicle.position.z = -HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z
@@ -80,13 +96,61 @@ func _get_forward_gap(vehicle: TrafficVehicle, direction: int, lane: int) -> flo
 		if other == vehicle or not is_instance_valid(other) or other.is_queued_for_deletion():
 			continue
 		var other_data: Dictionary = _vehicle_data.get(other.get_instance_id(), {})
-		if int(other_data.get("direction", 0)) != direction or int(other_data.get("lane", -1)) != lane:
+		if int(other_data.get("direction", 0)) != direction:
+			continue
+		if int(other_data.get("lane", -1)) != lane and int(other_data.get("lane_change_from", -1)) != lane:
 			continue
 		var other_progress := _get_longitudinal_progress(other.position.z, direction)
 		var gap := fposmod(other_progress - current_progress, HIGHWAY_LENGTH)
 		if gap > 0.01:
 			nearest_gap = minf(nearest_gap, gap)
 	return nearest_gap
+
+func _get_rear_gap(vehicle: TrafficVehicle, direction: int, lane: int) -> float:
+	var current_progress := _get_longitudinal_progress(vehicle.position.z, direction)
+	var nearest_gap := HIGHWAY_LENGTH
+	for other in _fleet:
+		if other == vehicle or not is_instance_valid(other) or other.is_queued_for_deletion():
+			continue
+		var other_data: Dictionary = _vehicle_data.get(other.get_instance_id(), {})
+		if int(other_data.get("direction", 0)) != direction:
+			continue
+		if int(other_data.get("lane", -1)) != lane and int(other_data.get("lane_change_from", -1)) != lane:
+			continue
+		var other_progress := _get_longitudinal_progress(other.position.z, direction)
+		var gap := fposmod(current_progress - other_progress, HIGHWAY_LENGTH)
+		if gap > 0.01:
+			nearest_gap = minf(nearest_gap, gap)
+	return nearest_gap
+
+func _update_lane_choice(vehicle: TrafficVehicle, data: Dictionary, direction: int, lane: int) -> void:
+	# A vehicle already crossing lane markings must finish that maneuver before
+	# considering another one. During the transition it occupies both lanes.
+	if int(data.get("lane_change_from", -1)) >= 0:
+		return
+	var preferred_lane := int(data.get("preferred_lane", lane))
+	var target_lane := -1
+	if lane != preferred_lane:
+		var preferred_front := _get_forward_gap(vehicle, direction, preferred_lane)
+		var preferred_rear := _get_rear_gap(vehicle, direction, preferred_lane)
+		if HIGHWAY_TRAFFIC_RULES.can_return_to_preferred_lane(preferred_front, preferred_rear):
+			target_lane = preferred_lane
+	else:
+		var current_front := _get_forward_gap(vehicle, direction, lane)
+		var passing_lane := lane + 1 if direction > 0 else lane - 1
+		if passing_lane >= 0 and passing_lane < LANE_OFFSETS.size():
+			var passing_front := _get_forward_gap(vehicle, direction, passing_lane)
+			var passing_rear := _get_rear_gap(vehicle, direction, passing_lane)
+			target_lane = HIGHWAY_TRAFFIC_RULES.choose_overtaking_lane(lane, direction, current_front, passing_front, passing_rear, LANE_OFFSETS.size())
+	if target_lane < 0 or target_lane == lane:
+		return
+	var carriageway_center := HIGHWAY_CENTER_X + float(direction) * CARRIAGEWAY_OFFSET
+	data["lane_change_from"] = lane
+	data["lane_change_elapsed"] = 0.0
+	data["lane_change_start_x"] = vehicle.position.x
+	data["lane_change_target_x"] = carriageway_center + LANE_OFFSETS[target_lane]
+	data["lane"] = target_lane
+	_vehicle_data[vehicle.get_instance_id()] = data
 
 func _get_longitudinal_progress(world_z: float, direction: int) -> float:
 	var progress := world_z + HIGHWAY_EDGE_Z if direction > 0 else HIGHWAY_EDGE_Z - world_z
@@ -117,6 +181,9 @@ func _populate_initial_fleet() -> void:
 			_vehicle_data[vehicle.get_instance_id()] = {
 				"direction": direction,
 				"lane": lane_index,
+				"preferred_lane": lane_index,
+				"lane_change_from": -1,
+				"lane_change_elapsed": 0.0,
 				"speed_factor": HIGHWAY_CRUISE_FACTORS[index],
 				"current_speed": HIGHWAY_SPEED * HIGHWAY_CRUISE_FACTORS[index]
 			}
@@ -179,6 +246,9 @@ func _populate_missing_vehicles() -> void:
 			_vehicle_data[vehicle.get_instance_id()] = {
 				"direction": direction,
 				"lane": lane_index,
+				"preferred_lane": lane_index,
+				"lane_change_from": -1,
+				"lane_change_elapsed": 0.0,
 				"speed_factor": speed_factor,
 				"current_speed": HIGHWAY_SPEED * speed_factor
 			}
