@@ -35,7 +35,6 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 		_material(Color("#898477"), 1.0),
 		_material(Color("#666B65"), 1.0)
 	]
-	_add_dark_arch(root, "TunnelDarkOpening_%s" % side, portal_z - direction * 0.12, dark_material)
 	_add_arch_ring(root, "TunnelPortalStone_%s" % side, portal_z, stone_material, 1.25)
 	_add_tunnel_interior(root, direction, portal_z, end_z, inner_material)
 	_add_tunnel_ceiling(root, direction, portal_z, end_z, inner_material)
@@ -214,11 +213,11 @@ static func _add_mountain_mass(parent: Node3D, direction: float, portal_z: float
 	mass.name = "TunnelMountainMass_%s" % side
 	parent.add_child(mass)
 	var specs := [
-		{"offset": Vector3(-55.0, 14.0, 9.0), "scale": Vector3(32.0, 18.0, 30.0), "material": 0},
-		{"offset": Vector3(55.0, 14.0, 9.0), "scale": Vector3(32.0, 18.0, 30.0), "material": 1},
-		{"offset": Vector3(0.0, 39.0, 14.0), "scale": Vector3(55.0, 22.0, 34.0), "material": 2},
-		{"offset": Vector3(-82.0, 8.0, 29.0), "scale": Vector3(35.0, 24.0, 36.0), "material": 1},
-		{"offset": Vector3(82.0, 8.0, 29.0), "scale": Vector3(35.0, 24.0, 36.0), "material": 0}
+		{"offset": Vector3(-44.0, 10.0, 6.0), "scale": Vector3(22.0, 14.0, 20.0), "material": 0},
+		{"offset": Vector3(44.0, 10.0, 6.0), "scale": Vector3(22.0, 14.0, 20.0), "material": 1},
+		{"offset": Vector3(0.0, 33.0, 9.0), "scale": Vector3(58.0, 16.0, 20.0), "material": 2},
+		{"offset": Vector3(-72.0, 7.0, 18.0), "scale": Vector3(26.0, 18.0, 24.0), "material": 1},
+		{"offset": Vector3(72.0, 7.0, 18.0), "scale": Vector3(26.0, 18.0, 24.0), "material": 0}
 	]
 	for index in range(specs.size()):
 		var spec: Dictionary = specs[index]

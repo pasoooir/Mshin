@@ -668,6 +668,7 @@ func _run() -> void:
 		var tunnel_ceiling := tunnel_portals.get_node_or_null("TunnelCeiling_%s" % portal_side) as MeshInstance3D
 		var tunnel_collision := tunnel_portals.get_node_or_null("TunnelCollision_%s" % portal_side) as StaticBody3D
 		var tunnel_exit := tunnel_portals.get_node_or_null("TunnelExitDarkArch_%s" % portal_side) as MeshInstance3D
+		var entrance_blackout := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side)
 		var tunnel_lights := tunnel_portals.find_children("TunnelLight_%s_*" % portal_side, "OmniLight3D", true, false)
 		if tunnel_ceiling == null or tunnel_ceiling.mesh == null or tunnel_ceiling.mesh.get_surface_count() == 0:
 			push_error("[RoadVisualSmoke] Continuous arched tunnel ceiling is missing at %s." % portal_side)
