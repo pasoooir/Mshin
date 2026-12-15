@@ -22,6 +22,7 @@ extends Node3D
 
 var current_zoom: float = 110.0
 var _highway_acceptance_enabled: bool = false
+var _sky_acceptance_enabled: bool = false
 var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
@@ -80,6 +81,7 @@ func _ready() -> void:
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
 	if acceptance_query.contains("mshin_sky_acceptance=1"):
+		_sky_acceptance_enabled = true
 		call_deferred("_focus_sky_acceptance")
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
@@ -99,18 +101,25 @@ func _focus_sky_acceptance() -> void:
 			hours = fposmod(float(requested), 24.0)
 	var solar_phase := sin((hours - 6.0) * PI / 12.0)
 	var sun_elevation := solar_phase * 68.0
-	var moon_elevation := sin((hours - 18.0) * PI / 12.0) * 55.0
-	var is_moon_view := hours < 6.0 or hours >= 18.0
+	var moon_elevation := sin((hours - 18.0) * PI / 12.0) * 30.0
+	var is_moon_view := hours < 6.0 or hours > 18.0
 	var target_elevation := deg_to_rad(moon_elevation if is_moon_view else sun_elevation)
 	var sun_azimuth := -105.0 + fposmod(hours - 6.0, 24.0) * 15.0
 	var target_azimuth := sun_azimuth + (180.0 if is_moon_view else 0.0)
-	var camera_yaw := wrapf(-target_azimuth, -180.0, 180.0)
-	# Aim halfway between the horizon and the visible sun/moon.
-	var camera_pitch := -target_elevation * 0.5
+	var camera_elevation := target_elevation * 0.5
+	var azimuth_radians := deg_to_rad(target_azimuth)
+	var view_direction := Vector3(
+		sin(azimuth_radians) * cos(camera_elevation),
+		sin(camera_elevation),
+		-cos(azimuth_radians) * cos(camera_elevation)
+	).normalized()
 	camera.global_position = Vector3(80.0, 36.0, 0.0)
-	camera.global_rotation = Vector3(camera_pitch, deg_to_rad(camera_yaw), 0.0)
+	# Use look_at with the same world-space direction used by CelestialVisuals.
+	# This avoids Euler-sign/order ambiguity that left the celestial bodies
+	# outside the actual camera frustum in the previous acceptance captures.
+	camera.look_at(camera.global_position + view_direction * 1000.0, Vector3.UP)
 	camera.fov = 110.0
-	print("[SkyVisualAcceptanceCamera] hours=%.2f yaw=%.2f pitch=%.2f fov=110.00 body=%s" % [hours, camera_yaw, rad_to_deg(camera_pitch), "moon" if is_moon_view else "sun"])
+	print("[SkyVisualAcceptanceCamera] hours=%.2f azimuth=%.2f elevation=%.2f fov=110.00 body=%s" % [hours, target_azimuth, rad_to_deg(target_elevation), "moon" if is_moon_view else "sun"])
 
 func _focus_highway_acceptance() -> void:
 	# CI-only deterministic view: align the camera with the motorway axis.
@@ -174,6 +183,11 @@ func _refresh_processing() -> void:
 func play_startup_intro() -> void:
 	# Play once per scene launch, after save restoration and world presentation.
 	# Manual camera input interrupts the intro through the existing focus cancellation path.
+	# The deterministic sky acceptance camera must not be overwritten by the
+	# normal city fly-in that GameBootstrap starts after world presentation.
+	if _sky_acceptance_enabled:
+		_startup_intro_played = true
+		return
 	if _startup_intro_played or not is_inside_tree():
 		return
 	if not is_instance_valid(orbit_pivot) or not is_instance_valid(tilt_pivot) or not is_instance_valid(camera):

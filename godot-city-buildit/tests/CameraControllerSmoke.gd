@@ -164,6 +164,20 @@ func _run() -> void:
 	_check(absf(float(rig.get_node("OrbitPivot").rotation_degrees.y) + 45.0) < 0.05, "completed startup intro reaches the standard camera yaw")
 	_check(absf(float(rig.get("camera_pitch_degrees")) - 42.0) < 0.05, "completed startup intro reaches the standard camera pitch")
 
+	# The deterministic sky acceptance view is applied before GameBootstrap
+	# finishes loading; its later startup fly-in must not overwrite that view.
+	rig.set("_startup_intro_played", false)
+	rig.set("_sky_acceptance_enabled", true)
+	var sky_acceptance_position := rig.global_position
+	var sky_acceptance_zoom := float(rig.get("current_zoom"))
+	var sky_acceptance_yaw := float(rig.get_node("OrbitPivot").rotation_degrees.y)
+	rig.call("play_startup_intro")
+	_check(bool(rig.get("_startup_intro_played")), "sky acceptance marks the startup intro as consumed")
+	_check(not bool(rig.get("is_focus_animating")), "startup fly-in is suppressed during sky acceptance")
+	_check(rig.global_position.is_equal_approx(sky_acceptance_position), "startup fly-in does not move the sky acceptance camera")
+	_check(is_equal_approx(float(rig.get("current_zoom")), sky_acceptance_zoom), "startup fly-in does not change sky acceptance zoom")
+	_check(is_equal_approx(float(rig.get_node("OrbitPivot").rotation_degrees.y), sky_acceptance_yaw), "startup fly-in does not change sky acceptance yaw")
+
 	rig.queue_free()
 	await get_tree().process_frame
 	if failures == 0:

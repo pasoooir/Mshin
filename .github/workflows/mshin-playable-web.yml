@@ -389,21 +389,50 @@ jobs:
             const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
             const x0 = Math.floor(sample.width * 0.30);
             const x1 = Math.floor(sample.width * 0.78);
+            // The top strip is unobstructed sky: use it to detect the actual
+            // sky background, not ocean pixels that made the earlier test pass.
             const y0 = Math.floor(sample.height * 0.015);
-            const y1 = Math.floor(sample.height * 0.62);
-            let count = 0, blue = 0, darkBlue = 0, warm = 0, brightBlue = 0;
+            const y1 = Math.floor(sample.height * 0.075);
+            let count = 0, blue = 0, darkBlue = 0, white = 0;
             for (let y = y0; y < y1; y++) {
               for (let x = x0; x < x1; x++) {
                 const i = (y * sample.width + x) * 4;
                 const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
                 count++;
+                if (r > 225 && g > 225 && b > 225) white++;
                 if (b > r * 1.12 && b > g * 1.02 && b > 35) blue++;
                 if (r < 60 && g < 90 && b < 150 && b > r * 1.15) darkBlue++;
-                if (r > 85 && r > g * 1.04 && g > b * 1.01) warm++;
-                if (b > 165 && g > 145 && r > 115 && b > r * 1.04) brightBlue++;
               }
             }
-            return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, warmRatio: warm / count, brightBluePixels: brightBlue, sample: { x0, x1, y0, y1 } };
+            // Twilight colors and stars sit closer to the mountain skyline.
+            // Count them in a separate band, never mixing these pixels into
+            // the blue/night background test above.
+            const horizonY0 = Math.floor(sample.height * 0.075);
+            const horizonY1 = Math.floor(sample.height * 0.60);
+            const starY1 = Math.floor(sample.height * 0.28);
+            let horizonCount = 0, warmHorizon = 0, starPixels = 0;
+            for (let y = horizonY0; y < horizonY1; y++) {
+              for (let x = Math.floor(sample.width * 0.40); x < Math.floor(sample.width * 0.80); x++) {
+                const i = (y * sample.width + x) * 4;
+                const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+                horizonCount++;
+                if (r > 85 && r > g * 1.04 && g > b * 1.01) warmHorizon++;
+              }
+            }
+            for (let y = horizonY0; y < starY1; y++) {
+              for (let x = Math.floor(sample.width * 0.40); x < Math.floor(sample.width * 0.80); x++) {
+                const i = (y * sample.width + x) * 4;
+                const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+                const up = ((y - 1) * sample.width + x) * 4;
+                const down = ((y + 1) * sample.width + x) * 4;
+                const left = (y * sample.width + x - 1) * 4;
+                const right = (y * sample.width + x + 1) * 4;
+                const localBlue = (pixels[up + 2] + pixels[down + 2] + pixels[left + 2] + pixels[right + 2]) * 0.25;
+                // Detect blue-white star pixels by local contrast in the sky.
+                if (r > 20 && g > 40 && b > 75 && b > r * 1.25 && b > g * 1.08 && b > localBlue + 18) starPixels++;
+              }
+            }
+            return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, sample: { x0, x1, y0, y1, horizonY0, horizonY1 } };
           });
           const capture = async path => {
             stageLog('capturing ' + path);
@@ -865,13 +894,16 @@ jobs:
             const skyMetrics = await inspectSkyPixels();
             skyVisualMetrics.push({ label: skyCase.label, gameTimeHours: skyCase.hours, ...skyMetrics });
             console.log('[sky pixel metrics] ' + skyCase.label + ' ' + JSON.stringify(skyMetrics));
-            if (skyCase.label === 'noon' && skyMetrics.blueRatio < 0.20) {
+            if (skyMetrics.whiteRatio > 0.25) {
+              throw new Error(skyCase.label + ' sky is still predominantly white: ' + JSON.stringify(skyMetrics));
+            }
+            if (skyCase.label === 'noon' && skyMetrics.blueRatio < 0.60) {
               throw new Error('Noon sky lacks a visible blue gradient: ' + JSON.stringify(skyMetrics));
             }
-            if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.12 || skyMetrics.brightBluePixels < 8)) {
+            if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.60 || skyMetrics.starPixels < 12)) {
               throw new Error('Midnight sky must be deep blue with visible stars: ' + JSON.stringify(skyMetrics));
             }
-            if ((skyCase.label === 'sunrise' || skyCase.label === 'sunset') && skyMetrics.warmRatio < 0.015) {
+            if ((skyCase.label === 'sunrise' || skyCase.label === 'sunset') && skyMetrics.warmHorizonRatio < 0.02) {
               throw new Error(skyCase.label + ' sky lacks warm twilight colors: ' + JSON.stringify(skyMetrics));
             }
             stageLog('captured and pixel-checked sky: ' + skyCase.label);

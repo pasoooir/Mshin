@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 		_apply_time_of_day()
 		# Slow sky rotation moves the procedural cloud cover without a shader
 		# animation loop or extra draw calls. The drift is intentionally subtle.
-		_environment.sky_rotation.y = fposmod(_environment.sky_rotation.y + delta * 0.00025, TAU)
+		_environment.sky_rotation.y = fposmod(_environment.sky_rotation.y + delta * 0.00075, TAU)
 
 func is_system_bound() -> bool:
 	return is_instance_valid(_key_light) and is_instance_valid(_environment) and is_instance_valid(_sky_material)
@@ -220,7 +220,7 @@ func _apply_time_of_day() -> void:
 	var cloud_tint := Color("#DDEAF5").lerp(Color("#FFD1B1"), twilight * 0.76)
 	var night_cloud_factor := (1.0 - daylight) * (1.0 - twilight)
 	cloud_tint = cloud_tint.lerp(Color("#8292AC"), night_cloud_factor)
-	var cloud_opacity := lerpf(0.10, 0.30, daylight) + twilight * 0.08
+	var cloud_opacity := lerpf(0.08, 0.42, daylight) + twilight * 0.10
 	# The generated sky-cover texture stores cloud density in RGB because
 	# ProceduralSkyMaterial adds its sampled RGB to the base sky. This color
 	# tints the clouds; alpha controls the overall cover opacity.

@@ -303,16 +303,21 @@ for biome_contract in [
     'Color("#2F4A38")',
     'Color("#7A8A85")',
     "func _configure_environment() -> void:",
-    'Color("#A8C5B0")',
-    'Color("#B8C9C0")',
-    "environment.glow_intensity = 0.28",
-    "environment.ssao_enabled = true",
-    "environment.ssil_enabled = true",
+    "environment.background_mode = Environment.BG_SKY",
+    "environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY",
+    "environment.ambient_light_sky_contribution = 1.0",
+    '(sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)',
+    "environment.adjustment_enabled = true",
 ]:
     if biome_contract not in biome_source:
         errors.append(f"Procedural coastal biome contract is missing: {biome_contract}")
 if 'const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")' not in world_presentation_source or "coastal_biome.build(self)" not in world_presentation_source:
     errors.append("Procedural coastal biome is not integrated into WorldPresentation")
+if "environment.background_mode = Environment.BG_COLOR" in biome_source:
+    errors.append("Coastal biome must not replace the dynamic sky with a flat-color background")
+for unsupported_flag in ["environment.glow_enabled = true", "environment.ssao_enabled = true", "environment.ssil_enabled = true"]:
+    if unsupported_flag in biome_source:
+        errors.append(f"Compatibility renderer must not enable unsupported environment feature: {unsupported_flag}")
 camera_controller_source = (ROOT / "scripts/systems/CameraController.gd").read_text(encoding="utf-8")
 for contract in [
     "camera.far = 4000.0",

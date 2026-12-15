@@ -11,6 +11,18 @@ func _run() -> void:
 		quit(1)
 		return
 
+	var visuals_source := FileAccess.get_file_as_string("res://scripts/world/CelestialVisuals.gd")
+	for invalid_accessor in ["_sun_halo.material", "_moon_halo.material"]:
+		if visuals_source.contains(invalid_accessor):
+			push_error("[CelestialVisualsSmoke] MeshInstance3D halo material must be read from its Mesh resource: " + invalid_accessor)
+			quit(1)
+			return
+	for required_accessor in ["(_sun_halo.mesh as QuadMesh).material", "(_moon_halo.mesh as QuadMesh).material"]:
+		if not visuals_source.contains(required_accessor):
+			push_error("[CelestialVisualsSmoke] Celestial halo material binding is missing: " + required_accessor)
+			quit(1)
+			return
+
 	var scene_root := Node3D.new()
 	root.add_child(scene_root)
 	var camera := Camera3D.new()
@@ -44,7 +56,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	if sun_7.y <= 0.0 or sun_7.y >= 0.5 or sun_12.y < 0.9 or absf(sun_18.y) > 0.02 or sun_0.y >= 0.0 or moon_0.y < 0.7:
+	if sun_7.y <= 0.0 or sun_7.y >= 0.5 or sun_12.y < 0.9 or absf(sun_18.y) > 0.02 or sun_0.y >= 0.0 or absf(moon_0.y - 0.5) > 0.02:
 		push_error("[CelestialVisualsSmoke] Solar and lunar bodies must follow realistic time-based elevations")
 		quit(1)
 		return

@@ -444,15 +444,23 @@ func _ready() -> void:
 		"Color(\"#2F4A38\")",
 		"Color(\"#7A8A85\")",
 		"func _configure_environment() -> void:",
-		"Color(\"#A8C5B0\")",
-		"Color(\"#B8C9C0\")",
+		"environment.background_mode = Environment.BG_SKY",
+		"environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY",
+		"environment.ambient_light_sky_contribution = 1.0",
 		"Environment.TONE_MAPPER_FILMIC",
-		"environment.glow_intensity = 0.28",
-		"environment.ssao_enabled = true",
-		"environment.ssil_enabled = true"
+		"environment.adjustment_enabled = true"
 	]:
 		if not biome_source.contains(required_biome_contract):
 			push_error("[VisualPresentationSmoke] Procedural coastal biome contract is incomplete: " + required_biome_contract)
+			get_tree().quit(1)
+			return
+	if biome_source.contains("environment.background_mode = Environment.BG_COLOR"):
+		push_error("[VisualPresentationSmoke] Coastal biome must not replace the dynamic sky with a flat-color background")
+		get_tree().quit(1)
+		return
+	for unsupported_flag in ["environment.glow_enabled = true", "environment.ssao_enabled = true", "environment.ssil_enabled = true"]:
+		if biome_source.contains(unsupported_flag):
+			push_error("[VisualPresentationSmoke] Compatibility renderer must not enable unsupported feature: " + unsupported_flag)
 			get_tree().quit(1)
 			return
 	var ground_material_start := world_source.find("func _create_natural_ground_material()")

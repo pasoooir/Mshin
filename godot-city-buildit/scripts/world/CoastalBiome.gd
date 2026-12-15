@@ -33,12 +33,17 @@ func _configure_environment() -> void:
 	if world_environment == null or world_environment.environment == null:
 		return
 	var environment := world_environment.environment
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#B8C9C0")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#A8C5B0")
+	# Keep the dynamic WorldPresentation sky as the active background.
+	# BG_COLOR here silently replaced the day/night sky with a flat pale panel,
+	# so changing ProceduralSkyMaterial later had no visible effect.
+	var sky := environment.sky
+	if sky == null or not (sky.sky_material is ProceduralSkyMaterial):
+		push_error("[CoastalBiome] Expected the production ProceduralSkyMaterial before configuring the biome")
+		return
+	environment.background_mode = Environment.BG_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = 0.4
-	environment.ambient_light_sky_contribution = 0.0
+	environment.ambient_light_sky_contribution = 1.0
 
 	# Godot 4.3 does not expose AgX. Use AgX only on engine versions that
 	# publish its contrast property; otherwise retain the requested Filmic curve.
@@ -50,27 +55,14 @@ func _configure_environment() -> void:
 	environment.tonemap_exposure = 0.92
 	environment.tonemap_white = 2.2
 
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.28
-	environment.glow_strength = 0.85
-	environment.glow_bloom = 0.08
-	environment.glow_hdr_threshold = 1.05
-	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	_set_if_supported(environment, "glow_hdr_scale", 1.6)
-	_set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
-
-	# Keep requested post-processing values configured for renderer portability.
-	# Godot 4.3 GL Compatibility does not render glow, SSAO or SSIL; additive
-	# glow blending and glow-strength controls are also ignored by this renderer.
-	environment.ssao_enabled = true
-	environment.ssao_radius = 1.2
-	environment.ssao_intensity = 1.5
-	environment.ssil_enabled = true
-	environment.ssil_intensity = 0.8
+	# Godot 4.3 Compatibility does not implement environment glow, SSAO or
+	# SSIL. Do not enable unsupported flags: they only emit startup warnings
+	# and have no visual effect. CelestialVisuals supplies its own lightweight
+	# sun/moon halo meshes for this renderer.
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.05
 	environment.adjustment_contrast = 1.08
-	environment.fog_light_color = Color("#B8C9C0")
+	environment.fog_light_color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)
 	var key_light := _world_presentation.get_parent().get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if key_light != null:
 		key_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
