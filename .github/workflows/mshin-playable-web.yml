@@ -411,12 +411,20 @@ jobs:
             const horizonY1 = Math.floor(sample.height * 0.28);
             let horizonCount = 0, warmHorizon = 0, starPixels = 0;
             for (let y = horizonY0; y < horizonY1; y++) {
-              for (let x = x0; x < x1; x++) {
+              for (let x = Math.floor(sample.width * 0.40); x < Math.floor(sample.width * 0.80); x++) {
                 const i = (y * sample.width + x) * 4;
                 const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+                const up = ((y - 1) * sample.width + x) * 4;
+                const down = ((y + 1) * sample.width + x) * 4;
+                const left = (y * sample.width + x - 1) * 4;
+                const right = (y * sample.width + x + 1) * 4;
+                const localBlue = (pixels[up + 2] + pixels[down + 2] + pixels[left + 2] + pixels[right + 2]) * 0.25;
                 horizonCount++;
                 if (r > 85 && r > g * 1.04 && g > b * 1.01) warmHorizon++;
-                if (r > 190 && g > 200 && b > 215) starPixels++;
+                // Detect small blue-white star pixels by contrast with their
+                // immediate sky neighborhood; don't demand near-white values
+                // from the Compatibility renderer's low-intensity emissive.
+                if (r > 20 && g > 40 && b > 75 && b > r * 1.25 && b > g * 1.08 && b > localBlue + 18) starPixels++;
               }
             }
             return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, whiteRatio: white / count, warmHorizonRatio: warmHorizon / horizonCount, starPixels, sample: { x0, x1, y0, y1, horizonY0, horizonY1 } };
@@ -887,7 +895,7 @@ jobs:
             if (skyCase.label === 'noon' && skyMetrics.blueRatio < 0.60) {
               throw new Error('Noon sky lacks a visible blue gradient: ' + JSON.stringify(skyMetrics));
             }
-            if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.60 || skyMetrics.starPixels < 1)) {
+            if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.60 || skyMetrics.starPixels < 12)) {
               throw new Error('Midnight sky must be deep blue with visible stars: ' + JSON.stringify(skyMetrics));
             }
             if ((skyCase.label === 'sunrise' || skyCase.label === 'sunset') && skyMetrics.warmHorizonRatio < 0.02) {
