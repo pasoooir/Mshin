@@ -13,6 +13,7 @@ var _star_material: StandardMaterial3D
 var _moon_material: StandardMaterial3D
 var _star_multimesh: MultiMesh
 var _star_time := 0.0
+var _star_update_accumulator := 0.0
 
 func configure(scene_root: Node) -> void:
 	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
@@ -28,8 +29,9 @@ func _process(delta: float) -> void:
 		global_position = _camera.global_position
 	if is_instance_valid(_star_field) and _star_field.visible and is_instance_valid(_star_multimesh):
 		_star_time += delta
-		if _star_time >= 0.12:
-			_star_time = 0.0
+		_star_update_accumulator += delta
+		if _star_update_accumulator >= 0.12:
+			_star_update_accumulator = 0.0
 			_update_star_twinkle()
 
 func get_star_visibility(daylight: float) -> float:
