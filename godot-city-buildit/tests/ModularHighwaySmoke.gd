@@ -34,6 +34,9 @@ func _initialize() -> void:
 			if normalized_x < 1.0:
 				var arch_height := 3.12 + (13.0 - 3.12) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
 				_expect(centroid.y >= arch_height, "No mountain surface triangle may remain inside the tunnel's arch clearance.")
+		mesh_arrays.clear()
+	tunnel_mesh = null
+	biome.free()
 	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_expect(coastal_source.contains('wall_name in ["NorthPerimeter", "SouthPerimeter"]') and coastal_source.contains("_triangle_inside_tunnel_aperture"), "Only the north/south mountain faces may be cut for the two highway portals.")
 	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
@@ -157,6 +160,7 @@ func _initialize() -> void:
 		"func _add_dark_arch(",
 		"func _add_tunnel_roof(",
 		"func _add_tunnel_interior(",
+		"TunnelRoadDarkening_",
 		"TunnelPortalStone_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
