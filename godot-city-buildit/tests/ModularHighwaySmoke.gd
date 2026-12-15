@@ -4,6 +4,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
+const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 const RoadGeometryScript = preload("res://scripts/world/roads/RoadGeometry.gd")
 const HighwayTrafficRulesScript = preload("res://scripts/systems/HighwayTrafficRules.gd")
 
@@ -15,12 +16,36 @@ func _initialize() -> void:
 	_expect(HighwaySystemScript.TOTAL_LANE_COUNT == 8, "The existing motorway must retain all eight lanes.")
 	_expect(is_equal_approx(HighwaySystemScript.CARRIAGEWAY_WIDTH, 14.8), "Motorway carriageway width must not change.")
 	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_CENTER_X, -85.0), "Motorway position must not change.")
+	_expect(is_equal_approx(HighwaySystemScript.HIGHWAY_LENGTH, 900.0), "Motorway surface must continue through both 130 m mountain bores to the outer ridge faces.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.HIGHWAY_END_Z, 450.0), "Tunnel bores must terminate at the unchanged outer mountain boundary.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_OFFSET_Z, 320.0), "Both portal frames must align exactly with the inner foot of the north/south ridges.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.TUNNEL_LENGTH, 130.0), "Each tunnel interior must span the full mountain depth.")
+	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_HALF_WIDTH, 18.5), "Tunnel clear width must closely fit the existing 30.4 m highway and shoulders.")
+
+	var biome := CoastalBiomeScript.new()
+	var tunnel_mesh := biome.call("_build_ridge_mesh", 1780.0, 130.0, 122.0, 1910, -425.0, 18.5, 3.12, 13.0) as ArrayMesh
+	_expect(tunnel_mesh != null and tunnel_mesh.get_surface_count() == 1, "The north/south mountain mesh must be generated with a tunnel aperture.")
+	if tunnel_mesh != null and tunnel_mesh.get_surface_count() > 0:
+		var mesh_arrays: Array = tunnel_mesh.surface_get_arrays(0)
+		var mesh_vertices: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX]
+		_expect(mesh_vertices.size() < 96 * 24 * 6, "The mountain mesh must omit triangles to create an actual arch-shaped opening.")
+		for vertex_index in range(0, mesh_vertices.size(), 3):
+			var centroid := (mesh_vertices[vertex_index] + mesh_vertices[vertex_index + 1] + mesh_vertices[vertex_index + 2]) / 3.0
+			var normalized_x := absf(centroid.x + 425.0) / 18.5
+			if normalized_x < 1.0:
+				var arch_height := 3.12 + (13.0 - 3.12) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+				_expect(centroid.y >= arch_height, "No mountain surface triangle may remain inside the tunnel's arch clearance.")
+		mesh_arrays.clear()
+	tunnel_mesh = null
+	biome.free()
+	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
+	_expect(coastal_source.contains('wall_name in ["NorthPerimeter", "SouthPerimeter"]') and coastal_source.contains("_triangle_inside_tunnel_aperture"), "Only the north/south mountain faces may be cut for the two highway portals.")
 	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
 
 	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
 	_expect(full_edge.size() == 1, "Motorway edge lines must remain continuous; the crossing must not cut ramp openings.")
 	if full_edge.size() == 1:
-		_expect(is_equal_approx(full_edge[0].x, -350.0) and is_equal_approx(full_edge[0].y, 350.0), "Motorway edge lines must cover the full existing length.")
+		_expect(is_equal_approx(full_edge[0].x, -450.0) and is_equal_approx(full_edge[0].y, 450.0), "Motorway edge lines must cover the full existing length.")
 
 	var short_path := PackedVector3Array([Vector3.ZERO, Vector3(1.0, 0.0, 0.0)])
 	_expect(RoadGeometryScript.validate_path(short_path, PackedFloat32Array([0.075, 0.075])), "Road ribbon validation must accept 7.5 cm markings such as Gateway center lines.")
@@ -129,16 +154,23 @@ func _initialize() -> void:
 
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
-		"const HIGHWAY_END_Z := 350.0",
-		"const PORTAL_OFFSET_Z := 338.0",
+		"const HIGHWAY_END_Z := 450.0",
+		"const PORTAL_OFFSET_Z := 320.0",
+		"const TUNNEL_LENGTH := HIGHWAY_END_Z - PORTAL_OFFSET_Z",
 		"func _add_arch_ring(",
 		"func _add_dark_arch(",
+		"func _add_tunnel_roof(",
 		"func _add_tunnel_interior(",
-		"TunnelPortalStone_",
-		"TunnelRoadEndShadow_"
+		"func _append_tunnel_rib(",
+		"TunnelInteriorStructure_",
+		"TunnelRoadDarkening_",
+		"TunnelPortalStone_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
 	_expect(not portal_source.contains("_add_hill(root"), "Tunnel mountain mass must use the imported 3D mountain asset, not placeholder sphere hills.")
+	_expect(portal_source.contains("TunnelInteriorStructure_") and not portal_source.contains("TunnelInteriorRib_%s_%d"), "Tunnel side walls and support ribs must be batched to keep WebGL draw calls low.")
+	_expect(portal_source.contains("_append_box(") and not portal_source.contains("append_from("), "Batched portal geometry must be generated directly without renderer mesh-RID lookups.")
+	_expect(highway_manager_source.contains("const HIGHWAY_LENGTH: float = 900.0") and highway_manager_source.contains("const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5"), "Highway traffic must wrap only beyond both outer tunnel exits, not at the inner mountain faces.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")

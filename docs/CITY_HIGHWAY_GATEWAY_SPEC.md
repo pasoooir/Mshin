@@ -6,7 +6,7 @@
 ## Current implementation status
 
 - [x] The starter city presentation contains no surrounding mountain ridges, mountain backdrop, or near-city rock outcrops.
-- [x] The 700 m regional highway remains a separate city-access feature; it no longer depends on mountain tunnels or mountain portal scenery.
+- [x] The 900 m regional highway retains its X=-85 corridor and crosses the full 130 m depth of the north/south perimeter mountains through two integrated tunnel bores.
 - [x] The coastal terrain, beach and offshore water remain continuous and visible after removing the mountain perimeter.
 - [x] One original lightweight 3D car is spawned at the permanent city Gateway, routed by BFS through Gateway-connected road tiles to the farthest reachable tile, then returned to and removed at the Gateway.
 - [x] The active route is cancelled if a road change disconnects any route tile from the Gateway graph.

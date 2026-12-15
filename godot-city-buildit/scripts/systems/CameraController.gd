@@ -80,6 +80,10 @@ func _ready() -> void:
 	if acceptance_query.contains("highway_acceptance=1"):
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
+	if acceptance_query.contains("tunnel_north_acceptance=1"):
+		call_deferred("_focus_tunnel_acceptance_after_startup", -1.0)
+	elif acceptance_query.contains("tunnel_south_acceptance=1"):
+		call_deferred("_focus_tunnel_acceptance_after_startup", 1.0)
 	if acceptance_query.contains("mshin_sky_acceptance=1"):
 		_sky_acceptance_enabled = true
 		call_deferred("_focus_sky_acceptance")
@@ -128,6 +132,27 @@ func _focus_highway_acceptance() -> void:
 	focus_target = target
 	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
 	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
+
+func _focus_tunnel_acceptance_after_startup(direction: float) -> void:
+	# GameBootstrap may apply its initial camera state while the world is being built.
+	# Wait until that one-time startup framing has completed before applying the CI view.
+	await get_tree().create_timer(3.0).timeout
+	_focus_tunnel_acceptance(direction)
+	await get_tree().create_timer(1.0).timeout
+	var side := "north" if direction < 0.0 else "south"
+	print("[TunnelVisualAcceptanceCamera] settled side=%s position=%s yaw=%.1f pitch=%.1f zoom=%.1f" % [side, global_position, orbit_pivot.rotation_degrees.y, camera_pitch_degrees, current_zoom])
+
+
+func _focus_tunnel_acceptance(direction: float) -> void:
+	# CI-only close-up from the city side of each unchanged perimeter ridge.
+	# North looks toward -Z; south looks toward +Z. Normal player camera behavior is untouched.
+	var side := "north" if direction < 0.0 else "south"
+	var portal_z := -320.0 if direction < 0.0 else 320.0
+	var target := _clamp_world_target(Vector3(-85.0, global_position.y, portal_z))
+	focus_target = target
+	var target_yaw := 0.0 if direction < 0.0 else 180.0
+	print("[TunnelVisualAcceptanceCamera] side=%s target=%s zoom=45.0" % [side, target])
+	_start_focus_tween(target, 45.0, target_yaw, 25.0, 0.8)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
