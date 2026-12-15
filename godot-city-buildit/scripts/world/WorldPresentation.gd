@@ -200,9 +200,11 @@ func _mark_presentation_ready() -> void:
 			probe_material.albedo_color = Color(1.0, 0.0, 0.85, 1.0)
 			probe_mesh.material_override = probe_material
 			probe_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			get_tree().current_scene.add_child(probe_mesh)
-			probe_mesh.global_position = diagnostic_camera.global_position - diagnostic_camera.global_basis.z * 36.0
-			print("[MshinRenderProbe] added current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " probe=", probe_mesh.global_position)
+			diagnostic_camera.add_child(probe_mesh)
+			probe_mesh.position = Vector3(0.0, 0.0, -36.0)
+			var probe_world_position := probe_mesh.global_position
+			var probe_viewport_position := diagnostic_camera.unproject_position(probe_world_position)
+			print("[MshinRenderProbe] attached current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " camera_cull_mask=", diagnostic_camera.cull_mask, " probe_layers=", probe_mesh.layers, " probe_local=", probe_mesh.position, " probe_world=", probe_world_position, " probe_in_frustum=", diagnostic_camera.is_position_in_frustum(probe_world_position), " probe_screen=", probe_viewport_position, " viewport=", get_viewport().get_visible_rect().size)
 	is_presentation_ready = true
 	presentation_ready.emit()
 
