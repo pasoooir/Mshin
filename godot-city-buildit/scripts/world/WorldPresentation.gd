@@ -3,6 +3,7 @@ extends Node3D
 var _road_system_cache: Node
 var _highway_asphalt_material: StandardMaterial3D
 var _terrain_material: StandardMaterial3D
+var _water_material: ShaderMaterial
 
 func _is_low_graphics() -> bool:
 	return GraphicsSettingsManager.quality == "low"
@@ -345,7 +346,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var water_rows := int(_quality_preset().get("water_rows", 180))
 	var water_columns := int(_quality_preset().get("water_columns", 48))
 	water.mesh = _create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)
-	water.material_override = _create_water_material()
+	_water_material = _create_water_material()
+	water.material_override = _water_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 
@@ -852,6 +854,26 @@ func set_weather_surface_state(weather: String) -> void:
 		# Snow settles as a light, cool blanket over the natural ground while
 		# road geometry receives its own separate coating.
 		_terrain_material.albedo_color = Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
+	if is_instance_valid(_water_material):
+		var water_tint := Vector3.ONE
+		var water_roughness := 0.0
+		var sun_reflection_strength := 1.0
+		match weather:
+			"rain":
+				water_tint = Vector3(0.78, 0.84, 0.90)
+				water_roughness = 0.14
+				sun_reflection_strength = 0.62
+			"snow":
+				water_tint = Vector3(0.88, 0.94, 1.0)
+				water_roughness = 0.08
+				sun_reflection_strength = 0.80
+			"fog":
+				water_tint = Vector3(0.72, 0.80, 0.85)
+				water_roughness = 0.20
+				sun_reflection_strength = 0.35
+		_water_material.set_shader_parameter("weather_tint", water_tint)
+		_water_material.set_shader_parameter("weather_roughness", water_roughness)
+		_water_material.set_shader_parameter("sun_reflection_strength", sun_reflection_strength)
 	if not is_instance_valid(_highway_asphalt_material):
 		return
 	match weather:
