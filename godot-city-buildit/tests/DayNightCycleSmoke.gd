@@ -1,6 +1,5 @@
 extends SceneTree
 
-const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -141,8 +140,7 @@ func _run() -> void:
 		push_error("[DayNightCycleSmoke] 07:00 must retain a warm sunrise horizon")
 		quit(1)
 		return
-	var celestial_logic := CelestialVisualsScript.new()
-	if celestial_logic.get_star_visibility(0.074) > 0.01 or celestial_logic.get_star_visibility(0.0) < 0.99:
+	if MshinCelestialVisuals.get_star_visibility(0.074) > 0.01 or MshinCelestialVisuals.get_star_visibility(0.0) < 0.99:
 		push_error("[DayNightCycleSmoke] Stars must remain hidden through sunset and be fully visible at midnight")
 		quit(1)
 		return
