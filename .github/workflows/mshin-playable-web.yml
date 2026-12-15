@@ -130,6 +130,65 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
           mkdir -p artifacts/visual-acceptance
+          # Validate the real first-entry camera separately from the CI-only motorway camera.
+          # The normal mobile startup must render the city before the acceptance harness
+          # applies highway_acceptance=1 to its dedicated traffic test.
+          node --input-type=module <<'NORMAL_CAMERA'
+          import { chromium } from 'playwright';
+          import { mkdir, writeFile } from 'node:fs/promises';
+          const browser = await chromium.launch({ headless: true, timeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
+          try {
+            const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            page.on('console', message => { if (message.text().includes('[MshinCameraTrace]') || message.text().includes('[MshinWorldTrace]')) console.log('[normal mobile trace] ' + message.text()); });
+            await page.addInitScript(() => {
+              const originalGetContext = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function(type, options) {
+                if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
+                  options = { ...(options || {}), preserveDrawingBuffer: true };
+                }
+                return originalGetContext.call(this, type, options);
+              };
+            });
+            await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 10000 });
+            await page.getByRole('button', { name: /PLAY MSHIN/i }).click();
+            const frame = page.locator('#game-frame');
+            await frame.waitFor({ state: 'attached', timeout: 10000 });
+            await page.frameLocator('#game-frame').locator('canvas').waitFor({ state: 'visible', timeout: 90000 });
+            await page.waitForTimeout(12000);
+            const canvas = page.frameLocator('#game-frame').locator('canvas');
+            const probe = await canvas.evaluate(canvas => {
+              const sample = document.createElement('canvas');
+              sample.width = 160;
+              sample.height = 80;
+              const context = sample.getContext('2d', { willReadFrequently: true });
+              if (!context) throw new Error('Normal-camera pixel probe could not allocate a 2D readback context');
+              context.drawImage(canvas, 0, 0, sample.width, sample.height);
+              const pixels = context.getImageData(16, 8, 128, 64).data;
+              let nonWhite = 0, green = 0, blue = 0;
+              for (let i = 0; i < pixels.length; i += 4) {
+                const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2], a = pixels[i + 3];
+                if (a > 8 && (r < 238 || g < 238 || b < 238)) nonWhite++;
+                if (a > 8 && g > r * 1.12 && g > b * 1.05 && g > 65) green++;
+                if (a > 8 && b > r * 1.08 && b > 65) blue++;
+              }
+              return { width: canvas.width, height: canvas.height, nonWhiteRatio: nonWhite / (128 * 64), greenRatio: green / (128 * 64), blueRatio: blue / (128 * 64) };
+            });
+            await mkdir('artifacts/visual-acceptance', { recursive: true });
+            const dataUrl = await canvas.evaluate(canvas => canvas.toDataURL('image/png'));
+            await writeFile('artifacts/visual-acceptance/00-default-mobile-startup.png', Buffer.from(dataUrl.split(',')[1], 'base64'));
+            console.log('[normal mobile camera visual probe] ' + JSON.stringify(probe));
+            if (errors.length) throw new Error('Normal mobile startup JavaScript errors: ' + JSON.stringify(errors));
+            if (probe.nonWhiteRatio < 0.10 || probe.greenRatio < 0.02) {
+              throw new Error('Default mobile startup did not render the city world; likely blank/white 3D frame: ' + JSON.stringify(probe));
+            }
+            await context.close();
+          } finally {
+            await browser.close();
+          }
+          NORMAL_CAMERA
           timeout --signal=TERM --kill-after=20s 900s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';

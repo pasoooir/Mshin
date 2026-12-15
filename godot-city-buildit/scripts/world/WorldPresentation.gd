@@ -177,6 +177,15 @@ func _mark_world_geometry_ready() -> void:
 func _mark_presentation_ready() -> void:
 	if is_presentation_ready:
 		return
+	var geometry_nodes := find_children("*", "GeometryInstance3D", true, false)
+	var visible_geometry := 0
+	var mesh_geometry := 0
+	for geometry in geometry_nodes:
+		if geometry is GeometryInstance3D and geometry.visible:
+			visible_geometry += 1
+			if geometry is MeshInstance3D and geometry.mesh != null:
+				mesh_geometry += 1
+	print("[MshinWorldTrace] presentation_ready children=", get_child_count(), " geometry_nodes=", geometry_nodes.size(), " visible_geometry=", visible_geometry, " mesh_geometry=", mesh_geometry, " terrain=", is_instance_valid(get_node_or_null("NaturalTerrain")), " grass=", is_instance_valid(get_node_or_null("CoastalBiome/EmeraldGrassBasePlane")))
 	is_presentation_ready = true
 	presentation_ready.emit()
 

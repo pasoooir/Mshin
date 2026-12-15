@@ -68,6 +68,7 @@ func _ready() -> void:
 	global_position = city_frame.center
 	current_zoom = city_frame.zoom
 	_update_camera_transform()
+	print("[MshinCameraTrace] ready ", JSON.stringify({"rig": global_position, "camera": camera.global_position, "rotation": camera.global_rotation, "zoom": current_zoom, "pitch": camera_pitch_degrees, "viewport": get_viewport().get_visible_rect().size, "origin_in_frustum": camera.is_position_in_frustum(Vector3.ZERO)}))
 	_ensure_camera_actions()
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
@@ -163,6 +164,7 @@ func play_startup_intro() -> void:
 	_orbit_target_degrees = -52.0
 	_tilt_target_degrees = 42.0
 	_update_camera_transform()
+	print("[MshinCameraTrace] intro ", JSON.stringify({"city_center": city_center, "rig": global_position, "camera": camera.global_position, "rotation": camera.global_rotation, "zoom": current_zoom, "pitch": camera_pitch_degrees, "center_in_frustum": camera.is_position_in_frustum(city_center), "center_screen": camera.unproject_position(city_center)}))
 	focus_target = city_center
 	focus_zoom_target = fitted_zoom
 	_start_focus_tween(focus_target, fitted_zoom, -45.0, 42.0, 2.4)
@@ -262,6 +264,7 @@ func _on_focus_tween_finished() -> void:
 	camera_pitch_degrees = _tilt_target_degrees
 	orbit_pivot.rotation_degrees.y = _orbit_target_degrees
 	_update_camera_transform()
+	print("[MshinCameraTrace] intro_finished ", JSON.stringify({"rig": global_position, "camera": camera.global_position, "rotation": camera.global_rotation, "zoom": current_zoom, "pitch": camera_pitch_degrees, "focus": focus_target, "focus_in_frustum": camera.is_position_in_frustum(focus_target), "focus_screen": camera.unproject_position(focus_target)}))
 	is_focus_animating = false
 	focus_zoom_target = -1.0
 	_focus_tween = null
