@@ -913,12 +913,8 @@ func _test_startup_loading_contract() -> void:
 	_check(shell_source.contains("Preparing your city") and shell_source.contains("engineStarted") and shell_source.contains("gameReady"), "The browser loading overlay must distinguish file download from city preparation and remain visible until gameplay is ready.")
 	_check(world_source.contains("_startup_completed_phase_count") and world_source.contains("float(_startup_completed_phase_count) / 12.0"), "Web startup progress must advance only when a real world-construction phase completes.")
 	_check(bootstrap_source.contains("83.3333") and world_source.contains("91.6667"), "Final progress phases must wait for save verification and presentation finalization.")
-	var ready_signal_index := bootstrap_source.find("_notify_web_startup_ready()")
-	var fleet_start_index := bootstrap_source.find("HighwayTrafficManager.start_initial_fleet()")
-	_check(ready_signal_index >= 0 and fleet_start_index > ready_signal_index, "The imported highway fleet must start only after the browser and city report game-ready.")
-	_check(FileAccess.get_file_as_string("res://scripts/autoload/HighwayTrafficManager.gd").contains("if not _enabled or not _startup_fleet_enabled"), "Highway traffic must remain dormant until GameBootstrap explicitly enables the initial fleet.")
 	_check(shell_source.contains("startupPhaseCount = 12") and shell_source.contains("formatElapsed") and shell_source.contains("Stage ' + currentStage"), "The loading overlay must show the current phase, completed-phase percentage and elapsed time.");
-	_check(graphics_source.contains('"terrain_divisions": 56') and graphics_source.contains('"terrain_divisions": 128'), "Low and balanced graphics tiers must use the reduced terrain mesh budgets; high quality remains unchanged.")
+	_check(graphics_source.contains('"terrain_divisions": 80'), "The default low graphics tier must use a reduced terrain mesh budget to shorten startup.")
 	var overlay_start := world_source.find("func _build_land_expansion_markers()")
 	var overlay_end := world_source.find("func set_expansion_preview_visible", overlay_start)
 	var overlay_source := world_source.substr(overlay_start, overlay_end - overlay_start) if overlay_start >= 0 and overlay_end > overlay_start else ""

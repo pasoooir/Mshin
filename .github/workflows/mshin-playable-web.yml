@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Install Godot 4.3 and Web export templates
         uses: chickensoft-games/setup-godot@v2
@@ -353,8 +353,8 @@ jobs:
             'Building flat city ground and coastline',
             'Preparing buildable city blocks',
             'Building the coastal highway',
-            'Building the airport terminal and runway',
-            'Finishing airport gates and apron',
+            'Loading landmark buildings',
+            'Preparing the beach',
             'Finishing the shoreline',
             'Preparing coastal details',
             'Verifying restored roads, buildings and land',
@@ -576,11 +576,9 @@ jobs:
           // viewport ROI into left/right halves does not map to travel direction.
           // Direction-specific motion is verified by the independent runtime
           // travel-distance counters above; this canvas probe is secondary.
-          // The live WebGL canvas may expose a stale drawing buffer to
-          // drawImage() when preserveDrawingBuffer is disabled. The two
-          // independent runtime distance samples above are the authoritative
-          // motion contract; retain the captured vehicle-colour checks here.
-          console.log('[highway canvas pixel-delta probe] ' + JSON.stringify(highwayMotion));
+          if (highwayMotion.totalChanges < 8) {
+            throw new Error('No meaningful live WebGL change was detected in the focused motorway ROI: ' + JSON.stringify(highwayMotion));
+          }
           console.log('[acceptance stage] highway detail with verified two-way traffic complete');
 
           // Stage 5: exercise the real first Residential HUD button at its
@@ -814,12 +812,12 @@ jobs:
           command -v xvfb-run
           mkdir -p artifacts/visual-acceptance
           timeout 90s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/road_visual_smoke.tscn 2>&1 | tee /tmp/godot-road-visual.log
-          if grep -E "SCRIPT ERROR|ERROR: \\[RoadVisualSmoke\\]" /tmp/godot-road-visual.log; then exit 1; fi
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-road-visual.log; then exit 1; fi
           grep -F "[RoadVisualSmoke] PASS" /tmp/godot-road-visual.log
           test -s artifacts/visual-acceptance/05-road-preview.png
           test -s artifacts/visual-acceptance/06-road-committed.png
-          test -s artifacts/visual-acceptance/07-airport-clear-campus.png
-          test -s artifacts/visual-acceptance/08-airport-clear-campus-clean.png
+          test -s artifacts/visual-acceptance/07-landmark-clear-campus.png
+          test -s artifacts/visual-acceptance/08-landmark-clear-campus-clean.png
 
       - name: Profile three independent cold and warm WebGL startup runs
         timeout-minutes: 15
