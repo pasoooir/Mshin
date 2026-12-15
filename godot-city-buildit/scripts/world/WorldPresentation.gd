@@ -206,7 +206,7 @@ func _build_environment() -> void:
 	sky_material.sun_angle_max = 8.0
 	sky_material.use_debanding = true
 	sky_material.sky_cover = _create_sky_cloud_texture()
-	sky_material.sky_cover_modulate = Color(0.82, 0.90, 1.0, 0.22)
+	sky_material.sky_cover_modulate = Color(0.92, 0.97, 1.0, 0.18)
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -245,7 +245,7 @@ func _create_sky_cloud_texture() -> Texture2D:
 			var longitude := float(x) / float(WIDTH) * TAU
 			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
 			var cloud_alpha := smoothstep(0.08, 0.52, cloud_noise) * 0.68
-			image.set_pixel(x, y, Color(cloud_alpha, cloud_alpha, cloud_alpha, 1.0))
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, cloud_alpha))
 	return ImageTexture.create_from_image(image)
 
 func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Environment) -> void:
