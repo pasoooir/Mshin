@@ -1,0 +1,117 @@
+extends Node
+
+## Lightweight, Compatibility-renderer-safe time-of-day controller.
+## Weather effects are layered onto this manager in later implementation stages.
+
+@export_range(120.0, 1200.0, 30.0) var cycle_duration_seconds: float = 600.0
+@export var cycle_enabled: bool = true
+@export_range(0.0, 24.0, 0.25) var game_time_hours: float = 12.0
+
+const DAY_SKY_TOP := Color("#287BB0")
+const DAY_SKY_HORIZON := Color("#91C6E5")
+const NIGHT_SKY_TOP := Color("#071426")
+const NIGHT_SKY_HORIZON := Color("#1C3048")
+const TWILIGHT_HORIZON := Color("#E6A477")
+const DAY_AMBIENT_COLOR := Color("#D9E7F2")
+const NIGHT_AMBIENT_COLOR := Color("#71849E")
+const DAY_SUN_COLOR := Color("#FFF1D8")
+const TWILIGHT_SUN_COLOR := Color("#FFB879")
+
+var _scene_root: Node
+var _key_light: DirectionalLight3D
+var _fill_light: DirectionalLight3D
+var _world_environment: WorldEnvironment
+var _environment: Environment
+var _sky_material: ProceduralSkyMaterial
+var _last_bind_attempt_msec: int = 0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	call_deferred("_try_bind_scene")
+
+func _process(delta: float) -> void:
+	if cycle_enabled:
+		game_time_hours = fposmod(game_time_hours + (delta * 24.0 / maxf(cycle_duration_seconds, 1.0)), 24.0)
+	if not is_system_bound():
+		var now := Time.get_ticks_msec()
+		if now - _last_bind_attempt_msec >= 500:
+			_last_bind_attempt_msec = now
+			_try_bind_scene()
+	if is_system_bound():
+		_apply_time_of_day()
+
+func is_system_bound() -> bool:
+	return is_instance_valid(_key_light) and is_instance_valid(_environment) and is_instance_valid(_sky_material)
+
+func _try_bind_scene() -> void:
+	var scene := get_tree().current_scene
+	if is_instance_valid(scene):
+		bind_to_scene(scene)
+
+func bind_to_scene(scene_root: Node) -> bool:
+	if not is_instance_valid(scene_root):
+		return false
+	var world := scene_root.get_node_or_null("World")
+	if not is_instance_valid(world):
+		return false
+	var presentation := world.get_node_or_null("WorldPresentation")
+	var world_environment := presentation.get_node_or_null("WorldEnvironment") as WorldEnvironment if is_instance_valid(presentation) else null
+	var key_light := world.get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	var fill_light := world.get_node_or_null("FillLight") as DirectionalLight3D
+	if not is_instance_valid(world_environment) or world_environment.environment == null or not is_instance_valid(key_light):
+		return false
+	var sky := world_environment.environment.sky
+	if sky == null or not (sky.sky_material is ProceduralSkyMaterial):
+		return false
+	_scene_root = scene_root
+	_world_environment = world_environment
+	_environment = world_environment.environment
+	_sky_material = sky.sky_material as ProceduralSkyMaterial
+	_key_light = key_light
+	_fill_light = fill_light
+	_apply_time_of_day()
+	return true
+
+func set_time_hours(hours: float) -> void:
+	game_time_hours = fposmod(hours, 24.0)
+	if is_system_bound():
+		_apply_time_of_day()
+
+func set_cycle_enabled(enabled: bool) -> void:
+	cycle_enabled = enabled
+
+func _apply_time_of_day() -> void:
+	if not is_system_bound():
+		return
+	# Sunrise is 06:00, solar noon 12:00, and sunset 18:00.
+	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
+	var daylight := smoothstep(-0.16, 0.24, solar_phase)
+	var twilight := 1.0 - clampf(absf(solar_phase) / 0.34, 0.0, 1.0)
+	var sun_elevation := maxf(solar_phase, 0.0) * 68.0
+	var daytime_progress := clampf((game_time_hours - 6.0) / 12.0, 0.0, 1.0)
+	var sun_azimuth := lerpf(-105.0, 75.0, daytime_progress)
+
+	_key_light.rotation_degrees = Vector3(-sun_elevation, sun_azimuth, 0.0)
+	_key_light.light_energy = lerpf(0.015, 1.15, daylight)
+	_key_light.light_color = TWILIGHT_SUN_COLOR.lerp(DAY_SUN_COLOR, daylight)
+	_key_light.light_color = _key_light.light_color.lerp(TWILIGHT_SUN_COLOR, twilight * 0.72)
+	_key_light.shadow_enabled = true
+
+	if is_instance_valid(_fill_light):
+		_fill_light.light_energy = lerpf(0.10, 0.34, daylight)
+		_fill_light.shadow_enabled = false
+
+	var top_color := NIGHT_SKY_TOP.lerp(DAY_SKY_TOP, daylight)
+	var horizon_color := NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, daylight)
+	horizon_color = horizon_color.lerp(TWILIGHT_HORIZON, twilight * 0.72)
+	top_color = top_color.lerp(Color("#253B59"), twilight * 0.24)
+	_sky_material.sky_top_color = top_color
+	_sky_material.sky_horizon_color = horizon_color
+	# Keep both lower-hemisphere colors continuous with the horizon to avoid
+	# the detached gray ground band seen at the coastal horizon.
+	_sky_material.ground_horizon_color = horizon_color
+	_sky_material.ground_bottom_color = horizon_color
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_environment.ambient_light_energy = lerpf(0.22, 0.72, daylight)
+	_environment.fog_light_color = horizon_color
+	_environment.fog_density = lerpf(0.0009, 0.00055, daylight)
