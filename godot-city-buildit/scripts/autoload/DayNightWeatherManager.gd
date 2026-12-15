@@ -193,10 +193,8 @@ func _apply_time_of_day() -> void:
 			horizon_color = horizon_color.lerp(Color("#B7C2C8"), 0.48)
 	_sky_material.sky_top_color = top_color
 	_sky_material.sky_horizon_color = horizon_color
-	# Keep both lower-hemisphere colors continuous with the horizon to avoid
-	# the detached gray ground band seen at the coastal horizon.
-	# Keep the sky and lower hemisphere distinct. Matching both ground colors
-	# to the bright sky horizon made a broad pale band behind the mountains.
+	# Keep the lower hemisphere darker than the sky horizon so the coastal
+	# skyline retains a clear silhouette without a detached gray ground band.
 	_sky_material.ground_horizon_color = horizon_color.darkened(0.22)
 	_sky_material.ground_bottom_color = NIGHT_SKY_TOP.lerp(Color("#15283A"), daylight)
 	_sky_material.sky_energy_multiplier = lerpf(0.76, 0.84, daylight)
