@@ -82,6 +82,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-celestial-visuals.log; then exit 1; fi
           grep -F "[CelestialVisualsSmoke] PASS" /tmp/godot-celestial-visuals.log
 
+      - name: Night building emissive lights smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/NightBuildingLightsSmoke.gd 2>&1 | tee /tmp/godot-night-building-lights.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-night-building-lights.log; then exit 1; fi
+          grep -F "[NightBuildingLightsSmoke] PASS" /tmp/godot-night-building-lights.log
+
       - name: Startup profiler timing contract smoke test
         run: |
           set -o pipefail
