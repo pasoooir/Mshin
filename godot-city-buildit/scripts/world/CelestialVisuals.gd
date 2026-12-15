@@ -3,7 +3,7 @@ class_name MshinCelestialVisuals
 
 ## Batched, low-cost moon and star visuals for the GL Compatibility renderer.
 
-const STAR_COUNT := 1024
+const STAR_COUNT := 640
 const SKY_RADIUS := 850.0
 
 var _camera: Camera3D
@@ -62,7 +62,7 @@ func get_sun_visibility(daylight: float) -> float:
 
 func get_star_visibility(daylight: float) -> float:
 	# Stars fade out before sunrise instead of remaining visible into daylight.
-	return smoothstep(0.72, 0.96, 1.0 - clampf(daylight, 0.0, 1.0))
+	return smoothstep(0.94, 0.995, 1.0 - clampf(daylight, 0.0, 1.0))
 
 func get_moon_visibility(daylight: float) -> float:
 	return smoothstep(0.30, 0.80, 1.0 - clampf(daylight, 0.0, 1.0))
@@ -139,7 +139,7 @@ func _create_star_field() -> void:
 		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
 		# Stars must resolve to several pixels on mobile WebGL captures; the
 		# previous sub-pixel spheres were effectively invisible at the sky radius.
-		var scale := rng.randf_range(6.0, 9.5)
+		var scale := rng.randf_range(2.8, 4.2)
 		var basis := Basis().scaled(Vector3.ONE * scale)
 		multimesh.set_instance_transform(index, Transform3D(basis, direction * SKY_RADIUS))
 		multimesh.set_instance_color(index, Color(0.82, 0.90, 1.0, rng.randf_range(0.58, 1.0)))
@@ -175,19 +175,30 @@ func _update_star_twinkle() -> void:
 
 
 func _create_sun() -> void:
-	var sun_mesh := SphereMesh.new()
-	sun_mesh.radius = 24.0
-	sun_mesh.height = 36.0
-	sun_mesh.radial_segments = 20
-	sun_mesh.rings = 12
+	# A camera-facing circular disc avoids the faceted/square-looking tiny
+	# sphere produced by Compatibility at mobile WebGL resolution.
+	const DISC_SIZE := 64
+	var image := Image.create(DISC_SIZE, DISC_SIZE, false, Image.FORMAT_RGBA8)
+	for y in range(DISC_SIZE):
+		for x in range(DISC_SIZE):
+			var uv := Vector2((float(x) + 0.5) / DISC_SIZE, (float(y) + 0.5) / DISC_SIZE)
+			var distance := uv.distance_to(Vector2(0.5, 0.5)) * 2.0
+			var alpha := 1.0 - smoothstep(0.72, 1.0, distance)
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+	var disc_texture := ImageTexture.create_from_image(image)
 	_sun_material = StandardMaterial3D.new()
 	_sun_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_sun_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_sun_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sun_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_sun_material.billboard_keep_scale = true
+	_sun_material.albedo_texture = disc_texture
 	_sun_material.albedo_color = Color(1.0, 0.95, 0.82, 0.0)
 	_sun_material.emission_enabled = true
 	_sun_material.emission = Color("#FFF0C8")
 	_sun_material.emission_energy_multiplier = 0.0
+	var sun_mesh := QuadMesh.new()
+	sun_mesh.size = Vector2.ONE * 48.0
 	sun_mesh.material = _sun_material
 	_sun = MeshInstance3D.new()
 	_sun.name = "SunDisc"
