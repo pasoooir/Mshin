@@ -64,17 +64,15 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	particles.emitting = true
 	particles.visibility_aabb = AABB(Vector3(-48.0, -30.0, -48.0), Vector3(96.0, 65.0, 96.0))
 
-	var process_material := ParticleProcessMaterial.new()
-	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process_material.emission_box_extents = Vector3(42.0, 8.0, 42.0)
-	process_material.direction = Vector3(0.0, -1.0, 0.0)
-	process_material.spread = 8.0 if is_snow else 3.0
-	process_material.initial_velocity_min = 1.8 if is_snow else 25.0
-	process_material.initial_velocity_max = 3.4 if is_snow else 34.0
-	process_material.gravity = Vector3(0.0, -1.4 if is_snow else -8.0, 0.0)
-	process_material.scale_min = 0.8 if is_snow else 0.75
-	process_material.scale_max = 1.3 if is_snow else 1.2
-	particles.process_material = process_material
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	particles.emission_box_extents = Vector3(42.0, 8.0, 42.0)
+	particles.direction = Vector3(0.0, -1.0, 0.0)
+	particles.spread = 8.0 if is_snow else 3.0
+	particles.initial_velocity_min = 1.8 if is_snow else 25.0
+	particles.initial_velocity_max = 3.4 if is_snow else 34.0
+	particles.gravity = Vector3(0.0, -1.4 if is_snow else -8.0, 0.0)
+	particles.scale_amount_min = 0.8 if is_snow else 0.75
+	particles.scale_amount_max = 1.3 if is_snow else 1.2
 
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.11, 0.11) if is_snow else Vector2(0.035, 0.72)
