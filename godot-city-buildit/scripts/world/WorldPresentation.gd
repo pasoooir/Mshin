@@ -1534,7 +1534,9 @@ func _add_harbor_box(parent: Node3D, node_name: String, box_position: Vector3, d
 	parent.add_child(instance)
 
 func _build_sunlight() -> void:
-	add_child(_create_warm_fill_light())
+	# DayNightWeatherManager animates the scene-level FillLight. Do not add a
+	# second static directional light here: it would illuminate the city at night.
+	return
 
 
 func _create_warm_fill_light() -> DirectionalLight3D:
