@@ -327,37 +327,112 @@ func _create_mountain_backdrop() -> void:
 			int(wall.width) + int(wall.depth)
 		)
 		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		material.vertex_color_use_as_albedo = true
 		material.roughness = 1.0
+		material.metallic = 0.0
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		ridge.material_override = material
 		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ridge)
+		_create_mountain_slope_trees(ridge, wall, int(wall.width) + int(wall.depth))
+
+
+func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_value: int) -> void:
+	# One compact low-poly tree batch per ridge; instances are baked into the
+	# existing mountain slope and cast no shadows to keep mobile rendering cheap.
+	const TREE_COUNT := 12
+	var width := float(wall.width)
+	var depth := float(wall.depth)
+	var height := float(wall.height)
+	var inward_sign := 1.0
+	if str(wall.name) in ["SouthPerimeter", "EastPerimeter"]:
+		inward_sign = -1.0
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.11
+	trunk_mesh.bottom_radius = 0.17
+	trunk_mesh.height = 1.8
+	trunk_mesh.radial_segments = 5
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.0
+	crown_mesh.bottom_radius = 1.25
+	crown_mesh.height = 4.2
+	crown_mesh.radial_segments = 6
+	var trunk_material := StandardMaterial3D.new()
+	trunk_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trunk_material.albedo_color = Color("#60452F")
+	var crown_material := StandardMaterial3D.new()
+	crown_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	crown_material.vertex_color_use_as_albedo = true
+	var trunks := MultiMeshInstance3D.new()
+	trunks.name = "MountainSlopeTreeTrunks"
+	trunks.multimesh = MultiMesh.new()
+	trunks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.multimesh.mesh = trunk_mesh
+	trunks.multimesh.instance_count = TREE_COUNT
+	trunks.material_override = trunk_material
+	var crowns := MultiMeshInstance3D.new()
+	crowns.name = "MountainSlopeTreeCrowns"
+	crowns.multimesh = MultiMesh.new()
+	crowns.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	crowns.multimesh.use_colors = true
+	crowns.multimesh.mesh = crown_mesh
+	crowns.multimesh.instance_count = TREE_COUNT
+	crowns.material_override = crown_material
+	for index in range(TREE_COUNT):
+		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
+		var u := clampf(0.10 + ratio * 0.80 + sin(float(index + seed_value) * 0.31) * 0.025, 0.06, 0.94)
+		var depth_ratio := 0.5 + inward_sign * 0.25
+		var peak_shape := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
+		var ridge_height := height * peak_shape * pow(maxf(0.0, sin(depth_ratio * PI)), 0.92)
+		var local_x := (u - 0.5) * width
+		var local_z := (depth_ratio - 0.5) * depth
+		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
+		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
+		trunks.multimesh.set_instance_transform(index, Transform3D(trunk_basis, trunk_origin))
+		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
+		crowns.multimesh.set_instance_transform(index, Transform3D(crown_basis, crown_origin))
+		var green := Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0)
+		crowns.multimesh.set_instance_color(index, green)
+	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ridge.add_child(trunks)
+	ridge.add_child(crowns)
 
 
 func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
-	const SEGMENTS := 40
-	const ROWS := 10
+	# A denser but still inexpensive grid adds controlled terrain breakup while
+	# keeping the exact ridge footprint and maximum height unchanged.
+	const SEGMENTS := 64
+	const ROWS := 16
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	for row in range(ROWS + 1):
 		var depth_ratio := float(row) / float(ROWS)
-		var depth_shape := sin(depth_ratio * PI)
+		var center_profile := sin(depth_ratio * PI)
 		for segment in range(SEGMENTS + 1):
 			var u := float(segment) / float(SEGMENTS)
 			var x := (u - 0.5) * width
-			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
-			# Keep substantial peak height at both ends of each wall. The former
-			# zero-height envelope tapered every ridge to ground at the rectangle
-			# corners, leaving diagonal horizon views with no visible mountain.
-			var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
-			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
-			var peak_shape := peak_envelope * secondary_peaks * (0.88 + peak_noise)
-			var y := height * peak_shape * depth_shape
+			# Irregular ridgeline: broad shoulders plus smaller, non-repeating
+			# secondary summits. The envelope never falls below the old corner
+			# coverage, so the four perimeter walls remain continuous.
+			var broad_variation := sin(u * 11.3 + float(seed_value) * 0.071) * 0.12
+			var medium_variation := cos(u * 23.7 + float(seed_value) * 0.113) * 0.07
+			var fine_variation := sin(u * 47.1 + float(seed_value) * 0.037) * 0.03
+			var peak_envelope := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
+			var peak_shape := clampf(peak_envelope * (0.94 + broad_variation + medium_variation + fine_variation), 0.62, 1.0)
+			# Slightly asymmetric cross-slope erosion breaks the smooth,
+			# identical front/back profile without changing the ridge bounds.
+			var slope_exponent := 0.88 + 0.18 * sin(u * 8.7 + float(seed_value) * 0.09)
+			var cross_profile := pow(maxf(center_profile, 0.0), slope_exponent)
+			var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.026 + cos(depth_ratio * 31.0 - u * 21.0 + float(seed_value) * 0.07) * 0.012
+			var normalized_height := clampf(peak_shape * cross_profile * (1.0 + cross_noise), 0.0, 1.0)
+			var y := height * normalized_height
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
-			colors.append(_mountain_color(clampf(y / maxf(height, 0.001), 0.0, 1.0)))
+			colors.append(_mountain_color(normalized_height, u, depth_ratio, seed_value))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(ROWS):
@@ -366,19 +441,36 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var b := a + 1
 			var c := a + SEGMENTS + 1
 			var d := c + 1
-			for vertex_index in [a, c, b, b, c, d]:
-				surface.set_color(colors[vertex_index])
+			var first_facet_tint := 0.94 + 0.12 * absf(sin(float(segment * 17 + row * 29 + seed_value) * 0.173))
+			for vertex_index in [a, c, b]:
+				surface.set_color(colors[vertex_index] * first_facet_tint)
+				surface.add_vertex(vertices[vertex_index])
+			var second_facet_tint := 0.94 + 0.12 * absf(cos(float(segment * 31 - row * 13 + seed_value) * 0.137))
+			for vertex_index in [b, c, d]:
+				surface.set_color(colors[vertex_index] * second_facet_tint)
 				surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
 	return surface.commit()
 
-func _mountain_color(height_ratio: float) -> Color:
-	if height_ratio < 0.22:
-		return GRASS.lerp(MOUNTAIN_DARK, height_ratio / 0.22)
-	if height_ratio < 0.42:
-		return MOUNTAIN_DARK.lerp(MOUNTAIN_MID, (height_ratio - 0.22) / 0.20)
-	if height_ratio < 0.72:
-		return MOUNTAIN_MID.lerp(MOUNTAIN_BODY, (height_ratio - 0.42) / 0.30)
-	if height_ratio < 0.91:
-		return MOUNTAIN_BODY.lerp(MOUNTAIN_BODY_LIGHT, (height_ratio - 0.72) / 0.19)
-	return MOUNTAIN_BODY_LIGHT.lerp(MOUNTAIN_PEAK, (height_ratio - 0.91) / 0.09)
+
+func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
+	var base: Color
+	if height_ratio < 0.18:
+		base = Color("#3E5D3F").lerp(Color("#4A5542"), height_ratio / 0.18)
+	elif height_ratio < 0.40:
+		base = Color("#4A5542").lerp(Color("#55564B"), (height_ratio - 0.18) / 0.22)
+	elif height_ratio < 0.70:
+		base = Color("#55564B").lerp(Color("#66645A"), (height_ratio - 0.40) / 0.30)
+	else:
+		base = Color("#66645A").lerp(Color("#777365"), (height_ratio - 0.70) / 0.30)
+	# Sparse deterministic mineral/soil variation prevents a single flat color
+	# band while remaining baked into vertex colors (no runtime textures).
+	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.055
+	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.028
+	return Color(
+		clampf(base.r + mineral_variation + warm_cool_variation, 0.0, 1.0),
+		clampf(base.g + mineral_variation * 0.72, 0.0, 1.0),
+		clampf(base.b + mineral_variation * 0.38 - warm_cool_variation * 0.35, 0.0, 1.0),
+		1.0
+	)
+
