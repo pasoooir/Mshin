@@ -55,23 +55,10 @@ func _configure_environment() -> void:
 	environment.tonemap_exposure = 0.92
 	environment.tonemap_white = 2.2
 
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.28
-	environment.glow_strength = 0.85
-	environment.glow_bloom = 0.08
-	environment.glow_hdr_threshold = 1.05
-	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	_set_if_supported(environment, "glow_hdr_scale", 1.6)
-	_set_if_supported(environment, "glow_hdr_luminance_cap", 12.0)
-
-	# Keep requested post-processing values configured for renderer portability.
-	# Godot 4.3 GL Compatibility does not render glow, SSAO or SSIL; additive
-	# glow blending and glow-strength controls are also ignored by this renderer.
-	environment.ssao_enabled = true
-	environment.ssao_radius = 1.2
-	environment.ssao_intensity = 1.5
-	environment.ssil_enabled = true
-	environment.ssil_intensity = 0.8
+	# Godot 4.3 Compatibility does not implement environment glow, SSAO or
+	# SSIL. Do not enable unsupported flags: they only emit startup warnings
+	# and have no visual effect. CelestialVisuals supplies its own lightweight
+	# sun/moon halo meshes for this renderer.
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.05
 	environment.adjustment_contrast = 1.08
