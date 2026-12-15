@@ -44,7 +44,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	if sun_7.y <= 0.0 or sun_7.y >= 0.5 or sun_12.y < 0.9 or absf(sun_18.y) > 0.02 or sun_0.y >= 0.0 or moon_0.y < 0.7:
+	if sun_7.y <= 0.0 or sun_7.y >= 0.5 or sun_12.y < 0.9 or absf(sun_18.y) > 0.02 or sun_0.y >= 0.0 or absf(moon_0.y - 0.5) > 0.02:
 		push_error("[CelestialVisualsSmoke] Solar and lunar bodies must follow realistic time-based elevations")
 		quit(1)
 		return
