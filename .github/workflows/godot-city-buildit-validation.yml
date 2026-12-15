@@ -61,6 +61,13 @@ jobs:
           godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
+      - name: Day/night lighting and sky transition smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/DayNightCycleSmoke.gd 2>&1 | tee /tmp/godot-day-night.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-day-night.log; then exit 1; fi
+          grep -F "[DayNightCycleSmoke] PASS" /tmp/godot-day-night.log
+
       - name: Startup profiler timing contract smoke test
         run: |
           set -o pipefail
