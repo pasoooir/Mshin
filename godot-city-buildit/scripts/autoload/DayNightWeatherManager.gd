@@ -1,7 +1,9 @@
 extends Node
 
 ## Lightweight, Compatibility-renderer-safe time-of-day controller.
-## Weather effects are layered onto this manager in later implementation stages.
+## Weather effects are created lazily after the production world environment is ready.
+
+const WeatherEffectsScript = preload("res://scripts/world/WeatherEffects.gd")
 
 @export_range(120.0, 1200.0, 30.0) var cycle_duration_seconds: float = 600.0
 @export var cycle_enabled: bool = true
@@ -24,6 +26,9 @@ var _world_environment: WorldEnvironment
 var _environment: Environment
 var _sky_material: ProceduralSkyMaterial
 var _last_bind_attempt_msec: int = 0
+var _weather_effects: Node
+var current_weather: String = "clear"
+signal weather_changed(weather: String)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -69,6 +74,12 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_sky_material = sky.sky_material as ProceduralSkyMaterial
 	_key_light = key_light
 	_fill_light = fill_light
+	if not is_instance_valid(_weather_effects):
+		_weather_effects = WeatherEffectsScript.new()
+		_weather_effects.name = "WeatherEffects"
+		scene_root.add_child(_weather_effects)
+		_weather_effects.call("configure", scene_root, _environment)
+		_weather_effects.call("set_weather", current_weather)
 	_apply_time_of_day()
 	return true
 
@@ -79,6 +90,16 @@ func set_time_hours(hours: float) -> void:
 
 func set_cycle_enabled(enabled: bool) -> void:
 	cycle_enabled = enabled
+
+func set_weather(weather: String) -> bool:
+	var normalized := weather.strip_edges().to_lower()
+	if not ["clear", "rain", "snow", "fog"].has(normalized):
+		return false
+	current_weather = normalized
+	if is_instance_valid(_weather_effects):
+		_weather_effects.call("set_weather", normalized)
+	weather_changed.emit(normalized)
+	return true
 
 func _apply_time_of_day() -> void:
 	if not is_system_bound():
@@ -114,4 +135,5 @@ func _apply_time_of_day() -> void:
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_environment.ambient_light_energy = lerpf(0.22, 0.72, daylight)
 	_environment.fog_light_color = horizon_color
-	_environment.fog_density = lerpf(0.0009, 0.00055, daylight)
+	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
+	_environment.fog_density = lerpf(0.0009, 0.00055, daylight) + weather_fog_boost
