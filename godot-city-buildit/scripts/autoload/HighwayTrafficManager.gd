@@ -10,7 +10,7 @@ const HIGHWAY_SPEED: float = 33.3333333
 const HIGHWAY_CRUISE_FACTORS: Array[float] = [0.88, 0.94, 0.91, 0.98, 0.90, 0.96, 0.99, 0.86, 0.95, 0.92, 1.00, 0.89]
 const VEHICLES_PER_DIRECTION: int = 12
 const TOTAL_HIGHWAY_VEHICLES: int = VEHICLES_PER_DIRECTION * 2
-const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
+const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.glb"
 const LANE_OFFSETS: Array[float] = [-5.55, -1.85, 1.85, 5.55]
 
 var _fleet: Array[TrafficVehicle] = []
@@ -23,7 +23,7 @@ var _highway_car_template: Dictionary = {}
 var _highway_car_materials: Dictionary = {}
 
 
-## Loads the FBX asset pack once and retains only one complete vehicle mesh.
+## Loads the GLB asset pack once and retains only one complete vehicle mesh.
 ## Each live car gets a lightweight MeshInstance3D that shares the imported Mesh.
 func get_highway_car_visual_template() -> Dictionary:
 	if not _highway_car_template.is_empty():
@@ -38,13 +38,13 @@ func get_highway_car_visual_template() -> Dictionary:
 	var packed_scene := ResourceLoader.load(HIGHWAY_CAR_SCENE_PATH) as PackedScene
 	StartupProfiler.end_stage("asset.highway_car_resource_load", {"path": HIGHWAY_CAR_SCENE_PATH, "loaded": packed_scene != null})
 	if packed_scene == null:
-		push_error("[HighwayTrafficManager] Highway car FBX did not import as a PackedScene.")
+		push_error("[HighwayTrafficManager] Highway car GLB did not import as a PackedScene.")
 		return {}
 	StartupProfiler.begin_stage("asset.highway_car_template_extract")
 	var imported_model := packed_scene.instantiate() as Node3D
 	if imported_model == null:
 		StartupProfiler.end_stage("asset.highway_car_template_extract", {"success": false})
-		push_error("[HighwayTrafficManager] Highway car FBX root must be Node3D.")
+		push_error("[HighwayTrafficManager] Highway car GLB root must be Node3D.")
 		return {}
 	var mesh_nodes: Array[MeshInstance3D] = []
 	_collect_highway_template_meshes(imported_model, mesh_nodes)
@@ -69,7 +69,7 @@ func get_highway_car_visual_template() -> Dictionary:
 	if selected_mesh == null or selected_bounds.size.length_squared() <= 0.0001:
 		imported_model.free()
 		StartupProfiler.end_stage("asset.highway_car_template_extract", {"success": false, "source_mesh_nodes": mesh_nodes.size()})
-		push_error("[HighwayTrafficManager] FBX car pack contains no usable individual vehicle mesh.")
+		push_error("[HighwayTrafficManager] GLB car pack contains no usable individual vehicle mesh.")
 		return {}
 	var selected_mesh_name := selected_mesh.name
 	_highway_car_template = {
@@ -84,7 +84,7 @@ func get_highway_car_visual_template() -> Dictionary:
 		"source_mesh_nodes": mesh_nodes.size(),
 		"selected_mesh": selected_mesh_name
 	})
-	print("[HighwayTrafficManager] Shared FBX car template ready; source_mesh_nodes=%d selected=%s" % [mesh_nodes.size(), selected_mesh_name])
+	print("[HighwayTrafficManager] Shared GLB car template ready; source_mesh_nodes=%d selected=%s" % [mesh_nodes.size(), selected_mesh_name])
 	return _highway_car_template
 
 

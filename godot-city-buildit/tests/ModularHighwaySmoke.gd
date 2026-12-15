@@ -119,7 +119,7 @@ func _initialize() -> void:
 	_expect(traffic_vehicle_source.contains("civilian_palette") and traffic_vehicle_source.contains("origin_building_id"), "Residential cars must use stable, visibly varied body colours.")
 	# Reuse the manager source loaded above for the traffic rules contract.
 
-	_expect(highway_manager_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"') and highway_manager_source.contains("func get_highway_car_visual_template()") and highway_manager_source.contains("_highway_car_template"), "The imported Low Poly City Cars FBX must be loaded and cached once by the motorway manager.")
+	_expect(highway_manager_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.glb"') and highway_manager_source.contains("func get_highway_car_visual_template()") and highway_manager_source.contains("_highway_car_template"), "The imported Low Poly City Cars GLB must be loaded and cached once by the motorway manager.")
 	_expect(traffic_vehicle_source.contains('if vehicle_kind == "highway":') and traffic_vehicle_source.contains("_build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("else:\n\t\t\t_build_vehicle_mesh()"), "Only highway traffic must use the imported car model; civilian and emergency vehicles retain their existing visuals.")
 	_expect(traffic_vehicle_source.contains("func _build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_visual_template()") and traffic_vehicle_source.contains("mesh_instance.mesh = template[\"mesh\"] as Mesh") and traffic_vehicle_source.contains("shared_mesh") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_material(highway_direction)") and highway_manager_source.contains("func get_highway_car_material("), "Each motorway vehicle must share one imported Mesh and one of two directional materials while preserving per-car transforms.")
 	_expect(not traffic_vehicle_source.contains("packed_scene.instantiate()") and not traffic_vehicle_source.contains("func _normalize_highway_car_model("), "Motorway cars must not instantiate the full twelve-car FBX preview pack per vehicle.")
@@ -180,7 +180,7 @@ func _expect(condition: bool, message: String) -> void:
 
 
 func _verify_highway_car_asset() -> void:
-	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
+	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.glb"
 	_expect(ResourceLoader.exists(asset_path), "The imported highway car FBX must be available to Godot at runtime.")
 	if not ResourceLoader.exists(asset_path):
 		return
