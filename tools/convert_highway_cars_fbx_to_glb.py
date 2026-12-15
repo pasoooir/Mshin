@@ -12,7 +12,15 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 # Blender 5 removed the legacy use_custom_normals operator property.
 # Let the importer preserve FBX normals using its supported defaults.
 # Blender 5 FBX importer no longer exposes legacy orientation flags.
-bpy.ops.import_scene.fbx(filepath=source)
+# Blender 5's FBX importer expects the file-browser collection even in
+# background execution. Supplying directory/files avoids the missing
+# ImportFBX.files attribute triggered by filepath-only invocation.
+bpy.ops.import_scene.fbx(
+    "EXEC_DEFAULT",
+    filepath=source,
+    directory=os.path.dirname(source) + os.sep,
+    files=[{"name": os.path.basename(source)}],
+)
 
 # FBX packs may contain unnamed helper nodes and non-rendering lights.
 # Keep the hierarchy and all mesh objects; normalize names and remove only lights/cameras.
