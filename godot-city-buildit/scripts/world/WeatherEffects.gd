@@ -25,7 +25,6 @@ func configure(scene_root: Node, environment: Environment) -> void:
 	_snow = _create_precipitation_emitter("SnowParticles", SNOW_AMOUNT, true)
 	add_child(_rain)
 	add_child(_snow)
-	set_weather("clear")
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(_camera):
