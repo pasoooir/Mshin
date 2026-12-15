@@ -962,6 +962,17 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.62;
 }
+// Directional-light specular is intentionally explicit: it creates a readable,
+// moving sun path across the ocean instead of relying only on static wave glints.
+void light() {
+	float n_dot_l = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * n_dot_l * ATTENUATION;
+	vec3 half_vector = normalize(LIGHT + VIEW);
+	float exponent = mix(150.0, 24.0, clamp(ROUGHNESS, 0.12, 0.80));
+	float sun_glint = pow(max(dot(NORMAL, half_vector), 0.0), exponent);
+	float view_fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * sun_glint * (0.72 + view_fresnel * 0.28) * ATTENUATION * 2.2;
+}
 """
 	var material := ShaderMaterial.new()
 	material.shader = shader
