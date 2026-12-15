@@ -444,8 +444,9 @@ func _ready() -> void:
 		"Color(\"#2F4A38\")",
 		"Color(\"#7A8A85\")",
 		"func _configure_environment() -> void:",
-		"Color(\"#A8C5B0\")",
-		"Color(\"#B8C9C0\")",
+		"environment.background_mode = Environment.BG_SKY",
+		"environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY",
+		"environment.ambient_light_sky_contribution = 1.0",
 		"Environment.TONE_MAPPER_FILMIC",
 		"environment.glow_intensity = 0.28",
 		"environment.ssao_enabled = true",
@@ -455,6 +456,10 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Procedural coastal biome contract is incomplete: " + required_biome_contract)
 			get_tree().quit(1)
 			return
+	if biome_source.contains("environment.background_mode = Environment.BG_COLOR"):
+		push_error("[VisualPresentationSmoke] Coastal biome must not replace the dynamic sky with a flat-color background")
+		get_tree().quit(1)
+		return
 	var ground_material_start := world_source.find("func _create_natural_ground_material()")
 	var ground_material_end := world_source.find("\nfunc ", ground_material_start + 1)
 	ground_material_source = world_source.substr(ground_material_start, ground_material_end - ground_material_start if ground_material_end >= 0 else -1)
