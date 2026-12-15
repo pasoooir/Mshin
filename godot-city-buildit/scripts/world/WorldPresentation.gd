@@ -2,6 +2,7 @@ extends Node3D
 
 var _road_system_cache: Node
 var _highway_asphalt_material: StandardMaterial3D
+var _terrain_material: StandardMaterial3D
 
 func _is_low_graphics() -> bool:
 	return GraphicsSettingsManager.quality == "low"
@@ -329,8 +330,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var terrain := MeshInstance3D.new()
 	terrain.name = "NaturalTerrain"
 	terrain.mesh = surface.commit()
-	var terrain_material := _create_natural_ground_material()
-	terrain.material_override = terrain_material
+	_terrain_material = _create_natural_ground_material()
+	terrain.material_override = _terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	if not rebuild_coastal_water:
@@ -847,6 +848,10 @@ func _create_sand_texture() -> Texture2D:
 
 
 func set_weather_surface_state(weather: String) -> void:
+	if is_instance_valid(_terrain_material):
+		# Snow settles as a light, cool blanket over the natural ground while
+		# road geometry receives its own separate coating.
+		_terrain_material.albedo_color = Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
 	if not is_instance_valid(_highway_asphalt_material):
 		return
 	match weather:
