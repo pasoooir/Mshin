@@ -33,5 +33,29 @@ func _initialize() -> void:
 		quit(1)
 		return
 	roads.free()
+
+	var presentation_script := load("res://scripts/world/WorldPresentation.gd") as Script
+	if presentation_script == null or not presentation_script.can_instantiate():
+		push_error("[WeatherSurfaceSmoke] WorldPresentation could not be loaded")
+		quit(1)
+		return
+	var presentation: Node = presentation_script.new() as Node
+	var terrain_material := StandardMaterial3D.new()
+	var highway_material := StandardMaterial3D.new()
+	presentation.set("_terrain_material", terrain_material)
+	presentation.set("_highway_asphalt_material", highway_material)
+	presentation.call("set_weather_surface_state", "snow")
+	if terrain_material.albedo_color != Color("#DDE8ED") or highway_material.albedo_color != Color("#D6E0E7"):
+		push_error("[WeatherSurfaceSmoke] Snow must cover terrain and highway surfaces")
+		presentation.free()
+		quit(1)
+		return
+	presentation.call("set_weather_surface_state", "clear")
+	if terrain_material.albedo_color != Color("#4A7C59") or highway_material.albedo_color != Color.WHITE:
+		push_error("[WeatherSurfaceSmoke] Clear weather must remove accumulated snow tint")
+		presentation.free()
+		quit(1)
+		return
+	presentation.free()
 	print("[WeatherSurfaceSmoke] PASS")
 	quit(0)
