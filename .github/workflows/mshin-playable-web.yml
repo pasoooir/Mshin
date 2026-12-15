@@ -942,11 +942,17 @@ jobs:
               return {
                 weather: new URLSearchParams(frame.location.search).get('mshin_weather'),
                 time: new URLSearchParams(frame.location.search).get('mshin_time'),
+                runtime: frame.__mshinWeatherState || null,
                 canvas: { width: canvas.width, height: canvas.height }
               };
             });
-            if (weatherState.weather !== weatherCase.weather || weatherState.time !== '12') {
-              throw new Error('Weather acceptance override was not applied: ' + JSON.stringify(weatherState));
+            if (weatherState.weather !== weatherCase.weather || weatherState.time !== '12'
+              || weatherState.runtime?.weather !== weatherCase.weather
+              || (weatherCase.weather === 'rain' && !weatherState.runtime.rain_emitting)
+              || (weatherCase.weather === 'snow' && !weatherState.runtime.snow_emitting)
+              || (weatherCase.weather === 'fog' && weatherState.runtime.fog_density <= 0.0015)
+              || (weatherCase.weather === 'clear' && weatherState.runtime.fog_density >= 0.0004)) {
+              throw new Error('Production weather runtime did not apply the requested preset: ' + JSON.stringify(weatherState));
             }
             await capture('artifacts/visual-acceptance/weather-' + weatherCase.label + '.png');
             console.log('[weather visual capture] ' + JSON.stringify(weatherState));
