@@ -32,6 +32,7 @@ var _last_night_state: bool = false
 var _weather_effects: Node
 var _celestial_visuals: Node
 var current_weather: String = "clear"
+var _weather_acceptance_state_published := false
 signal weather_changed(weather: String)
 
 func _ready() -> void:
@@ -264,3 +265,23 @@ func _apply_time_of_day() -> void:
 		_celestial_visuals.call("update_time_of_day", game_time_hours, daylight, twilight)
 	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
 	_environment.fog_density = lerpf(0.00028, 0.00020, daylight) + weather_fog_boost
+	# Publish one authoritative runtime snapshot for the browser visual gate.
+	# This proves the preset reached the production manager and its real effects.
+	if OS.has_feature("web") and not _weather_acceptance_state_published:
+		var has_weather_override: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('mshin_weather')")
+		if has_weather_override == true:
+			var rain_emitting := false
+			var snow_emitting := false
+			if is_instance_valid(_weather_effects):
+				var rain_particles := _weather_effects.get_node_or_null("RainParticles") as CPUParticles3D
+				var snow_particles := _weather_effects.get_node_or_null("SnowParticles") as CPUParticles3D
+				rain_emitting = is_instance_valid(rain_particles) and rain_particles.emitting
+				snow_emitting = is_instance_valid(snow_particles) and snow_particles.emitting
+			var weather_state := {
+				"weather": current_weather,
+				"rain_emitting": rain_emitting,
+				"snow_emitting": snow_emitting,
+				"fog_density": _environment.fog_density
+			}
+			JavaScriptBridge.eval("window.__mshinWeatherState = " + JSON.stringify(weather_state))
+			_weather_acceptance_state_published = true
