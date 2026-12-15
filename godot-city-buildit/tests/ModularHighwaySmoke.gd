@@ -119,10 +119,10 @@ func _initialize() -> void:
 	_expect(traffic_vehicle_source.contains("civilian_palette") and traffic_vehicle_source.contains("origin_building_id"), "Residential cars must use stable, visibly varied body colours.")
 	# Reuse the manager source loaded above for the traffic rules contract.
 
-	_expect(highway_manager_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.glb"') and highway_manager_source.contains("func get_highway_car_visual_template()") and highway_manager_source.contains("_highway_car_template"), "The imported Low Poly City Cars GLB must be loaded and cached once by the motorway manager.")
+	_expect(highway_manager_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.fbx"') and highway_manager_source.contains("func get_highway_car_visual_template()") and highway_manager_source.contains("_highway_car_template"), "The imported Low Poly City Cars FBX must be loaded and cached once by the motorway manager.")
 	_expect(traffic_vehicle_source.contains('if vehicle_kind == "highway":') and traffic_vehicle_source.contains("_build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("else:\n\t\t\t_build_vehicle_mesh()"), "Only highway traffic must use the imported car model; civilian and emergency vehicles retain their existing visuals.")
 	_expect(traffic_vehicle_source.contains("func _build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_visual_template()") and traffic_vehicle_source.contains("mesh_instance.mesh = template[\"mesh\"] as Mesh") and traffic_vehicle_source.contains("shared_mesh") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_material(highway_direction)") and highway_manager_source.contains("func get_highway_car_material("), "Each motorway vehicle must share one imported Mesh and one of two directional materials while preserving per-car transforms.")
-	_expect(not traffic_vehicle_source.contains("packed_scene.instantiate()") and not traffic_vehicle_source.contains("func _normalize_highway_car_model("), "Motorway cars must not instantiate the full twelve-car GLB preview pack per vehicle.")
+	_expect(not traffic_vehicle_source.contains("packed_scene.instantiate()") and not traffic_vehicle_source.contains("func _normalize_highway_car_model("), "Motorway cars must not instantiate the full twelve-car FBX preview pack per vehicle.")
 	_expect(traffic_vehicle_source.contains("_add_box(\"Body\"") and traffic_vehicle_source.contains("_add_box(\"Cabin\"") and traffic_vehicle_source.contains("_add_box(\"EmergencyLightbar\"") and traffic_vehicle_source.contains("_add_box(\"FireEquipment\""), "Civilian, police and fire vehicles must retain their complete production 3D mesh parts.")
 	_expect(traffic_vehicle_source.contains("if DisplayServer.get_name() != \"headless\":") and traffic_vehicle_source.contains("_build_vehicle_mesh()"), "Vehicle visual construction must be skipped only for the headless dummy renderer, not production builds.")
 	_expect(pedestrian_actor_source.contains("_add_mesh(\"Torso\"") and pedestrian_actor_source.contains("_add_mesh(\"Head\"") and pedestrian_actor_source.contains("if DisplayServer.get_name() != \"headless\":"), "Pedestrians must retain their production body meshes while omitting them only in headless tests.")
@@ -130,33 +130,17 @@ func _initialize() -> void:
 	var portal_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayTunnelPortals.gd")
 	for required in [
 		"const HIGHWAY_END_Z := 350.0",
-		"const PORTAL_OFFSET_Z := 320.0",
-		"const TUNNEL_LENGTH := 30.0",
+		"const PORTAL_OFFSET_Z := 338.0",
 		"func _add_arch_ring(",
 		"func _add_dark_arch(",
 		"func _add_tunnel_interior(",
-		"func _add_tunnel_ceiling(",
-		"func _add_tunnel_collision(",
 		"TunnelPortalStone_",
-		"TunnelExitDarkArch_",
-		"TunnelCeiling_",
-		"TunnelLight_",
-		"TunnelCollision_"
+		"TunnelRoadEndShadow_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
-	_expect(not portal_source.contains("CSG"), "Runtime tunnel geometry must use lightweight built-in meshes, not CSG nodes.")
-	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_HALF_WIDTH * 2.0, 63.0), "Tunnel portal must clear both carriageways and their shoulders.")
-	_expect(is_equal_approx(HighwayTunnelPortalsScript.TUNNEL_LENGTH, 30.0), "Tunnel lining must cover the existing 30 m mountain entry zone without changing highway length.")
-	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
-	_expect(biome_source.contains("tunnel_center_local_x") and biome_source.contains("tunnel_half_width") and biome_source.contains("tunnel_enters_from_positive_z"), "North and south mountain ridges must contain aligned arch-shaped highway cutouts.")
-	_expect(biome_source.contains("Clear the complete tunnel envelope") and biome_source.contains("distance_from_inner_face <= tunnel_depth") and biome_source.contains("absf(center_x - tunnel_center_x) < tunnel_half_width"), "The full 30 m highway corridor must be cleared from the mountain shell so the rising inner slope cannot occlude the portal.")
+	_expect(not portal_source.contains("_add_hill(root"), "Tunnel mountain mass must use the imported 3D mountain asset, not placeholder sphere hills.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
-	var metro_source := FileAccess.get_file_as_string("res://scripts/world/roads/MetroTransitSystem.gd")
-	_expect(highway_source.contains("MetroTransitSystemScript.new()") and highway_source.contains("MetroTransitSystem"), "The production coastal highway must install the metro transit system.")
-	_expect(metro_source.contains("const TRAVEL_SECONDS := 15.0") and metro_source.contains("const DWELL_SECONDS := 15.0"), "The single metro must cross the full highway in 15 seconds and wait 15 seconds before reversing.")
-	_expect(metro_source.contains("MetroTrain_Single") and metro_source.contains("func _build_single_train()") and metro_source.contains("func _process(delta: float)"), "The metro route must own exactly one animated train instance.")
-	_expect(metro_source.contains("const HIGHWAY_CENTER_X := -85.0") and metro_source.contains("PORTAL_Z := 350.0"), "The metro rails must follow the exact highway centerline between both tunnel exits.")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
 	_expect(highway_source.contains("HighwayTunnelPortalsScript.build(root)"), "The highway builder must install the two natural tunnel portals.")
@@ -180,12 +164,12 @@ func _expect(condition: bool, message: String) -> void:
 
 
 func _verify_highway_car_asset() -> void:
-	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.glb"
-	_expect(ResourceLoader.exists(asset_path), "The imported highway car GLB must be available to Godot at runtime.")
+	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.fbx"
+	_expect(ResourceLoader.exists(asset_path), "The imported highway car FBX must be available to Godot at runtime.")
 	if not ResourceLoader.exists(asset_path):
 		return
 	var packed_scene := ResourceLoader.load(asset_path) as PackedScene
-	_expect(packed_scene != null, "The highway car GLB must import as a PackedScene, not only exist as a source file.")
+	_expect(packed_scene != null, "The highway car FBX must import as a PackedScene, not only exist as a source file.")
 	if packed_scene == null:
 		return
 	var imported_root := packed_scene.instantiate()

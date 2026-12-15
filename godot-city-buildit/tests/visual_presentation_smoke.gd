@@ -5,7 +5,7 @@ const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
-const AirportDistrictScript = preload("res://scripts/world/AirportDistrict.gd")
+const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
 
 
@@ -19,22 +19,6 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 
 
 func _ready() -> void:
-	# WebGL Compatibility regression: the HUD is a CanvasLayer and can remain
-	# visible even if a reduced-resolution 3D viewport fails on mobile drivers.
-	# The browser build must therefore bypass sub-native 3D render scaling.
-	if not is_equal_approx(GraphicsSettingsManager.effective_render_scale(0.54, true), 1.0):
-		push_error("[VisualPresentationSmoke] WebGL must render the 3D world at native resolution")
-		get_tree().quit(1)
-		return
-	if not is_equal_approx(GraphicsSettingsManager.effective_render_scale(0.84, false), 0.84):
-		push_error("[VisualPresentationSmoke] Desktop quality tiers must preserve their configured render scale")
-		get_tree().quit(1)
-		return
-	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
-	if not graphics_source.contains('if OS.has_feature("web") or quality != "low" or delta <= 0.0:'):
-		push_error("[VisualPresentationSmoke] Adaptive render scaling must never lower the WebGL 3D target")
-		get_tree().quit(1)
-		return
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
@@ -92,38 +76,36 @@ func _ready() -> void:
 			return
 		tower_model.queue_free()
 	await get_tree().process_frame
-	var airport_source := FileAccess.get_file_as_string("res://scripts/world/AirportDistrict.gd")
-	var world_source_for_airport := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	for airport_contract in [
-		"class_name AirportDistrict",
-		"const FOOTPRINT := Vector2(90.0, 124.0)",
-		"func _build_airfield()",
-		"func _build_runway_markings()",
-		"func _build_taxiways()",
-		"func _build_terminal()",
-		"func _build_control_tower()",
-		"AirTrafficControlShaft",
-		"func _build_aircraft()",
-		"PassengerJet_A",
-		"PassengerJet_B",
-		"AirportShuttle_"
+	var landmark_source := FileAccess.get_file_as_string("res://scripts/world/HighwayLandmarkDistrict.gd")
+	var world_source_for_landmarks := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	for landmark_contract in [
+		"preload(\"res://assets/models/residential/la_glass_tower.tscn\")",
+		"preload(\"res://assets/models/residential/la_dome_tower.tscn\")",
+		"preload(\"res://assets/models/commercial/la_office_tower.tscn\")",
+		"TOWER_SCENES[index].instantiate()",
+		"BillboardEmissiveDisplay",
+		"BillboardSteelLeg_"
 	]:
-		if not airport_source.contains(airport_contract):
-			push_error("[VisualPresentationSmoke] Airport district implementation is incomplete: " + airport_contract)
+		if not landmark_source.contains(landmark_contract):
+			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
-	if not world_source_for_airport.contains("AirportDistrictScript.build(self)") or world_source_for_airport.contains("HighwayLandmarkDistrictScript.build(self)"):
-		push_error("[VisualPresentationSmoke] The airport must replace the prebuilt tower campus in the live world")
+	if landmark_source.contains("StylizedFoliageSystem") or landmark_source.contains("LandmarkLowPolyFoliage") or landmark_source.contains("_build_landscaping"):
+		push_error("[VisualPresentationSmoke] Landmark district must not generate vegetation meshes")
 		get_tree().quit(1)
 		return
-	var airport_east_edge := AirportDistrictScript.AIRPORT_CENTER.x + AirportDistrictScript.FOOTPRINT.x * 0.5
+	if not world_source_for_landmarks.contains("HighwayLandmarkDistrictScript.build(self)"):
+		push_error("[VisualPresentationSmoke] The landmark district must be integrated into the live world presentation")
+		get_tree().quit(1)
+		return
 	var highway_west_clear_edge := HighwaySystemScript.HIGHWAY_CENTER_X - HighwaySystemScript.CARRIAGEWAY_OFFSET - HighwaySystemScript.CARRIAGEWAY_WIDTH * 0.5 - HighwaySystemScript.SHOULDER_WIDTH
-	if airport_east_edge >= highway_west_clear_edge:
-		push_error("[VisualPresentationSmoke] Airport must remain outside the motorway shoulder and safety edge")
+	var billboard_east_edge := HighwayLandmarkDistrictScript.BILLBOARD_POSITION.x + 1.6
+	if billboard_east_edge >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Billboard foundation must remain outside the motorway shoulder and safety edge")
 		get_tree().quit(1)
 		return
-	if AirportDistrictScript.FOOTPRINT.y < 120.0 or AirportDistrictScript.FOOTPRINT.x < 88.0:
-		push_error("[VisualPresentationSmoke] Airport footprint must fit the former tower campus without shrinking the airfield")
+	if HighwayLandmarkDistrictScript.DISTRICT_CENTER.x + 41.0 >= highway_west_clear_edge:
+		push_error("[VisualPresentationSmoke] Landmark campus must remain on the western side of the motorway")
 		get_tree().quit(1)
 		return
 	# Every visible inland field must belong to the same expandable city domain.

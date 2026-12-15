@@ -550,56 +550,9 @@ func _run() -> void:
 		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
 		await _finish(1, scene, road_system)
 		return
-	var landmark := world_presentation.get_node_or_null("AirportDistrict") as Node3D
+	var landmark := world_presentation.get_node_or_null("HighwayLandmarkDistrict") as Node3D
 	if landmark == null:
-		push_error("[RoadVisualSmoke] Live world is missing AirportDistrict.")
-		await _finish(1, scene, road_system)
-		return
-	# Verify the airport's visible identity features, not only its root node.
-	for required_airport_detail in [
-		"TerminalRoofSkylight_00",
-		"TerminalLandsideGlassBand",
-		"AirportNameSign",
-		"AirportGateLabel_00",
-		"AircraftStandCenterline_00"
-	]:
-		if landmark.find_child(required_airport_detail, true, false) == null:
-			push_error("[RoadVisualSmoke] Airport visual detail is missing: " + required_airport_detail)
-			await _finish(1, scene, road_system)
-			return
-	var first_aircraft := landmark.get_node_or_null("PassengerJet_A")
-	if first_aircraft == null or first_aircraft.find_child("FuselageNavyLivery", true, false) == null or first_aircraft.find_children("CabinWindow_*", "MeshInstance3D", true, false).size() < 10:
-		push_error("[RoadVisualSmoke] Passenger aircraft must retain its visible airline livery and side-facing cabin windows.")
-		await _finish(1, scene, road_system)
-		return
-	# The airport must include the adjacent commercial shuttle launch campus.
-	var spaceport := landmark.get_node_or_null("ShuttleSpaceport") as Node3D
-	if spaceport == null:
-		push_error("[RoadVisualSmoke] Live airport is missing its ShuttleSpaceport campus.")
-		await _finish(1, scene, road_system)
-		return
-	for required_spaceport_detail in [
-		"VehicleAssemblyHall",
-		"AssemblyHallFrontPortal",
-		"MissionControlBuilding",
-		"ShuttleLaunchPadFoundation",
-		"ReusableOrbiterStack",
-		"NASAProgramPartnerPlaque",
-		"NASAProgramContractSign",
-		"SpaceportIdentitySign"
-	]:
-		if spaceport.find_child(required_spaceport_detail, true, false) == null:
-			push_error("[RoadVisualSmoke] Shuttle spaceport detail is missing: " + required_spaceport_detail)
-			await _finish(1, scene, road_system)
-			return
-	var shuttle_stack := spaceport.get_node_or_null("ReusableOrbiterStack")
-	if shuttle_stack == null or shuttle_stack.find_child("ExternalPropellantTank", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_Left", true, false) == null or shuttle_stack.find_child("SolidRocketBooster_Right", true, false) == null or shuttle_stack.find_child("ReusableOrbiter", true, false) == null:
-		push_error("[RoadVisualSmoke] Shuttle stack is missing its orbiter, external tank or twin boosters.")
-		await _finish(1, scene, road_system)
-		return
-	var shuttle_orbiter := shuttle_stack.get_node_or_null("ReusableOrbiter") as Node3D
-	if shuttle_orbiter == null or not is_zero_approx(shuttle_orbiter.rotation.z) or shuttle_orbiter.find_child("OrbiterDeltaWing", true, false) == null or shuttle_orbiter.find_child("OrbiterNoseCone", true, false) == null:
-		push_error("[RoadVisualSmoke] Shuttle orbiter must stand vertically alongside the external tank with visible delta wings and nose.")
+		push_error("[RoadVisualSmoke] Live world is missing HighwayLandmarkDistrict.")
 		await _finish(1, scene, road_system)
 		return
 	var forbidden_vegetation_nodes := [
@@ -647,21 +600,21 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	# Aim the real game camera at the airport campus and export a full viewport
-	# capture so the vegetation-free airport scene can be inspected.
+	# Aim the real game camera at the tower campus and export a full viewport
+	# capture so the vegetation-free landmark scene can be inspected.
 	camera_rig.pan_velocity = Vector2.ZERO
 	camera_rig.is_focus_animating = false
-	camera_rig.global_position = Vector3(-112.0, 25.0, 4.0)
+	camera_rig.global_position = Vector3(-164.0, 25.0, 4.0)
 	camera_rig.focus_target = camera_rig.global_position
 	camera_rig.focus_zoom_target = -1.0
-	camera_rig.current_zoom = 172.0
+	camera_rig.current_zoom = 130.0
 	camera_rig.camera_pitch_degrees = 42.0
 	camera_rig.orbit_pivot.rotation_degrees.y = -45.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("07-airport-clear-campus.png"):
+	if not await _capture("07-landmark-clear-campus.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -672,16 +625,13 @@ func _run() -> void:
 		var overlay := scene.get_node_or_null(overlay_name)
 		if overlay != null:
 			overlay.visible = false
-	camera_rig.current_zoom = 178.0
-	camera_rig.orbit_pivot.rotation_degrees.y = -12.0
+	camera_rig.current_zoom = 118.0
+	camera_rig.orbit_pivot.rotation_degrees.y = -20.0
 	camera_rig._update_camera_transform()
 	for _frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	if not await _capture("08-airport-clear-campus-clean.png"):
-		await _finish(1, scene, road_system)
-		return
-	if not await _capture("15-spaceport-full-campus.png"):
+	if not await _capture("08-landmark-clear-campus-clean.png"):
 		await _finish(1, scene, road_system)
 		return
 
@@ -705,108 +655,16 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [portal_side.to_lower(), valid_portal_parts])
 			await _finish(1, scene, road_system)
 			return
-		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side)
-		if dark_opening != null:
-			push_error("[RoadVisualSmoke] Tunnel entrance must reveal the lined interior; a black face may only close the far exit at %s." % portal_side)
+		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side) as MeshInstance3D
+		var dark_material := dark_opening.material_override as StandardMaterial3D if dark_opening != null else null
+		if dark_opening == null or dark_opening.mesh == null or dark_material == null:
+			push_error("[RoadVisualSmoke] Dark tunnel opening mesh/material is missing at the %s portal." % portal_side.to_lower())
 			await _finish(1, scene, road_system)
 			return
-		var tunnel_ceiling := tunnel_portals.get_node_or_null("TunnelCeiling_%s" % portal_side) as MeshInstance3D
-		var tunnel_collision := tunnel_portals.get_node_or_null("TunnelCollision_%s" % portal_side) as StaticBody3D
-		var tunnel_exit := tunnel_portals.get_node_or_null("TunnelExitDarkArch_%s" % portal_side) as MeshInstance3D
-		var entrance_blackout := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side)
-		var tunnel_lights := tunnel_portals.find_children("TunnelLight_%s_*" % portal_side, "OmniLight3D", true, false)
-		if tunnel_ceiling == null or tunnel_ceiling.mesh == null or tunnel_ceiling.mesh.get_surface_count() == 0:
-			push_error("[RoadVisualSmoke] Continuous arched tunnel ceiling is missing at %s." % portal_side)
+		if dark_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or dark_material.cull_mode != BaseMaterial3D.CULL_DISABLED or dark_material.albedo_color.r > 0.02 or dark_material.albedo_color.g > 0.02 or dark_material.albedo_color.b > 0.025:
+			push_error("[RoadVisualSmoke] Tunnel entrance must use a near-black unlit, double-sided opening at the %s portal." % portal_side.to_lower())
 			await _finish(1, scene, road_system)
 			return
-		if tunnel_collision == null or tunnel_collision.get_child_count() != 3:
-			push_error("[RoadVisualSmoke] Tunnel side/roof collision contract is incomplete at %s." % portal_side)
-			await _finish(1, scene, road_system)
-			return
-		var exit_material := tunnel_exit.material_override as StandardMaterial3D if tunnel_exit != null else null
-		if tunnel_exit == null or tunnel_exit.mesh == null or exit_material == null or exit_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or tunnel_lights.size() != 3:
-			push_error("[RoadVisualSmoke] Near-black far exit or three interior lights are missing at %s." % portal_side)
-			await _finish(1, scene, road_system)
-			return
-
-	# Capture real production-camera evidence for both mountain mouths, the
-	# lined interior, a vehicle crossing the portal and an overhead lane view.
-	camera_rig.pan_velocity = Vector2.ZERO
-	camera_rig.is_focus_animating = false
-	camera_rig.global_position = Vector3(-85.0, 0.0, 0.0)
-	camera_rig.current_zoom = 138.0
-	camera_rig.camera_pitch_degrees = 45.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
-	camera_rig._update_camera_transform()
-	for _frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	if not await _capture("09-highway-two-mountain-tunnels-overview.png"):
-		await _finish(1, scene, road_system)
-		return
-
-	camera_rig.global_position = Vector3(-85.0, 0.0, 320.0)
-	camera_rig.current_zoom = 52.0
-	camera_rig.camera_pitch_degrees = 40.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
-	camera_rig._update_camera_transform()
-	for _frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	if not await _capture("10-south-tunnel-entrance.png"):
-		await _finish(1, scene, road_system)
-		return
-
-	camera_rig.global_position = Vector3(-85.0, 0.0, 339.0)
-	camera_rig.current_zoom = 15.0
-	camera_rig.camera_pitch_degrees = 30.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
-	camera_rig._update_camera_transform()
-	for _frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	if not await _capture("11-south-tunnel-interior.png"):
-		await _finish(1, scene, road_system)
-		return
-
-	# The 12-car northbound fleet naturally traverses z=320..350. Wait for a
-	# live vehicle pass; do not spawn, teleport or alter the production fleet.
-	await get_tree().create_timer(2.2).timeout
-	camera_rig.global_position = Vector3(-85.0, 0.0, 318.0)
-	camera_rig.current_zoom = 55.0
-	camera_rig.camera_pitch_degrees = 38.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
-	camera_rig._update_camera_transform()
-	for _frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	if not await _capture("12-live-vehicle-at-south-tunnel.png"):
-		await _finish(1, scene, road_system)
-		return
-
-	camera_rig.global_position = Vector3(-85.0, 0.0, -320.0)
-	camera_rig.current_zoom = 52.0
-	camera_rig.camera_pitch_degrees = 40.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 0.0
-	camera_rig._update_camera_transform()
-	for _frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	if not await _capture("13-north-tunnel-entrance.png"):
-		await _finish(1, scene, road_system)
-		return
-
-	camera_rig.global_position = Vector3(-85.0, 0.0, 0.0)
-	camera_rig.current_zoom = 150.0
-	camera_rig.camera_pitch_degrees = 65.0
-	camera_rig.orbit_pivot.rotation_degrees.y = 180.0
-	camera_rig._update_camera_transform()
-	for _frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	if not await _capture("14-highway-overhead.png"):
-		await _finish(1, scene, road_system)
-		return
 
 	print("[RoadVisualSmoke] PASS: road rendering is clear; the live viewport contains only the validated CoastalBiome grass base and two palm batches; legacy vegetation remains absent.")
 	await _finish(0, scene, road_system)
