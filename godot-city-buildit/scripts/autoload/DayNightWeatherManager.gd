@@ -116,7 +116,7 @@ func _apply_time_of_day() -> void:
 	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
 	var daylight := smoothstep(-0.16, 0.24, solar_phase)
 	var twilight := 1.0 - clampf(absf(solar_phase) / 0.34, 0.0, 1.0)
-	var sun_elevation := maxf(solar_phase, 0.0) * 68.0
+	var sun_elevation := solar_phase * 68.0
 	var daytime_progress := clampf((game_time_hours - 6.0) / 12.0, 0.0, 1.0)
 	var sun_azimuth := lerpf(-105.0, 75.0, daytime_progress)
 
