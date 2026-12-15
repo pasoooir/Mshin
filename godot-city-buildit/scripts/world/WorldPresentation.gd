@@ -245,7 +245,7 @@ func _create_sky_cloud_texture() -> Texture2D:
 			var longitude := float(x) / float(WIDTH) * TAU
 			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
 			var cloud_alpha := smoothstep(0.12, 0.58, cloud_noise) * 0.24
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, cloud_alpha))
+			image.set_pixel(x, y, Color(cloud_alpha, cloud_alpha, cloud_alpha, 1.0))
 	return ImageTexture.create_from_image(image)
 
 func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Environment) -> void:
