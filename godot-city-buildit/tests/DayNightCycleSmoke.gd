@@ -37,7 +37,7 @@ func _run() -> void:
 	var coastal_biome := (load("res://scripts/world/CoastalBiome.gd") as GDScript).new() as Node3D
 	coastal_biome.name = "CoastalBiome"
 	presentation.add_child(coastal_biome)
-	coastal_biome.call("_configure_environment")
+	coastal_biome.call("build", presentation)
 	if environment.background_mode != Environment.BG_SKY:
 		push_error("[DayNightCycleSmoke] CoastalBiome must preserve the production BG_SKY background")
 		quit(1)
