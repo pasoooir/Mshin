@@ -1488,15 +1488,15 @@ func set_weather_surface_state(weather: String) -> void:
 			# Wet asphalt reflects the bright sky and sun without creating extra lights.
 			material.roughness = 0.28
 			material.metallic = 0.035
-			material.specular = 0.92
+			material.metallic_specular = 0.92
 		"snow":
 			material.roughness = 0.78
 			material.metallic = 0.0
-			material.specular = 0.42
+			material.metallic_specular = 0.42
 		_:
 			material.roughness = 0.97
 			material.metallic = 0.0
-			material.specular = 0.5
+			material.metallic_specular = 0.5
 
 
 func get_shared_asphalt_material() -> StandardMaterial3D:
