@@ -327,9 +327,10 @@ func _create_mountain_backdrop() -> void:
 			int(wall.width) + int(wall.depth)
 		)
 		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		material.vertex_color_use_as_albedo = true
 		material.roughness = 1.0
+		material.metallic = 0.0
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		ridge.material_override = material
 		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -337,27 +338,36 @@ func _create_mountain_backdrop() -> void:
 
 
 func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
-	const SEGMENTS := 40
-	const ROWS := 10
+	# A denser but still inexpensive grid adds controlled terrain breakup while
+	# keeping the exact ridge footprint and maximum height unchanged.
+	const SEGMENTS := 64
+	const ROWS := 16
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	for row in range(ROWS + 1):
 		var depth_ratio := float(row) / float(ROWS)
-		var depth_shape := sin(depth_ratio * PI)
+		var center_profile := sin(depth_ratio * PI)
 		for segment in range(SEGMENTS + 1):
 			var u := float(segment) / float(SEGMENTS)
 			var x := (u - 0.5) * width
-			var peak_noise := sin(u * 17.0 + float(seed_value) * 0.11) * 0.19 + cos(u * 31.0 + float(seed_value) * 0.07) * 0.09
-			# Keep substantial peak height at both ends of each wall. The former
-			# zero-height envelope tapered every ridge to ground at the rectangle
-			# corners, leaving diagonal horizon views with no visible mountain.
-			var peak_envelope := 0.62 + 0.38 * pow(maxf(0.0, sin(u * PI)), 0.82)
-			var secondary_peaks := 0.72 + 0.28 * absf(sin(u * PI * 3.2 + float(seed_value) * 0.17))
-			var peak_shape := peak_envelope * secondary_peaks * (0.88 + peak_noise)
-			var y := height * peak_shape * depth_shape
+			# Irregular ridgeline: broad shoulders plus smaller, non-repeating
+			# secondary summits. The envelope never falls below the old corner
+			# coverage, so the four perimeter walls remain continuous.
+			var broad_variation := sin(u * 11.3 + float(seed_value) * 0.071) * 0.075
+			var medium_variation := cos(u * 23.7 + float(seed_value) * 0.113) * 0.040
+			var fine_variation := sin(u * 47.1 + float(seed_value) * 0.037) * 0.018
+			var peak_envelope := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
+			var peak_shape := clampf(peak_envelope * (0.91 + broad_variation + medium_variation + fine_variation), 0.62, 1.0)
+			# Slightly asymmetric cross-slope erosion breaks the smooth,
+			# identical front/back profile without changing the ridge bounds.
+			var slope_exponent := 0.88 + 0.18 * sin(u * 8.7 + float(seed_value) * 0.09)
+			var cross_profile := pow(maxf(center_profile, 0.0), slope_exponent)
+			var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.018
+			var normalized_height := clampf(peak_shape * cross_profile * (1.0 + cross_noise), 0.0, 1.0)
+			var y := height * normalized_height
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
-			colors.append(_mountain_color(clampf(y / maxf(height, 0.001), 0.0, 1.0)))
+			colors.append(_mountain_color(normalized_height, u, depth_ratio, seed_value))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(ROWS):
@@ -371,6 +381,28 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 				surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
 	return surface.commit()
+
+
+func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
+	var base: Color
+	if height_ratio < 0.18:
+		base = Color("#526D49").lerp(Color("#59634A"), height_ratio / 0.18)
+	elif height_ratio < 0.40:
+		base = Color("#59634A").lerp(Color("#666657"), (height_ratio - 0.18) / 0.22)
+	elif height_ratio < 0.70:
+		base = Color("#666657").lerp(Color("#77766D"), (height_ratio - 0.40) / 0.30)
+	else:
+		base = Color("#77766D").lerp(Color("#89877C"), (height_ratio - 0.70) / 0.30)
+	# Sparse deterministic mineral/soil variation prevents a single flat color
+	# band while remaining baked into vertex colors (no runtime textures).
+	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.035
+	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.018
+	return Color(
+		clampf(base.r + mineral_variation + warm_cool_variation, 0.0, 1.0),
+		clampf(base.g + mineral_variation * 0.72, 0.0, 1.0),
+		clampf(base.b + mineral_variation * 0.38 - warm_cool_variation * 0.35, 0.0, 1.0),
+		1.0
+	)
 
 func _mountain_color(height_ratio: float) -> Color:
 	if height_ratio < 0.22:
