@@ -1,5 +1,6 @@
 extends SceneTree
 
+## Headless-safe contract and visibility-curve checks for celestial visuals.
 func _initialize() -> void:
 	call_deferred("_run")
 
