@@ -78,6 +78,7 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_key_light = key_light
 	_fill_light = fill_light
 	_apply_weather_surface_state(current_weather)
+	_apply_weather_effects(current_weather)
 	if DisplayServer.get_name() != "headless" and not is_instance_valid(_celestial_visuals):
 		_celestial_visuals = CelestialVisualsScript.new()
 		_celestial_visuals.name = "CelestialVisuals"
@@ -113,17 +114,24 @@ func set_weather(weather: String) -> bool:
 		return false
 	current_weather = normalized
 	_apply_weather_surface_state(normalized)
-	if normalized != "clear":
-		if not is_instance_valid(_weather_effects):
-			_weather_effects = WeatherEffectsScript.new()
-			_weather_effects.name = "WeatherEffects"
-			_scene_root.add_child(_weather_effects)
-			_weather_effects.call("configure", _scene_root, _environment)
-		_weather_effects.call("set_weather", normalized)
-	elif is_instance_valid(_weather_effects):
-		_weather_effects.call("set_weather", normalized)
+	if is_system_bound():
+		_apply_weather_effects(normalized)
 	weather_changed.emit(normalized)
 	return true
+
+func _apply_weather_effects(weather: String) -> void:
+	if not is_system_bound():
+		return
+	if weather == "clear":
+		if is_instance_valid(_weather_effects):
+			_weather_effects.call("set_weather", weather)
+		return
+	if not is_instance_valid(_weather_effects):
+		_weather_effects = WeatherEffectsScript.new()
+		_weather_effects.name = "WeatherEffects"
+		_scene_root.add_child(_weather_effects)
+		_weather_effects.call("configure", _scene_root, _environment)
+	_weather_effects.call("set_weather", weather)
 
 func _apply_weather_surface_state(weather: String) -> void:
 	if not is_instance_valid(_scene_root):
