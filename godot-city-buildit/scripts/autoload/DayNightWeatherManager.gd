@@ -47,6 +47,9 @@ func _process(delta: float) -> void:
 			_try_bind_scene()
 	if is_system_bound():
 		_apply_time_of_day()
+		# Slow sky rotation moves the procedural cloud cover without a shader
+		# animation loop or extra draw calls. The drift is intentionally subtle.
+		_environment.sky_rotation.y = fposmod(_environment.sky_rotation.y + delta * 0.00025, TAU)
 
 func is_system_bound() -> bool:
 	return is_instance_valid(_key_light) and is_instance_valid(_environment) and is_instance_valid(_sky_material)
@@ -201,6 +204,10 @@ func _apply_time_of_day() -> void:
 	_sky_material.ground_energy_multiplier = lerpf(0.34, 0.42, daylight)
 	_sky_material.sky_curve = 0.22
 	_sky_material.ground_curve = 0.08
+	var cloud_tint := Color("#B9D2E5").lerp(Color("#F4C9A6"), twilight * 0.72)
+	cloud_tint = cloud_tint.lerp(Color("#8292AC"), 1.0 - daylight)
+	var cloud_opacity := lerpf(0.08, 0.22, daylight)
+	_sky_material.sky_cover_modulate = Color(cloud_tint.r, cloud_tint.g, cloud_tint.b, cloud_opacity)
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	var ambient_energy := lerpf(0.22, 0.72, daylight)
