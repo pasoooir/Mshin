@@ -7,7 +7,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	var hud: Control = script.new() as Control
+	var hud: CanvasLayer = script.new() as CanvasLayer
 	var top_right := VBoxContainer.new()
 	top_right.name = "TopRight"
 	hud.add_child(top_right)
