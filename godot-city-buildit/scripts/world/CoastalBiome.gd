@@ -362,7 +362,7 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			# identical front/back profile without changing the ridge bounds.
 			var slope_exponent := 0.88 + 0.18 * sin(u * 8.7 + float(seed_value) * 0.09)
 			var cross_profile := pow(maxf(center_profile, 0.0), slope_exponent)
-			var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.018
+			var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.026 + cos(depth_ratio * 31.0 - u * 21.0 + float(seed_value) * 0.07) * 0.012
 			var normalized_height := clampf(peak_shape * cross_profile * (1.0 + cross_noise), 0.0, 1.0)
 			var y := height * normalized_height
 			var z := (depth_ratio - 0.5) * depth
@@ -376,8 +376,13 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var b := a + 1
 			var c := a + SEGMENTS + 1
 			var d := c + 1
-			for vertex_index in [a, c, b, b, c, d]:
-				surface.set_color(colors[vertex_index])
+			var first_facet_tint := 0.94 + 0.12 * absf(sin(float(segment * 17 + row * 29 + seed_value) * 0.173))
+			for vertex_index in [a, c, b]:
+				surface.set_color(colors[vertex_index] * first_facet_tint)
+				surface.add_vertex(vertices[vertex_index])
+			var second_facet_tint := 0.94 + 0.12 * absf(cos(float(segment * 31 - row * 13 + seed_value) * 0.137))
+			for vertex_index in [b, c, d]:
+				surface.set_color(colors[vertex_index] * second_facet_tint)
 				surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
 	return surface.commit()
