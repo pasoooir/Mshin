@@ -1486,14 +1486,18 @@ func set_weather_surface_state(weather: String) -> void:
 	match weather:
 		"rain":
 			# Wet asphalt reflects the bright sky and sun without creating extra lights.
+			material.albedo_color = Color("#AEBBC4")
 			material.roughness = 0.28
 			material.metallic = 0.035
 			material.metallic_specular = 0.92
 		"snow":
-			material.roughness = 0.78
+			# A thin cool-white coating keeps lane geometry readable beneath snowfall.
+			material.albedo_color = Color("#D6E0E7")
+			material.roughness = 0.88
 			material.metallic = 0.0
-			material.metallic_specular = 0.42
+			material.metallic_specular = 0.28
 		_:
+			material.albedo_color = Color.WHITE
 			material.roughness = 0.97
 			material.metallic = 0.0
 			material.metallic_specular = 0.5
