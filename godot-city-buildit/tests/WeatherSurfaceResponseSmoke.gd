@@ -42,16 +42,27 @@ func _initialize() -> void:
 	var presentation: Node = presentation_script.new() as Node
 	var terrain_material := StandardMaterial3D.new()
 	var highway_material := StandardMaterial3D.new()
+	var water_material: ShaderMaterial = presentation.call("_create_water_material") as ShaderMaterial
 	presentation.set("_terrain_material", terrain_material)
 	presentation.set("_highway_asphalt_material", highway_material)
+	presentation.set("_water_material", water_material)
 	presentation.call("set_weather_surface_state", "snow")
-	if terrain_material.albedo_color != Color("#DDE8ED") or highway_material.albedo_color != Color("#D6E0E7"):
+	var snow_water_tint: Vector3 = water_material.get_shader_parameter("weather_tint")
+	if terrain_material.albedo_color != Color("#DDE8ED") or highway_material.albedo_color != Color("#D6E0E7") or snow_water_tint.x >= 1.0:
 		push_error("[WeatherSurfaceSmoke] Snow must cover terrain and highway surfaces")
 		presentation.free()
 		quit(1)
 		return
+	presentation.call("set_weather_surface_state", "rain")
+	var rain_water_roughness: float = water_material.get_shader_parameter("weather_roughness")
+	var rain_reflection: float = water_material.get_shader_parameter("sun_reflection_strength")
+	if rain_water_roughness <= 0.0 or rain_reflection >= 1.0:
+		push_error("[WeatherSurfaceSmoke] Rain must roughen the ocean and soften its sun reflections")
+		presentation.free()
+		quit(1)
+		return
 	presentation.call("set_weather_surface_state", "clear")
-	if terrain_material.albedo_color != Color("#4A7C59") or highway_material.albedo_color != Color.WHITE:
+	if terrain_material.albedo_color != Color("#4A7C59") or highway_material.albedo_color != Color.WHITE or water_material.get_shader_parameter("weather_tint") != Vector3.ONE:
 		push_error("[WeatherSurfaceSmoke] Clear weather must remove accumulated snow tint")
 		presentation.free()
 		quit(1)
