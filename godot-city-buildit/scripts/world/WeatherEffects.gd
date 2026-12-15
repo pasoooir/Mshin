@@ -1,0 +1,79 @@
+extends Node3D
+class_name MshinWeatherEffects
+
+## Low-cost precipitation for the Compatibility renderer.
+## One camera-following CPUParticles3D emitter per precipitation type.
+
+const RAIN_AMOUNT := 420
+const SNOW_AMOUNT := 240
+const WEATHER_TRANSITION_SECONDS := 1.4
+
+var current_weather: String = "clear"
+var fog_density_boost: float = 0.0
+var _camera: Camera3D
+var _rain: CPUParticles3D
+var _snow: CPUParticles3D
+var _environment: Environment
+var _transition: Tween
+
+func configure(scene_root: Node, environment: Environment) -> void:
+	_environment = environment
+	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
+	_rain = _create_precipitation_emitter("RainParticles", RAIN_AMOUNT, false)
+	_snow = _create_precipitation_emitter("SnowParticles", SNOW_AMOUNT, true)
+	add_child(_rain)
+	add_child(_snow)
+	set_weather("clear")
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(_camera):
+		global_position = _camera.global_position + Vector3(0.0, 18.0, 0.0)
+
+func set_weather(weather: String) -> bool:
+	var normalized := weather.strip_edges().to_lower()
+	if not ["clear", "rain", "snow", "fog"].has(normalized):
+		return false
+	current_weather = normalized
+	fog_density_boost = 0.0015 if normalized == "fog" else (0.00045 if normalized == "rain" else 0.0)
+	if is_instance_valid(_transition) and _transition.is_running():
+		_transition.kill()
+	_transition = create_tween()
+	_transition.set_parallel(true)
+	_transition.tween_property(_rain, "amount_ratio", 1.0 if normalized == "rain" else 0.0, WEATHER_TRANSITION_SECONDS)
+	_transition.tween_property(_snow, "amount_ratio", 1.0 if normalized == "snow" else 0.0, WEATHER_TRANSITION_SECONDS)
+	return true
+
+func _create_precipitation_emitter(node_name: String, particle_count: int, is_snow: bool) -> CPUParticles3D:
+	var particles := CPUParticles3D.new()
+	particles.name = node_name
+	particles.amount = particle_count
+	particles.amount_ratio = 0.0
+	particles.lifetime = 2.4 if is_snow else 1.25
+	particles.local_coords = true
+	particles.emitting = true
+	particles.visibility_aabb = AABB(Vector3(-48.0, -30.0, -48.0), Vector3(96.0, 65.0, 96.0))
+
+	var process_material := ParticleProcessMaterial.new()
+	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process_material.emission_box_extents = Vector3(42.0, 8.0, 42.0)
+	process_material.direction = Vector3(0.0, -1.0, 0.0)
+	process_material.spread = 8.0 if is_snow else 3.0
+	process_material.initial_velocity_min = 1.8 if is_snow else 25.0
+	process_material.initial_velocity_max = 3.4 if is_snow else 34.0
+	process_material.gravity = Vector3(0.0, -1.4 if is_snow else -8.0, 0.0)
+	process_material.scale_min = 0.8 if is_snow else 0.75
+	process_material.scale_max = 1.3 if is_snow else 1.2
+	particles.process_material = process_material
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.11, 0.11) if is_snow else Vector2(0.035, 0.72)
+	particles.draw_pass_1 = quad
+
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.88, 0.96, 1.0, 0.78) if is_snow else Color(0.66, 0.82, 0.96, 0.48)
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	quad.material = material
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return particles
