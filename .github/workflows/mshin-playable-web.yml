@@ -850,10 +850,19 @@ jobs:
                 && canvas && canvas.width >= 320 && canvas.height >= 180
                 && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
             }, side, { timeout: 90000, polling: 100 });
-            // The camera focus is intentionally delayed until GameBootstrap finishes its initial world framing.
-            await page.waitForTimeout(4500);
+            // Godot SceneTree timers can be delayed while the WebGL renderer is
+            // completing its first heavy world frame. Wait for the camera's
+            // explicit settled diagnostic instead of assuming a fixed delay
+            // measured from the browser's loading-history event.
+            const cameraSettleDeadline = Date.now() + 15000;
+            while (
+              !tunnelCameraDiagnostics.some(line => line.includes('settled side=' + side))
+              && Date.now() < cameraSettleDeadline
+            ) {
+              await page.waitForTimeout(100);
+            }
             if (!tunnelCameraDiagnostics.some(line => line.includes('settled side=' + side))) {
-              throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal: ' + tunnelCameraDiagnostics.join(' | '));
+              throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal within 15 seconds after City ready: ' + tunnelCameraDiagnostics.join(' | '));
             }
           };
           const loadTunnelView = async side => {
