@@ -3,7 +3,7 @@ class_name MshinCelestialVisuals
 
 ## Batched, low-cost moon and star visuals for the GL Compatibility renderer.
 
-const STAR_COUNT := 144
+const STAR_COUNT := 512
 const SKY_RADIUS := 850.0
 
 var _camera: Camera3D
@@ -66,7 +66,7 @@ func get_moon_direction(hours: float) -> Vector3:
 	var moon_azimuth := deg_to_rad(wrapf(sun_azimuth + 180.0, -180.0, 180.0))
 	# The moon rises at sunset, reaches its highest point near midnight and
 	# sets around sunrise; it is not clamped above the horizon during daytime.
-	var moon_elevation := deg_to_rad(sin((hours - 18.0) * PI / 12.0) * 55.0)
+	var moon_elevation := deg_to_rad(sin((hours - 18.0) * PI / 12.0) * 30.0)
 	return Vector3(
 		sin(moon_azimuth) * cos(moon_elevation),
 		sin(moon_elevation),
@@ -90,7 +90,7 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 	_sun_halo.position = sun_position
 	_star_field.visible = star_strength > 0.01
 	_star_material.albedo_color = Color(0.72, 0.83, 1.0, star_strength)
-	_star_material.emission_energy_multiplier = lerpf(0.0, 1.8, star_strength)
+	_star_material.emission_energy_multiplier = lerpf(0.0, 2.4, star_strength)
 
 	_moon.visible = moon_strength > 0.01
 	_moon_material.albedo_color = Color(0.86, 0.89, 0.92, moon_strength)
@@ -121,7 +121,7 @@ func _create_star_field() -> void:
 		var angle := rng.randf_range(0.0, TAU)
 		var horizontal := sqrt(1.0 - y * y)
 		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
-		var scale := rng.randf_range(1.50, 3.00)
+		var scale := rng.randf_range(2.40, 4.20)
 		var basis := Basis().scaled(Vector3.ONE * scale)
 		multimesh.set_instance_transform(index, Transform3D(basis, direction * SKY_RADIUS))
 		multimesh.set_instance_color(index, Color(0.82, 0.90, 1.0, rng.randf_range(0.58, 1.0)))
@@ -201,8 +201,8 @@ func _create_sun() -> void:
 
 func _create_moon() -> void:
 	var sphere := SphereMesh.new()
-	sphere.radius = 10.5
-	sphere.height = 21.0
+	sphere.radius = 18.0
+	sphere.height = 36.0
 	sphere.radial_segments = 20
 	sphere.rings = 12
 
@@ -224,8 +224,8 @@ func _create_moon() -> void:
 	add_child(_moon)
 
 	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 21.0
-	halo_mesh.height = 42.0
+	halo_mesh.radius = 36.0
+	halo_mesh.height = 72.0
 	halo_mesh.radial_segments = 16
 	halo_mesh.rings = 10
 	_moon_halo_material = StandardMaterial3D.new()
