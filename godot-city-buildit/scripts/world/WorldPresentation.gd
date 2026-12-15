@@ -196,16 +196,26 @@ func _build_environment() -> void:
 	sky_material.ground_bottom_color = Color(0.13, 0.19, 0.17)
 	sky_material.ground_horizon_color = Color(0.55, 0.63, 0.61)
 	_apply_region_climate(sky_material, environment)
-	sky_material.sun_angle_max = 18.0
+	# Keep the sky within the display range of mobile/WebGL Compatibility.
+	# The previous full-energy lower hemisphere plus bright fog horizon caused
+	# distant silhouettes to dissolve into a pale, nearly white band.
+	sky_material.sky_energy_multiplier = 0.82
+	sky_material.ground_energy_multiplier = 0.42
+	sky_material.sky_curve = 0.22
+	sky_material.ground_curve = 0.08
+	sky_material.sun_angle_max = 8.0
+	sky_material.use_debanding = true
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.68
+	environment.ambient_light_energy = 0.58
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.96
+	environment.tonemap_exposure = 0.86
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.72, 0.82, 0.82)
-	environment.fog_density = 0.00065
+	environment.fog_light_color = Color("#82AFCB")
+	# Compatibility fog is distance-based rather than volumetric. Keep it
+	# subtle so far mountains gain depth without washing the entire skyline.
+	environment.fog_density = 0.00022
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -262,9 +272,10 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 	# Keep the lower sky hemisphere continuous with the visible sky horizon for
 	# every region. This prevents a separate gray/green procedural-sky ground
 	# panel from appearing behind the imported tunnel mountains.
-	sky_material.ground_bottom_color = sky_material.sky_horizon_color
-	sky_material.ground_horizon_color = sky_material.sky_horizon_color
-	environment.fog_light_color = sky_material.sky_horizon_color
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color.darkened(0.22)
+	sky_material.ground_bottom_color = Color("#15283A")
+	sky_material.ground_energy_multiplier = 0.42
+	environment.fog_light_color = sky_material.sky_horizon_color.darkened(0.10)
 
 func _on_region_changed(_region_id: String) -> void:
 	refresh_region_appearance()
