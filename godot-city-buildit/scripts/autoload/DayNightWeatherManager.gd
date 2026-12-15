@@ -195,8 +195,14 @@ func _apply_time_of_day() -> void:
 	_sky_material.sky_horizon_color = horizon_color
 	# Keep both lower-hemisphere colors continuous with the horizon to avoid
 	# the detached gray ground band seen at the coastal horizon.
-	_sky_material.ground_horizon_color = horizon_color
-	_sky_material.ground_bottom_color = horizon_color
+	# Keep the sky and lower hemisphere distinct. Matching both ground colors
+	# to the bright sky horizon made a broad pale band behind the mountains.
+	_sky_material.ground_horizon_color = horizon_color.darkened(0.22)
+	_sky_material.ground_bottom_color = NIGHT_SKY_TOP.lerp(Color("#15283A"), daylight)
+	_sky_material.sky_energy_multiplier = lerpf(0.76, 0.84, daylight)
+	_sky_material.ground_energy_multiplier = lerpf(0.34, 0.42, daylight)
+	_sky_material.sky_curve = 0.22
+	_sky_material.ground_curve = 0.08
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	var ambient_energy := lerpf(0.22, 0.72, daylight)
@@ -212,8 +218,8 @@ func _apply_time_of_day() -> void:
 			ambient_energy *= 0.82
 	_environment.ambient_light_color = ambient_color
 	_environment.ambient_light_energy = ambient_energy
-	_environment.fog_light_color = horizon_color
+	_environment.fog_light_color = horizon_color.darkened(0.10)
 	if is_instance_valid(_celestial_visuals):
 		_celestial_visuals.call("update_time_of_day", game_time_hours, daylight, twilight)
 	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
-	_environment.fog_density = lerpf(0.0009, 0.00055, daylight) + weather_fog_boost
+	_environment.fog_density = lerpf(0.00028, 0.00020, daylight) + weather_fog_boost
