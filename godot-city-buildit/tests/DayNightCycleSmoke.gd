@@ -92,7 +92,7 @@ func _run() -> void:
 			cloud_min = minf(cloud_min, intensity)
 			cloud_max = maxf(cloud_max, intensity)
 			cloud_alpha_min = minf(cloud_alpha_min, pixel.a)
-	if cloud_min > 0.05 or cloud_max < 0.25 or cloud_max < 0.08 or cloud_alpha_min < 0.99:
+	if cloud_min > 0.05 or cloud_max < 0.08 or cloud_max > 0.25 or cloud_alpha_min < 0.99:
 		push_error("[DayNightCycleSmoke] Sky cover must encode restrained cloud radiance in RGB with opaque alpha; min=%.3f max=%.3f alpha_min=%.3f" % [cloud_min, cloud_max, cloud_alpha_min])
 		quit(1)
 		return
