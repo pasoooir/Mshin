@@ -233,7 +233,7 @@ func _create_sky_cloud_texture() -> Texture2D:
 	const HEIGHT := 128
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.018
+	noise.frequency = 0.055
 	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 	noise.fractal_octaves = 4
 	noise.fractal_lacunarity = 2.0
@@ -244,7 +244,7 @@ func _create_sky_cloud_texture() -> Texture2D:
 		for x in range(WIDTH):
 			var longitude := float(x) / float(WIDTH) * TAU
 			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
-			var cloud_alpha := smoothstep(0.12, 0.58, cloud_noise) * 0.24
+			var cloud_alpha := smoothstep(0.08, 0.52, cloud_noise) * 0.68
 			image.set_pixel(x, y, Color(cloud_alpha, cloud_alpha, cloud_alpha, 1.0))
 	return ImageTexture.create_from_image(image)
 
