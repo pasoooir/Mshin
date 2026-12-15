@@ -229,6 +229,10 @@ func _apply_time_of_day() -> void:
 	_sky_material.ground_horizon_color = horizon_color.darkened(0.22)
 	_sky_material.ground_bottom_color = NIGHT_SKY_TOP.lerp(Color("#15283A"), daylight)
 	_sky_material.sky_energy_multiplier = lerpf(0.76, 0.84, daylight)
+	# ProceduralSkyMaterial composites sky_cover into the sky dome. Without
+	# time-of-day modulation its bright cloud texels lift the midnight sky
+	# toward daylight and erase the dark-blue pixel range in WebGL.
+	_sky_material.sky_cover_modulate = Color(0.10, 0.14, 0.22, 1.0).lerp(Color.WHITE, daylight)
 	_sky_material.ground_energy_multiplier = lerpf(0.34, 0.42, daylight)
 	_sky_material.sky_curve = 0.22
 	_sky_material.ground_curve = 0.08
