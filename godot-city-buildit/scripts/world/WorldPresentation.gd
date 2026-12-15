@@ -1,6 +1,7 @@
 extends Node3D
 
 var _road_system_cache: Node
+var _highway_asphalt_material: StandardMaterial3D
 
 func _is_low_graphics() -> bool:
 	return GraphicsSettingsManager.quality == "low"
@@ -723,7 +724,8 @@ func _build_coastal_highway() -> void:
 	# seeded Gateway tile and only exposes its western visual connection.
 	if get_node_or_null("CoastalHighway") != null:
 		return
-	HighwaySystemScript.build(self, _create_asphalt_material(), _road_system_cache)
+	_highway_asphalt_material = _create_asphalt_material()
+	HighwaySystemScript.build(self, _highway_asphalt_material, _road_system_cache)
 
 
 
@@ -842,6 +844,24 @@ func _create_sand_texture() -> Texture2D:
 			image.set_pixel(x, y, Color(value * 1.0, value * 0.91, value * 0.73, 1.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+func set_weather_surface_state(weather: String) -> void:
+	if not is_instance_valid(_highway_asphalt_material):
+		return
+	match weather:
+		"rain":
+			_highway_asphalt_material.roughness = 0.28
+			_highway_asphalt_material.metallic = 0.035
+			_highway_asphalt_material.specular = 0.92
+		"snow":
+			_highway_asphalt_material.roughness = 0.78
+			_highway_asphalt_material.metallic = 0.0
+			_highway_asphalt_material.specular = 0.42
+		_:
+			_highway_asphalt_material.roughness = 0.97
+			_highway_asphalt_material.metallic = 0.0
+			_highway_asphalt_material.specular = 0.5
 
 
 func _create_asphalt_material() -> StandardMaterial3D:
