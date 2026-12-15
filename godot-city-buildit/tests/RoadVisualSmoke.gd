@@ -92,6 +92,16 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] %s wall is not on the outer rectangle edge: %s" % [perimeter_name, perimeter_ridge.position])
 			await _finish(1, scene, road_system)
 			return
+		var expected_width := 1780.0 if perimeter_name in ["NorthPerimeter", "SouthPerimeter"] else 900.0
+		var ridge_bounds := perimeter_ridge.mesh.get_aabb()
+		if absf(ridge_bounds.size.x - expected_width) > 0.1 or absf(ridge_bounds.size.z - 130.0) > 0.1:
+			push_error("[RoadVisualSmoke] %s mountain footprint changed: %s" % [perimeter_name, ridge_bounds.size])
+			await _finish(1, scene, road_system)
+			return
+		if ridge_bounds.position.y < -0.001 or ridge_bounds.position.y + ridge_bounds.size.y > 122.001:
+			push_error("[RoadVisualSmoke] %s mountain exceeds the fixed 122-unit height limit: min=%f max=%f" % [perimeter_name, ridge_bounds.position.y, ridge_bounds.position.y + ridge_bounds.size.y])
+			await _finish(1, scene, road_system)
+			return
 	var edge_checks := [
 		{"name": "WestPerimeter", "actual": -485.0 + 65.0, "expected": -420.0},
 		{"name": "EastPerimeter", "actual": 1165.0 - 65.0, "expected": 1100.0},
