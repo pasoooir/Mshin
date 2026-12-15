@@ -194,24 +194,8 @@ func _create_sun() -> void:
 	_sun.visible = false
 	add_child(_sun)
 
-	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 42.0
-	halo_mesh.height = 84.0
-	halo_mesh.radial_segments = 16
-	halo_mesh.rings = 10
-	_sun_halo_material = StandardMaterial3D.new()
-	_sun_halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_sun_halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_sun_halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_sun_halo_material.albedo_color = Color(1.0, 0.58, 0.30, 0.0)
-	_sun_halo_material.emission_enabled = true
-	_sun_halo_material.emission = Color("#F7B978")
-	_sun_halo_material.emission_energy_multiplier = 0.0
-	halo_mesh.material = _sun_halo_material
-	_sun_halo = MeshInstance3D.new()
-	_sun_halo.name = "SunHalo"
-	_sun_halo.mesh = halo_mesh
-	_sun_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sun_halo = _create_radial_halo("SunHalo", 124.0, Color(1.0, 0.62, 0.34, 0.28), Color("#F7B978"), 0.72)
+	_sun_halo_material = _sun_halo.material as StandardMaterial3D
 	_sun_halo.visible = false
 	add_child(_sun_halo)
 
@@ -239,24 +223,8 @@ func _create_moon() -> void:
 	_moon.visible = false
 	add_child(_moon)
 
-	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 42.0
-	halo_mesh.height = 84.0
-	halo_mesh.radial_segments = 16
-	halo_mesh.rings = 10
-	_moon_halo_material = StandardMaterial3D.new()
-	_moon_halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_moon_halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_moon_halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_moon_halo_material.albedo_color = Color(0.60, 0.74, 0.92, 0.0)
-	_moon_halo_material.emission_enabled = true
-	_moon_halo_material.emission = Color("#9BB9E4")
-	_moon_halo_material.emission_energy_multiplier = 0.0
-	halo_mesh.material = _moon_halo_material
-	_moon_halo = MeshInstance3D.new()
-	_moon_halo.name = "MoonHalo"
-	_moon_halo.mesh = halo_mesh
-	_moon_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_moon_halo = _create_radial_halo("MoonHalo", 112.0, Color(0.68, 0.79, 1.0, 0.22), Color("#9BB9E4"), 0.42)
+	_moon_halo_material = _moon_halo.material as StandardMaterial3D
 	_moon_halo.visible = false
 	add_child(_moon_halo)
 
