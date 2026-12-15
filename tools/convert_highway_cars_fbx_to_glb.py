@@ -43,8 +43,11 @@ def validate_mesh_objects(meshes, stage):
     for obj in meshes:
         if len(obj.data.vertices) == 0 or len(obj.data.polygons) == 0:
             raise RuntimeError("%s contains empty mesh geometry: %s" % (stage, obj.name))
-        if min(obj.dimensions) <= 0.0001:
-            raise RuntimeError("%s contains degenerate mesh bounds: %s" % (stage, obj.name))
+        # Thin planar parts (glass, plates, mirrors) legitimately have one
+        # near-zero axis. Reject only point/line-like bounds, not valid planes.
+        nonzero_axes = sum(1 for dimension in obj.dimensions if float(dimension) > 0.0001)
+        if nonzero_axes < 2:
+            raise RuntimeError("%s contains point/line-like mesh bounds: %s" % (stage, obj.name))
 
 
 def main():
