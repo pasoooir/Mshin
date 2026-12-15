@@ -29,11 +29,34 @@ func _run() -> void:
 	environment.sky = sky
 	world_environment.environment = environment
 	presentation.add_child(world_environment)
-	var window_lights := Node3D.new()
-	window_lights.name = "NightWindowLights"
-	window_lights.visible = false
-	window_lights.add_to_group("mshin_night_windows")
-	scene_root.add_child(window_lights)
+
+	# Exercise the real Building implementation instead of a placeholder
+	# group node, verifying an actual emissive MultiMesh window set.
+	var building_script := load("res://scripts/buildings/Building.gd") as Script
+	if building_script == null or not building_script.can_instantiate():
+		push_error("[NightBuildingLightsSmoke] Building script could not be loaded")
+		quit(1)
+		return
+	var building := building_script.new() as Node3D
+	building.name = "NightWindowSmokeBuilding"
+	building.set("building_id", "night-window-smoke-apartment")
+	building.set("upgrade_stage", 3)
+	for child_name in ["MeshRoot", "ScaffoldRoot", "HardHat"]:
+		var child := Node3D.new()
+		child.name = child_name
+		building.add_child(child)
+	scene_root.add_child(building)
+	building.call("_create_night_window_lights", 4.0, 4.0, "residential", "apartment")
+	var window_lights := building.get_node_or_null("NightWindowLights") as MultiMeshInstance3D
+	if not is_instance_valid(window_lights) or not is_instance_valid(window_lights.multimesh) or window_lights.multimesh.instance_count < 10:
+		push_error("[NightBuildingLightsSmoke] Real residential building must create a populated window MultiMesh")
+		quit(1)
+		return
+	var window_material := (window_lights.multimesh.mesh as QuadMesh).material as StandardMaterial3D
+	if not is_instance_valid(window_material) or not window_material.emission_enabled or window_material.emission_energy_multiplier <= 0.0:
+		push_error("[NightBuildingLightsSmoke] Building windows must use an emissive material")
+		quit(1)
+		return
 	root.add_child(scene_root)
 
 	if not manager.bind_to_scene(scene_root):
