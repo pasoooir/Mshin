@@ -56,6 +56,16 @@ func _run() -> void:
 		quit(1)
 		return
 	var midnight_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
+	manager.set_time_hours(6.0)
+	var sunrise_energy := key_light.light_energy
+	var sunrise_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
+	manager.set_time_hours(18.0)
+	var sunset_energy := key_light.light_energy
+	var sunset_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
+	if sunrise_energy <= 0.015 or sunset_energy <= 0.015 or sunrise_horizon.is_equal_approx(midnight_top) or sunset_horizon.is_equal_approx(midnight_top):
+		push_error("[DayNightCycleSmoke] Sunrise and sunset must retain twilight illumination and sky colors")
+		quit(1)
+		return
 	if noon_top.is_equal_approx(midnight_top):
 		push_error("[DayNightCycleSmoke] Sky palette must visibly differ between noon and midnight")
 		quit(1)
