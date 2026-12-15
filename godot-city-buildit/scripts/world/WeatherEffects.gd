@@ -14,6 +14,8 @@ var _camera: Camera3D
 var _rain: CPUParticles3D
 var _snow: CPUParticles3D
 var _environment: Environment
+var _rain_material: StandardMaterial3D
+var _snow_material: StandardMaterial3D
 var _transition: Tween
 
 func configure(scene_root: Node, environment: Environment) -> void:
@@ -37,17 +39,27 @@ func set_weather(weather: String) -> bool:
 	fog_density_boost = 0.0015 if normalized == "fog" else (0.00045 if normalized == "rain" else 0.0)
 	if is_instance_valid(_transition) and _transition.is_running():
 		_transition.kill()
+	if normalized == "rain":
+		_rain.emitting = true
+	if normalized == "snow":
+		_snow.emitting = true
 	_transition = create_tween()
 	_transition.set_parallel(true)
-	_transition.tween_property(_rain, "amount_ratio", 1.0 if normalized == "rain" else 0.0, WEATHER_TRANSITION_SECONDS)
-	_transition.tween_property(_snow, "amount_ratio", 1.0 if normalized == "snow" else 0.0, WEATHER_TRANSITION_SECONDS)
+	_transition.tween_property(_rain_material, "albedo_color", Color(0.66, 0.82, 0.96, 0.48 if normalized == "rain" else 0.0), WEATHER_TRANSITION_SECONDS)
+	_transition.tween_property(_snow_material, "albedo_color", Color(0.88, 0.96, 1.0, 0.78 if normalized == "snow" else 0.0), WEATHER_TRANSITION_SECONDS)
+	_transition.chain().tween_callback(Callable(self, "_finish_weather_transition"))
 	return true
+
+func _finish_weather_transition() -> void:
+	if current_weather != "rain":
+		_rain.emitting = false
+	if current_weather != "snow":
+		_snow.emitting = false
 
 func _create_precipitation_emitter(node_name: String, particle_count: int, is_snow: bool) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.name = node_name
 	particles.amount = particle_count
-	particles.amount_ratio = 0.0
 	particles.lifetime = 2.4 if is_snow else 1.25
 	particles.local_coords = true
 	particles.emitting = true
@@ -72,8 +84,13 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.88, 0.96, 1.0, 0.78) if is_snow else Color(0.66, 0.82, 0.96, 0.48)
+	material.albedo_color = Color(0.88, 0.96, 1.0, 0.0) if is_snow else Color(0.66, 0.82, 0.96, 0.0)
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	quad.material = material
+	if is_snow:
+		_snow_material = material
+	else:
+		_rain_material = material
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.emitting = false
 	return particles
