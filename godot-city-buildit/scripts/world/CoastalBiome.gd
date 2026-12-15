@@ -353,7 +353,8 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	trunk_mesh.bottom_radius = 0.17
 	trunk_mesh.height = 1.8
 	trunk_mesh.radial_segments = 5
-	var crown_mesh := ConeMesh.new()
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.0
 	crown_mesh.bottom_radius = 1.25
 	crown_mesh.height = 4.2
 	crown_mesh.radial_segments = 6
