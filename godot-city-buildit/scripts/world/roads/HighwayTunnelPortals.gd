@@ -66,11 +66,14 @@ static func _add_box(parent: Node3D, node_name: String, origin: Vector3, dimensi
 
 
 static func _add_arch_ring(parent: Node3D, node_name: String, portal_z: float, material: Material, depth: float) -> void:
-	# Segmented stone piers and a curved crown follow the full highway aperture.
-	var left_x := HIGHWAY_CENTER_X - PORTAL_HALF_WIDTH
-	var right_x := HIGHWAY_CENTER_X + PORTAL_HALF_WIDTH
-	_add_box(parent, node_name + "_LeftPier", Vector3(left_x, PORTAL_HEIGHT * 0.5, portal_z), Vector3(1.25, PORTAL_HEIGHT, depth), material)
-	_add_box(parent, node_name + "_RightPier", Vector3(right_x, PORTAL_HEIGHT * 0.5, portal_z), Vector3(1.25, PORTAL_HEIGHT, depth), material)
+	# All stone piers and crown voussoirs share one mesh/draw call per portal.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pier_mesh := BoxMesh.new()
+	pier_mesh.size = Vector3(1.25, PORTAL_HEIGHT, depth)
+	surface.append_from(pier_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - PORTAL_HALF_WIDTH, PORTAL_HEIGHT * 0.5, portal_z)))
+	surface.append_from(pier_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + PORTAL_HALF_WIDTH, PORTAL_HEIGHT * 0.5, portal_z)))
+	var crown_mesh := BoxMesh.new()
 	for segment in range(20):
 		var a0 := -PI * 0.5 + PI * float(segment) / 20.0
 		var a1 := -PI * 0.5 + PI * float(segment + 1) / 20.0
@@ -78,8 +81,15 @@ static func _add_arch_ring(parent: Node3D, node_name: String, portal_z: float, m
 		var p1 := Vector2(HIGHWAY_CENTER_X + sin(a1) * PORTAL_HALF_WIDTH, PORTAL_SPRING_HEIGHT + cos(a1) * PORTAL_ROOF_RADIUS)
 		var midpoint := (p0 + p1) * 0.5
 		var tangent := p1 - p0
-		_add_box(parent, node_name + "_Crown_%02d" % segment, Vector3(midpoint.x, midpoint.y, portal_z), Vector3(tangent.length() + 0.16, 1.0, depth), material, atan2(tangent.y, tangent.x))
-
+		crown_mesh.size = Vector3(tangent.length() + 0.16, 1.0, depth)
+		var rotation := atan2(tangent.y, tangent.x)
+		surface.append_from(crown_mesh, 0, Transform3D(Basis(Vector3(0.0, 0.0, 1.0), rotation), Vector3(midpoint.x, midpoint.y, portal_z)))
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = surface.commit()
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
 
 static func _add_dark_arch(parent: Node3D, node_name: String, portal_z: float, material: Material) -> void:
 	var points := PackedVector2Array()
@@ -114,17 +124,27 @@ static func _add_tunnel_interior(parent: Node3D, direction: float, portal_z: flo
 	var center_z := (inner_start_z + inner_end_z) * 0.5
 	var wall_x := PORTAL_HALF_WIDTH - TUNNEL_WALL_THICKNESS * 0.5
 	var wall_height := PORTAL_SPRING_HEIGHT
-	_add_box(parent, "TunnelInteriorLeft_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - wall_x, wall_height * 0.5, center_z), Vector3(TUNNEL_WALL_THICKNESS, wall_height, inner_length), material)
-	_add_box(parent, "TunnelInteriorRight_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + wall_x, wall_height * 0.5, center_z), Vector3(TUNNEL_WALL_THICKNESS, wall_height, inner_length), material)
+	# Side walls and all four support ribs are batched into one static mesh.
+	var structure_surface := SurfaceTool.new()
+	structure_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = Vector3(TUNNEL_WALL_THICKNESS, wall_height, inner_length)
+	structure_surface.append_from(wall_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - wall_x, wall_height * 0.5, center_z)))
+	structure_surface.append_from(wall_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + wall_x, wall_height * 0.5, center_z)))
+	for rib_index in range(4):
+		var rib_z := portal_z + direction * (20.0 + float(rib_index) * 30.0)
+		_append_tunnel_rib(structure_surface, rib_z)
+	var structure := MeshInstance3D.new()
+	structure.name = "TunnelInteriorStructure_%s" % _side_name(direction)
+	structure.mesh = structure_surface.commit()
+	structure.material_override = material
+	structure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(structure)
 	# A thin unshaded road tint sits below lane markings so the bore remains visibly darker without relying on costly real-time shadows.
 	var road_darkening := _material(Color("#202526"), 1.0)
 	road_darkening.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_add_box(parent, "TunnelRoadDarkening_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X, 0.165, center_z), Vector3(30.4, 0.006, inner_length), road_darkening)
 	_add_tunnel_roof(parent, "TunnelInteriorRoof_%s" % _side_name(direction), inner_start_z, inner_end_z, material)
-	for rib_index in range(4):
-		var z := portal_z + direction * (20.0 + float(rib_index) * 30.0)
-		_add_tunnel_rib(parent, "TunnelInteriorRib_%s_%d" % [_side_name(direction), rib_index], z, material)
-
 
 static func _add_tunnel_roof(parent: Node3D, node_name: String, start_z: float, end_z: float, material: Material) -> void:
 	# One low-poly curved ceiling mesh replaces dozens of separate roof pieces.
@@ -158,10 +178,13 @@ static func _add_tunnel_roof(parent: Node3D, node_name: String, start_z: float, 
 	parent.add_child(roof)
 
 
-static func _add_tunnel_rib(parent: Node3D, node_name: String, z: float, material: Material) -> void:
+static func _append_tunnel_rib(surface: SurfaceTool, z: float) -> void:
 	var wall_x := PORTAL_HALF_WIDTH - TUNNEL_WALL_THICKNESS * 0.5
-	_add_box(parent, node_name + "_Left", Vector3(HIGHWAY_CENTER_X - wall_x, PORTAL_SPRING_HEIGHT * 0.5, z), Vector3(TUNNEL_WALL_THICKNESS * 0.7, PORTAL_SPRING_HEIGHT, 0.28), material)
-	_add_box(parent, node_name + "_Right", Vector3(HIGHWAY_CENTER_X + wall_x, PORTAL_SPRING_HEIGHT * 0.5, z), Vector3(TUNNEL_WALL_THICKNESS * 0.7, PORTAL_SPRING_HEIGHT, 0.28), material)
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = Vector3(TUNNEL_WALL_THICKNESS * 0.7, PORTAL_SPRING_HEIGHT, 0.28)
+	surface.append_from(wall_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X - wall_x, PORTAL_SPRING_HEIGHT * 0.5, z)))
+	surface.append_from(wall_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(HIGHWAY_CENTER_X + wall_x, PORTAL_SPRING_HEIGHT * 0.5, z)))
+	var crown_mesh := BoxMesh.new()
 	for segment in range(20):
 		var a0 := -PI * 0.5 + PI * float(segment) / 20.0
 		var a1 := -PI * 0.5 + PI * float(segment + 1) / 20.0
@@ -169,4 +192,6 @@ static func _add_tunnel_rib(parent: Node3D, node_name: String, z: float, materia
 		var p1 := Vector2(HIGHWAY_CENTER_X + sin(a1) * (PORTAL_HALF_WIDTH - TUNNEL_WALL_THICKNESS), PORTAL_SPRING_HEIGHT + cos(a1) * PORTAL_ROOF_RADIUS)
 		var midpoint := (p0 + p1) * 0.5
 		var tangent := p1 - p0
-		_add_box(parent, node_name + "_Crown_%02d" % segment, Vector3(midpoint.x, midpoint.y, z), Vector3(tangent.length() + 0.08, 0.55, 0.28), material, atan2(tangent.y, tangent.x))
+		crown_mesh.size = Vector3(tangent.length() + 0.08, 0.55, 0.28)
+		var rotation := atan2(tangent.y, tangent.x)
+		surface.append_from(crown_mesh, 0, Transform3D(Basis(Vector3(0.0, 0.0, 1.0), rotation), Vector3(midpoint.x, midpoint.y, z)))
