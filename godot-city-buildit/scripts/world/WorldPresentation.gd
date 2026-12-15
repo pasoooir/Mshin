@@ -853,15 +853,15 @@ func set_weather_surface_state(weather: String) -> void:
 		"rain":
 			_highway_asphalt_material.roughness = 0.28
 			_highway_asphalt_material.metallic = 0.035
-			_highway_asphalt_material.specular = 0.92
+			_highway_asphalt_material.metallic_specular = 0.92
 		"snow":
 			_highway_asphalt_material.roughness = 0.78
 			_highway_asphalt_material.metallic = 0.0
-			_highway_asphalt_material.specular = 0.42
+			_highway_asphalt_material.metallic_specular = 0.42
 		_:
 			_highway_asphalt_material.roughness = 0.97
 			_highway_asphalt_material.metallic = 0.0
-			_highway_asphalt_material.specular = 0.5
+			_highway_asphalt_material.metallic_specular = 0.5
 
 
 func _create_asphalt_material() -> StandardMaterial3D:
