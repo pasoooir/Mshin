@@ -39,6 +39,12 @@ func _run() -> void:
 	coastal_biome.set("_world_presentation", presentation)
 	presentation.add_child(coastal_biome)
 	coastal_biome.call("_configure_environment")
+	var generated_cloud_cover := (sky.sky_material as ProceduralSkyMaterial).sky_cover
+	presentation.call("_restore_sky_environment_contract")
+	if generated_cloud_cover == null or (sky.sky_material as ProceduralSkyMaterial).sky_cover != generated_cloud_cover:
+		push_error("[DayNightCycleSmoke] Environment restoration must preserve the generated procedural cloud cover")
+		quit(1)
+		return
 	if environment.background_mode != Environment.BG_SKY:
 		push_error("[DayNightCycleSmoke] CoastalBiome must preserve the production BG_SKY background")
 		quit(1)
@@ -120,6 +126,10 @@ func _run() -> void:
 	var midnight_material := sky.sky_material as ProceduralSkyMaterial
 	if midnight_material.sky_energy_multiplier >= noon_sky_energy:
 		push_error("[DayNightCycleSmoke] Night sky energy must be lower than daytime")
+		quit(1)
+		return
+	if midnight_material.sky_cover_modulate.r >= 0.2 or midnight_material.sky_cover_modulate.g >= 0.25:
+		push_error("[DayNightCycleSmoke] Cloud cover must be dimmed with the sky at midnight")
 		quit(1)
 		return
 	manager.set_time_hours(7.0)
