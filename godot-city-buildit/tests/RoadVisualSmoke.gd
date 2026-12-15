@@ -604,7 +604,17 @@ func _run() -> void:
 				and (render_node as MultiMeshInstance3D).multimesh != null
 				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
 			)
-			if is_approved_grass_base or is_approved_palm_batch:
+			var mountain_parent := render_node.get_parent() as MeshInstance3D
+			var is_approved_mountain_tree_batch := (
+				str(render_node.name) in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns"]
+				and mountain_parent != null
+				and str(mountain_parent.name).begins_with("MountainRange")
+				and mountain_parent.get_parent() == biome
+				and render_node is MultiMeshInstance3D
+				and (render_node as MultiMeshInstance3D).multimesh != null
+				and (render_node as MultiMeshInstance3D).multimesh.instance_count == 12
+			)
+			if is_approved_grass_base or is_approved_palm_batch or is_approved_mountain_tree_batch:
 				continue
 			push_error("[RoadVisualSmoke] An unapproved vegetation mesh is attached to the live viewport: " + str(render_node.name))
 			await _finish(1, scene, road_system)
