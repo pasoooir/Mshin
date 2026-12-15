@@ -105,8 +105,9 @@ func _focus_sky_acceptance() -> void:
 	var sun_azimuth := -105.0 + fposmod(hours - 6.0, 24.0) * 15.0
 	var target_azimuth := sun_azimuth + (180.0 if is_moon_view else 0.0)
 	var camera_yaw := wrapf(-target_azimuth, -180.0, 180.0)
-	# Aim halfway between the horizon and the visible sun/moon.
-	var camera_pitch := -target_elevation * 0.5
+	# Camera3D's negative X rotation looks down in this project; a positive
+	# X rotation is required to aim upward toward the sun or moon.
+	var camera_pitch := target_elevation * 0.5
 	camera.global_position = Vector3(80.0, 36.0, 0.0)
 	camera.global_rotation = Vector3(camera_pitch, deg_to_rad(camera_yaw), 0.0)
 	camera.fov = 110.0
