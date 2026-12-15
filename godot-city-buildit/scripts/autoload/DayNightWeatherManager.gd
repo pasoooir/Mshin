@@ -74,12 +74,6 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_sky_material = sky.sky_material as ProceduralSkyMaterial
 	_key_light = key_light
 	_fill_light = fill_light
-	if not is_instance_valid(_weather_effects):
-		_weather_effects = WeatherEffectsScript.new()
-		_weather_effects.name = "WeatherEffects"
-		scene_root.add_child(_weather_effects)
-		_weather_effects.call("configure", scene_root, _environment)
-		_weather_effects.call("set_weather", current_weather)
 	_apply_time_of_day()
 	return true
 
@@ -96,7 +90,14 @@ func set_weather(weather: String) -> bool:
 	if not ["clear", "rain", "snow", "fog"].has(normalized):
 		return false
 	current_weather = normalized
-	if is_instance_valid(_weather_effects):
+	if normalized != "clear":
+		if not is_instance_valid(_weather_effects):
+			_weather_effects = WeatherEffectsScript.new()
+			_weather_effects.name = "WeatherEffects"
+			_scene_root.add_child(_weather_effects)
+			_weather_effects.call("configure", _scene_root, _environment)
+		_weather_effects.call("set_weather", normalized)
+	elif is_instance_valid(_weather_effects):
 		_weather_effects.call("set_weather", normalized)
 	weather_changed.emit(normalized)
 	return true
