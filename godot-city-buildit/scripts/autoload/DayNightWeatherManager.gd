@@ -133,6 +133,7 @@ func _apply_time_of_day() -> void:
 	_sky_material.ground_horizon_color = horizon_color
 	_sky_material.ground_bottom_color = horizon_color
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_environment.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	_environment.ambient_light_energy = lerpf(0.22, 0.72, daylight)
 	_environment.fog_light_color = horizon_color
 	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
