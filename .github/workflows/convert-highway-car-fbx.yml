@@ -26,15 +26,16 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
+          python3 -c "import numpy; print('System NumPy', numpy.__version__)"
 
       - name: Convert FBX asset and validate GLB
         run: |
           set -euo pipefail
           output="godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb"
           rm -f "$output"
-          blender --background --python tools/convert_highway_cars_fbx_to_glb.py
+          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --python tools/convert_highway_cars_fbx_to_glb.py
           test -s "$output"
           size="$(stat -c%s "$output")"
           if [ "$size" -lt 1024 ]; then
