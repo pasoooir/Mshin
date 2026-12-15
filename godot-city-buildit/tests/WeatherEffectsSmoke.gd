@@ -42,9 +42,13 @@ func _run() -> void:
 		quit(1)
 		return
 
+	if not manager.set_weather("rain"):
+		push_error("[WeatherEffectsSmoke] Rain preset could not be selected")
+		quit(1)
+		return
 	var effects := scene_root.get_node_or_null("WeatherEffects")
 	if not is_instance_valid(effects):
-		push_error("[WeatherEffectsSmoke] Weather effects node was not created")
+		push_error("[WeatherEffectsSmoke] Weather effects node was not created lazily")
 		quit(1)
 		return
 	if not is_instance_valid(effects.get_node_or_null("RainParticles")) or not is_instance_valid(effects.get_node_or_null("SnowParticles")):
