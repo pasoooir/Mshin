@@ -11,6 +11,8 @@ var _star_field: MultiMeshInstance3D
 var _moon: MeshInstance3D
 var _star_material: StandardMaterial3D
 var _moon_material: StandardMaterial3D
+var _star_multimesh: MultiMesh
+var _star_time := 0.0
 
 func configure(scene_root: Node) -> void:
 	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
@@ -21,9 +23,14 @@ func configure(scene_root: Node) -> void:
 	_create_star_field()
 	_create_moon()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_instance_valid(_camera):
 		global_position = _camera.global_position
+	if is_instance_valid(_star_field) and _star_field.visible and is_instance_valid(_star_multimesh):
+		_star_time += delta
+		if _star_time >= 0.12:
+			_star_time = 0.0
+			_update_star_twinkle()
 
 func get_star_visibility(daylight: float) -> float:
 	return smoothstep(0.34, 0.88, 1.0 - clampf(daylight, 0.0, 1.0))
@@ -59,6 +66,7 @@ func _create_star_field() -> void:
 
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
 	multimesh.mesh = star_mesh
 	multimesh.instance_count = STAR_COUNT
 	var rng := RandomNumberGenerator.new()
@@ -71,9 +79,12 @@ func _create_star_field() -> void:
 		var scale := rng.randf_range(0.55, 1.55)
 		var basis := Basis().scaled(Vector3.ONE * scale)
 		multimesh.set_instance_transform(index, Transform3D(basis, direction * SKY_RADIUS))
+		multimesh.set_instance_color(index, Color(0.82, 0.90, 1.0, rng.randf_range(0.58, 1.0)))
 
+	_star_multimesh = multimesh
 	_star_material = StandardMaterial3D.new()
 	_star_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_star_material.vertex_color_use_as_albedo = true
 	_star_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_star_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_star_material.albedo_color = Color(0.72, 0.83, 1.0, 0.0)
@@ -88,6 +99,15 @@ func _create_star_field() -> void:
 	_star_field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_star_field.visible = false
 	add_child(_star_field)
+
+
+
+func _update_star_twinkle() -> void:
+	for index in range(STAR_COUNT):
+		var phase := float(index) * 1.731
+		var shimmer := 0.78 + 0.22 * sin(_star_time * 2.4 + phase)
+		var alpha := 0.58 + 0.42 * (0.5 + 0.5 * sin(_star_time * 1.7 + phase * 0.73))
+		_star_multimesh.set_instance_color(index, Color(0.82 * shimmer, 0.90 * shimmer, shimmer, alpha))
 
 func _create_moon() -> void:
 	var sphere := SphereMesh.new()
