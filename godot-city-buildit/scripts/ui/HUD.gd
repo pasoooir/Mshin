@@ -134,6 +134,8 @@ var keys_label: Label
 var currency_panels
 var _last_simcash_value := -1
 var _ui_scale := 1.0
+var _weather_button: Button
+var _weather_panel: PanelContainer
 var _level_up_queue: Array[Dictionary] = []
 var _level_up_effect = null
 var _level_up_camera: Camera3D
@@ -250,6 +252,7 @@ func _ready() -> void:
 	_ui_scale = clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.90, 1.20)
 	_build_top_hud()
 	_build_toolbars()
+	_build_weather_controls()
 	_building_notification_layer = BuildingNotificationLayerScript.new()
 	_building_notification_layer.name = "BuildingNotificationLayer"
 	_building_notification_layer.configure(self)
@@ -263,6 +266,77 @@ func _ready() -> void:
 	_apply_responsive_layout()
 	_update_all()
 	status_label.text = ""
+
+
+
+func _build_weather_controls() -> void:
+	var top_right := get_node_or_null("TopRight") as VBoxContainer
+	if not is_instance_valid(top_right):
+		return
+	var weather_button := Button.new()
+	weather_button.name = "WeatherButton"
+	weather_button.text = "Weather: Clear"
+	weather_button.custom_minimum_size = Vector2(118.0, 34.0) * _ui_scale
+	weather_button.add_theme_font_size_override("font_size", _popup_font_size(10))
+	weather_button.add_theme_stylebox_override("normal", _toolbar_style(Color("#173B50"), Color("#75B7D0")))
+	weather_button.add_theme_stylebox_override("hover", _toolbar_style(Color("#24566C"), Color("#A6DDF0")))
+	weather_button.add_theme_stylebox_override("pressed", _toolbar_style(Color("#102C3C"), Color("#F0C75A")))
+	weather_button.pressed.connect(_on_weather_button_pressed)
+	top_right.add_child(weather_button)
+	_weather_button = weather_button
+
+	var panel := PanelContainer.new()
+	panel.name = "WeatherSelectionPanel"
+	panel.visible = false
+	panel.z_index = 90
+	panel.custom_minimum_size = Vector2(148.0, 202.0) * _ui_scale
+	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	panel.offset_left = -158.0 * _ui_scale
+	panel.offset_top = 122.0 * _ui_scale
+	panel.offset_right = -12.0 * _ui_scale
+	panel.offset_bottom = 326.0 * _ui_scale
+	panel.add_theme_stylebox_override("panel", _toolbar_style(Color("#102B3B"), Color("#6FA8BF")))
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", int(6.0 * _ui_scale))
+	panel.add_child(content)
+	var title := Label.new()
+	title.text = "WEATHER"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", _popup_font_size(11))
+	title.add_theme_color_override("font_color", Color("#EAF7FC"))
+	content.add_child(title)
+	for weather in ["clear", "rain", "snow", "fog"]:
+		var option := Button.new()
+		option.name = "Weather_" + weather.capitalize()
+		option.text = weather.capitalize()
+		option.custom_minimum_size = Vector2(120.0, 30.0) * _ui_scale
+		option.add_theme_font_size_override("font_size", _popup_font_size(10))
+		option.add_theme_stylebox_override("normal", _toolbar_style(Color("#EAF4F8"), Color("#9CC9DA")))
+		option.add_theme_stylebox_override("hover", _toolbar_style(Color("#D1EDF5"), Color("#F1C75B")))
+		option.pressed.connect(_on_weather_selected.bind(weather))
+		content.add_child(option)
+	add_child(panel)
+	_weather_panel = panel
+	if DayNightWeatherManager.has_signal("weather_changed") and not DayNightWeatherManager.weather_changed.is_connected(_on_weather_changed):
+		DayNightWeatherManager.weather_changed.connect(_on_weather_changed)
+	_on_weather_changed(DayNightWeatherManager.current_weather)
+
+
+func _on_weather_button_pressed() -> void:
+	if is_instance_valid(_weather_panel):
+		_weather_panel.visible = not _weather_panel.visible
+
+
+func _on_weather_selected(weather: String) -> void:
+	if DayNightWeatherManager.set_weather(weather):
+		_on_weather_changed(weather)
+
+
+func _on_weather_changed(weather: String) -> void:
+	if is_instance_valid(_weather_button):
+		_weather_button.text = "Weather: " + weather.capitalize()
+	if is_instance_valid(_weather_panel):
+		_weather_panel.visible = false
 
 
 func _on_city_load_completed(_success: bool) -> void:
