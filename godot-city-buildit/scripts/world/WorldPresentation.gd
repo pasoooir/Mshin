@@ -1,6 +1,10 @@
 extends Node3D
 
 var _road_system_cache: Node
+var _highway_asphalt_material: StandardMaterial3D
+var _terrain_material: StandardMaterial3D
+var _water_material: ShaderMaterial
+var _snow_cover_tween: Tween
 
 func _is_low_graphics() -> bool:
 	return GraphicsSettingsManager.quality == "low"
@@ -328,8 +332,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var terrain := MeshInstance3D.new()
 	terrain.name = "NaturalTerrain"
 	terrain.mesh = surface.commit()
-	var terrain_material := _create_natural_ground_material()
-	terrain.material_override = terrain_material
+	_terrain_material = _create_natural_ground_material()
+	terrain.material_override = _terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	if not rebuild_coastal_water:
@@ -343,7 +347,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var water_rows := int(_quality_preset().get("water_rows", 180))
 	var water_columns := int(_quality_preset().get("water_columns", 48))
 	water.mesh = _create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)
-	water.material_override = _create_water_material()
+	_water_material = _create_water_material()
+	water.material_override = _water_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 
@@ -723,7 +728,8 @@ func _build_coastal_highway() -> void:
 	# seeded Gateway tile and only exposes its western visual connection.
 	if get_node_or_null("CoastalHighway") != null:
 		return
-	HighwaySystemScript.build(self, _create_asphalt_material(), _road_system_cache)
+	_highway_asphalt_material = _create_asphalt_material()
+	HighwaySystemScript.build(self, _highway_asphalt_material, _road_system_cache)
 
 
 
@@ -844,6 +850,58 @@ func _create_sand_texture() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+func set_weather_surface_state(weather: String) -> void:
+	if is_instance_valid(_terrain_material):
+		# Snow settles gradually over the natural ground; clearing weather melts
+		# the cover back to the original meadow palette.
+		if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+			_snow_cover_tween.kill()
+		var target_ground_color := Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
+		if is_inside_tree():
+			_snow_cover_tween = create_tween()
+			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0)
+		else:
+			_terrain_material.albedo_color = target_ground_color
+	if is_instance_valid(_water_material):
+		var water_tint := Vector3.ONE
+		var water_roughness := 0.0
+		var sun_reflection_strength := 1.0
+		match weather:
+			"rain":
+				water_tint = Vector3(0.78, 0.84, 0.90)
+				water_roughness = 0.14
+				sun_reflection_strength = 0.62
+			"snow":
+				water_tint = Vector3(0.88, 0.94, 1.0)
+				water_roughness = 0.08
+				sun_reflection_strength = 0.80
+			"fog":
+				water_tint = Vector3(0.72, 0.80, 0.85)
+				water_roughness = 0.20
+				sun_reflection_strength = 0.35
+		_water_material.set_shader_parameter("weather_tint", water_tint)
+		_water_material.set_shader_parameter("weather_roughness", water_roughness)
+		_water_material.set_shader_parameter("sun_reflection_strength", sun_reflection_strength)
+	if not is_instance_valid(_highway_asphalt_material):
+		return
+	match weather:
+		"rain":
+			_highway_asphalt_material.albedo_color = Color("#AEBBC4")
+			_highway_asphalt_material.roughness = 0.28
+			_highway_asphalt_material.metallic = 0.035
+			_highway_asphalt_material.metallic_specular = 0.92
+		"snow":
+			_highway_asphalt_material.albedo_color = Color("#D6E0E7")
+			_highway_asphalt_material.roughness = 0.88
+			_highway_asphalt_material.metallic = 0.0
+			_highway_asphalt_material.metallic_specular = 0.28
+		_:
+			_highway_asphalt_material.albedo_color = Color.WHITE
+			_highway_asphalt_material.roughness = 0.97
+			_highway_asphalt_material.metallic = 0.0
+			_highway_asphalt_material.metallic_specular = 0.5
+
+
 func _create_asphalt_material() -> StandardMaterial3D:
 	# Medium charcoal-gray asphalt with several scales of aggregate grain.
 	# Periodic noise layers keep the texture seamless across the long motorway.
@@ -894,6 +952,9 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 varying vec3 world_position;
 varying float wave_normal_x;
 varying float wave_normal_z;
+uniform vec3 weather_tint = vec3(1.0, 1.0, 1.0);
+uniform float weather_roughness = 0.0;
+uniform float sun_reflection_strength = 1.0;
 void vertex() {
 	vec3 p = VERTEX;
 	// Long, crossing swells travel in three non-parallel directions. Their
@@ -919,6 +980,7 @@ void fragment() {
 	vec3 water_color = mix(lagoon_teal, coastal_blue, smoothstep(0.0, 0.16, offshore));
 	water_color = mix(water_color, ocean_blue, smoothstep(0.18, 0.56, offshore));
 	water_color = mix(water_color, deep_pacific, smoothstep(0.58, 1.0, offshore));
+	water_color *= weather_tint;
 
 	// Layered, gently warped wave bands avoid the parallel sine stripes of the
 	// previous shader and create broad natural movement at both overview and close zoom.
@@ -938,9 +1000,20 @@ void fragment() {
 	water_color += vec3(0.16, 0.23, 0.24) * glint_pattern;
 	water_color = mix(water_color, vec3(0.22, 0.39, 0.48), fresnel * 0.12);
 	ALBEDO = max(water_color, vec3(0.0));
-	ROUGHNESS = mix(0.22, 0.34, offshore);
+	ROUGHNESS = clamp(mix(0.22, 0.34, offshore) + weather_roughness, 0.12, 0.82);
 	METALLIC = 0.0;
-	SPECULAR = 0.62;
+	SPECULAR = 0.62 * sun_reflection_strength;
+}
+// Directional-light specular is intentionally explicit: it creates a readable,
+// moving sun path across the ocean instead of relying only on static wave glints.
+void light() {
+	float n_dot_l = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * n_dot_l * ATTENUATION;
+	vec3 half_vector = normalize(LIGHT + VIEW);
+	float exponent = 64.0;
+	float sun_glint = pow(max(dot(NORMAL, half_vector), 0.0), exponent);
+	float view_fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * sun_glint * (0.72 + view_fresnel * 0.28) * ATTENUATION * 2.2 * sun_reflection_strength;
 }
 """
 	var material := ShaderMaterial.new()
