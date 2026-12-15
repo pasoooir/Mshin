@@ -90,6 +90,7 @@ func _ready() -> void:
 	add_child(coastal_biome)
 	StartupProfiler.begin_stage("world.coastal_biome")
 	coastal_biome.build(self)
+	_restore_sky_environment_contract()
 	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
 	# The city ground remains flat inside the build boundary; procedural grass,
@@ -205,8 +206,10 @@ func _build_environment() -> void:
 	sky_material.ground_curve = 0.08
 	sky_material.sun_angle_max = 8.0
 	sky_material.use_debanding = true
-	sky_material.sky_cover = _create_sky_cloud_texture()
-	sky_material.sky_cover_modulate = Color(0.92, 0.97, 1.0, 0.32)
+	# Disable the procedural sky-cover texture in Compatibility/WebGL.
+	# Its RGB samples are composited over the sky dome and can wash the entire
+	# background toward white, including texels intended to be transparent.
+	sky_material.sky_cover = null
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -221,6 +224,34 @@ func _build_environment() -> void:
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	world_environment.environment = environment
 	add_child(world_environment)
+
+
+func _restore_sky_environment_contract() -> void:
+	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if not is_instance_valid(world_environment):
+		push_error("[WorldPresentation] WorldEnvironment is missing after CoastalBiome")
+		return
+	if world_environment.environment == null:
+		world_environment.environment = Environment.new()
+	var environment := world_environment.environment
+	if environment.sky == null:
+		var sky := Sky.new()
+		var material := ProceduralSkyMaterial.new()
+		material.sky_top_color = Color("#287BB0")
+		material.sky_horizon_color = Color("#91C6E5")
+		material.ground_horizon_color = Color("#719AB5")
+		material.ground_bottom_color = Color("#15283A")
+		material.sky_cover = null
+		sky.sky_material = material
+		environment.sky = sky
+	environment.background_mode = Environment.BG_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = 1.0
+	environment.ambient_light_energy = maxf(environment.ambient_light_energy, 0.35)
+	if environment.sky.sky_material is ProceduralSkyMaterial:
+		var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
+		sky_material.sky_cover = null
+		sky_material.sky_energy_multiplier = maxf(sky_material.sky_energy_multiplier, 0.65)
 
 
 
