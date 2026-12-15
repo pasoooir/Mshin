@@ -426,6 +426,7 @@ func _create_visual() -> void:
 				_build_park(w, d, color, clampi(upgrade_stage, 1, 6))
 			elif category == "specialization":
 				_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))
+			_create_night_window_lights(w, d, category, subtype)
 			return
 
 	match category:
@@ -458,6 +459,76 @@ func _create_visual() -> void:
 			_build_cultural_identity(w, d, height, color, clampi(upgrade_stage, 1, 6))
 		_:
 			_add_box(Vector3(w * 0.9, height, d * 0.9), Vector3(0, height * 0.5 + 0.25, 0), color)
+	_create_night_window_lights(w, d, category, subtype)
+
+func _create_night_window_lights(width: float, depth: float, category: String, subtype: String) -> void:
+	var previous := get_node_or_null("NightWindowLights")
+	if is_instance_valid(previous):
+		previous.queue_free()
+	if not ["residential", "commercial"].has(category):
+		return
+
+	var floor_count := 1
+	if category == "residential":
+		floor_count = clampi(_get_residential_stage_floor_count(upgrade_stage, subtype), 1, 8)
+	else:
+		floor_count = 1 if upgrade_stage < 3 else (2 if upgrade_stage < 5 else 3)
+
+	var window_mesh := QuadMesh.new()
+	window_mesh.size = Vector2(0.30, 0.38)
+	var transforms: Array[Transform3D] = []
+	var slots_per_side := 1 if GraphicsSettingsManager.quality == "low" else 2
+	for floor_index in range(floor_count):
+		var window_y := 0.82 + float(floor_index) * 1.18
+		for facade in range(4):
+			for slot in range(slots_per_side):
+				# Keep some windows dark for a more natural residential pattern.
+				var variation := abs(("%s:%d:%d:%d" % [building_id, facade, floor_index, slot]).hash())
+				if variation % 5 == 0:
+					continue
+				var basis := Basis()
+				var window_position := Vector3.ZERO
+				var ratio := (float(slot) + 0.5) / float(slots_per_side)
+				match facade:
+					0:
+						basis = Basis(Vector3.UP, PI)
+						window_position = Vector3(lerpf(-width * 0.25, width * 0.25, ratio), window_y, -depth * 0.5 - 0.025)
+					1:
+						basis = Basis()
+						window_position = Vector3(lerpf(-width * 0.25, width * 0.25, ratio), window_y, depth * 0.5 + 0.025)
+					2:
+						basis = Basis(Vector3.UP, -PI * 0.5)
+						window_position = Vector3(-width * 0.5 - 0.025, window_y, lerpf(-depth * 0.25, depth * 0.25, ratio))
+					3:
+						basis = Basis(Vector3.UP, PI * 0.5)
+						window_position = Vector3(width * 0.5 + 0.025, window_y, lerpf(-depth * 0.25, depth * 0.25, ratio))
+				transforms.append(Transform3D(basis, window_position))
+
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = window_mesh
+	multimesh.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		multimesh.set_instance_transform(index, transforms[index])
+
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = Color("#FFC978")
+	material.emission_enabled = true
+	material.emission = Color("#FFB95C")
+	material.emission_energy_multiplier = 0.85
+	window_mesh.material = material
+
+	var window_lights := MultiMeshInstance3D.new()
+	window_lights.name = "NightWindowLights"
+	window_lights.multimesh = multimesh
+	window_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	window_lights.add_to_group("mshin_night_windows")
+	window_lights.visible = DayNightWeatherManager.is_night_time()
+	add_child(window_lights)
 
 func _should_use_external_model(model_path: String) -> bool:
 	if model_path.is_empty():
