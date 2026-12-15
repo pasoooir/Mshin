@@ -67,7 +67,7 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.11, 0.11) if is_snow else Vector2(0.035, 0.72)
-	particles.draw_pass_1 = quad
+	particles.mesh = quad
 
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
