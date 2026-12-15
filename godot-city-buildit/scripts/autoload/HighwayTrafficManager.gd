@@ -125,7 +125,7 @@ func _ready() -> void:
 	print("[HighwayTrafficManager] Independent two-way motorway fleet online; initial fleet waits for game-ready")
 
 ## Called by GameBootstrap after save restoration and world presentation complete.
-## Imported FBX loading and 24 vehicle creations stay outside the blocking startup path.
+## Imported GLB loading and 24 vehicle creations stay outside the blocking startup path.
 func start_initial_fleet() -> void:
 	if _startup_fleet_enabled:
 		return
