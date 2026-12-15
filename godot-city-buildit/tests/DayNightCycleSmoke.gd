@@ -1,5 +1,6 @@
 extends SceneTree
 
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -90,8 +91,8 @@ func _run() -> void:
 			cloud_min = minf(cloud_min, intensity)
 			cloud_max = maxf(cloud_max, intensity)
 			cloud_alpha_min = minf(cloud_alpha_min, pixel.a)
-	if cloud_min > 0.05 or cloud_max < 0.40 or cloud_alpha_min < 0.99:
-		push_error("[DayNightCycleSmoke] Sky cover must encode cloud density in RGB with opaque alpha; min=%.3f max=%.3f alpha_min=%.3f" % [cloud_min, cloud_max, cloud_alpha_min])
+	if cloud_min > 0.05 or cloud_max < 0.08 or cloud_max > 0.25 or cloud_alpha_min < 0.99:
+		push_error("[DayNightCycleSmoke] Sky cover must encode restrained cloud radiance in RGB with opaque alpha; min=%.3f max=%.3f alpha_min=%.3f" % [cloud_min, cloud_max, cloud_alpha_min])
 		quit(1)
 		return
 	var initial_sky_rotation := environment.sky_rotation.y
@@ -137,6 +138,10 @@ func _run() -> void:
 	var sunrise_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
 	if sunrise_horizon.r <= sunrise_horizon.b:
 		push_error("[DayNightCycleSmoke] 07:00 must retain a warm sunrise horizon")
+		quit(1)
+		return
+	if MshinCelestialVisuals.get_star_visibility(0.074) > 0.01 or MshinCelestialVisuals.get_star_visibility(0.0) < 0.99:
+		push_error("[DayNightCycleSmoke] Stars must remain hidden through sunset and be fully visible at midnight")
 		quit(1)
 		return
 	manager.set_time_hours(18.0)
