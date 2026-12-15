@@ -245,7 +245,11 @@ func _create_sky_cloud_texture() -> Texture2D:
 			var longitude := float(x) / float(WIDTH) * TAU
 			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
 			var cloud_alpha := smoothstep(0.08, 0.52, cloud_noise) * 0.68
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, cloud_alpha))
+			# ProceduralSkyMaterial adds sky_cover RGB to the base sky. Alpha is not a
+			# per-pixel cloud mask here: white RGB on transparent texels still
+			# brightens the entire dome and was the source of the white sky.
+			# Encode cloud density in RGB and keep alpha fully opaque.
+			image.set_pixel(x, y, Color(cloud_alpha, cloud_alpha, cloud_alpha, 1.0))
 	return ImageTexture.create_from_image(image)
 
 func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Environment) -> void:
