@@ -253,7 +253,8 @@ func _restore_sky_environment_contract() -> void:
 	environment.ambient_light_energy = maxf(environment.ambient_light_energy, 0.35)
 	if environment.sky.sky_material is ProceduralSkyMaterial:
 		var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
-		sky_material.sky_cover = null
+		# Keep the cloud-density texture built by _build_environment().
+		# Only the fallback sky created above starts without a cloud texture.
 		sky_material.sky_energy_multiplier = maxf(sky_material.sky_energy_multiplier, 0.65)
 
 
