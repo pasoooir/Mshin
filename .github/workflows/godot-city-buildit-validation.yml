@@ -89,6 +89,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-night-building-lights.log; then exit 1; fi
           grep -F "[NightBuildingLightsSmoke] PASS" /tmp/godot-night-building-lights.log
 
+      - name: Weather UI contract smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/WeatherUIContractSmoke.gd 2>&1 | tee /tmp/godot-weather-ui.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-weather-ui.log; then exit 1; fi
+          grep -F "[WeatherUIContractSmoke] PASS" /tmp/godot-weather-ui.log
+
       - name: Startup profiler timing contract smoke test
         run: |
           set -o pipefail
