@@ -41,13 +41,13 @@ func _ready() -> void:
 	# ?mshin_time=6 (sunrise), 12 (noon), 18 (sunset), or 0 (midnight).
 	# Normal players keep the standard automatic day/night cycle.
 	if OS.has_feature("web"):
-		var requested_time: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_time')")
+		var requested_time: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_time')", true)
 		if requested_time is String and requested_time.is_valid_float():
 			game_time_hours = fposmod(float(requested_time), 24.0)
 			cycle_enabled = false
 		# Deterministic weather selection is restricted to explicit browser
 		# acceptance URLs. Normal game sessions retain the clear default.
-		var requested_weather: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_weather')")
+		var requested_weather: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_weather')", true)
 		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
 			current_weather = requested_weather.to_lower()
 	call_deferred("_try_bind_scene")
@@ -270,20 +270,20 @@ func _apply_time_of_day() -> void:
 	# JavaScriptBridge.eval context is local to the engine callback and does not
 	# reliably expose assignments on the iframe window to Playwright.
 	if OS.has_feature("web") and not _weather_acceptance_state_published:
-		var has_weather_override: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('mshin_weather')", true)
-		if has_weather_override == true:
-			var rain_emitting := false
-			var snow_emitting := false
-			if is_instance_valid(_weather_effects):
-				var rain_particles := _weather_effects.get_node_or_null("RainParticles") as CPUParticles3D
-				var snow_particles := _weather_effects.get_node_or_null("SnowParticles") as CPUParticles3D
-				rain_emitting = is_instance_valid(rain_particles) and rain_particles.emitting
-				snow_emitting = is_instance_valid(snow_particles) and snow_particles.emitting
-			var weather_state := {
-				"weather": current_weather,
-				"rain_emitting": rain_emitting,
-				"snow_emitting": snow_emitting,
-				"fog_density": _environment.fog_density
-			}
-			JavaScriptBridge.eval("window.__mshinWeatherState = " + JSON.stringify(weather_state) + ";", true)
-			_weather_acceptance_state_published = true
+		var rain_emitting := false
+		var snow_emitting := false
+		if is_instance_valid(_weather_effects):
+			var rain_particles := _weather_effects.get_node_or_null("RainParticles") as CPUParticles3D
+			var snow_particles := _weather_effects.get_node_or_null("SnowParticles") as CPUParticles3D
+			rain_emitting = is_instance_valid(rain_particles) and rain_particles.emitting
+			snow_emitting = is_instance_valid(snow_particles) and snow_particles.emitting
+		var weather_state := {
+			"weather": current_weather,
+			"rain_emitting": rain_emitting,
+			"snow_emitting": snow_emitting,
+			"fog_density": _environment.fog_density
+		}
+		# Publish on every WebGL build, not only after a second URL query check.
+		# This keeps the browser acceptance probe independent from URL parsing.
+		JavaScriptBridge.eval("window.__mshinWeatherState = " + JSON.stringify(weather_state) + ";", true)
+		_weather_acceptance_state_published = true
