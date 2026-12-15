@@ -808,7 +808,7 @@ jobs:
               const canvas = frame?.contentDocument?.querySelector('canvas');
               const history = childWindow?.__mshinLoadingHistory || [];
               const params = new URLSearchParams(childWindow?.location?.search || '');
-              if (Number(params.get('mshin_time')) !== hours) return false;
+              if (!params.has('mshin_time') || Number(params.get('mshin_time')) !== hours) return false;
               if (!canvas || canvas.width < 320 || canvas.height < 180) return false;
               if (!history.some(entry => entry.label === 'City ready' && entry.progress === 100)) return false;
               try {
