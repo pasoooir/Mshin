@@ -20,8 +20,14 @@ func _initialize() -> void:
 		roads.free()
 		quit(1)
 		return
+	roads.set_weather_surface_state("snow")
+	if material.albedo_color.r < 0.80 or material.roughness < 0.80:
+		push_error("[WeatherSurfaceSmoke] Snow must add a visible cool-white coating to road asphalt")
+		roads.free()
+		quit(1)
+		return
 	roads.set_weather_surface_state("clear")
-	if not is_equal_approx(material.roughness, 0.97):
+	if not is_equal_approx(material.roughness, 0.97) or material.albedo_color != Color.WHITE:
 		push_error("[WeatherSurfaceSmoke] Clear weather must restore dry asphalt")
 		roads.free()
 		quit(1)
