@@ -85,7 +85,10 @@ func _on_node_added(node: Node) -> void:
 
 
 func _process(delta: float) -> void:
-	if quality != "low" or delta <= 0.0:
+	# WebGL Compatibility must keep the 3D viewport at native resolution.
+	# Dynamic render-target scaling can leave the 3D canvas blank on some
+	# mobile WebGL drivers while CanvasLayer HUD controls continue to render.
+	if OS.has_feature("web") or quality != "low" or delta <= 0.0:
 		return
 	_adaptive_sample_elapsed += delta
 	if _adaptive_sample_elapsed < ADAPTIVE_SAMPLE_SECONDS:
@@ -107,6 +110,13 @@ func _process(delta: float) -> void:
 			viewport.scaling_3d_scale = adaptive_low_scale(viewport.scaling_3d_scale, measured_fps)
 		_slow_fps_windows = 0
 		_fast_fps_windows = 0
+
+
+static func effective_render_scale(preset_scale: float, is_web: bool) -> float:
+	# Do not route WebGL through a reduced-resolution 3D render target.
+	# Keep quality-tier geometry density/shadows adaptive, but render pixels at
+	# the actual canvas resolution for predictable Compatibility output.
+	return 1.0 if is_web else clampf(preset_scale, 0.48, 1.0)
 
 
 static func adaptive_low_scale(current_scale: float, measured_fps: float) -> float:
@@ -140,7 +150,9 @@ func _apply_quality() -> void:
 		return
 	var preset := get_quality_preset(quality)
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = float(preset.get("scale", 0.62))
+	viewport.scaling_3d_scale = effective_render_scale(float(preset.get("scale", 0.62)), OS.has_feature("web"))
+	if OS.has_feature("web"):
+		print("[GraphicsSettingsManager] WebGL native 3D render scale enforced: 1.0 (quality=", quality, ")")
 	viewport.msaa_3d = int(preset.get("msaa", Viewport.MSAA_DISABLED))
 	Engine.max_fps = 60
 	_adaptive_sample_elapsed = 0.0
