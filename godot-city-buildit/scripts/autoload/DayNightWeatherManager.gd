@@ -232,28 +232,17 @@ func _apply_time_of_day() -> void:
 	_sky_material.ground_energy_multiplier = lerpf(0.34, 0.42, daylight)
 	_sky_material.sky_curve = 0.22
 	_sky_material.ground_curve = 0.08
-	var cloud_tint := Color("#DDEAF5").lerp(Color("#FFD1B1"), twilight * 0.76)
-	var night_cloud_factor := (1.0 - daylight) * (1.0 - twilight)
-	cloud_tint = cloud_tint.lerp(Color("#8292AC"), night_cloud_factor)
-	var cloud_opacity := lerpf(0.08, 0.42, daylight) + twilight * 0.10
-	# The generated sky-cover texture stores cloud density in RGB because
-	# ProceduralSkyMaterial adds its sampled RGB to the base sky. This color
-	# tints the clouds; alpha controls the overall cover opacity.
 	# Keep sky-cover disabled in WebGL Compatibility: the procedural cover
 	# texture can add its RGB to every sky pixel and produce a white dome.
 	_sky_material.sky_cover = null
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	var ambient_energy := lerpf(0.22, 0.72, daylight)
 	match current_weather:
 		"rain":
-			ambient_color = ambient_color.lerp(Color("#9AAAB8"), 0.38)
 			ambient_energy *= 0.78
 		"snow":
-			ambient_color = ambient_color.lerp(Color("#C5D9E7"), 0.34)
 			ambient_energy *= 0.94
 		"fog":
-			ambient_color = ambient_color.lerp(Color("#B6C2C8"), 0.45)
 			ambient_energy *= 0.82
 	# Ambient illumination is sampled from the active Sky, not a separately
 	# assigned flat color. This keeps scene lighting synchronized with sky color.
