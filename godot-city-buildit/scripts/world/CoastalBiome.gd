@@ -383,8 +383,7 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
 		var u := clampf(0.10 + ratio * 0.80 + sin(float(index + seed_value) * 0.31) * 0.025, 0.06, 0.94)
 		var depth_ratio := 0.5 + inward_sign * 0.25
-		var peak_shape := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
-		var ridge_height := height * peak_shape * pow(maxf(0.0, sin(depth_ratio * PI)), 0.92)
+		var ridge_height := height * _mountain_height_ratio(u, depth_ratio, seed_value)
 		var local_x := (u - 0.5) * width
 		var local_z := (depth_ratio - 0.5) * depth
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
@@ -402,11 +401,33 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	ridge.add_child(crowns)
 
 
+func _mountain_height_ratio(u: float, depth_ratio: float, seed_value: int) -> float:
+	# Layered ridge variation creates broad mountain masses, offset shoulders,
+	# and smaller secondary peaks without changing the perimeter footprint.
+	var broad_variation := sin(u * 11.3 + float(seed_value) * 0.071) * 0.12
+	var medium_variation := cos(u * 23.7 + float(seed_value) * 0.113) * 0.07
+	var fine_variation := sin(u * 47.1 + float(seed_value) * 0.037) * 0.03
+	var peak_envelope := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
+	var peak_shape := clampf(peak_envelope * (0.94 + broad_variation + medium_variation + fine_variation), 0.62, 1.0)
+	# Unequal slope curvature avoids the mirrored, artificial tent profile.
+	var center_profile := maxf(0.0, sin(depth_ratio * PI))
+	var slope_exponent := 0.82 + 0.24 * sin(u * 8.7 + float(seed_value) * 0.09)
+	var cross_profile := pow(center_profile, slope_exponent)
+	var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.026
+	cross_noise += cos(depth_ratio * 31.0 - u * 21.0 + float(seed_value) * 0.07) * 0.012
+	# Narrow, irregular drainage cuts break up the continuous smooth slopes.
+	var drainage_phase := sin(u * 39.0 + depth_ratio * 13.0 + float(seed_value) * 0.19)
+	var drainage_cut := pow(absf(drainage_phase), 10.0) * 0.055 * center_profile
+	var fine_relief := sin(u * 73.0 + depth_ratio * 41.0 + float(seed_value) * 0.13) * 0.009
+	fine_relief += cos(u * 59.0 - depth_ratio * 53.0 + float(seed_value) * 0.23) * 0.006
+	return clampf(peak_shape * cross_profile * (1.0 + cross_noise + fine_relief - drainage_cut), 0.0, 1.0)
+
+
 func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
-	# A denser but still inexpensive grid adds controlled terrain breakup while
-	# keeping the exact ridge footprint and maximum height unchanged.
-	const SEGMENTS := 64
-	const ROWS := 16
+	# More samples let the eroded ridges and drainage channels read as terrain
+	# instead of broad smooth waves. The fixed wall bounds remain unchanged.
+	const SEGMENTS := 96
+	const ROWS := 24
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	for row in range(ROWS + 1):
@@ -415,20 +436,9 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 		for segment in range(SEGMENTS + 1):
 			var u := float(segment) / float(SEGMENTS)
 			var x := (u - 0.5) * width
-			# Irregular ridgeline: broad shoulders plus smaller, non-repeating
-			# secondary summits. The envelope never falls below the old corner
-			# coverage, so the four perimeter walls remain continuous.
-			var broad_variation := sin(u * 11.3 + float(seed_value) * 0.071) * 0.12
-			var medium_variation := cos(u * 23.7 + float(seed_value) * 0.113) * 0.07
-			var fine_variation := sin(u * 47.1 + float(seed_value) * 0.037) * 0.03
-			var peak_envelope := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
-			var peak_shape := clampf(peak_envelope * (0.94 + broad_variation + medium_variation + fine_variation), 0.62, 1.0)
-			# Slightly asymmetric cross-slope erosion breaks the smooth,
-			# identical front/back profile without changing the ridge bounds.
-			var slope_exponent := 0.88 + 0.18 * sin(u * 8.7 + float(seed_value) * 0.09)
-			var cross_profile := pow(maxf(center_profile, 0.0), slope_exponent)
-			var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.026 + cos(depth_ratio * 31.0 - u * 21.0 + float(seed_value) * 0.07) * 0.012
-			var normalized_height := clampf(peak_shape * cross_profile * (1.0 + cross_noise), 0.0, 1.0)
+			# Shared deterministic height sampling keeps vegetation seated on the
+			# same sculpted surface as the mountain mesh.
+			var normalized_height := _mountain_height_ratio(u, depth_ratio, seed_value)
 			var y := height * normalized_height
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
@@ -465,12 +475,14 @@ func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_val
 		base = Color("#66645A").lerp(Color("#777365"), (height_ratio - 0.70) / 0.30)
 	# Sparse deterministic mineral/soil variation prevents a single flat color
 	# band while remaining baked into vertex colors (no runtime textures).
-	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.055
-	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.028
+	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.040
+	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.024
+	# Subtle slanted strata and weathered rock bands add geological variation.
+	var strata := sin(u * 21.0 + depth_ratio * 7.0 + height_ratio * 34.0 + float(seed_value) * 0.05) * 0.018
 	return Color(
-		clampf(base.r + mineral_variation + warm_cool_variation, 0.0, 1.0),
-		clampf(base.g + mineral_variation * 0.72, 0.0, 1.0),
-		clampf(base.b + mineral_variation * 0.38 - warm_cool_variation * 0.35, 0.0, 1.0),
+		clampf(base.r + mineral_variation + warm_cool_variation + strata, 0.0, 1.0),
+		clampf(base.g + mineral_variation * 0.72 + strata * 0.72, 0.0, 1.0),
+		clampf(base.b + mineral_variation * 0.38 - warm_cool_variation * 0.35 + strata * 0.48, 0.0, 1.0),
 		1.0
 	)
 
