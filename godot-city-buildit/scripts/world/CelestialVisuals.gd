@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 func get_sun_visibility(daylight: float) -> float:
 	return smoothstep(0.02, 0.12, clampf(daylight, 0.0, 1.0))
 
-func get_star_visibility(daylight: float) -> float:
+static func get_star_visibility(daylight: float) -> float:
 	# Stars fade out before sunrise instead of remaining visible into daylight.
 	return smoothstep(0.94, 0.995, 1.0 - clampf(daylight, 0.0, 1.0))
 
