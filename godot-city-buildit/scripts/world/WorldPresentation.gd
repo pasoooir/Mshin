@@ -19,6 +19,8 @@ signal presentation_ready
 var _permanent_highway_centerline := PackedVector3Array()
 
 const CargoShipVisualScript = preload("res://scripts/world/CargoShipVisual.gd")
+const TropicalIslandVisualScript = preload("res://scripts/world/TropicalIslandVisual.gd")
+const TROPICAL_ISLAND_POSITION := Vector3(470.0, 0.0, 95.0)
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
@@ -122,6 +124,7 @@ func _ready() -> void:
 	await _yield_startup_frame("coastal-details")
 	StartupProfiler.begin_stage("world.ship_and_lighting")
 	_build_cargo_ship_visual()
+	_build_tropical_island()
 	_build_sunlight()
 	StartupProfiler.end_stage("world.ship_and_lighting")
 	await _yield_startup_frame("world-ready")
@@ -1665,6 +1668,18 @@ func _build_cargo_ship_visual() -> void:
 	var ship := CargoShipVisualScript.new()
 	ship.name = "CargoShipVisual"
 	add_child(ship)
+
+
+func _build_tropical_island() -> void:
+	# Keep the offshore landmark independent from the city terrain and ferry route.
+	# Its lightweight GLB contains the beach, lighthouse, timber dock and palms.
+	var island := TropicalIslandVisualScript.new() as Node3D
+	if island == null:
+		push_error("[WorldPresentation] Could not instantiate the tropical island GLB")
+		return
+	island.name = "TropicalIsland"
+	island.position = TROPICAL_ISLAND_POSITION
+	add_child(island)
 
 
 func _build_passenger_harbor() -> void:

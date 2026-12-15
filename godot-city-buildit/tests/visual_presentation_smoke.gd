@@ -7,6 +7,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
+const TropicalIslandVisualScript = preload("res://scripts/world/TropicalIslandVisual.gd")
 
 
 func _is_vegetation_mesh_name(node_name: String) -> bool:
@@ -21,6 +22,34 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
+	var island_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	for island_contract in [
+		"const TropicalIslandVisualScript = preload(\"res://scripts/world/TropicalIslandVisual.gd\")",
+		"const TROPICAL_ISLAND_POSITION := Vector3(470.0, 0.0, 95.0)",
+		"func _build_tropical_island() -> void:",
+		"island.position = TROPICAL_ISLAND_POSITION",
+		"_build_tropical_island()"
+	]:
+		if not island_source.contains(island_contract):
+			push_error("[VisualPresentationSmoke] Offshore island placement contract is missing: " + island_contract)
+			get_tree().quit(1)
+			return
+	if DisplayServer.get_name() != "headless":
+		var island_asset := TropicalIslandVisualScript.new() as Node3D
+		if island_asset == null:
+			push_error("[VisualPresentationSmoke] Tropical island visual script did not create a Node3D scene")
+			get_tree().quit(1)
+			return
+		add_child(island_asset)
+		await get_tree().process_frame
+		var island_mesh_count := island_asset.find_children("*", "MeshInstance3D", true, false).size()
+		var island_multimesh_count := island_asset.find_children("*", "MultiMeshInstance3D", true, false).size()
+		if island_mesh_count < 5 or island_multimesh_count < 3 or island_asset.get_child_count() < 10:
+			push_error("[VisualPresentationSmoke] Tropical island optimized geometry is incomplete: mesh_nodes=%d multimesh_nodes=%d children=%d" % [island_mesh_count, island_multimesh_count, island_asset.get_child_count()])
+			get_tree().quit(1)
+			return
+		island_asset.free()
+
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
 	for tower_contract in [
 		"func _build_reference_style_tower(",
