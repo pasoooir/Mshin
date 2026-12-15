@@ -53,6 +53,19 @@ func _run() -> void:
 		quit(1)
 		return
 	var noon_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
+	var noon_sky_material := sky.sky_material as ProceduralSkyMaterial
+	if noon_sky_material.ground_energy_multiplier >= noon_sky_material.sky_energy_multiplier:
+		push_error("[DayNightCycleSmoke] Lower hemisphere must not be brighter than the sky")
+		quit(1)
+		return
+	if noon_sky_material.ground_horizon_color.is_equal_approx(noon_sky_material.sky_horizon_color):
+		push_error("[DayNightCycleSmoke] Ground hemisphere must remain distinct from the bright sky horizon")
+		quit(1)
+		return
+	if environment.fog_density > 0.0004:
+		push_error("[DayNightCycleSmoke] Atmospheric fog must not wash out the distant skyline")
+		quit(1)
+		return
 
 	manager.set_time_hours(0.0)
 	if key_light.light_energy > 0.1 or environment.ambient_light_energy < 0.1:
@@ -64,6 +77,11 @@ func _run() -> void:
 		quit(1)
 		return
 	var midnight_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
+	var midnight_material := sky.sky_material as ProceduralSkyMaterial
+	if midnight_material.sky_energy_multiplier >= noon_sky_material.sky_energy_multiplier:
+		push_error("[DayNightCycleSmoke] Night sky energy must be lower than daytime")
+		quit(1)
+		return
 	manager.set_time_hours(6.0)
 	var sunrise_energy := key_light.light_energy
 	var sunrise_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
