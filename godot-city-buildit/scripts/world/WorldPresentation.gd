@@ -198,11 +198,11 @@ func _mark_presentation_ready() -> void:
 			diagnostic_environment.background_mode = Environment.BG_COLOR
 			diagnostic_environment.background_color = Color(1.0, 0.0, 0.0, 1.0)
 			diagnostic_camera.environment = diagnostic_environment
-			# QuadMesh is XY-facing (+Z normal); PlaneMesh defaults to XZ and
-			# would be edge-on to this camera-facing diagnostic.
-			var probe_plane := QuadMesh.new()
-			probe_plane.size = Vector2(48.0, 48.0)
-			probe_mesh.mesh = probe_plane
+			# Use a solid box rather than a single-sided plane so this probe
+			# cannot disappear because of face winding or camera-facing conventions.
+			var probe_box := BoxMesh.new()
+			probe_box.size = Vector3(48.0, 48.0, 2.0)
+			probe_mesh.mesh = probe_box
 			var probe_material := StandardMaterial3D.new()
 			probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			probe_material.albedo_color = Color(1.0, 0.0, 0.85, 1.0)
