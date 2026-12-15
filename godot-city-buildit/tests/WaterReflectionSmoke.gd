@@ -20,8 +20,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var shader_code := material.shader.code
-	if not shader_code.contains("void light()") or not shader_code.contains("SPECULAR_LIGHT") or not shader_code.contains("LIGHT_COLOR"):
-		push_error("[WaterReflectionSmoke] Ocean shader must calculate directional sun reflections")
+	if not shader_code.contains("void light()") or not shader_code.contains("SPECULAR_LIGHT") or not shader_code.contains("LIGHT_COLOR") or not shader_code.contains("uniform float sun_reflection_strength") or not shader_code.contains("weather_roughness"):
+		push_error("[WaterReflectionSmoke] Ocean shader must calculate directional sun reflections and support weather response")
 		presentation.free()
 		quit(1)
 		return
