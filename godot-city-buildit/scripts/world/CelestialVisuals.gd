@@ -260,5 +260,4 @@ func _create_radial_halo(node_name: String, diameter: float, tint: Color, glow: 
 	instance.mesh = quad
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.visible = false
-	add_child(instance)
 	return instance
