@@ -58,3 +58,5 @@ if not glb_meshes:
 print("FBX_TO_GLB_PASS source_meshes=%d exported_meshes=%d bytes=%d" % (
     len(mesh_objects), len(glb_meshes), os.path.getsize(target)
 ))
+
+# Trigger conversion workflow after the workflow definition is present on this branch.
