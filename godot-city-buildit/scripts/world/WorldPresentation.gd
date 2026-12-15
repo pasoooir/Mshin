@@ -205,6 +205,8 @@ func _build_environment() -> void:
 	sky_material.ground_curve = 0.08
 	sky_material.sun_angle_max = 8.0
 	sky_material.use_debanding = true
+	sky_material.sky_cover = _create_sky_cloud_texture()
+	sky_material.sky_cover_modulate = Color(0.82, 0.90, 1.0, 0.22)
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -220,6 +222,31 @@ func _build_environment() -> void:
 	world_environment.environment = environment
 	add_child(world_environment)
 
+
+
+
+func _create_sky_cloud_texture() -> Texture2D:
+	# A compact equirectangular cloud layer. Sampling 3D noise around a
+	# cylinder makes the left/right texture edges seamless on the sky dome.
+	# It is generated once at startup and adds no scene draw calls.
+	const WIDTH := 256
+	const HEIGHT := 128
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.018
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4
+	noise.fractal_lacunarity = 2.0
+	noise.fractal_gain = 0.52
+	var image := Image.create(WIDTH, HEIGHT, false, Image.FORMAT_RGBA8)
+	for y in range(HEIGHT):
+		var latitude := (float(y) / float(HEIGHT - 1) - 0.5) * PI
+		for x in range(WIDTH):
+			var longitude := float(x) / float(WIDTH) * TAU
+			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
+			var cloud_alpha := smoothstep(0.12, 0.58, cloud_noise) * 0.24
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, cloud_alpha))
+	return ImageTexture.create_from_image(image)
 
 func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Environment) -> void:
 	var climate := str(RegionManager.get_active_region().get("climate", "temperate"))
