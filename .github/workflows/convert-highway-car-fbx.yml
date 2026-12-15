@@ -1,0 +1,64 @@
+name: Convert highway car FBX to GLB
+
+on:
+  push:
+    branches:
+      - fix/convert-highway-cars-fbx-to-glb-20261215
+    paths:
+      - ".github/workflows/convert-highway-car-fbx.yml"
+      - "tools/convert_highway_cars_fbx_to_glb.py"
+      - "godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout conversion branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+
+      - name: Convert FBX asset and validate GLB
+        run: |
+          blender --background --python tools/convert_highway_cars_fbx_to_glb.py
+
+      - name: Switch Godot runtime and smoke-test contract to GLB
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manager = Path("godot-city-buildit/scripts/autoload/HighwayTrafficManager.gd")
+          text = manager.read_text()
+          text = text.replace("Low_Poly_City_Cars.fbx", "Low_Poly_City_Cars.glb")
+          text = text.replace("Loads the FBX asset pack once", "Loads the GLB asset pack once")
+          text = text.replace("Highway car FBX did not import", "Highway car GLB did not import")
+          text = text.replace("Highway car FBX root", "Highway car GLB root")
+          text = text.replace("FBX car pack contains", "GLB car pack contains")
+          text = text.replace("Shared FBX car template ready", "Shared GLB car template ready")
+          manager.write_text(text)
+
+          smoke = Path("godot-city-buildit/tests/ModularHighwaySmoke.gd")
+          text = smoke.read_text()
+          text = text.replace("Low_Poly_City_Cars.fbx", "Low_Poly_City_Cars.glb")
+          text = text.replace("imported Low Poly City Cars FBX", "imported Low Poly City Cars GLB")
+          smoke.write_text(text)
+          PY
+
+      - name: Commit converted asset and runtime switch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb godot-city-buildit/scripts/autoload/HighwayTrafficManager.gd godot-city-buildit/tests/ModularHighwaySmoke.gd
+          git commit -m "assets: convert highway car pack from FBX to GLB"
+          git push
