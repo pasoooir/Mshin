@@ -32,6 +32,20 @@ func _run() -> void:
 	var world_environment := presentation.get_node("WorldEnvironment") as WorldEnvironment
 	var environment := world_environment.environment
 	var sky := environment.sky
+	# Exercise the same coastal biome configuration that runs in production.
+	# This previously changed BG_SKY to BG_COLOR and bypassed every dynamic sky update.
+	var coastal_biome := (load("res://scripts/world/CoastalBiome.gd") as GDScript).new() as Node3D
+	coastal_biome.name = "CoastalBiome"
+	presentation.add_child(coastal_biome)
+	coastal_biome.call("_configure_environment")
+	if environment.background_mode != Environment.BG_SKY:
+		push_error("[DayNightCycleSmoke] CoastalBiome must preserve the production BG_SKY background")
+		quit(1)
+		return
+	if environment.ambient_light_source != Environment.AMBIENT_SOURCE_SKY:
+		push_error("[DayNightCycleSmoke] CoastalBiome must keep ambient lighting linked to the sky")
+		quit(1)
+		return
 	root.add_child(scene_root)
 
 	if not manager.bind_to_scene(scene_root) or not manager.is_system_bound():
