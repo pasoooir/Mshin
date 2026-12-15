@@ -44,8 +44,15 @@ jobs:
           fi
           echo "Validated GLB output: ${size} bytes"
 
+      - name: Install Godot 4.3
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+
       - name: Switch Godot runtime and smoke-test contract to GLB
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
 
@@ -65,6 +72,12 @@ jobs:
           text = text.replace("imported Low Poly City Cars FBX", "imported Low Poly City Cars GLB")
           smoke.write_text(text)
           PY
+          godot --version
+          godot --headless --editor --path godot-city-buildit --import 2>&1 | tee /tmp/glb-import.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/glb-import.log; then exit 1; fi
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/ModularHighwaySmoke.gd 2>&1 | tee /tmp/glb-highway-smoke.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/glb-highway-smoke.log; then exit 1; fi
+          grep -F "[ModularHighwaySmoke] PASS" /tmp/glb-highway-smoke.log
 
       - name: Commit converted asset and runtime switch
         run: |
