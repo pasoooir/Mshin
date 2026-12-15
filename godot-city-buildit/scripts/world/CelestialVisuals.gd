@@ -97,10 +97,10 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 		return
 	_sun.visible = sun_strength > 0.01
 	_sun_material.albedo_color = Color(1.0, 0.95, 0.82, sun_strength)
-	_sun_material.emission_energy_multiplier = lerpf(0.0, 1.8, sun_strength)
+	_sun_material.emission_energy_multiplier = lerpf(0.0, 2.1, sun_strength)
 	_sun_halo.visible = _sun.visible
-	_sun_halo_material.albedo_color = Color(1.0, 0.58, 0.30, 0.16 * sun_strength)
-	_sun_halo_material.emission_energy_multiplier = lerpf(0.0, 0.42, sun_strength)
+	_sun_halo_material.albedo_color = Color(1.0, 0.58, 0.30, 0.22 * sun_strength)
+	_sun_halo_material.emission_energy_multiplier = lerpf(0.0, 0.55, sun_strength)
 	var sun_position := get_sun_direction(hours) * SKY_RADIUS
 	_sun.position = sun_position
 	_sun_halo.position = sun_position
@@ -110,13 +110,13 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 
 	_moon.visible = moon_strength > 0.01
 	_moon_material.albedo_color = Color(0.86, 0.89, 0.92, moon_strength)
-	_moon_material.emission_energy_multiplier = lerpf(0.0, 0.75, moon_strength)
+	_moon_material.emission_energy_multiplier = lerpf(0.0, 0.90, moon_strength)
 	var moon_position := get_moon_direction(hours) * SKY_RADIUS
 	_moon.position = moon_position
 	_moon_halo.visible = _moon.visible
 	_moon_halo.position = moon_position
-	_moon_halo_material.albedo_color = Color(0.60, 0.74, 0.92, 0.10 * moon_strength)
-	_moon_halo_material.emission_energy_multiplier = lerpf(0.0, 0.20, moon_strength)
+	_moon_halo_material.albedo_color = Color(0.60, 0.74, 0.92, 0.14 * moon_strength)
+	_moon_halo_material.emission_energy_multiplier = lerpf(0.0, 0.28, moon_strength)
 
 func _create_star_field() -> void:
 	var star_mesh := SphereMesh.new()
@@ -174,8 +174,8 @@ func _update_star_twinkle() -> void:
 
 func _create_sun() -> void:
 	var sun_mesh := SphereMesh.new()
-	sun_mesh.radius = 11.0
-	sun_mesh.height = 22.0
+	sun_mesh.radius = 18.0
+	sun_mesh.height = 36.0
 	sun_mesh.radial_segments = 20
 	sun_mesh.rings = 12
 	_sun_material = StandardMaterial3D.new()
@@ -195,8 +195,8 @@ func _create_sun() -> void:
 	add_child(_sun)
 
 	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 26.0
-	halo_mesh.height = 52.0
+	halo_mesh.radius = 42.0
+	halo_mesh.height = 84.0
 	halo_mesh.radial_segments = 16
 	halo_mesh.rings = 10
 	_sun_halo_material = StandardMaterial3D.new()
@@ -217,8 +217,8 @@ func _create_sun() -> void:
 
 func _create_moon() -> void:
 	var sphere := SphereMesh.new()
-	sphere.radius = 18.0
-	sphere.height = 36.0
+	sphere.radius = 22.0
+	sphere.height = 44.0
 	sphere.radial_segments = 20
 	sphere.rings = 12
 
@@ -240,8 +240,8 @@ func _create_moon() -> void:
 	add_child(_moon)
 
 	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 36.0
-	halo_mesh.height = 72.0
+	halo_mesh.radius = 42.0
+	halo_mesh.height = 84.0
 	halo_mesh.radial_segments = 16
 	halo_mesh.rings = 10
 	_moon_halo_material = StandardMaterial3D.new()
