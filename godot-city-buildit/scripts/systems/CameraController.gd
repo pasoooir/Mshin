@@ -142,7 +142,7 @@ func _focus_tunnel_acceptance(direction: float) -> void:
 	focus_target = target
 	var target_yaw := 0.0 if direction < 0.0 else 180.0
 	print("[TunnelVisualAcceptanceCamera] side=%s target=%s zoom=45.0" % [side, target])
-	_start_focus_tween(target, 45.0, target_yaw, 60.0, 0.8)
+	_start_focus_tween(target, 45.0, target_yaw, 25.0, 0.8)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
