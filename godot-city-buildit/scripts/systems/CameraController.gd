@@ -68,7 +68,7 @@ func _ready() -> void:
 	global_position = city_frame.center
 	current_zoom = city_frame.zoom
 	_update_camera_transform()
-	print("[MshinCameraTrace] ready ", JSON.stringify({"rig": global_position, "camera": camera.global_position, "rotation": camera.global_rotation, "zoom": current_zoom, "pitch": camera_pitch_degrees, "viewport": get_viewport().get_visible_rect().size, "origin_in_frustum": camera.is_position_in_frustum(Vector3.ZERO)}))
+	print("[MshinCameraTrace] ready ", JSON.stringify({"rig": global_position, "camera": camera.global_position, "rotation": camera.global_rotation, "zoom": current_zoom, "pitch": camera_pitch_degrees, "viewport": get_viewport().get_visible_rect().size, "origin_in_frustum": camera.is_position_in_frustum(Vector3.ZERO), "is_current": camera.is_current(), "viewport_scaling": get_viewport().scaling_3d_scale, "viewport_update_mode": get_viewport().render_target_update_mode, "world_3d_valid": get_viewport().world_3d != null}))
 	_ensure_camera_actions()
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
