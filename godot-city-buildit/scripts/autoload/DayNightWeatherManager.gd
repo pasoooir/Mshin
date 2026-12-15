@@ -80,7 +80,22 @@ func bind_to_scene(scene_root: Node) -> bool:
 	var fill_light := world.get_node_or_null("FillLight") as DirectionalLight3D
 	if not is_instance_valid(world_environment) or world_environment.environment == null or not is_instance_valid(key_light):
 		return false
-	var sky := world_environment.environment.sky
+	var environment := world_environment.environment
+	# Reassert the sky contract at bind time; never bind to a flat-color background.
+	if environment.sky == null:
+		var fallback_sky := Sky.new()
+		var fallback_material := ProceduralSkyMaterial.new()
+		fallback_material.sky_top_color = DAY_SKY_TOP
+		fallback_material.sky_horizon_color = DAY_SKY_HORIZON
+		fallback_material.ground_horizon_color = DAY_SKY_HORIZON.darkened(0.22)
+		fallback_material.ground_bottom_color = NIGHT_SKY_TOP
+		fallback_material.sky_cover = null
+		fallback_sky.sky_material = fallback_material
+		environment.sky = fallback_sky
+	environment.background_mode = Environment.BG_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = 1.0
+	var sky := environment.sky
 	if sky == null or not (sky.sky_material is ProceduralSkyMaterial):
 		return false
 	_scene_root = scene_root
@@ -224,7 +239,9 @@ func _apply_time_of_day() -> void:
 	# The generated sky-cover texture stores cloud density in RGB because
 	# ProceduralSkyMaterial adds its sampled RGB to the base sky. This color
 	# tints the clouds; alpha controls the overall cover opacity.
-	_sky_material.sky_cover_modulate = Color(cloud_tint.r, cloud_tint.g, cloud_tint.b, cloud_opacity)
+	# Keep sky-cover disabled in WebGL Compatibility: the procedural cover
+	# texture can add its RGB to every sky pixel and produce a white dome.
+	_sky_material.sky_cover = null
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	var ambient_energy := lerpf(0.22, 0.72, daylight)
@@ -238,8 +255,12 @@ func _apply_time_of_day() -> void:
 		"fog":
 			ambient_color = ambient_color.lerp(Color("#B6C2C8"), 0.45)
 			ambient_energy *= 0.82
-	_environment.ambient_light_color = ambient_color
+	# Ambient illumination is sampled from the active Sky, not a separately
+	# assigned flat color. This keeps scene lighting synchronized with sky color.
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_environment.ambient_light_sky_contribution = 1.0
 	_environment.ambient_light_energy = ambient_energy
+	_environment.background_mode = Environment.BG_SKY
 	_environment.fog_light_color = horizon_color.darkened(0.10)
 	if is_instance_valid(_celestial_visuals):
 		_celestial_visuals.call("update_time_of_day", game_time_hours, daylight, twilight)
