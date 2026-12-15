@@ -21,6 +21,14 @@ func _initialize() -> void:
 	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_OFFSET_Z, 320.0), "Both portal frames must align exactly with the inner foot of the north/south ridges.")
 	_expect(is_equal_approx(HighwayTunnelPortalsScript.TUNNEL_LENGTH, 130.0), "Each tunnel interior must span the full mountain depth.")
 	_expect(is_equal_approx(HighwayTunnelPortalsScript.PORTAL_HALF_WIDTH, 18.5), "Tunnel clear width must closely fit the existing 30.4 m highway and shoulders.")
+	var portal_test_parent := Node3D.new()
+	var portal_test_root := HighwayTunnelPortalsScript.build(portal_test_parent)
+	_expect(portal_test_root.get_child_count() == 10, "Both tunnel bores must use five batched render meshes each, not hundreds of individual box nodes.")
+	_expect(portal_test_root.get_node_or_null("TunnelPortalStone_North") is MeshInstance3D and portal_test_root.get_node_or_null("TunnelPortalStone_South") is MeshInstance3D, "Both north and south tunnel entrances must build their own stone arch meshes.")
+	_expect(portal_test_root.get_node_or_null("TunnelInteriorRoof_North") is MeshInstance3D and portal_test_root.get_node_or_null("TunnelInteriorRoof_South") is MeshInstance3D, "Both tunnel bores must build continuous interior roof meshes.")
+	for portal_child in portal_test_root.get_children():
+		_expect(portal_child is MeshInstance3D and (portal_child as MeshInstance3D).mesh != null, "Every batched tunnel component must contain renderable mesh geometry.")
+	portal_test_parent.free()
 	var biome := CoastalBiomeScript.new()
 	var tunnel_mesh := biome.call("_build_ridge_mesh", 1780.0, 130.0, 122.0, 1910, -425.0, 18.5, 3.12, 13.0) as ArrayMesh
 	_expect(tunnel_mesh != null and tunnel_mesh.get_surface_count() == 1, "The north/south mountain mesh must be generated with a tunnel aperture.")
