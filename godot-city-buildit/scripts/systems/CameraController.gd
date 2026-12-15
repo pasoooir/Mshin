@@ -100,7 +100,7 @@ func _focus_sky_acceptance() -> void:
 	var solar_phase := sin((hours - 6.0) * PI / 12.0)
 	var sun_elevation := solar_phase * 68.0
 	var moon_elevation := sin((hours - 18.0) * PI / 12.0) * 30.0
-	var is_moon_view := hours < 6.0 or hours >= 18.0
+	var is_moon_view := hours < 6.0 or hours > 18.0
 	var target_elevation := deg_to_rad(moon_elevation if is_moon_view else sun_elevation)
 	var sun_azimuth := -105.0 + fposmod(hours - 6.0, 24.0) * 15.0
 	var target_azimuth := sun_azimuth + (180.0 if is_moon_view else 0.0)
