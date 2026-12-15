@@ -31,6 +31,7 @@ func _run() -> void:
 	presentation.add_child(world_environment)
 	var window_lights := Node3D.new()
 	window_lights.name = "NightWindowLights"
+	window_lights.visible = false
 	window_lights.add_to_group("mshin_night_windows")
 	scene_root.add_child(window_lights)
 	root.add_child(scene_root)
