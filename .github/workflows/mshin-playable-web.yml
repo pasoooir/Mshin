@@ -390,7 +390,7 @@ jobs:
             const x0 = Math.floor(sample.width * 0.30);
             const x1 = Math.floor(sample.width * 0.78);
             const y0 = Math.floor(sample.height * 0.015);
-            const y1 = Math.floor(sample.height * 0.36);
+            const y1 = Math.floor(sample.height * 0.62);
             let count = 0, blue = 0, darkBlue = 0, warm = 0, brightBlue = 0;
             for (let y = y0; y < y1; y++) {
               for (let x = x0; x < x1; x++) {
