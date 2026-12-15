@@ -664,15 +664,28 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 	for portal_side in ["North", "South"]:
+		# Production batches the 2 piers and 20 voussoirs into one static
+		# mesh (22 boxes x 36 triangle vertices). Validate the actual batched
+		# geometry instead of looking for 18 separately named child meshes.
 		var portal_name := "TunnelPortalStone_%s" % portal_side
-		var portal_parts := tunnel_portals.find_children("%s_*" % portal_name, "MeshInstance3D", true, false)
-		var valid_portal_parts := 0
-		for portal_part in portal_parts:
-			var portal_mesh := portal_part as MeshInstance3D
-			if portal_mesh != null and portal_mesh.mesh != null:
-				valid_portal_parts += 1
-		if valid_portal_parts < 18:
-			push_error("[RoadVisualSmoke] Stone portal arch is incomplete at the %s tunnel: %d/18 mesh parts." % [portal_side.to_lower(), valid_portal_parts])
+		var portal_arch := tunnel_portals.get_node_or_null(portal_name) as MeshInstance3D
+		if portal_arch == null or not (portal_arch.mesh is ArrayMesh):
+			push_error("[RoadVisualSmoke] Batched stone portal arch mesh is missing at the %s tunnel." % portal_side.to_lower())
+			await _finish(1, scene, road_system)
+			return
+		var arch_mesh := portal_arch.mesh as ArrayMesh
+		var arch_vertex_count := 0
+		for surface_index in range(arch_mesh.get_surface_count()):
+			var surface_arrays := arch_mesh.surface_get_arrays(surface_index)
+			var surface_vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+			arch_vertex_count += surface_vertices.size()
+		var arch_bounds := arch_mesh.get_aabb()
+		if arch_mesh.get_surface_count() != 1 or arch_vertex_count < 792:
+			push_error("[RoadVisualSmoke] Batched stone arch geometry is incomplete at the %s tunnel: surfaces=%d vertices=%d (need 1 surface / 792 vertices)." % [portal_side.to_lower(), arch_mesh.get_surface_count(), arch_vertex_count])
+			await _finish(1, scene, road_system)
+			return
+		if arch_bounds.size.x < 36.0 or arch_bounds.size.y < 12.5 or arch_bounds.size.z < 1.0:
+			push_error("[RoadVisualSmoke] Stone portal arch dimensions are invalid at the %s tunnel: %s." % [portal_side.to_lower(), str(arch_bounds.size)])
 			await _finish(1, scene, road_system)
 			return
 		var dark_opening := tunnel_portals.get_node_or_null("TunnelDarkOpening_%s" % portal_side) as MeshInstance3D
