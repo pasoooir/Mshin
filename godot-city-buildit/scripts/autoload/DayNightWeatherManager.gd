@@ -14,7 +14,8 @@ const DAY_SKY_TOP := Color("#287BB0")
 const DAY_SKY_HORIZON := Color("#91C6E5")
 const NIGHT_SKY_TOP := Color("#071426")
 const NIGHT_SKY_HORIZON := Color("#1C3048")
-const TWILIGHT_HORIZON := Color("#E6A477")
+const TWILIGHT_HORIZON := Color("#F0A477")
+const TWILIGHT_SKY_TOP := Color("#B87583")
 const DAY_AMBIENT_COLOR := Color("#D9E7F2")
 const NIGHT_AMBIENT_COLOR := Color("#71849E")
 const DAY_SUN_COLOR := Color("#FFF1D8")
@@ -191,7 +192,7 @@ func _apply_time_of_day() -> void:
 	var top_color := NIGHT_SKY_TOP.lerp(DAY_SKY_TOP, daylight)
 	var horizon_color := NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, daylight)
 	horizon_color = horizon_color.lerp(TWILIGHT_HORIZON, twilight * 0.72)
-	top_color = top_color.lerp(Color("#253B59"), twilight * 0.24)
+	top_color = top_color.lerp(TWILIGHT_SKY_TOP, twilight * 0.58)
 	match current_weather:
 		"rain":
 			top_color = top_color.lerp(Color("#536579"), 0.48)
@@ -212,10 +213,10 @@ func _apply_time_of_day() -> void:
 	_sky_material.ground_energy_multiplier = lerpf(0.34, 0.42, daylight)
 	_sky_material.sky_curve = 0.22
 	_sky_material.ground_curve = 0.08
-	var cloud_tint := Color("#B9D2E5").lerp(Color("#F4C9A6"), twilight * 0.72)
+	var cloud_tint := Color("#DDEAF5").lerp(Color("#FFD1B1"), twilight * 0.76)
 	var night_cloud_factor := (1.0 - daylight) * (1.0 - twilight)
 	cloud_tint = cloud_tint.lerp(Color("#8292AC"), night_cloud_factor)
-	var cloud_opacity := lerpf(0.08, 0.22, daylight) + twilight * 0.05
+	var cloud_opacity := lerpf(0.10, 0.30, daylight) + twilight * 0.08
 	_sky_material.sky_cover_modulate = Color(cloud_tint.r * cloud_opacity, cloud_tint.g * cloud_opacity, cloud_tint.b * cloud_opacity, 1.0)
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
