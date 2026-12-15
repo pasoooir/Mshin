@@ -464,7 +464,7 @@ func _create_visual() -> void:
 func _create_night_window_lights(width: float, depth: float, category: String, subtype: String) -> void:
 	var previous := get_node_or_null("NightWindowLights")
 	if is_instance_valid(previous):
-		previous.queue_free()
+		previous.free()
 	if not ["residential", "commercial"].has(category):
 		return
 
