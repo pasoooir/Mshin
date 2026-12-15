@@ -186,6 +186,23 @@ func _mark_presentation_ready() -> void:
 			if geometry is MeshInstance3D and geometry.mesh != null:
 				mesh_geometry += 1
 	print("[MshinWorldTrace] presentation_ready children=", get_child_count(), " geometry_nodes=", geometry_nodes.size(), " visible_geometry=", visible_geometry, " mesh_geometry=", mesh_geometry, " terrain=", is_instance_valid(get_node_or_null("NaturalTerrain")), " grass=", is_instance_valid(get_node_or_null("CoastalBiome/EmeraldGrassBasePlane")))
+	# Temporary unshaded cube isolates the WebGL 3D render path from world mesh/material issues.
+	if OS.has_feature("web"):
+		var diagnostic_camera := get_tree().current_scene.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D")
+		if diagnostic_camera is Camera3D:
+			var probe_mesh := MeshInstance3D.new()
+			probe_mesh.name = "WebGLRenderPathProbe"
+			var cube := BoxMesh.new()
+			cube.size = Vector3(12.0, 12.0, 2.0)
+			probe_mesh.mesh = cube
+			var probe_material := StandardMaterial3D.new()
+			probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			probe_material.albedo_color = Color(1.0, 0.0, 0.85, 1.0)
+			probe_mesh.material_override = probe_material
+			probe_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			get_tree().current_scene.add_child(probe_mesh)
+			probe_mesh.global_position = diagnostic_camera.global_position - diagnostic_camera.global_basis.z * 36.0
+			print("[MshinRenderProbe] added current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " probe=", probe_mesh.global_position)
 	is_presentation_ready = true
 	presentation_ready.emit()
 
