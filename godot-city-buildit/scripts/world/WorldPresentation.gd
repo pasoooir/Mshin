@@ -4,6 +4,7 @@ var _road_system_cache: Node
 var _highway_asphalt_material: StandardMaterial3D
 var _terrain_material: StandardMaterial3D
 var _water_material: ShaderMaterial
+var _snow_cover_tween: Tween
 
 func _is_low_graphics() -> bool:
 	return GraphicsSettingsManager.quality == "low"
@@ -851,9 +852,16 @@ func _create_sand_texture() -> Texture2D:
 
 func set_weather_surface_state(weather: String) -> void:
 	if is_instance_valid(_terrain_material):
-		# Snow settles as a light, cool blanket over the natural ground while
-		# road geometry receives its own separate coating.
-		_terrain_material.albedo_color = Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
+		# Snow settles gradually over the natural ground; clearing weather melts
+		# the cover back to the original meadow palette.
+		if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+			_snow_cover_tween.kill()
+		var target_ground_color := Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
+		if is_inside_tree():
+			_snow_cover_tween = create_tween()
+			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0)
+		else:
+			_terrain_material.albedo_color = target_ground_color
 	if is_instance_valid(_water_material):
 		var water_tint := Vector3.ONE
 		var water_roughness := 0.0
