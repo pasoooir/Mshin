@@ -107,9 +107,9 @@
         if (!engineStarted || !startupPhase) return;
         const completedStages = Math.min(startupPhaseCount, Math.max(0, Math.round(startupPhase.progress * startupPhaseCount / 100)));
         const currentStage = Math.min(startupPhaseCount, completedStages + 1);
-        const percent = Math.max(0, Math.min(100, startupPhase.progress));
+        const percent = Math.max(55, Math.min(100, 55 + startupPhase.progress * 0.45));
         phase.textContent = startupPhase.label + ' · Stage ' + currentStage + '/' + startupPhaseCount
-          + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - pageStartedAt);
+          + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
         progressTrack.classList.remove('indeterminate');
         progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
         progressFill.style.width = percent.toFixed(1) + '%';
@@ -259,9 +259,9 @@
         onProgress(current, total) {
           if (engineStarted) return;
           if (Number.isFinite(current) && Number.isFinite(total) && total > 0) {
-            progressSamples.push({ progress: (current / total) * 100, current, total, sampledAt: performance.now() });
+            progressSamples.push({ progress: (current / total) * 55, current, total, sampledAt: performance.now() });
             if (progressSamples.length > 256) progressSamples.shift();
-            const percent = Math.max(0, Math.min(100, (current / total) * 100));
+            const percent = Math.max(0, Math.min(55, (current / total) * 55));
             phase.textContent = 'Loading game files…';
             progressTrack.classList.remove('indeterminate');
             progressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
