@@ -1481,6 +1481,24 @@ func _get_asphalt_material() -> StandardMaterial3D:
 	return _shared_asphalt_material
 
 
+func set_weather_surface_state(weather: String) -> void:
+	var material := _get_asphalt_material()
+	match weather:
+		"rain":
+			# Wet asphalt reflects the bright sky and sun without creating extra lights.
+			material.roughness = 0.28
+			material.metallic = 0.035
+			material.specular = 0.92
+		"snow":
+			material.roughness = 0.78
+			material.metallic = 0.0
+			material.specular = 0.42
+		_:
+			material.roughness = 0.97
+			material.metallic = 0.0
+			material.specular = 0.5
+
+
 func get_shared_asphalt_material() -> StandardMaterial3D:
 	# Public material accessor for permanent highway and Gateway surfaces.
 	return _get_asphalt_material()
