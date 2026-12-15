@@ -142,7 +142,7 @@ jobs:
             const page = await context.newPage();
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
-            page.on('console', message => { if (message.text().includes('[MshinCameraTrace]') || message.text().includes('[MshinWorldTrace]')) console.log('[normal mobile trace] ' + message.text()); });
+            page.on('console', message => { if (message.type() === 'error' || message.type() === 'warning' || message.text().includes('[MshinCameraTrace]') || message.text().includes('[MshinWorldTrace]') || message.text().includes('[MshinRenderProbe]')) console.log('[normal mobile trace][' + message.type() + '] ' + message.text()); });
             await page.addInitScript(() => {
               const originalGetContext = HTMLCanvasElement.prototype.getContext;
               HTMLCanvasElement.prototype.getContext = function(type, options) {
