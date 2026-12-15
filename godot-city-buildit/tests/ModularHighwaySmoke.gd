@@ -28,13 +28,17 @@ func _initialize() -> void:
 	if tunnel_mesh != null and tunnel_mesh.get_surface_count() > 0:
 		var mesh_arrays: Array = tunnel_mesh.surface_get_arrays(0)
 		var mesh_vertices: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX]
-		_expect(mesh_vertices.size() < 96 * 24 * 6, "The mountain mesh must omit triangles to create an actual arch-shaped opening.")
+		_expect(mesh_vertices.size() > 96 * 24 * 6, "The tunnel zone must use locally refined mountain geometry instead of the coarse 96-column grid.")
 		for vertex_index in range(0, mesh_vertices.size(), 3):
-			var centroid := (mesh_vertices[vertex_index] + mesh_vertices[vertex_index + 1] + mesh_vertices[vertex_index + 2]) / 3.0
-			var normalized_x := absf(centroid.x + 425.0) / 18.5
-			if normalized_x < 1.0:
-				var arch_height := 3.12 + (13.0 - 3.12) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
-				_expect(centroid.y >= arch_height, "No mountain surface triangle may remain inside the tunnel's arch clearance.")
+			var a: Vector3 = mesh_vertices[vertex_index]
+			var b: Vector3 = mesh_vertices[vertex_index + 1]
+			var c: Vector3 = mesh_vertices[vertex_index + 2]
+			var aperture_samples: Array[Vector3] = [a, b, c, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5, (a + b + c) / 3.0]
+			for sample in aperture_samples:
+				var normalized_x := absf(sample.x + 425.0) / 18.5
+				if normalized_x < 1.0:
+					var arch_height := 3.12 + (13.0 - 3.12) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+					_expect(sample.y >= arch_height, "No mountain triangle vertex, edge midpoint or centroid may intrude into the tunnel's arch clearance.")
 		mesh_arrays.clear()
 	tunnel_mesh = null
 	biome.free()
