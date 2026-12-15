@@ -22,6 +22,7 @@ extends Node3D
 
 var current_zoom: float = 110.0
 var _highway_acceptance_enabled: bool = false
+var _sky_acceptance_enabled: bool = false
 var is_mouse_panning: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
@@ -80,6 +81,7 @@ func _ready() -> void:
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
 	if acceptance_query.contains("mshin_sky_acceptance=1"):
+		_sky_acceptance_enabled = true
 		call_deferred("_focus_sky_acceptance")
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
@@ -181,6 +183,11 @@ func _refresh_processing() -> void:
 func play_startup_intro() -> void:
 	# Play once per scene launch, after save restoration and world presentation.
 	# Manual camera input interrupts the intro through the existing focus cancellation path.
+	# The deterministic sky acceptance camera must not be overwritten by the
+	# normal city fly-in that GameBootstrap starts after world presentation.
+	if _sky_acceptance_enabled:
+		_startup_intro_played = true
+		return
 	if _startup_intro_played or not is_inside_tree():
 		return
 	if not is_instance_valid(orbit_pivot) or not is_instance_valid(tilt_pivot) or not is_instance_valid(camera):
