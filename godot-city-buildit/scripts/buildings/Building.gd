@@ -470,21 +470,25 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 
 	var floor_count := 1
 	if category == "residential":
-		floor_count = clampi(_get_residential_stage_floor_count(upgrade_stage, subtype), 1, 8)
+		floor_count = clampi(_get_residential_stage_floor_count(upgrade_stage, subtype), 1, 12)
 	else:
 		floor_count = 1 if upgrade_stage < 3 else (2 if upgrade_stage < 5 else 3)
 
+	# Window panes are batched per building. A stable hash keeps the same
+	# occupied-window pattern across saves and avoids per-window light nodes.
 	var window_mesh := QuadMesh.new()
-	window_mesh.size = Vector2(0.30, 0.38)
+	window_mesh.size = Vector2(0.38, 0.52)
 	var transforms: Array[Transform3D] = []
-	var slots_per_side := 1 if GraphicsSettingsManager.quality == "low" else 2
+	var window_tints: Array[Color] = []
+	var slots_per_side := 3 if GraphicsSettingsManager.quality == "low" else 5
+	var occupied_chance := 0.68 if category == "residential" else 0.78
 	for floor_index in range(floor_count):
 		var window_y := 0.82 + float(floor_index) * 1.18
 		for facade in range(4):
 			for slot in range(slots_per_side):
-				# Keep some windows dark for a more natural residential pattern.
-				var variation: int = absi(("%s:%d:%d:%d" % [building_id, facade, floor_index, slot]).hash())
-				if variation % 5 == 0:
+				var seed_text := "%s:%d:%d:%d" % [building_id, facade, floor_index, slot]
+				var variation: int = absi(seed_text.hash())
+				if float(variation % 1000) / 1000.0 > occupied_chance:
 					continue
 				var basis := Basis()
 				var window_position := Vector3.ZERO
@@ -492,34 +496,43 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 				match facade:
 					0:
 						basis = Basis(Vector3.UP, PI)
-						window_position = Vector3(lerpf(-width * 0.25, width * 0.25, ratio), window_y, -depth * 0.5 - 0.025)
+						window_position = Vector3(lerpf(-width * 0.25, width * 0.25, ratio), window_y, -depth * 0.5 - 0.035)
 					1:
 						basis = Basis()
-						window_position = Vector3(lerpf(-width * 0.25, width * 0.25, ratio), window_y, depth * 0.5 + 0.025)
+						window_position = Vector3(lerpf(-width * 0.25, width * 0.25, ratio), window_y, depth * 0.5 + 0.035)
 					2:
 						basis = Basis(Vector3.UP, -PI * 0.5)
-						window_position = Vector3(-width * 0.5 - 0.025, window_y, lerpf(-depth * 0.25, depth * 0.25, ratio))
+						window_position = Vector3(-width * 0.5 - 0.035, window_y, lerpf(-depth * 0.25, depth * 0.25, ratio))
 					3:
 						basis = Basis(Vector3.UP, PI * 0.5)
-						window_position = Vector3(width * 0.5 + 0.025, window_y, lerpf(-depth * 0.25, depth * 0.25, ratio))
+						window_position = Vector3(width * 0.5 + 0.035, window_y, lerpf(-depth * 0.25, depth * 0.25, ratio))
 				transforms.append(Transform3D(basis, window_position))
+				# Subtle warm-white variation simulates different interior lamps,
+				# rather than every window glowing with an identical yellow tone.
+				var warmth := float((variation / 7) % 100) / 100.0
+				window_tints.append(Color(1.0, 0.78 + warmth * 0.13, 0.54 + warmth * 0.22, 1.0))
 
 	if transforms.is_empty():
 		return
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
 	multimesh.mesh = window_mesh
 	multimesh.instance_count = transforms.size()
 	for index in range(transforms.size()):
 		multimesh.set_instance_transform(index, transforms[index])
+		multimesh.set_instance_color(index, window_tints[index])
 
 	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = Color("#FFC978")
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color("#FFF0D6")
+	material.roughness = 0.34
+	material.metallic = 0.0
 	material.emission_enabled = true
-	material.emission = Color("#FFB95C")
-	material.emission_energy_multiplier = 0.85
+	material.emission = Color("#FFD39A")
+	material.emission_energy_multiplier = 0.62
 	window_mesh.material = material
 
 	var window_lights := MultiMeshInstance3D.new()
