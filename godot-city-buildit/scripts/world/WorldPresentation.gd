@@ -206,7 +206,7 @@ func _build_environment() -> void:
 	sky_material.sun_angle_max = 8.0
 	sky_material.use_debanding = true
 	sky_material.sky_cover = _create_sky_cloud_texture()
-	sky_material.sky_cover_modulate = Color(0.92, 0.97, 1.0, 0.18)
+	sky_material.sky_cover_modulate = Color(0.92, 0.97, 1.0, 0.32)
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -243,8 +243,10 @@ func _create_sky_cloud_texture() -> Texture2D:
 		var latitude := (float(y) / float(HEIGHT - 1) - 0.5) * PI
 		for x in range(WIDTH):
 			var longitude := float(x) / float(WIDTH) * TAU
-			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
-			var cloud_alpha := smoothstep(0.08, 0.52, cloud_noise) * 0.68
+			var cloud_base := noise.get_noise_3d(cos(longitude) * 3.0, sin(longitude) * 3.0, latitude * 3.0)
+			var cloud_detail := noise.get_noise_3d(cos(longitude * 1.8) * 4.2, sin(longitude * 1.8) * 4.2, latitude * 4.2)
+			var cloud_density := cloud_base * 0.78 + cloud_detail * 0.22
+			var cloud_alpha := smoothstep(-0.02, 0.38, cloud_density) * 0.82
 			# ProceduralSkyMaterial adds sky_cover RGB to the base sky. Alpha is not a
 			# per-pixel cloud mask here: white RGB on transparent texels still
 			# brightens the entire dome and was the source of the white sky.
