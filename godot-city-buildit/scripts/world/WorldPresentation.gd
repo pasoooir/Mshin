@@ -944,6 +944,9 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 varying vec3 world_position;
 varying float wave_normal_x;
 varying float wave_normal_z;
+uniform vec3 weather_tint = vec3(1.0, 1.0, 1.0);
+uniform float weather_roughness = 0.0;
+uniform float sun_reflection_strength = 1.0;
 void vertex() {
 	vec3 p = VERTEX;
 	// Long, crossing swells travel in three non-parallel directions. Their
@@ -969,6 +972,7 @@ void fragment() {
 	vec3 water_color = mix(lagoon_teal, coastal_blue, smoothstep(0.0, 0.16, offshore));
 	water_color = mix(water_color, ocean_blue, smoothstep(0.18, 0.56, offshore));
 	water_color = mix(water_color, deep_pacific, smoothstep(0.58, 1.0, offshore));
+	water_color *= weather_tint;
 
 	// Layered, gently warped wave bands avoid the parallel sine stripes of the
 	// previous shader and create broad natural movement at both overview and close zoom.
@@ -988,9 +992,9 @@ void fragment() {
 	water_color += vec3(0.16, 0.23, 0.24) * glint_pattern;
 	water_color = mix(water_color, vec3(0.22, 0.39, 0.48), fresnel * 0.12);
 	ALBEDO = max(water_color, vec3(0.0));
-	ROUGHNESS = mix(0.22, 0.34, offshore);
+	ROUGHNESS = clamp(mix(0.22, 0.34, offshore) + weather_roughness, 0.12, 0.82);
 	METALLIC = 0.0;
-	SPECULAR = 0.62;
+	SPECULAR = 0.62 * sun_reflection_strength;
 }
 // Directional-light specular is intentionally explicit: it creates a readable,
 // moving sun path across the ocean instead of relying only on static wave glints.
@@ -1001,7 +1005,7 @@ void light() {
 	float exponent = 64.0;
 	float sun_glint = pow(max(dot(NORMAL, half_vector), 0.0), exponent);
 	float view_fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * sun_glint * (0.72 + view_fresnel * 0.28) * ATTENUATION * 2.2;
+	SPECULAR_LIGHT += LIGHT_COLOR * sun_glint * (0.72 + view_fresnel * 0.28) * ATTENUATION * 2.2 * sun_reflection_strength;
 }
 """
 	var material := ShaderMaterial.new()
