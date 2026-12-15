@@ -4,6 +4,7 @@ extends Node
 ## Weather effects are created lazily after the production world environment is ready.
 
 const WeatherEffectsScript = preload("res://scripts/world/WeatherEffects.gd")
+const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd")
 
 @export_range(120.0, 1200.0, 30.0) var cycle_duration_seconds: float = 600.0
 @export var cycle_enabled: bool = true
@@ -27,6 +28,7 @@ var _environment: Environment
 var _sky_material: ProceduralSkyMaterial
 var _last_bind_attempt_msec: int = 0
 var _weather_effects: Node
+var _celestial_visuals: Node
 var current_weather: String = "clear"
 signal weather_changed(weather: String)
 
@@ -74,6 +76,11 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_sky_material = sky.sky_material as ProceduralSkyMaterial
 	_key_light = key_light
 	_fill_light = fill_light
+	if DisplayServer.get_name() != "headless" and not is_instance_valid(_celestial_visuals):
+		_celestial_visuals = CelestialVisualsScript.new()
+		_celestial_visuals.name = "CelestialVisuals"
+		scene_root.add_child(_celestial_visuals)
+		_celestial_visuals.call("configure", scene_root)
 	_apply_time_of_day()
 	return true
 
@@ -109,7 +116,7 @@ func _apply_time_of_day() -> void:
 	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
 	var daylight := smoothstep(-0.16, 0.24, solar_phase)
 	var twilight := 1.0 - clampf(absf(solar_phase) / 0.34, 0.0, 1.0)
-	var sun_elevation := maxf(solar_phase, 0.0) * 68.0
+	var sun_elevation := solar_phase * 68.0
 	var daytime_progress := clampf((game_time_hours - 6.0) / 12.0, 0.0, 1.0)
 	var sun_azimuth := lerpf(-105.0, 75.0, daytime_progress)
 
@@ -137,5 +144,7 @@ func _apply_time_of_day() -> void:
 	_environment.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	_environment.ambient_light_energy = lerpf(0.22, 0.72, daylight)
 	_environment.fog_light_color = horizon_color
+	if is_instance_valid(_celestial_visuals):
+		_celestial_visuals.call("update_time_of_day", game_time_hours, daylight, twilight)
 	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
 	_environment.fog_density = lerpf(0.0009, 0.00055, daylight) + weather_fog_boost
