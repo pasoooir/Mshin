@@ -122,7 +122,7 @@ func _initialize() -> void:
 	_expect(highway_manager_source.contains('const HIGHWAY_CAR_SCENE_PATH: String = "res://assets/3d/cars/Low_Poly_City_Cars.glb"') and highway_manager_source.contains("func get_highway_car_visual_template()") and highway_manager_source.contains("_highway_car_template"), "The imported Low Poly City Cars GLB must be loaded and cached once by the motorway manager.")
 	_expect(traffic_vehicle_source.contains('if vehicle_kind == "highway":') and traffic_vehicle_source.contains("_build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("else:\n\t\t\t_build_vehicle_mesh()"), "Only highway traffic must use the imported car model; civilian and emergency vehicles retain their existing visuals.")
 	_expect(traffic_vehicle_source.contains("func _build_highway_vehicle_mesh()") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_visual_template()") and traffic_vehicle_source.contains("mesh_instance.mesh = template[\"mesh\"] as Mesh") and traffic_vehicle_source.contains("shared_mesh") and traffic_vehicle_source.contains("HighwayTrafficManager.get_highway_car_material(highway_direction)") and highway_manager_source.contains("func get_highway_car_material("), "Each motorway vehicle must share one imported Mesh and one of two directional materials while preserving per-car transforms.")
-	_expect(not traffic_vehicle_source.contains("packed_scene.instantiate()") and not traffic_vehicle_source.contains("func _normalize_highway_car_model("), "Motorway cars must not instantiate the full twelve-car FBX preview pack per vehicle.")
+	_expect(not traffic_vehicle_source.contains("packed_scene.instantiate()") and not traffic_vehicle_source.contains("func _normalize_highway_car_model("), "Motorway cars must not instantiate the full twelve-car GLB preview pack per vehicle.")
 	_expect(traffic_vehicle_source.contains("_add_box(\"Body\"") and traffic_vehicle_source.contains("_add_box(\"Cabin\"") and traffic_vehicle_source.contains("_add_box(\"EmergencyLightbar\"") and traffic_vehicle_source.contains("_add_box(\"FireEquipment\""), "Civilian, police and fire vehicles must retain their complete production 3D mesh parts.")
 	_expect(traffic_vehicle_source.contains("if DisplayServer.get_name() != \"headless\":") and traffic_vehicle_source.contains("_build_vehicle_mesh()"), "Vehicle visual construction must be skipped only for the headless dummy renderer, not production builds.")
 	_expect(pedestrian_actor_source.contains("_add_mesh(\"Torso\"") and pedestrian_actor_source.contains("_add_mesh(\"Head\"") and pedestrian_actor_source.contains("if DisplayServer.get_name() != \"headless\":"), "Pedestrians must retain their production body meshes while omitting them only in headless tests.")
@@ -181,11 +181,11 @@ func _expect(condition: bool, message: String) -> void:
 
 func _verify_highway_car_asset() -> void:
 	const asset_path := "res://assets/3d/cars/Low_Poly_City_Cars.glb"
-	_expect(ResourceLoader.exists(asset_path), "The imported highway car FBX must be available to Godot at runtime.")
+	_expect(ResourceLoader.exists(asset_path), "The imported highway car GLB must be available to Godot at runtime.")
 	if not ResourceLoader.exists(asset_path):
 		return
 	var packed_scene := ResourceLoader.load(asset_path) as PackedScene
-	_expect(packed_scene != null, "The highway car FBX must import as a PackedScene, not only exist as a source file.")
+	_expect(packed_scene != null, "The highway car GLB must import as a PackedScene, not only exist as a source file.")
 	if packed_scene == null:
 		return
 	var imported_root := packed_scene.instantiate()

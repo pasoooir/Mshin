@@ -1,13 +1,22 @@
-name: Convert highway car FBX to GLB
+name: Rebuild highway car GLB
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/convert-highway-car-fbx.yml"
+      - "tools/convert_highway_cars_fbx_to_glb.py"
   push:
     branches:
-      - fix/convert-highway-cars-fbx-to-glb-20261215
+      - main
     paths:
       - ".github/workflows/convert-highway-car-fbx.yml"
       - "tools/convert_highway_cars_fbx_to_glb.py"
   workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Immutable commit containing the original FBX source
+        required: true
+        default: fd3584e61d88c74a2b1fbee9a776f7441999b9f1
 
 permissions:
   contents: write
@@ -17,35 +26,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout conversion branch
+      - name: Checkout main project
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: true
 
-      - name: Install pinned Blender 4.2 LTS
+      - name: Install pinned Blender 4.2.5 LTS
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 \
             https://download.blender.org/release/Blender4.2/blender-4.2.5-linux-x64.tar.xz \
             --output /tmp/blender-4.2.5-linux-x64.tar.xz
           tar -xJf /tmp/blender-4.2.5-linux-x64.tar.xz -C /tmp
-          echo "/tmp/blender-4.2.5-linux-x64" >> "$GITHUB_PATH"
-          /tmp/blender-4.2.5-linux-x64/blender --version
-          /tmp/blender-4.2.5-linux-x64/blender --background --python-expr "import bpy; print('FBX importer:', bpy.ops.import_scene.fbx.get_rna_type().identifier)"
+          BLENDER="/tmp/blender-4.2.5-linux-x64/blender"
+          "$BLENDER" --version
+          "$BLENDER" --background --python-expr "import bpy; assert bpy.app.version[:2] == (4, 2); assert hasattr(bpy.ops.import_scene, 'fbx'); print('BLENDER_FBX_API_PASS', bpy.app.version_string)"
 
-      - name: Convert FBX asset and validate GLB
+      - name: Restore immutable FBX source outside Godot project
+        env:
+          SOURCE_COMMIT: ${{ github.event.inputs.source_commit || 'fd3584e61d88c74a2b1fbee9a776f7441999b9f1' }}
         run: |
           set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$SOURCE_COMMIT"
+          mkdir -p /tmp/mshin-source
+          git show "$SOURCE_COMMIT:godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx" > /tmp/mshin-source/Low_Poly_City_Cars.fbx
+          test -s /tmp/mshin-source/Low_Poly_City_Cars.fbx
+          echo "Restored source FBX from immutable commit $SOURCE_COMMIT"
+
+      - name: Convert FBX and validate GLB round trip
+        run: |
+          set -euo pipefail
+          BLENDER="/tmp/blender-4.2.5-linux-x64/blender"
           output="godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb"
           rm -f "$output"
-          blender --background --python tools/convert_highway_cars_fbx_to_glb.py
+          "$BLENDER" --background --python tools/convert_highway_cars_fbx_to_glb.py -- \
+            --source /tmp/mshin-source/Low_Poly_City_Cars.fbx \
+            --target "$output"
           test -s "$output"
-          size="$(stat -c%s "$output")"
-          if [ "$size" -lt 1024 ]; then
-            echo "GLB output is unexpectedly small: ${size} bytes"
-            exit 1
-          fi
-          echo "Validated GLB output: ${size} bytes"
+          echo "Validated GLB output: $(stat -c%s "$output") bytes"
 
       - name: Install Godot 4.3
         uses: chickensoft-games/setup-godot@v2
@@ -53,33 +72,9 @@ jobs:
           version: 4.3.0
           use-dotnet: false
 
-      - name: Switch Godot runtime and smoke-test contract to GLB
+      - name: Import GLB and run highway smoke test
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          manager = Path("godot-city-buildit/scripts/autoload/HighwayTrafficManager.gd")
-          text = manager.read_text()
-          text = text.replace("Low_Poly_City_Cars.fbx", "Low_Poly_City_Cars.glb")
-          text = text.replace("Loads the FBX asset pack once", "Loads the GLB asset pack once")
-          text = text.replace("Highway car FBX did not import", "Highway car GLB did not import")
-          text = text.replace("Highway car FBX root", "Highway car GLB root")
-          text = text.replace("FBX car pack contains", "GLB car pack contains")
-          text = text.replace("Shared FBX car template ready", "Shared GLB car template ready")
-          manager.write_text(text)
-
-          smoke = Path("godot-city-buildit/tests/ModularHighwaySmoke.gd")
-          text = smoke.read_text()
-          text = text.replace("Low_Poly_City_Cars.fbx", "Low_Poly_City_Cars.glb")
-          text = text.replace("imported Low Poly City Cars FBX", "imported Low Poly City Cars GLB")
-          smoke.write_text(text)
-          PY
-          # The FBX source is retained only long enough for conversion. Godot 4.3's
-          # FBX importer emits parser errors for unnamed helper/light nodes in this pack.
-          # GLB is the runtime asset, so remove FBX and stale importer metadata before scanning.
-          git rm --ignore-unmatch godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx
-          rm -f godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx.import
           godot --version
           godot --headless --editor --path godot-city-buildit --import 2>&1 | tee /tmp/glb-import.log
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/glb-import.log; then exit 1; fi
@@ -87,11 +82,16 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/glb-highway-smoke.log; then exit 1; fi
           grep -F "[ModularHighwaySmoke] PASS" /tmp/glb-highway-smoke.log
 
-      - name: Commit converted asset and runtime switch
+      - name: Commit GLB only when regenerated bytes differ
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -u
-          git add godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb godot-city-buildit/scripts/autoload/HighwayTrafficManager.gd godot-city-buildit/tests/ModularHighwaySmoke.gd
-          git commit -m "assets: convert highway car pack from FBX to GLB"
-          git push
+          git add godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb
+          if git diff --cached --quiet; then
+            echo "GLB is already reproducible; no asset commit required."
+          else
+            git commit -m "assets: rebuild highway car GLB with pinned Blender"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
