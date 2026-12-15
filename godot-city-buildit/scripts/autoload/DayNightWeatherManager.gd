@@ -35,6 +35,14 @@ signal weather_changed(weather: String)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Optional deterministic WebGL capture override used by visual acceptance:
+	# ?mshin_time=6 (sunrise), 12 (noon), 18 (sunset), or 0 (midnight).
+	# Normal players keep the standard automatic day/night cycle.
+	if OS.has_feature("web"):
+		var requested_time: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_time')")
+		if requested_time is String and requested_time.is_valid_float():
+			game_time_hours = fposmod(float(requested_time), 24.0)
+			cycle_enabled = false
 	call_deferred("_try_bind_scene")
 
 func _process(delta: float) -> void:
