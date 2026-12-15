@@ -20,6 +20,7 @@ var _moon_halo_material: StandardMaterial3D
 var _star_multimesh: MultiMesh
 var _star_time := 0.0
 var _star_update_accumulator := 0.0
+var _sky_projection_debug_logged := false
 
 func configure(scene_root: Node) -> void:
 	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
@@ -40,6 +41,22 @@ func _process(delta: float) -> void:
 		if _star_update_accumulator >= 0.12:
 			_star_update_accumulator = 0.0
 			_update_star_twinkle()
+	if not _sky_projection_debug_logged and OS.has_feature("web") and is_instance_valid(_camera) and is_instance_valid(_sun) and is_instance_valid(_moon):
+		var body := _moon if _moon.visible else _sun
+		var body_name := "moon" if _moon.visible else "sun"
+		var body_world := body.global_position
+		var screen_position := _camera.unproject_position(body_world)
+		var camera_forward := -_camera.global_basis.z.normalized()
+		print("[CelestialProjection] body=%s visible=%s behind=%s screen=%s viewport=%s camera_forward=%s body_direction=%s" % [
+			body_name,
+			body.visible,
+			_camera.is_position_behind(body_world),
+			screen_position,
+			_camera.get_viewport().get_visible_rect().size,
+			camera_forward,
+			(body_world - _camera.global_position).normalized()
+		])
+		_sky_projection_debug_logged = true
 
 func get_sun_visibility(daylight: float) -> float:
 	return smoothstep(0.02, 0.12, clampf(daylight, 0.0, 1.0))
