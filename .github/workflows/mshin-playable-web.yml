@@ -919,6 +919,11 @@ jobs:
             stageLog('loading sky capture: ' + skyCase.label);
             const timedGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
             timedGameUrl.searchParams.delete('highway_acceptance');
+            // Tunnel acceptance flags schedule a delayed camera focus. Remove
+            // both before sky capture so that delayed tunnel framing cannot
+            // overwrite the dedicated celestial-horizon camera.
+            timedGameUrl.searchParams.delete('tunnel_north_acceptance');
+            timedGameUrl.searchParams.delete('tunnel_south_acceptance');
             timedGameUrl.searchParams.set('mshin_time', String(skyCase.hours));
             timedGameUrl.searchParams.set('mshin_sky_acceptance', '1');
             await gameFrame.evaluate((frame, src) => { frame.src = src; }, timedGameUrl.toString());
