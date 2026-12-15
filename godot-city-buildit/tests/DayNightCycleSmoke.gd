@@ -55,6 +55,16 @@ func _run() -> void:
 	var noon_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
 	var noon_sky_material := sky.sky_material as ProceduralSkyMaterial
 	var noon_sky_energy := noon_sky_material.sky_energy_multiplier
+	if noon_sky_material.sky_cover == null:
+		push_error("[DayNightCycleSmoke] Procedural cloud cover texture must be assigned")
+		quit(1)
+		return
+	var initial_sky_rotation := environment.sky_rotation.y
+	manager._process(1.0)
+	if is_equal_approx(environment.sky_rotation.y, initial_sky_rotation):
+		push_error("[DayNightCycleSmoke] Cloud layer must drift slowly with the environment")
+		quit(1)
+		return
 	if noon_sky_material.ground_energy_multiplier >= noon_sky_material.sky_energy_multiplier:
 		push_error("[DayNightCycleSmoke] Lower hemisphere must not be brighter than the sky")
 		quit(1)
