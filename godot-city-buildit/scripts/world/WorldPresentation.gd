@@ -209,7 +209,10 @@ func _build_environment() -> void:
 	# Disable the procedural sky-cover texture in Compatibility/WebGL.
 	# Its RGB samples are composited over the sky dome and can wash the entire
 	# background toward white, including texels intended to be transparent.
-	sky_material.sky_cover = null
+	# Generate a compact, seamless RGB cloud-density texture for the procedural sky.
+	# The texture is opaque by design because ProceduralSkyMaterial composites RGB,
+	# not alpha, over the sky dome in the Compatibility renderer.
+	sky_material.sky_cover = _create_sky_cloud_texture()
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
