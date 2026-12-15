@@ -217,7 +217,10 @@ func _apply_time_of_day() -> void:
 	var night_cloud_factor := (1.0 - daylight) * (1.0 - twilight)
 	cloud_tint = cloud_tint.lerp(Color("#8292AC"), night_cloud_factor)
 	var cloud_opacity := lerpf(0.10, 0.30, daylight) + twilight * 0.08
-	_sky_material.sky_cover_modulate = Color(cloud_tint.r * cloud_opacity, cloud_tint.g * cloud_opacity, cloud_tint.b * cloud_opacity, 1.0)
+	# The cloud texture is an alpha mask. Keep RGB as the cloud tint and put
+	# coverage in alpha; premultiplying RGB with an opaque alpha painted the
+	# entire sky dome instead of drawing soft, separated cloud patches.
+	_sky_material.sky_cover_modulate = Color(cloud_tint.r, cloud_tint.g, cloud_tint.b, cloud_opacity)
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
 	var ambient_energy := lerpf(0.22, 0.72, daylight)
