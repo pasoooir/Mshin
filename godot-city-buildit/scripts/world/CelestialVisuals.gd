@@ -3,7 +3,7 @@ class_name MshinCelestialVisuals
 
 ## Batched, low-cost moon and star visuals for the GL Compatibility renderer.
 
-const STAR_COUNT := 512
+const STAR_COUNT := 1024
 const SKY_RADIUS := 850.0
 
 var _camera: Camera3D
@@ -137,7 +137,9 @@ func _create_star_field() -> void:
 		var angle := rng.randf_range(0.0, TAU)
 		var horizontal := sqrt(1.0 - y * y)
 		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
-		var scale := rng.randf_range(2.40, 4.20)
+		# Stars must resolve to several pixels on mobile WebGL captures; the
+		# previous sub-pixel spheres were effectively invisible at the sky radius.
+		var scale := rng.randf_range(6.0, 9.5)
 		var basis := Basis().scaled(Vector3.ONE * scale)
 		multimesh.set_instance_transform(index, Transform3D(basis, direction * SKY_RADIUS))
 		multimesh.set_instance_color(index, Color(0.82, 0.90, 1.0, rng.randf_range(0.58, 1.0)))
