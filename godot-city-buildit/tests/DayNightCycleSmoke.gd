@@ -56,6 +56,23 @@ func _run() -> void:
 		push_error("[DayNightCycleSmoke] Procedural cloud cover texture must be assigned")
 		quit(1)
 		return
+	# ProceduralSkyMaterial adds sky_cover RGB to the base sky. Clear texels
+	# must be black; an alpha-only white mask washes the whole sky to white.
+	var cloud_image := noon_sky_material.sky_cover.get_image()
+	var cloud_min := 1.0
+	var cloud_max := 0.0
+	var cloud_alpha_min := 1.0
+	for y in range(cloud_image.get_height()):
+		for x in range(cloud_image.get_width()):
+			var pixel := cloud_image.get_pixel(x, y)
+			var intensity := (pixel.r + pixel.g + pixel.b) / 3.0
+			cloud_min = minf(cloud_min, intensity)
+			cloud_max = maxf(cloud_max, intensity)
+			cloud_alpha_min = minf(cloud_alpha_min, pixel.a)
+	if cloud_min > 0.05 or cloud_max < 0.40 or cloud_alpha_min < 0.99:
+		push_error("[DayNightCycleSmoke] Sky cover must encode cloud density in RGB with opaque alpha; min=%.3f max=%.3f alpha_min=%.3f" % [cloud_min, cloud_max, cloud_alpha_min])
+		quit(1)
+		return
 	var initial_sky_rotation := environment.sky_rotation.y
 	manager._process(1.0)
 	if is_equal_approx(environment.sky_rotation.y, initial_sky_rotation):
@@ -90,13 +107,17 @@ func _run() -> void:
 		push_error("[DayNightCycleSmoke] Night sky energy must be lower than daytime")
 		quit(1)
 		return
-	manager.set_time_hours(6.0)
+	manager.set_time_hours(7.0)
 	var sunrise_energy := key_light.light_energy
 	var sunrise_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
+	if sunrise_horizon.r <= sunrise_horizon.b:
+		push_error("[DayNightCycleSmoke] 07:00 must retain a warm sunrise horizon")
+		quit(1)
+		return
 	manager.set_time_hours(18.0)
 	var sunset_energy := key_light.light_energy
 	var sunset_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
-	if sunrise_energy <= 0.015 or sunset_energy <= 0.015 or sunrise_horizon.is_equal_approx(midnight_top) or sunset_horizon.is_equal_approx(midnight_top):
+	if sunrise_energy <= 0.015 or sunset_energy <= 0.015 or sunrise_horizon.is_equal_approx(midnight_top) or sunset_horizon.is_equal_approx(midnight_top) or sunset_horizon.r <= sunset_horizon.b:
 		push_error("[DayNightCycleSmoke] Sunrise and sunset must retain twilight illumination and sky colors")
 		quit(1)
 		return
