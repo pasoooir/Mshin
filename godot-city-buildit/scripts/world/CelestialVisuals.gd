@@ -50,6 +50,28 @@ func get_star_visibility(daylight: float) -> float:
 func get_moon_visibility(daylight: float) -> float:
 	return smoothstep(0.16, 0.72, 1.0 - clampf(daylight, 0.0, 1.0))
 
+func get_sun_direction(hours: float) -> Vector3:
+	var solar_phase := sin((hours - 6.0) * PI / 12.0)
+	var elevation := deg_to_rad(solar_phase * 68.0)
+	var progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
+	var azimuth := deg_to_rad(lerpf(-105.0, 75.0, progress))
+	return Vector3(
+		sin(azimuth) * cos(elevation),
+		sin(elevation),
+		-cos(azimuth) * cos(elevation)
+	).normalized()
+
+func get_moon_direction(hours: float) -> Vector3:
+	var progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
+	var sun_azimuth := lerpf(-105.0, 75.0, progress)
+	var moon_azimuth := deg_to_rad(wrapf(sun_azimuth + 180.0, -180.0, 180.0))
+	var moon_elevation := deg_to_rad(maxf(8.0, sin((hours - 18.0) * PI / 12.0) * 55.0))
+	return Vector3(
+		sin(moon_azimuth) * cos(moon_elevation),
+		sin(moon_elevation),
+		-cos(moon_azimuth) * cos(moon_elevation)
+	).normalized()
+
 func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void:
 	var sun_strength := get_sun_visibility(daylight)
 	var star_strength := get_star_visibility(daylight)
@@ -62,8 +84,7 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 	_sun_halo.visible = _sun.visible
 	_sun_halo_material.albedo_color = Color(1.0, 0.58, 0.30, 0.16 * sun_strength)
 	_sun_halo_material.emission_energy_multiplier = lerpf(0.0, 0.42, sun_strength)
-	var sun_progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
-	var sun_position := Vector3(lerpf(-250.0, 250.0, sun_progress), sin(sun_progress * PI) * 80.0 + 8.0, -590.0)
+	var sun_position := get_sun_direction(hours) * SKY_RADIUS
 	_sun.position = sun_position
 	_sun_halo.position = sun_position
 	_star_field.visible = star_strength > 0.01
@@ -73,12 +94,7 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 	_moon.visible = moon_strength > 0.01
 	_moon_material.albedo_color = Color(0.86, 0.89, 0.92, moon_strength)
 	_moon_material.emission_energy_multiplier = lerpf(0.0, 0.75, moon_strength)
-	var moon_progress := fposmod((hours - 18.0) / 12.0, 1.0)
-	var moon_position := Vector3(
-		lerpf(-250.0, 250.0, moon_progress),
-		sin(moon_progress * PI) * 100.0 + 8.0,
-		-590.0
-	)
+	var moon_position := get_moon_direction(hours) * SKY_RADIUS
 	_moon.position = moon_position
 	_moon_halo.visible = _moon.visible
 	_moon_halo.position = moon_position
@@ -100,7 +116,7 @@ func _create_star_field() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 734219
 	for index in range(STAR_COUNT):
-		var y := rng.randf_range(0.02, 0.42)
+		var y := rng.randf_range(0.02, 0.98)
 		var angle := rng.randf_range(0.0, TAU)
 		var horizontal := sqrt(1.0 - y * y)
 		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)

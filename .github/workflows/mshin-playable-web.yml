@@ -790,7 +790,7 @@ jobs:
           // the production DayNightWeatherManager query override so the sky,
           // directional light, ambient light, moon and stars share one clock.
           const skyTimeCases = [
-            { label: 'sunrise', hours: 6 },
+            { label: 'sunrise', hours: 7 },
             { label: 'noon', hours: 12 },
             { label: 'sunset', hours: 18 },
             { label: 'midnight', hours: 0 }
@@ -800,6 +800,7 @@ jobs:
             const timedGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
             timedGameUrl.searchParams.delete('highway_acceptance');
             timedGameUrl.searchParams.set('mshin_time', String(skyCase.hours));
+            timedGameUrl.searchParams.set('mshin_sky_acceptance', '1');
             await gameFrame.evaluate((frame, src) => { frame.src = src; }, timedGameUrl.toString());
             await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
             await page.waitForFunction((hours) => {
@@ -819,7 +820,17 @@ jobs:
                 return false;
               }
             }, skyCase.hours, { timeout: 90000, polling: 100 });
-            await page.waitForTimeout(2200);
+            await page.waitForTimeout(2800);
+            const skyCameraLog = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+              const frame = canvas.ownerDocument.defaultView;
+              return {
+                time: new URLSearchParams(frame.location.search).get('mshin_time'),
+                skyAcceptance: new URLSearchParams(frame.location.search).get('mshin_sky_acceptance')
+              };
+            });
+            if (skyCameraLog.skyAcceptance !== '1' || Number(skyCameraLog.time) !== skyCase.hours) {
+              throw new Error('Sky acceptance camera/time override was not applied: ' + JSON.stringify(skyCameraLog));
+            }
             const skyCapture = 'artifacts/visual-acceptance/sky-' + skyCase.label + '.png';
             await capture(skyCapture);
             stageLog('captured sky: ' + skyCase.label);
