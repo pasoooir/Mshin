@@ -31,7 +31,7 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var interior_material := _material(Color("#242A2A"), 1.0)
 	interior_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	interior_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var shadow_material := _material(Color("#080B0C"), 1.0)
+	var shadow_material := _material(Color("#030405"), 1.0)
 	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shadow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
