@@ -109,7 +109,8 @@ func set_cycle_enabled(enabled: bool) -> void:
 
 func is_night_time() -> bool:
 	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
-	return smoothstep(-0.16, 0.24, solar_phase) < 0.32
+	var daylight := smoothstep(-0.16, 0.8, solar_phase)
+	return daylight < 0.32
 
 func _update_city_night_lights(daylight: float) -> void:
 	var night_state := daylight < 0.32
@@ -164,12 +165,15 @@ func _apply_time_of_day() -> void:
 		return
 	# Sunrise is 06:00, solar noon 12:00, and sunset 18:00.
 	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
-	var daylight := smoothstep(-0.16, 0.24, solar_phase)
-	var twilight := 1.0 - clampf(absf(solar_phase) / 0.34, 0.0, 1.0)
+	# A wider solar transition keeps 07:00 visibly in the warm sunrise period
+	# and 18:00 in sunset instead of snapping to full daylight too early.
+	var daylight := smoothstep(-0.16, 0.8, solar_phase)
+	var twilight := 1.0 - clampf(absf(solar_phase) / 0.8, 0.0, 1.0)
 	_update_city_night_lights(daylight)
 	var sun_elevation := solar_phase * 68.0
-	var daytime_progress := clampf((game_time_hours - 6.0) / 12.0, 0.0, 1.0)
-	var sun_azimuth := lerpf(-105.0, 75.0, daytime_progress)
+	# One continuous 24-hour azimuth is shared by the directional light and
+	# celestial meshes; the sun continues below the horizon behind the world.
+	var sun_azimuth := -105.0 + fposmod(game_time_hours - 6.0, 24.0) * 15.0
 
 	var weather_sun_multiplier := 1.0
 	match current_weather:
@@ -191,7 +195,7 @@ func _apply_time_of_day() -> void:
 
 	var top_color := NIGHT_SKY_TOP.lerp(DAY_SKY_TOP, daylight)
 	var horizon_color := NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, daylight)
-	horizon_color = horizon_color.lerp(TWILIGHT_HORIZON, twilight * 0.72)
+	horizon_color = horizon_color.lerp(TWILIGHT_HORIZON, twilight * 0.95)
 	top_color = top_color.lerp(TWILIGHT_SKY_TOP, twilight * 0.58)
 	match current_weather:
 		"rain":
@@ -217,9 +221,9 @@ func _apply_time_of_day() -> void:
 	var night_cloud_factor := (1.0 - daylight) * (1.0 - twilight)
 	cloud_tint = cloud_tint.lerp(Color("#8292AC"), night_cloud_factor)
 	var cloud_opacity := lerpf(0.10, 0.30, daylight) + twilight * 0.08
-	# The cloud texture is an alpha mask. Keep RGB as the cloud tint and put
-	# coverage in alpha; premultiplying RGB with an opaque alpha painted the
-	# entire sky dome instead of drawing soft, separated cloud patches.
+	# The generated sky-cover texture stores cloud density in RGB because
+	# ProceduralSkyMaterial adds its sampled RGB to the base sky. This color
+	# tints the clouds; alpha controls the overall cover opacity.
 	_sky_material.sky_cover_modulate = Color(cloud_tint.r, cloud_tint.g, cloud_tint.b, cloud_opacity)
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)

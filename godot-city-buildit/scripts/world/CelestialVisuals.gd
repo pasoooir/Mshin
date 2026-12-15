@@ -45,16 +45,16 @@ func get_sun_visibility(daylight: float) -> float:
 	return smoothstep(0.02, 0.12, clampf(daylight, 0.0, 1.0))
 
 func get_star_visibility(daylight: float) -> float:
-	return smoothstep(0.34, 0.88, 1.0 - clampf(daylight, 0.0, 1.0))
+	# Stars fade out before sunrise instead of remaining visible into daylight.
+	return smoothstep(0.72, 0.96, 1.0 - clampf(daylight, 0.0, 1.0))
 
 func get_moon_visibility(daylight: float) -> float:
-	return smoothstep(0.16, 0.72, 1.0 - clampf(daylight, 0.0, 1.0))
+	return smoothstep(0.30, 0.80, 1.0 - clampf(daylight, 0.0, 1.0))
 
 func get_sun_direction(hours: float) -> Vector3:
 	var solar_phase := sin((hours - 6.0) * PI / 12.0)
 	var elevation := deg_to_rad(solar_phase * 68.0)
-	var progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
-	var azimuth := deg_to_rad(lerpf(-105.0, 75.0, progress))
+	var azimuth := deg_to_rad(-105.0 + fposmod(hours - 6.0, 24.0) * 15.0)
 	return Vector3(
 		sin(azimuth) * cos(elevation),
 		sin(elevation),
@@ -62,10 +62,11 @@ func get_sun_direction(hours: float) -> Vector3:
 	).normalized()
 
 func get_moon_direction(hours: float) -> Vector3:
-	var progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
-	var sun_azimuth := lerpf(-105.0, 75.0, progress)
+	var sun_azimuth := -105.0 + fposmod(hours - 6.0, 24.0) * 15.0
 	var moon_azimuth := deg_to_rad(wrapf(sun_azimuth + 180.0, -180.0, 180.0))
-	var moon_elevation := deg_to_rad(maxf(8.0, sin((hours - 18.0) * PI / 12.0) * 55.0))
+	# The moon rises at sunset, reaches its highest point near midnight and
+	# sets around sunrise; it is not clamped above the horizon during daytime.
+	var moon_elevation := deg_to_rad(sin((hours - 18.0) * PI / 12.0) * 55.0)
 	return Vector3(
 		sin(moon_azimuth) * cos(moon_elevation),
 		sin(moon_elevation),
@@ -120,7 +121,7 @@ func _create_star_field() -> void:
 		var angle := rng.randf_range(0.0, TAU)
 		var horizontal := sqrt(1.0 - y * y)
 		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
-		var scale := rng.randf_range(0.80, 1.60)
+		var scale := rng.randf_range(1.50, 3.00)
 		var basis := Basis().scaled(Vector3.ONE * scale)
 		multimesh.set_instance_transform(index, Transform3D(basis, direction * SKY_RADIUS))
 		multimesh.set_instance_color(index, Color(0.82, 0.90, 1.0, rng.randf_range(0.58, 1.0)))

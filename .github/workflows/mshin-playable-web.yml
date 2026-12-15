@@ -376,6 +376,35 @@ jobs:
           // software compositor to screenshot the entire page. The preserved
           // drawing buffer makes this deterministic on SwiftShader CI runners.
           const captures = [];
+          const skyVisualMetrics = [];
+          const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
+            const image = new Image();
+            image.src = canvas.toDataURL('image/png');
+            await image.decode();
+            const sample = document.createElement('canvas');
+            sample.width = image.width;
+            sample.height = image.height;
+            const context = sample.getContext('2d', { willReadFrequently: true });
+            context.drawImage(image, 0, 0);
+            const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+            const x0 = Math.floor(sample.width * 0.30);
+            const x1 = Math.floor(sample.width * 0.78);
+            const y0 = Math.floor(sample.height * 0.015);
+            const y1 = Math.floor(sample.height * 0.62);
+            let count = 0, blue = 0, darkBlue = 0, warm = 0, brightBlue = 0;
+            for (let y = y0; y < y1; y++) {
+              for (let x = x0; x < x1; x++) {
+                const i = (y * sample.width + x) * 4;
+                const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+                count++;
+                if (b > r * 1.12 && b > g * 1.02 && b > 35) blue++;
+                if (r < 60 && g < 90 && b < 150 && b > r * 1.15) darkBlue++;
+                if (r > 85 && r > g * 1.04 && g > b * 1.01) warm++;
+                if (b > 165 && g > 145 && r > 115 && b > r * 1.04) brightBlue++;
+              }
+            }
+            return { blueRatio: blue / count, darkBlueRatio: darkBlue / count, warmRatio: warm / count, brightBluePixels: brightBlue, sample: { x0, x1, y0, y1 } };
+          });
           const capture = async path => {
             stageLog('capturing ' + path);
             const dataUrl = await mobileCanvas.evaluate(canvas => canvas.toDataURL('image/png'));
@@ -833,7 +862,19 @@ jobs:
             }
             const skyCapture = 'artifacts/visual-acceptance/sky-' + skyCase.label + '.png';
             await capture(skyCapture);
-            stageLog('captured sky: ' + skyCase.label);
+            const skyMetrics = await inspectSkyPixels();
+            skyVisualMetrics.push({ label: skyCase.label, gameTimeHours: skyCase.hours, ...skyMetrics });
+            console.log('[sky pixel metrics] ' + skyCase.label + ' ' + JSON.stringify(skyMetrics));
+            if (skyCase.label === 'noon' && skyMetrics.blueRatio < 0.20) {
+              throw new Error('Noon sky lacks a visible blue gradient: ' + JSON.stringify(skyMetrics));
+            }
+            if (skyCase.label === 'midnight' && (skyMetrics.darkBlueRatio < 0.12 || skyMetrics.brightBluePixels < 8)) {
+              throw new Error('Midnight sky must be deep blue with visible stars: ' + JSON.stringify(skyMetrics));
+            }
+            if ((skyCase.label === 'sunrise' || skyCase.label === 'sunset') && skyMetrics.warmRatio < 0.015) {
+              throw new Error(skyCase.label + ' sky lacks warm twilight colors: ' + JSON.stringify(skyMetrics));
+            }
+            stageLog('captured and pixel-checked sky: ' + skyCase.label);
           }
 
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
@@ -844,6 +885,7 @@ jobs:
             interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
+            skyVisualMetrics,
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport. Four sky captures use fixed production day/night times.'
 
           }, null, 2));
