@@ -174,7 +174,7 @@ func _update_star_twinkle() -> void:
 
 func _create_sun() -> void:
 	var sun_mesh := SphereMesh.new()
-	sun_mesh.radius = 18.0
+	sun_mesh.radius = 24.0
 	sun_mesh.height = 36.0
 	sun_mesh.radial_segments = 20
 	sun_mesh.rings = 12
@@ -217,7 +217,7 @@ func _create_sun() -> void:
 
 func _create_moon() -> void:
 	var sphere := SphereMesh.new()
-	sphere.radius = 22.0
+	sphere.radius = 28.0
 	sphere.height = 44.0
 	sphere.radial_segments = 20
 	sphere.rings = 12
@@ -259,3 +259,38 @@ func _create_moon() -> void:
 	_moon_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_moon_halo.visible = false
 	add_child(_moon_halo)
+
+
+func _create_radial_halo(node_name: String, diameter: float, tint: Color, glow: Color, glow_energy: float) -> MeshInstance3D:
+	# A single alpha-gradient billboard gives the sun and moon a soft halo
+	# without a post-processing glow pass or a screen-space overlay.
+	const TEXTURE_SIZE := 64
+	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
+	for y in range(TEXTURE_SIZE):
+		for x in range(TEXTURE_SIZE):
+			var uv := Vector2((float(x) + 0.5) / TEXTURE_SIZE, (float(y) + 0.5) / TEXTURE_SIZE)
+			var distance := uv.distance_to(Vector2(0.5, 0.5)) * 2.0
+			var falloff := pow(clampf(1.0 - distance, 0.0, 1.0), 2.25)
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, falloff))
+	var halo_texture := ImageTexture.create_from_image(image)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.albedo_texture = halo_texture
+	material.albedo_color = tint
+	material.emission_enabled = true
+	material.emission = glow
+	material.emission_energy_multiplier = glow_energy
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * diameter
+	quad.material = material
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = quad
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visible = false
+	add_child(instance)
+	return instance
