@@ -269,9 +269,8 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			sky_material.ground_bottom_color = sky_material.sky_horizon_color
 			sky_material.ground_horizon_color = sky_material.sky_horizon_color
 			environment.fog_light_color = Color("#B3D6E8")
-	# Keep the lower sky hemisphere continuous with the visible sky horizon for
-	# every region. This prevents a separate gray/green procedural-sky ground
-	# panel from appearing behind the imported tunnel mountains.
+	# Use a subdued lower hemisphere across all regions; a full-bright horizon
+	# color here washes out distant mountain silhouettes.
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color.darkened(0.22)
 	sky_material.ground_bottom_color = Color("#15283A")
 	sky_material.ground_energy_multiplier = 0.42
