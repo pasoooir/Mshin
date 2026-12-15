@@ -483,7 +483,7 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 		for facade in range(4):
 			for slot in range(slots_per_side):
 				# Keep some windows dark for a more natural residential pattern.
-				var variation := abs(("%s:%d:%d:%d" % [building_id, facade, floor_index, slot]).hash())
+				var variation: int = absi(("%s:%d:%d:%d" % [building_id, facade, floor_index, slot]).hash())
 				if variation % 5 == 0:
 					continue
 				var basis := Basis()
