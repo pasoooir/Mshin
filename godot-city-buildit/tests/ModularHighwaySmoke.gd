@@ -160,11 +160,14 @@ func _initialize() -> void:
 		"func _add_dark_arch(",
 		"func _add_tunnel_roof(",
 		"func _add_tunnel_interior(",
+		"func _append_tunnel_rib(",
+		"TunnelInteriorStructure_",
 		"TunnelRoadDarkening_",
 		"TunnelPortalStone_"
 	]:
 		_expect(portal_source.contains(required), "Natural tunnel portal implementation is incomplete: " + required)
 	_expect(not portal_source.contains("_add_hill(root"), "Tunnel mountain mass must use the imported 3D mountain asset, not placeholder sphere hills.")
+	_expect(portal_source.contains("TunnelInteriorStructure_") and not portal_source.contains("TunnelInteriorRib_%s_%d"), "Tunnel side walls and support ribs must be batched to keep WebGL draw calls low.")
 	_expect(highway_manager_source.contains("const HIGHWAY_LENGTH: float = 900.0") and highway_manager_source.contains("const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5"), "Highway traffic must wrap only beyond both outer tunnel exits, not at the inner mountain faces.")
 
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
