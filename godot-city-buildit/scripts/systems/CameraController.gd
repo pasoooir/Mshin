@@ -99,19 +99,25 @@ func _focus_sky_acceptance() -> void:
 			hours = fposmod(float(requested), 24.0)
 	var solar_phase := sin((hours - 6.0) * PI / 12.0)
 	var sun_elevation := solar_phase * 68.0
-	var moon_elevation := sin((hours - 18.0) * PI / 12.0) * 55.0
+	var moon_elevation := sin((hours - 18.0) * PI / 12.0) * 30.0
 	var is_moon_view := hours < 6.0 or hours >= 18.0
 	var target_elevation := deg_to_rad(moon_elevation if is_moon_view else sun_elevation)
 	var sun_azimuth := -105.0 + fposmod(hours - 6.0, 24.0) * 15.0
 	var target_azimuth := sun_azimuth + (180.0 if is_moon_view else 0.0)
-	var camera_yaw := wrapf(-target_azimuth, -180.0, 180.0)
-	# Camera3D's negative X rotation looks down in this project; a positive
-	# X rotation is required to aim upward toward the sun or moon.
-	var camera_pitch := target_elevation * 0.5
+	var camera_elevation := target_elevation * 0.5
+	var azimuth_radians := deg_to_rad(target_azimuth)
+	var view_direction := Vector3(
+		sin(azimuth_radians) * cos(camera_elevation),
+		sin(camera_elevation),
+		-cos(azimuth_radians) * cos(camera_elevation)
+	).normalized()
 	camera.global_position = Vector3(80.0, 36.0, 0.0)
-	camera.global_rotation = Vector3(camera_pitch, deg_to_rad(camera_yaw), 0.0)
+	# Use look_at with the same world-space direction used by CelestialVisuals.
+	# This avoids Euler-sign/order ambiguity that left the celestial bodies
+	# outside the actual camera frustum in the previous acceptance captures.
+	camera.look_at(camera.global_position + view_direction * 1000.0, Vector3.UP)
 	camera.fov = 110.0
-	print("[SkyVisualAcceptanceCamera] hours=%.2f yaw=%.2f pitch=%.2f fov=110.00 body=%s" % [hours, camera_yaw, rad_to_deg(camera_pitch), "moon" if is_moon_view else "sun"])
+	print("[SkyVisualAcceptanceCamera] hours=%.2f azimuth=%.2f elevation=%.2f fov=110.00 body=%s" % [hours, target_azimuth, rad_to_deg(target_elevation), "moon" if is_moon_view else "sun"])
 
 func _focus_highway_acceptance() -> void:
 	# CI-only deterministic view: align the camera with the motorway axis.
