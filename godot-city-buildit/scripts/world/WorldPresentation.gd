@@ -198,10 +198,11 @@ func _mark_presentation_ready() -> void:
 			diagnostic_environment.background_mode = Environment.BG_COLOR
 			diagnostic_environment.background_color = Color(1.0, 0.0, 0.0, 1.0)
 			diagnostic_camera.environment = diagnostic_environment
-			# Use a solid box rather than a single-sided plane so this probe
-			# cannot disappear because of face winding or camera-facing conventions.
+			# Parent the probe directly to the active camera and place it only
+			# three world units in front. This removes scene-root transforms,
+			# viewport-coordinate conversions, and world-geometry occlusion.
 			var probe_box := BoxMesh.new()
-			probe_box.size = Vector3(48.0, 48.0, 2.0)
+			probe_box.size = Vector3(8.0, 8.0, 0.5)
 			probe_mesh.mesh = probe_box
 			var probe_material := StandardMaterial3D.new()
 			probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -210,14 +211,9 @@ func _mark_presentation_ready() -> void:
 			probe_mesh.material_override = probe_material
 			probe_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			probe_mesh.layers = diagnostic_camera.cull_mask
-			# Keep diagnostic geometry in the scene root, not parented to Camera3D.
-			# Place it at the exact screen center using the active camera projection.
-			var diagnostic_viewport_size: Vector2 = get_viewport().get_visible_rect().size
-			var probe_world_position: Vector3 = diagnostic_camera.project_position(diagnostic_viewport_size * 0.5, 36.0)
-			var probe_parent := get_tree().current_scene
-			probe_parent.add_child(probe_mesh)
-			probe_mesh.global_transform = Transform3D(diagnostic_camera.global_basis, probe_world_position)
-			var probe_viewport_position: Vector2 = diagnostic_camera.unproject_position(probe_mesh.global_position)
+			diagnostic_camera.add_child(probe_mesh)
+			probe_mesh.position = Vector3(0.0, 0.0, -3.0)
+			print("[MshinRenderProbe] red_camera_background=true current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " camera_cull_mask=", diagnostic_camera.cull_mask, " probe_layers=", probe_mesh.layers, " probe_local=", probe_mesh.position, " probe_world=", probe_mesh.global_position, " probe_visible=", probe_mesh.is_visible_in_tree(), " probe_inside_tree=", probe_mesh.is_inside_tree(), " viewport=", get_viewport().get_visible_rect().size)
 			print("[MshinRenderProbe] red_camera_background=true current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " camera_cull_mask=", diagnostic_camera.cull_mask, " probe_layers=", probe_mesh.layers, " probe_world=", probe_mesh.global_position, " probe_in_frustum=", diagnostic_camera.is_position_in_frustum(probe_mesh.global_position), " probe_screen=", probe_viewport_position, " probe_visible=", probe_mesh.is_visible_in_tree(), " probe_inside_tree=", probe_mesh.is_inside_tree(), " viewport=", diagnostic_viewport_size)
 	is_presentation_ready = true
 	presentation_ready.emit()
