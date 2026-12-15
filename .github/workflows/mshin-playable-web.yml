@@ -233,6 +233,7 @@ jobs:
           const errors = [];
           const highwayVisualDiagnostics = [];
           const cameraZoomDiagnostics = [];
+          const tunnelCameraDiagnostics = [];
           page.on('pageerror', error => errors.push(error.message));
           page.on('crash', () => console.log('[desktop diagnostics] page crashed'));
           page.on('close', () => console.log('[desktop diagnostics] page closed'));
@@ -241,6 +242,7 @@ jobs:
             console.log('[desktop console:' + message.type() + '] ' + line);
             if (line.includes('[HighwayTrafficManager][VisualAcceptance]')) highwayVisualDiagnostics.push(line);
             if (line.includes('[CameraController][ZoomAcceptance]')) cameraZoomDiagnostics.push(line);
+            if (line.includes('[TunnelVisualAcceptanceCamera]')) tunnelCameraDiagnostics.push(line);
           });
           page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
           stageLog('navigating to launcher');
@@ -834,6 +836,65 @@ jobs:
           }
           await assertCanvasStillRendered('Repeated downward two-finger tilt');
           await capture('artifacts/visual-acceptance/07-tilt-minimum-safe-angle.png');
+          // Capture both real tunnel mouths and a moving vehicle inside the north bore.
+          // Each view reloads the same WebGL build with a deterministic CI-only camera target.
+          const waitForTunnelGameReady = async side => {
+            await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+            await page.waitForFunction((requestedSide) => {
+              const frame = document.getElementById('game-frame');
+              const childWindow = frame?.contentWindow;
+              const canvas = frame?.contentDocument?.querySelector('canvas');
+              const history = childWindow?.__mshinLoadingHistory || [];
+              const params = new URLSearchParams(childWindow?.location?.search || '');
+              return params.get('tunnel_' + requestedSide + '_acceptance') === '1'
+                && canvas && canvas.width >= 320 && canvas.height >= 180
+                && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+            }, side, { timeout: 90000, polling: 100 });
+            await page.waitForTimeout(1300);
+            if (!tunnelCameraDiagnostics.some(line => line.includes('side=' + side))) {
+              throw new Error('Tunnel acceptance camera did not focus the ' + side + ' portal: ' + tunnelCameraDiagnostics.join(' | '));
+            }
+          };
+          const loadTunnelView = async side => {
+            stageLog('loading ' + side + ' tunnel visual acceptance view');
+            const tunnelUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+            tunnelUrl.searchParams.delete('tunnel_north_acceptance');
+            tunnelUrl.searchParams.delete('tunnel_south_acceptance');
+            tunnelUrl.searchParams.set('highway_acceptance', '1');
+            tunnelUrl.searchParams.set('tunnel_' + side + '_acceptance', '1');
+            await gameFrame.evaluate((frame, src) => { frame.src = src; }, tunnelUrl.toString());
+            await waitForTunnelGameReady(side);
+          };
+          const northDiagnosticStart = highwayVisualDiagnostics.length;
+          await loadTunnelView('north');
+          await capture('artifacts/visual-acceptance/08-north-tunnel.png');
+          // Wait for a real westbound vehicle to cross the north portal plane and
+          // become visible just inside the 130 m bore; no simulated still image.
+          let northTunnelVehicle = null;
+          for (let attempt = 0; attempt < 32 && northTunnelVehicle === null; attempt++) {
+            const samples = highwayVisualDiagnostics.slice(northDiagnosticStart).map(line => {
+              try { return JSON.parse(line.slice(line.indexOf('{'))); } catch { return null; }
+            }).filter(Boolean);
+            for (const sample of samples) {
+              northTunnelVehicle = (sample.projected_vehicles || []).find(vehicle =>
+                vehicle.direction < 0
+                && vehicle.world?.z <= -320.0 && vehicle.world?.z >= -360.0
+                && vehicle.in_front
+                && vehicle.screen?.x >= 0 && vehicle.screen?.x <= 844
+                && vehicle.screen?.y >= 0 && vehicle.screen?.y <= 390
+              ) || null;
+              if (northTunnelVehicle !== null) break;
+            }
+            if (northTunnelVehicle === null) await page.waitForTimeout(250);
+          }
+          if (northTunnelVehicle === null) {
+            throw new Error('No live westbound vehicle was observed entering the north tunnel in the WebGL camera frustum.');
+          }
+          console.log('[north tunnel vehicle entry verified] ' + JSON.stringify(northTunnelVehicle));
+          await capture('artifacts/visual-acceptance/09-north-tunnel-vehicle-entering.png');
+          await loadTunnelView('south');
+          await capture('artifacts/visual-acceptance/10-south-tunnel.png');
+          stageLog('both tunnel portals and a live tunnel entry captured');
           stageLog('detaching CDP touch session');
           await touchSession.detach();
           stageLog('CDP touch session detached');
@@ -964,7 +1025,7 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
             skyVisualMetrics,
@@ -972,7 +1033,7 @@ jobs:
             note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport. Four sky captures and four weather captures use deterministic production overrides.'
 
           }, null, 2));
-          if (captures.length !== 15) {
+          if (captures.length !== 18) {
             throw new Error('Visual acceptance requires seven gameplay/touch captures plus four sky and four weather captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
