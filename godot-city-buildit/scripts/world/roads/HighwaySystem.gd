@@ -8,7 +8,7 @@ const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnect
 const HighwayTunnelPortalsScript = preload("res://scripts/world/roads/HighwayTunnelPortals.gd")
 
 const HIGHWAY_CENTER_X := -85.0
-const HIGHWAY_LENGTH := 700.0
+const HIGHWAY_LENGTH := 900.0
 const CARRIAGEWAY_WIDTH := 14.8
 const CARRIAGEWAY_OFFSET := 7.8
 const SHOULDER_WIDTH := 1.5
