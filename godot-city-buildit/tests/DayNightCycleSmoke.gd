@@ -54,6 +54,7 @@ func _run() -> void:
 		return
 	var noon_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
 	var noon_sky_material := sky.sky_material as ProceduralSkyMaterial
+	var noon_sky_energy := noon_sky_material.sky_energy_multiplier
 	if noon_sky_material.ground_energy_multiplier >= noon_sky_material.sky_energy_multiplier:
 		push_error("[DayNightCycleSmoke] Lower hemisphere must not be brighter than the sky")
 		quit(1)
@@ -78,7 +79,7 @@ func _run() -> void:
 		return
 	var midnight_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
 	var midnight_material := sky.sky_material as ProceduralSkyMaterial
-	if midnight_material.sky_energy_multiplier >= noon_sky_material.sky_energy_multiplier:
+	if midnight_material.sky_energy_multiplier >= noon_sky_energy:
 		push_error("[DayNightCycleSmoke] Night sky energy must be lower than daytime")
 		quit(1)
 		return
