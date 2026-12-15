@@ -48,11 +48,19 @@ func _run() -> void:
 		push_error("[DayNightCycleSmoke] Noon must restore strong daylight and ambient illumination")
 		quit(1)
 		return
+	if key_light.rotation_degrees.x >= 0.0:
+		push_error("[DayNightCycleSmoke] Sun must be above the horizon at noon")
+		quit(1)
+		return
 	var noon_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
 
 	manager.set_time_hours(0.0)
 	if key_light.light_energy > 0.1 or environment.ambient_light_energy < 0.1:
 		push_error("[DayNightCycleSmoke] Midnight must dim the sun without blacking out ambient visibility")
+		quit(1)
+		return
+	if key_light.rotation_degrees.x <= 0.0:
+		push_error("[DayNightCycleSmoke] Sun must be below the horizon at midnight")
 		quit(1)
 		return
 	var midnight_top: Color = (sky.sky_material as ProceduralSkyMaterial).sky_top_color
