@@ -31,7 +31,17 @@ jobs:
 
       - name: Convert FBX asset and validate GLB
         run: |
+          set -euo pipefail
+          output="godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb"
+          rm -f "$output"
           blender --background --python tools/convert_highway_cars_fbx_to_glb.py
+          test -s "$output"
+          size="$(stat -c%s "$output")"
+          if [ "$size" -lt 1024 ]; then
+            echo "GLB output is unexpectedly small: ${size} bytes"
+            exit 1
+          fi
+          echo "Validated GLB output: ${size} bytes"
 
       - name: Switch Godot runtime and smoke-test contract to GLB
         run: |
