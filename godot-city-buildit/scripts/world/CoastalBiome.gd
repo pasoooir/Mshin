@@ -33,12 +33,17 @@ func _configure_environment() -> void:
 	if world_environment == null or world_environment.environment == null:
 		return
 	var environment := world_environment.environment
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#B8C9C0")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#A8C5B0")
+	# Keep the dynamic WorldPresentation sky as the active background.
+	# BG_COLOR here silently replaced the day/night sky with a flat pale panel,
+	# so changing ProceduralSkyMaterial later had no visible effect.
+	var sky := environment.sky
+	if sky == null or not (sky.sky_material is ProceduralSkyMaterial):
+		push_error("[CoastalBiome] Expected the production ProceduralSkyMaterial before configuring the biome")
+		return
+	environment.background_mode = Environment.BG_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = 0.4
-	environment.ambient_light_sky_contribution = 0.0
+	environment.ambient_light_sky_contribution = 1.0
 
 	# Godot 4.3 does not expose AgX. Use AgX only on engine versions that
 	# publish its contrast property; otherwise retain the requested Filmic curve.
@@ -70,7 +75,7 @@ func _configure_environment() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.05
 	environment.adjustment_contrast = 1.08
-	environment.fog_light_color = Color("#B8C9C0")
+	environment.fog_light_color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)
 	var key_light := _world_presentation.get_parent().get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if key_light != null:
 		key_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
