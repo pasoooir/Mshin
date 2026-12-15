@@ -246,7 +246,7 @@ func _create_sky_cloud_texture() -> Texture2D:
 			var cloud_base := noise.get_noise_3d(cos(longitude) * 3.0, sin(longitude) * 3.0, latitude * 3.0)
 			var cloud_detail := noise.get_noise_3d(cos(longitude * 1.8) * 4.2, sin(longitude * 1.8) * 4.2, latitude * 4.2)
 			var cloud_density := cloud_base * 0.78 + cloud_detail * 0.22
-			var cloud_alpha := smoothstep(-0.02, 0.38, cloud_density) * 0.82
+			var cloud_alpha := smoothstep(-0.16, 0.30, cloud_density) * 0.92
 			# ProceduralSkyMaterial adds sky_cover RGB to the base sky. Alpha is not a
 			# per-pixel cloud mask here: white RGB on transparent texels still
 			# brightens the entire dome and was the source of the white sky.
