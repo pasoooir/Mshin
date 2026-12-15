@@ -1,66 +1,155 @@
-import bpy
+import argparse
 import os
+import struct
 import sys
 
-source = os.path.abspath("godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx")
-target = os.path.abspath("godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb")
+import bpy
 
-if not os.path.isfile(source):
-    raise RuntimeError("Source FBX is missing: " + source)
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-# Blender 5 removed the legacy use_custom_normals operator property.
-# Let the importer preserve FBX normals using its supported defaults.
-# Blender 5 FBX importer no longer exposes legacy orientation flags.
-# Blender 4.2 LTS retains the stable FBX importer filepath API.
-bpy.ops.import_scene.fbx(filepath=source)
+def parse_arguments():
+    argv = sys.argv
+    argv = argv[argv.index("--") + 1:] if "--" in argv else []
+    parser = argparse.ArgumentParser(description="Convert the Mshin highway car FBX pack to a validated GLB.")
+    parser.add_argument("--source", required=True, help="Path to the source FBX file.")
+    parser.add_argument("--target", required=True, help="Destination GLB path.")
+    return parser.parse_args(argv)
 
-# FBX packs may contain unnamed helper nodes and non-rendering lights.
-# Keep the hierarchy and all mesh objects; normalize names and remove only lights/cameras.
-mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
-if not mesh_objects:
-    raise RuntimeError("FBX import produced no mesh objects.")
 
-for index, obj in enumerate(list(bpy.context.scene.objects), start=1):
-    if not obj.name or not obj.name.strip():
-        obj.name = "ImportedNode_%03d" % index
+def validate_glb_header(path):
+    with open(path, "rb") as handle:
+        header = handle.read(12)
+    if len(header) != 12:
+        raise RuntimeError("GLB header is truncated.")
+    magic, version, declared_length = struct.unpack("<4sII", header)
+    actual_length = os.path.getsize(path)
+    if magic != b"glTF":
+        raise RuntimeError("Output does not have the GLB magic signature.")
+    if version != 2:
+        raise RuntimeError("Output is not glTF 2.0 binary.")
+    if declared_length != actual_length:
+        raise RuntimeError(
+            "GLB declared length (%d) does not match file size (%d)." %
+            (declared_length, actual_length)
+        )
 
-for obj in list(bpy.context.scene.objects):
-    if obj.type in {"LIGHT", "CAMERA"}:
-        bpy.data.objects.remove(obj, do_unlink=True)
 
-# Preserve all mesh parts and their parent transforms. The game selects one
-# complete vehicle mesh template from this imported asset pack at runtime.
-bpy.ops.object.select_all(action="DESELECT")
-for obj in mesh_objects:
-    if obj.name in bpy.context.scene.objects:
-        obj.select_set(True)
-bpy.context.view_layer.objects.active = mesh_objects[0]
+def collect_meshes():
+    return [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
 
-os.makedirs(os.path.dirname(target), exist_ok=True)
-bpy.ops.export_scene.gltf(
-    filepath=target,
-    export_format="GLB",
-    use_selection=False,
-    export_apply=True,
-    export_materials="EXPORT",
-    export_cameras=False,
-    export_lights=False,
-    export_yup=True,
-)
 
-if not os.path.isfile(target) or os.path.getsize(target) < 1024:
-    raise RuntimeError("GLB export failed or produced an implausibly small file.")
+def validate_mesh_objects(meshes, stage):
+    if not meshes:
+        raise RuntimeError("%s contains no mesh objects." % stage)
+    for obj in meshes:
+        if len(obj.data.vertices) == 0 or len(obj.data.polygons) == 0:
+            raise RuntimeError("%s contains empty mesh geometry: %s" % (stage, obj.name))
+        if min(obj.dimensions) <= 0.0001:
+            raise RuntimeError("%s contains degenerate mesh bounds: %s" % (stage, obj.name))
 
-# Re-import the exported GLB in a clean scene and verify that geometry survived.
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=target)
-glb_meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
-if not glb_meshes:
-    raise RuntimeError("Exported GLB contains no mesh objects.")
 
-print("FBX_TO_GLB_PASS source_meshes=%d exported_meshes=%d bytes=%d" % (
-    len(mesh_objects), len(glb_meshes), os.path.getsize(target)
-))
+def main():
+    args = parse_arguments()
+    source = os.path.abspath(args.source)
+    target = os.path.abspath(args.target)
 
-# Trigger conversion workflow after the workflow definition is present on this branch.
+    if bpy.app.version[:2] != (4, 2):
+        raise RuntimeError(
+            "This conversion is pinned to Blender 4.2 LTS; found %s." %
+            bpy.app.version_string
+        )
+    if not os.path.isfile(source) or os.path.getsize(source) < 1024:
+        raise RuntimeError("Source FBX is missing or unexpectedly small: " + source)
+    with open(source, "rb") as handle:
+        if not handle.read(18).startswith(b"Kaydara FBX Binary"):
+            raise RuntimeError("Source is not a binary FBX file: " + source)
+    if not hasattr(bpy.ops.import_scene, "fbx"):
+        raise RuntimeError("The Blender FBX importer operator is unavailable.")
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=source)
+
+    source_meshes = collect_meshes()
+    validate_mesh_objects(source_meshes, "FBX import")
+    source_mesh_count = len(source_meshes)
+    source_vertex_count = sum(len(obj.data.vertices) for obj in source_meshes)
+    source_polygon_count = sum(len(obj.data.polygons) for obj in source_meshes)
+    source_material_count = len({
+        slot.material.name
+        for obj in source_meshes
+        for slot in obj.material_slots
+        if slot.material is not None
+    })
+
+    # Assign deterministic names so exported nodes are identifiable and stable.
+    for index, obj in enumerate(source_meshes, start=1):
+        obj.name = "HighwayCarMesh_%03d" % index
+        obj.data.name = "HighwayCarGeometry_%03d" % index
+
+    # Cameras and lights are editor helpers, not part of the vehicle geometry.
+    for obj in list(bpy.context.scene.objects):
+        if obj.type in {"LIGHT", "CAMERA"}:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=target,
+        export_format="GLB",
+        use_selection=False,
+        export_apply=True,
+        export_materials="EXPORT",
+        export_cameras=False,
+        export_lights=False,
+        export_yup=True,
+    )
+
+    if not os.path.isfile(target) or os.path.getsize(target) < 1024:
+        raise RuntimeError("GLB export failed or produced an implausibly small file.")
+    validate_glb_header(target)
+
+    # Re-open the exact bytes that will be committed and compare the scene contract.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=target)
+    exported_meshes = collect_meshes()
+    validate_mesh_objects(exported_meshes, "GLB re-import")
+
+    if len(exported_meshes) != source_mesh_count:
+        raise RuntimeError(
+            "Mesh count changed during conversion: FBX=%d GLB=%d." %
+            (source_mesh_count, len(exported_meshes))
+        )
+
+    exported_names = {obj.name for obj in exported_meshes}
+    expected_names = {"HighwayCarMesh_%03d" % i for i in range(1, source_mesh_count + 1)}
+    if not expected_names.issubset(exported_names):
+        raise RuntimeError("One or more named FBX mesh nodes were lost during GLB export.")
+
+    exported_vertex_count = sum(len(obj.data.vertices) for obj in exported_meshes)
+    exported_polygon_count = sum(len(obj.data.polygons) for obj in exported_meshes)
+    exported_material_count = len({
+        slot.material.name
+        for obj in exported_meshes
+        for slot in obj.material_slots
+        if slot.material is not None
+    })
+    if source_material_count and not exported_material_count:
+        raise RuntimeError("FBX materials were present but no materials survived GLB conversion.")
+
+    print(
+        "FBX_TO_GLB_PASS blender=%s meshes=%d/%d vertices=%d/%d "
+        "polygons=%d/%d materials=%d/%d bytes=%d" % (
+            bpy.app.version_string,
+            source_mesh_count,
+            len(exported_meshes),
+            source_vertex_count,
+            exported_vertex_count,
+            source_polygon_count,
+            exported_polygon_count,
+            source_material_count,
+            exported_material_count,
+            os.path.getsize(target),
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
