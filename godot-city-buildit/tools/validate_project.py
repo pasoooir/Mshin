@@ -306,7 +306,7 @@ for biome_contract in [
     "environment.background_mode = Environment.BG_SKY",
     "environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY",
     "environment.ambient_light_sky_contribution = 1.0",
-    '(sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)',
+    '(environment.sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)',
     "environment.adjustment_enabled = true",
 ]:
     if biome_contract not in biome_source:
