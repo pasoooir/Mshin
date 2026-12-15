@@ -21,8 +21,17 @@ var _transition: Tween
 func configure(scene_root: Node, environment: Environment) -> void:
 	_environment = environment
 	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
-	_rain = _create_precipitation_emitter("RainParticles", RAIN_AMOUNT, false)
-	_snow = _create_precipitation_emitter("SnowParticles", SNOW_AMOUNT, true)
+	var rain_amount := RAIN_AMOUNT
+	var snow_amount := SNOW_AMOUNT
+	match GraphicsSettingsManager.quality:
+		"low":
+			rain_amount = 140
+			snow_amount = 80
+		"medium":
+			rain_amount = 280
+			snow_amount = 160
+	_rain = _create_precipitation_emitter("RainParticles", rain_amount, false)
+	_snow = _create_precipitation_emitter("SnowParticles", snow_amount, true)
 	add_child(_rain)
 	add_child(_snow)
 
