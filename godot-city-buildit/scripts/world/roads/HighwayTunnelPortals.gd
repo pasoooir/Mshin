@@ -29,6 +29,7 @@ static func _build_portal(root: Node3D, direction: float) -> void:
 	var end_z := direction * HIGHWAY_END_Z
 	var stone_material := _material(Color("#77766E"), 0.96)
 	var interior_material := _material(Color("#242A2A"), 1.0)
+	interior_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	interior_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var shadow_material := _material(Color("#080B0C"), 1.0)
 	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -115,6 +116,10 @@ static func _add_tunnel_interior(parent: Node3D, direction: float, portal_z: flo
 	var wall_height := PORTAL_SPRING_HEIGHT
 	_add_box(parent, "TunnelInteriorLeft_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X - wall_x, wall_height * 0.5, center_z), Vector3(TUNNEL_WALL_THICKNESS, wall_height, inner_length), material)
 	_add_box(parent, "TunnelInteriorRight_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X + wall_x, wall_height * 0.5, center_z), Vector3(TUNNEL_WALL_THICKNESS, wall_height, inner_length), material)
+	# A thin unshaded road tint sits below lane markings so the bore remains visibly darker without relying on costly real-time shadows.
+	var road_darkening := _material(Color("#202526"), 1.0)
+	road_darkening.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_add_box(parent, "TunnelRoadDarkening_%s" % _side_name(direction), Vector3(HIGHWAY_CENTER_X, 0.165, center_z), Vector3(30.4, 0.006, inner_length), road_darkening)
 	_add_tunnel_roof(parent, "TunnelInteriorRoof_%s" % _side_name(direction), inner_start_z, inner_end_z, material)
 	for rib_index in range(4):
 		var z := portal_z + direction * (20.0 + float(rib_index) * 30.0)
