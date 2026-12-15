@@ -6,7 +6,7 @@ func _initialize() -> void:
 		push_error("[CelestialVisualsSmoke] Celestial visual script could not be loaded")
 		quit(1)
 		return
-	var instance := script.new()
+	var instance: Node = script.new() as Node
 	if not instance.has_method("configure") or not instance.has_method("update_time_of_day"):
 		push_error("[CelestialVisualsSmoke] Moon and star update contract is incomplete")
 		instance.free()
