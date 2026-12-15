@@ -79,8 +79,34 @@ func _ready() -> void:
 	if acceptance_query.contains("highway_acceptance=1"):
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
+	if acceptance_query.contains("mshin_sky_acceptance=1"):
+		call_deferred("_focus_sky_acceptance")
 	# No idle per-frame camera work: wake only for touch, inertia or focus.
 	set_process(false)
+
+
+
+func _focus_sky_acceptance() -> void:
+	# CI-only horizon framing: look toward the time-of-day celestial body with
+	# enough vertical field of view to include the horizon and upper sky.
+	# Production camera limits and player controls are not changed.
+	if not is_instance_valid(camera):
+		return
+	var hours := 12.0
+	if OS.has_feature("web"):
+		var requested: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_time')")
+		if requested is String and requested.is_valid_float():
+			hours = fposmod(float(requested), 24.0)
+	var progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
+	var solar_azimuth := lerpf(-105.0, 75.0, progress)
+	var target_azimuth := solar_azimuth
+	if hours < 6.0 or hours >= 18.0:
+		target_azimuth = wrapf(solar_azimuth + 180.0, -180.0, 180.0)
+	var camera_yaw := wrapf(-target_azimuth, -180.0, 180.0)
+	camera.global_position = Vector3(80.0, 36.0, 0.0)
+	camera.global_rotation = Vector3(deg_to_rad(25.0), deg_to_rad(camera_yaw), 0.0)
+	camera.fov = 100.0
+	print("[SkyVisualAcceptanceCamera] hours=%.2f yaw=%.2f pitch=25.00 fov=100.00" % [hours, camera_yaw])
 
 func _focus_highway_acceptance() -> void:
 	# CI-only deterministic view: align the camera with the motorway axis.
