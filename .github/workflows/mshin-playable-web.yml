@@ -909,6 +909,56 @@ jobs:
             stageLog('captured and pixel-checked sky: ' + skyCase.label);
           }
 
+          // Capture all production weather presets from the live WebGL canvas.
+          // Each reload starts from the same camera and solar time so the images
+          // can be compared without the preceding touch/sky test state.
+          const weatherCases = [
+            { label: 'clear', weather: 'clear' },
+            { label: 'rain', weather: 'rain' },
+            { label: 'snow', weather: 'snow' },
+            { label: 'fog', weather: 'fog' }
+          ];
+          for (const weatherCase of weatherCases) {
+            stageLog('loading weather capture: ' + weatherCase.label);
+            const weatherGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+            weatherGameUrl.searchParams.delete('highway_acceptance');
+            weatherGameUrl.searchParams.set('mshin_time', '12');
+            weatherGameUrl.searchParams.set('mshin_weather', weatherCase.weather);
+            await gameFrame.evaluate((frame, src) => { frame.src = src; }, weatherGameUrl.toString());
+            await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+            await page.waitForFunction((weather) => {
+              const frame = document.getElementById('game-frame');
+              const childWindow = frame?.contentWindow;
+              const canvas = frame?.contentDocument?.querySelector('canvas');
+              const history = childWindow?.__mshinLoadingHistory || [];
+              const params = new URLSearchParams(childWindow?.location?.search || '');
+              return params.get('mshin_weather') === weather
+                && canvas && canvas.width >= 320 && canvas.height >= 180
+                && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+            }, weatherCase.weather, { timeout: 90000, polling: 100 });
+            await page.waitForTimeout(4200);
+            const weatherState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+              const frame = canvas.ownerDocument.defaultView;
+              return {
+                weather: new URLSearchParams(frame.location.search).get('mshin_weather'),
+                time: new URLSearchParams(frame.location.search).get('mshin_time'),
+                runtime: frame.__mshinWeatherState || null,
+                canvas: { width: canvas.width, height: canvas.height }
+              };
+            });
+            if (weatherState.weather !== weatherCase.weather || weatherState.time !== '12'
+              || weatherState.runtime?.weather !== weatherCase.weather
+              || (weatherCase.weather === 'rain' && !weatherState.runtime.rain_emitting)
+              || (weatherCase.weather === 'snow' && !weatherState.runtime.snow_emitting)
+              || (weatherCase.weather === 'fog' && weatherState.runtime.fog_density <= 0.0015)
+              || (weatherCase.weather === 'clear' && weatherState.runtime.fog_density >= 0.0004)) {
+              throw new Error('Production weather runtime did not apply the requested preset: ' + JSON.stringify(weatherState));
+            }
+            await capture('artifacts/visual-acceptance/weather-' + weatherCase.label + '.png');
+            console.log('[weather visual capture] ' + JSON.stringify(weatherState));
+            stageLog('captured weather: ' + weatherCase.label);
+          }
+
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
@@ -918,11 +968,12 @@ jobs:
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
             skyVisualMetrics,
-            note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport. Four sky captures use fixed production day/night times.'
+            weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
+            note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport. Four sky captures and four weather captures use deterministic production overrides.'
 
           }, null, 2));
-          if (captures.length !== 11) {
-            throw new Error('Visual acceptance requires seven gameplay/touch captures plus sunrise, noon, sunset and midnight sky captures; received ' + captures.length);
+          if (captures.length !== 15) {
+            throw new Error('Visual acceptance requires seven gameplay/touch captures plus four sky and four weather captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
           } finally {
