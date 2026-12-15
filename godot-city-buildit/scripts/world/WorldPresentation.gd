@@ -851,14 +851,17 @@ func set_weather_surface_state(weather: String) -> void:
 		return
 	match weather:
 		"rain":
+			_highway_asphalt_material.albedo_color = Color("#AEBBC4")
 			_highway_asphalt_material.roughness = 0.28
 			_highway_asphalt_material.metallic = 0.035
 			_highway_asphalt_material.metallic_specular = 0.92
 		"snow":
-			_highway_asphalt_material.roughness = 0.78
+			_highway_asphalt_material.albedo_color = Color("#D6E0E7")
+			_highway_asphalt_material.roughness = 0.88
 			_highway_asphalt_material.metallic = 0.0
-			_highway_asphalt_material.metallic_specular = 0.42
+			_highway_asphalt_material.metallic_specular = 0.28
 		_:
+			_highway_asphalt_material.albedo_color = Color.WHITE
 			_highway_asphalt_material.roughness = 0.97
 			_highway_asphalt_material.metallic = 0.0
 			_highway_asphalt_material.metallic_specular = 0.5
