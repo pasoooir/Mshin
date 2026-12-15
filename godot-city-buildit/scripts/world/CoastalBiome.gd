@@ -443,18 +443,34 @@ func _build_ridge_mesh(
 	tunnel_spring_height: float = 3.12,
 	tunnel_crown_height: float = 13.0
 ) -> ArrayMesh:
-	# More samples let the eroded ridges and drainage channels read as terrain
-	# instead of broad smooth waves. The fixed wall bounds remain unchanged.
-	const SEGMENTS := 96
+	# Keep the original low-cost grid over the full ridge, but add a dense,
+	# local x-profile around each tunnel mouth. The old uniform 96-segment grid
+	# placed only about two columns across a 37 m opening, leaving large
+	# mountain facets/spikes above the portal in the WebGL view.
+	const BASE_SEGMENTS := 96
+	const TUNNEL_EDGE_SUBDIVISIONS := 160
 	const ROWS := 24
+	var x_samples: Array[float] = []
+	for segment in range(BASE_SEGMENTS + 1):
+		x_samples.append((float(segment) / float(BASE_SEGMENTS) - 0.5) * width)
+	if tunnel_half_width > 0.0:
+		var dense_min_x := tunnel_center_x - tunnel_half_width - 1.5
+		var dense_max_x := tunnel_center_x + tunnel_half_width + 1.5
+		for segment in range(TUNNEL_EDGE_SUBDIVISIONS + 1):
+			x_samples.append(lerpf(dense_min_x, dense_max_x, float(segment) / float(TUNNEL_EDGE_SUBDIVISIONS)))
+	x_samples.sort()
+	var unique_x_samples: Array[float] = []
+	for sample_x in x_samples:
+		if unique_x_samples.is_empty() or absf(sample_x - unique_x_samples[unique_x_samples.size() - 1]) > 0.001:
+			unique_x_samples.append(sample_x)
+	var segment_count := unique_x_samples.size() - 1
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	for row in range(ROWS + 1):
 		var depth_ratio := float(row) / float(ROWS)
-		var center_profile := sin(depth_ratio * PI)
-		for segment in range(SEGMENTS + 1):
-			var u := float(segment) / float(SEGMENTS)
-			var x := (u - 0.5) * width
+		for segment in range(segment_count + 1):
+			var x := unique_x_samples[segment]
+			var u := clampf(x / width + 0.5, 0.0, 1.0)
 			# Shared deterministic height sampling keeps vegetation seated on the
 			# same sculpted surface as the mountain mesh.
 			var normalized_height := _mountain_height_ratio(u, depth_ratio, seed_value)
@@ -465,10 +481,10 @@ func _build_ridge_mesh(
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(ROWS):
-		for segment in range(SEGMENTS):
-			var a := row * (SEGMENTS + 1) + segment
+		for segment in range(segment_count):
+			var a := row * (segment_count + 1) + segment
 			var b := a + 1
-			var c := a + SEGMENTS + 1
+			var c := a + segment_count + 1
 			var d := c + 1
 			var first_facet_tint := 0.94 + 0.12 * absf(sin(float(segment * 17 + row * 29 + seed_value) * 0.173))
 			if not _triangle_inside_tunnel_aperture(
@@ -501,14 +517,24 @@ func _triangle_inside_tunnel_aperture(
 ) -> bool:
 	if half_width <= 0.0:
 		return false
-	var centroid := (a + b + c) / 3.0
-	var normalized_x := absf(centroid.x - center_x) / half_width
-	if normalized_x >= 1.0:
-		return false
-	# The curved cut follows the same spring line and crown as the stone portal.
-	# Only the lower mountain surface is removed; the unchanged upper ridge remains overhead.
-	var arch_height := spring_height + (crown_height - spring_height) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
-	return centroid.y < arch_height
+	# Test vertices, edge midpoints and centroid. Removing a triangle whenever
+	# any sample intrudes into the clearance prevents the old centroid-only
+	# test from leaving thin mountain shards across the curved opening.
+	var samples: Array[Vector3] = [
+		a, b, c,
+		(a + b) * 0.5,
+		(b + c) * 0.5,
+		(c + a) * 0.5,
+		(a + b + c) / 3.0
+	]
+	for sample in samples:
+		var normalized_x := absf(sample.x - center_x) / half_width
+		if normalized_x >= 1.0:
+			continue
+		var arch_height := spring_height + (crown_height - spring_height) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+		if sample.y < arch_height:
+			return true
+	return false
 
 
 func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
