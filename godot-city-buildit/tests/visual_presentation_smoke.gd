@@ -19,6 +19,22 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 
 
 func _ready() -> void:
+	# WebGL Compatibility regression: the HUD is a CanvasLayer and can remain
+	# visible even if a reduced-resolution 3D viewport fails on mobile drivers.
+	# The browser build must therefore bypass sub-native 3D render scaling.
+	if not is_equal_approx(GraphicsSettingsManager.effective_render_scale(0.54, true), 1.0):
+		push_error("[VisualPresentationSmoke] WebGL must render the 3D world at native resolution")
+		get_tree().quit(1)
+		return
+	if not is_equal_approx(GraphicsSettingsManager.effective_render_scale(0.84, false), 0.84):
+		push_error("[VisualPresentationSmoke] Desktop quality tiers must preserve their configured render scale")
+		get_tree().quit(1)
+		return
+	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
+	if not graphics_source.contains('if OS.has_feature("web") or quality != "low" or delta <= 0.0:'):
+		push_error("[VisualPresentationSmoke] Adaptive render scaling must never lower the WebGL 3D target")
+		get_tree().quit(1)
+		return
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
