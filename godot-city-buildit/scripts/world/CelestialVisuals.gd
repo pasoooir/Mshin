@@ -14,6 +14,10 @@ var _moon_material: StandardMaterial3D
 
 func configure(scene_root: Node) -> void:
 	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
+	# The dummy headless renderer cannot own mesh resources; keep CPU-side
+	# visibility logic testable without creating render-server objects.
+	if DisplayServer.get_name() == "headless":
+		return
 	_create_star_field()
 	_create_moon()
 
@@ -21,10 +25,17 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(_camera):
 		global_position = _camera.global_position
 
+func get_star_visibility(daylight: float) -> float:
+	return smoothstep(0.34, 0.88, 1.0 - clampf(daylight, 0.0, 1.0))
+
+func get_moon_visibility(daylight: float) -> float:
+	return smoothstep(0.16, 0.72, 1.0 - clampf(daylight, 0.0, 1.0))
+
 func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void:
-	var night_factor := 1.0 - clampf(daylight, 0.0, 1.0)
-	var star_strength := smoothstep(0.34, 0.88, night_factor)
-	var moon_strength := smoothstep(0.16, 0.72, night_factor)
+	var star_strength := get_star_visibility(daylight)
+	var moon_strength := get_moon_visibility(daylight)
+	if not is_instance_valid(_star_field) or not is_instance_valid(_moon):
+		return
 	_star_field.visible = star_strength > 0.01
 	_star_material.albedo_color = Color(0.72, 0.83, 1.0, star_strength)
 	_star_material.emission_energy_multiplier = lerpf(0.0, 1.8, star_strength)
