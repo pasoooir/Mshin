@@ -335,6 +335,70 @@ func _create_mountain_backdrop() -> void:
 		ridge.material_override = material
 		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ridge)
+		_create_mountain_slope_trees(ridge, wall, int(wall.width) + int(wall.depth))
+
+
+func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_value: int) -> void:
+	# One compact low-poly tree batch per ridge; instances are baked into the
+	# existing mountain slope and cast no shadows to keep mobile rendering cheap.
+	const TREE_COUNT := 12
+	var width := float(wall.width)
+	var depth := float(wall.depth)
+	var height := float(wall.height)
+	var inward_sign := 1.0
+	if str(wall.name) in ["SouthPerimeter", "EastPerimeter"]:
+		inward_sign = -1.0
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.11
+	trunk_mesh.bottom_radius = 0.17
+	trunk_mesh.height = 1.8
+	trunk_mesh.radial_segments = 5
+	var crown_mesh := ConeMesh.new()
+	crown_mesh.bottom_radius = 1.25
+	crown_mesh.height = 4.2
+	crown_mesh.radial_segments = 6
+	var trunk_material := StandardMaterial3D.new()
+	trunk_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trunk_material.albedo_color = Color("#60452F")
+	var crown_material := StandardMaterial3D.new()
+	crown_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	crown_material.vertex_color_use_as_albedo = true
+	var trunks := MultiMeshInstance3D.new()
+	trunks.name = "MountainSlopeTreeTrunks"
+	trunks.multimesh = MultiMesh.new()
+	trunks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.multimesh.mesh = trunk_mesh
+	trunks.multimesh.instance_count = TREE_COUNT
+	trunks.material_override = trunk_material
+	var crowns := MultiMeshInstance3D.new()
+	crowns.name = "MountainSlopeTreeCrowns"
+	crowns.multimesh = MultiMesh.new()
+	crowns.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	crowns.multimesh.use_colors = true
+	crowns.multimesh.mesh = crown_mesh
+	crowns.multimesh.instance_count = TREE_COUNT
+	crowns.material_override = crown_material
+	for index in range(TREE_COUNT):
+		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
+		var u := clampf(0.10 + ratio * 0.80 + sin(float(index + seed_value) * 0.31) * 0.025, 0.06, 0.94)
+		var depth_ratio := 0.5 + inward_sign * 0.25
+		var peak_shape := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
+		var ridge_height := height * peak_shape * pow(maxf(0.0, sin(depth_ratio * PI)), 0.92)
+		var local_x := (u - 0.5) * width
+		var local_z := (depth_ratio - 0.5) * depth
+		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
+		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
+		trunks.multimesh.set_instance_transform(index, Transform3D(trunk_basis, trunk_origin))
+		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
+		crowns.multimesh.set_instance_transform(index, Transform3D(crown_basis, crown_origin))
+		var green := Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0)
+		crowns.multimesh.set_instance_color(index, green)
+	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ridge.add_child(trunks)
+	ridge.add_child(crowns)
 
 
 func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
