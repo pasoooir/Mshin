@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/convert-highway-car-fbx.yml"
       - "tools/convert_highway_cars_fbx_to_glb.py"
-      - "godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx"
   workflow_dispatch:
 
 permissions:
@@ -76,6 +75,11 @@ jobs:
           text = text.replace("imported Low Poly City Cars FBX", "imported Low Poly City Cars GLB")
           smoke.write_text(text)
           PY
+          # The FBX source is retained only long enough for conversion. Godot 4.3's
+          # FBX importer emits parser errors for unnamed helper/light nodes in this pack.
+          # GLB is the runtime asset, so remove FBX and stale importer metadata before scanning.
+          git rm --ignore-unmatch godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx
+          rm -f godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.fbx.import
           godot --version
           godot --headless --editor --path godot-city-buildit --import 2>&1 | tee /tmp/glb-import.log
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/glb-import.log; then exit 1; fi
@@ -87,6 +91,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
           git add godot-city-buildit/assets/3d/cars/Low_Poly_City_Cars.glb godot-city-buildit/scripts/autoload/HighwayTrafficManager.gd godot-city-buildit/tests/ModularHighwaySmoke.gd
           git commit -m "assets: convert highway car pack from FBX to GLB"
           git push
