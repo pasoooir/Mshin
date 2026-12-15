@@ -357,17 +357,17 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var medium_variation := cos(u * 23.7 + float(seed_value) * 0.113) * 0.07
 			var fine_variation := sin(u * 47.1 + float(seed_value) * 0.037) * 0.03
 			var peak_envelope := 0.70 + 0.30 * pow(maxf(0.0, sin(u * PI)), 0.82)
-			var peak_shape := clampf(peak_envelope * (0.94 + broad_variation + medium_variation + fine_variation), 0.62, 1.16)
+			var peak_shape := clampf(peak_envelope * (0.94 + broad_variation + medium_variation + fine_variation), 0.62, 1.0)
 			# Slightly asymmetric cross-slope erosion breaks the smooth,
 			# identical front/back profile without changing the ridge bounds.
 			var slope_exponent := 0.88 + 0.18 * sin(u * 8.7 + float(seed_value) * 0.09)
 			var cross_profile := pow(maxf(center_profile, 0.0), slope_exponent)
 			var cross_noise := sin(depth_ratio * 18.0 + u * 13.0 + float(seed_value) * 0.03) * 0.018
-			var normalized_height := clampf(peak_shape * cross_profile * (1.0 + cross_noise), 0.0, 1.16)
+			var normalized_height := clampf(peak_shape * cross_profile * (1.0 + cross_noise), 0.0, 1.0)
 			var y := height * normalized_height
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
-			colors.append(_mountain_color(normalized_height / 1.16, u, depth_ratio, seed_value))
+			colors.append(_mountain_color(normalized_height, u, depth_ratio, seed_value))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(ROWS):
@@ -386,17 +386,17 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
 	var base: Color
 	if height_ratio < 0.18:
-		base = Color("#526D49").lerp(Color("#59634A"), height_ratio / 0.18)
+		base = Color("#3E5D3F").lerp(Color("#4A5542"), height_ratio / 0.18)
 	elif height_ratio < 0.40:
-		base = Color("#59634A").lerp(Color("#666657"), (height_ratio - 0.18) / 0.22)
+		base = Color("#4A5542").lerp(Color("#55564B"), (height_ratio - 0.18) / 0.22)
 	elif height_ratio < 0.70:
-		base = Color("#666657").lerp(Color("#77766D"), (height_ratio - 0.40) / 0.30)
+		base = Color("#55564B").lerp(Color("#66645A"), (height_ratio - 0.40) / 0.30)
 	else:
-		base = Color("#77766D").lerp(Color("#89877C"), (height_ratio - 0.70) / 0.30)
+		base = Color("#66645A").lerp(Color("#777365"), (height_ratio - 0.70) / 0.30)
 	# Sparse deterministic mineral/soil variation prevents a single flat color
 	# band while remaining baked into vertex colors (no runtime textures).
-	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.035
-	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.018
+	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.055
+	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.028
 	return Color(
 		clampf(base.r + mineral_variation + warm_cool_variation, 0.0, 1.0),
 		clampf(base.g + mineral_variation * 0.72, 0.0, 1.0),
