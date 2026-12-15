@@ -32,7 +32,7 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 	_moon.visible = moon_strength > 0.01
 	_moon_material.albedo_color = Color(0.86, 0.89, 0.92, moon_strength)
 	_moon_material.emission_energy_multiplier = lerpf(0.0, 0.75, moon_strength)
-	var moon_progress := clampf((hours - 18.0) / 12.0, 0.0, 1.0)
+	var moon_progress := fposmod((hours - 18.0) / 12.0, 1.0)
 	_moon.position = Vector3(
 		lerpf(-410.0, 410.0, moon_progress),
 		sin(moon_progress * PI) * 285.0 + 72.0,
