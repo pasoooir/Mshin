@@ -195,7 +195,7 @@ func _create_sun() -> void:
 	add_child(_sun)
 
 	_sun_halo = _create_radial_halo("SunHalo", 124.0, Color(1.0, 0.62, 0.34, 0.28), Color("#F7B978"), 0.72)
-	_sun_halo_material = _sun_halo.material as StandardMaterial3D
+	_sun_halo_material = (_sun_halo.mesh as QuadMesh).material as StandardMaterial3D
 	_sun_halo.visible = false
 	add_child(_sun_halo)
 
@@ -224,7 +224,7 @@ func _create_moon() -> void:
 	add_child(_moon)
 
 	_moon_halo = _create_radial_halo("MoonHalo", 112.0, Color(0.68, 0.79, 1.0, 0.22), Color("#9BB9E4"), 0.42)
-	_moon_halo_material = _moon_halo.material as StandardMaterial3D
+	_moon_halo_material = (_moon_halo.mesh as QuadMesh).material as StandardMaterial3D
 	_moon_halo.visible = false
 	add_child(_moon_halo)
 
