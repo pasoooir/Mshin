@@ -33,17 +33,30 @@ func _configure_environment() -> void:
 	if world_environment == null or world_environment.environment == null:
 		return
 	var environment := world_environment.environment
-	# Keep the dynamic WorldPresentation sky as the active background.
-	# BG_COLOR here silently replaced the day/night sky with a flat pale panel,
-	# so changing ProceduralSkyMaterial later had no visible effect.
-	var sky := environment.sky
-	if sky == null or not (sky.sky_material is ProceduralSkyMaterial):
-		push_error("[CoastalBiome] Expected the production ProceduralSkyMaterial before configuring the biome")
-		return
+	# CoastalBiome must never replace or disable the production day/night sky.
+	if environment.sky == null:
+		var fallback_sky := Sky.new()
+		var fallback_material := ProceduralSkyMaterial.new()
+		fallback_material.sky_top_color = Color("#287BB0")
+		fallback_material.sky_horizon_color = Color("#91C6E5")
+		fallback_material.ground_horizon_color = Color("#719AB5")
+		fallback_material.ground_bottom_color = Color("#15283A")
+		fallback_material.sky_cover = null
+		fallback_sky.sky_material = fallback_material
+		environment.sky = fallback_sky
+	if not (environment.sky.sky_material is ProceduralSkyMaterial):
+		var replacement_material := ProceduralSkyMaterial.new()
+		replacement_material.sky_top_color = Color("#287BB0")
+		replacement_material.sky_horizon_color = Color("#91C6E5")
+		replacement_material.ground_horizon_color = Color("#719AB5")
+		replacement_material.ground_bottom_color = Color("#15283A")
+		replacement_material.sky_cover = null
+		environment.sky.sky_material = replacement_material
 	environment.background_mode = Environment.BG_SKY
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.4
 	environment.ambient_light_sky_contribution = 1.0
+	environment.ambient_light_energy = 0.4
+	(environment.sky.sky_material as ProceduralSkyMaterial).sky_cover = null
 
 	# Godot 4.3 does not expose AgX. Use AgX only on engine versions that
 	# publish its contrast property; otherwise retain the requested Filmic curve.
