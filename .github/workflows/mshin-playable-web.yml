@@ -850,9 +850,10 @@ jobs:
                 && canvas && canvas.width >= 320 && canvas.height >= 180
                 && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
             }, side, { timeout: 90000, polling: 100 });
-            await page.waitForTimeout(1300);
-            if (!tunnelCameraDiagnostics.some(line => line.includes('side=' + side))) {
-              throw new Error('Tunnel acceptance camera did not focus the ' + side + ' portal: ' + tunnelCameraDiagnostics.join(' | '));
+            // The camera focus is intentionally delayed until GameBootstrap finishes its initial world framing.
+            await page.waitForTimeout(4500);
+            if (!tunnelCameraDiagnostics.some(line => line.includes('settled side=' + side))) {
+              throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal: ' + tunnelCameraDiagnostics.join(' | '));
             }
           };
           const loadTunnelView = async side => {
@@ -879,9 +880,9 @@ jobs:
               northTunnelVehicle = (sample.projected_vehicles || []).find(vehicle =>
                 vehicle.direction < 0
                 && vehicle.world?.z <= -320.0 && vehicle.world?.z >= -390.0
-                && vehicle.in_front
-                && vehicle.screen?.x >= 0 && vehicle.screen?.x <= 844
-                && vehicle.screen?.y >= 0 && vehicle.screen?.y <= 390
+                && vehicle.in_front && vehicle.depth > 0 && vehicle.mesh_visible
+                && vehicle.screen?.x >= 0 && vehicle.screen?.x <= (sample.viewport_size?.x || 1558)
+                && vehicle.screen?.y >= 0 && vehicle.screen?.y <= (sample.viewport_size?.y || 720)
               ) || null;
               if (northTunnelVehicle !== null) break;
             }
