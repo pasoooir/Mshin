@@ -58,7 +58,7 @@ jobs:
       - name: Headless startup smoke test
         run: |
           set -o pipefail
-          godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
+          godot --verbose --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
       - name: Startup profiler timing contract smoke test
