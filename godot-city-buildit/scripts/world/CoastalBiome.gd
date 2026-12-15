@@ -56,7 +56,7 @@ func _configure_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_sky_contribution = 1.0
 	environment.ambient_light_energy = 0.4
-	(environment.sky.sky_material as ProceduralSkyMaterial).sky_cover = null
+	# Preserve the production sky's generated cloud-cover texture.
 
 	# Godot 4.3 does not expose AgX. Use AgX only on engine versions that
 	# publish its contrast property; otherwise retain the requested Filmic curve.
