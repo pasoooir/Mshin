@@ -75,7 +75,7 @@ func _configure_environment() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.05
 	environment.adjustment_contrast = 1.08
-	environment.fog_light_color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)
+	environment.fog_light_color = (environment.sky.sky_material as ProceduralSkyMaterial).sky_horizon_color.darkened(0.10)
 	var key_light := _world_presentation.get_parent().get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if key_light != null:
 		key_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
