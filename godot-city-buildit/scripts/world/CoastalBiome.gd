@@ -320,11 +320,18 @@ func _create_mountain_backdrop() -> void:
 			wall_position.z
 		)
 		ridge.rotation.y = float(wall.yaw)
+		var wall_name := str(wall.name)
+		var has_tunnel_aperture := wall_name in ["NorthPerimeter", "SouthPerimeter"]
+		var tunnel_center_local_x := -85.0 - WORLD_CENTER_X if has_tunnel_aperture else 0.0
 		ridge.mesh = _build_ridge_mesh(
 			float(wall.width),
 			float(wall.depth),
 			float(wall.height),
-			int(wall.width) + int(wall.depth)
+			int(wall.width) + int(wall.depth),
+			tunnel_center_local_x,
+			18.5 if has_tunnel_aperture else 0.0,
+			3.12,
+			13.0
 		)
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -386,6 +393,9 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		var ridge_height := height * _mountain_height_ratio(u, depth_ratio, seed_value)
 		var local_x := (u - 0.5) * width
 		var local_z := (depth_ratio - 0.5) * depth
+		# Keep the existing slope-tree batch clear of both highway tunnel bores.
+		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 22.0:
+			local_x = -425.0 + (22.0 if local_x >= -425.0 else -22.0)
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
@@ -423,7 +433,16 @@ func _mountain_height_ratio(u: float, depth_ratio: float, seed_value: int) -> fl
 	return clampf(peak_shape * cross_profile * (1.0 + cross_noise + fine_relief - drainage_cut), 0.0, 1.0)
 
 
-func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: int) -> ArrayMesh:
+func _build_ridge_mesh(
+	width: float,
+	depth: float,
+	height: float,
+	seed_value: int,
+	tunnel_center_x: float = 0.0,
+	tunnel_half_width: float = 0.0,
+	tunnel_spring_height: float = 3.12,
+	tunnel_crown_height: float = 13.0
+) -> ArrayMesh:
 	# More samples let the eroded ridges and drainage channels read as terrain
 	# instead of broad smooth waves. The fixed wall bounds remain unchanged.
 	const SEGMENTS := 96
@@ -452,15 +471,44 @@ func _build_ridge_mesh(width: float, depth: float, height: float, seed_value: in
 			var c := a + SEGMENTS + 1
 			var d := c + 1
 			var first_facet_tint := 0.94 + 0.12 * absf(sin(float(segment * 17 + row * 29 + seed_value) * 0.173))
-			for vertex_index in [a, c, b]:
-				surface.set_color(colors[vertex_index] * first_facet_tint)
-				surface.add_vertex(vertices[vertex_index])
+			if not _triangle_inside_tunnel_aperture(
+				vertices[a], vertices[c], vertices[b],
+				tunnel_center_x, tunnel_half_width, tunnel_spring_height, tunnel_crown_height
+			):
+				for vertex_index in [a, c, b]:
+					surface.set_color(colors[vertex_index] * first_facet_tint)
+					surface.add_vertex(vertices[vertex_index])
 			var second_facet_tint := 0.94 + 0.12 * absf(cos(float(segment * 31 - row * 13 + seed_value) * 0.137))
-			for vertex_index in [b, c, d]:
-				surface.set_color(colors[vertex_index] * second_facet_tint)
-				surface.add_vertex(vertices[vertex_index])
+			if not _triangle_inside_tunnel_aperture(
+				vertices[b], vertices[c], vertices[d],
+				tunnel_center_x, tunnel_half_width, tunnel_spring_height, tunnel_crown_height
+			):
+				for vertex_index in [b, c, d]:
+					surface.set_color(colors[vertex_index] * second_facet_tint)
+					surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
 	return surface.commit()
+
+
+func _triangle_inside_tunnel_aperture(
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	center_x: float,
+	half_width: float,
+	spring_height: float,
+	crown_height: float
+) -> bool:
+	if half_width <= 0.0:
+		return false
+	var centroid := (a + b + c) / 3.0
+	var normalized_x := absf(centroid.x - center_x) / half_width
+	if normalized_x >= 1.0:
+		return false
+	# The curved cut follows the same spring line and crown as the stone portal.
+	# Only the lower mountain surface is removed; the unchanged upper ridge remains overhead.
+	var arch_height := spring_height + (crown_height - spring_height) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+	return centroid.y < arch_height
 
 
 func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
