@@ -128,6 +128,10 @@ func _run() -> void:
 		push_error("[DayNightCycleSmoke] Night sky energy must be lower than daytime")
 		quit(1)
 		return
+	if midnight_material.sky_cover_modulate.r >= 0.2 or midnight_material.sky_cover_modulate.g >= 0.25:
+		push_error("[DayNightCycleSmoke] Cloud cover must be dimmed with the sky at midnight")
+		quit(1)
+		return
 	manager.set_time_hours(7.0)
 	var sunrise_energy := key_light.light_energy
 	var sunrise_horizon: Color = (sky.sky_material as ProceduralSkyMaterial).sky_horizon_color
