@@ -1034,7 +1034,7 @@ jobs:
 
           }, null, 2));
           if (captures.length !== 18) {
-            throw new Error('Visual acceptance requires seven gameplay/touch captures plus four sky and four weather captures; received ' + captures.length);
+            throw new Error('Visual acceptance requires ten gameplay/touch/tunnel captures plus four sky and four weather captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
           } finally {
