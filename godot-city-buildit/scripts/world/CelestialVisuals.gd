@@ -42,19 +42,18 @@ func _process(delta: float) -> void:
 			_star_update_accumulator = 0.0
 			_update_star_twinkle()
 	if not _sky_projection_debug_logged and OS.has_feature("web") and is_instance_valid(_camera) and is_instance_valid(_sun) and is_instance_valid(_moon):
-		var body := _moon if _moon.visible else _sun
-		var body_name := "moon" if _moon.visible else "sun"
-		var body_world := body.global_position
-		var screen_position := _camera.unproject_position(body_world)
-		var camera_forward := -_camera.global_basis.z.normalized()
-		print("[CelestialProjection] body=%s visible=%s behind=%s screen=%s viewport=%s camera_forward=%s body_direction=%s" % [
-			body_name,
-			body.visible,
-			_camera.is_position_behind(body_world),
-			screen_position,
+		var active_camera := get_viewport().get_camera_3d()
+		print("[CelestialProjection] active_camera_matches=%s camera_path=%s sun_visible=%s sun_behind=%s sun_screen=%s moon_visible=%s moon_behind=%s moon_screen=%s viewport=%s camera_basis_z=%s" % [
+			active_camera == _camera,
+			_camera.get_path(),
+			_sun.visible,
+			_camera.is_position_behind(_sun.global_position),
+			_camera.unproject_position(_sun.global_position),
+			_moon.visible,
+			_camera.is_position_behind(_moon.global_position),
+			_camera.unproject_position(_moon.global_position),
 			_camera.get_viewport().get_visible_rect().size,
-			camera_forward,
-			(body_world - _camera.global_position).normalized()
+			_camera.global_basis.z.normalized()
 		])
 		_sky_projection_debug_logged = true
 
