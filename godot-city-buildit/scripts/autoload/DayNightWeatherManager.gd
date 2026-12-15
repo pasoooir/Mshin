@@ -266,9 +266,11 @@ func _apply_time_of_day() -> void:
 	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
 	_environment.fog_density = lerpf(0.00028, 0.00020, daylight) + weather_fog_boost
 	# Publish one authoritative runtime snapshot for the browser visual gate.
-	# This proves the preset reached the production manager and its real effects.
+	# Use the browser's global execution context explicitly: the default
+	# JavaScriptBridge.eval context is local to the engine callback and does not
+	# reliably expose assignments on the iframe window to Playwright.
 	if OS.has_feature("web") and not _weather_acceptance_state_published:
-		var has_weather_override: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('mshin_weather')")
+		var has_weather_override: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('mshin_weather')", true)
 		if has_weather_override == true:
 			var rain_emitting := false
 			var snow_emitting := false
@@ -283,5 +285,5 @@ func _apply_time_of_day() -> void:
 				"snow_emitting": snow_emitting,
 				"fog_density": _environment.fog_density
 			}
-			JavaScriptBridge.eval("window.__mshinWeatherState = " + JSON.stringify(weather_state))
+			JavaScriptBridge.eval("window.__mshinWeatherState = " + JSON.stringify(weather_state) + ";", true)
 			_weather_acceptance_state_published = true
