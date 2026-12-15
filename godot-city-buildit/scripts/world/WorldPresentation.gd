@@ -1,6 +1,8 @@
 extends Node3D
 
 var _road_system_cache: Node
+var _highway_asphalt_material: StandardMaterial3D
+var _terrain_material: StandardMaterial3D
 
 func _is_low_graphics() -> bool:
 	return GraphicsSettingsManager.quality == "low"
@@ -328,8 +330,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var terrain := MeshInstance3D.new()
 	terrain.name = "NaturalTerrain"
 	terrain.mesh = surface.commit()
-	var terrain_material := _create_natural_ground_material()
-	terrain.material_override = terrain_material
+	_terrain_material = _create_natural_ground_material()
+	terrain.material_override = _terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	if not rebuild_coastal_water:
@@ -723,7 +725,8 @@ func _build_coastal_highway() -> void:
 	# seeded Gateway tile and only exposes its western visual connection.
 	if get_node_or_null("CoastalHighway") != null:
 		return
-	HighwaySystemScript.build(self, _create_asphalt_material(), _road_system_cache)
+	_highway_asphalt_material = _create_asphalt_material()
+	HighwaySystemScript.build(self, _highway_asphalt_material, _road_system_cache)
 
 
 
@@ -844,6 +847,31 @@ func _create_sand_texture() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+func set_weather_surface_state(weather: String) -> void:
+	if is_instance_valid(_terrain_material):
+		# Snow settles as a light, cool blanket over the natural ground while
+		# road geometry receives its own separate coating.
+		_terrain_material.albedo_color = Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
+	if not is_instance_valid(_highway_asphalt_material):
+		return
+	match weather:
+		"rain":
+			_highway_asphalt_material.albedo_color = Color("#AEBBC4")
+			_highway_asphalt_material.roughness = 0.28
+			_highway_asphalt_material.metallic = 0.035
+			_highway_asphalt_material.metallic_specular = 0.92
+		"snow":
+			_highway_asphalt_material.albedo_color = Color("#D6E0E7")
+			_highway_asphalt_material.roughness = 0.88
+			_highway_asphalt_material.metallic = 0.0
+			_highway_asphalt_material.metallic_specular = 0.28
+		_:
+			_highway_asphalt_material.albedo_color = Color.WHITE
+			_highway_asphalt_material.roughness = 0.97
+			_highway_asphalt_material.metallic = 0.0
+			_highway_asphalt_material.metallic_specular = 0.5
+
+
 func _create_asphalt_material() -> StandardMaterial3D:
 	# Medium charcoal-gray asphalt with several scales of aggregate grain.
 	# Periodic noise layers keep the texture seamless across the long motorway.
@@ -941,6 +969,17 @@ void fragment() {
 	ROUGHNESS = mix(0.22, 0.34, offshore);
 	METALLIC = 0.0;
 	SPECULAR = 0.62;
+}
+// Directional-light specular is intentionally explicit: it creates a readable,
+// moving sun path across the ocean instead of relying only on static wave glints.
+void light() {
+	float n_dot_l = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * n_dot_l * ATTENUATION;
+	vec3 half_vector = normalize(LIGHT + VIEW);
+	float exponent = 64.0;
+	float sun_glint = pow(max(dot(NORMAL, half_vector), 0.0), exponent);
+	float view_fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * sun_glint * (0.72 + view_fresnel * 0.28) * ATTENUATION * 2.2;
 }
 """
 	var material := ShaderMaterial.new()
