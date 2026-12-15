@@ -22,10 +22,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.x"
 
@@ -58,7 +58,7 @@ jobs:
       - name: Headless startup smoke test
         run: |
           set -o pipefail
-          godot --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
+          godot --verbose --headless --path godot-city-buildit --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -q "SCRIPT ERROR" /tmp/godot-startup.log; then exit 1; fi
 
       - name: Startup profiler timing contract smoke test
@@ -106,7 +106,7 @@ jobs:
       - name: Notification settings persistence and live behavior smoke test
         run: |
           set -o pipefail
-          timeout 60s godot --headless --path godot-city-buildit --script res://tests/notification_preferences_smoke.gd 2>&1 | tee /tmp/godot-notification-preferences.log
+          timeout 60s godot --verbose --headless --path godot-city-buildit --script res://tests/notification_preferences_smoke.gd 2>&1 | tee /tmp/godot-notification-preferences.log
           if grep -q "SCRIPT ERROR" /tmp/godot-notification-preferences.log; then exit 1; fi
           if grep -E 'ERROR: Parameter "m" is null[.]|WARNING: Target object freed before starting, aborting Tweener[.]' /tmp/godot-notification-preferences.log; then exit 1; fi
           grep -F "[NotificationPreferencesSmoke] PASS" /tmp/godot-notification-preferences.log
@@ -114,7 +114,7 @@ jobs:
       - name: End-to-end gameplay integration test
         run: |
           set -o pipefail
-          timeout 90s godot --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
+          timeout 90s godot --verbose --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
           if grep -q "SCRIPT ERROR" /tmp/godot-gameplay.log; then exit 1; fi
           if grep -Fq "ERROR: [GameplaySmoke]" /tmp/godot-gameplay.log; then exit 1; fi
           if grep -E '^ERROR:' /tmp/godot-gameplay.log; then
@@ -126,7 +126,7 @@ jobs:
       - name: City visual presentation geometry smoke test
         run: |
           set -o pipefail
-          timeout 60s godot --headless --path godot-city-buildit res://tests/visual_presentation_smoke.tscn 2>&1 | tee /tmp/godot-visual-presentation.log
+          timeout 60s godot --verbose --headless --path godot-city-buildit res://tests/visual_presentation_smoke.tscn 2>&1 | tee /tmp/godot-visual-presentation.log
           if grep -q "SCRIPT ERROR" /tmp/godot-visual-presentation.log; then exit 1; fi
           if grep -Fq "ERROR:" /tmp/godot-visual-presentation.log; then
             echo "::error::Visual presentation smoke test emitted a Godot engine error."
@@ -162,7 +162,7 @@ jobs:
       - name: Currency conversion and sandbox purchase smoke test
         run: |
           set -o pipefail
-          timeout 60s godot --headless --path godot-city-buildit res://tests/currency_economy_smoke.tscn 2>&1 | tee /tmp/godot-currency-economy.log
+          timeout 60s godot --verbose --headless --path godot-city-buildit res://tests/currency_economy_smoke.tscn 2>&1 | tee /tmp/godot-currency-economy.log
           if grep -q "SCRIPT ERROR" /tmp/godot-currency-economy.log; then exit 1; fi
           if grep -Fq "[CurrencyEconomySmoke]" /tmp/godot-currency-economy.log && ! grep -Fq "[CurrencyEconomySmoke] PASS" /tmp/godot-currency-economy.log; then exit 1; fi
           grep -F "[CurrencyEconomySmoke] PASS" /tmp/godot-currency-economy.log
@@ -180,7 +180,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -350,9 +350,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
       - name: Test isolated JSON profiles, revision conflicts and auth boundaries

@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout main project
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: true
@@ -41,7 +41,7 @@ jobs:
           tar -xJf /tmp/blender-4.2.5-linux-x64.tar.xz -C /tmp
           BLENDER="/tmp/blender-4.2.5-linux-x64/blender"
           "$BLENDER" --version
-          "$BLENDER" --background --python-expr "import bpy; assert bpy.app.version[:2] == (4, 2); assert hasattr(bpy.ops.import_scene, 'fbx'); print('BLENDER_FBX_API_PASS', bpy.app.version_string)"
+          "$BLENDER" --background --python-expr "import bpy; assert bpy.app.version == (4, 2, 5), f'Expected Blender 4.2.5 LTS, got {bpy.app.version_string}'; assert hasattr(bpy.ops.import_scene, 'fbx'); print('BLENDER_FBX_API_PASS', bpy.app.version_string)"
 
       - name: Restore immutable FBX source outside Godot project
         env:
