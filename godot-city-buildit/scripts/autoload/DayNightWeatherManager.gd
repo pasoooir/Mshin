@@ -27,6 +27,7 @@ var _world_environment: WorldEnvironment
 var _environment: Environment
 var _sky_material: ProceduralSkyMaterial
 var _last_bind_attempt_msec: int = 0
+var _last_night_state: bool = false
 var _weather_effects: Node
 var _celestial_visuals: Node
 var current_weather: String = "clear"
@@ -92,6 +93,19 @@ func set_time_hours(hours: float) -> void:
 func set_cycle_enabled(enabled: bool) -> void:
 	cycle_enabled = enabled
 
+func is_night_time() -> bool:
+	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
+	return smoothstep(-0.16, 0.24, solar_phase) < 0.32
+
+func _update_city_night_lights(daylight: float) -> void:
+	var night_state := daylight < 0.32
+	if night_state == _last_night_state:
+		return
+	_last_night_state = night_state
+	for window_lights in get_tree().get_nodes_in_group("mshin_night_windows"):
+		if is_instance_valid(window_lights):
+			window_lights.visible = night_state
+
 func set_weather(weather: String) -> bool:
 	var normalized := weather.strip_edges().to_lower()
 	if not ["clear", "rain", "snow", "fog"].has(normalized):
@@ -116,6 +130,7 @@ func _apply_time_of_day() -> void:
 	var solar_phase := sin((game_time_hours - 6.0) * PI / 12.0)
 	var daylight := smoothstep(-0.16, 0.24, solar_phase)
 	var twilight := 1.0 - clampf(absf(solar_phase) / 0.34, 0.0, 1.0)
+	_update_city_night_lights(daylight)
 	var sun_elevation := maxf(solar_phase, 0.0) * 68.0
 	var daytime_progress := clampf((game_time_hours - 6.0) / 12.0, 0.0, 1.0)
 	var sun_azimuth := lerpf(-105.0, 75.0, daytime_progress)
