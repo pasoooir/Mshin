@@ -205,8 +205,9 @@ func _apply_time_of_day() -> void:
 	_sky_material.sky_curve = 0.22
 	_sky_material.ground_curve = 0.08
 	var cloud_tint := Color("#B9D2E5").lerp(Color("#F4C9A6"), twilight * 0.72)
-	cloud_tint = cloud_tint.lerp(Color("#8292AC"), 1.0 - daylight)
-	var cloud_opacity := lerpf(0.08, 0.22, daylight)
+	var night_cloud_factor := (1.0 - daylight) * (1.0 - twilight)
+	cloud_tint = cloud_tint.lerp(Color("#8292AC"), night_cloud_factor)
+	var cloud_opacity := lerpf(0.08, 0.22, daylight) + twilight * 0.05
 	_sky_material.sky_cover_modulate = Color(cloud_tint.r * cloud_opacity, cloud_tint.g * cloud_opacity, cloud_tint.b * cloud_opacity, 1.0)
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_color := NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, daylight)
