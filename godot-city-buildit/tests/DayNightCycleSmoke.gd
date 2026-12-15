@@ -35,9 +35,8 @@ func _run() -> void:
 	# Exercise the same coastal biome configuration that runs in production.
 	# This previously changed BG_SKY to BG_COLOR and bypassed every dynamic sky update.
 	var coastal_biome := (load("res://scripts/world/CoastalBiome.gd") as GDScript).new() as Node3D
-	coastal_biome.name = "CoastalBiome"
-	presentation.add_child(coastal_biome)
-	coastal_biome.call("build", presentation)
+	coastal_biome.set("_world_presentation", presentation)
+	coastal_biome.call("_configure_environment")
 	if environment.background_mode != Environment.BG_SKY:
 		push_error("[DayNightCycleSmoke] CoastalBiome must preserve the production BG_SKY background")
 		quit(1)
