@@ -23,18 +23,15 @@ func _run() -> void:
 	fill_light.name = "FillLight"
 	fill_light.shadow_enabled = false
 	world.add_child(fill_light)
-	var presentation := Node3D.new()
+	var presentation := (load("res://scripts/world/WorldPresentation.gd") as GDScript).new() as Node3D
 	presentation.name = "WorldPresentation"
 	world.add_child(presentation)
-	var world_environment := WorldEnvironment.new()
-	world_environment.name = "WorldEnvironment"
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	sky.sky_material = ProceduralSkyMaterial.new()
-	environment.sky = sky
-	world_environment.environment = environment
-	presentation.add_child(world_environment)
+	# Exercise the exact production environment builder so cloud texture,
+	# sky energy, fog and lower-hemisphere settings are all under test.
+	presentation.call("_build_environment")
+	var world_environment := presentation.get_node("WorldEnvironment") as WorldEnvironment
+	var environment := world_environment.environment
+	var sky := environment.sky
 	root.add_child(scene_root)
 
 	if not manager.bind_to_scene(scene_root) or not manager.is_system_bound():
