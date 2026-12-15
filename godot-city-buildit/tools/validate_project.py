@@ -278,8 +278,12 @@ hud = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
 currency_panels = (ROOT / "scripts/ui/CurrencyPanels.gd").read_text(encoding="utf-8")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 highway_system_contract = (ROOT / "scripts/world/roads/HighwaySystem.gd").read_text(encoding="utf-8")
-if "const HIGHWAY_LENGTH := 700.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -85.0" not in highway_system_contract:
-    errors.append("Regional highway must remain continuous at the rebuilt X=-85 corridor")
+if "const HIGHWAY_LENGTH := 900.0" not in highway_system_contract or "const HIGHWAY_CENTER_X := -85.0" not in highway_system_contract:
+    errors.append("Regional highway must retain its X=-85 corridor and extend through both mountain tunnels")
+highway_traffic_contract = (ROOT / "scripts/autoload/HighwayTrafficManager.gd").read_text(encoding="utf-8")
+tunnel_portal_contract = (ROOT / "scripts/world/roads/HighwayTunnelPortals.gd").read_text(encoding="utf-8")
+if "const HIGHWAY_LENGTH: float = 900.0" not in highway_traffic_contract or "const HIGHWAY_END_Z := 450.0" not in tunnel_portal_contract or "const PORTAL_OFFSET_Z := 320.0" not in tunnel_portal_contract:
+    errors.append("Highway traffic and both tunnel bores must share the 900 m outer-edge route geometry")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
 for contract in [
     "func _create_coastal_water_mesh(",
