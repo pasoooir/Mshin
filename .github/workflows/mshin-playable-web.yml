@@ -786,6 +786,45 @@ jobs:
           if (errors.length) {
             throw new Error('Browser page errors: ' + errors.join(' | '));
           }
+          // Capture the real sky at four fixed solar times. Each reload uses
+          // the production DayNightWeatherManager query override so the sky,
+          // directional light, ambient light, moon and stars share one clock.
+          const skyTimeCases = [
+            { label: 'sunrise', hours: 6 },
+            { label: 'noon', hours: 12 },
+            { label: 'sunset', hours: 18 },
+            { label: 'midnight', hours: 0 }
+          ];
+          for (const skyCase of skyTimeCases) {
+            stageLog('loading sky capture: ' + skyCase.label);
+            const timedGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+            timedGameUrl.searchParams.delete('highway_acceptance');
+            timedGameUrl.searchParams.set('mshin_time', String(skyCase.hours));
+            await gameFrame.evaluate((frame, src) => { frame.src = src; }, timedGameUrl.toString());
+            await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+            await page.waitForFunction((hours) => {
+              const frame = document.getElementById('game-frame');
+              const childWindow = frame?.contentWindow;
+              const canvas = frame?.contentDocument?.querySelector('canvas');
+              const history = childWindow?.__mshinLoadingHistory || [];
+              const params = new URLSearchParams(childWindow?.location?.search || '');
+              if (!params.has('mshin_time') || Number(params.get('mshin_time')) !== hours) return false;
+              if (!canvas || canvas.width < 320 || canvas.height < 180) return false;
+              if (!history.some(entry => entry.label === 'City ready' && entry.progress === 100)) return false;
+              try {
+                // A sufficiently populated PNG data URL proves the resized
+                // WebGL canvas has completed a real frame after the reload.
+                return canvas.toDataURL('image/png').length > 8192;
+              } catch {
+                return false;
+              }
+            }, skyCase.hours, { timeout: 90000, polling: 100 });
+            await page.waitForTimeout(2200);
+            const skyCapture = 'artifacts/visual-acceptance/sky-' + skyCase.label + '.png';
+            await capture(skyCapture);
+            stageLog('captured sky: ' + skyCase.label);
+          }
+
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
@@ -793,11 +832,12 @@ jobs:
             captures,
             interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
-            note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport.'
+            skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
+            note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport. Four sky captures use fixed production day/night times.'
 
           }, null, 2));
-          if (captures.length !== 7) {
-            throw new Error('Visual acceptance requires overview, near-zoom, medium-zoom, highway-detail, mixed HUD/world and two vertical-tilt PNG captures; received ' + captures.length);
+          if (captures.length !== 11) {
+            throw new Error('Visual acceptance requires seven gameplay/touch captures plus sunrise, noon, sunset and midnight sky captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
           } finally {

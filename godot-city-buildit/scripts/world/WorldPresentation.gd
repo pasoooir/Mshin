@@ -196,20 +196,57 @@ func _build_environment() -> void:
 	sky_material.ground_bottom_color = Color(0.13, 0.19, 0.17)
 	sky_material.ground_horizon_color = Color(0.55, 0.63, 0.61)
 	_apply_region_climate(sky_material, environment)
-	sky_material.sun_angle_max = 18.0
+	# Keep the sky within the display range of mobile/WebGL Compatibility.
+	# The previous full-energy lower hemisphere plus bright fog horizon caused
+	# distant silhouettes to dissolve into a pale, nearly white band.
+	sky_material.sky_energy_multiplier = 0.82
+	sky_material.ground_energy_multiplier = 0.42
+	sky_material.sky_curve = 0.22
+	sky_material.ground_curve = 0.08
+	sky_material.sun_angle_max = 8.0
+	sky_material.use_debanding = true
+	sky_material.sky_cover = _create_sky_cloud_texture()
+	sky_material.sky_cover_modulate = Color(0.82, 0.90, 1.0, 0.22)
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.68
+	environment.ambient_light_energy = 0.58
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.96
+	environment.tonemap_exposure = 0.86
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.72, 0.82, 0.82)
-	environment.fog_density = 0.00065
+	environment.fog_light_color = Color("#82AFCB")
+	# Compatibility fog is distance-based rather than volumetric. Keep it
+	# subtle so far mountains gain depth without washing the entire skyline.
+	environment.fog_density = 0.00022
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	world_environment.environment = environment
 	add_child(world_environment)
 
+
+
+
+func _create_sky_cloud_texture() -> Texture2D:
+	# A compact equirectangular cloud layer. Sampling 3D noise around a
+	# cylinder makes the left/right texture edges seamless on the sky dome.
+	# It is generated once at startup and adds no scene draw calls.
+	const WIDTH := 256
+	const HEIGHT := 128
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.055
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4
+	noise.fractal_lacunarity = 2.0
+	noise.fractal_gain = 0.52
+	var image := Image.create(WIDTH, HEIGHT, false, Image.FORMAT_RGBA8)
+	for y in range(HEIGHT):
+		var latitude := (float(y) / float(HEIGHT - 1) - 0.5) * PI
+		for x in range(WIDTH):
+			var longitude := float(x) / float(WIDTH) * TAU
+			var cloud_noise := noise.get_noise_3d(cos(longitude) * 2.6, sin(longitude) * 2.6, latitude * 2.6)
+			var cloud_alpha := smoothstep(0.08, 0.52, cloud_noise) * 0.68
+			image.set_pixel(x, y, Color(cloud_alpha, cloud_alpha, cloud_alpha, 1.0))
+	return ImageTexture.create_from_image(image)
 
 func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Environment) -> void:
 	var climate := str(RegionManager.get_active_region().get("climate", "temperate"))
@@ -259,12 +296,12 @@ func _apply_region_climate(sky_material: ProceduralSkyMaterial, environment: Env
 			sky_material.ground_bottom_color = sky_material.sky_horizon_color
 			sky_material.ground_horizon_color = sky_material.sky_horizon_color
 			environment.fog_light_color = Color("#B3D6E8")
-	# Keep the lower sky hemisphere continuous with the visible sky horizon for
-	# every region. This prevents a separate gray/green procedural-sky ground
-	# panel from appearing behind the imported tunnel mountains.
-	sky_material.ground_bottom_color = sky_material.sky_horizon_color
-	sky_material.ground_horizon_color = sky_material.sky_horizon_color
-	environment.fog_light_color = sky_material.sky_horizon_color
+	# Use a subdued lower hemisphere across all regions; a full-bright horizon
+	# color here washes out distant mountain silhouettes.
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color.darkened(0.22)
+	sky_material.ground_bottom_color = Color("#15283A")
+	sky_material.ground_energy_multiplier = 0.42
+	environment.fog_light_color = sky_material.sky_horizon_color.darkened(0.10)
 
 func _on_region_changed(_region_id: String) -> void:
 	refresh_region_appearance()

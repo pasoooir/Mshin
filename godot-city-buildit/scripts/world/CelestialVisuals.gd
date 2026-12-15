@@ -9,8 +9,17 @@ const SKY_RADIUS := 850.0
 var _camera: Camera3D
 var _star_field: MultiMeshInstance3D
 var _moon: MeshInstance3D
+var _sun: MeshInstance3D
+var _sun_halo: MeshInstance3D
+var _moon_halo: MeshInstance3D
 var _star_material: StandardMaterial3D
 var _moon_material: StandardMaterial3D
+var _sun_material: StandardMaterial3D
+var _sun_halo_material: StandardMaterial3D
+var _moon_halo_material: StandardMaterial3D
+var _star_multimesh: MultiMesh
+var _star_time := 0.0
+var _star_update_accumulator := 0.0
 
 func configure(scene_root: Node) -> void:
 	_camera = scene_root.find_child("Camera3D", true, false) as Camera3D
@@ -19,11 +28,21 @@ func configure(scene_root: Node) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_create_star_field()
+	_create_sun()
 	_create_moon()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_instance_valid(_camera):
 		global_position = _camera.global_position
+	if is_instance_valid(_star_field) and _star_field.visible and is_instance_valid(_star_multimesh):
+		_star_time += delta
+		_star_update_accumulator += delta
+		if _star_update_accumulator >= 0.12:
+			_star_update_accumulator = 0.0
+			_update_star_twinkle()
+
+func get_sun_visibility(daylight: float) -> float:
+	return smoothstep(0.02, 0.12, clampf(daylight, 0.0, 1.0))
 
 func get_star_visibility(daylight: float) -> float:
 	return smoothstep(0.34, 0.88, 1.0 - clampf(daylight, 0.0, 1.0))
@@ -32,10 +51,21 @@ func get_moon_visibility(daylight: float) -> float:
 	return smoothstep(0.16, 0.72, 1.0 - clampf(daylight, 0.0, 1.0))
 
 func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void:
+	var sun_strength := get_sun_visibility(daylight)
 	var star_strength := get_star_visibility(daylight)
 	var moon_strength := get_moon_visibility(daylight)
-	if not is_instance_valid(_star_field) or not is_instance_valid(_moon):
+	if not is_instance_valid(_star_field) or not is_instance_valid(_moon) or not is_instance_valid(_sun):
 		return
+	_sun.visible = sun_strength > 0.01
+	_sun_material.albedo_color = Color(1.0, 0.95, 0.82, sun_strength)
+	_sun_material.emission_energy_multiplier = lerpf(0.0, 1.8, sun_strength)
+	_sun_halo.visible = _sun.visible
+	_sun_halo_material.albedo_color = Color(1.0, 0.58, 0.30, 0.16 * sun_strength)
+	_sun_halo_material.emission_energy_multiplier = lerpf(0.0, 0.42, sun_strength)
+	var sun_progress := clampf((hours - 6.0) / 12.0, 0.0, 1.0)
+	var sun_position := Vector3(lerpf(-250.0, 250.0, sun_progress), sin(sun_progress * PI) * 80.0 + 8.0, -590.0)
+	_sun.position = sun_position
+	_sun_halo.position = sun_position
 	_star_field.visible = star_strength > 0.01
 	_star_material.albedo_color = Color(0.72, 0.83, 1.0, star_strength)
 	_star_material.emission_energy_multiplier = lerpf(0.0, 1.8, star_strength)
@@ -44,36 +74,45 @@ func update_time_of_day(hours: float, daylight: float, _twilight: float) -> void
 	_moon_material.albedo_color = Color(0.86, 0.89, 0.92, moon_strength)
 	_moon_material.emission_energy_multiplier = lerpf(0.0, 0.75, moon_strength)
 	var moon_progress := fposmod((hours - 18.0) / 12.0, 1.0)
-	_moon.position = Vector3(
-		lerpf(-410.0, 410.0, moon_progress),
-		sin(moon_progress * PI) * 285.0 + 72.0,
+	var moon_position := Vector3(
+		lerpf(-250.0, 250.0, moon_progress),
+		sin(moon_progress * PI) * 100.0 + 8.0,
 		-590.0
 	)
+	_moon.position = moon_position
+	_moon_halo.visible = _moon.visible
+	_moon_halo.position = moon_position
+	_moon_halo_material.albedo_color = Color(0.60, 0.74, 0.92, 0.10 * moon_strength)
+	_moon_halo_material.emission_energy_multiplier = lerpf(0.0, 0.20, moon_strength)
 
 func _create_star_field() -> void:
 	var star_mesh := SphereMesh.new()
-	star_mesh.radius = 0.38
-	star_mesh.height = 0.76
+	star_mesh.radius = 1.0
+	star_mesh.height = 2.0
 	star_mesh.radial_segments = 5
 	star_mesh.rings = 3
 
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
 	multimesh.mesh = star_mesh
 	multimesh.instance_count = STAR_COUNT
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 734219
 	for index in range(STAR_COUNT):
-		var y := rng.randf_range(0.04, 0.98)
+		var y := rng.randf_range(0.02, 0.42)
 		var angle := rng.randf_range(0.0, TAU)
 		var horizontal := sqrt(1.0 - y * y)
 		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
-		var scale := rng.randf_range(0.55, 1.55)
+		var scale := rng.randf_range(0.80, 1.60)
 		var basis := Basis().scaled(Vector3.ONE * scale)
 		multimesh.set_instance_transform(index, Transform3D(basis, direction * SKY_RADIUS))
+		multimesh.set_instance_color(index, Color(0.82, 0.90, 1.0, rng.randf_range(0.58, 1.0)))
 
+	_star_multimesh = multimesh
 	_star_material = StandardMaterial3D.new()
 	_star_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_star_material.vertex_color_use_as_albedo = true
 	_star_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_star_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_star_material.albedo_color = Color(0.72, 0.83, 1.0, 0.0)
@@ -89,10 +128,64 @@ func _create_star_field() -> void:
 	_star_field.visible = false
 	add_child(_star_field)
 
+
+
+func _update_star_twinkle() -> void:
+	for index in range(STAR_COUNT):
+		var phase := float(index) * 1.731
+		var shimmer := 0.78 + 0.22 * sin(_star_time * 2.4 + phase)
+		var alpha := 0.58 + 0.42 * (0.5 + 0.5 * sin(_star_time * 1.7 + phase * 0.73))
+		_star_multimesh.set_instance_color(index, Color(0.82 * shimmer, 0.90 * shimmer, shimmer, alpha))
+
+
+
+func _create_sun() -> void:
+	var sun_mesh := SphereMesh.new()
+	sun_mesh.radius = 11.0
+	sun_mesh.height = 22.0
+	sun_mesh.radial_segments = 20
+	sun_mesh.rings = 12
+	_sun_material = StandardMaterial3D.new()
+	_sun_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_sun_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_sun_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sun_material.albedo_color = Color(1.0, 0.95, 0.82, 0.0)
+	_sun_material.emission_enabled = true
+	_sun_material.emission = Color("#FFF0C8")
+	_sun_material.emission_energy_multiplier = 0.0
+	sun_mesh.material = _sun_material
+	_sun = MeshInstance3D.new()
+	_sun.name = "SunDisc"
+	_sun.mesh = sun_mesh
+	_sun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sun.visible = false
+	add_child(_sun)
+
+	var halo_mesh := SphereMesh.new()
+	halo_mesh.radius = 26.0
+	halo_mesh.height = 52.0
+	halo_mesh.radial_segments = 16
+	halo_mesh.rings = 10
+	_sun_halo_material = StandardMaterial3D.new()
+	_sun_halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_sun_halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_sun_halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sun_halo_material.albedo_color = Color(1.0, 0.58, 0.30, 0.0)
+	_sun_halo_material.emission_enabled = true
+	_sun_halo_material.emission = Color("#F7B978")
+	_sun_halo_material.emission_energy_multiplier = 0.0
+	halo_mesh.material = _sun_halo_material
+	_sun_halo = MeshInstance3D.new()
+	_sun_halo.name = "SunHalo"
+	_sun_halo.mesh = halo_mesh
+	_sun_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sun_halo.visible = false
+	add_child(_sun_halo)
+
 func _create_moon() -> void:
 	var sphere := SphereMesh.new()
-	sphere.radius = 7.5
-	sphere.height = 15.0
+	sphere.radius = 10.5
+	sphere.height = 21.0
 	sphere.radial_segments = 20
 	sphere.rings = 12
 
@@ -112,3 +205,24 @@ func _create_moon() -> void:
 	_moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_moon.visible = false
 	add_child(_moon)
+
+	var halo_mesh := SphereMesh.new()
+	halo_mesh.radius = 21.0
+	halo_mesh.height = 42.0
+	halo_mesh.radial_segments = 16
+	halo_mesh.rings = 10
+	_moon_halo_material = StandardMaterial3D.new()
+	_moon_halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_moon_halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_moon_halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_moon_halo_material.albedo_color = Color(0.60, 0.74, 0.92, 0.0)
+	_moon_halo_material.emission_enabled = true
+	_moon_halo_material.emission = Color("#9BB9E4")
+	_moon_halo_material.emission_energy_multiplier = 0.0
+	halo_mesh.material = _moon_halo_material
+	_moon_halo = MeshInstance3D.new()
+	_moon_halo.name = "MoonHalo"
+	_moon_halo.mesh = halo_mesh
+	_moon_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_moon_halo.visible = false
+	add_child(_moon_halo)
