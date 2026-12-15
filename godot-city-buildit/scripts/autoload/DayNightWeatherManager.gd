@@ -44,6 +44,11 @@ func _ready() -> void:
 		if requested_time is String and requested_time.is_valid_float():
 			game_time_hours = fposmod(float(requested_time), 24.0)
 			cycle_enabled = false
+		# Deterministic weather selection is restricted to explicit browser
+		# acceptance URLs. Normal game sessions retain the clear default.
+		var requested_weather: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_weather')")
+		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
+			current_weather = requested_weather.to_lower()
 	call_deferred("_try_bind_scene")
 
 func _process(delta: float) -> void:
