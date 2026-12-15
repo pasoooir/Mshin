@@ -31,7 +31,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
-	if not graphics_source.contains("if OS.has_feature(\\"web\\") or quality != \\"low\\" or delta <= 0.0:"):
+	if not graphics_source.contains('if OS.has_feature("web") or quality != "low" or delta <= 0.0:'):
 		push_error("[VisualPresentationSmoke] Adaptive render scaling must never lower the WebGL 3D target")
 		get_tree().quit(1)
 		return
