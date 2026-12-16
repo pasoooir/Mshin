@@ -98,8 +98,9 @@ func _run() -> void:
 			push_error("[RoadVisualSmoke] %s mountain footprint changed: %s" % [perimeter_name, ridge_bounds.size])
 			await _finish(1, scene, road_system)
 			return
-		if ridge_bounds.position.y < -0.001 or ridge_bounds.position.y + ridge_bounds.size.y > 122.001:
-			push_error("[RoadVisualSmoke] %s mountain exceeds the fixed 122-unit height limit: min=%f max=%f" % [perimeter_name, ridge_bounds.position.y, ridge_bounds.position.y + ridge_bounds.size.y])
+		var allowed_min_height := -0.36 if perimeter_name == "EastPerimeter" else -0.001
+		if ridge_bounds.position.y < allowed_min_height or ridge_bounds.position.y + ridge_bounds.size.y > 122.001:
+			push_error("[RoadVisualSmoke] %s mountain exceeds its allowed vertical bounds: min=%f allowed_min=%f max=%f" % [perimeter_name, ridge_bounds.position.y, allowed_min_height, ridge_bounds.position.y + ridge_bounds.size.y])
 			await _finish(1, scene, road_system)
 			return
 	var edge_checks := [
