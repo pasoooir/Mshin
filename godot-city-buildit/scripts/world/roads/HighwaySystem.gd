@@ -48,9 +48,6 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 		asphalt = RoadMaterialsScript.configure_asphalt(shared_asphalt)
 	else:
 		asphalt = RoadMaterialsScript.make_asphalt(source_asphalt)
-	# Give the motorway its own material instance so night illumination never
-	# changes the shared city-road material.
-	asphalt = asphalt.duplicate() as StandardMaterial3D
 	_build_shoulder(root)
 	_build_carriageways(root, asphalt)
 	_build_median(root)
@@ -59,7 +56,7 @@ static func build(parent: Node3D, source_asphalt: Material, road_system: Node) -
 	var highway_lighting := HighwayLightingScript.new()
 	highway_lighting.name = "HighwayLighting"
 	root.add_child(highway_lighting)
-	highway_lighting.build(asphalt)
+	highway_lighting.build()
 	# Detached guardrail rails caused dark, broken strips on the surrounding soil.
 	# The continuous gravel shoulders and edge stripes define the road boundary.
 	_build_continuous_ramp_gateway(root, asphalt, road_system)
