@@ -1,12 +1,13 @@
 extends Node3D
 
-enum VoyageState { APPROACHING, BERTHED, UNLOADING, DEPARTING, WAITING }
+enum VoyageState { APPROACHING, BERTHED, UNLOADING, DEPARTING, WAITING, RETURNING }
 
 const DOCK_X := 195.0
 const OFFSHORE_X := 238.0
-const DEPARTURE_X := 252.0
+const DEPARTURE_X := 1260.0
 const ROUTE_Z := -22.0
 const SAIL_SPEED := 12.0
+const EXIT_SPEED := 30.0
 const WALK_SPEED := 2.8
 const PASSENGER_COUNT := 8
 const UNLOAD_INTERVAL := 0.52
@@ -20,6 +21,8 @@ var _passengers_waiting: Array[Node3D] = []
 var _passenger_walkers: Array[Dictionary] = []
 var _unloaded_total := 0
 var _voyage_count := 0
+var _last_voyage_unloaded_count := 0
+var _has_exited_open_sea := false
 
 func _ready() -> void:
 	position = Vector3(OFFSHORE_X, 0.12, ROUTE_Z)
@@ -54,16 +57,21 @@ func _process(delta: float) -> void:
 			if _passengers_waiting.is_empty() and _passenger_walkers.is_empty():
 				_state = VoyageState.DEPARTING
 		VoyageState.DEPARTING:
-			position.x = move_toward(position.x, DEPARTURE_X, SAIL_SPEED * delta)
+			position.x = move_toward(position.x, DEPARTURE_X, EXIT_SPEED * delta)
 			rotation.y = lerp_angle(rotation.y, -0.035, minf(1.0, delta * 1.2))
 			if is_equal_approx(position.x, DEPARTURE_X):
+				_has_exited_open_sea = true
 				_state = VoyageState.WAITING
 				_state_timer = 2.2
 		VoyageState.WAITING:
 			_state_timer -= delta
 			if _state_timer <= 0.0:
 				_reset_passengers()
-				position.x = OFFSHORE_X
+				rotation.y = PI
+				_state = VoyageState.RETURNING
+		VoyageState.RETURNING:
+			position.x = move_toward(position.x, OFFSHORE_X, EXIT_SPEED * delta)
+			if is_equal_approx(position.x, OFFSHORE_X):
 				rotation.y = 0.0
 				_state = VoyageState.APPROACHING
 
@@ -155,6 +163,7 @@ func _update_passenger_walkers(delta: float) -> void:
 			_passenger_walkers.remove_at(index)
 
 func _reset_passengers() -> void:
+	_last_voyage_unloaded_count = _unloaded_total
 	for passenger in _passengers_waiting:
 		if is_instance_valid(passenger):
 			passenger.queue_free()
@@ -176,4 +185,8 @@ func get_completed_voyages() -> int:
 	return _voyage_count
 
 func get_last_voyage_unloaded_count() -> int:
-	return _unloaded_total
+	return maxi(_last_voyage_unloaded_count, _unloaded_total)
+
+
+func has_exited_to_open_sea() -> bool:
+	return _has_exited_open_sea

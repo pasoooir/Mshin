@@ -59,6 +59,33 @@ func _run() -> void:
 			return
 
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
+	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
+	for required in [
+		"const STRAIT_CENTER_LOCAL_X := 22.0",
+		"const STRAIT_HALF_WIDTH := 72.0",
+		"const STRAIT_SPRING_HEIGHT := 0.0",
+		"const STRAIT_CROWN_HEIGHT := 30.0",
+		"var has_strait_channel := wall_name == \"EastPerimeter\"",
+		"opening_half_width",
+		"_triangle_inside_tunnel_aperture("
+	]:
+		if not coastal_source.contains(required):
+			_fail("The eastern mountain perimeter must contain a navigable sea strait: " + required)
+			return
+	if not world_source.contains("const OFFSHORE_WATER_EDGE := 1500.0") or not world_source.contains("_create_coastal_water_mesh(32.0, OFFSHORE_WATER_EDGE"):
+		_fail("Coastal water must continue beyond the eastern mountain wall into open sea.")
+		return
+	var ship_source := FileAccess.get_file_as_string("res://scripts/world/CargoShipVisual.gd")
+	for required in [
+		"const DEPARTURE_X := 1260.0",
+		"const EXIT_SPEED := 30.0",
+		"VoyageState.RETURNING",
+		"func has_exited_to_open_sea() -> bool"
+	]:
+		if not ship_source.contains(required):
+			_fail("The cargo ship must use the eastern strait as its open-sea exit route: " + required)
+			return
+
 	for required in [
 		"vec3 lagoon_teal = vec3(0.035, 0.285, 0.325)",
 		"vec3 coastal_blue = vec3(0.025, 0.205, 0.315)",
@@ -102,7 +129,16 @@ func _run() -> void:
 		_fail("Passengers must finish walking from the gangway to the pier.")
 		return
 
-	print("[HarborWaterSmoke] PASS: natural timber pier palette, shoreline connection, and 8-passenger ferry cycle")
+	# Continue the same production state machine until the ship clears the
+	# eastern perimeter and reaches open water beyond the mountain wall.
+	for frame in range(50):
+		ferry.call("_process", 1.0)
+		await get_tree().process_frame
+	if not ferry.has_exited_to_open_sea():
+		_fail("The cargo ship did not clear the eastern strait into open sea.")
+		return
+
+	print("[HarborWaterSmoke] PASS: timber harbor, continuous ocean strait, and cargo ship open-sea exit")
 	ferry.queue_free()
 	await get_tree().process_frame
 	get_tree().quit(0)

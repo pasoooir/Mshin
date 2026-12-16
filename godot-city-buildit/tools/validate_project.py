@@ -664,9 +664,13 @@ else:
     if len(cargo_ship_bytes) < 20 or cargo_ship_bytes[:4] != b"glTF" or struct.unpack_from("<I", cargo_ship_bytes, 4)[0] != 2:
         errors.append("Imported cargo ship asset is not a valid GLB 2.0 file")
 for contract in [
-    "enum VoyageState { APPROACHING, BERTHED, UNLOADING, DEPARTING, WAITING }",
+    "enum VoyageState { APPROACHING, BERTHED, UNLOADING, DEPARTING, WAITING, RETURNING }",
     "const DOCK_X := 195.0",
     "const SAIL_SPEED := 12.0",
+    "const DEPARTURE_X := 1260.0",
+    "const EXIT_SPEED := 30.0",
+    "VoyageState.RETURNING",
+    "func has_exited_to_open_sea() -> bool",
     "PASSENGER_COUNT := 8",
     "CARGO_SHIP_SCENE := \"res://assets/3d/cargo_ship.glb\"",
     "func _build_ship() -> void:",
@@ -1243,7 +1247,8 @@ for visual_contract in [
     "func _build_shoreline_foam() -> void:",
     "PacificShoreFoam",
     "_build_shoreline_foam()", 
-    "water.mesh = _create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)",
+    "const OFFSHORE_WATER_EDGE := 1500.0",
+    "water.mesh = _create_coastal_water_mesh(32.0, OFFSHORE_WATER_EDGE, water_rows, water_columns, 0.015)",
     "shallow_water.mesh = _create_coastal_water_mesh(0.16, 34.0, water_rows, maxi(12, int(water_columns / 2)), 0.008)",
     "vec3 lagoon_teal = vec3(0.035, 0.285, 0.325)",
     "vec3 ocean_blue = vec3(0.012, 0.112, 0.245)",
