@@ -805,7 +805,17 @@ func _ready() -> void:
 	# otherwise leaves both Nodes in ObjectDB at process exit.
 	_free_generated_biome(generated_biome)
 	presentation.free()
-	main_instance.free()
-	print("[VisualPresentationSmoke] cleanup: scene roots synchronously freed")
+	# city_restored is emitted from the main scene's startup coroutine. The
+	# await continuation can resume while that emitter is still locked by
+	# Object::emit_signal(), so freeing main_instance synchronously here is
+	# illegal. Queue deletion, yield one frame for the signal stack to unwind
+	# and deferred deletion to run, then verify the instance is gone.
+	main_instance.queue_free()
+	await get_tree().process_frame
+	if is_instance_valid(main_instance):
+		push_error("[VisualPresentationSmoke] Main scene root survived deferred cleanup")
+		get_tree().quit(1)
+		return
+	print("[VisualPresentationSmoke] cleanup: scene roots released after signal unwind")
 	print("[VisualPresentationSmoke] PASS")
 	get_tree().quit(0)
