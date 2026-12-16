@@ -17,8 +17,8 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 1.25
-const ROAD_POOL_ALPHA := 0.38
+const ROAD_POOL_EMISSION := 2.0
+const ROAD_POOL_ALPHA := 0.66
 const ROAD_POOL_SPACING := 42.0
 const ROAD_POOL_LENGTH := 50.0
 
@@ -58,8 +58,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 
 uniform vec4 glow_color : source_color = vec4(1.0, 0.78, 0.48, 1.0);
 uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
-uniform float pool_opacity : hint_range(0.0, 1.0) = 0.38;
-uniform float emission_strength : hint_range(0.0, 3.0) = 1.25;
+uniform float pool_opacity : hint_range(0.0, 1.0) = 0.66;
+uniform float emission_strength : hint_range(0.0, 3.0) = 2.0;
 
 void fragment() {
 	float x = abs(UV.x * 2.0 - 1.0);
