@@ -88,16 +88,18 @@ func _run() -> void:
 	)
 	var ridge_arrays: Array = east_ridge.surface_get_arrays(0)
 	var ridge_vertices: PackedVector3Array = ridge_arrays[Mesh.ARRAY_VERTEX]
-	var ridge_indices: PackedInt32Array = ridge_arrays[Mesh.ARRAY_INDEX]
+	# SurfaceTool emits this PRIMITIVE_TRIANGLES surface as sequential,
+	# non-indexed vertices; ARRAY_INDEX is intentionally null.
+	if ridge_vertices.size() % 3 != 0:
+		_fail("The generated east-ridge triangle vertex stream is malformed.")
+		biome.free()
+		return
 	var core_triangles := 0
-	var triangle_count := ridge_indices.size() / 3 if not ridge_indices.is_empty() else ridge_vertices.size() / 3
+	var triangle_count := ridge_vertices.size() / 3
 	for triangle_index in range(triangle_count):
-		var ia := ridge_indices[triangle_index * 3] if not ridge_indices.is_empty() else triangle_index * 3
-		var ib := ridge_indices[triangle_index * 3 + 1] if not ridge_indices.is_empty() else triangle_index * 3 + 1
-		var ic := ridge_indices[triangle_index * 3 + 2] if not ridge_indices.is_empty() else triangle_index * 3 + 2
-		var a: Vector3 = ridge_vertices[ia]
-		var b: Vector3 = ridge_vertices[ib]
-		var c: Vector3 = ridge_vertices[ic]
+		var a: Vector3 = ridge_vertices[triangle_index * 3]
+		var b: Vector3 = ridge_vertices[triangle_index * 3 + 1]
+		var c: Vector3 = ridge_vertices[triangle_index * 3 + 2]
 		if absf(a.x - 22.0) < 209.9 and absf(b.x - 22.0) < 209.9 and absf(c.x - 22.0) < 209.9:
 			core_triangles += 1
 	if core_triangles != 0:
