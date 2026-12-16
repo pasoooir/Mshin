@@ -60,7 +60,7 @@ func _initialize() -> void:
 	biome.free()
 	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_expect(coastal_source.contains('wall_name in ["NorthPerimeter", "SouthPerimeter"]') and coastal_source.contains("_triangle_inside_tunnel_aperture"), "Only the north/south mountain faces may be cut for the two highway portals.")
-	_expect(coastal_source.contains("_create_tunnel_crown_backfill") and coastal_source.contains("TunnelCrownMountainBackfill_"), "Both tunnel mouths must include an integrated mountain crown backfill above the arch.")
+	_expect(coastal_source.contains("_create_tunnel_crown_backfill") and coastal_source.contains("TunnelCrownMountainEndCap_"), "Both tunnel mouths must include an integrated mountain crown backfill above the arch.")
 	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
 
 	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
