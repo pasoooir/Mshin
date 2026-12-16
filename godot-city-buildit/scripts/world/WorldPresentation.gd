@@ -51,6 +51,7 @@ const MEADOW_CATTLE_COUNT := 3
 const ENVIRONMENT_SMALL_DETAIL_END := 145.0
 const ENVIRONMENT_SMALL_DETAIL_MARGIN := 22.0
 const COASTLINE_BASE_X := 110.0
+const OFFSHORE_WATER_EDGE := 1500.0
 const BEACH_WIDTH := 8.0
 const PROMENADE_OFFSET := 12.0
 
@@ -426,7 +427,7 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	water.name = "CoastalWater"
 	var water_rows := int(_quality_preset().get("water_rows", 180))
 	var water_columns := int(_quality_preset().get("water_columns", 48))
-	water.mesh = _create_coastal_water_mesh(32.0, 1100.0, water_rows, water_columns, 0.015)
+	water.mesh = _create_coastal_water_mesh(32.0, OFFSHORE_WATER_EDGE, water_rows, water_columns, 0.015)
 	_water_material = _create_water_material()
 	water.material_override = _water_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
