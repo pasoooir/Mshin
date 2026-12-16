@@ -360,7 +360,8 @@ func _create_tunnel_crown_backfill(
 	# Its silhouette is sampled from the real mountain cross-section just
 	# behind the edge; shallow deterministic relief breaks the planar look.
 	const FACE_COLUMNS := 144
-	const FACE_ROWS := 28
+	const FACE_ROWS := 56
+	const APERTURE_COLUMNS := 160
 	const PROFILE_INSET := 18.0
 	const EDGE_REVEAL := 1.0
 	var inward_sign := 1.0 if str(wall.name) == "NorthPerimeter" else -1.0
@@ -370,10 +371,19 @@ func _create_tunnel_crown_backfill(
 	var profile_z := inward_sign * (depth * 0.5 - PROFILE_INSET)
 	var profile_depth_ratio := profile_z / depth + 0.5
 	var face_z := inward_sign * (depth * 0.5 - EDGE_REVEAL)
+	var x_samples: Array[float] = []
+	for column in range(FACE_COLUMNS + 1):
+		x_samples.append(lerpf(-width * 0.5, width * 0.5, float(column) / float(FACE_COLUMNS)))
+	for column in range(APERTURE_COLUMNS + 1):
+		x_samples.append(lerpf(center_x - half_width - 1.5, center_x + half_width + 1.5, float(column) / float(APERTURE_COLUMNS)))
+	x_samples.sort()
+	var unique_x: Array[float] = []
+	for sample_x in x_samples:
+		if unique_x.is_empty() or absf(sample_x - unique_x.back()) > 0.001:
+			unique_x.append(sample_x)
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
-	for column in range(FACE_COLUMNS + 1):
-		var sample_x := lerpf(-width * 0.5, width * 0.5, float(column) / float(FACE_COLUMNS))
+	for sample_x in unique_x:
 		var u := clampf(sample_x / width + 0.5, 0.0, 1.0)
 		var local_top := height * _mountain_height_ratio(u, profile_depth_ratio, seed_value)
 		for row in range(FACE_ROWS + 1):
@@ -389,7 +399,7 @@ func _create_tunnel_crown_backfill(
 			colors.append(_mountain_color(vertical_ratio * (local_top / height), u, profile_depth_ratio, seed_value))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for column in range(FACE_COLUMNS):
+	for column in range(unique_x.size() - 1):
 		for row in range(FACE_ROWS):
 			var a := column * (FACE_ROWS + 1) + row
 			var b := a + FACE_ROWS + 1
@@ -400,10 +410,11 @@ func _create_tunnel_crown_backfill(
 				var p0: Vector3 = vertices[triangle[0]]
 				var p1: Vector3 = vertices[triangle[1]]
 				var p2: Vector3 = vertices[triangle[2]]
-				if _triangle_inside_tunnel_aperture(p0, p1, p2, center_x, half_width, spring_height, crown_height):
+				if _triangle_centroid_inside_tunnel_aperture(p0, p1, p2, center_x, half_width, spring_height, crown_height):
 					continue
+				var facet_tint := 0.94 + 0.12 * absf(sin(float(column * 17 + row * 29 + seed_value) * 0.173))
 				for vertex_index in triangle:
-					surface.set_color(colors[vertex_index])
+					surface.set_color(colors[vertex_index] * facet_tint)
 					surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
 	var end_cap := MeshInstance3D.new()
@@ -609,6 +620,25 @@ func _triangle_inside_tunnel_aperture(
 		if sample.y < arch_height:
 			return true
 	return false
+
+
+func _triangle_centroid_inside_tunnel_aperture(
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	center_x: float,
+	half_width: float,
+	spring_height: float,
+	crown_height: float
+) -> bool:
+	if half_width <= 0.0:
+		return false
+	var centroid := (a + b + c) / 3.0
+	var normalized_x := absf(centroid.x - center_x) / half_width
+	if normalized_x >= 1.0:
+		return false
+	var arch_height := spring_height + (crown_height - spring_height) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+	return centroid.y < arch_height
 
 
 func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
