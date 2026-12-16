@@ -1,7 +1,7 @@
 extends Node3D
 ## Procedural, batched motorway luminaires for Godot 4.3 Compatibility.
-## Pole/arm geometry is shared in two MultiMeshes; only twelve shadowless
-## Twelve shadowless OmniLights are distributed evenly along both carriageways.
+## Pole/arm geometry is shared in two MultiMeshes; twelve shadowless
+## OmniLights are distributed evenly along both carriageways.
 
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 
@@ -152,7 +152,7 @@ func _build_road_light_pools() -> void:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.mesh = pool_mesh
-		var pool_count := int(ceil(HighwaySystemScript.HIGHWAY_LENGTH / ROAD_POOL_SPACING)) + 1
+		var pool_count := int(floor(HighwaySystemScript.HIGHWAY_LENGTH / ROAD_POOL_SPACING)) + 1
 		multi.instance_count = pool_count
 		for index in range(pool_count):
 			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + float(index) * ROAD_POOL_SPACING
