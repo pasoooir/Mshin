@@ -326,6 +326,46 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	var inward_sign := 1.0
 	if str(wall.name) in ["SouthPerimeter", "EastPerimeter"]:
 		inward_sign = -1.0
+	var trunk_transforms: Array[Transform3D] = []
+	var crown_transforms: Array[Transform3D] = []
+	var crown_colors: Array[Color] = []
+	for index in range(TREE_COUNT):
+		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
+		var u := clampf(0.10 + ratio * 0.80 + sin(float(index + seed_value) * 0.31) * 0.025, 0.06, 0.94)
+		var depth_ratio := 0.5 + inward_sign * 0.25
+		var ridge_height := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+		var local_x := (u - 0.5) * width
+		var local_z := (depth_ratio - 0.5) * depth
+		# Keep the existing slope-tree batch clear of both highway tunnel bores.
+		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 28.0:
+			local_x = -425.0 + (28.0 if local_x >= -425.0 else -28.0)
+		elif str(wall.name) == "EastPerimeter":
+			# Keep every tree outside the complete inlet plus a crown-width margin.
+			var inlet_clearance := STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0
+			if absf(local_x - STRAIT_CENTER_LOCAL_X) <= inlet_clearance:
+				var safe_side := -1.0 if local_x < STRAIT_CENTER_LOCAL_X else 1.0
+				local_x = STRAIT_CENTER_LOCAL_X + safe_side * (inlet_clearance + 18.0)
+		# Clearance can move a sample along the ridge. Re-sample its exact height.
+		var final_u := clampf(local_x / width + 0.5, 0.0, 1.0)
+		ridge_height = height * _mountain_height_ratio(final_u, depth_ratio, seed_value)
+		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
+		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
+		trunk_transforms.append(Transform3D(trunk_basis, trunk_origin))
+		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
+		crown_transforms.append(Transform3D(crown_basis, crown_origin))
+		crown_colors.append(Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0))
+
+	# Godot 4.3's dummy renderer cannot safely own these procedural MultiMesh
+	# RIDs. Headless validation uses the exact authored transforms/counts in
+	# lightweight Node3D records; rendered builds still create real MultiMeshes.
+	if DisplayServer.get_name() == "headless":
+		_add_headless_vegetation_batch(ridge, "MountainSlopeTreeTrunks", trunk_transforms)
+		_add_headless_vegetation_batch(ridge, "MountainSlopeTreeCrowns", crown_transforms)
+		_create_natural_slope_groundcover(ridge, wall, seed_value, inward_sign)
+		return
+
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.11
 	trunk_mesh.bottom_radius = 0.17
@@ -342,10 +382,9 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	var crown_material := StandardMaterial3D.new()
 	crown_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	crown_material.vertex_color_use_as_albedo = true
+
 	var trunks := MultiMeshInstance3D.new()
 	trunks.name = "MountainSlopeTreeTrunks"
-	var trunk_transforms: Array[Transform3D] = []
-	var crown_transforms: Array[Transform3D] = []
 	var trunk_multimesh := MultiMesh.new()
 	trunk_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	trunk_multimesh.mesh = trunk_mesh
@@ -362,45 +401,13 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	crowns.multimesh = crown_multimesh
 	crowns.material_override = crown_material
 	for index in range(TREE_COUNT):
-		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
-		var u := clampf(0.10 + ratio * 0.80 + sin(float(index + seed_value) * 0.31) * 0.025, 0.06, 0.94)
-		var depth_ratio := 0.5 + inward_sign * 0.25
-		var ridge_height := height * _mountain_height_ratio(u, depth_ratio, seed_value)
-		var local_x := (u - 0.5) * width
-		var local_z := (depth_ratio - 0.5) * depth
-		# Keep the existing slope-tree batch clear of both highway tunnel bores.
-		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 28.0:
-			local_x = -425.0 + (28.0 if local_x >= -425.0 else -28.0)
-		elif str(wall.name) == "EastPerimeter":
-			# Keep every tree outside the complete inlet plus a crown-width margin.
-			# Test the final value unconditionally; the opening is centered at
-			# local X=22 and spans 72m plus 18m shoulders on either side.
-			var inlet_clearance := STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0
-			if absf(local_x - STRAIT_CENTER_LOCAL_X) <= inlet_clearance:
-				var safe_side := -1.0 if local_x < STRAIT_CENTER_LOCAL_X else 1.0
-				local_x = STRAIT_CENTER_LOCAL_X + safe_side * (inlet_clearance + 18.0)
-		# Portal/strait clearance can move a sample along the ridge. Re-sample
-		# the exact sculpted surface at its final X coordinate so trunks and
-		# crowns remain grounded instead of retaining the pre-shift height.
-		var final_u := clampf(local_x / width + 0.5, 0.0, 1.0)
-		ridge_height = height * _mountain_height_ratio(final_u, depth_ratio, seed_value)
-		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
-		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
-		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
-		var trunk_transform := Transform3D(trunk_basis, trunk_origin)
-		trunk_transforms.append(trunk_transform)
-		trunk_multimesh.set_instance_transform(index, trunk_transform)
-		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
-		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
-		var crown_transform := Transform3D(crown_basis, crown_origin)
-		crown_transforms.append(crown_transform)
-		crown_multimesh.set_instance_transform(index, crown_transform)
-		var green := Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0)
-		crown_multimesh.set_instance_color(index, green)
-	# Keep the authored placement data available to headless validation.
-	# The dummy renderer does not expose reliable MultiMesh readback transforms.
+		trunk_multimesh.set_instance_transform(index, trunk_transforms[index])
+		crown_multimesh.set_instance_transform(index, crown_transforms[index])
+		crown_multimesh.set_instance_color(index, crown_colors[index])
 	trunks.set_meta("vegetation_transforms", trunk_transforms)
 	crowns.set_meta("vegetation_transforms", crown_transforms)
+	trunks.set_meta("vegetation_instance_count", TREE_COUNT)
+	crowns.set_meta("vegetation_instance_count", TREE_COUNT)
 	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(trunks)
