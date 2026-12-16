@@ -100,7 +100,8 @@ func _run() -> void:
 		var a: Vector3 = ridge_vertices[triangle_index * 3]
 		var b: Vector3 = ridge_vertices[triangle_index * 3 + 1]
 		var c: Vector3 = ridge_vertices[triangle_index * 3 + 2]
-		if absf(a.x - 22.0) < 209.9 and absf(b.x - 22.0) < 209.9 and absf(c.x - 22.0) < 209.9:
+		var centroid_x := (a.x + b.x + c.x) / 3.0
+		if absf(centroid_x - 22.0) < 209.9:
 			core_triangles += 1
 	if core_triangles != 0:
 		_fail("The eastern inlet still contains mountain triangles inside its open-water core.")
