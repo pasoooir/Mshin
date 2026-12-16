@@ -1035,6 +1035,55 @@ jobs:
             stageLog('captured weather: ' + weatherCase.label);
           }
 
+          // Capture the actual motorway twice from the deterministic highway camera:
+          // noon proves the LED system is dormant; midnight proves live lights are active.
+          const highwayLightingCases = [
+            { label: 'day', hours: 12, minimumEnergy: 0, maximumEnergy: 0.02 },
+            { label: 'night', hours: 0, minimumEnergy: 1.5, maximumEnergy: 1.65 }
+          ];
+          for (const lightingCase of highwayLightingCases) {
+            stageLog('loading highway lighting capture: ' + lightingCase.label);
+            const lightingGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+            lightingGameUrl.searchParams.delete('mshin_weather');
+            lightingGameUrl.searchParams.set('highway_acceptance', '1');
+            lightingGameUrl.searchParams.set('mshin_time', String(lightingCase.hours));
+            await gameFrame.evaluate((frame, src) => { frame.src = src; }, lightingGameUrl.toString());
+            await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+            await page.waitForFunction((hours) => {
+              const frame = document.getElementById('game-frame');
+              const childWindow = frame?.contentWindow;
+              const canvas = frame?.contentDocument?.querySelector('canvas');
+              const history = childWindow?.__mshinLoadingHistory || [];
+              const params = new URLSearchParams(childWindow?.location?.search || '');
+              const state = childWindow?.__mshinHighwayLightingState;
+              return Number(params.get('mshin_time')) === hours
+                && params.get('highway_acceptance') === '1'
+                && canvas && canvas.width >= 320 && canvas.height >= 180
+                && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+                && state && state.light_count === 12 && state.pole_count === 20
+                && (hours === 12 ? state.maximum_light_energy <= 0.02 : state.maximum_light_energy >= 1.5);
+            }, lightingCase.hours, { timeout: 90000, polling: 100 });
+            await page.waitForTimeout(1200);
+            const lightingState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+              const frame = canvas.ownerDocument.defaultView;
+              return {
+                time: new URLSearchParams(frame.location.search).get('mshin_time'),
+                runtime: frame.__mshinHighwayLightingState || null,
+                canvas: { width: canvas.width, height: canvas.height }
+              };
+            });
+            if (Number(lightingState.time) !== lightingCase.hours
+              || lightingState.runtime?.light_count !== 12
+              || lightingState.runtime?.pole_count !== 20
+              || lightingState.runtime?.maximum_light_energy < lightingCase.minimumEnergy
+              || lightingState.runtime?.maximum_light_energy > lightingCase.maximumEnergy) {
+              throw new Error('Highway LED runtime state does not match the requested solar time: ' + JSON.stringify(lightingState));
+            }
+            await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
+            console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
+            stageLog('captured highway lighting: ' + lightingCase.label);
+          }
+
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
@@ -1045,11 +1094,12 @@ jobs:
             skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
             skyVisualMetrics,
             weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
-            note: 'PNG evidence is exported from the preserved live WebGL canvas at the real 844x390 mobile landscape viewport. Four sky captures and four weather captures use deterministic production overrides.'
+            highwayLightingCaptures: highwayLightingCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'highway-' + item.label + '.png' })),
+            note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting captures use deterministic production overrides.'
 
           }, null, 2));
-          if (captures.length !== 18) {
-            throw new Error('Visual acceptance requires ten gameplay/touch/tunnel captures plus four sky and four weather captures; received ' + captures.length);
+          if (captures.length !== 20) {
+            throw new Error('Visual acceptance requires ten gameplay/touch/tunnel captures plus four sky, four weather and two highway-lighting captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
           } finally {
