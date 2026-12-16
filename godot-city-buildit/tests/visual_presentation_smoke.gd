@@ -568,10 +568,11 @@ func _ready() -> void:
 		# Build the real biome under that marker so this test exercises the same
 		# procedural ridge and vegetation code as the rendered game.
 		live_biome.free()
-		live_biome = CoastalBiomeScript.new()
-		live_biome.name = "CoastalBiome"
-		runtime_world.add_child(live_biome)
-		live_biome.build(runtime_world)
+		var generated_biome = CoastalBiomeScript.new()
+		generated_biome.name = "CoastalBiome"
+		runtime_world.add_child(generated_biome)
+		generated_biome.build(runtime_world)
+		live_biome = generated_biome
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
 	var total_wild_shrubs := 0
 	var total_wild_grass := 0
