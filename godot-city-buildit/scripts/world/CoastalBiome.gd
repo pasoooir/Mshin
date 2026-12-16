@@ -370,6 +370,11 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0:
 			# Keep slope-tree instances out of the navigable water opening.
 			local_x = STRAIT_CENTER_LOCAL_X + (STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 14.0 if local_x >= STRAIT_CENTER_LOCAL_X else -(STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 14.0))
+		# Portal/strait clearance can move a sample along the ridge. Re-sample
+		# the exact sculpted surface at its final X coordinate so trunks and
+		# crowns remain grounded instead of retaining the pre-shift height.
+		var final_u := clampf(local_x / width + 0.5, 0.0, 1.0)
+		ridge_height = height * _mountain_height_ratio(final_u, depth_ratio, seed_value)
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
