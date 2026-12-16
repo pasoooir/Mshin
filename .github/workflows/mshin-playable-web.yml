@@ -276,6 +276,29 @@ jobs:
           // The page stays in its actual mobile landscape viewport from launch;
           // the game may own fullscreen after the Play button is pressed.
           const mobileCanvas = page.frameLocator('#game-frame').locator('canvas');
+          const readRoadPixelMetrics = async () => mobileCanvas.evaluate(canvas => {
+            const scratch = document.createElement('canvas');
+            scratch.width = canvas.width;
+            scratch.height = canvas.height;
+            const context = scratch.getContext('2d', { willReadFrequently: true });
+            context.drawImage(canvas, 0, 0);
+            const sample = (x0, x1) => {
+              const left = Math.max(0, Math.floor(x0 * canvas.width / 844));
+              const right = Math.min(canvas.width, Math.ceil(x1 * canvas.width / 844));
+              const top = Math.floor(55 * canvas.height / 390);
+              const bottom = Math.min(canvas.height, Math.ceil(340 * canvas.height / 390));
+              const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+              let luminance = 0;
+              let count = 0;
+              for (let i = 0; i < pixels.length; i += 4) {
+                luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+                count++;
+              }
+              return count ? luminance / count : 0;
+            };
+            // Sample asphalt only; exclude grass and shoulders from the metric.
+            return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
+          });
           // Prove the actual top-level Google bridge returns a credential only
           // to the requesting same-origin game iframe.
           const bridgeNonce = 'A'.repeat(43);
@@ -1080,31 +1103,27 @@ jobs:
               || lightingState.runtime?.maximum_light_energy > lightingCase.maximumEnergy) {
               throw new Error('Highway LED runtime state does not match the requested solar time: ' + JSON.stringify(lightingState));
             }
+            // Runtime light energy changes before the GPU has necessarily drawn
+            // the next frame. Poll the actual asphalt pixels, without relaxing the
+            // luminance threshold, until the rendered night lighting is visible.
+            let roadPixelMetrics = await readRoadPixelMetrics();
+            if (lightingCase.label === 'night') {
+              const settleDeadline = Date.now() + 10000;
+              while ((roadPixelMetrics.west_carriageway_mean_luma < 55
+                || roadPixelMetrics.east_carriageway_mean_luma < 55)
+                && Date.now() < settleDeadline) {
+                await page.waitForTimeout(150);
+                roadPixelMetrics = await readRoadPixelMetrics();
+              }
+              if (roadPixelMetrics.west_carriageway_mean_luma < 55
+                || roadPixelMetrics.east_carriageway_mean_luma < 55) {
+                throw new Error('Nighttime asphalt did not reach the required rendered luminance after 10 seconds: ' + JSON.stringify(roadPixelMetrics));
+              }
+            }
             await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
-            const roadPixelMetrics = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
-              const scratch = document.createElement('canvas');
-              scratch.width = canvas.width;
-              scratch.height = canvas.height;
-              const context = scratch.getContext('2d', { willReadFrequently: true });
-              context.drawImage(canvas, 0, 0);
-              const sample = (x0, x1) => {
-                const left = Math.max(0, Math.floor(x0 * canvas.width / 844));
-                const right = Math.min(canvas.width, Math.ceil(x1 * canvas.width / 844));
-                const top = Math.floor(55 * canvas.height / 390);
-                const bottom = Math.min(canvas.height, Math.ceil(340 * canvas.height / 390));
-                const pixels = context.getImageData(left, top, right - left, bottom - top).data;
-                let luminance = 0;
-                let count = 0;
-                for (let i = 0; i < pixels.length; i += 4) {
-                  luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
-                  count++;
-                }
-                return count ? luminance / count : 0;
-              };
-              // The deterministic acceptance camera places the west asphalt at x=397-419
-              // and east asphalt at x=422-444; exclude grass/shoulders from the metric.
-              return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
-            });
+            // Re-read after the PNG capture so the artifact and the asserted
+            // frame are both demonstrably illuminated, not a stale pre-update buffer.
+            roadPixelMetrics = await readRoadPixelMetrics();
             lightingState.road_pixels = roadPixelMetrics;
             console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
             if (lightingCase.label === 'day') dayRoadPixelMetrics = roadPixelMetrics;

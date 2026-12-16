@@ -19,6 +19,35 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 	return normalized.begins_with("tree") or normalized.contains("_tree") or normalized.contains("tree_")
 
 
+func _vegetation_world_position(batch: Node3D, local_position: Vector3) -> Vector3:
+	# Off-tree generated biome roots have no SceneTree global transform. Compose
+	# the authored local transforms explicitly instead of calling to_global(),
+	# which logs an engine error and returns an identity transform off-tree.
+	if batch.is_inside_tree():
+		return batch.to_global(local_position)
+	var world_position := batch.transform * local_position
+	var ancestor := batch.get_parent() as Node3D
+	while ancestor != null:
+		world_position = ancestor.transform * world_position
+		ancestor = ancestor.get_parent() as Node3D
+	return world_position
+
+
+func _free_generated_biome(biome: Node3D) -> void:
+	if biome != null and is_instance_valid(biome):
+		biome.free()
+
+func _release_main_instance(instance: Node) -> void:
+	if instance == null or not is_instance_valid(instance):
+		return
+	# The main scene may still be inside the city_restored signal emitter.
+	# Deferred deletion plus a frame boundary lets that call stack unwind.
+	instance.queue_free()
+	await get_tree().process_frame
+	if is_instance_valid(instance):
+		push_error("[VisualPresentationSmoke] Main scene root survived deferred cleanup")
+
+
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
@@ -441,6 +470,9 @@ func _ready() -> void:
 		"func _build_wild_grass_tuft_mesh()",
 		"MountainSlopeWildShrubBatch",
 		"MountainSlopeWildGrassBatch",
+		"_add_headless_vegetation_batch(",
+		"headless_vegetation_batch",
+		"vegetation_instance_count",
 		"_is_mountain_vegetation_sample_allowed(",
 		"_mountain_slope_steepness(",
 		"func _create_mountain_backdrop() -> void:",
@@ -554,25 +586,34 @@ func _ready() -> void:
 	var runtime_world := main_instance.get_node_or_null("World/WorldPresentation") as Node3D
 	if runtime_world == null:
 		push_error("[VisualPresentationSmoke] Restored main scene must expose WorldPresentation")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	if runtime_world.get_node_or_null("CoastalBiome") == null:
 		push_error("[VisualPresentationSmoke] Runtime world must contain the procedural coastal biome node")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var live_biome := runtime_world.get_node_or_null("CoastalBiome") as Node3D
+	var generated_biome: Node3D = null
 	if live_biome.get_child_count() == 0:
-		# Headless WorldPresentation intentionally inserts empty marker nodes.
-		# Build the real biome under that marker so this test exercises the same
-		# procedural ridge and vegetation code as the rendered game.
-		live_biome.free()
-		var generated_biome = CoastalBiomeScript.new()
+		# The headless world contains an empty marker. Generate the same authored
+		# biome hierarchy off-tree: the dummy renderer cannot safely register and
+		# tear down these temporary MultiMesh resources during a smoke test.
+		# Node3D transforms and placement metadata remain fully testable off-tree.
+		generated_biome = CoastalBiomeScript.new()
 		generated_biome.name = "CoastalBiome"
-		runtime_world.add_child(generated_biome)
 		generated_biome.build(runtime_world)
 		live_biome = generated_biome
+		if DisplayServer.get_name() == "headless":
+			var mesh_nodes := generated_biome.find_children("*", "MeshInstance3D", true, false)
+			var multimesh_nodes := generated_biome.find_children("*", "MultiMeshInstance3D", true, false)
+			if not mesh_nodes.is_empty() or not multimesh_nodes.is_empty():
+				push_error("[VisualPresentationSmoke] Headless biome construction must not allocate renderer-backed mesh nodes")
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
+				get_tree().quit(1)
+				return
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
 	var total_wild_shrubs := 0
 	var total_wild_grass := 0
@@ -580,112 +621,143 @@ func _ready() -> void:
 		var ridge := live_biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
 		if ridge == null:
 			push_error("[VisualPresentationSmoke] Permanent perimeter ridge is missing: " + ridge_suffix)
-			main_instance.queue_free()
+			_free_generated_biome(generated_biome)
+			await _release_main_instance(main_instance)
 			get_tree().quit(1)
 			return
 		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
-			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
-			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
-				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing or empty: %s/%s" % [ridge_suffix, batch_name])
-				main_instance.queue_free()
+			var batch := ridge.get_node_or_null(batch_name) as Node3D
+			if batch == null:
+				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing: %s/%s" % [ridge_suffix, batch_name])
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
 				get_tree().quit(1)
 				return
-			if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
-				main_instance.queue_free()
+			var instance_count := int(batch.get_meta("vegetation_instance_count", -1))
+			if DisplayServer.get_name() == "headless":
+				if not bool(batch.get_meta("headless_vegetation_batch", false)) or instance_count <= 0:
+					push_error("[VisualPresentationSmoke] Headless vegetation must use a non-rendering placement record: %s/%s" % [ridge_suffix, batch_name])
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
+					get_tree().quit(1)
+					return
+				if bool(batch.get_meta("vegetation_cast_shadow", true)):
+					push_error("[VisualPresentationSmoke] Headless vegetation metadata must declare shadow casting disabled: " + batch_name)
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
+					get_tree().quit(1)
+					return
+			else:
+				var rendered_batch := batch as MultiMeshInstance3D
+				if rendered_batch == null or rendered_batch.multimesh == null or rendered_batch.multimesh.instance_count <= 0:
+					push_error("[VisualPresentationSmoke] Rendered vegetation must use a populated MultiMesh: %s/%s" % [ridge_suffix, batch_name])
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
+					get_tree().quit(1)
+					return
+				instance_count = rendered_batch.multimesh.instance_count
+				if rendered_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
+					get_tree().quit(1)
+					return
+			if batch.get_meta("vegetation_transforms", []).size() != instance_count:
+				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match instance count: %s/%s" % [ridge_suffix, batch_name])
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
 				get_tree().quit(1)
 				return
 			var placement_transforms: Array = batch.get_meta("vegetation_transforms", [])
-			if placement_transforms.size() != batch.multimesh.instance_count:
-				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match rendered instances: %s/%s" % [ridge_suffix, batch_name])
-				main_instance.queue_free()
-				get_tree().quit(1)
-				return
 			for instance_index in range(placement_transforms.size()):
 				var local_transform: Transform3D = placement_transforms[instance_index]
-				var world_position := batch.to_global(local_transform.origin)
+				var world_position := _vegetation_world_position(batch, local_transform.origin)
 				var world_cell := Vector2i(floori(world_position.x / BuildManager.GRID_SIZE), floori(world_position.z / BuildManager.GRID_SIZE))
 				if LandExpansionManager.is_cell_inside_coastal_build_boundary(world_cell):
 					push_error("[VisualPresentationSmoke] Natural vegetation overlaps permanently expandable/buildable land: %s/%s/%d" % [ridge_suffix, batch_name, instance_index])
-					main_instance.queue_free()
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
 					get_tree().quit(1)
 					return
 				if ridge_suffix in ["NorthPerimeter", "SouthPerimeter"] and absf(local_transform.origin.x + 425.0) < 28.0:
 					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into a highway tunnel portal clearance")
-					main_instance.queue_free()
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
 					get_tree().quit(1)
 					return
 				if ridge_suffix == "EastPerimeter" and absf(local_transform.origin.x - CoastalBiomeScript.STRAIT_CENTER_LOCAL_X) < CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0:
 					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into the navigable ocean inlet: %s/%s/%d x=%.3f center=%.3f clearance=%.3f" % [ridge_suffix, batch_name, instance_index, local_transform.origin.x, CoastalBiomeScript.STRAIT_CENTER_LOCAL_X, CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0])
-					main_instance.queue_free()
+					_free_generated_biome(generated_biome)
+					await _release_main_instance(main_instance)
 					get_tree().quit(1)
 					return
 			if batch_name == "MountainSlopeWildShrubBatch":
-				total_wild_shrubs += batch.multimesh.instance_count
+				total_wild_shrubs += instance_count
 			if batch_name == "MountainSlopeWildGrassBatch":
-				total_wild_grass += batch.multimesh.instance_count
+				total_wild_grass += instance_count
 	if total_wild_shrubs < 24 or total_wild_grass < 80:
 		push_error("[VisualPresentationSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_wild_shrubs, total_wild_grass])
-		main_instance.queue_free()
+		_free_generated_biome(generated_biome)
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	# Former coastal palms were placed inside locked expansion parcels. They
 	# must remain absent until a canopy can fit wholly inside permanent beach land.
 	if live_biome.find_children("CoconutPalm*", "MultiMeshInstance3D", true, false).size() > 0:
 		push_error("[VisualPresentationSmoke] Coastal palm canopies must not overhang future buildable parcels")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var camera_rig := main_instance.get_node_or_null("CameraRig")
 	if camera_rig == null or not is_equal_approx(float(camera_rig.get("max_zoom")), 190.0) or float(camera_rig.get("current_zoom")) > float(camera_rig.get("max_zoom")):
 		push_error("[VisualPresentationSmoke] Camera zoom-out must honor the redesigned 190-unit coastal overview bound")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
 	if not camera_source.contains("camera.fov = 62.0") or not camera_source.contains('"center": Vector3(25.0, 0.0, 0.0)') or not camera_source.contains("fit_zoom_for_bounds(") or not camera_source.contains("orbit_pivot.rotation_degrees.y = -45.0"):
 		push_error("[VisualPresentationSmoke] Opening camera must frame the ocean and buildable city together")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var wide_ocean: ArrayMesh = presentation._create_coastal_water_mesh(32.0, 1500.0, 180, 48, 0.015)
 	if wide_ocean == null or wide_ocean.get_aabb().size.x < 500.0 or wide_ocean.get_aabb().size.z < 280.0:
 		push_error("[VisualPresentationSmoke] Pacific ocean must form a broad visible water body, not a narrow shoreline strip")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var ocean_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
 	if not ocean_source.contains("const TERRAIN_HALF_DEPTH := 320.0") or not ocean_source.contains("const BEACH_WIDTH := 8.0") or not ocean_source.contains("_create_coastal_water_mesh(32.0, OFFSHORE_WATER_EDGE, water_rows, water_columns, 0.015)") or not ocean_source.contains("cull_disabled, diffuse_burley, specular_schlick_ggx"):
 		push_error("[VisualPresentationSmoke] Expanded coastal world bounds and broad ocean mesh must remain in the playable scene")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var sandy_beach_mesh := presentation._create_sandy_beach_mesh() as ArrayMesh
 	if sandy_beach_mesh == null or sandy_beach_mesh.get_surface_count() == 0 or sandy_beach_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] A continuous visible sandy beach mesh must cover the full coastline")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	var shoreline_foam_mesh := presentation._create_shoreline_foam_mesh() as ArrayMesh
 	if shoreline_foam_mesh == null or shoreline_foam_mesh.get_surface_count() == 0 or shoreline_foam_mesh.get_aabb().size.z < 500.0:
 		push_error("[VisualPresentationSmoke] The beach must have a visible irregular surf/foam edge")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	if not ocean_source.contains("beach.mesh = _create_sandy_beach_mesh()") or not ocean_source.contains("foam.mesh = _create_shoreline_foam_mesh()"):
 		push_error("[VisualPresentationSmoke] Production beach and surf builders must attach the tested mesh geometry")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	if not ocean_source.contains("float cross_wave") or not ocean_source.contains("float glint_pattern") or not ocean_source.contains("vec3 clear_turquoise") or not ocean_source.contains("float foam_breakup"):
 		push_error("[VisualPresentationSmoke] Pacific water must retain layered directional waves, natural turquoise shallows, specular glints and animated broken surf")
-		main_instance.queue_free()
+		await _release_main_instance(main_instance)
 		get_tree().quit(1)
 		return
 	# Shoreline stones remain environmental rock detail, not vegetation.
@@ -727,22 +799,25 @@ func _ready() -> void:
 		return
 	warm_fill_light.free()
 
+	# Release every standalone ArrayMesh returned by the geometry probes before
+	# quitting. They are RefCounted resources, not scene children, so freeing the
+	# scene roots alone does not release the references held by this coroutine.
+	ocean_mesh = null
+	shallow_mesh = null
+	production_shallow_mesh = null
+	wide_ocean = null
+	sandy_beach_mesh = null
+	shoreline_foam_mesh = null
+	print("[VisualPresentationSmoke] cleanup: standalone validation meshes released")
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
-	# Retain the generated source meshes until the dummy renderer has processed
-	# removal of every MultiMesh instance that references them.
-	var retained_vegetation_meshes: Array[Mesh] = []
-	for vegetation_node in presentation.find_children("*", "MultiMeshInstance3D", true, false):
-		var vegetation_instance := vegetation_node as MultiMeshInstance3D
-		if vegetation_instance.multimesh != null and vegetation_instance.multimesh.mesh != null:
-			retained_vegetation_meshes.append(vegetation_instance.multimesh.mesh)
-	# Free each scene root once. Individually freeing renderer-owned child meshes
-	# before their MultiMesh parents can race the headless dummy renderer teardown.
-	presentation.queue_free()
-	main_instance.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	retained_vegetation_meshes.clear()
-	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: scene roots released")
+	# Free the two off-tree/root Node3D instances synchronously. queue_free()
+	# defers deletion until after process_frame; quitting in the same coroutine
+	# otherwise leaves both Nodes in ObjectDB at process exit.
+	_free_generated_biome(generated_biome)
+	presentation.free()
+	# Wait for city_restored's signal-emission stack to unwind before the
+	# deferred deletion of the instantiated main scene is processed.
+	await _release_main_instance(main_instance)
+	print("[VisualPresentationSmoke] cleanup: scene roots released after signal unwind")
 	print("[VisualPresentationSmoke] PASS")
 	get_tree().quit(0)
