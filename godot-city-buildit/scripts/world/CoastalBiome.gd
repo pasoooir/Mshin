@@ -356,25 +356,20 @@ func _create_tunnel_crown_backfill(
 	spring_height: float,
 	crown_height: float
 ) -> void:
-	# Close the tunnel sightline with a local rock cross-section that reaches
-	# the actual ridge surface. The former 136 m-wide face was placed only
-	# 0.35 m from the ridge edge and sampled the ridge's center height profile;
-	# that projected a tall, flat slab onto the perimeter. This face is narrow
-	# and sits 18 m into the ridge, where its top follows the real heightfield.
-	const FACE_MARGIN := 10.0
-	const FACE_COLUMNS := 48
-	const FACE_ROWS := 20
-	const INSET_FROM_EDGE := 18.0
+	# The ridge is a heightfield surface, not a closed solid. At the inner edge
+	# its height falls to zero, so cutting the arch from that surface exposes
+	# the sky above the portal. Add a narrow vertical rock face just inside the
+	# ridge, with its own arch-shaped opening, to close that sightline.
+	const FACE_HALF_WIDTH := 68.0
+	const FACE_COLUMNS := 96
+	const FACE_ROWS := 18
 	var inward_sign := 1.0 if str(wall.name) == "NorthPerimeter" else -1.0
-	var depth := float(wall.depth)
-	var local_face_z := inward_sign * (depth * 0.5 - INSET_FROM_EDGE)
-	var face_depth_ratio := local_face_z / depth + 0.5
+	var local_face_z := inward_sign * (float(wall.depth) * 0.5 - 0.35)
 	var width := float(wall.width)
-	var face_half_width := half_width + FACE_MARGIN
 	var height := float(wall.height)
 	var x_samples: Array[float] = []
 	for column in range(FACE_COLUMNS + 1):
-		x_samples.append(center_x - face_half_width + 2.0 * face_half_width * float(column) / float(FACE_COLUMNS))
+		x_samples.append(center_x - FACE_HALF_WIDTH + 2.0 * FACE_HALF_WIDTH * float(column) / float(FACE_COLUMNS))
 	for column in range(161):
 		x_samples.append(center_x - half_width - 1.0 + (2.0 * half_width + 2.0) * float(column) / 160.0)
 	x_samples.sort()
@@ -384,23 +379,24 @@ func _create_tunnel_crown_backfill(
 			unique_x.append(sample_x)
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
-	for sample_x in unique_x:
-		var u := clampf(sample_x / width + 0.5, 0.0, 1.0)
-		var local_top := height * _mountain_height_ratio(u, face_depth_ratio, seed_value)
-		for row in range(FACE_ROWS + 1):
-			var vertical_ratio := float(row) / float(FACE_ROWS)
-			var y := vertical_ratio * local_top
+	for row in range(FACE_ROWS + 1):
+		var vertical_ratio := float(row) / float(FACE_ROWS)
+		for sample_x in unique_x:
+			var u := clampf(sample_x / width + 0.5, 0.0, 1.0)
+			var profile := _mountain_height_ratio(u, 0.5, seed_value)
+			var y := vertical_ratio * height * profile
 			vertices.append(Vector3(sample_x, y, local_face_z))
-			colors.append(_mountain_color(vertical_ratio * (local_top / height), u, face_depth_ratio, seed_value))
+			colors.append(_mountain_color(vertical_ratio * profile, u, 0.5, seed_value))
+	var segment_count := unique_x.size() - 1
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for column in range(unique_x.size() - 1):
-		for row in range(FACE_ROWS):
-			var a := column * (FACE_ROWS + 1) + row
-			var b := a + FACE_ROWS + 1
-			var c := a + 1
-			var d := b + 1
-			for triangle in [[a, b, c], [c, b, d]]:
+	for row in range(FACE_ROWS):
+		for column in range(segment_count):
+			var a := row * unique_x.size() + column
+			var b := a + 1
+			var c := a + unique_x.size()
+			var d := c + 1
+			for triangle in [[a, c, b], [b, c, d]]:
 				var p0: Vector3 = vertices[triangle[0]]
 				var p1: Vector3 = vertices[triangle[1]]
 				var p2: Vector3 = vertices[triangle[2]]
@@ -421,6 +417,7 @@ func _create_tunnel_crown_backfill(
 	backfill.material_override = material
 	backfill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(backfill)
+
 
 func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_value: int) -> void:
 	# One compact low-poly tree batch per ridge; instances are baked into the

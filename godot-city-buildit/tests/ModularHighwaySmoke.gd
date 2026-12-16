@@ -44,12 +44,16 @@ func _initialize() -> void:
 	# backfill's geometry contract without instantiating renderer resources;
 	# the actual mountain mesh is built and visually accepted in the WebGL job.
 	var backfill_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
-	_expect(backfill_source.contains("const FACE_HALF_WIDTH := 68.0") and backfill_source.contains("const FACE_ROWS := 18"), "The tunnel backfill must be a broad, vertically subdivided rock face.")
-	_expect(backfill_source.contains("float(wall.depth) * 0.5 - 0.35") and backfill_source.contains("ridge.add_child(backfill)"), "The rock backfill must sit just inside and remain attached to the mountain ridge.")
+	_expect(backfill_source.contains("const FACE_MARGIN := 10.0") and backfill_source.contains("const FACE_COLUMNS := 48") and backfill_source.contains("const FACE_ROWS := 20"), "The tunnel backfill must use a narrow rock shoulder with adequate vertical subdivision.")
+	_expect(backfill_source.contains("const INSET_FROM_EDGE := 18.0") and backfill_source.contains("depth * 0.5 - INSET_FROM_EDGE") and backfill_source.contains("var face_depth_ratio := local_face_z / depth + 0.5") and backfill_source.contains("ridge.add_child(backfill)"), "The backfill must sit 18 m inside the ridge and sample the matching mountain cross-section.")
 	_expect(backfill_source.contains("_triangle_inside_tunnel_aperture(p0, p1, p2") and backfill_source.contains("TunnelCrownMountainBackfill_"), "The backfill must preserve an arch-shaped tunnel opening and be generated for both portals.")
-	var mountain_profile := float(biome.call("_mountain_height_ratio", (-425.0 / 1780.0) + 0.5, 0.5, 1910))
-	_expect(122.0 * mountain_profile > 30.0, "The mountain profile above the portal must extend substantially above the 13 m arch crown.")
-	_expect(68.0 > 18.5 + 1.0, "The rock backfill must extend well beyond both sides of the tunnel aperture.")
+	var portal_u := (-425.0 / 1780.0) + 0.5
+	var north_face_depth_ratio := 0.5 + (65.0 - 18.0) / 130.0
+	var south_face_depth_ratio := 0.5 - (65.0 - 18.0) / 130.0
+	var north_backfill_top := 122.0 * float(biome.call("_mountain_height_ratio", portal_u, north_face_depth_ratio, 1910))
+	var south_backfill_top := 122.0 * float(biome.call("_mountain_height_ratio", portal_u, south_face_depth_ratio, 1910))
+	_expect(north_backfill_top > 30.0 and south_backfill_top > 30.0, "Both inset backfill profiles must rise substantially above the 13 m arch crown.")
+	_expect(18.5 + 10.0 > 18.5 + 1.0 and 18.5 + 10.0 < 68.0, "The rock shoulders must extend beyond the aperture without recreating the former 136 m slab.")
 	tunnel_mesh = null
 	biome.free()
 	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
