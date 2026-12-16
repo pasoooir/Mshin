@@ -15,7 +15,7 @@ const POLE_Z_POSITIONS: Array[float] = [
 const LIGHT_Z_POSITIONS: Array[float] = [
 	-360.0, -216.0, -72.0, 72.0, 216.0, 360.0
 ]
-const NIGHT_LIGHT_ENERGY := 8.0
+const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
 
 var _pole_material: StandardMaterial3D
@@ -91,11 +91,11 @@ func build() -> void:
 			var pole_x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * POLE_X_OFFSET
 			var light := OmniLight3D.new()
 			light.name = "HighwayLEDLight_%s_%d" % ["West" if side_sign < 0.0 else "East", int(light_z)]
-			light.position = Vector3(pole_x - side_sign * ARM_REACH, POLE_HEIGHT - 0.5, light_z)
+			light.position = Vector3(pole_x - side_sign * ARM_REACH, POLE_HEIGHT - 1.5, light_z)
 			light.light_color = Color("#F4EBD9")
 			light.light_energy = NIGHT_LIGHT_ENERGY
-			light.omni_range = 100.0
-			light.omni_attenuation = 1.0
+			light.omni_range = 125.0
+			light.omni_attenuation = 0.7
 			light.shadow_enabled = false
 			add_child(light)
 			_lights.append(light)
