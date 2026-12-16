@@ -63,9 +63,9 @@ func _run() -> void:
 	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	for required in [
 		"const STRAIT_CENTER_LOCAL_X := 22.0",
-		"const STRAIT_HALF_WIDTH := 72.0",
+		"const STRAIT_HALF_WIDTH := 210.0",
 		"const STRAIT_FLOOR_HEIGHT := -0.35",
-		"const STRAIT_SHOULDER_WIDTH := 18.0",
+		"const STRAIT_SHOULDER_WIDTH := 190.0",
 		"var has_strait_channel := wall_name == \"EastPerimeter\"",
 		"strait_half_width",
 		"strait_floor_height"
@@ -77,26 +77,43 @@ func _run() -> void:
 		_fail("Coastal water must continue beyond the eastern mountain wall into open sea.")
 		return
 
-	# Inspect the actual generated east-ridge mesh, not just source-code tokens.
-	# Every vertex across the 144 m navigable corridor must be below water level
-	# for all depth rows, otherwise a high ridge surface can still block ships.
+	# Inspect the actual generated east-ridge triangles, not just source tokens.
+	# No mountain triangles may remain across the 420 m open-water core.
 	var biome := CoastalBiomeScript.new()
 	var east_ridge: ArrayMesh = biome._build_ridge_mesh(
 		900.0, 130.0, 122.0, 1030,
 		0.0, 0.0, 3.12, 13.0,
-		22.0, 72.0, -0.35, 18.0
+		22.0, 210.0, -0.35, 190.0
 	)
-	var ridge_vertices: PackedVector3Array = east_ridge.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var channel_vertices := 0
+	var ridge_arrays: Array = east_ridge.surface_get_arrays(0)
+	var ridge_vertices: PackedVector3Array = ridge_arrays[Mesh.ARRAY_VERTEX]
+	var ridge_indices: PackedInt32Array = ridge_arrays[Mesh.ARRAY_INDEX]
+	var core_triangles := 0
+	var triangle_count := ridge_indices.size() / 3 if not ridge_indices.is_empty() else ridge_vertices.size() / 3
+	for triangle_index in range(triangle_count):
+		var ia := ridge_indices[triangle_index * 3] if not ridge_indices.is_empty() else triangle_index * 3
+		var ib := ridge_indices[triangle_index * 3 + 1] if not ridge_indices.is_empty() else triangle_index * 3 + 1
+		var ic := ridge_indices[triangle_index * 3 + 2] if not ridge_indices.is_empty() else triangle_index * 3 + 2
+		var a: Vector3 = ridge_vertices[ia]
+		var b: Vector3 = ridge_vertices[ib]
+		var c: Vector3 = ridge_vertices[ic]
+		if absf(a.x - 22.0) < 209.9 and absf(b.x - 22.0) < 209.9 and absf(c.x - 22.0) < 209.9:
+			core_triangles += 1
+	if core_triangles != 0:
+		_fail("The eastern inlet still contains mountain triangles inside its open-water core.")
+		biome.free()
+		return
+
+	# Confirm that the flanking ridge grows progressively beyond the waterline transition.
+	var transition_height := -INF
+	var outer_height := -INF
 	for vertex in ridge_vertices:
-		if absf(vertex.x - 22.0) <= 71.9:
-			channel_vertices += 1
-			if vertex.y > -0.34:
-				_fail("The east-ridge strait still contains a mountain surface above the waterline.")
-				biome.free()
-				return
-	if channel_vertices < 100:
-		_fail("The east-ridge strait mesh does not contain a continuous lowered channel.")
+		if absf(vertex.z) < 0.01 and absf(vertex.x - (22.0 + 210.0 + 95.0)) < 3.0:
+			transition_height = maxf(transition_height, vertex.y)
+		if absf(vertex.z) < 0.01 and absf(vertex.x - (22.0 + 210.0 + 190.0)) < 3.0:
+			outer_height = maxf(outer_height, vertex.y)
+	if transition_height <= -0.34 or outer_height <= transition_height:
+		_fail("The eastern ridge shoulders do not rise gradually away from the open sea.")
 		biome.free()
 		return
 	biome.free()
