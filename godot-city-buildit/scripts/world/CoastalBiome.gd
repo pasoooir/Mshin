@@ -21,8 +21,9 @@ const PALM_CROWN_FRONDS := 11
 # the existing cargo-ship lane at world Z = -22 m.
 const STRAIT_CENTER_LOCAL_X := 22.0
 const STRAIT_HALF_WIDTH := 72.0
-const STRAIT_SPRING_HEIGHT := 0.0
-const STRAIT_CROWN_HEIGHT := 30.0
+const STRAIT_FLOOR_HEIGHT := -0.35
+const STRAIT_SHOULDER_WIDTH := 18.0
+const STRAIT_SUBDIVISIONS := 160
 
 var _world_presentation: Node3D
 
@@ -330,19 +331,23 @@ func _create_mountain_backdrop() -> void:
 		var wall_name := str(wall.name)
 		var has_tunnel_aperture := wall_name in ["NorthPerimeter", "SouthPerimeter"]
 		var has_strait_channel := wall_name == "EastPerimeter"
-		var opening_center_local_x := -85.0 - WORLD_CENTER_X if has_tunnel_aperture else (STRAIT_CENTER_LOCAL_X if has_strait_channel else 0.0)
-		var opening_half_width := 18.5 if has_tunnel_aperture else (STRAIT_HALF_WIDTH if has_strait_channel else 0.0)
-		var opening_spring_height := 3.12 if has_tunnel_aperture else STRAIT_SPRING_HEIGHT
-		var opening_crown_height := 13.0 if has_tunnel_aperture else STRAIT_CROWN_HEIGHT
+		var tunnel_center_local_x := -85.0 - WORLD_CENTER_X if has_tunnel_aperture else 0.0
+		var tunnel_half_width := 18.5 if has_tunnel_aperture else 0.0
+		var strait_center_local_x := STRAIT_CENTER_LOCAL_X if has_strait_channel else 0.0
+		var strait_half_width := STRAIT_HALF_WIDTH if has_strait_channel else 0.0
 		ridge.mesh = _build_ridge_mesh(
 			float(wall.width),
 			float(wall.depth),
 			float(wall.height),
 			int(wall.width) + int(wall.depth),
-			opening_center_local_x,
-			opening_half_width,
-			opening_spring_height,
-			opening_crown_height
+			tunnel_center_local_x,
+			tunnel_half_width,
+			3.12,
+			13.0,
+			strait_center_local_x,
+			strait_half_width,
+			STRAIT_FLOOR_HEIGHT,
+			STRAIT_SHOULDER_WIDTH
 		)
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -354,7 +359,7 @@ func _create_mountain_backdrop() -> void:
 		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ridge)
 		if has_tunnel_aperture:
-			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), opening_center_local_x, 18.5, 3.12, 13.0)
+			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), tunnel_center_local_x, 18.5, 3.12, 13.0)
 		_create_mountain_slope_trees(ridge, wall, int(wall.width) + int(wall.depth))
 
 
@@ -541,12 +546,17 @@ func _build_ridge_mesh(
 	tunnel_center_x: float = 0.0,
 	tunnel_half_width: float = 0.0,
 	tunnel_spring_height: float = 3.12,
-	tunnel_crown_height: float = 13.0
+	tunnel_crown_height: float = 13.0,
+	strait_center_x: float = 0.0,
+	strait_half_width: float = 0.0,
+	strait_floor_height: float = -0.35,
+	strait_shoulder_width: float = 18.0
 ) -> ArrayMesh:
-	# Keep the original low-cost grid over the full ridge, but add a dense,
-	# local x-profile around each tunnel mouth. The old uniform 96-segment grid
-	# placed only about two columns across a 37 m opening, leaving large
-	# mountain facets/spikes above the portal in the WebGL view.
+	# Keep the original ridge grid, adding dense samples around highway
+	# portals and the east-west sea cut. The strait is an open-air notch:
+	# lower the complete ridge heightfield to below the waterline across its
+	# full width and depth. An arch-shaped triangle deletion only punched the
+	# visible surface and left the mountain crest occluding ships.
 	const BASE_SEGMENTS := 96
 	const TUNNEL_EDGE_SUBDIVISIONS := 160
 	const ROWS := 24
@@ -558,6 +568,11 @@ func _build_ridge_mesh(
 		var dense_max_x := tunnel_center_x + tunnel_half_width + 1.5
 		for segment in range(TUNNEL_EDGE_SUBDIVISIONS + 1):
 			x_samples.append(lerpf(dense_min_x, dense_max_x, float(segment) / float(TUNNEL_EDGE_SUBDIVISIONS)))
+	if strait_half_width > 0.0:
+		var strait_min_x := strait_center_x - strait_half_width - strait_shoulder_width
+		var strait_max_x := strait_center_x + strait_half_width + strait_shoulder_width
+		for segment in range(STRAIT_SUBDIVISIONS + 1):
+			x_samples.append(lerpf(strait_min_x, strait_max_x, float(segment) / float(STRAIT_SUBDIVISIONS)))
 	x_samples.sort()
 	var unique_x_samples: Array[float] = []
 	for sample_x in x_samples:
@@ -575,6 +590,16 @@ func _build_ridge_mesh(
 			# same sculpted surface as the mountain mesh.
 			var normalized_height := _mountain_height_ratio(u, depth_ratio, seed_value)
 			var y := height * normalized_height
+			if strait_half_width > 0.0:
+				var lateral_distance := absf(x - strait_center_x)
+				if lateral_distance <= strait_half_width:
+					y = strait_floor_height
+					normalized_height = 0.0
+				elif lateral_distance < strait_half_width + strait_shoulder_width:
+					var shoulder_t := (lateral_distance - strait_half_width) / strait_shoulder_width
+					var shoulder_blend := smoothstep(0.0, 1.0, shoulder_t)
+					y = lerpf(strait_floor_height, y, shoulder_blend)
+					normalized_height = lerpf(0.0, normalized_height, shoulder_blend)
 			var z := (depth_ratio - 0.5) * depth
 			vertices.append(Vector3(x, y, z))
 			colors.append(_mountain_color(normalized_height, u, depth_ratio, seed_value))
