@@ -56,6 +56,14 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Asphalt pools must provide overlapping near-continuous coverage")
 			quit(1)
 			return
+		if float(pool_material.get_shader_parameter("pool_opacity")) < 0.6:
+			push_error("[HighwayLightingSmoke] Asphalt gradient opacity must be strong enough to remain visible in Compatibility WebGL captures")
+			quit(1)
+			return
+		if float(pool_material.get_shader_parameter("emission_strength")) < 1.8:
+			push_error("[HighwayLightingSmoke] Asphalt gradient emission must meet the nighttime output contract")
+			quit(1)
+			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
 		push_error("[HighwayLightingSmoke] Two batched pole rows and two LED fixture batches are required")
 		quit(1)
