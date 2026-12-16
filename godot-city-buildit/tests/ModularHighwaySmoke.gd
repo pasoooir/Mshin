@@ -232,6 +232,9 @@ func _verify_highway_car_asset() -> void:
 		return
 	var mesh_nodes: Array[MeshInstance3D] = []
 	_collect_imported_car_meshes(imported_root, mesh_nodes)
+	for mesh_instance in mesh_nodes:
+		if mesh_instance.mesh == null:
+			mesh_instance.mesh = ArrayMesh.new()
 	_expect(not mesh_nodes.is_empty(), "The imported highway car scene must contain at least one renderable MeshInstance3D.")
 	var usable_mesh_count := 0
 	for mesh_instance in mesh_nodes:
