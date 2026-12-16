@@ -35,27 +35,12 @@ func _run() -> void:
 	var lighting := HighwayLightingScript.new()
 	lighting.name = "HighwayLighting"
 	highway.add_child(lighting)
-	lighting.build()
+	var test_asphalt := StandardMaterial3D.new()
+	lighting.build(test_asphalt)
 
 	var pole_batches := lighting.find_children("HighwayPoleBatch_*", "MultiMeshInstance3D", true, false)
 	var fixture_batches := lighting.find_children("HighwayLEDHeadBatch_*", "MultiMeshInstance3D", true, false)
 	var lights := lighting.find_children("HighwayLEDLight_*", "OmniLight3D", true, false)
-	var road_pool_batches := lighting.find_children("HighwayNightAsphaltLightPools_*", "MultiMeshInstance3D", true, false)
-	if road_pool_batches.size() != 2:
-		push_error("[HighwayLightingSmoke] Both carriageways require WebGL-visible nighttime asphalt light pools")
-		quit(1)
-		return
-	for pool_batch in road_pool_batches:
-		var pool_multi := (pool_batch as MultiMeshInstance3D).multimesh
-		var pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if pool_multi == null or pool_multi.instance_count < 14 or pool_material == null or not pool_material.emission_enabled:
-			push_error("[HighwayLightingSmoke] Asphalt light pools must be batched, emissive, and cover the motorway length")
-			quit(1)
-			return
-		if pool_multi.instance_count < 18:
-			push_error("[HighwayLightingSmoke] Asphalt pools must provide near-continuous coverage")
-			quit(1)
-			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
 		push_error("[HighwayLightingSmoke] Two batched pole rows and two LED fixture batches are required")
 		quit(1)
@@ -112,34 +97,20 @@ func _run() -> void:
 		return
 	manager.set_cycle_enabled(false)
 	manager.set_time_hours(12.0)
-	for pool_batch in road_pool_batches:
-		var day_pool := pool_batch as MultiMeshInstance3D
-		var day_pool_material := day_pool.material_override as StandardMaterial3D
-		if day_pool.visible:
-			push_error("[HighwayLightingSmoke] Asphalt light pool batches must be hidden at noon")
-			quit(1)
-			return
-		if day_pool_material == null or not is_zero_approx(day_pool_material.emission_energy_multiplier):
-			push_error("[HighwayLightingSmoke] Asphalt light pool emission must be zero at noon")
-			quit(1)
-			return
+\tif not test_asphalt.emission_enabled or not is_zero_approx(test_asphalt.emission_energy_multiplier):
+		push_error("[HighwayLightingSmoke] Actual highway asphalt emission must be enabled but zero at noon")
+		quit(1)
+		return
 	for light_node in lights:
 		if not is_zero_approx((light_node as OmniLight3D).light_energy):
 			push_error("[HighwayLightingSmoke] Highway lights must be off at noon")
 			quit(1)
 			return
 	manager.set_time_hours(0.0)
-	for pool_batch in road_pool_batches:
-		var night_pool := pool_batch as MultiMeshInstance3D
-		var night_pool_material := night_pool.material_override as StandardMaterial3D
-		if not night_pool.visible:
-			push_error("[HighwayLightingSmoke] Asphalt light pool batches must be visible at midnight")
-			quit(1)
-			return
-		if night_pool_material == null or not is_equal_approx(night_pool_material.emission_energy_multiplier, HighwayLightingScript.ROAD_POOL_EMISSION):
-			push_error("[HighwayLightingSmoke] Asphalt light pools must reach configured emission at midnight")
-			quit(1)
-			return
+\tif not is_equal_approx(test_asphalt.emission_energy_multiplier, HighwayLightingScript.ROAD_SURFACE_EMISSION):
+		push_error("[HighwayLightingSmoke] Actual highway asphalt must reach configured emission at midnight")
+		quit(1)
+		return
 	for light_node in lights:
 		if (light_node as OmniLight3D).light_energy < 27.9:
 			push_error("[HighwayLightingSmoke] Highway lights must reach full output at midnight")
