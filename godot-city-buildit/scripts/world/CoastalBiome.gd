@@ -17,6 +17,13 @@ const PALM_COUNT := 27
 const PALM_COAST_OFFSET := 20.0
 const PALM_CROWN_FRONDS := 11
 
+# A 144 m navigable opening through the eastern perimeter ridge, aligned with
+# the existing cargo-ship lane at world Z = -22 m.
+const STRAIT_CENTER_LOCAL_X := 22.0
+const STRAIT_HALF_WIDTH := 72.0
+const STRAIT_SPRING_HEIGHT := 0.0
+const STRAIT_CROWN_HEIGHT := 30.0
+
 var _world_presentation: Node3D
 
 
@@ -322,16 +329,20 @@ func _create_mountain_backdrop() -> void:
 		ridge.rotation.y = float(wall.yaw)
 		var wall_name := str(wall.name)
 		var has_tunnel_aperture := wall_name in ["NorthPerimeter", "SouthPerimeter"]
-		var tunnel_center_local_x := -85.0 - WORLD_CENTER_X if has_tunnel_aperture else 0.0
+		var has_strait_channel := wall_name == "EastPerimeter"
+		var opening_center_local_x := -85.0 - WORLD_CENTER_X if has_tunnel_aperture else (STRAIT_CENTER_LOCAL_X if has_strait_channel else 0.0)
+		var opening_half_width := 18.5 if has_tunnel_aperture else (STRAIT_HALF_WIDTH if has_strait_channel else 0.0)
+		var opening_spring_height := 3.12 if has_tunnel_aperture else STRAIT_SPRING_HEIGHT
+		var opening_crown_height := 13.0 if has_tunnel_aperture else STRAIT_CROWN_HEIGHT
 		ridge.mesh = _build_ridge_mesh(
 			float(wall.width),
 			float(wall.depth),
 			float(wall.height),
 			int(wall.width) + int(wall.depth),
-			tunnel_center_local_x,
-			18.5 if has_tunnel_aperture else 0.0,
-			3.12,
-			13.0
+			opening_center_local_x,
+			opening_half_width,
+			opening_spring_height,
+			opening_crown_height
 		)
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -482,6 +493,9 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		# Keep the existing slope-tree batch clear of both highway tunnel bores.
 		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 22.0:
 			local_x = -425.0 + (22.0 if local_x >= -425.0 else -22.0)
+		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + 8.0:
+			# Keep slope-tree instances out of the navigable water opening.
+			local_x = STRAIT_CENTER_LOCAL_X + (STRAIT_HALF_WIDTH + 12.0 if local_x >= STRAIT_CENTER_LOCAL_X else -(STRAIT_HALF_WIDTH + 12.0))
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
