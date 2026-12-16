@@ -52,6 +52,10 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Asphalt light pools must be batched, emissive, and cover the motorway length")
 			quit(1)
 			return
+		if pool_multi.instance_count < 18 or not is_equal_approx(pool_material.albedo_color.a, HighwayLightingScript.ROAD_POOL_ALPHA):
+			push_error("[HighwayLightingSmoke] Midnight asphalt pools must have explicit full-opacity assignment and near-continuous coverage")
+			quit(1)
+			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
 		push_error("[HighwayLightingSmoke] Two batched pole rows and two LED fixture batches are required")
 		quit(1)
