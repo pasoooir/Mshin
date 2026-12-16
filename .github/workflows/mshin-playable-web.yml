@@ -1080,7 +1080,39 @@ jobs:
               throw new Error('Highway LED runtime state does not match the requested solar time: ' + JSON.stringify(lightingState));
             }
             await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
+            const roadPixelMetrics = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+              const scratch = document.createElement('canvas');
+              scratch.width = canvas.width;
+              scratch.height = canvas.height;
+              const context = scratch.getContext('2d', { willReadFrequently: true });
+              context.drawImage(canvas, 0, 0);
+              const sample = (x0, x1) => {
+                const left = Math.max(0, Math.floor(x0 * canvas.width / 844));
+                const right = Math.min(canvas.width, Math.ceil(x1 * canvas.width / 844));
+                const top = Math.floor(55 * canvas.height / 390);
+                const bottom = Math.min(canvas.height, Math.ceil(340 * canvas.height / 390));
+                const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+                let luminance = 0;
+                let count = 0;
+                for (let i = 0; i < pixels.length; i += 4) {
+                  luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+                  count++;
+                }
+                return count ? luminance / count : 0;
+              };
+              return { west_carriageway_mean_luma: sample(370, 419), east_carriageway_mean_luma: sample(423, 472) };
+            });
+            lightingState.road_pixels = roadPixelMetrics;
             console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
+            if (lightingCase.label === 'day') window.__mshinDayRoadPixelMetrics = roadPixelMetrics;
+            if (lightingCase.label === 'night') {
+              const dayMetrics = await page.evaluate(() => window.__mshinDayRoadPixelMetrics || null);
+              if (!dayMetrics
+                || roadPixelMetrics.west_carriageway_mean_luma < dayMetrics.west_carriageway_mean_luma + 8
+                || roadPixelMetrics.east_carriageway_mean_luma < dayMetrics.east_carriageway_mean_luma + 8) {
+                throw new Error('Nighttime asphalt pixels are not measurably brighter than daytime on both carriageways: ' + JSON.stringify({ day: dayMetrics, night: roadPixelMetrics }));
+              }
+            }
             stageLog('captured highway lighting: ' + lightingCase.label);
           }
 
