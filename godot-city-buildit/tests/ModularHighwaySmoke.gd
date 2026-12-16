@@ -193,6 +193,11 @@ func _initialize() -> void:
 	_expect(portal_source.contains("_append_box(") and not portal_source.contains("append_from("), "Batched portal geometry must be generated directly without renderer mesh-RID lookups.")
 	_expect(highway_manager_source.contains("const HIGHWAY_LENGTH: float = 900.0") and highway_manager_source.contains("const HIGHWAY_EDGE_Z: float = HIGHWAY_LENGTH * 0.5"), "Highway traffic must wrap only beyond both outer tunnel exits, not at the inner mountain faces.")
 
+	var lighting_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwayLighting.gd")
+	_expect(lighting_source.contains('const ROAD_POOL_ALBEDO := Color("#6F624D")') and lighting_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED"), "Night motorway asphalt pools must use a deterministic visible warm material in Compatibility/WebGL.")
+	_expect(not lighting_source.contains("TRANSPARENCY_ALPHA") and lighting_source.contains("batch.visible = night_factor > 0.02") and lighting_source.contains("_road_pool_batches.append(batch)"), "Night asphalt pools must avoid transparent sorting and remain hidden during daylight.")
+	_expect(lighting_source.contains("ROAD_POOL_EMISSION * night_factor"), "Night asphalt pool emission must track the production day/night cycle.")
+
 	var highway_source := FileAccess.get_file_as_string("res://scripts/world/roads/HighwaySystem.gd")
 	_expect(not highway_source.contains("HighwayRampScript"), "The highway builder must not instantiate ramps.")
 	_expect(not highway_source.contains("BridgePier") and not highway_source.contains("BridgeBarrier"), "No bridge piers or barriers may remain in the highway builder.")
