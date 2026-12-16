@@ -563,6 +563,15 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var live_biome := runtime_world.get_node_or_null("CoastalBiome") as Node3D
+	if live_biome.get_child_count() == 0:
+		# Headless WorldPresentation intentionally inserts empty marker nodes.
+		# Build the real biome under that marker so this test exercises the same
+		# procedural ridge and vegetation code as the rendered game.
+		live_biome.free()
+		live_biome = CoastalBiomeScript.new()
+		live_biome.name = "CoastalBiome"
+		runtime_world.add_child(live_biome)
+		live_biome.build(runtime_world)
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
 	var total_wild_shrubs := 0
 	var total_wild_grass := 0
