@@ -348,7 +348,7 @@ func _create_mountain_backdrop() -> void:
 
 
 func _create_tunnel_crown_backfill(
-	ridge: MeshInstance3D,
+	ridge: Node3D,
 	wall: Dictionary,
 	seed_value: int,
 	center_x: float,
