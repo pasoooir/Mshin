@@ -728,20 +728,12 @@ func _ready() -> void:
 	warm_fill_light.free()
 
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
-	for presentation_child in presentation.get_children():
-		var child_name := str(presentation_child.name)
-		presentation_child.queue_free()
-		await get_tree().process_frame
-		print("[VisualPresentationSmoke] cleanup child released: " + child_name)
-	await get_tree().process_frame
+	# Free each scene root once. Individually freeing renderer-owned child meshes
+	# before their MultiMesh parents can race the headless dummy renderer teardown.
 	presentation.queue_free()
-	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: presentation released")
-	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: presentation released")
 	main_instance.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	print("[VisualPresentationSmoke] cleanup: main scene released")
+	print("[VisualPresentationSmoke] cleanup: scene roots released")
 	print("[VisualPresentationSmoke] PASS")
 	get_tree().quit(0)
