@@ -58,6 +58,7 @@ const TILE_T: String = "t_junction"
 const TILE_CROSS: String = "cross"
 
 var roads: Dictionary = {}
+var _owned_road_meshes: Array[Node3D] = []
 var road_levels: Dictionary = {}
 var road_refresh_counts: Dictionary = {}
 # Logical per-tile meshes are retained for cheap topology rebuilds, while only
@@ -102,20 +103,27 @@ func _ready() -> void:
 	print("[RoadSystem] Ready")
 
 func _exit_tree() -> void:
-	# Logical road tile meshes are intentionally detached from the scene tree.
-	# Dispose of any tiles still registered when RoadSystem leaves the tree.
-	for road_mesh in roads.values():
-		if road_mesh is Node and is_instance_valid(road_mesh):
+	# The registry is the ownership source of truth: test fixtures and save/load
+	# paths can temporarily mutate the logical road dictionary independently.
+	for road_mesh in _owned_road_meshes.duplicate():
+		if is_instance_valid(road_mesh):
 			_release_road_mesh(road_mesh)
+	_owned_road_meshes.clear()
 	roads.clear()
 	_road_render_chunks.clear()
 
 
-func _release_road_mesh(road_mesh: Node) -> void:
+func _register_road_mesh(road_mesh: Node3D) -> Node3D:
+	_owned_road_meshes.append(road_mesh)
+	return road_mesh
+
+
+func _release_road_mesh(road_mesh: Node3D) -> void:
 	if not is_instance_valid(road_mesh):
 		return
-	# queue_free() is deferred through SceneTree. A detached logical tile is not
-	# guaranteed to be visited during shutdown, so release it synchronously.
+	_owned_road_meshes.erase(road_mesh)
+	# queue_free() is deferred through SceneTree. Detached logical tiles and
+	# temporary preview meshes must be released synchronously.
 	if road_mesh.get_parent() == null:
 		road_mesh.free()
 	else:
@@ -226,12 +234,12 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 		var preview_node := _create_road_mesh(cell)
 		if not preview_node is MeshInstance3D:
 			if is_instance_valid(preview_node):
-				preview_node.free()
+				_release_road_mesh(preview_node)
 			continue
 		var preview_tile := preview_node as MeshInstance3D
 		var preview_mesh := preview_tile.mesh as ArrayMesh
 		if preview_mesh == null:
-			preview_tile.free()
+			_release_road_mesh(preview_tile)
 			continue
 		var tile_origin := Vector3(float(cell.x) * GRID_SIZE + GRID_HALF, 0.0, float(cell.y) * GRID_SIZE + GRID_HALF)
 		var local_transform := Transform3D(Basis.IDENTITY, tile_origin)
@@ -240,7 +248,7 @@ func update_road_preview(path: Array[Vector2i], valid: bool) -> void:
 			var material_index := _road_material_surface_index(source_material)
 			if material_index >= 0:
 				tools[material_index].append_from(preview_mesh, surface_index, local_transform)
-		preview_tile.free()
+		_release_road_mesh(preview_tile)
 	roads = original_roads
 
 	var combined_mesh := ArrayMesh.new()
@@ -598,8 +606,8 @@ func clear_roads() -> void:
 	is_road_mode = false
 	is_road_upgrade_mode = false
 	clear_road_preview()
-	for road_mesh in roads.values():
-		if road_mesh is Node and is_instance_valid(road_mesh):
+	for road_mesh in _owned_road_meshes.duplicate():
+		if is_instance_valid(road_mesh):
 			_release_road_mesh(road_mesh)
 	for chunk in _road_render_chunks.values():
 		if is_instance_valid(chunk):
@@ -836,7 +844,7 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	roads.erase(grid_pos)
 	road_levels.erase(grid_pos)
 	invalidate_road_connectivity_cache()
-	if road_mesh is Node and is_instance_valid(road_mesh):
+	if road_mesh is Node3D and is_instance_valid(road_mesh):
 		_release_road_mesh(road_mesh)
 	_refresh_road_neighborhood(grid_pos)
 	road_removed.emit(grid_pos)
@@ -924,7 +932,7 @@ func _refresh_road_mesh(grid_pos: Vector2i) -> void:
 	# Keep tile geometry detached. The visible renderer is rebuilt as a single
 	# ArrayMesh per 8x8 spatial chunk, reducing per-tile draw submission.
 	roads[grid_pos] = new_mesh
-	if old_mesh is Node and is_instance_valid(old_mesh):
+	if old_mesh is Node3D and is_instance_valid(old_mesh):
 		_release_road_mesh(old_mesh)
 
 func _road_chunk_key(grid_pos: Vector2i) -> Vector2i:
@@ -1053,7 +1061,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	# Headless gameplay tests still exercise the neighbor graph and placement
 	# rules without creating renderer resources.
 	if DisplayServer.get_name() == "headless":
-		return Node3D.new()
+		return _register_road_mesh(Node3D.new())
 
 	# The shadow row remains in the logical road graph, but has no duplicate
 	# asphalt mesh. Its vehicles use the single visible 7.4 m carriageway.
@@ -1061,7 +1069,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 		var hidden_lane := MeshInstance3D.new()
 		hidden_lane.mesh = ArrayMesh.new()
 		hidden_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		return hidden_lane
+		return _register_road_mesh(hidden_lane)
 
 	var arms := _get_tile_arms(grid_pos)
 	var tile_kind := _get_render_road_tile_kind(grid_pos)
@@ -1159,7 +1167,7 @@ func _create_road_mesh(grid_pos: Vector2i) -> Node3D:
 	# Roads are near-horizontal receiver surfaces; building/prop shadows still fall onto them.
 	# Disabling per-tile shadow casting avoids submitting every road tile to the shadow pass.
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return instance
+	return _register_road_mesh(instance)
 
 func _direction_to_world(direction: Vector2i) -> Vector3:
 	return Vector3(float(direction.x), 0.0, float(direction.y))
