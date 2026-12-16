@@ -755,12 +755,25 @@ func _ready() -> void:
 	warm_fill_light.free()
 
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
-	# The generated biome was never registered with RenderingServer, so its
-	# temporary MultiMesh resources can be released without dummy-renderer races.
+	# Keep both MultiMesh resources and their source meshes alive across node
+	# teardown. Godot 4.3's dummy renderer can otherwise query a mesh RID after
+	# the MultiMesh has begun releasing it, producing mesh_get_surface_count(null).
+	var retained_vegetation_multimeshes: Array[MultiMesh] = []
+	var retained_vegetation_meshes: Array[Mesh] = []
 	if generated_biome != null:
+		for vegetation_node in generated_biome.find_children("*", "MultiMeshInstance3D", true, false):
+			var vegetation_instance := vegetation_node as MultiMeshInstance3D
+			if vegetation_instance.multimesh != null:
+				retained_vegetation_multimeshes.append(vegetation_instance.multimesh)
+				if vegetation_instance.multimesh.mesh != null:
+					retained_vegetation_meshes.append(vegetation_instance.multimesh.mesh)
 		generated_biome.free()
 	presentation.queue_free()
 	main_instance.queue_free()
+	await get_tree().process_frame
+	retained_vegetation_multimeshes.clear()
+	await get_tree().process_frame
+	retained_vegetation_meshes.clear()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: scene roots released")
 	print("[VisualPresentationSmoke] PASS")
