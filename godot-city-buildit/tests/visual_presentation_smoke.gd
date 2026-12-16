@@ -595,11 +595,15 @@ func _ready() -> void:
 				main_instance.queue_free()
 				get_tree().quit(1)
 				return
-			for instance_index in range(batch.multimesh.instance_count):
-				var local_transform: Transform3D = batch.multimesh.get_instance_transform(instance_index)
+			var placement_transforms: Array = batch.get_meta("vegetation_transforms", [])
+			if placement_transforms.size() != batch.multimesh.instance_count:
+				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match rendered instances: %s/%s" % [ridge_suffix, batch_name])
+				main_instance.queue_free()
+				get_tree().quit(1)
+				return
+			for instance_index in range(placement_transforms.size()):
+				var local_transform: Transform3D = placement_transforms[instance_index]
 				var world_position := batch.to_global(local_transform.origin)
-				if ridge_suffix == "EastPerimeter" and instance_index == 0:
-					print("[VisualPresentationSmoke] East batch transform %s: local=%s node=%s world=%s count=%d" % [batch_name, str(local_transform.origin), str(batch.transform), str(world_position), batch.multimesh.instance_count])
 				var world_cell := Vector2i(floori(world_position.x / BuildManager.GRID_SIZE), floori(world_position.z / BuildManager.GRID_SIZE))
 				if LandExpansionManager.is_cell_inside_coastal_build_boundary(world_cell):
 					push_error("[VisualPresentationSmoke] Natural vegetation overlaps permanently expandable/buildable land: %s/%s/%d" % [ridge_suffix, batch_name, instance_index])
