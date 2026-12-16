@@ -356,27 +356,26 @@ func _create_tunnel_crown_backfill(
 	spring_height: float,
 	crown_height: float
 ) -> void:
-	# Close the tunnel sightline with a local rock cross-section that reaches
-	# the actual ridge surface. The former 136 m-wide face was placed only
-	# 0.35 m from the ridge edge and sampled the ridge's center height profile;
-	# that projected a tall, flat slab onto the perimeter. This face is narrow
-	# and sits 18 m into the ridge, where its top follows the real heightfield.
-	const FACE_MARGIN := 10.0
-	const FACE_COLUMNS := 48
-	const FACE_ROWS := 20
-	const INSET_FROM_EDGE := 18.0
+	# Build the exposed end-cap of the ridge, not a small floating patch.
+	# Its silhouette is sampled from the real mountain cross-section just
+	# behind the edge; shallow deterministic relief breaks the planar look.
+	const FACE_COLUMNS := 144
+	const FACE_ROWS := 56
+	const APERTURE_COLUMNS := 160
+	const PROFILE_INSET := 18.0
+	const EDGE_REVEAL := 1.0
 	var inward_sign := 1.0 if str(wall.name) == "NorthPerimeter" else -1.0
 	var depth := float(wall.depth)
-	var local_face_z := inward_sign * (depth * 0.5 - INSET_FROM_EDGE)
-	var face_depth_ratio := local_face_z / depth + 0.5
 	var width := float(wall.width)
-	var face_half_width := half_width + FACE_MARGIN
 	var height := float(wall.height)
+	var profile_z := inward_sign * (depth * 0.5 - PROFILE_INSET)
+	var profile_depth_ratio := profile_z / depth + 0.5
+	var face_z := inward_sign * (depth * 0.5 - EDGE_REVEAL)
 	var x_samples: Array[float] = []
 	for column in range(FACE_COLUMNS + 1):
-		x_samples.append(center_x - face_half_width + 2.0 * face_half_width * float(column) / float(FACE_COLUMNS))
-	for column in range(161):
-		x_samples.append(center_x - half_width - 1.0 + (2.0 * half_width + 2.0) * float(column) / 160.0)
+		x_samples.append(lerpf(-width * 0.5, width * 0.5, float(column) / float(FACE_COLUMNS)))
+	for column in range(APERTURE_COLUMNS + 1):
+		x_samples.append(lerpf(center_x - half_width - 1.5, center_x + half_width + 1.5, float(column) / float(APERTURE_COLUMNS)))
 	x_samples.sort()
 	var unique_x: Array[float] = []
 	for sample_x in x_samples:
@@ -386,12 +385,18 @@ func _create_tunnel_crown_backfill(
 	var colors := PackedColorArray()
 	for sample_x in unique_x:
 		var u := clampf(sample_x / width + 0.5, 0.0, 1.0)
-		var local_top := height * _mountain_height_ratio(u, face_depth_ratio, seed_value)
+		var local_top := height * _mountain_height_ratio(u, profile_depth_ratio, seed_value)
 		for row in range(FACE_ROWS + 1):
 			var vertical_ratio := float(row) / float(FACE_ROWS)
 			var y := vertical_ratio * local_top
-			vertices.append(Vector3(sample_x, y, local_face_z))
-			colors.append(_mountain_color(vertical_ratio * (local_top / height), u, face_depth_ratio, seed_value))
+			var relief_envelope := sin(vertical_ratio * PI) * sin(u * PI)
+			var rock_relief := relief_envelope * (
+				sin(u * 91.0 + vertical_ratio * 37.0 + float(seed_value) * 0.13) * 0.72
+				+ cos(u * 47.0 - vertical_ratio * 63.0 + float(seed_value) * 0.07) * 0.38
+			)
+			var z := face_z + inward_sign * rock_relief
+			vertices.append(Vector3(sample_x, y, z))
+			colors.append(_mountain_color(vertical_ratio * (local_top / height), u, profile_depth_ratio, seed_value))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for column in range(unique_x.size() - 1):
@@ -400,30 +405,30 @@ func _create_tunnel_crown_backfill(
 			var b := a + FACE_ROWS + 1
 			var c := a + 1
 			var d := b + 1
-			# The outward-facing winding is opposite on the north and south
-			# perimeter walls. Keep generated normals facing away from the ridge.
-			var face_triangles := [[a, c, b], [b, c, d]] if inward_sign > 0.0 else [[a, b, c], [c, b, d]]
-			for triangle in face_triangles:
+			var triangles := [[a, c, b], [b, c, d]] if inward_sign > 0.0 else [[a, b, c], [c, b, d]]
+			for triangle in triangles:
 				var p0: Vector3 = vertices[triangle[0]]
 				var p1: Vector3 = vertices[triangle[1]]
 				var p2: Vector3 = vertices[triangle[2]]
-				if _triangle_inside_tunnel_aperture(p0, p1, p2, center_x, half_width, spring_height, crown_height):
+				if _triangle_centroid_inside_tunnel_aperture(p0, p1, p2, center_x, half_width, spring_height, crown_height):
 					continue
+				var facet_tint := 0.94 + 0.12 * absf(sin(float(column * 17 + row * 29 + seed_value) * 0.173))
 				for vertex_index in triangle:
-					surface.set_color(colors[vertex_index])
+					surface.set_color(colors[vertex_index] * facet_tint)
 					surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
-	var backfill := MeshInstance3D.new()
-	backfill.name = "TunnelCrownMountainBackfill_%s" % ("North" if inward_sign > 0.0 else "South")
-	backfill.mesh = surface.commit()
+	var end_cap := MeshInstance3D.new()
+	end_cap.name = "TunnelCrownMountainEndCap_%s" % ("North" if inward_sign > 0.0 else "South")
+	end_cap.mesh = surface.commit()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 1.0
+	material.metallic = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	backfill.material_override = material
-	backfill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ridge.add_child(backfill)
+	end_cap.material_override = material
+	end_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ridge.add_child(end_cap)
 
 func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_value: int) -> void:
 	# One compact low-poly tree batch per ridge; instances are baked into the
@@ -617,26 +622,43 @@ func _triangle_inside_tunnel_aperture(
 	return false
 
 
+func _triangle_centroid_inside_tunnel_aperture(
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	center_x: float,
+	half_width: float,
+	spring_height: float,
+	crown_height: float
+) -> bool:
+	if half_width <= 0.0:
+		return false
+	var centroid := (a + b + c) / 3.0
+	var normalized_x := absf(centroid.x - center_x) / half_width
+	if normalized_x >= 1.0:
+		return false
+	var arch_height := spring_height + (crown_height - spring_height) * sqrt(maxf(0.0, 1.0 - normalized_x * normalized_x))
+	return centroid.y < arch_height
+
+
 func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_value: int) -> Color:
 	var base: Color
 	if height_ratio < 0.18:
-		base = Color("#3E5D3F").lerp(Color("#4A5542"), height_ratio / 0.18)
+		base = Color("#405D3C").lerp(Color("#4B6343"), height_ratio / 0.18)
 	elif height_ratio < 0.40:
-		base = Color("#4A5542").lerp(Color("#55564B"), (height_ratio - 0.18) / 0.22)
+		base = Color("#4B6343").lerp(Color("#59664B"), (height_ratio - 0.18) / 0.22)
 	elif height_ratio < 0.70:
-		base = Color("#55564B").lerp(Color("#66645A"), (height_ratio - 0.40) / 0.30)
+		base = Color("#59664B").lerp(Color("#68715A"), (height_ratio - 0.40) / 0.30)
 	else:
-		base = Color("#66645A").lerp(Color("#777365"), (height_ratio - 0.70) / 0.30)
-	# Sparse deterministic mineral/soil variation prevents a single flat color
-	# band while remaining baked into vertex colors (no runtime textures).
-	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.040
-	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.024
-	# Subtle slanted strata and weathered rock bands add geological variation.
-	var strata := sin(u * 21.0 + depth_ratio * 7.0 + height_ratio * 34.0 + float(seed_value) * 0.05) * 0.018
+		base = Color("#68715A").lerp(Color("#777966"), (height_ratio - 0.70) / 0.30)
+	# Fine mineral variation is subdued; broad green-brown transitions carry
+	# the mountain palette without the former pale grey/white cast.
+	var mineral_variation := sin(u * 37.0 + depth_ratio * 19.0 + float(seed_value) * 0.17) * 0.022
+	var warm_cool_variation := cos(u * 17.0 - depth_ratio * 29.0 + float(seed_value) * 0.11) * 0.012
+	var strata := sin(u * 21.0 + depth_ratio * 7.0 + height_ratio * 34.0 + float(seed_value) * 0.05) * 0.010
 	return Color(
 		clampf(base.r + mineral_variation + warm_cool_variation + strata, 0.0, 1.0),
-		clampf(base.g + mineral_variation * 0.72 + strata * 0.72, 0.0, 1.0),
-		clampf(base.b + mineral_variation * 0.38 - warm_cool_variation * 0.35 + strata * 0.48, 0.0, 1.0),
+		clampf(base.g + mineral_variation * 0.90 + strata * 0.80, 0.0, 1.0),
+		clampf(base.b + mineral_variation * 0.42 - warm_cool_variation * 0.25 + strata * 0.40, 0.0, 1.0),
 		1.0
 	)
-

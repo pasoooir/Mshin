@@ -44,21 +44,23 @@ func _initialize() -> void:
 	# backfill's geometry contract without instantiating renderer resources;
 	# the actual mountain mesh is built and visually accepted in the WebGL job.
 	var backfill_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
-	_expect(backfill_source.contains("const FACE_MARGIN := 10.0") and backfill_source.contains("const FACE_COLUMNS := 48") and backfill_source.contains("const FACE_ROWS := 20"), "The tunnel backfill must use a narrow rock shoulder with adequate vertical subdivision.")
-	_expect(backfill_source.contains("const INSET_FROM_EDGE := 18.0") and backfill_source.contains("depth * 0.5 - INSET_FROM_EDGE") and backfill_source.contains("var face_depth_ratio := local_face_z / depth + 0.5") and backfill_source.contains("var face_triangles :=") and backfill_source.contains("if inward_sign > 0.0 else") and backfill_source.contains("ridge.add_child(backfill)"), "The backfill must sit 18 m inside the ridge and sample the matching mountain cross-section.")
-	_expect(backfill_source.contains("_triangle_inside_tunnel_aperture(p0, p1, p2") and backfill_source.contains("TunnelCrownMountainBackfill_"), "The backfill must preserve an arch-shaped tunnel opening and be generated for both portals.")
+	_expect(backfill_source.contains("const FACE_COLUMNS := 144") and backfill_source.contains("const FACE_ROWS := 56") and backfill_source.contains("const APERTURE_COLUMNS := 160"), "The tunnel end cap must use a full-width, subdivided mountain cross-section rather than a narrow rectangular patch.")
+	_expect(backfill_source.contains("const PROFILE_INSET := 18.0") and backfill_source.contains("const EDGE_REVEAL := 1.0") and backfill_source.contains("var profile_depth_ratio := profile_z / depth + 0.5"), "The exposed mountain end cap must sit at the ridge edge and derive its silhouette from the matching inset profile.")
+	_expect(backfill_source.contains("var rock_relief :=") and backfill_source.contains("TunnelCrownMountainEndCap_"), "The tunnel crown end cap must carry low-amplitude three-dimensional rock relief.")
+	_expect(backfill_source.contains("_triangle_centroid_inside_tunnel_aperture(p0, p1, p2") and backfill_source.contains("var triangles :="), "The end cap must preserve the complete arch-shaped tunnel clearance on both opposing faces.")
 	var portal_u := (-425.0 / 1780.0) + 0.5
 	var north_face_depth_ratio := 0.5 + (65.0 - 18.0) / 130.0
 	var south_face_depth_ratio := 0.5 - (65.0 - 18.0) / 130.0
 	var north_backfill_top := 122.0 * float(biome.call("_mountain_height_ratio", portal_u, north_face_depth_ratio, 1910))
 	var south_backfill_top := 122.0 * float(biome.call("_mountain_height_ratio", portal_u, south_face_depth_ratio, 1910))
-	_expect(north_backfill_top > 30.0 and south_backfill_top > 30.0, "Both inset backfill profiles must rise substantially above the 13 m arch crown.")
-	_expect(18.5 + 10.0 > 18.5 + 1.0 and 18.5 + 10.0 < 68.0, "The rock shoulders must extend beyond the aperture without recreating the former 136 m slab.")
+	_expect(north_backfill_top > 30.0 and south_backfill_top > 30.0, "Both mountain end-cap profiles must rise substantially above the 13 m arch crown.")
+	_expect(backfill_source.contains('Color("#405D3C")') and backfill_source.contains('Color("#777966")'), "Mountain surfaces must use the revised spring-green and earthy rock palette rather than pale grey stone.");
+
 	tunnel_mesh = null
 	biome.free()
 	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_expect(coastal_source.contains('wall_name in ["NorthPerimeter", "SouthPerimeter"]') and coastal_source.contains("_triangle_inside_tunnel_aperture"), "Only the north/south mountain faces may be cut for the two highway portals.")
-	_expect(coastal_source.contains("_create_tunnel_crown_backfill") and coastal_source.contains("TunnelCrownMountainBackfill_"), "Both tunnel mouths must include an integrated mountain crown backfill above the arch.")
+	_expect(coastal_source.contains("_create_tunnel_crown_backfill") and coastal_source.contains("TunnelCrownMountainEndCap_"), "Both tunnel mouths must include an integrated mountain crown backfill above the arch.")
 	_expect(is_equal_approx(HighwaySystemScript.SHOULDER_WIDTH, 1.5), "Motorway shoulder width must not change.")
 
 	var full_edge := HighwaySystemScript.get_edge_line_ranges(1, 12.95)
