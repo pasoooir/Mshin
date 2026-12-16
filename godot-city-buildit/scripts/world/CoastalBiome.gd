@@ -367,9 +367,14 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		# Keep the existing slope-tree batch clear of both highway tunnel bores.
 		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 28.0:
 			local_x = -425.0 + (28.0 if local_x >= -425.0 else -28.0)
-		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0:
-			# Keep slope-tree instances out of the navigable water opening.
-			local_x = STRAIT_CENTER_LOCAL_X + (STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 14.0 if local_x >= STRAIT_CENTER_LOCAL_X else -(STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 14.0))
+		elif str(wall.name) == "EastPerimeter":
+			# Keep every tree outside the complete inlet plus a crown-width margin.
+			# Test the final value unconditionally; the opening is centered at
+			# local X=22 and spans 72m plus 18m shoulders on either side.
+			var inlet_clearance := STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0
+			if absf(local_x - STRAIT_CENTER_LOCAL_X) <= inlet_clearance:
+				var safe_side := -1.0 if local_x < STRAIT_CENTER_LOCAL_X else 1.0
+				local_x = STRAIT_CENTER_LOCAL_X + safe_side * (inlet_clearance + 18.0)
 		# Portal/strait clearance can move a sample along the ridge. Re-sample
 		# the exact sculpted surface at its final X coordinate so trunks and
 		# crowns remain grounded instead of retaining the pre-shift height.
