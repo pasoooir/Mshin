@@ -170,7 +170,7 @@ jobs:
       - name: End-to-end gameplay integration test
         run: |
           set -o pipefail
-          timeout 90s godot --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
+          timeout 90s godot --verbose --headless --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-gameplay.log
           if grep -q "SCRIPT ERROR" /tmp/godot-gameplay.log; then exit 1; fi
           if grep -Fq "ERROR: [GameplaySmoke]" /tmp/godot-gameplay.log; then exit 1; fi
           if grep -E '^ERROR:' /tmp/godot-gameplay.log; then
