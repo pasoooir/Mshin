@@ -344,18 +344,20 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	crown_material.vertex_color_use_as_albedo = true
 	var trunks := MultiMeshInstance3D.new()
 	trunks.name = "MountainSlopeTreeTrunks"
-	trunks.multimesh = MultiMesh.new()
-	trunks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	trunks.multimesh.mesh = trunk_mesh
-	trunks.multimesh.instance_count = TREE_COUNT
+	var trunk_multimesh := MultiMesh.new()
+	trunk_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_multimesh.mesh = trunk_mesh
+	trunk_multimesh.instance_count = TREE_COUNT
+	trunks.multimesh = trunk_multimesh
 	trunks.material_override = trunk_material
 	var crowns := MultiMeshInstance3D.new()
 	crowns.name = "MountainSlopeTreeCrowns"
-	crowns.multimesh = MultiMesh.new()
-	crowns.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	crowns.multimesh.use_colors = true
-	crowns.multimesh.mesh = crown_mesh
-	crowns.multimesh.instance_count = TREE_COUNT
+	var crown_multimesh := MultiMesh.new()
+	crown_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	crown_multimesh.use_colors = true
+	crown_multimesh.mesh = crown_mesh
+	crown_multimesh.instance_count = TREE_COUNT
+	crowns.multimesh = crown_multimesh
 	crowns.material_override = crown_material
 	for index in range(TREE_COUNT):
 		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
@@ -383,12 +385,12 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
-		trunks.multimesh.set_instance_transform(index, Transform3D(trunk_basis, trunk_origin))
+		trunk_multimesh.set_instance_transform(index, Transform3D(trunk_basis, trunk_origin))
 		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
-		crowns.multimesh.set_instance_transform(index, Transform3D(crown_basis, crown_origin))
+		crown_multimesh.set_instance_transform(index, Transform3D(crown_basis, crown_origin))
 		var green := Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0)
-		crowns.multimesh.set_instance_color(index, green)
+		crown_multimesh.set_instance_color(index, green)
 	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(trunks)
@@ -460,14 +462,15 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 		shrub_mesh.rings = 3
 		var shrub_batch := MultiMeshInstance3D.new()
 		shrub_batch.name = "MountainSlopeWildShrubBatch"
-		shrub_batch.multimesh = MultiMesh.new()
-		shrub_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		shrub_batch.multimesh.use_colors = true
-		shrub_batch.multimesh.mesh = shrub_mesh
-		shrub_batch.multimesh.instance_count = shrub_transforms.size()
+		var shrub_multimesh := MultiMesh.new()
+		shrub_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		shrub_multimesh.use_colors = true
+		shrub_multimesh.mesh = shrub_mesh
+		shrub_multimesh.instance_count = shrub_transforms.size()
+		shrub_batch.multimesh = shrub_multimesh
 		for index in range(shrub_transforms.size()):
-			shrub_batch.multimesh.set_instance_transform(index, shrub_transforms[index])
-			shrub_batch.multimesh.set_instance_color(index, shrub_colors[index])
+			shrub_multimesh.set_instance_transform(index, shrub_transforms[index])
+			shrub_multimesh.set_instance_color(index, shrub_colors[index])
 		var shrub_material := StandardMaterial3D.new()
 		shrub_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		shrub_material.vertex_color_use_as_albedo = true
@@ -480,14 +483,15 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 	if not grass_transforms.is_empty():
 		var grass_batch := MultiMeshInstance3D.new()
 		grass_batch.name = "MountainSlopeWildGrassBatch"
-		grass_batch.multimesh = MultiMesh.new()
-		grass_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		grass_batch.multimesh.use_colors = true
-		grass_batch.multimesh.mesh = _build_wild_grass_tuft_mesh()
-		grass_batch.multimesh.instance_count = grass_transforms.size()
+		var grass_multimesh := MultiMesh.new()
+		grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		grass_multimesh.use_colors = true
+		grass_multimesh.mesh = _build_wild_grass_tuft_mesh()
+		grass_multimesh.instance_count = grass_transforms.size()
+		grass_batch.multimesh = grass_multimesh
 		for index in range(grass_transforms.size()):
-			grass_batch.multimesh.set_instance_transform(index, grass_transforms[index])
-			grass_batch.multimesh.set_instance_color(index, grass_colors[index])
+			grass_multimesh.set_instance_transform(index, grass_transforms[index])
+			grass_multimesh.set_instance_color(index, grass_colors[index])
 		var grass_material := StandardMaterial3D.new()
 		grass_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		grass_material.vertex_color_use_as_albedo = true
