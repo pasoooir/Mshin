@@ -69,7 +69,7 @@ func build() -> void:
 			var yaw := PI if side_sign > 0.0 else 0.0
 			var basis := Basis(Vector3.UP, yaw)
 			var pole_x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * POLE_X_OFFSET
-			var head_offset := Vector3(-side_sign * ARM_REACH, POLE_HEIGHT - 0.24, 0.0)
+			var head_offset := Vector3(ARM_REACH, POLE_HEIGHT - 0.24, 0.0)
 			fixture_multimesh.set_instance_transform(
 				index,
 				Transform3D(basis, Vector3(pole_x, 0.0, POLE_Z_POSITIONS[index]) + basis * head_offset)
