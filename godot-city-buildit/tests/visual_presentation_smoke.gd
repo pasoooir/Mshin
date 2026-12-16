@@ -563,14 +563,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var live_biome := runtime_world.get_node_or_null("CoastalBiome") as Node3D
+	var generated_biome: Node3D = null
 	if live_biome.get_child_count() == 0:
-		# Headless WorldPresentation intentionally inserts empty marker nodes.
-		# Build the real biome under that marker so this test exercises the same
-		# procedural ridge and vegetation code as the rendered game.
-		live_biome.free()
-		var generated_biome = CoastalBiomeScript.new()
+		# The headless world contains an empty marker. Generate the same authored
+		# biome hierarchy off-tree: the dummy renderer cannot safely register and
+		# tear down these temporary MultiMesh resources during a smoke test.
+		# Node3D transforms and placement metadata remain fully testable off-tree.
+		generated_biome = CoastalBiomeScript.new()
 		generated_biome.name = "CoastalBiome"
-		runtime_world.add_child(generated_biome)
 		generated_biome.build(runtime_world)
 		live_biome = generated_biome
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
@@ -728,20 +728,12 @@ func _ready() -> void:
 	warm_fill_light.free()
 
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
-	# Retain the generated source meshes until the dummy renderer has processed
-	# removal of every MultiMesh instance that references them.
-	var retained_vegetation_meshes: Array[Mesh] = []
-	for vegetation_node in presentation.find_children("*", "MultiMeshInstance3D", true, false):
-		var vegetation_instance := vegetation_node as MultiMeshInstance3D
-		if vegetation_instance.multimesh != null and vegetation_instance.multimesh.mesh != null:
-			retained_vegetation_meshes.append(vegetation_instance.multimesh.mesh)
-	# Free each scene root once. Individually freeing renderer-owned child meshes
-	# before their MultiMesh parents can race the headless dummy renderer teardown.
+	# The generated biome was never registered with RenderingServer, so its
+	# temporary MultiMesh resources can be released without dummy-renderer races.
+	if generated_biome != null:
+		generated_biome.free()
 	presentation.queue_free()
 	main_instance.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	retained_vegetation_meshes.clear()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: scene roots released")
 	print("[VisualPresentationSmoke] PASS")
