@@ -789,6 +789,16 @@ func _ready() -> void:
 		return
 	warm_fill_light.free()
 
+	# Release every standalone ArrayMesh returned by the geometry probes before
+	# quitting. They are RefCounted resources, not scene children, so freeing the
+	# scene roots alone does not release the references held by this coroutine.
+	ocean_mesh = null
+	shallow_mesh = null
+	production_shallow_mesh = null
+	wide_ocean = null
+	sandy_beach_mesh = null
+	shoreline_foam_mesh = null
+	print("[VisualPresentationSmoke] cleanup: standalone validation meshes released")
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
 	# The headless path creates only placement records, so teardown has no
 	# renderer-owned MultiMesh RIDs to release.
