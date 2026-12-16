@@ -2951,7 +2951,19 @@ func _test_camera_touch_gesture_integration() -> void:
 func _test_road_gateway_connectivity(road_system) -> void:
 	print("[GameplaySmokeTrace] ENTER _test_road_gateway_connectivity")
 	var saved_simoleons := EconomyManager.simoleons
+	var previous_detached_road_meshes: Array = []
+	for road_mesh in road_system.roads.values():
+		if road_mesh is Node:
+			previous_detached_road_meshes.append(road_mesh)
 	road_system.clear_roads()
+	for road_mesh in previous_detached_road_meshes:
+		_check(not is_instance_valid(road_mesh), "Clearing the road registry must synchronously free detached logical road mesh nodes.")
+	road_system.seed_starter_access(true)
+	var detached_registry_probe = road_system.roads.get(Vector2i(-23, -1))
+	_check(detached_registry_probe is Node3D, "The seeded Gateway fixture must own a detached logical road mesh for cleanup validation.")
+	road_system.roads.erase(Vector2i(-23, -1))
+	road_system.clear_roads()
+	_check(not is_instance_valid(detached_registry_probe), "RoadSystem must release every owned detached mesh even when a test or save fixture removes its dictionary entry.")
 	road_system.seed_starter_access(true)
 	_check(road_system.roads.size() == RoadSystemScript.STARTER_ACCESS_LOGICAL_CELL_COUNT, "A fresh city must seed exactly one physical starter-road tile across the paired routing rows.")
 	_check(road_system.is_starter_access_cell(Vector2i(-23, -1)) and not road_system.is_starter_access_cell(Vector2i(-22, -1)), "The first player-buildable road cell must begin immediately after the two-tile starter entrance.")
@@ -5411,6 +5423,11 @@ func _test_residential_six_stage_visual_growth() -> void:
 			# test active and validate the production geometry builders structurally.
 			var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 			_check(building_source.contains("func _build_residential(") and building_source.contains("func _build_manhattan_art_deco_crown(") and building_source.contains("Six static meshes keep the crown readable"), "Residential stages must retain their production mesh builders and Manhattan crown design.")
+			# mesh_root is a separately allocated Node3D in this fixture, not a
+			# child owned by Building. Release it explicitly before freeing probe.
+			if is_instance_valid(probe.mesh_root) and probe.mesh_root.get_parent() != probe:
+				probe.mesh_root.free()
+			probe.mesh_root = null
 			probe.free()
 			continue
 		probe._build_residential(3.4, 3.4, base_height, Color(0.72, 0.66, 0.54))
@@ -6389,6 +6406,9 @@ func _test_audio_manager_contract() -> void:
 	_check(not audio_source.contains("_music_player") and not audio_source.contains("_ambient_player") and not audio_source.contains("func set_music_enabled"), "AudioManager must contain no background music or ambience player path.")
 	AudioManager._play_effect("ui_click")
 	_check(AudioManager._effect_streams.has("ui_click"), "A short UI effect must be generated on demand when first requested.")
+	if DisplayServer.get_name() == "headless":
+		for player in AudioManager._effect_players:
+			_check(not player.playing, "Headless smoke tests must not create inaudible native audio playback instances.")
 	_check(BuildManager.is_connected("construction_started", Callable(AudioManager, "_on_construction_started")), "Construction start events must be connected to the audio service.")
 	_check(BuildManager.is_connected("construction_finished", Callable(AudioManager, "_on_construction_finished")), "Construction completion events must be connected to the audio service.")
 	_check(ProductionManager.is_connected("item_produced", Callable(AudioManager, "_on_item_produced")), "Collected production items must trigger the audio service.")
@@ -8193,10 +8213,13 @@ func _run_gameplay_test() -> void:
 	BuildManager.buildings.clear()
 	BuildManager.building_cells.clear()
 	BuildManager.factory_count = 0
+	var saved_road_mesh_nodes: Array[Node] = []
 	for road_mesh in road_system.roads.values():
-		if is_instance_valid(road_mesh):
-			road_mesh.queue_free()
-	road_system.roads.clear()
+		if road_mesh is Node and is_instance_valid(road_mesh):
+			saved_road_mesh_nodes.append(road_mesh)
+	road_system.clear_roads()
+	for road_mesh in saved_road_mesh_nodes:
+		_check(not is_instance_valid(road_mesh), "Save/load fixture must synchronously release detached road mesh nodes before restoring the saved road graph.")
 	await get_tree().process_frame
 	GameManager.experience = 0
 	_check(SaveManager.load_game(), "SaveManager could not restore the saved city.")

@@ -57,10 +57,22 @@ jobs:
           python -m pip install --disable-pip-version-check yamllint
           yamllint -d "{extends: relaxed, rules: {line-length: disable, truthy: disable}}" .github/workflows server/docker-compose.yml
 
-      - name: Validate GitHub Actions workflow semantics
-        uses: rhysd/actionlint@v1.7.7
+      - name: Set up Go for actionlint
+        uses: actions/setup-go@v5
         with:
-          args: -color
+          go-version: "1.23"
+
+      - name: Install actionlint and ShellCheck without Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Validate GitHub Actions workflow semantics
+        run: actionlint -color
 
       - name: Test Cloudflare Worker and shared API
         working-directory: cloudflare-auth

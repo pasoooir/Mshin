@@ -26,6 +26,22 @@ var _effect_streams: Dictionary = {}
 var _next_effect_player := 0
 
 
+func _exit_tree() -> void:
+	# AudioStreamPlayer keeps its active AudioStreamPlayback alive independently
+	# of the scene tree. Stop playback and release both player and cache references
+	# before the autoload is destroyed so shutdown does not leave ObjectDB resources.
+	var tree := get_tree()
+	var node_added_callback := Callable(self, "_on_node_added")
+	if tree != null and tree.node_added.is_connected(node_added_callback):
+		tree.node_added.disconnect(node_added_callback)
+	for player in _effect_players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	_effect_players.clear()
+	_effect_streams.clear()
+
+
 func _ready() -> void:
 	_settings_save_timer = Timer.new()
 	_settings_save_timer.name = "SettingsSaveDebounce"
@@ -162,6 +178,10 @@ func _play_effect(effect_id: String) -> void:
 		return
 	if not _effect_streams.has(effect_id):
 		_effect_streams[effect_id] = _generate_effect_stream(effect_id, float(EFFECT_DURATIONS[effect_id]))
+	# Headless CI has no audible output device. Avoid creating native playback
+	# instances there while still exercising effect generation and cache behavior.
+	if DisplayServer.get_name() == "headless":
+		return
 	var player := _effect_players[_next_effect_player]
 	_next_effect_player = (_next_effect_player + 1) % _effect_players.size()
 	player.stop()
