@@ -56,6 +56,13 @@ func _run() -> void:
 				push_error("[HighwayLightingSmoke] Physical pole bases must stay beyond the shoulder safety edge")
 				quit(1)
 				return
+	for batch in pole_batches:
+		var pole_batch := batch as MultiMeshInstance3D
+		var pole_material := pole_batch.material_override as StandardMaterial3D
+		if pole_material == null or pole_material.metallic < 0.7 or pole_material.roughness > 0.5:
+			push_error("[HighwayLightingSmoke] Steel poles must use the shared metallic industrial material")
+			quit(1)
+			return
 	if lights.size() != 12:
 		push_error("[HighwayLightingSmoke] Expected exactly twelve shadowless motorway illumination lights; got %d" % lights.size())
 		quit(1)
