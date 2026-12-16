@@ -344,6 +344,8 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	crown_material.vertex_color_use_as_albedo = true
 	var trunks := MultiMeshInstance3D.new()
 	trunks.name = "MountainSlopeTreeTrunks"
+	var trunk_transforms: Array[Transform3D] = []
+	var crown_transforms: Array[Transform3D] = []
 	var trunk_multimesh := MultiMesh.new()
 	trunk_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	trunk_multimesh.mesh = trunk_mesh
@@ -385,12 +387,20 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
-		trunk_multimesh.set_instance_transform(index, Transform3D(trunk_basis, trunk_origin))
+		var trunk_transform := Transform3D(trunk_basis, trunk_origin)
+		trunk_transforms.append(trunk_transform)
+		trunk_multimesh.set_instance_transform(index, trunk_transform)
 		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
-		crown_multimesh.set_instance_transform(index, Transform3D(crown_basis, crown_origin))
+		var crown_transform := Transform3D(crown_basis, crown_origin)
+		crown_transforms.append(crown_transform)
+		crown_multimesh.set_instance_transform(index, crown_transform)
 		var green := Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0)
 		crown_multimesh.set_instance_color(index, green)
+	# Keep the authored placement data available to headless validation.
+	# The dummy renderer does not expose reliable MultiMesh readback transforms.
+	trunks.set_meta("vegetation_transforms", trunk_transforms)
+	crowns.set_meta("vegetation_transforms", crown_transforms)
 	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(trunks)
@@ -462,6 +472,7 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 		shrub_mesh.rings = 3
 		var shrub_batch := MultiMeshInstance3D.new()
 		shrub_batch.name = "MountainSlopeWildShrubBatch"
+		shrub_batch.set_meta("vegetation_transforms", shrub_transforms)
 		var shrub_multimesh := MultiMesh.new()
 		shrub_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		shrub_multimesh.use_colors = true
@@ -483,6 +494,7 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 	if not grass_transforms.is_empty():
 		var grass_batch := MultiMeshInstance3D.new()
 		grass_batch.name = "MountainSlopeWildGrassBatch"
+		grass_batch.set_meta("vegetation_transforms", grass_transforms)
 		var grass_multimesh := MultiMesh.new()
 		grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		grass_multimesh.use_colors = true
