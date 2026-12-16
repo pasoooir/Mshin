@@ -97,6 +97,10 @@ func _set_if_supported(target: Object, property_name: String, value: Variant) ->
 
 
 func _create_grass_base_plane() -> void:
+	# Headless validation does not render terrain; avoid allocating Mesh RIDs
+	# that Godot 4.3's dummy backend cannot safely release.
+	if DisplayServer.get_name() == "headless":
+		return
 	var ground := MeshInstance3D.new()
 	ground.name = "EmeraldGrassBasePlane"
 	var plane := PlaneMesh.new()
@@ -188,14 +192,25 @@ func _create_mountain_backdrop() -> void:
 ]
 
 	for wall in perimeter_walls:
-		var ridge := MeshInstance3D.new()
-		ridge.name = "MountainRange%sLayer1" % wall.name
 		var wall_position: Vector3 = wall.position
-		ridge.position = Vector3(
+		var ridge_position := Vector3(
 			wall_position.x,
 			_terrain_height_at(wall_position.x, wall_position.z),
 			wall_position.z
 		)
+		if DisplayServer.get_name() == "headless":
+			# Keep the real ridge transform hierarchy for placement validation,
+			# but do not allocate procedural MeshInstance3D/ArrayMesh resources.
+			var ridge_record := Node3D.new()
+			ridge_record.name = "MountainRange%sLayer1" % wall.name
+			ridge_record.position = ridge_position
+			ridge_record.rotation.y = float(wall.yaw)
+			add_child(ridge_record)
+			_create_mountain_slope_trees(ridge_record, wall, int(wall.width) + int(wall.depth))
+			continue
+		var ridge := MeshInstance3D.new()
+		ridge.name = "MountainRange%sLayer1" % wall.name
+		ridge.position = ridge_position
 		ridge.rotation.y = float(wall.yaw)
 		var wall_name := str(wall.name)
 		var has_tunnel_aperture := wall_name in ["NorthPerimeter", "SouthPerimeter"]
@@ -316,7 +331,7 @@ func _create_tunnel_crown_backfill(
 	end_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(end_cap)
 
-func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_value: int) -> void:
+func _create_mountain_slope_trees(ridge: Node3D, wall: Dictionary, seed_value: int) -> void:
 	# One compact low-poly tree batch per ridge; instances are baked into the
 	# existing mountain slope and cast no shadows to keep mobile rendering cheap.
 	const TREE_COUNT := 12
