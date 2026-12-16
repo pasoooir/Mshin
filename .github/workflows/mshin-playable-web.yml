@@ -1041,6 +1041,7 @@ jobs:
             { label: 'day', hours: 12, minimumEnergy: 0, maximumEnergy: 0.02 },
             { label: 'night', hours: 0, minimumEnergy: 7.9, maximumEnergy: 8.05 }
           ];
+          let dayRoadPixelMetrics = null;
           for (const lightingCase of highwayLightingCases) {
             stageLog('loading highway lighting capture: ' + lightingCase.label);
             const lightingGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
@@ -1104,9 +1105,9 @@ jobs:
             });
             lightingState.road_pixels = roadPixelMetrics;
             console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
-            if (lightingCase.label === 'day') window.__mshinDayRoadPixelMetrics = roadPixelMetrics;
+            if (lightingCase.label === 'day') dayRoadPixelMetrics = roadPixelMetrics;
             if (lightingCase.label === 'night') {
-              const dayMetrics = await page.evaluate(() => window.__mshinDayRoadPixelMetrics || null);
+              const dayMetrics = dayRoadPixelMetrics;
               if (!dayMetrics
                 || roadPixelMetrics.west_carriageway_mean_luma < dayMetrics.west_carriageway_mean_luma + 8
                 || roadPixelMetrics.east_carriageway_mean_luma < dayMetrics.east_carriageway_mean_luma + 8) {
