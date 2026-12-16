@@ -2959,6 +2959,12 @@ func _test_road_gateway_connectivity(road_system) -> void:
 	for road_mesh in previous_detached_road_meshes:
 		_check(not is_instance_valid(road_mesh), "Clearing the road registry must synchronously free detached logical road mesh nodes.")
 	road_system.seed_starter_access(true)
+	var detached_registry_probe = road_system.roads.get(Vector2i(-23, -1))
+	_check(detached_registry_probe is Node3D, "The seeded Gateway fixture must own a detached logical road mesh for cleanup validation.")
+	road_system.roads.erase(Vector2i(-23, -1))
+	road_system.clear_roads()
+	_check(not is_instance_valid(detached_registry_probe), "RoadSystem must release every owned detached mesh even when a test or save fixture removes its dictionary entry.")
+	road_system.seed_starter_access(true)
 	_check(road_system.roads.size() == RoadSystemScript.STARTER_ACCESS_LOGICAL_CELL_COUNT, "A fresh city must seed exactly one physical starter-road tile across the paired routing rows.")
 	_check(road_system.is_starter_access_cell(Vector2i(-23, -1)) and not road_system.is_starter_access_cell(Vector2i(-22, -1)), "The first player-buildable road cell must begin immediately after the two-tile starter entrance.")
 	_check(not road_system.has_player_built_roads(), "The shortened permanent entrance alone must not count as player-built road progress.")
