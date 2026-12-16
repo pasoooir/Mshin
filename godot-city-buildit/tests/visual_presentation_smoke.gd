@@ -610,7 +610,7 @@ func _ready() -> void:
 					get_tree().quit(1)
 					return
 				if ridge_suffix == "EastPerimeter" and absf(local_transform.origin.x - CoastalBiomeScript.STRAIT_CENTER_LOCAL_X) < CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0:
-					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into the navigable ocean inlet")
+					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into the navigable ocean inlet: %s/%s/%d x=%.3f center=%.3f clearance=%.3f" % [ridge_suffix, batch_name, instance_index, local_transform.origin.x, CoastalBiomeScript.STRAIT_CENTER_LOCAL_X, CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0])
 					main_instance.queue_free()
 					get_tree().quit(1)
 					return
