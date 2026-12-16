@@ -11,6 +11,7 @@ Build a readable, natural coastal starter region in the Godot 4.3 GL Compatibili
 - The beach uses a continuous terrain material transition, wet-sand band, irregular shoreline, and broken foam.
 - Camera framing is part of visual acceptance: city and coast must remain visible together at the maximum supported zoom.
 - Keep draw calls and shadow casters bounded for mobile hardware.
+- The ocean inlet is cut into the existing east-perimeter ridge mesh; it adds no standalone mountain or water MeshInstance3D draw calls.
 
 ## Offline and provenance policy
 - No runtime CDN, remote HTTP request, remote font, remote shader, or external asset URL is permitted in the playable scene.
