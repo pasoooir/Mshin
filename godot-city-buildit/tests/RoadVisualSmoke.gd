@@ -615,7 +615,7 @@ func _run() -> void:
 				and (render_node as MultiMeshInstance3D).multimesh != null
 				and (render_node as MultiMeshInstance3D).multimesh.instance_count == 12
 			)
-			var is_approved_mountain_understory_batch := (
+			var is_approved_mountain_understory_batch: bool = (
 				str(render_node.name) in ["MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]
 				and mountain_parent != null
 				and str(mountain_parent.name).begins_with("MountainRange")
