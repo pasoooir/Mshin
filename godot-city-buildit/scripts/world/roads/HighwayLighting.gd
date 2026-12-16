@@ -17,15 +17,10 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.18
-const ROAD_POOL_ALBEDO := Color("#6F624D")
-const ROAD_POOL_SPACING := 48.0
-const ROAD_POOL_LENGTH := 46.0
-
+const ROAD_SURFACE_EMISSION := 0.72
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
-var _road_pool_material: StandardMaterial3D
-var _road_pool_batches: Array[MultiMeshInstance3D] = []
+var _road_surface_material: StandardMaterial3D
 var _lights: Array[OmniLight3D] = []
 var _last_web_daylight_sample := -1.0
 
@@ -34,7 +29,7 @@ func _ready() -> void:
 	add_to_group("mshin_highway_lighting")
 
 
-func build() -> void:
+func build(road_surface_material: StandardMaterial3D = null) -> void:
 	_pole_material = StandardMaterial3D.new()
 	_pole_material.albedo_color = Color("#46515A")
 	_pole_material.metallic = 0.82
@@ -48,18 +43,13 @@ func build() -> void:
 	_fixture_material.emission = Color("#FFF0D5")
 	_fixture_material.emission_energy_multiplier = 0.02
 
-	# Compatibility/WebGL does not reliably accumulate transparent emissive
-	# overlays over dark asphalt. Use small opaque, unshaded warm asphalt panels
-	# that are enabled only after dusk. This gives a deterministic visible road
-	# light pool without depending on transparent sorting or diffuse GI.
-	_road_pool_material = StandardMaterial3D.new()
-	_road_pool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_road_pool_material.albedo_color = ROAD_POOL_ALBEDO
-	_road_pool_material.emission_enabled = true
-	_road_pool_material.emission = Color("#FFD79A")
-	_road_pool_material.emission_energy_multiplier = 0.0
-	_road_pool_material.no_depth_test = false
-	_build_road_light_pools()
+	# Animate emission on the actual motorway asphalt surface. This avoids
+	# overlay depth/z-fighting and remains deterministic in GL Compatibility/WebGL.
+	_road_surface_material = road_surface_material
+	if is_instance_valid(_road_surface_material):
+		_road_surface_material.emission_enabled = true
+		_road_surface_material.emission = Color("#FFD79A")
+		_road_surface_material.emission_energy_multiplier = 0.0
 
 	var pole_mesh := _create_pole_mesh()
 	var fixture_mesh := BoxMesh.new()
@@ -122,30 +112,6 @@ func build() -> void:
 	set_daylight(1.0)
 
 
-func _build_road_light_pools() -> void:
-	var pool_mesh := BoxMesh.new()
-	pool_mesh.size = Vector3(14.6, 0.016, ROAD_POOL_LENGTH)
-	for side in [-1.0, 1.0]:
-		var side_sign := float(side)
-		var batch := MultiMeshInstance3D.new()
-		batch.name = "HighwayNightAsphaltLightPools_%s" % ("West" if side_sign < 0.0 else "East")
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = pool_mesh
-		var pool_count := int(ceil(HighwaySystemScript.HIGHWAY_LENGTH / ROAD_POOL_SPACING))
-		multi.instance_count = pool_count
-		for index in range(pool_count):
-			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + ROAD_POOL_SPACING * 0.5 + float(index) * ROAD_POOL_SPACING
-			var x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * HighwaySystemScript.CARRIAGEWAY_OFFSET
-			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.018, z)))
-		batch.multimesh = multi
-		batch.material_override = _road_pool_material
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		batch.visible = false
-		add_child(batch)
-		_road_pool_batches.append(batch)
-
-
 func _create_pole_mesh() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -185,11 +151,8 @@ func set_daylight(daylight: float) -> void:
 	var fixture_energy := lerpf(0.02, NIGHT_FIXTURE_EMISSION, night_factor)
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
-	if is_instance_valid(_road_pool_material):
-		_road_pool_material.emission_energy_multiplier = ROAD_POOL_EMISSION * night_factor
-	for batch in _road_pool_batches:
-		if is_instance_valid(batch):
-			batch.visible = night_factor > 0.02
+	if is_instance_valid(_road_surface_material):
+		_road_surface_material.emission_energy_multiplier = ROAD_SURFACE_EMISSION * night_factor
 	var maximum_light_energy := 0.0
 	var active_light_count := 0
 	for light in _lights:
