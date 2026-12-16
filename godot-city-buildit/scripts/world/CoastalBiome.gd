@@ -487,6 +487,7 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 		var shrub_batch := MultiMeshInstance3D.new()
 		shrub_batch.name = "MountainSlopeWildShrubBatch"
 		shrub_batch.set_meta("vegetation_transforms", shrub_transforms)
+		shrub_batch.set_meta("vegetation_instance_count", shrub_transforms.size())
 		var shrub_multimesh := MultiMesh.new()
 		shrub_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		shrub_multimesh.use_colors = true
@@ -509,6 +510,7 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 		var grass_batch := MultiMeshInstance3D.new()
 		grass_batch.name = "MountainSlopeWildGrassBatch"
 		grass_batch.set_meta("vegetation_transforms", grass_transforms)
+		grass_batch.set_meta("vegetation_instance_count", grass_transforms.size())
 		var grass_multimesh := MultiMesh.new()
 		grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		grass_multimesh.use_colors = true
