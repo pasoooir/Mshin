@@ -363,14 +363,15 @@ func _create_tunnel_crown_backfill(
 	const FACE_ROWS := 56
 	const APERTURE_COLUMNS := 160
 	const PROFILE_INSET := 18.0
-	const EDGE_REVEAL := 1.0
 	var inward_sign := 1.0 if str(wall.name) == "NorthPerimeter" else -1.0
 	var depth := float(wall.depth)
 	var width := float(wall.width)
 	var height := float(wall.height)
 	var profile_z := inward_sign * (depth * 0.5 - PROFILE_INSET)
 	var profile_depth_ratio := profile_z / depth + 0.5
-	var face_z := inward_sign * (depth * 0.5 - EDGE_REVEAL)
+	# The end-cap must occupy the exact cross-section used to sample its top edge.
+	# Offsetting it toward the ridge edge creates a 17 m heightfield mismatch.
+	var face_z := profile_z
 	var x_samples: Array[float] = []
 	for column in range(FACE_COLUMNS + 1):
 		x_samples.append(lerpf(-width * 0.5, width * 0.5, float(column) / float(FACE_COLUMNS)))
