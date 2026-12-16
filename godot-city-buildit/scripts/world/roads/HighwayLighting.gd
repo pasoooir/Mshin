@@ -21,6 +21,7 @@ const NIGHT_FIXTURE_EMISSION := 0.9
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
 var _lights: Array[OmniLight3D] = []
+var _last_web_daylight_sample := -1.0
 
 
 func _ready() -> void:
@@ -141,6 +142,22 @@ func set_daylight(daylight: float) -> void:
 	var fixture_energy := lerpf(0.02, NIGHT_FIXTURE_EMISSION, night_factor)
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
+	var maximum_light_energy := 0.0
+	var active_light_count := 0
 	for light in _lights:
 		if is_instance_valid(light):
 			light.light_energy = NIGHT_LIGHT_ENERGY * night_factor
+			maximum_light_energy = maxf(maximum_light_energy, light.light_energy)
+			if light.light_energy > 0.05:
+				active_light_count += 1
+	if OS.has_feature("web") and ( _last_web_daylight_sample < 0.0 or absf(normalized_daylight - _last_web_daylight_sample) >= 0.01 ):
+		_last_web_daylight_sample = normalized_daylight
+		var state := {
+			"daylight": normalized_daylight,
+			"night_factor": night_factor,
+			"pole_count": POLE_Z_POSITIONS.size() * 2,
+			"light_count": _lights.size(),
+			"active_light_count": active_light_count,
+			"maximum_light_energy": maximum_light_energy
+		}
+		JavaScriptBridge.eval("window.__mshinHighwayLightingState = " + JSON.stringify(state) + ";", true)
