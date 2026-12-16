@@ -1101,7 +1101,9 @@ jobs:
                 }
                 return count ? luminance / count : 0;
               };
-              return { west_carriageway_mean_luma: sample(370, 419), east_carriageway_mean_luma: sample(423, 472) };
+              // The deterministic acceptance camera places the west asphalt at x=397-419
+              // and east asphalt at x=422-444; exclude grass/shoulders from the metric.
+              return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
             });
             lightingState.road_pixels = roadPixelMetrics;
             console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
