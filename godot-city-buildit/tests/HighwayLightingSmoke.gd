@@ -47,13 +47,22 @@ func _run() -> void:
 		return
 	for pool_batch in road_pool_batches:
 		var pool_multi := (pool_batch as MultiMeshInstance3D).multimesh
-		var pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if pool_multi == null or pool_multi.instance_count < 14 or pool_material == null or not pool_material.emission_enabled:
-			push_error("[HighwayLightingSmoke] Asphalt light pools must be batched, emissive, and cover the motorway length")
+		var pool_material := (pool_batch as MultiMeshInstance3D).material_override as ShaderMaterial
+		if pool_multi == null or pool_multi.instance_count < 20 or pool_material == null or pool_material.shader == null:
+			push_error("[HighwayLightingSmoke] Asphalt light pools must use a batched gradient ShaderMaterial and cover the motorway length")
 			quit(1)
 			return
-		if pool_multi.instance_count < 18:
-			push_error("[HighwayLightingSmoke] Asphalt pools must provide near-continuous coverage")
+		if pool_multi.instance_count < 20:
+			push_error("[HighwayLightingSmoke] Asphalt pools must provide overlapping near-continuous coverage")
+			quit(1)
+			return
+		var shader_source := pool_material.shader.code
+		if shader_source.contains("blend_mix") or not shader_source.contains("ALBEDO = mix(base_asphalt, glow_color"):
+			push_error("[HighwayLightingSmoke] Road pools must use an opaque, Compatibility-safe asphalt-to-glow gradient; transparent blending is not reliable in the exported WebGL renderer")
+			quit(1)
+			return
+		if not shader_source.contains("night_factor") or not shader_source.contains("asphalt_grain"):
+			push_error("[HighwayLightingSmoke] Road gradient must preserve daytime asphalt appearance and procedural surface grain")
 			quit(1)
 			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
@@ -113,8 +122,8 @@ func _run() -> void:
 	manager.set_cycle_enabled(false)
 	manager.set_time_hours(12.0)
 	for pool_batch in road_pool_batches:
-		var day_pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if not is_zero_approx(day_pool_material.albedo_color.a):
+		var day_pool_material := (pool_batch as MultiMeshInstance3D).material_override as ShaderMaterial
+		if not is_zero_approx(float(day_pool_material.get_shader_parameter("night_factor"))):
 			push_error("[HighwayLightingSmoke] Asphalt light pools must be fully invisible at noon")
 			quit(1)
 			return
@@ -125,9 +134,9 @@ func _run() -> void:
 			return
 	manager.set_time_hours(0.0)
 	for pool_batch in road_pool_batches:
-		var night_pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if not is_equal_approx(night_pool_material.albedo_color.a, HighwayLightingScript.ROAD_POOL_ALPHA):
-			push_error("[HighwayLightingSmoke] Asphalt light pools must reach the configured visible opacity at midnight")
+		var night_pool_material := (pool_batch as MultiMeshInstance3D).material_override as ShaderMaterial
+		if not is_equal_approx(float(night_pool_material.get_shader_parameter("night_factor")), 1.0):
+			push_error("[HighwayLightingSmoke] Asphalt light pools must reach full gradient intensity at midnight")
 			quit(1)
 			return
 	for light_node in lights:

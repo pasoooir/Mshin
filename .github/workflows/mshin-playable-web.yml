@@ -450,6 +450,7 @@ jobs:
             captures.push(path.split('/').pop());
             console.log('[visual capture saved] ' + path + ' (' + png.length + ' bytes)');
             stageLog('capture complete ' + path);
+            return dataUrl;
           };
           await capture('artifacts/visual-acceptance/01-overview.png');
           console.log('[acceptance stage] overview capture complete');
@@ -1080,18 +1081,23 @@ jobs:
               || lightingState.runtime?.maximum_light_energy > lightingCase.maximumEnergy) {
               throw new Error('Highway LED runtime state does not match the requested solar time: ' + JSON.stringify(lightingState));
             }
-            await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
-            const roadPixelMetrics = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+            const highwayPngDataUrl = await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
+            const roadPixelMetrics = await page.frameLocator('#game-frame').locator('canvas').evaluate(async (canvas, capturedDataUrl) => {
+              // Measure the exact PNG written to the artifact, not a second
+              // WebGL readback that can observe a different preserved buffer.
+              const image = new Image();
+              image.src = capturedDataUrl;
+              await image.decode();
               const scratch = document.createElement('canvas');
-              scratch.width = canvas.width;
-              scratch.height = canvas.height;
+              scratch.width = image.naturalWidth;
+              scratch.height = image.naturalHeight;
               const context = scratch.getContext('2d', { willReadFrequently: true });
-              context.drawImage(canvas, 0, 0);
+              context.drawImage(image, 0, 0);
               const sample = (x0, x1) => {
-                const left = Math.max(0, Math.floor(x0 * canvas.width / 844));
-                const right = Math.min(canvas.width, Math.ceil(x1 * canvas.width / 844));
-                const top = Math.floor(55 * canvas.height / 390);
-                const bottom = Math.min(canvas.height, Math.ceil(340 * canvas.height / 390));
+                const left = Math.max(0, Math.floor(x0 * image.naturalWidth / 844));
+                const right = Math.min(image.naturalWidth, Math.ceil(x1 * image.naturalWidth / 844));
+                const top = Math.floor(55 * image.naturalHeight / 390);
+                const bottom = Math.min(image.naturalHeight, Math.ceil(340 * image.naturalHeight / 390));
                 const pixels = context.getImageData(left, top, right - left, bottom - top).data;
                 let luminance = 0;
                 let count = 0;
@@ -1104,7 +1110,7 @@ jobs:
               // The deterministic acceptance camera places the west asphalt at x=397-419
               // and east asphalt at x=422-444; exclude grass/shoulders from the metric.
               return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
-            });
+            }, highwayPngDataUrl);
             lightingState.road_pixels = roadPixelMetrics;
             console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
             if (lightingCase.label === 'day') dayRoadPixelMetrics = roadPixelMetrics;
