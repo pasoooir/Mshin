@@ -84,8 +84,6 @@ void fragment() {
 	_road_pool_material.shader = pool_shader
 	_road_pool_material.set_shader_parameter("glow_color", Color(1.0, 0.78, 0.48, 1.0))
 	_road_pool_material.set_shader_parameter("night_factor", 0.0)
-	_road_pool_material.set_shader_parameter("pool_opacity", ROAD_POOL_ALPHA)
-	_road_pool_material.set_shader_parameter("emission_strength", ROAD_POOL_EMISSION)
 	_build_road_light_pools()
 
 	var pole_mesh := _create_pole_mesh()
