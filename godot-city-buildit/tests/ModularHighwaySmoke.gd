@@ -44,10 +44,10 @@ func _initialize() -> void:
 	# backfill's geometry contract without instantiating renderer resources;
 	# the actual mountain mesh is built and visually accepted in the WebGL job.
 	var backfill_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
-	_expect(backfill_source.contains("const FACE_COLUMNS := 144") and backfill_source.contains("const FACE_ROWS := 28"), "The tunnel end cap must use a full-width, subdivided mountain cross-section rather than a narrow rectangular patch.")
+	_expect(backfill_source.contains("const FACE_COLUMNS := 144") and backfill_source.contains("const FACE_ROWS := 56") and backfill_source.contains("const APERTURE_COLUMNS := 160"), "The tunnel end cap must use a full-width, subdivided mountain cross-section rather than a narrow rectangular patch.")
 	_expect(backfill_source.contains("const PROFILE_INSET := 18.0") and backfill_source.contains("const EDGE_REVEAL := 1.0") and backfill_source.contains("var profile_depth_ratio := profile_z / depth + 0.5"), "The exposed mountain end cap must sit at the ridge edge and derive its silhouette from the matching inset profile.")
 	_expect(backfill_source.contains("var rock_relief :=") and backfill_source.contains("TunnelCrownMountainEndCap_"), "The tunnel crown end cap must carry low-amplitude three-dimensional rock relief.")
-	_expect(backfill_source.contains("_triangle_inside_tunnel_aperture(p0, p1, p2") and backfill_source.contains("var triangles :="), "The end cap must preserve the complete arch-shaped tunnel clearance on both opposing faces.")
+	_expect(backfill_source.contains("_triangle_centroid_inside_tunnel_aperture(p0, p1, p2") and backfill_source.contains("var triangles :="), "The end cap must preserve the complete arch-shaped tunnel clearance on both opposing faces.")
 	var portal_u := (-425.0 / 1780.0) + 0.5
 	var north_face_depth_ratio := 0.5 + (65.0 - 18.0) / 130.0
 	var south_face_depth_ratio := 0.5 - (65.0 - 18.0) / 130.0
