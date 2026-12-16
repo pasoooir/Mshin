@@ -53,6 +53,12 @@ func _ready() -> void:
 			_build_highway_vehicle_mesh()
 		else:
 			_build_vehicle_mesh()
+			if vehicle_kind == "highway":
+				# The WebGL fallback is built directly under this TrafficVehicle,
+				# not under ImportedHighwayCar. Point diagnostics at the actual
+				# procedural meshes so browser acceptance measures rendered cars.
+				_highway_visual_root = self
+				_refresh_highway_visual_diagnostics(self)
 	if route.size() < 2:
 		return
 	if use_initial_position:
