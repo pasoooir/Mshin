@@ -17,12 +17,13 @@ const PALM_COUNT := 27
 const PALM_COAST_OFFSET := 20.0
 const PALM_CROWN_FRONDS := 11
 
-# A 144 m navigable opening through the eastern perimeter ridge, aligned with
-# the existing cargo-ship lane at world Z = -22 m.
+# A broad, unobstructed ocean inlet aligned with the cargo-ship lane at
+# world Z = -22 m. The two flanking ridge shoulders taper to the waterline
+# over a long coastal transition instead of ending as vertical mountain walls.
 const STRAIT_CENTER_LOCAL_X := 22.0
-const STRAIT_HALF_WIDTH := 72.0
+const STRAIT_HALF_WIDTH := 210.0
 const STRAIT_FLOOR_HEIGHT := -0.35
-const STRAIT_SHOULDER_WIDTH := 18.0
+const STRAIT_SHOULDER_WIDTH := 190.0
 const STRAIT_SUBDIVISIONS := 160
 
 var _world_presentation: Node3D
@@ -498,9 +499,11 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		# Keep the existing slope-tree batch clear of both highway tunnel bores.
 		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 22.0:
 			local_x = -425.0 + (22.0 if local_x >= -425.0 else -22.0)
-		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + 8.0:
-			# Keep slope-tree instances out of the navigable water opening.
-			local_x = STRAIT_CENTER_LOCAL_X + (STRAIT_HALF_WIDTH + 12.0 if local_x >= STRAIT_CENTER_LOCAL_X else -(STRAIT_HALF_WIDTH + 12.0))
+		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 8.0:
+			# Keep trees outside the full tapered shoreline transition so no
+			# vegetation appears to float over the submerged ridge shoulder.
+			var clear_distance := STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 12.0
+			local_x = STRAIT_CENTER_LOCAL_X + (clear_distance if local_x >= STRAIT_CENTER_LOCAL_X else -clear_distance)
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
@@ -553,10 +556,9 @@ func _build_ridge_mesh(
 	strait_shoulder_width: float = 18.0
 ) -> ArrayMesh:
 	# Keep the original ridge grid, adding dense samples around highway
-	# portals and the east-west sea cut. The strait is an open-air notch:
-	# lower the complete ridge heightfield to below the waterline across its
-	# full width and depth. An arch-shaped triangle deletion only punched the
-	# visible surface and left the mountain crest occluding ships.
+	# portals and the broad east-west sea inlet. The inlet is a true geometry
+	# opening: triangles inside its core are omitted, while both flanking
+	# mountain shoulders fade smoothly down to the waterline.
 	const BASE_SEGMENTS := 96
 	const TUNNEL_EDGE_SUBDIVISIONS := 160
 	const ROWS := 24
@@ -612,7 +614,7 @@ func _build_ridge_mesh(
 			var c := a + segment_count + 1
 			var d := c + 1
 			var first_facet_tint := 0.94 + 0.12 * absf(sin(float(segment * 17 + row * 29 + seed_value) * 0.173))
-			if not _triangle_inside_tunnel_aperture(
+			if not _triangle_inside_strait_aperture(vertices[a], vertices[c], vertices[b], strait_center_x, strait_half_width) and not _triangle_inside_tunnel_aperture(
 				vertices[a], vertices[c], vertices[b],
 				tunnel_center_x, tunnel_half_width, tunnel_spring_height, tunnel_crown_height
 			):
@@ -620,7 +622,7 @@ func _build_ridge_mesh(
 					surface.set_color(colors[vertex_index] * first_facet_tint)
 					surface.add_vertex(vertices[vertex_index])
 			var second_facet_tint := 0.94 + 0.12 * absf(cos(float(segment * 31 - row * 13 + seed_value) * 0.137))
-			if not _triangle_inside_tunnel_aperture(
+			if not _triangle_inside_strait_aperture(vertices[b], vertices[c], vertices[d], strait_center_x, strait_half_width) and not _triangle_inside_tunnel_aperture(
 				vertices[b], vertices[c], vertices[d],
 				tunnel_center_x, tunnel_half_width, tunnel_spring_height, tunnel_crown_height
 			):
@@ -629,6 +631,19 @@ func _build_ridge_mesh(
 					surface.add_vertex(vertices[vertex_index])
 	surface.generate_normals()
 	return surface.commit()
+
+
+func _triangle_inside_strait_aperture(a: Vector3, b: Vector3, c: Vector3, center_x: float, half_width: float) -> bool:
+	if half_width <= 0.0:
+		return false
+	# Remove complete triangles only when all their vertices lie inside the
+	# core opening. Boundary triangles remain to form the natural tapered rock
+	# shoulders, but no submerged flat mountain sheet spans the open channel.
+	return (
+		absf(a.x - center_x) < half_width - 0.001
+		and absf(b.x - center_x) < half_width - 0.001
+		and absf(c.x - center_x) < half_width - 0.001
+	)
 
 
 func _triangle_inside_tunnel_aperture(
