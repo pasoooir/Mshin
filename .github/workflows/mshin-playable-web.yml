@@ -1039,8 +1039,9 @@ jobs:
           // noon proves the LED system is dormant; midnight proves live lights are active.
           const highwayLightingCases = [
             { label: 'day', hours: 12, minimumEnergy: 0, maximumEnergy: 0.02 },
-            { label: 'night', hours: 0, minimumEnergy: 1.5, maximumEnergy: 1.65 }
+            { label: 'night', hours: 0, minimumEnergy: 7.9, maximumEnergy: 28.05 }
           ];
+          let dayRoadPixelMetrics = null;
           for (const lightingCase of highwayLightingCases) {
             stageLog('loading highway lighting capture: ' + lightingCase.label);
             const lightingGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
@@ -1061,7 +1062,7 @@ jobs:
                 && canvas && canvas.width >= 320 && canvas.height >= 180
                 && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
                 && state && state.light_count === 12 && state.pole_count === 20
-                && (hours === 12 ? state.maximum_light_energy <= 0.02 : state.maximum_light_energy >= 1.5);
+                && (hours === 12 ? state.maximum_light_energy <= 0.02 : state.maximum_light_energy >= 27.5);
             }, lightingCase.hours, { timeout: 90000, polling: 100 });
             await page.waitForTimeout(1200);
             const lightingState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
@@ -1080,7 +1081,41 @@ jobs:
               throw new Error('Highway LED runtime state does not match the requested solar time: ' + JSON.stringify(lightingState));
             }
             await capture('artifacts/visual-acceptance/highway-' + lightingCase.label + '.png');
+            const roadPixelMetrics = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+              const scratch = document.createElement('canvas');
+              scratch.width = canvas.width;
+              scratch.height = canvas.height;
+              const context = scratch.getContext('2d', { willReadFrequently: true });
+              context.drawImage(canvas, 0, 0);
+              const sample = (x0, x1) => {
+                const left = Math.max(0, Math.floor(x0 * canvas.width / 844));
+                const right = Math.min(canvas.width, Math.ceil(x1 * canvas.width / 844));
+                const top = Math.floor(55 * canvas.height / 390);
+                const bottom = Math.min(canvas.height, Math.ceil(340 * canvas.height / 390));
+                const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+                let luminance = 0;
+                let count = 0;
+                for (let i = 0; i < pixels.length; i += 4) {
+                  luminance += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+                  count++;
+                }
+                return count ? luminance / count : 0;
+              };
+              // The deterministic acceptance camera places the west asphalt at x=397-419
+              // and east asphalt at x=422-444; exclude grass/shoulders from the metric.
+              return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
+            });
+            lightingState.road_pixels = roadPixelMetrics;
             console.log('[highway lighting visual capture] ' + JSON.stringify(lightingState));
+            if (lightingCase.label === 'day') dayRoadPixelMetrics = roadPixelMetrics;
+            if (lightingCase.label === 'night') {
+              const dayMetrics = dayRoadPixelMetrics;
+              if (!dayMetrics
+                || roadPixelMetrics.west_carriageway_mean_luma < 55
+                || roadPixelMetrics.east_carriageway_mean_luma < 55) {
+                throw new Error('Nighttime asphalt remains too dark on one or both carriageways (minimum mean luminance 55): ' + JSON.stringify({ day: dayMetrics, night: roadPixelMetrics }));
+              }
+            }
             stageLog('captured highway lighting: ' + lightingCase.label);
           }
 

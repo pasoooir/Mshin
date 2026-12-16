@@ -40,6 +40,22 @@ func _run() -> void:
 	var pole_batches := lighting.find_children("HighwayPoleBatch_*", "MultiMeshInstance3D", true, false)
 	var fixture_batches := lighting.find_children("HighwayLEDHeadBatch_*", "MultiMeshInstance3D", true, false)
 	var lights := lighting.find_children("HighwayLEDLight_*", "OmniLight3D", true, false)
+	var road_pool_batches := lighting.find_children("HighwayNightAsphaltLightPools_*", "MultiMeshInstance3D", true, false)
+	if road_pool_batches.size() != 2:
+		push_error("[HighwayLightingSmoke] Both carriageways require WebGL-visible nighttime asphalt light pools")
+		quit(1)
+		return
+	for pool_batch in road_pool_batches:
+		var pool_multi := (pool_batch as MultiMeshInstance3D).multimesh
+		var pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
+		if pool_multi == null or pool_multi.instance_count < 14 or pool_material == null or not pool_material.emission_enabled:
+			push_error("[HighwayLightingSmoke] Asphalt light pools must be batched, emissive, and cover the motorway length")
+			quit(1)
+			return
+		if pool_multi.instance_count < 18:
+			push_error("[HighwayLightingSmoke] Asphalt pools must provide near-continuous coverage")
+			quit(1)
+			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
 		push_error("[HighwayLightingSmoke] Two batched pole rows and two LED fixture batches are required")
 		quit(1)
@@ -63,13 +79,23 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Steel poles must use the shared metallic industrial material")
 			quit(1)
 			return
+	for index in range(1, HighwayLightingScript.LIGHT_Z_POSITIONS.size()):
+		var spacing := HighwayLightingScript.LIGHT_Z_POSITIONS[index] - HighwayLightingScript.LIGHT_Z_POSITIONS[index - 1]
+		if not is_equal_approx(spacing, 144.0):
+			push_error("[HighwayLightingSmoke] Light positions must form a uniform 144m spacing; got %.2f" % spacing)
+			quit(1)
+			return
+	if HighwayLightingScript.LIGHT_Z_POSITIONS.front() > -350.0 or HighwayLightingScript.LIGHT_Z_POSITIONS.back() < 350.0:
+		push_error("[HighwayLightingSmoke] Lighting must cover the full central highway run while leaving tunnel portals clear")
+		quit(1)
+		return
 	if lights.size() != 12:
 		push_error("[HighwayLightingSmoke] Expected exactly twelve shadowless motorway illumination lights; got %d" % lights.size())
 		quit(1)
 		return
 	for light_node in lights:
 		var light := light_node as OmniLight3D
-		if light.shadow_enabled or light.omni_range < 50.0:
+		if light.shadow_enabled or light.omni_range < 120.0:
 			push_error("[HighwayLightingSmoke] Highway lights must have broad coverage and no shadow maps")
 			quit(1)
 			return
@@ -86,26 +112,38 @@ func _run() -> void:
 		return
 	manager.set_cycle_enabled(false)
 	manager.set_time_hours(12.0)
+	for pool_batch in road_pool_batches:
+		var day_pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
+		if not is_zero_approx(day_pool_material.albedo_color.a):
+			push_error("[HighwayLightingSmoke] Asphalt light pools must be fully invisible at noon")
+			quit(1)
+			return
 	for light_node in lights:
 		if not is_zero_approx((light_node as OmniLight3D).light_energy):
 			push_error("[HighwayLightingSmoke] Highway lights must be off at noon")
 			quit(1)
 			return
 	manager.set_time_hours(0.0)
+	for pool_batch in road_pool_batches:
+		var night_pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
+		if not is_equal_approx(night_pool_material.albedo_color.a, HighwayLightingScript.ROAD_POOL_ALPHA):
+			push_error("[HighwayLightingSmoke] Asphalt light pools must reach the configured visible opacity at midnight")
+			quit(1)
+			return
 	for light_node in lights:
-		if (light_node as OmniLight3D).light_energy < 1.5:
+		if (light_node as OmniLight3D).light_energy < 27.9:
 			push_error("[HighwayLightingSmoke] Highway lights must reach full output at midnight")
 			quit(1)
 			return
 	manager.set_time_hours(18.0)
 	var sunset_energy := (lights[0] as OmniLight3D).light_energy
-	if sunset_energy <= 0.0 or sunset_energy >= 1.65:
+	if sunset_energy <= 0.0 or sunset_energy >= 28.0:
 		push_error("[HighwayLightingSmoke] Dusk must produce a gradual intermediate lighting level")
 		quit(1)
 		return
 	manager.set_time_hours(7.0)
 	var sunrise_energy := (lights[0] as OmniLight3D).light_energy
-	if sunrise_energy <= 0.0 or sunrise_energy >= 1.65:
+	if sunrise_energy <= 0.0 or sunrise_energy >= 28.0:
 		push_error("[HighwayLightingSmoke] Dawn must produce a gradual intermediate lighting level")
 		quit(1)
 		return
