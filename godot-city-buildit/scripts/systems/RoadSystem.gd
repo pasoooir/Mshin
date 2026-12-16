@@ -102,15 +102,24 @@ func _ready() -> void:
 	print("[RoadSystem] Ready")
 
 func _exit_tree() -> void:
-	# Logical road tile meshes are intentionally detached from the scene tree:
-	# the renderer uses one combined MeshInstance3D per spatial chunk instead.
-	# Because detached nodes are not children, freeing RoadSystem would not
-	# recursively release them. Dispose of every remaining tile explicitly.
+	# Logical road tile meshes are intentionally detached from the scene tree.
+	# Dispose of any tiles still registered when RoadSystem leaves the tree.
 	for road_mesh in roads.values():
-		if road_mesh is Node and is_instance_valid(road_mesh) and road_mesh.get_parent() == null:
-			road_mesh.free()
+		if road_mesh is Node and is_instance_valid(road_mesh):
+			_release_road_mesh(road_mesh)
 	roads.clear()
 	_road_render_chunks.clear()
+
+
+func _release_road_mesh(road_mesh: Node) -> void:
+	if not is_instance_valid(road_mesh):
+		return
+	# queue_free() is deferred through SceneTree. A detached logical tile is not
+	# guaranteed to be visited during shutdown, so release it synchronously.
+	if road_mesh.get_parent() == null:
+		road_mesh.free()
+	else:
+		road_mesh.queue_free()
 
 func set_road_mode(active: bool) -> void:
 	is_road_mode = active
@@ -590,8 +599,8 @@ func clear_roads() -> void:
 	is_road_upgrade_mode = false
 	clear_road_preview()
 	for road_mesh in roads.values():
-		if is_instance_valid(road_mesh):
-			road_mesh.queue_free()
+		if road_mesh is Node and is_instance_valid(road_mesh):
+			_release_road_mesh(road_mesh)
 	for chunk in _road_render_chunks.values():
 		if is_instance_valid(chunk):
 			chunk.queue_free()
@@ -827,8 +836,8 @@ func remove_road(grid_pos: Vector2i) -> bool:
 	roads.erase(grid_pos)
 	road_levels.erase(grid_pos)
 	invalidate_road_connectivity_cache()
-	if is_instance_valid(road_mesh):
-		road_mesh.queue_free()
+	if road_mesh is Node and is_instance_valid(road_mesh):
+		_release_road_mesh(road_mesh)
 	_refresh_road_neighborhood(grid_pos)
 	road_removed.emit(grid_pos)
 	_queue_service_recalculation()
@@ -915,8 +924,8 @@ func _refresh_road_mesh(grid_pos: Vector2i) -> void:
 	# Keep tile geometry detached. The visible renderer is rebuilt as a single
 	# ArrayMesh per 8x8 spatial chunk, reducing per-tile draw submission.
 	roads[grid_pos] = new_mesh
-	if is_instance_valid(old_mesh):
-		old_mesh.queue_free()
+	if old_mesh is Node and is_instance_valid(old_mesh):
+		_release_road_mesh(old_mesh)
 
 func _road_chunk_key(grid_pos: Vector2i) -> Vector2i:
 	return Vector2i(
