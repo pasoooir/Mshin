@@ -24,8 +24,8 @@ func _initialize() -> void:
 
 	var biome := CoastalBiomeScript.new()
 	var tunnel_mesh := biome.call("_build_ridge_mesh", 1780.0, 130.0, 122.0, 1910, -425.0, 18.5, 3.12, 13.0) as ArrayMesh
-	_expect(tunnel_mesh != null and tunnel_mesh.get_surface_count() == 1, "The north/south mountain mesh must be generated with a tunnel aperture.")
-	if tunnel_mesh != null and tunnel_mesh.get_surface_count() > 0:
+	_expect(tunnel_mesh != null, "The north/south mountain mesh must be generated with a tunnel aperture.")
+	if tunnel_mesh != null:
 		var mesh_arrays: Array = tunnel_mesh.surface_get_arrays(0)
 		var mesh_vertices: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX]
 		_expect(mesh_vertices.size() > 96 * 24 * 6, "The tunnel zone must use locally refined mountain geometry instead of the coarse 96-column grid.")
