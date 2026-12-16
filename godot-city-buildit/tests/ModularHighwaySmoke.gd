@@ -45,7 +45,7 @@ func _initialize() -> void:
 	# the actual mountain mesh is built and visually accepted in the WebGL job.
 	var backfill_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_expect(backfill_source.contains("const FACE_MARGIN := 10.0") and backfill_source.contains("const FACE_COLUMNS := 48") and backfill_source.contains("const FACE_ROWS := 20"), "The tunnel backfill must use a narrow rock shoulder with adequate vertical subdivision.")
-	_expect(backfill_source.contains("const INSET_FROM_EDGE := 18.0") and backfill_source.contains("depth * 0.5 - INSET_FROM_EDGE") and backfill_source.contains("var face_depth_ratio := local_face_z / depth + 0.5") and backfill_source.contains("ridge.add_child(backfill)"), "The backfill must sit 18 m inside the ridge and sample the matching mountain cross-section.")
+	_expect(backfill_source.contains("const INSET_FROM_EDGE := 18.0") and backfill_source.contains("depth * 0.5 - INSET_FROM_EDGE") and backfill_source.contains("var face_depth_ratio := local_face_z / depth + 0.5") and backfill_source.contains("var face_triangles :=") and backfill_source.contains("if inward_sign > 0.0 else") and backfill_source.contains("ridge.add_child(backfill)"), "The backfill must sit 18 m inside the ridge and sample the matching mountain cross-section.")
 	_expect(backfill_source.contains("_triangle_inside_tunnel_aperture(p0, p1, p2") and backfill_source.contains("TunnelCrownMountainBackfill_"), "The backfill must preserve an arch-shaped tunnel opening and be generated for both portals.")
 	var portal_u := (-425.0 / 1780.0) + 0.5
 	var north_face_depth_ratio := 0.5 + (65.0 - 18.0) / 130.0
