@@ -17,10 +17,10 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.42
-const ROAD_POOL_ALPHA := 0.16
-const ROAD_POOL_SPACING := 60.0
-const ROAD_POOL_LENGTH := 34.0
+const ROAD_POOL_EMISSION := 0.85
+const ROAD_POOL_ALPHA := 0.42
+const ROAD_POOL_SPACING := 48.0
+const ROAD_POOL_LENGTH := 46.0
 
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
@@ -124,7 +124,7 @@ func build() -> void:
 
 func _build_road_light_pools() -> void:
 	var pool_mesh := BoxMesh.new()
-	pool_mesh.size = Vector3(13.8, 0.012, ROAD_POOL_LENGTH)
+	pool_mesh.size = Vector3(14.6, 0.016, ROAD_POOL_LENGTH)
 	for side in [-1.0, 1.0]:
 		var side_sign := float(side)
 		var batch := MultiMeshInstance3D.new()
@@ -184,7 +184,7 @@ func set_daylight(daylight: float) -> void:
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
 	if is_instance_valid(_road_pool_material):
-		_road_pool_material.albedo_color.a = ROAD_POOL_ALPHA * night_factor
+		_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, ROAD_POOL_ALPHA * night_factor)
 		_road_pool_material.emission_energy_multiplier = ROAD_POOL_EMISSION * night_factor
 	var maximum_light_energy := 0.0
 	var active_light_count := 0
