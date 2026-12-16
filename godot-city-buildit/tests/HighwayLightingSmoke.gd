@@ -50,6 +50,12 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Pole instances must be complete and MultiMesh-batched")
 			quit(1)
 			return
+		for instance_index in range(multi.instance_count):
+			var pole_transform := multi.get_instance_transform(instance_index)
+			if absf(pole_transform.origin.x - HighwaySystemScript.HIGHWAY_CENTER_X) < 17.5:
+				push_error("[HighwayLightingSmoke] Physical pole bases must stay beyond the shoulder safety edge")
+				quit(1)
+				return
 	if lights.size() != 12:
 		push_error("[HighwayLightingSmoke] Expected exactly twelve shadowless motorway illumination lights; got %d" % lights.size())
 		quit(1)
@@ -60,8 +66,8 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Highway lights must have broad coverage and no shadow maps")
 			quit(1)
 			return
-		if absf(light.position.x - HighwaySystemScript.HIGHWAY_CENTER_X) < 16.0:
-			push_error("[HighwayLightingSmoke] Pole-mounted luminaires must remain outside the asphalt and shoulder safety edge")
+		if absf(light.position.x - HighwaySystemScript.HIGHWAY_CENTER_X) < 8.0 or absf(light.position.x - HighwaySystemScript.HIGHWAY_CENTER_X) > 12.0:
+			push_error("[HighwayLightingSmoke] Luminaires must be centered above their assigned carriageways")
 			quit(1)
 			return
 
