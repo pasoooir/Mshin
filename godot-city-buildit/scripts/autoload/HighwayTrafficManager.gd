@@ -48,12 +48,6 @@ func get_highway_car_visual_template() -> Dictionary:
 		return {}
 	var mesh_nodes: Array[MeshInstance3D] = []
 	_collect_highway_template_meshes(imported_model, mesh_nodes)
-	# Some FBX hierarchy nodes are MeshInstance3D placeholders without geometry.
-	# Give those nodes a valid empty mesh before freeing the imported scene; the
-	# dummy/headless renderer otherwise reports mesh_get_surface_count(null).
-	for mesh_instance in mesh_nodes:
-		if mesh_instance.mesh == null:
-			mesh_instance.mesh = ArrayMesh.new()
 	var selected_mesh: MeshInstance3D = null
 	var selected_bounds := AABB()
 	var selected_extent := 0.0

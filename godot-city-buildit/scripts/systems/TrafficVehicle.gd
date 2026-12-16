@@ -45,7 +45,11 @@ func _ready() -> void:
 	# Traffic simulation remains active in headless tests, but its visual
 	# car meshes require renderer resources that the dummy backend cannot own.
 	if DisplayServer.get_name() != "headless":
-		if vehicle_kind == "highway":
+		# Godot 4.3's WebGL FBX importer emits invalid null-mesh/light nodes
+		# for this multi-vehicle FBX pack. Keep motorway traffic visible on web
+		# with the existing lightweight procedural car, and use the FBX template
+		# on desktop where the importer produces valid renderable geometry.
+		if vehicle_kind == "highway" and not OS.has_feature("web"):
 			_build_highway_vehicle_mesh()
 		else:
 			_build_vehicle_mesh()
