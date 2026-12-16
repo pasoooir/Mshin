@@ -138,7 +138,7 @@ func _create_pole_mesh() -> ArrayMesh:
 func set_daylight(daylight: float) -> void:
 	var normalized_daylight := clampf(daylight, 0.0, 1.0)
 	# Smooth dusk/dawn activation avoids a binary switch at the horizon.
-	var night_factor := 1.0 - smoothstep(0.16, 0.92, normalized_daylight)
+	var night_factor := 1.0 - smoothstep(0.0, 0.35, normalized_daylight)
 	var fixture_energy := lerpf(0.02, NIGHT_FIXTURE_EMISSION, night_factor)
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
