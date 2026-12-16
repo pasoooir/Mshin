@@ -63,6 +63,16 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Steel poles must use the shared metallic industrial material")
 			quit(1)
 			return
+	for index in range(1, HighwayLightingScript.LIGHT_Z_POSITIONS.size()):
+		var spacing := HighwayLightingScript.LIGHT_Z_POSITIONS[index] - HighwayLightingScript.LIGHT_Z_POSITIONS[index - 1]
+		if not is_equal_approx(spacing, 144.0):
+			push_error("[HighwayLightingSmoke] Light positions must form a uniform 144m spacing; got %.2f" % spacing)
+			quit(1)
+			return
+	if HighwayLightingScript.LIGHT_Z_POSITIONS.front() > -350.0 or HighwayLightingScript.LIGHT_Z_POSITIONS.back() < 350.0:
+		push_error("[HighwayLightingSmoke] Lighting must cover the full central highway run while leaving tunnel portals clear")
+		quit(1)
+		return
 	if lights.size() != 12:
 		push_error("[HighwayLightingSmoke] Expected exactly twelve shadowless motorway illumination lights; got %d" % lights.size())
 		quit(1)
