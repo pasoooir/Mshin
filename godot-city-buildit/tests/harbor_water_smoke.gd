@@ -2,6 +2,7 @@ extends Node
 
 const PassengerFerryScript = preload("res://scripts/world/CargoShipVisual.gd")
 const CoastalPierScript = preload("res://scripts/world/CoastalPier.gd")
+const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 
 
 func _ready() -> void:
@@ -63,11 +64,11 @@ func _run() -> void:
 	for required in [
 		"const STRAIT_CENTER_LOCAL_X := 22.0",
 		"const STRAIT_HALF_WIDTH := 72.0",
-		"const STRAIT_SPRING_HEIGHT := 0.0",
-		"const STRAIT_CROWN_HEIGHT := 30.0",
+		"const STRAIT_FLOOR_HEIGHT := -0.35",
+		"const STRAIT_SHOULDER_WIDTH := 18.0",
 		"var has_strait_channel := wall_name == \"EastPerimeter\"",
-		"opening_half_width",
-		"_triangle_inside_tunnel_aperture("
+		"strait_half_width",
+		"strait_floor_height"
 	]:
 		if not coastal_source.contains(required):
 			_fail("The eastern mountain perimeter must contain a navigable sea strait: " + required)
@@ -75,6 +76,31 @@ func _run() -> void:
 	if not world_source.contains("const OFFSHORE_WATER_EDGE := 1500.0") or not world_source.contains("_create_coastal_water_mesh(32.0, OFFSHORE_WATER_EDGE"):
 		_fail("Coastal water must continue beyond the eastern mountain wall into open sea.")
 		return
+
+	# Inspect the actual generated east-ridge mesh, not just source-code tokens.
+	# Every vertex across the 144 m navigable corridor must be below water level
+	# for all depth rows, otherwise a high ridge surface can still block ships.
+	var biome := CoastalBiomeScript.new()
+	var east_ridge: ArrayMesh = biome._build_ridge_mesh(
+		900.0, 130.0, 122.0, 1030,
+		0.0, 0.0, 3.12, 13.0,
+		22.0, 72.0, -0.35, 18.0
+	)
+	var ridge_vertices: PackedVector3Array = east_ridge.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var channel_vertices := 0
+	for vertex in ridge_vertices:
+		if absf(vertex.x - 22.0) <= 71.9:
+			channel_vertices += 1
+			if vertex.y > -0.34:
+				_fail("The east-ridge strait still contains a mountain surface above the waterline.")
+				biome.free()
+				return
+	if channel_vertices < 100:
+		_fail("The east-ridge strait mesh does not contain a continuous lowered channel.")
+		biome.free()
+		return
+	biome.free()
+
 	var ship_source := FileAccess.get_file_as_string("res://scripts/world/CargoShipVisual.gd")
 	for required in [
 		"const DEPARTURE_X := 1260.0",
