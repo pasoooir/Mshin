@@ -594,25 +594,41 @@ func _ready() -> void:
 		var ridge := live_biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
 		if ridge == null:
 			push_error("[VisualPresentationSmoke] Permanent perimeter ridge is missing: " + ridge_suffix)
-			main_instance.queue_free()
+			if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 			get_tree().quit(1)
 			return
 		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
 			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
 			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
 				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing or empty: %s/%s" % [ridge_suffix, batch_name])
-				main_instance.queue_free()
+				if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 				get_tree().quit(1)
 				return
 			if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
-				main_instance.queue_free()
+				if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 				get_tree().quit(1)
 				return
 			var placement_transforms: Array = batch.get_meta("vegetation_transforms", [])
 			if placement_transforms.size() != batch.multimesh.instance_count:
 				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match rendered instances: %s/%s" % [ridge_suffix, batch_name])
-				main_instance.queue_free()
+				if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 				get_tree().quit(1)
 				return
 			for instance_index in range(placement_transforms.size()):
@@ -621,17 +637,29 @@ func _ready() -> void:
 				var world_cell := Vector2i(floori(world_position.x / BuildManager.GRID_SIZE), floori(world_position.z / BuildManager.GRID_SIZE))
 				if LandExpansionManager.is_cell_inside_coastal_build_boundary(world_cell):
 					push_error("[VisualPresentationSmoke] Natural vegetation overlaps permanently expandable/buildable land: %s/%s/%d" % [ridge_suffix, batch_name, instance_index])
-					main_instance.queue_free()
+					if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 					get_tree().quit(1)
 					return
 				if ridge_suffix in ["NorthPerimeter", "SouthPerimeter"] and absf(local_transform.origin.x + 425.0) < 28.0:
 					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into a highway tunnel portal clearance")
-					main_instance.queue_free()
+					if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 					get_tree().quit(1)
 					return
 				if ridge_suffix == "EastPerimeter" and absf(local_transform.origin.x - CoastalBiomeScript.STRAIT_CENTER_LOCAL_X) < CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0:
 					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into the navigable ocean inlet: %s/%s/%d x=%.3f center=%.3f clearance=%.3f" % [ridge_suffix, batch_name, instance_index, local_transform.origin.x, CoastalBiomeScript.STRAIT_CENTER_LOCAL_X, CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0])
-					main_instance.queue_free()
+					if generated_biome != null:
+				generated_biome.free()
+			if generated_biome != null:
+			generated_biome.free()
+		main_instance.queue_free()
 					get_tree().quit(1)
 					return
 			if batch_name == "MountainSlopeWildShrubBatch":
@@ -640,6 +668,8 @@ func _ready() -> void:
 				total_wild_grass += batch.multimesh.instance_count
 	if total_wild_shrubs < 24 or total_wild_grass < 80:
 		push_error("[VisualPresentationSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_wild_shrubs, total_wild_grass])
+		if generated_biome != null:
+			generated_biome.free()
 		main_instance.queue_free()
 		get_tree().quit(1)
 		return
@@ -647,6 +677,8 @@ func _ready() -> void:
 	# must remain absent until a canopy can fit wholly inside permanent beach land.
 	if live_biome.find_children("CoconutPalm*", "MultiMeshInstance3D", true, false).size() > 0:
 		push_error("[VisualPresentationSmoke] Coastal palm canopies must not overhang future buildable parcels")
+		if generated_biome != null:
+			generated_biome.free()
 		main_instance.queue_free()
 		get_tree().quit(1)
 		return
