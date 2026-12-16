@@ -387,8 +387,6 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
 		crowns.multimesh.set_instance_transform(index, Transform3D(crown_basis, crown_origin))
-		if str(wall.name) == "EastPerimeter" and index == 0:
-			print("[CoastalBiome] East ridge tree placement: width=%.2f u=%.4f final_u=%.4f x=%.3f depth=%.3f" % [width, u, final_u, local_x, local_z])
 		var green := Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0)
 		crowns.multimesh.set_instance_color(index, green)
 	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
