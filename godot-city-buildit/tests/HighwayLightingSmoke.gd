@@ -40,6 +40,18 @@ func _run() -> void:
 	var pole_batches := lighting.find_children("HighwayPoleBatch_*", "MultiMeshInstance3D", true, false)
 	var fixture_batches := lighting.find_children("HighwayLEDHeadBatch_*", "MultiMeshInstance3D", true, false)
 	var lights := lighting.find_children("HighwayLEDLight_*", "OmniLight3D", true, false)
+	var road_pool_batches := lighting.find_children("HighwayNightAsphaltLightPools_*", "MultiMeshInstance3D", true, false)
+	if road_pool_batches.size() != 2:
+		push_error("[HighwayLightingSmoke] Both carriageways require WebGL-visible nighttime asphalt light pools")
+		quit(1)
+		return
+	for pool_batch in road_pool_batches:
+		var pool_multi := (pool_batch as MultiMeshInstance3D).multimesh
+		var pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
+		if pool_multi == null or pool_multi.instance_count < 14 or pool_material == null or not pool_material.emission_enabled:
+			push_error("[HighwayLightingSmoke] Asphalt light pools must be batched, emissive, and cover the motorway length")
+			quit(1)
+			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
 		push_error("[HighwayLightingSmoke] Two batched pole rows and two LED fixture batches are required")
 		quit(1)
