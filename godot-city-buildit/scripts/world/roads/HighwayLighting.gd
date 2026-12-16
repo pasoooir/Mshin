@@ -17,14 +17,15 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.85
-const ROAD_POOL_ALPHA := 0.42
+const ROAD_POOL_EMISSION := 0.18
+const ROAD_POOL_ALBEDO := Color("#6F624D")
 const ROAD_POOL_SPACING := 48.0
 const ROAD_POOL_LENGTH := 46.0
 
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
 var _road_pool_material: StandardMaterial3D
+var _road_pool_batches: Array[MultiMeshInstance3D] = []
 var _lights: Array[OmniLight3D] = []
 var _last_web_daylight_sample := -1.0
 
@@ -47,14 +48,13 @@ func build() -> void:
 	_fixture_material.emission = Color("#FFF0D5")
 	_fixture_material.emission_energy_multiplier = 0.02
 
-	# Compatibility renderer does not reliably produce useful diffuse bounce
-	# from a small number of high-mounted OmniLights. Add subtle, transparent
-	# emissive pools directly over each carriageway so the asphalt itself reads
-	# as illuminated on WebGL/mobile without adding shadow-casting lights.
+	# Compatibility/WebGL does not reliably accumulate transparent emissive
+	# overlays over dark asphalt. Use small opaque, unshaded warm asphalt panels
+	# that are enabled only after dusk. This gives a deterministic visible road
+	# light pool without depending on transparent sorting or diffuse GI.
 	_road_pool_material = StandardMaterial3D.new()
 	_road_pool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_road_pool_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, 0.0)
+	_road_pool_material.albedo_color = ROAD_POOL_ALBEDO
 	_road_pool_material.emission_enabled = true
 	_road_pool_material.emission = Color("#FFD79A")
 	_road_pool_material.emission_energy_multiplier = 0.0
@@ -141,7 +141,9 @@ func _build_road_light_pools() -> void:
 		batch.multimesh = multi
 		batch.material_override = _road_pool_material
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.visible = false
 		add_child(batch)
+		_road_pool_batches.append(batch)
 
 
 func _create_pole_mesh() -> ArrayMesh:
@@ -184,8 +186,10 @@ func set_daylight(daylight: float) -> void:
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
 	if is_instance_valid(_road_pool_material):
-		_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, ROAD_POOL_ALPHA * night_factor)
 		_road_pool_material.emission_energy_multiplier = ROAD_POOL_EMISSION * night_factor
+	for batch in _road_pool_batches:
+		if is_instance_valid(batch):
+			batch.visible = night_factor > 0.02
 	var maximum_light_energy := 0.0
 	var active_light_count := 0
 	for light in _lights:
