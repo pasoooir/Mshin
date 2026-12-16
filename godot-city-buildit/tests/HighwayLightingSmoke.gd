@@ -97,7 +97,7 @@ func _run() -> void:
 		return
 	manager.set_cycle_enabled(false)
 	manager.set_time_hours(12.0)
-\tif not test_asphalt.emission_enabled or not is_zero_approx(test_asphalt.emission_energy_multiplier):
+	if not test_asphalt.emission_enabled or not is_zero_approx(test_asphalt.emission_energy_multiplier):
 		push_error("[HighwayLightingSmoke] Actual highway asphalt emission must be enabled but zero at noon")
 		quit(1)
 		return
@@ -107,7 +107,7 @@ func _run() -> void:
 			quit(1)
 			return
 	manager.set_time_hours(0.0)
-\tif not is_equal_approx(test_asphalt.emission_energy_multiplier, HighwayLightingScript.ROAD_SURFACE_EMISSION):
+	if not is_equal_approx(test_asphalt.emission_energy_multiplier, HighwayLightingScript.ROAD_SURFACE_EMISSION):
 		push_error("[HighwayLightingSmoke] Actual highway asphalt must reach configured emission at midnight")
 		quit(1)
 		return
