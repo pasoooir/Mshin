@@ -17,8 +17,6 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.0
-const ROAD_POOL_ALPHA := 1.0
 const ROAD_POOL_SPACING := 42.0
 const ROAD_POOL_LENGTH := 50.0
 
@@ -47,10 +45,9 @@ func build() -> void:
 	_fixture_material.emission = Color("#FFF0D5")
 	_fixture_material.emission_energy_multiplier = 0.02
 
-	# Compatibility does not provide dependable diffuse bounce from a small
-	# number of high-mounted OmniLights. Use a single transparent gradient shader
-	# per carriageway: it creates soft, overlapping warm pools without hard-edged
-	# decals, shadow maps, per-pole draw calls, or runtime texture generation.
+	# Compatibility WebGL did not reliably composite transparent road overlays.
+	# Use an opaque, unshaded asphalt-to-warm-light gradient below lane markings.
+	# The batched planes retain asphalt grain and fade smoothly with the solar cycle.
 	var pool_shader := Shader.new()
 	pool_shader.code = """
 shader_type spatial;
