@@ -728,11 +728,20 @@ func _ready() -> void:
 	warm_fill_light.free()
 
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
+	# Retain the generated source meshes until the dummy renderer has processed
+	# removal of every MultiMesh instance that references them.
+	var retained_vegetation_meshes: Array[Mesh] = []
+	for vegetation_node in presentation.find_children("*", "MultiMeshInstance3D", true, false):
+		var vegetation_instance := vegetation_node as MultiMeshInstance3D
+		if vegetation_instance.multimesh != null and vegetation_instance.multimesh.mesh != null:
+			retained_vegetation_meshes.append(vegetation_instance.multimesh.mesh)
 	# Free each scene root once. Individually freeing renderer-owned child meshes
 	# before their MultiMesh parents can race the headless dummy renderer teardown.
 	presentation.queue_free()
 	main_instance.queue_free()
 	await get_tree().process_frame
+	await get_tree().process_frame
+	retained_vegetation_meshes.clear()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: scene roots released")
 	print("[VisualPresentationSmoke] PASS")
