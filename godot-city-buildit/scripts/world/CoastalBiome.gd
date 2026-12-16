@@ -342,7 +342,81 @@ func _create_mountain_backdrop() -> void:
 		ridge.material_override = material
 		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ridge)
+		if has_tunnel_aperture:
+			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), tunnel_center_local_x, 18.5, 3.12, 13.0)
 		_create_mountain_slope_trees(ridge, wall, int(wall.width) + int(wall.depth))
+
+
+func _create_tunnel_crown_backfill(
+	ridge: MeshInstance3D,
+	wall: Dictionary,
+	seed_value: int,
+	center_x: float,
+	half_width: float,
+	spring_height: float,
+	crown_height: float
+) -> void:
+	# The ridge is a heightfield surface, not a closed solid. At the inner edge
+	# its height falls to zero, so cutting the arch from that surface exposes
+	# the sky above the portal. Add a narrow vertical rock face just inside the
+	# ridge, with its own arch-shaped opening, to close that sightline.
+	const FACE_HALF_WIDTH := 68.0
+	const FACE_COLUMNS := 96
+	const FACE_ROWS := 18
+	var inward_sign := 1.0 if str(wall.name) == "NorthPerimeter" else -1.0
+	var local_face_z := inward_sign * (float(wall.depth) * 0.5 - 0.35)
+	var width := float(wall.width)
+	var height := float(wall.height)
+	var x_samples: Array[float] = []
+	for column in range(FACE_COLUMNS + 1):
+		x_samples.append(center_x - FACE_HALF_WIDTH + 2.0 * FACE_HALF_WIDTH * float(column) / float(FACE_COLUMNS))
+	for column in range(161):
+		x_samples.append(center_x - half_width - 1.0 + (2.0 * half_width + 2.0) * float(column) / 160.0)
+	x_samples.sort()
+	var unique_x: Array[float] = []
+	for sample_x in x_samples:
+		if unique_x.is_empty() or absf(sample_x - unique_x.back()) > 0.001:
+			unique_x.append(sample_x)
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	for row in range(FACE_ROWS + 1):
+		var vertical_ratio := float(row) / float(FACE_ROWS)
+		for sample_x in unique_x:
+			var u := clampf(sample_x / width + 0.5, 0.0, 1.0)
+			var profile := _mountain_height_ratio(u, 0.5, seed_value)
+			var y := vertical_ratio * height * profile
+			vertices.append(Vector3(sample_x, y, local_face_z))
+			colors.append(_mountain_color(vertical_ratio * profile, u, 0.5, seed_value))
+	var segment_count := unique_x.size() - 1
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in range(FACE_ROWS):
+		for column in range(segment_count):
+			var a := row * unique_x.size() + column
+			var b := a + 1
+			var c := a + unique_x.size()
+			var d := c + 1
+			for triangle in [[a, c, b], [b, c, d]]:
+				var p0: Vector3 = vertices[triangle[0]]
+				var p1: Vector3 = vertices[triangle[1]]
+				var p2: Vector3 = vertices[triangle[2]]
+				if _triangle_inside_tunnel_aperture(p0, p1, p2, center_x, half_width, spring_height, crown_height):
+					continue
+				for vertex_index in triangle:
+					surface.set_color(colors[vertex_index])
+					surface.add_vertex(vertices[vertex_index])
+	surface.generate_normals()
+	var backfill := MeshInstance3D.new()
+	backfill.name = "TunnelCrownMountainBackfill_%s" % ("North" if inward_sign > 0.0 else "South")
+	backfill.mesh = surface.commit()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	backfill.material_override = material
+	backfill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ridge.add_child(backfill)
 
 
 func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_value: int) -> void:
