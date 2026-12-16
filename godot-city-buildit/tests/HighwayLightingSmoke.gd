@@ -1,6 +1,7 @@
 extends SceneTree
 
 const HighwayLightingScript = preload("res://scripts/world/roads/HighwayLighting.gd")
+const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
 
 
 func _initialize() -> void:
@@ -59,7 +60,7 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Highway lights must have broad coverage and no shadow maps")
 			quit(1)
 			return
-		if absf(light.position.x - HighwayLightingScript.HighwaySystemScript.HIGHWAY_CENTER_X) < 16.0:
+		if absf(light.position.x - HighwaySystemScript.HIGHWAY_CENTER_X) < 16.0:
 			push_error("[HighwayLightingSmoke] Pole-mounted luminaires must remain outside the asphalt and shoulder safety edge")
 			quit(1)
 			return
@@ -89,7 +90,7 @@ func _run() -> void:
 		push_error("[HighwayLightingSmoke] Dusk must produce a gradual intermediate lighting level")
 		quit(1)
 		return
-	manager.set_time_hours(6.0)
+	manager.set_time_hours(7.0)
 	var sunrise_energy := (lights[0] as OmniLight3D).light_energy
 	if sunrise_energy <= 0.0 or sunrise_energy >= 1.65:
 		push_error("[HighwayLightingSmoke] Dawn must produce a gradual intermediate lighting level")
