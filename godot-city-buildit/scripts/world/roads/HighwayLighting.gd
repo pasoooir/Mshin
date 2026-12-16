@@ -17,8 +17,8 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 2.0
-const ROAD_POOL_ALPHA := 0.66
+const ROAD_POOL_EMISSION := 0.0
+const ROAD_POOL_ALPHA := 1.0
 const ROAD_POOL_SPACING := 42.0
 const ROAD_POOL_LENGTH := 50.0
 
@@ -54,23 +54,33 @@ func build() -> void:
 	var pool_shader := Shader.new()
 	pool_shader.code = """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, cull_disabled;
 
-uniform vec4 glow_color : source_color = vec4(1.0, 0.78, 0.48, 1.0);
+uniform vec3 asphalt_color : source_color = vec3(0.075, 0.082, 0.078);
+uniform vec3 glow_color : source_color = vec3(1.0, 0.72, 0.42);
 uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
-uniform float pool_opacity : hint_range(0.0, 1.0) = 0.66;
-uniform float emission_strength : hint_range(0.0, 3.0) = 2.0;
+
+varying vec3 world_position;
+
+float asphalt_grain(vec2 p) {
+	vec2 cell = floor(p * 2.2);
+	float hash_value = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	return (hash_value - 0.5) * 0.035;
+}
+
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
 	float x = abs(UV.x * 2.0 - 1.0);
 	float z = abs(UV.y * 2.0 - 1.0);
-	float lateral_falloff = pow(max(0.0, 1.0 - x * x), 2.0);
-	float longitudinal_falloff = pow(max(0.0, 1.0 - z * z), 2.0);
+	float lateral_falloff = pow(max(0.0, 1.0 - x * x), 1.15);
+	float longitudinal_falloff = pow(max(0.0, 1.0 - z * z), 0.65);
 	float falloff = lateral_falloff * longitudinal_falloff;
 	float active = falloff * night_factor;
-	ALBEDO = glow_color.rgb;
-	EMISSION = glow_color.rgb * emission_strength * active;
-	ALPHA = pool_opacity * active;
+	vec3 base_asphalt = asphalt_color + vec3(asphalt_grain(world_position.xz));
+	ALBEDO = mix(base_asphalt, glow_color, active * 0.86);
 }
 """
 	_road_pool_material = ShaderMaterial.new()
@@ -157,7 +167,7 @@ func _build_road_light_pools() -> void:
 		for index in range(pool_count):
 			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + float(index) * ROAD_POOL_SPACING
 			var x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * HighwaySystemScript.CARRIAGEWAY_OFFSET
-			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.026, z)))
+			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.006, z)))
 		batch.multimesh = multi
 		batch.material_override = _road_pool_material
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
