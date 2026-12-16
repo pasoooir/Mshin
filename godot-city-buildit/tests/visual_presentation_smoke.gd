@@ -595,6 +595,15 @@ func _ready() -> void:
 		generated_biome.name = "CoastalBiome"
 		generated_biome.build(runtime_world)
 		live_biome = generated_biome
+		if DisplayServer.get_name() == "headless":
+			var mesh_nodes := generated_biome.find_children("*", "MeshInstance3D", true, false)
+			var multimesh_nodes := generated_biome.find_children("*", "MultiMeshInstance3D", true, false)
+			if not mesh_nodes.is_empty() or not multimesh_nodes.is_empty():
+				push_error("[VisualPresentationSmoke] Headless biome construction must not allocate renderer-backed mesh nodes")
+				_free_generated_biome(generated_biome)
+				main_instance.queue_free()
+				get_tree().quit(1)
+				return
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
 	var total_wild_shrubs := 0
 	var total_wild_grass := 0
