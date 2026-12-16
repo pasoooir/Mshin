@@ -67,6 +67,7 @@ func _run() -> void:
 		"const STRAIT_FLOOR_HEIGHT := -0.35",
 		"const STRAIT_SHOULDER_WIDTH := 190.0",
 		"var has_strait_channel := wall_name == \"EastPerimeter\"",
+		"func _triangle_inside_strait_aperture(",
 		"strait_half_width",
 		"strait_floor_height"
 	]:
