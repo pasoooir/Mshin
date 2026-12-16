@@ -17,14 +17,14 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 ]
 const NIGHT_LIGHT_ENERGY := 28.0
 const NIGHT_FIXTURE_EMISSION := 0.9
-const ROAD_POOL_EMISSION := 0.85
-const ROAD_POOL_ALPHA := 0.42
-const ROAD_POOL_SPACING := 48.0
-const ROAD_POOL_LENGTH := 46.0
+const ROAD_POOL_EMISSION := 1.25
+const ROAD_POOL_ALPHA := 0.38
+const ROAD_POOL_SPACING := 42.0
+const ROAD_POOL_LENGTH := 50.0
 
 var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
-var _road_pool_material: StandardMaterial3D
+var _road_pool_material: ShaderMaterial
 var _lights: Array[OmniLight3D] = []
 var _last_web_daylight_sample := -1.0
 
@@ -47,18 +47,38 @@ func build() -> void:
 	_fixture_material.emission = Color("#FFF0D5")
 	_fixture_material.emission_energy_multiplier = 0.02
 
-	# Compatibility renderer does not reliably produce useful diffuse bounce
-	# from a small number of high-mounted OmniLights. Add subtle, transparent
-	# emissive pools directly over each carriageway so the asphalt itself reads
-	# as illuminated on WebGL/mobile without adding shadow-casting lights.
-	_road_pool_material = StandardMaterial3D.new()
-	_road_pool_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_road_pool_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, 0.0)
-	_road_pool_material.emission_enabled = true
-	_road_pool_material.emission = Color("#FFD79A")
-	_road_pool_material.emission_energy_multiplier = 0.0
-	_road_pool_material.no_depth_test = false
+	# Compatibility does not provide dependable diffuse bounce from a small
+	# number of high-mounted OmniLights. Use a single transparent gradient shader
+	# per carriageway: it creates soft, overlapping warm pools without hard-edged
+	# decals, shadow maps, per-pole draw calls, or runtime texture generation.
+	var pool_shader := Shader.new()
+	pool_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+
+uniform vec4 glow_color : source_color = vec4(1.0, 0.78, 0.48, 1.0);
+uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
+uniform float pool_opacity : hint_range(0.0, 1.0) = 0.38;
+uniform float emission_strength : hint_range(0.0, 3.0) = 1.25;
+
+void fragment() {
+	float x = abs(UV.x * 2.0 - 1.0);
+	float z = abs(UV.y * 2.0 - 1.0);
+	float lateral_falloff = pow(max(0.0, 1.0 - x * x), 2.0);
+	float longitudinal_falloff = pow(max(0.0, 1.0 - z * z), 2.0);
+	float falloff = lateral_falloff * longitudinal_falloff;
+	float active = falloff * night_factor;
+	ALBEDO = glow_color.rgb;
+	EMISSION = glow_color.rgb * emission_strength * active;
+	ALPHA = pool_opacity * active;
+}
+"""
+	_road_pool_material = ShaderMaterial.new()
+	_road_pool_material.shader = pool_shader
+	_road_pool_material.set_shader_parameter("glow_color", Color(1.0, 0.78, 0.48, 1.0))
+	_road_pool_material.set_shader_parameter("night_factor", 0.0)
+	_road_pool_material.set_shader_parameter("pool_opacity", ROAD_POOL_ALPHA)
+	_road_pool_material.set_shader_parameter("emission_strength", ROAD_POOL_EMISSION)
 	_build_road_light_pools()
 
 	var pole_mesh := _create_pole_mesh()
@@ -123,8 +143,8 @@ func build() -> void:
 
 
 func _build_road_light_pools() -> void:
-	var pool_mesh := BoxMesh.new()
-	pool_mesh.size = Vector3(14.6, 0.016, ROAD_POOL_LENGTH)
+	var pool_mesh := PlaneMesh.new()
+	pool_mesh.size = Vector2(14.6, ROAD_POOL_LENGTH)
 	for side in [-1.0, 1.0]:
 		var side_sign := float(side)
 		var batch := MultiMeshInstance3D.new()
@@ -132,12 +152,12 @@ func _build_road_light_pools() -> void:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.mesh = pool_mesh
-		var pool_count := int(ceil(HighwaySystemScript.HIGHWAY_LENGTH / ROAD_POOL_SPACING))
+		var pool_count := int(ceil(HighwaySystemScript.HIGHWAY_LENGTH / ROAD_POOL_SPACING)) + 1
 		multi.instance_count = pool_count
 		for index in range(pool_count):
-			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + ROAD_POOL_SPACING * 0.5 + float(index) * ROAD_POOL_SPACING
+			var z := -HighwaySystemScript.HIGHWAY_LENGTH * 0.5 + float(index) * ROAD_POOL_SPACING
 			var x := HighwaySystemScript.HIGHWAY_CENTER_X + side_sign * HighwaySystemScript.CARRIAGEWAY_OFFSET
-			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.018, z)))
+			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x, HighwaySystemScript.ASPHALT_Y + 0.026, z)))
 		batch.multimesh = multi
 		batch.material_override = _road_pool_material
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -184,8 +204,7 @@ func set_daylight(daylight: float) -> void:
 	if is_instance_valid(_fixture_material):
 		_fixture_material.emission_energy_multiplier = fixture_energy
 	if is_instance_valid(_road_pool_material):
-		_road_pool_material.albedo_color = Color(1.0, 0.78, 0.48, ROAD_POOL_ALPHA * night_factor)
-		_road_pool_material.emission_energy_multiplier = ROAD_POOL_EMISSION * night_factor
+		_road_pool_material.set_shader_parameter("night_factor", night_factor)
 	var maximum_light_energy := 0.0
 	var active_light_count := 0
 	for light in _lights:
