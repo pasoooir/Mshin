@@ -69,7 +69,7 @@ func _run() -> void:
 		return
 	for light_node in lights:
 		var light := light_node as OmniLight3D
-		if light.shadow_enabled or light.omni_range < 50.0:
+		if light.shadow_enabled or light.omni_range < 95.0:
 			push_error("[HighwayLightingSmoke] Highway lights must have broad coverage and no shadow maps")
 			quit(1)
 			return
@@ -93,19 +93,19 @@ func _run() -> void:
 			return
 	manager.set_time_hours(0.0)
 	for light_node in lights:
-		if (light_node as OmniLight3D).light_energy < 1.5:
+		if (light_node as OmniLight3D).light_energy < 7.9:
 			push_error("[HighwayLightingSmoke] Highway lights must reach full output at midnight")
 			quit(1)
 			return
 	manager.set_time_hours(18.0)
 	var sunset_energy := (lights[0] as OmniLight3D).light_energy
-	if sunset_energy <= 0.0 or sunset_energy >= 1.65:
+	if sunset_energy <= 0.0 or sunset_energy >= 8.0:
 		push_error("[HighwayLightingSmoke] Dusk must produce a gradual intermediate lighting level")
 		quit(1)
 		return
 	manager.set_time_hours(7.0)
 	var sunrise_energy := (lights[0] as OmniLight3D).light_energy
-	if sunrise_energy <= 0.0 or sunrise_energy >= 1.65:
+	if sunrise_energy <= 0.0 or sunrise_energy >= 8.0:
 		push_error("[HighwayLightingSmoke] Dawn must produce a gradual intermediate lighting level")
 		quit(1)
 		return
