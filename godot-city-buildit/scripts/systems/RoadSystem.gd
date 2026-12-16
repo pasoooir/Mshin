@@ -101,6 +101,17 @@ func _ready() -> void:
 	add_child(_road_preview_root)
 	print("[RoadSystem] Ready")
 
+func _exit_tree() -> void:
+	# Logical road tile meshes are intentionally detached from the scene tree:
+	# the renderer uses one combined MeshInstance3D per spatial chunk instead.
+	# Because detached nodes are not children, freeing RoadSystem would not
+	# recursively release them. Dispose of every remaining tile explicitly.
+	for road_mesh in roads.values():
+		if road_mesh is Node and is_instance_valid(road_mesh) and road_mesh.get_parent() == null:
+			road_mesh.free()
+	roads.clear()
+	_road_render_chunks.clear()
+
 func set_road_mode(active: bool) -> void:
 	is_road_mode = active
 	is_road_upgrade_mode = false

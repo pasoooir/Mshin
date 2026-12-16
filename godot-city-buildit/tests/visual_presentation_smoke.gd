@@ -40,12 +40,24 @@ func _free_generated_biome(biome: Node3D) -> void:
 func _release_main_instance(instance: Node) -> void:
 	if instance == null or not is_instance_valid(instance):
 		return
+	# RoadSystem keeps logical tile meshes detached from the tree. Retain their
+	# references so this smoke test can prove its _exit_tree cleanup releases them.
+	var detached_road_nodes: Array[Node] = []
+	var road_system := instance.get_node_or_null("World/RoadSystem")
+	if is_instance_valid(road_system):
+		var road_map: Dictionary = road_system.get("roads")
+		for road_value in road_map.values():
+			if road_value is Node and is_instance_valid(road_value) and road_value.get_parent() == null:
+				detached_road_nodes.append(road_value)
 	# The main scene may still be inside the city_restored signal emitter.
 	# Deferred deletion plus a frame boundary lets that call stack unwind.
 	instance.queue_free()
 	await get_tree().process_frame
 	if is_instance_valid(instance):
 		push_error("[VisualPresentationSmoke] Main scene root survived deferred cleanup")
+	for road_node in detached_road_nodes:
+		if is_instance_valid(road_node):
+			push_error("[VisualPresentationSmoke] Detached road tile node survived RoadSystem teardown")
 
 
 func _ready() -> void:
