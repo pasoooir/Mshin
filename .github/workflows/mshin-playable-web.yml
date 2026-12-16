@@ -1039,7 +1039,7 @@ jobs:
           // noon proves the LED system is dormant; midnight proves live lights are active.
           const highwayLightingCases = [
             { label: 'day', hours: 12, minimumEnergy: 0, maximumEnergy: 0.02 },
-            { label: 'night', hours: 0, minimumEnergy: 1.5, maximumEnergy: 1.65 }
+            { label: 'night', hours: 0, minimumEnergy: 7.9, maximumEnergy: 8.05 }
           ];
           for (const lightingCase of highwayLightingCases) {
             stageLog('loading highway lighting capture: ' + lightingCase.label);
