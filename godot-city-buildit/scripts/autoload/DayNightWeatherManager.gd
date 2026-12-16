@@ -142,6 +142,15 @@ func _update_city_night_lights(daylight: float) -> void:
 		if is_instance_valid(window_lights):
 			window_lights.visible = night_state
 
+
+func _update_highway_lights(daylight: float) -> void:
+	if not is_instance_valid(_scene_root):
+		return
+	var highway_lighting := _scene_root.get_node_or_null("World/WorldPresentation/CoastalHighway/HighwayLighting")
+	if is_instance_valid(highway_lighting) and highway_lighting.has_method("set_daylight"):
+		highway_lighting.call("set_daylight", daylight)
+
+
 func set_weather(weather: String) -> bool:
 	var normalized := weather.strip_edges().to_lower()
 	if not ["clear", "rain", "snow", "fog"].has(normalized):
@@ -191,6 +200,7 @@ func _apply_time_of_day() -> void:
 	var daylight := smoothstep(-0.16, 0.8, solar_phase)
 	var twilight := 1.0 - clampf(absf(solar_phase) / 0.8, 0.0, 1.0)
 	_update_city_night_lights(daylight)
+	_update_highway_lights(daylight)
 	var sun_elevation := solar_phase * 68.0
 	# One continuous 24-hour azimuth is shared by the directional light and
 	# celestial meshes; the sun continues below the horizon behind the world.
