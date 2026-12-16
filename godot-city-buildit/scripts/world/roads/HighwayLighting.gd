@@ -18,6 +18,7 @@ const LIGHT_Z_POSITIONS: Array[float] = [
 const NIGHT_LIGHT_ENERGY := 1.65
 const NIGHT_FIXTURE_EMISSION := 0.9
 
+var _pole_material: StandardMaterial3D
 var _fixture_material: StandardMaterial3D
 var _lights: Array[OmniLight3D] = []
 
@@ -27,6 +28,11 @@ func _ready() -> void:
 
 
 func build() -> void:
+	_pole_material = StandardMaterial3D.new()
+	_pole_material.albedo_color = Color("#46515A")
+	_pole_material.metallic = 0.82
+	_pole_material.roughness = 0.38
+
 	_fixture_material = StandardMaterial3D.new()
 	_fixture_material.albedo_color = Color("#D9DDE0")
 	_fixture_material.metallic = 0.68
@@ -56,6 +62,7 @@ func build() -> void:
 				Transform3D(basis, Vector3(pole_x, 0.0, POLE_Z_POSITIONS[index]))
 			)
 		pole_batch.multimesh = pole_multimesh
+		pole_batch.material_override = _pole_material
 		pole_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(pole_batch)
 
