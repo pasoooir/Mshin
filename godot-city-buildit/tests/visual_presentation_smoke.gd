@@ -19,7 +19,7 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 	return normalized.begins_with("tree") or normalized.contains("_tree") or normalized.contains("tree_")
 
 
-func _vegetation_world_position(batch: MultiMeshInstance3D, local_position: Vector3) -> Vector3:
+func _vegetation_world_position(batch: Node3D, local_position: Vector3) -> Vector3:
 	# Off-tree generated biome roots have no SceneTree global transform. Compose
 	# the authored local transforms explicitly instead of calling to_global(),
 	# which logs an engine error and returns an identity transform off-tree.
@@ -604,26 +604,49 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
-			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
-			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
-				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing or empty: %s/%s" % [ridge_suffix, batch_name])
+			var batch := ridge.get_node_or_null(batch_name) as Node3D
+			if batch == null:
+				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing: %s/%s" % [ridge_suffix, batch_name])
 				_free_generated_biome(generated_biome)
 				main_instance.queue_free()
 				get_tree().quit(1)
 				return
-			if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
+			var instance_count := int(batch.get_meta("vegetation_instance_count", -1))
+			if DisplayServer.get_name() == "headless":
+				if not bool(batch.get_meta("headless_vegetation_batch", false)) or instance_count <= 0:
+					push_error("[VisualPresentationSmoke] Headless vegetation must use a non-rendering placement record: %s/%s" % [ridge_suffix, batch_name])
+					_free_generated_biome(generated_biome)
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+				if bool(batch.get_meta("vegetation_cast_shadow", true)):
+					push_error("[VisualPresentationSmoke] Headless vegetation metadata must declare shadow casting disabled: " + batch_name)
+					_free_generated_biome(generated_biome)
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+			else:
+				var rendered_batch := batch as MultiMeshInstance3D
+				if rendered_batch == null or rendered_batch.multimesh == null or rendered_batch.multimesh.instance_count <= 0:
+					push_error("[VisualPresentationSmoke] Rendered vegetation must use a populated MultiMesh: %s/%s" % [ridge_suffix, batch_name])
+					_free_generated_biome(generated_biome)
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+				instance_count = rendered_batch.multimesh.instance_count
+				if rendered_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
+					_free_generated_biome(generated_biome)
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+			if batch.get_meta("vegetation_transforms", []).size() != instance_count:
+				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match instance count: %s/%s" % [ridge_suffix, batch_name])
 				_free_generated_biome(generated_biome)
 				main_instance.queue_free()
 				get_tree().quit(1)
 				return
 			var placement_transforms: Array = batch.get_meta("vegetation_transforms", [])
-			if placement_transforms.size() != batch.multimesh.instance_count:
-				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match rendered instances: %s/%s" % [ridge_suffix, batch_name])
-				_free_generated_biome(generated_biome)
-				main_instance.queue_free()
-				get_tree().quit(1)
-				return
 			for instance_index in range(placement_transforms.size()):
 				var local_transform: Transform3D = placement_transforms[instance_index]
 				var world_position := _vegetation_world_position(batch, local_transform.origin)
@@ -647,9 +670,9 @@ func _ready() -> void:
 					get_tree().quit(1)
 					return
 			if batch_name == "MountainSlopeWildShrubBatch":
-				total_wild_shrubs += batch.multimesh.instance_count
+				total_wild_shrubs += instance_count
 			if batch_name == "MountainSlopeWildGrassBatch":
-				total_wild_grass += batch.multimesh.instance_count
+				total_wild_grass += instance_count
 	if total_wild_shrubs < 24 or total_wild_grass < 80:
 		push_error("[VisualPresentationSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_wild_shrubs, total_wild_grass])
 		_free_generated_biome(generated_biome)
@@ -755,25 +778,11 @@ func _ready() -> void:
 	warm_fill_light.free()
 
 	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
-	# Keep both MultiMesh resources and their source meshes alive across node
-	# teardown. Godot 4.3's dummy renderer can otherwise query a mesh RID after
-	# the MultiMesh has begun releasing it, producing mesh_get_surface_count(null).
-	var retained_vegetation_multimeshes: Array[MultiMesh] = []
-	var retained_vegetation_meshes: Array[Mesh] = []
-	if generated_biome != null:
-		for vegetation_node in generated_biome.find_children("*", "MultiMeshInstance3D", true, false):
-			var vegetation_instance := vegetation_node as MultiMeshInstance3D
-			if vegetation_instance.multimesh != null:
-				retained_vegetation_multimeshes.append(vegetation_instance.multimesh)
-				if vegetation_instance.multimesh.mesh != null:
-					retained_vegetation_meshes.append(vegetation_instance.multimesh.mesh)
-		generated_biome.free()
+	# The headless path creates only placement records, so teardown has no
+	# renderer-owned MultiMesh RIDs to release.
+	_free_generated_biome(generated_biome)
 	presentation.queue_free()
 	main_instance.queue_free()
-	await get_tree().process_frame
-	retained_vegetation_multimeshes.clear()
-	await get_tree().process_frame
-	retained_vegetation_meshes.clear()
 	await get_tree().process_frame
 	print("[VisualPresentationSmoke] cleanup: scene roots released")
 	print("[VisualPresentationSmoke] PASS")
