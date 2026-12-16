@@ -57,6 +57,9 @@ func _ready() -> void:
 				# The WebGL fallback is built directly under this TrafficVehicle,
 				# not under ImportedHighwayCar. Point diagnostics at the actual
 				# procedural meshes so browser acceptance measures rendered cars.
+				# The generic city-car mesh is intentionally compact. Motorway
+				# traffic needs a larger silhouette at the distant highway camera.
+				scale = Vector3(3.0, 3.0, 3.0)
 				_highway_visual_root = self
 				_refresh_highway_visual_diagnostics(self)
 	if route.size() < 2:
@@ -245,7 +248,8 @@ func _build_vehicle_mesh() -> void:
 	var light_material := StandardMaterial3D.new()
 	light_material.albedo_color = Color("#FFE5A6")
 	light_material.emission_enabled = true
-	light_material.emission = Color("#D88A38")
+	light_material.emission = Color("#FFE0A0")
+	light_material.emission_energy_multiplier = 2.4
 	var beacon_material := StandardMaterial3D.new()
 	beacon_material.albedo_color = Color("#F51F24") if vehicle_kind == "fire" else Color("#245BFF")
 	beacon_material.emission_enabled = true
@@ -257,6 +261,13 @@ func _build_vehicle_mesh() -> void:
 	_add_box("RearBumper", Vector3(0.88, 0.10, 0.10), Vector3(0.0, 0.20, 0.84), tire_material)
 	_add_box("LeftHeadlight", Vector3(0.16, 0.09, 0.04), Vector3(-0.18, 0.34, -0.77), light_material)
 	_add_box("RightHeadlight", Vector3(0.16, 0.09, 0.04), Vector3(0.18, 0.34, -0.77), light_material)
+	var tail_material := StandardMaterial3D.new()
+	tail_material.albedo_color = Color("#FF3030")
+	tail_material.emission_enabled = true
+	tail_material.emission = Color("#FF2020")
+	tail_material.emission_energy_multiplier = 2.0
+	_add_box("LeftTailLight", Vector3(0.15, 0.10, 0.05), Vector3(-0.18, 0.34, 0.77), tail_material)
+	_add_box("RightTailLight", Vector3(0.15, 0.10, 0.05), Vector3(0.18, 0.34, 0.77), tail_material)
 	if vehicle_kind == "police" or vehicle_kind == "fire":
 		_add_box("EmergencyLightbar", Vector3(0.56, 0.09, 0.16), Vector3(0.0, 0.86, 0.02), beacon_material)
 		if vehicle_kind == "fire":
