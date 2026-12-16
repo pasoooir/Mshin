@@ -6394,6 +6394,9 @@ func _test_audio_manager_contract() -> void:
 	_check(not audio_source.contains("_music_player") and not audio_source.contains("_ambient_player") and not audio_source.contains("func set_music_enabled"), "AudioManager must contain no background music or ambience player path.")
 	AudioManager._play_effect("ui_click")
 	_check(AudioManager._effect_streams.has("ui_click"), "A short UI effect must be generated on demand when first requested.")
+	if DisplayServer.get_name() == "headless":
+		for player in AudioManager._effect_players:
+			_check(not player.playing, "Headless smoke tests must not create inaudible native audio playback instances.")
 	_check(BuildManager.is_connected("construction_started", Callable(AudioManager, "_on_construction_started")), "Construction start events must be connected to the audio service.")
 	_check(BuildManager.is_connected("construction_finished", Callable(AudioManager, "_on_construction_finished")), "Construction completion events must be connected to the audio service.")
 	_check(ProductionManager.is_connected("item_produced", Callable(AudioManager, "_on_item_produced")), "Collected production items must trigger the audio service.")
