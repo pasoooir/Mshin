@@ -56,12 +56,13 @@ func _run() -> void:
 			push_error("[HighwayLightingSmoke] Asphalt pools must provide overlapping near-continuous coverage")
 			quit(1)
 			return
-		if float(pool_material.get_shader_parameter("pool_opacity")) < 0.6:
-			push_error("[HighwayLightingSmoke] Asphalt gradient opacity must be strong enough to remain visible in Compatibility WebGL captures")
+		var shader_source := pool_material.shader.code
+		if shader_source.contains("blend_mix") or not shader_source.contains("ALBEDO = mix(base_asphalt, glow_color"):
+			push_error("[HighwayLightingSmoke] Road pools must use an opaque, Compatibility-safe asphalt-to-glow gradient; transparent blending is not reliable in the exported WebGL renderer")
 			quit(1)
 			return
-		if float(pool_material.get_shader_parameter("emission_strength")) < 1.8:
-			push_error("[HighwayLightingSmoke] Asphalt gradient emission must meet the nighttime output contract")
+		if not shader_source.contains("night_factor") or not shader_source.contains("asphalt_grain"):
+			push_error("[HighwayLightingSmoke] Road gradient must preserve daytime asphalt appearance and procedural surface grain")
 			quit(1)
 			return
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
@@ -136,10 +137,6 @@ func _run() -> void:
 		var night_pool_material := (pool_batch as MultiMeshInstance3D).material_override as ShaderMaterial
 		if not is_equal_approx(float(night_pool_material.get_shader_parameter("night_factor")), 1.0):
 			push_error("[HighwayLightingSmoke] Asphalt light pools must reach full gradient intensity at midnight")
-			quit(1)
-			return
-		if not is_equal_approx(float(night_pool_material.get_shader_parameter("pool_opacity")), HighwayLightingScript.ROAD_POOL_ALPHA):
-			push_error("[HighwayLightingSmoke] Asphalt light pools must use the configured soft-edge opacity")
 			quit(1)
 			return
 	for light_node in lights:
