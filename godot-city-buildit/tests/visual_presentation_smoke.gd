@@ -19,6 +19,20 @@ func _is_vegetation_mesh_name(node_name: String) -> bool:
 	return normalized.begins_with("tree") or normalized.contains("_tree") or normalized.contains("tree_")
 
 
+func _vegetation_world_position(batch: MultiMeshInstance3D, local_position: Vector3) -> Vector3:
+	# Off-tree generated biome roots have no SceneTree global transform. Compose
+	# the authored local transforms explicitly instead of calling to_global(),
+	# which logs an engine error and returns an identity transform off-tree.
+	if batch.is_inside_tree():
+		return batch.to_global(local_position)
+	var world_position := batch.transform * local_position
+	var ancestor := batch.get_parent() as Node3D
+	while ancestor != null:
+		world_position = ancestor.transform * world_position
+		ancestor = ancestor.get_parent() as Node3D
+	return world_position
+
+
 func _ready() -> void:
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
@@ -603,7 +617,7 @@ func _ready() -> void:
 				return
 			for instance_index in range(placement_transforms.size()):
 				var local_transform: Transform3D = placement_transforms[instance_index]
-				var world_position := batch.to_global(local_transform.origin)
+				var world_position := _vegetation_world_position(batch, local_transform.origin)
 				var world_cell := Vector2i(floori(world_position.x / BuildManager.GRID_SIZE), floori(world_position.z / BuildManager.GRID_SIZE))
 				if LandExpansionManager.is_cell_inside_coastal_build_boundary(world_cell):
 					push_error("[VisualPresentationSmoke] Natural vegetation overlaps permanently expandable/buildable land: %s/%s/%d" % [ridge_suffix, batch_name, instance_index])
