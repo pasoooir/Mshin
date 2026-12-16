@@ -9,14 +9,6 @@ const MOUNTAIN_MID := Color("#3A4F42")
 const MOUNTAIN_BODY := Color("#4A5A55")
 const MOUNTAIN_BODY_LIGHT := Color("#5C6B66")
 const MOUNTAIN_PEAK := Color("#7A8A85")
-const PALM_TRUNK := Color("#6B4E31")
-const PALM_LEAF := Color("#2E5A3C")
-const PALM_LEAF_HIGHLIGHT := Color("#3D6B4A")
-
-const PALM_COUNT := 27
-const PALM_COAST_OFFSET := 20.0
-const PALM_CROWN_FRONDS := 11
-
 # A 144 m navigable opening through the eastern perimeter ridge, aligned with
 # the existing cargo-ship lane at world Z = -22 m.
 const STRAIT_CENTER_LOCAL_X := 22.0
@@ -32,7 +24,6 @@ func build(world_presentation: Node3D) -> void:
 	_world_presentation = world_presentation
 	_configure_environment()
 	_create_grass_base_plane()
-	_create_palm_batches()
 	_create_mountain_backdrop()
 
 
@@ -131,130 +122,8 @@ func _create_grass_material() -> StandardMaterial3D:
 	return material
 
 
-func _create_palm_batches() -> void:
-	var coast_positions: Array[Vector3] = []
-	for index in range(PALM_COUNT):
-		var z := lerpf(-270.0, 270.0, float(index) / float(PALM_COUNT - 1))
-		var coast_x := 110.0 + sin(z * 0.032) * 7.0 + sin(z * 0.071) * 3.2 + sin(z * 0.013) * 4.0
-		var x := coast_x - PALM_COAST_OFFSET + sin(float(index) * 2.17) * 2.2
-		if absf(z) < 38.0:
-			continue
-		if _world_presentation.has_method("_is_permanent_highway_footprint") and bool(_world_presentation.call("_is_permanent_highway_footprint", x, z)):
-			continue
-		coast_positions.append(Vector3(x, _terrain_height_at(x, z), z))
-	# A few distant perimeter palms frame the land without occupying the build grid.
-	for perimeter_position in [Vector2(-260.0, -190.0), Vector2(-275.0, 165.0), Vector2(-220.0, 245.0)]:
-		coast_positions.append(Vector3(perimeter_position.x, _terrain_height_at(perimeter_position.x, perimeter_position.y), perimeter_position.y))
-	if coast_positions.is_empty():
-		return
-
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.20
-	trunk_mesh.bottom_radius = 0.30
-	trunk_mesh.height = 8.8
-	trunk_mesh.radial_segments = 7
-	var trunk_batch := MultiMeshInstance3D.new()
-	trunk_batch.name = "CoconutPalmTrunkBatch"
-	trunk_batch.multimesh = MultiMesh.new()
-	trunk_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	trunk_batch.multimesh.use_colors = true
-	trunk_batch.multimesh.mesh = trunk_mesh
-	trunk_batch.multimesh.instance_count = coast_positions.size()
-	var trunk_material := StandardMaterial3D.new()
-	trunk_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	trunk_material.albedo_color = PALM_TRUNK
-	trunk_material.vertex_color_use_as_albedo = true
-	trunk_material.roughness = 0.96
-	trunk_batch.material_override = trunk_material
-
-	var leaf_mesh := _build_palm_frond_mesh()
-	var leaf_batch := MultiMeshInstance3D.new()
-	leaf_batch.name = "CoconutPalmCrownBatch"
-	leaf_batch.multimesh = MultiMesh.new()
-	leaf_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	leaf_batch.multimesh.use_colors = true
-	leaf_batch.multimesh.mesh = leaf_mesh
-	leaf_batch.multimesh.instance_count = coast_positions.size() * PALM_CROWN_FRONDS
-	var leaf_material := StandardMaterial3D.new()
-	leaf_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	leaf_material.vertex_color_use_as_albedo = true
-	leaf_material.roughness = 0.94
-	leaf_batch.material_override = leaf_material
-
-	var leaf_index := 0
-	for tree_index in range(coast_positions.size()):
-		var position := coast_positions[tree_index]
-		var scale := 1.45 + float((tree_index * 7) % 9) * 0.06
-		var yaw := float((tree_index * 47) % 360) * PI / 180.0
-		var trunk_basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
-		trunk_batch.multimesh.set_instance_transform(
-			tree_index,
-			Transform3D(trunk_basis, position + Vector3(0.0, 4.4 * scale, 0.0))
-		)
-		trunk_batch.multimesh.set_instance_color(tree_index, PALM_TRUNK.lerp(Color("#8B6B4A"), float(tree_index % 4) / 8.0))
-		for frond in range(PALM_CROWN_FRONDS):
-			var angle := yaw + TAU * float(frond) / float(PALM_CROWN_FRONDS)
-			var leaf_scale := scale * (0.9 + float((tree_index + frond) % 3) * 0.08)
-			var leaf_basis := Basis(Vector3.UP, angle).scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
-			var leaf_origin := position + Vector3(0.0, 8.5 * scale, 0.0)
-			leaf_batch.multimesh.set_instance_transform(leaf_index, Transform3D(leaf_basis, leaf_origin))
-			leaf_batch.multimesh.set_instance_color(leaf_index, PALM_LEAF if frond % 2 == 0 else PALM_LEAF_HIGHLIGHT)
-			leaf_index += 1
-
-	trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	leaf_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(trunk_batch)
-	add_child(leaf_batch)
-
-func _build_palm_frond_mesh() -> ArrayMesh:
-	# Build a feathered coconut frond: a curved central rachis with paired,
-	# individually tapered leaflets. This remains legible from mobile camera
-	# angles instead of collapsing into thin straight bars.
-	const SEGMENTS := 14
-	const LENGTH := 5.8
-	const RACHIS_HALF_WIDTH := 0.055
-	const LEAFLET_PAIRS := 10
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for segment in range(SEGMENTS):
-		var t0 := float(segment) / float(SEGMENTS)
-		var t1 := float(segment + 1) / float(SEGMENTS)
-		var z0 := t0 * LENGTH
-		var z1 := t1 * LENGTH
-		var y0 := -2.05 * pow(t0, 1.38)
-		var y1 := -2.05 * pow(t1, 1.38)
-		var half_width0 := RACHIS_HALF_WIDTH * (1.0 - t0 * 0.72)
-		var half_width1 := RACHIS_HALF_WIDTH * (1.0 - t1 * 0.72)
-		var rachis_color := PALM_LEAF_HIGHLIGHT
-		_add_frond_triangle(surface, Vector3(-half_width0, y0 + 0.035, z0), Vector3(half_width0, y0 + 0.035, z0), Vector3(-half_width1, y1 + 0.035, z1), rachis_color)
-		_add_frond_triangle(surface, Vector3(half_width0, y0 + 0.035, z0), Vector3(half_width1, y1 + 0.035, z1), Vector3(-half_width1, y1 + 0.035, z1), rachis_color)
-
-	for pair_index in range(LEAFLET_PAIRS):
-		var t := 0.12 + float(pair_index) / float(LEAFLET_PAIRS - 1) * 0.76
-		var z := t * LENGTH
-		var spine_y := -2.05 * pow(t, 1.38)
-		var taper := pow(maxf(0.0, sin(PI * (0.12 + t * 0.76))), 0.72)
-		var leaflet_length := 0.48 + taper * 1.05
-		for side in [-1.0, 1.0]:
-			var base := Vector3(0.0, spine_y + 0.02, z)
-			var inner_edge := Vector3(side * leaflet_length * 0.58, spine_y - 0.03, z + 0.12)
-			var outer_edge := Vector3(side * leaflet_length, spine_y - 0.38 - taper * 0.12, z + 0.34)
-			var tip := Vector3(side * leaflet_length * 0.82, spine_y - 0.55 - taper * 0.18, z + 0.56)
-			var leaflet_color := PALM_LEAF if (pair_index + int(side)) % 3 != 0 else PALM_LEAF_HIGHLIGHT
-			_add_frond_triangle(surface, base, inner_edge, tip, leaflet_color)
-			_add_frond_triangle(surface, base, tip, outer_edge, leaflet_color)
-	surface.generate_normals()
-	return surface.commit()
-
-
-func _add_frond_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	surface.set_color(color)
-	surface.add_vertex(a)
-	surface.set_color(color)
-	surface.add_vertex(b)
-	surface.set_color(color)
-	surface.add_vertex(c)
-
+# Coastal palms were previously placed 20 m inland, inside locked but expandable city parcels.
+# No palm canopy is allowed to overhang buildable land; the narrow beach is kept clear.
 
 func _terrain_height_at(x: float, z: float) -> float:
 	if _world_presentation != null and _world_presentation.has_method("_terrain_height"):
@@ -496,11 +365,11 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 		var local_x := (u - 0.5) * width
 		var local_z := (depth_ratio - 0.5) * depth
 		# Keep the existing slope-tree batch clear of both highway tunnel bores.
-		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 22.0:
-			local_x = -425.0 + (22.0 if local_x >= -425.0 else -22.0)
-		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + 8.0:
+		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 28.0:
+			local_x = -425.0 + (28.0 if local_x >= -425.0 else -28.0)
+		elif str(wall.name) == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0:
 			# Keep slope-tree instances out of the navigable water opening.
-			local_x = STRAIT_CENTER_LOCAL_X + (STRAIT_HALF_WIDTH + 12.0 if local_x >= STRAIT_CENTER_LOCAL_X else -(STRAIT_HALF_WIDTH + 12.0))
+			local_x = STRAIT_CENTER_LOCAL_X + (STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 14.0 if local_x >= STRAIT_CENTER_LOCAL_X else -(STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 14.0))
 		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
 		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
@@ -514,6 +383,151 @@ func _create_mountain_slope_trees(ridge: MeshInstance3D, wall: Dictionary, seed_
 	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(trunks)
 	ridge.add_child(crowns)
+	_create_natural_slope_groundcover(ridge, wall, seed_value, inward_sign)
+
+
+func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_value: int, inward_sign: float) -> void:
+	# Small, precomputed batches add natural understory to the same permanent
+	# perimeter slopes as the existing trees. All transforms use the exact
+	# ridge height function; no vegetation is sampled over the expandable city.
+	const SHRUB_CANDIDATES := 18
+	const GRASS_CANDIDATES := 46
+	var wall_name := str(wall.name)
+	var width := float(wall.width)
+	var depth := float(wall.depth)
+	var height := float(wall.height)
+	var shrub_transforms: Array[Transform3D] = []
+	var shrub_colors: Array[Color] = []
+	var grass_transforms: Array[Transform3D] = []
+	var grass_colors: Array[Color] = []
+
+	for index in range(SHRUB_CANDIDATES):
+		var jitter := _natural_variation(index + 17, seed_value)
+		var u := 0.055 + fposmod(float(index) * 0.61803398875 + jitter * 0.19, 0.89)
+		var depth_ratio := 0.5 + inward_sign * lerpf(0.285, 0.405, _natural_variation(index + 61, seed_value))
+		var local_x := (u - 0.5) * width
+		if not _is_mountain_vegetation_sample_allowed(wall_name, local_x):
+			continue
+		var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
+		if steepness > 2.1 and jitter < 0.34:
+			continue
+		var local_z := (depth_ratio - 0.5) * depth
+		var ground_y := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+		var scale := 0.72 + _natural_variation(index + 103, seed_value) * 0.58
+		var yaw := _natural_variation(index + 149, seed_value) * TAU
+		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale * 1.22, scale * 0.72, scale))
+		shrub_transforms.append(Transform3D(basis, Vector3(local_x, ground_y + scale * 0.46, local_z)))
+		var palette_index := index % 4
+		var shrub_palette: Array[Color] = [Color("#355B3C"), Color("#416A43"), Color("#4C7548"), Color("#5B7C4B")]
+		shrub_colors.append(shrub_palette[palette_index])
+
+	for index in range(GRASS_CANDIDATES):
+		var jitter := _natural_variation(index + 211, seed_value)
+		var u := 0.035 + fposmod(float(index) * 0.7548776662 + jitter * 0.23, 0.93)
+		var depth_ratio := 0.5 + inward_sign * lerpf(0.405, 0.49, _natural_variation(index + 263, seed_value))
+		var local_x := (u - 0.5) * width
+		if not _is_mountain_vegetation_sample_allowed(wall_name, local_x):
+			continue
+		var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
+		if steepness > 2.6 and jitter < 0.42:
+			continue
+		var local_z := (depth_ratio - 0.5) * depth
+		var ground_y := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+		var scale := 0.62 + _natural_variation(index + 307, seed_value) * 0.72
+		var yaw := _natural_variation(index + 353, seed_value) * TAU
+		grass_transforms.append(Transform3D(
+			Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale)),
+			Vector3(local_x, ground_y + 0.018, local_z)
+		))
+		var grass_color := Color("#477747").lerp(Color("#73934F"), _natural_variation(index + 401, seed_value) * 0.72)
+		grass_colors.append(grass_color)
+
+	if not shrub_transforms.is_empty():
+		var shrub_mesh := SphereMesh.new()
+		shrub_mesh.radius = 0.78
+		shrub_mesh.height = 1.05
+		shrub_mesh.radial_segments = 7
+		shrub_mesh.rings = 3
+		var shrub_batch := MultiMeshInstance3D.new()
+		shrub_batch.name = "MountainSlopeWildShrubBatch"
+		shrub_batch.multimesh = MultiMesh.new()
+		shrub_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		shrub_batch.multimesh.use_colors = true
+		shrub_batch.multimesh.mesh = shrub_mesh
+		shrub_batch.multimesh.instance_count = shrub_transforms.size()
+		for index in range(shrub_transforms.size()):
+			shrub_batch.multimesh.set_instance_transform(index, shrub_transforms[index])
+			shrub_batch.multimesh.set_instance_color(index, shrub_colors[index])
+		var shrub_material := StandardMaterial3D.new()
+		shrub_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		shrub_material.vertex_color_use_as_albedo = true
+		shrub_material.roughness = 1.0
+		shrub_material.metallic = 0.0
+		shrub_batch.material_override = shrub_material
+		shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ridge.add_child(shrub_batch)
+
+	if not grass_transforms.is_empty():
+		var grass_batch := MultiMeshInstance3D.new()
+		grass_batch.name = "MountainSlopeWildGrassBatch"
+		grass_batch.multimesh = MultiMesh.new()
+		grass_batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		grass_batch.multimesh.use_colors = true
+		grass_batch.multimesh.mesh = _build_wild_grass_tuft_mesh()
+		grass_batch.multimesh.instance_count = grass_transforms.size()
+		for index in range(grass_transforms.size()):
+			grass_batch.multimesh.set_instance_transform(index, grass_transforms[index])
+			grass_batch.multimesh.set_instance_color(index, grass_colors[index])
+		var grass_material := StandardMaterial3D.new()
+		grass_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		grass_material.vertex_color_use_as_albedo = true
+		grass_material.roughness = 1.0
+		grass_material.metallic = 0.0
+		grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		grass_batch.material_override = grass_material
+		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ridge.add_child(grass_batch)
+
+
+func _build_wild_grass_tuft_mesh() -> ArrayMesh:
+	# Four tapered blades share one tiny mesh and are instanced across each slope.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade_index in range(4):
+		var angle := TAU * float(blade_index) / 4.0 + 0.19
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var side := Vector3(-outward.z, 0.0, outward.x) * 0.105
+		var height := 0.58 + float(blade_index % 2) * 0.16
+		var tip := outward * (0.13 + float(blade_index % 2) * 0.08) + Vector3(0.0, height, 0.0)
+		var color := Color("#4B7D43").lerp(Color("#83A654"), float(blade_index) / 5.0)
+		surface.set_color(color)
+		surface.add_vertex(-side)
+		surface.set_color(color)
+		surface.add_vertex(side)
+		surface.set_color(color)
+		surface.add_vertex(tip)
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _is_mountain_vegetation_sample_allowed(wall_name: String, local_x: float) -> bool:
+	# The north/south portals and the east navigable strait remain completely clear.
+	if wall_name in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 28.0:
+		return false
+	if wall_name == "EastPerimeter" and absf(local_x - STRAIT_CENTER_LOCAL_X) < STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0:
+		return false
+	return true
+
+
+func _mountain_slope_steepness(u: float, depth_ratio: float, seed_value: int, height: float, depth: float) -> float:
+	var low_ratio := clampf(depth_ratio - 0.025, 0.0, 1.0)
+	var high_ratio := clampf(depth_ratio + 0.025, 0.0, 1.0)
+	var rise := absf(_mountain_height_ratio(u, high_ratio, seed_value) - _mountain_height_ratio(u, low_ratio, seed_value)) * height
+	return rise / maxf((high_ratio - low_ratio) * depth, 0.001)
+
+
+func _natural_variation(index: int, seed_value: int) -> float:
+	return fposmod(sin(float(index * 127 + seed_value) * 12.9898) * 43758.5453, 1.0)
 
 
 func _mountain_height_ratio(u: float, depth_ratio: float, seed_value: int) -> float:

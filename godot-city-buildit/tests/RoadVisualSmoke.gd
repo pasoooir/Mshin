@@ -3,7 +3,6 @@ extends Node
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
-const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 const OUTPUT_DIR := "artifacts/visual-acceptance"
 
 func _ready() -> void:
@@ -140,29 +139,37 @@ func _run() -> void:
 		if not startup_camera.is_position_behind(ridge_peak) and viewport_rect.has_point(startup_camera.unproject_position(ridge_peak)):
 			visible_mountain_count += 1
 
-	var visible_palm_count := 0
-	var palm_crowns := biome.get_node_or_null("CoconutPalmCrownBatch") as MultiMeshInstance3D
-	if palm_crowns != null and palm_crowns.multimesh != null:
-		var fronds_per_tree := CoastalBiomeScript.PALM_CROWN_FRONDS
-		for instance_index in range(0, palm_crowns.multimesh.instance_count, fronds_per_tree):
-			var crown_transform := palm_crowns.multimesh.get_instance_transform(instance_index)
-			var crown_world_position := palm_crowns.global_transform * crown_transform.origin
-			if not startup_camera.is_position_behind(crown_world_position) and viewport_rect.has_point(startup_camera.unproject_position(crown_world_position)):
-				visible_palm_count += 1
-	# The initial tutorial camera intentionally frames the central build area,
-	# not the distant perimeter. Mountain visibility is tested below with an
-	# explicit horizon-facing camera for every side; requiring a ridge in this
-	# close startup frame incorrectly rejects correctly placed outer mountains.
-	if visible_palm_count < 3:
-		push_error("[RoadVisualSmoke] Coastal biome startup framing is too sparse: palms=%d (need at least 3 visible palms)" % visible_palm_count)
+	var total_slope_shrubs := 0
+	var total_slope_grass := 0
+	for ridge_suffix in ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]:
+		var ridge := biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
+		if ridge == null:
+			push_error("[RoadVisualSmoke] Missing mountain ridge for natural vegetation: " + ridge_suffix)
+			await _finish(1, scene, road_system)
+			return
+		for batch_name in ["MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
+			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
+			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
+				push_error("[RoadVisualSmoke] Natural mountain understory batch is missing: %s/%s" % [ridge_suffix, batch_name])
+				await _finish(1, scene, road_system)
+				return
+			if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				push_error("[RoadVisualSmoke] Mountain understory must not cast mobile shadows: " + batch_name)
+				await _finish(1, scene, road_system)
+				return
+			if batch_name == "MountainSlopeWildShrubBatch":
+				total_slope_shrubs += batch.multimesh.instance_count
+			else:
+				total_slope_grass += batch.multimesh.instance_count
+	if total_slope_shrubs < 24 or total_slope_grass < 80:
+		push_error("[RoadVisualSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_slope_shrubs, total_slope_grass])
 		await _finish(1, scene, road_system)
 		return
-	print("[RoadVisualSmoke] CoastalBiome startup visibility PASS: palms=%d; perimeter mountains validated in directional horizon views" % visible_palm_count)
-	var palm_frond_mesh := palm_crowns.multimesh.mesh as ArrayMesh if palm_crowns != null and palm_crowns.multimesh != null else null
-	if palm_frond_mesh == null or palm_frond_mesh.get_aabb().size.x < 2.6 or palm_frond_mesh.get_aabb().size.z < 5.5 or palm_frond_mesh.get_aabb().size.y < 1.8:
-		push_error("[RoadVisualSmoke] Palm crowns are still straight bars, not curved fronds.")
+	if biome.get_node_or_null("CoconutPalmTrunkBatch") != null or biome.get_node_or_null("CoconutPalmCrownBatch") != null:
+		push_error("[RoadVisualSmoke] Coastal palms must not occupy locked expansion parcels or overhang buildable land.")
 		await _finish(1, scene, road_system)
 		return
+	print("[RoadVisualSmoke] Natural slope vegetation PASS: shrubs=%d grass=%d; no vegetation canopy on expandable coastal parcels." % [total_slope_shrubs, total_slope_grass])
 	var build_grid := scene.get_node_or_null("World/WorldPresentation/BuildablePlotGrid") as Node3D
 	var road_grid := scene.get_node_or_null("World/WorldPresentation/RoadPlacementGrid") as Node3D
 	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
@@ -221,14 +228,14 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 		print("[RoadVisualSmoke] Mountain direction %s PASS: %d ridges" % [mountain_view.label, visible_direction])
-	camera_rig.global_position = Vector3(55.0, 0.0, 42.0)
-	camera_rig.current_zoom = 65.0
+	camera_rig.global_position = Vector3(-365.0, 55.0, 0.0)
+	camera_rig.current_zoom = 95.0
 	camera_rig.camera_pitch_degrees = 48.0
-	camera_rig.orbit_pivot.rotation_degrees.y = -90.0
+	camera_rig.orbit_pivot.rotation_degrees.y = 90.0
 	camera_rig._update_camera_transform()
 	for _frame in range(4):
 		await get_tree().process_frame
-	if not await _capture("14-coconut-palm-detail.png"):
+	if not await _capture("14-wild-mountain-slope-detail.png"):
 		await _finish(1, scene, road_system)
 		return
 	hud.visible = saved_hud
@@ -555,7 +562,7 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# The live viewport must contain only the validated grass base and coastal palm batches.
+	# The live viewport must contain the validated grass base and the approved mountain-slope vegetation batches.
 	var world_presentation := scene.get_node_or_null("World/WorldPresentation") as Node3D
 	if world_presentation == null:
 		push_error("[RoadVisualSmoke] Live world is missing WorldPresentation.")
@@ -598,13 +605,6 @@ func _run() -> void:
 				and (render_node as MeshInstance3D).material_override is StandardMaterial3D
 				and ((render_node as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == null
 			)
-			var is_approved_palm_batch := (
-				str(render_node.name) in ["CoconutPalmTrunkBatch", "CoconutPalmCrownBatch"]
-				and is_owned_by_coastal_biome
-				and render_node is MultiMeshInstance3D
-				and (render_node as MultiMeshInstance3D).multimesh != null
-				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
-			)
 			var mountain_parent := render_node.get_parent() as MeshInstance3D
 			var is_approved_mountain_tree_batch := (
 				str(render_node.name) in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns"]
@@ -615,7 +615,17 @@ func _run() -> void:
 				and (render_node as MultiMeshInstance3D).multimesh != null
 				and (render_node as MultiMeshInstance3D).multimesh.instance_count == 12
 			)
-			if is_approved_grass_base or is_approved_palm_batch or is_approved_mountain_tree_batch:
+			var is_approved_mountain_understory_batch := (
+				str(render_node.name) in ["MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]
+				and mountain_parent != null
+				and str(mountain_parent.name).begins_with("MountainRange")
+				and mountain_parent.get_parent() == biome
+				and render_node is MultiMeshInstance3D
+				and (render_node as MultiMeshInstance3D).multimesh != null
+				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
+				and render_node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			if is_approved_grass_base or is_approved_mountain_tree_batch or is_approved_mountain_understory_batch:
 				continue
 			push_error("[RoadVisualSmoke] An unapproved vegetation mesh is attached to the live viewport: " + str(render_node.name))
 			await _finish(1, scene, road_system)
@@ -700,7 +710,7 @@ func _run() -> void:
 			await _finish(1, scene, road_system)
 			return
 
-	print("[RoadVisualSmoke] PASS: road rendering is clear; the live viewport contains only the validated CoastalBiome grass base and two palm batches; legacy vegetation remains absent.")
+	print("[RoadVisualSmoke] PASS: road rendering is clear; the live viewport contains the validated grass base and batched natural mountain trees, shrubs and grass; buildable parcels remain clear.")
 	await _finish(0, scene, road_system)
 
 func _finish(exit_code: int, scene: Node, road_system: Node) -> void:

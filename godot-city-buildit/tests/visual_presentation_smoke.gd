@@ -7,6 +7,7 @@ const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd"
 const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnector.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const BuildingAssetModelScript = preload("res://scripts/buildings/BuildingAssetModel.gd")
+const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 
 
 func _is_vegetation_mesh_name(node_name: String) -> bool:
@@ -435,10 +436,13 @@ func _ready() -> void:
 		"func _create_grass_base_plane() -> void:",
 		"PlaneMesh.new()",
 		"Color(\"#4A7C59\")",
-		"func _create_palm_batches() -> void:",
-		"MultiMeshInstance3D.new()",
-		"Color(\"#6B4E31\")",
-		"Color(\"#2E5A3C\")",
+		"func _create_mountain_slope_trees(",
+		"func _create_natural_slope_groundcover(",
+		"func _build_wild_grass_tuft_mesh()",
+		"MountainSlopeWildShrubBatch",
+		"MountainSlopeWildGrassBatch",
+		"_is_mountain_vegetation_sample_allowed(",
+		"_mountain_slope_steepness(",
 		"func _create_mountain_backdrop() -> void:",
 		"func _build_ridge_mesh(",
 		"Color(\"#2F4A38\")",
@@ -558,6 +562,64 @@ func _ready() -> void:
 		main_instance.queue_free()
 		get_tree().quit(1)
 		return
+	var live_biome := runtime_world.get_node_or_null("CoastalBiome") as Node3D
+	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
+	var total_wild_shrubs := 0
+	var total_wild_grass := 0
+	for ridge_suffix in expected_ridges:
+		var ridge := live_biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
+		if ridge == null:
+			push_error("[VisualPresentationSmoke] Permanent perimeter ridge is missing: " + ridge_suffix)
+			main_instance.queue_free()
+			get_tree().quit(1)
+			return
+		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
+			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
+			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
+				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing or empty: %s/%s" % [ridge_suffix, batch_name])
+				main_instance.queue_free()
+				get_tree().quit(1)
+				return
+			if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
+				main_instance.queue_free()
+				get_tree().quit(1)
+				return
+			for instance_index in range(batch.multimesh.instance_count):
+				var local_transform: Transform3D = batch.multimesh.get_instance_transform(instance_index)
+				var world_position := batch.to_global(local_transform.origin)
+				var world_cell := Vector2i(floori(world_position.x / BuildManager.GRID_SIZE), floori(world_position.z / BuildManager.GRID_SIZE))
+				if LandExpansionManager.is_cell_inside_coastal_build_boundary(world_cell):
+					push_error("[VisualPresentationSmoke] Natural vegetation overlaps permanently expandable/buildable land: %s/%s/%d" % [ridge_suffix, batch_name, instance_index])
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+				if ridge_suffix in ["NorthPerimeter", "SouthPerimeter"] and absf(local_transform.origin.x + 425.0) < 28.0:
+					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into a highway tunnel portal clearance")
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+				if ridge_suffix == "EastPerimeter" and absf(local_transform.origin.x - CoastalBiomeScript.STRAIT_CENTER_LOCAL_X) < CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0:
+					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into the navigable ocean inlet")
+					main_instance.queue_free()
+					get_tree().quit(1)
+					return
+			if batch_name == "MountainSlopeWildShrubBatch":
+				total_wild_shrubs += batch.multimesh.instance_count
+			if batch_name == "MountainSlopeWildGrassBatch":
+				total_wild_grass += batch.multimesh.instance_count
+	if total_wild_shrubs < 24 or total_wild_grass < 80:
+		push_error("[VisualPresentationSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_wild_shrubs, total_wild_grass])
+		main_instance.queue_free()
+		get_tree().quit(1)
+		return
+	# Former coastal palms were placed inside locked expansion parcels. They
+	# must remain absent until a canopy can fit wholly inside permanent beach land.
+	if live_biome.find_children("CoconutPalm*", "MultiMeshInstance3D", true, false).size() > 0:
+		push_error("[VisualPresentationSmoke] Coastal palm canopies must not overhang future buildable parcels")
+		main_instance.queue_free()
+		get_tree().quit(1)
+		return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
@@ -649,7 +711,7 @@ func _ready() -> void:
 		return
 	warm_fill_light.free()
 
-	print("[VisualPresentationSmoke] cleanup: vegetation mesh removal validation complete")
+	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
 	for presentation_child in presentation.get_children():
 		var child_name := str(presentation_child.name)
 		presentation_child.queue_free()
