@@ -8207,10 +8207,13 @@ func _run_gameplay_test() -> void:
 	BuildManager.buildings.clear()
 	BuildManager.building_cells.clear()
 	BuildManager.factory_count = 0
+	var saved_road_mesh_nodes: Array[Node] = []
 	for road_mesh in road_system.roads.values():
-		if is_instance_valid(road_mesh):
-			road_mesh.queue_free()
-	road_system.roads.clear()
+		if road_mesh is Node and is_instance_valid(road_mesh):
+			saved_road_mesh_nodes.append(road_mesh)
+	road_system.clear_roads()
+	for road_mesh in saved_road_mesh_nodes:
+		_check(not is_instance_valid(road_mesh), "Save/load fixture must synchronously release detached road mesh nodes before restoring the saved road graph.")
 	await get_tree().process_frame
 	GameManager.experience = 0
 	_check(SaveManager.load_game(), "SaveManager could not restore the saved city.")
