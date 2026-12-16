@@ -178,6 +178,10 @@ func _play_effect(effect_id: String) -> void:
 		return
 	if not _effect_streams.has(effect_id):
 		_effect_streams[effect_id] = _generate_effect_stream(effect_id, float(EFFECT_DURATIONS[effect_id]))
+	# Headless CI has no audible output device. Avoid creating native playback
+	# instances there while still exercising effect generation and cache behavior.
+	if DisplayServer.get_name() == "headless":
+		return
 	var player := _effect_players[_next_effect_player]
 	_next_effect_player = (_next_effect_player + 1) % _effect_players.size()
 	player.stop()
