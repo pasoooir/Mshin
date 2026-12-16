@@ -623,7 +623,7 @@ func _run() -> void:
 				and render_node is MultiMeshInstance3D
 				and (render_node as MultiMeshInstance3D).multimesh != null
 				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
-				and render_node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				and (render_node as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			)
 			if is_approved_grass_base or is_approved_mountain_tree_batch or is_approved_mountain_understory_batch:
 				continue
