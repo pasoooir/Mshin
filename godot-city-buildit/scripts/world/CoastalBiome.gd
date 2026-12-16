@@ -636,14 +636,11 @@ func _build_ridge_mesh(
 func _triangle_inside_strait_aperture(a: Vector3, b: Vector3, c: Vector3, center_x: float, half_width: float) -> bool:
 	if half_width <= 0.0:
 		return false
-	# Remove complete triangles only when all their vertices lie inside the
-	# core opening. Boundary triangles remain to form the natural tapered rock
-	# shoulders, but no submerged flat mountain sheet spans the open channel.
-	return (
-		absf(a.x - center_x) < half_width - 0.001
-		and absf(b.x - center_x) < half_width - 0.001
-		and absf(c.x - center_x) < half_width - 0.001
-	)
+	# Classify by triangle centroid so the final row of facets on the
+	# water-facing edge is removed as well. The ridge grid has exact samples
+	# at both aperture boundaries, so no triangle straddles the boundary.
+	var centroid_x := (a.x + b.x + c.x) / 3.0
+	return absf(centroid_x - center_x) < half_width - 0.001
 
 
 func _triangle_inside_tunnel_aperture(
