@@ -354,7 +354,7 @@ func _create_mountain_backdrop() -> void:
 		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ridge)
 		if has_tunnel_aperture:
-			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), tunnel_center_local_x, 18.5, 3.12, 13.0)
+			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), opening_center_local_x, 18.5, 3.12, 13.0)
 		_create_mountain_slope_trees(ridge, wall, int(wall.width) + int(wall.depth))
 
 
