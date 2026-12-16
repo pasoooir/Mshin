@@ -471,6 +471,13 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 		var grass_color := Color("#477747").lerp(Color("#73934F"), _natural_variation(index + 401, seed_value) * 0.72)
 		grass_colors.append(grass_color)
 
+	if DisplayServer.get_name() == "headless":
+		if not shrub_transforms.is_empty():
+			_add_headless_vegetation_batch(ridge, "MountainSlopeWildShrubBatch", shrub_transforms)
+		if not grass_transforms.is_empty():
+			_add_headless_vegetation_batch(ridge, "MountainSlopeWildGrassBatch", grass_transforms)
+		return
+
 	if not shrub_transforms.is_empty():
 		var shrub_mesh := SphereMesh.new()
 		shrub_mesh.radius = 0.78
@@ -520,6 +527,18 @@ func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_val
 		grass_batch.material_override = grass_material
 		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ridge.add_child(grass_batch)
+
+
+func _add_headless_vegetation_batch(parent: Node3D, batch_name: String, transforms: Array[Transform3D]) -> void:
+	# This data-only record preserves production placement contracts without
+	# allocating renderer RIDs in Godot 4.3's dummy backend.
+	var batch_record := Node3D.new()
+	batch_record.name = batch_name
+	batch_record.set_meta("headless_vegetation_batch", true)
+	batch_record.set_meta("vegetation_transforms", transforms)
+	batch_record.set_meta("vegetation_instance_count", transforms.size())
+	batch_record.set_meta("vegetation_cast_shadow", false)
+	parent.add_child(batch_record)
 
 
 func _build_wild_grass_tuft_mesh() -> ArrayMesh:
