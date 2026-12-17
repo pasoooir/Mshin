@@ -28,6 +28,8 @@ var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
+var _pinch_update_pending: bool = false
+var _pending_pinch_previous_points: Dictionary = {}
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -157,6 +159,7 @@ func _focus_tunnel_acceptance(direction: float) -> void:
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
+	_flush_pending_pinch_update()
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
@@ -203,6 +206,7 @@ func _refresh_processing() -> void:
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or angle_pending
+		or _pinch_update_pending
 	)
 
 func play_startup_intro() -> void:
@@ -588,6 +592,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_processing()
 	elif event is InputEventScreenTouch:
 		if event.pressed:
+			_flush_pending_pinch_update()
 			# Every pointer-count transition starts with fresh baselines. A tap
 			# must not discard the saved overview: it may select a second object.
 			pan_velocity = Vector2.ZERO
@@ -601,6 +606,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_pinch_baseline()
 			_refresh_processing()
 		else:
+			_flush_pending_pinch_update()
 			if is_cancelled_touch_release(event):
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
@@ -633,7 +639,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_velocity = clamp_pan_velocity(event.velocity)
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
-			_update_pinch(previous_touch_points)
+			# Godot may deliver each finger's drag as a separate input event.
+			# Defer pair geometry until both updates for this frame are applied;
+			# otherwise a parallel two-finger translation briefly looks like a pinch.
+			if not _pinch_update_pending:
+				_pending_pinch_previous_points = previous_touch_points.duplicate()
+				_pinch_update_pending = true
 		_refresh_processing()
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
@@ -696,6 +707,16 @@ func _update_pinch_baseline() -> void:
 		return
 	last_pinch_distance = points[0].distance_to(points[1])
 	last_pinch_centroid = touch_centroid(points[0], points[1])
+
+
+func _flush_pending_pinch_update() -> void:
+	if not _pinch_update_pending:
+		return
+	var previous_points := _pending_pinch_previous_points
+	_pending_pinch_previous_points = {}
+	_pinch_update_pending = false
+	if touch_points.size() >= 2:
+		_update_pinch(previous_points)
 
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:
