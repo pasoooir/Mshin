@@ -333,8 +333,26 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	if ResourceLoader.exists("res://scripts/world/StylizedFoliageSystem.gd") or ResourceLoader.exists("res://scripts/world/FoliageSeasonManager.gd") or nature_world_source.contains("StylizedFoliageSystem") or nature_world_source.contains("func _build_tree_belts(") or nature_world_source.contains("func _build_grass_detail("):
-		push_error("[VisualPresentationSmoke] Procedural vegetation mesh scripts/builders must be absent from the project")
+	var vegetation_start := nature_world_source.find("func _build_unpurchased_land_vegetation()")
+	var vegetation_end := nature_world_source.find("\n\nfunc _build_terrain(", vegetation_start)
+	var vegetation_builder_source := nature_world_source.substr(vegetation_start, vegetation_end - vegetation_start) if vegetation_start >= 0 and vegetation_end > vegetation_start else ""
+	for vegetation_contract in [
+		"LandExpansionManager._is_tile_in_bounds(tile)",
+		"LandExpansionManager.is_tile_owned(tile)",
+		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
+		"_is_owned_plot_or_terrain_buffer(x, z)",
+		"_is_permanent_highway_footprint(x, z)",
+		"_is_city_road_footprint(x, z)",
+		"LockedLandGrassBatch",
+		"LockedLandShrubBatch",
+		"LockedLandTreeCanopyBatch"
+	]:
+		if not vegetation_builder_source.contains(vegetation_contract):
+			push_error("[VisualPresentationSmoke] Unpurchased-land vegetation safety contract is missing: " + vegetation_contract)
+			get_tree().quit(1)
+			return
+	if not nature_world_source.contains("_build_unpurchased_land_vegetation()") or not nature_world_source.contains("if is_presentation_ready:"):
+		push_error("[VisualPresentationSmoke] Vegetation must build after save restoration and refresh after land ownership changes")
 		get_tree().quit(1)
 		return
 
