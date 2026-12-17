@@ -140,16 +140,15 @@ func _focus_highway_acceptance() -> void:
 	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
 
 func _apply_tunnel_acceptance_after_startup(direction: float) -> void:
-	# This is invoked by the startup intro's finished signal, not by a timer
-	# started in _ready. GameBootstrap starts the intro only after City ready.
+	# Called only after GameBootstrap reports City ready. CI tunnel framing is
+	# deterministic: no startup-intro Tween, SceneTree timer, or delayed signal.
 	if not is_inside_tree():
 		return
 	_focus_tunnel_acceptance(direction)
-	var settle_timer := get_tree().create_timer(1.0)
-	settle_timer.timeout.connect(_log_tunnel_acceptance_settled.bind(direction), CONNECT_ONE_SHOT)
+	_log_tunnel_acceptance_settled(direction)
 
 func _log_tunnel_acceptance_settled(direction: float) -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or not is_instance_valid(orbit_pivot) or not is_instance_valid(camera):
 		return
 	var side := "north" if direction < 0.0 else "south"
 	print("[TunnelVisualAcceptanceCamera] settled side=%s position=%s yaw=%.1f pitch=%.1f zoom=%.1f" % [side, global_position, orbit_pivot.rotation_degrees.y, camera_pitch_degrees, current_zoom])
@@ -157,14 +156,25 @@ func _log_tunnel_acceptance_settled(direction: float) -> void:
 
 func _focus_tunnel_acceptance(direction: float) -> void:
 	# CI-only close-up from the city side of each unchanged perimeter ridge.
-	# North looks toward -Z; south looks toward +Z. Normal player camera behavior is untouched.
+	# North looks toward -Z; south looks toward +Z. Set the complete camera state
+	# synchronously so the visual test never races a Tween or renderer timer.
 	var side := "north" if direction < 0.0 else "south"
 	var portal_z := -320.0 if direction < 0.0 else 320.0
 	var target := _clamp_world_target(Vector3(-85.0, global_position.y, portal_z))
-	focus_target = target
 	var target_yaw := 0.0 if direction < 0.0 else 180.0
+	global_position = target
+	focus_target = target
+	current_zoom = 45.0
+	focus_zoom_target = -1.0
+	orbit_pivot.rotation_degrees.y = target_yaw
+	camera_pitch_degrees = 25.0
+	_orbit_target_degrees = target_yaw
+	_tilt_target_degrees = 25.0
+	is_focus_animating = false
+	pan_velocity = Vector2.ZERO
+	_update_camera_transform()
+	_refresh_processing()
 	print("[TunnelVisualAcceptanceCamera] side=%s target=%s zoom=45.0" % [side, target])
-	_start_focus_tween(target, 45.0, target_yaw, 25.0, 0.8)
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
