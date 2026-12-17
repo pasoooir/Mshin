@@ -822,43 +822,47 @@ jobs:
             const fixedX = centerX - 42;
             const movingX = centerX + 42;
             const startY = direction < 0 ? canvasBounds.y + canvasBounds.height * 0.84 : canvasBounds.y + canvasBounds.height * 0.16;
-            const endY = startY + direction * 112;
+            // 168 px x 0.12 sensitivity = 20.16 degrees per sweep.
+            // Two sweeps cover the complete 40-degree pitch range.
+            const endY = startY + direction * 168;
             const firstId = 300 + sessionOffset;
             const secondId = 400 + sessionOffset;
             await touchSession.send('Input.dispatchTouchEvent', {
               type: 'touchStart',
               touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, startY)]
             });
-            // Four intermediate moves preserve the same 112 px total gesture
-            // while avoiding dozens of expensive SwiftShader/CDP round trips.
-            for (let step = 1; step <= 4; step++) {
-              const y = startY + (endY - startY) * step / 4;
-              await touchSession.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, y)]
-              });
-            }
+            // Translate BOTH fingers by the same amount. This changes the
+            // centroid (tilt) while preserving the pair distance (no zoom).
+            // A single measured move avoids slow redundant SwiftShader/CDP
+            // round-trips without changing the production input path.
+            await touchSession.send('Input.dispatchTouchEvent', {
+              type: 'touchMove',
+              touchPoints: [touch(firstId, fixedX, endY), touch(secondId, movingX, endY)]
+            });
             await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-            await page.waitForTimeout(80);
+            await page.waitForTimeout(100);
           };
-          // A 112 px centroid translation changes pitch by 13.44 degrees
-          // (112 * TOUCH_TILT_SENSITIVITY 0.12). Three fresh-baseline sweeps
-          // therefore cover the full 40 degree production range without
-          // repeating already-clamped gestures on the slow SwiftShader runner.
-          for (let sweep = 0; sweep < 3; sweep++) {
-            stageLog('upward tilt sweep ' + (sweep + 1) + '/3');
+          const zoomDiagnosticsBeforeTilt = cameraZoomDiagnostics.length;
+          // The production sensitivity is 0.12 degrees per CSS pixel. Two
+          // 168 px centroid translations cover 40.32 degrees, matching the
+          // complete 25..65 degree pitch clamp. The fixed 84 px finger spacing
+          // must remain unchanged, proving tilt does not accidentally zoom.
+          for (let sweep = 0; sweep < 2; sweep++) {
+            stageLog('minimum-safe-angle tilt sweep ' + (sweep + 1) + '/2');
             await runVerticalTiltSweep(-1, sweep);
           }
-          await assertCanvasStillRendered('Repeated upward two-finger tilt');
-          await capture('artifacts/visual-acceptance/06-tilt-ground-limit.png');
-          // Reverse the same measured travel to the minimum safe angle. The
-          // camera pitch is clamped at 25..65 degrees; three sweeps span 40.32
-          // degrees, so no additional downward gestures are needed.
-          for (let sweep = 0; sweep < 3; sweep++) {
-            stageLog('downward tilt sweep ' + (sweep + 1) + '/3');
+          await assertCanvasStillRendered('Two-finger tilt to minimum safe angle');
+          await capture('artifacts/visual-acceptance/06-tilt-minimum-safe-angle.png');
+          for (let sweep = 0; sweep < 2; sweep++) {
+            stageLog('ground-limit tilt sweep ' + (sweep + 1) + '/2');
             await runVerticalTiltSweep(1, sweep + 10);
           }
-          await assertCanvasStillRendered('Repeated downward two-finger tilt');
+          await assertCanvasStillRendered('Two-finger tilt to ground limit');
+          const zoomDiagnosticsDuringTilt = cameraZoomDiagnostics.slice(zoomDiagnosticsBeforeTilt);
+          if (zoomDiagnosticsDuringTilt.length > 0) {
+            throw new Error('Vertical two-finger translation unexpectedly changed camera zoom: ' + zoomDiagnosticsDuringTilt.join(' | '));
+          }
+          await capture('artifacts/visual-acceptance/07-tilt-ground-limit.png');
           await capture('artifacts/visual-acceptance/07-tilt-minimum-safe-angle.png');
           // Capture both real tunnel mouths and a moving vehicle inside the north bore.
           // Each view reloads the same WebGL build with a deterministic CI-only camera target.
