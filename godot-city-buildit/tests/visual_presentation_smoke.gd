@@ -346,9 +346,9 @@ func _ready() -> void:
 		"LockedLandGrassBatch",
 		"LockedLandShrubBatch",
 		"LockedLandBroadCanopyTreeBatch",
-		"range(1, 16, detail_stride)",
-		"posmod(candidate_index, 6)",
-		"posmod(candidate_index, 70)",
+		"range(0, 16, detail_stride)",
+		"posmod(candidate_index, 3)",
+		"posmod(candidate_index, 32)",
 		"_create_locked_land_grass_tuft_mesh()"
 	]:
 		if not vegetation_builder_source.contains(vegetation_contract):
@@ -358,15 +358,15 @@ func _ready() -> void:
 	var grass_tuft_start := nature_world_source.find("func _create_locked_land_grass_tuft_mesh()")
 	var grass_tuft_end := nature_world_source.find("\n\nfunc _build_unpurchased_land_vegetation()", grass_tuft_start)
 	var grass_tuft_source := nature_world_source.substr(grass_tuft_start, grass_tuft_end - grass_tuft_start) if grass_tuft_start >= 0 and grass_tuft_end > grass_tuft_start else ""
-	if not grass_tuft_source.contains("for blade_index in range(5)") or not grass_tuft_source.contains("surface.add_vertex(tip)") or not grass_tuft_source.contains("blade_palette"):
-		push_error("[VisualPresentationSmoke] Groundcover must use a five-blade low-poly grass tuft rather than isolated box markers")
+	if not grass_tuft_source.contains("for blade_index in range(13)") or not grass_tuft_source.contains("surface.add_vertex(tip)") or not grass_tuft_source.contains("blade_palette"):
+		push_error("[VisualPresentationSmoke] Groundcover must use a broad thirteen-blade groundcover clump rather than isolated box markers")
 		get_tree().quit(1)
 		return
 	var shrub_mesh_start := nature_world_source.find("func _create_locked_land_shrub_mesh()")
 	var shrub_mesh_end := nature_world_source.find("\n\nfunc _create_locked_land_tree_mesh(", shrub_mesh_start)
 	var shrub_mesh_source := nature_world_source.substr(shrub_mesh_start, shrub_mesh_end - shrub_mesh_start) if shrub_mesh_start >= 0 and shrub_mesh_end > shrub_mesh_start else ""
-	if not shrub_mesh_source.contains("for leaf_index in range(84)") or not shrub_mesh_source.contains("_append_locked_land_leaf") or not shrub_mesh_source.contains("surface.generate_normals()") or not vegetation_builder_source.contains("_create_locked_land_shrub_mesh()"):
-		push_error("[VisualPresentationSmoke] Shrubs must use a low irregular pointed-leaf mesh, not spherical lumps")
+	if not shrub_mesh_source.contains("for leaf_index in range(144)") or not shrub_mesh_source.contains("_append_locked_land_leaf") or not shrub_mesh_source.contains("surface.generate_normals()") or not vegetation_builder_source.contains("_create_locked_land_shrub_mesh()"):
+		push_error("[VisualPresentationSmoke] Shrubs must use a dense irregular pointed-leaf mesh, not spherical lumps")
 		get_tree().quit(1)
 		return
 	var tree_mesh_start := nature_world_source.find("func _create_locked_land_tree_mesh(species: int)")
