@@ -183,6 +183,44 @@ func _mark_world_geometry_ready() -> void:
 func _mark_presentation_ready() -> void:
 	if is_presentation_ready:
 		return
+	var geometry_nodes := find_children("*", "GeometryInstance3D", true, false)
+	var visible_geometry := 0
+	var mesh_geometry := 0
+	for geometry in geometry_nodes:
+		if geometry is GeometryInstance3D and geometry.visible:
+			visible_geometry += 1
+			if geometry is MeshInstance3D and geometry.mesh != null:
+				mesh_geometry += 1
+	print("[MshinWorldTrace] presentation_ready children=", get_child_count(), " geometry_nodes=", geometry_nodes.size(), " visible_geometry=", visible_geometry, " mesh_geometry=", mesh_geometry, " terrain=", is_instance_valid(get_node_or_null("NaturalTerrain")), " grass=", is_instance_valid(get_node_or_null("CoastalBiome/EmeraldGrassBasePlane")))
+	# Temporary unshaded cube isolates the WebGL 3D render path from world mesh/material issues.
+	if OS.has_feature("web"):
+		var diagnostic_camera := get_tree().current_scene.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D")
+		if diagnostic_camera is Camera3D:
+			var probe_mesh := MeshInstance3D.new()
+			probe_mesh.name = "WebGLRenderPathProbe"
+			# Override the world sky with a solid red camera background. This isolates
+			# camera/viewport presentation from procedural-sky shader compilation.
+			var diagnostic_environment := Environment.new()
+			diagnostic_environment.background_mode = Environment.BG_COLOR
+			diagnostic_environment.background_color = Color(1.0, 0.0, 0.0, 1.0)
+			diagnostic_camera.environment = diagnostic_environment
+			# Parent the probe directly to the active camera and place it only
+			# three world units in front. This removes scene-root transforms,
+			# viewport-coordinate conversions, and world-geometry occlusion.
+			var probe_box := BoxMesh.new()
+			probe_box.size = Vector3(8.0, 8.0, 0.5)
+			probe_mesh.mesh = probe_box
+			var probe_material := StandardMaterial3D.new()
+			probe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			probe_material.albedo_color = Color(1.0, 0.0, 0.85, 1.0)
+			probe_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			probe_mesh.material_override = probe_material
+			probe_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			probe_mesh.layers = diagnostic_camera.cull_mask
+			diagnostic_camera.add_child(probe_mesh)
+			probe_mesh.position = Vector3(0.0, 0.0, -3.0)
+			print("[MshinRenderProbe] red_camera_background=true current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " camera_cull_mask=", diagnostic_camera.cull_mask, " probe_layers=", probe_mesh.layers, " probe_local=", probe_mesh.position, " probe_world=", probe_mesh.global_position, " probe_visible=", probe_mesh.is_visible_in_tree(), " probe_inside_tree=", probe_mesh.is_inside_tree(), " viewport=", get_viewport().get_visible_rect().size)
+			print("[MshinRenderProbe] red_camera_background=true current=", diagnostic_camera.is_current(), " camera=", diagnostic_camera.global_position, " camera_cull_mask=", diagnostic_camera.cull_mask, " probe_layers=", probe_mesh.layers, " probe_world=", probe_mesh.global_position, " probe_in_frustum=", diagnostic_camera.is_position_in_frustum(probe_mesh.global_position), " probe_screen=", probe_viewport_position, " probe_visible=", probe_mesh.is_visible_in_tree(), " probe_inside_tree=", probe_mesh.is_inside_tree(), " viewport=", diagnostic_viewport_size)
 	is_presentation_ready = true
 	presentation_ready.emit()
 

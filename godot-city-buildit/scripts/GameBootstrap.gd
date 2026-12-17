@@ -43,7 +43,7 @@ func _restore_city() -> void:
 	is_city_restored = true
 	city_restored.emit()
 	var tutorial_guide = get_tree().current_scene.get_node_or_null("TutorialGuide") if get_tree().current_scene else null
-	var tutorial_is_active := is_instance_valid(tutorial_guide) and bool(tutorial_guide.get("tutorial_enabled")) and not bool(tutorial_guide.get("completed"))
+	var tutorial_is_active: bool = is_instance_valid(tutorial_guide) and tutorial_guide.get("tutorial_enabled") == true and tutorial_guide.get("completed") != true
 	if status and not account_ready and not tutorial_is_active:
 		status.text = "Your city is ready. Select Residential and place your first house beside a road."
 
@@ -52,19 +52,19 @@ func _restore_city() -> void:
 	var world_presentation := get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(world_presentation):
 		StartupProfiler.begin_stage("game.wait_world_geometry")
-		if not bool(world_presentation.get("is_world_geometry_ready")):
+		if not (world_presentation.get("is_world_geometry_ready") == true):
 			await world_presentation.world_geometry_ready
-		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
+		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": (world_presentation.get("is_world_geometry_ready") == true)})
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',83.3333);")
 		StartupProfiler.begin_stage("game.authored_nature")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			await world_presentation.build_authored_nature_after_restore()
-		StartupProfiler.end_stage("game.authored_nature", {"presentation_ready": bool(world_presentation.get("is_presentation_ready"))})
+		StartupProfiler.end_stage("game.authored_nature", {"presentation_ready": (world_presentation.get("is_presentation_ready") == true)})
 		StartupProfiler.begin_stage("game.wait_presentation")
-		if not bool(world_presentation.get("is_presentation_ready")):
+		if not (world_presentation.get("is_presentation_ready") == true):
 			await world_presentation.presentation_ready
-		StartupProfiler.end_stage("game.wait_presentation", {"ready": bool(world_presentation.get("is_presentation_ready"))})
+		StartupProfiler.end_stage("game.wait_presentation", {"ready": (world_presentation.get("is_presentation_ready") == true)})
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
 	StartupProfiler.mark_ready()
 	_notify_web_startup_ready()
