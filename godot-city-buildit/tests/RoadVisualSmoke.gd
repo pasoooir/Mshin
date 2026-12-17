@@ -632,7 +632,8 @@ func _run() -> void:
 			var is_approved_unpurchased_land_batch: bool = (
 				str(render_node.name) in [
 					"LockedLandGrassBatch", "LockedLandShrubBatch",
-					"LockedLandTreeTrunkBatch", "LockedLandTreeCanopyBatch"
+					"LockedLandBroadCanopyTreeBatch", "LockedLandColumnarTreeBatch",
+					"LockedLandRoundTreeBatch", "LockedLandOpenBranchTreeBatch"
 				]
 				and unpurchased_foliage_root != null
 				and str(unpurchased_foliage_root.name) == "UnpurchasedLandVegetation"
@@ -646,12 +647,8 @@ func _run() -> void:
 			if is_approved_unpurchased_land_batch:
 				var foliage_multimesh := (render_node as MultiMeshInstance3D).multimesh
 				match str(render_node.name):
-					"LockedLandGrassBatch":
-						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is BoxMesh
-					"LockedLandShrubBatch", "LockedLandTreeCanopyBatch":
-						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is SphereMesh
-					"LockedLandTreeTrunkBatch":
-						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is CylinderMesh
+					"LockedLandGrassBatch", "LockedLandShrubBatch", "LockedLandBroadCanopyTreeBatch", "LockedLandColumnarTreeBatch", "LockedLandRoundTreeBatch", "LockedLandOpenBranchTreeBatch":
+						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is ArrayMesh
 			if is_approved_grass_base or is_approved_mountain_tree_batch or is_approved_mountain_understory_batch or is_approved_unpurchased_land_batch:
 				continue
 			push_error("[RoadVisualSmoke] An unapproved vegetation mesh is attached to the live viewport: " + str(render_node.name))
