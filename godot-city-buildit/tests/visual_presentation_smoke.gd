@@ -388,6 +388,8 @@ func _ready() -> void:
 		return
 	if not vegetation_builder_source.contains("var detail_stride := 3 if _is_low_graphics() else 2"):
 		push_error("[VisualPresentationSmoke] Locked-land vegetation candidate spacing must cap full-quality density at a 2 m grid and low-quality at 3 m")
+		get_tree().quit(1)
+		return
 	if not vegetation_builder_source.contains("Vector3(1.7, 1.25, 1.7)") or not vegetation_builder_source.contains("Vector3(1.45, 1.25, 1.45)"):
 		push_error("[VisualPresentationSmoke] Groundcover and shrubs must retain enough physical scale to read as plants at the default city camera distance")
 		get_tree().quit(1)
