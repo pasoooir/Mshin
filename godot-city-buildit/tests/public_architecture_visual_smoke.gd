@@ -3,6 +3,7 @@ extends Node
 const BuildingScript = preload("res://scripts/buildings/Building.gd")
 const PUBLIC_TYPES := [
 	"performing_arts_hall",
+	"park_small",
 	"public_plaza",
 	"botanical_garden"
 ]
@@ -41,6 +42,21 @@ func _ready() -> void:
 				return
 
 			var mesh_nodes: Array[Node] = probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
+			var expected_specimen_canopies := 0
+			if type_id == "botanical_garden":
+				expected_specimen_canopies = 8
+			elif type_id == "park_small":
+				expected_specimen_canopies = 4
+			if expected_specimen_canopies > 0:
+				var specimen_canopy_count := 0
+				for mesh_variant in mesh_nodes:
+					if str(mesh_variant.name).begins_with("ParkSpecimenCanopy_%s_" % type_id):
+						specimen_canopy_count += 1
+				if specimen_canopy_count != expected_specimen_canopies:
+					probe.mesh_root.free()
+					probe.free()
+					_fail("%s specimen tree canopy count mismatch: expected=%d actual=%d" % [type_id, expected_specimen_canopies, specimen_canopy_count])
+					return
 			if mesh_nodes.is_empty():
 				probe.mesh_root.free()
 				probe.free()
