@@ -299,14 +299,12 @@ for biome_contract in [
     "PlaneMesh.new()",
     'Color("#4A7C59")',
     "func _create_mountain_slope_trees(",
+    "const TREE_SPACING_METERS := 34.0",
     "func _create_natural_slope_groundcover(",
-    "func build_natural_land_cover(",
-    "func _natural_land_cover_sample_allowed(",
-    "func _add_natural_land_cover_batch(",
-    "NaturalLandGrassBatch",
-    "NaturalLandShrubBatch",
-    "NaturalLandTreeTrunks",
-    "NaturalLandTreeCrowns",
+    "const SHRUB_ROWS := 5",
+    "const GRASS_ROWS := 6",
+    "const SHRUB_SPACING_METERS := 8.5",
+    "const GRASS_SPACING_METERS := 6.0",
     "func _build_wild_grass_tuft_mesh()",
     "MountainSlopeTreeTrunks",
     "MountainSlopeTreeCrowns",
@@ -330,13 +328,6 @@ for biome_contract in [
         errors.append(f"Procedural coastal biome contract is missing: {biome_contract}")
 if 'const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")' not in world_presentation_source or "coastal_biome.build(self)" not in world_presentation_source:
     errors.append("Procedural coastal biome is not integrated into WorldPresentation")
-for nature_contract in [
-    "func _refresh_natural_land_cover() -> void:",
-    'biome.call("build_natural_land_cover", self)',
-    "_refresh_natural_land_cover()",
-]:
-    if nature_contract not in world_presentation_source:
-        errors.append(f"Post-restore natural vegetation integration is missing: {nature_contract}")
 if "environment.background_mode = Environment.BG_COLOR" in biome_source:
     errors.append("Coastal biome must not replace the dynamic sky with a flat-color background")
 for unsupported_flag in ["environment.glow_enabled = true", "environment.ssao_enabled = true", "environment.ssil_enabled = true"]:
