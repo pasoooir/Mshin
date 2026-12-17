@@ -417,17 +417,17 @@ func _build_unpurchased_land_vegetation() -> void:
 					var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 					if LandExpansionManager.is_tile_owned(LandExpansionManager.get_tile_for_cell(cell)):
 						continue
-				if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+					if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
 						continue
 					if _is_owned_plot_or_terrain_buffer(x, z) or _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 						continue
 					var ground_y := _terrain_height(x, z) + 0.025
 					grass_positions.append(Vector3(x, ground_y + 0.16, z))
 					if posmod(candidate_index, 4) == 0:
-						shrub_positions.append(Vector3(x + 0.55, ground_y + 0.30, z - 0.35))
+						shrub_positions.append(Vector3(x, ground_y + 0.30, z))
 					if posmod(candidate_index, 11) == 0:
-						trunk_positions.append(Vector3(x - 0.55, ground_y + 0.82, z + 0.48))
-						canopy_positions.append(Vector3(x - 0.55, ground_y + 1.72, z + 0.48))
+						trunk_positions.append(Vector3(x, ground_y + 0.82, z))
+						canopy_positions.append(Vector3(x, ground_y + 1.72, z))
 	if grass_positions.is_empty() and shrub_positions.is_empty() and trunk_positions.is_empty():
 		root.free()
 		return
