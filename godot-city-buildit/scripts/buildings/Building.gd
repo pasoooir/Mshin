@@ -1949,6 +1949,117 @@ func _build_wind_turbine() -> void:
 	_add_box(Vector3(0.22, 0.68, 0.035), Vector3(0, 1.05, 0.22), Color(0.25, 0.31, 0.35))
 
 
+
+func _add_dense_park_understory(plot_width: float, plot_depth: float, planting_centers: Array[Vector3], seed: int) -> void:
+	# Dense understory is restricted to the authored planting beds of parks and
+	# botanical gardens. It never scatters onto roads, sidewalks or city parcels.
+	# One shrub and one grass MultiMesh keep the draw-call cost independent of
+	# the number of plants; all placement is deterministic and precomputed.
+	if DisplayServer.get_name() == "headless" or planting_centers.is_empty():
+		return
+	var shrub_transforms: Array[Transform3D] = []
+	var shrub_colors: Array[Color] = []
+	var grass_transforms: Array[Transform3D] = []
+	var grass_colors: Array[Color] = []
+	var palette: Array[Color] = [
+		Color("#315E39"), Color("#3E7042"), Color("#4C7E48"),
+		Color("#5B894D"), Color("#6B9654")
+	]
+	for bed_index in range(planting_centers.size()):
+		var center := planting_centers[bed_index]
+		for plant_index in range(12):
+			var key := bed_index * 97 + plant_index
+			var angle := _park_vegetation_variation(key + 11, seed) * TAU
+			var radius := 0.16 + _park_vegetation_variation(key + 29, seed) * 0.43
+			var scale := 0.72 + _park_vegetation_variation(key + 47, seed) * 0.58
+			var position := Vector3(center.x + cos(angle) * radius, center.y + 0.22 * scale, center.z + sin(angle) * radius)
+			var yaw := _park_vegetation_variation(key + 61, seed) * TAU
+			shrub_transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * 0.82, scale)), position))
+			shrub_colors.append(palette[key % palette.size()])
+		for grass_index in range(18):
+			var key := bed_index * 131 + grass_index
+			var angle := _park_vegetation_variation(key + 83, seed) * TAU
+			var radius := 0.10 + _park_vegetation_variation(key + 101, seed) * 0.58
+			var scale := 0.68 + _park_vegetation_variation(key + 127, seed) * 0.62
+			var position := Vector3(center.x + cos(angle) * radius, center.y + 0.025, center.z + sin(angle) * radius)
+			grass_transforms.append(Transform3D(Basis(Vector3.UP, angle).scaled(Vector3(scale, scale, scale)), position))
+			grass_colors.append(Color("#477747").lerp(Color("#91A65C"), _park_vegetation_variation(key + 149, seed) * 0.68))
+
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 0.30
+	shrub_mesh.height = 0.48
+	shrub_mesh.radial_segments = 7
+	shrub_mesh.rings = 3
+	var shrubs := MultiMeshInstance3D.new()
+	shrubs.name = "ParkUnderstoryShrubs"
+	var shrub_multimesh := MultiMesh.new()
+	shrub_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	shrub_multimesh.use_colors = true
+	shrub_multimesh.mesh = shrub_mesh
+	shrub_multimesh.instance_count = shrub_transforms.size()
+	shrubs.multimesh = shrub_multimesh
+	var shrub_material := StandardMaterial3D.new()
+	shrub_material.vertex_color_use_as_albedo = true
+	shrub_material.roughness = 1.0
+	shrub_material.metallic = 0.0
+	shrubs.material_override = shrub_material
+	shrubs.set_meta("vegetation_instance_count", shrub_transforms.size())
+	shrubs.set_meta("vegetation_transforms", shrub_transforms)
+	for index in range(shrub_transforms.size()):
+		shrub_multimesh.set_instance_transform(index, shrub_transforms[index])
+		shrub_multimesh.set_instance_color(index, shrub_colors[index])
+	mesh_root.add_child(shrubs)
+	# Apply after parenting so the renderer instance receives the final shadow policy.
+	shrubs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var grass_mesh := _build_park_wild_grass_mesh()
+	var grass := MultiMeshInstance3D.new()
+	grass.name = "ParkUnderstoryWildGrass"
+	var grass_multimesh := MultiMesh.new()
+	grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	grass_multimesh.use_colors = true
+	grass_multimesh.mesh = grass_mesh
+	grass_multimesh.instance_count = grass_transforms.size()
+	grass.multimesh = grass_multimesh
+	var grass_material := StandardMaterial3D.new()
+	grass_material.vertex_color_use_as_albedo = true
+	grass_material.roughness = 1.0
+	grass_material.metallic = 0.0
+	grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	grass.material_override = grass_material
+	grass.set_meta("vegetation_instance_count", grass_transforms.size())
+	grass.set_meta("vegetation_transforms", grass_transforms)
+	for index in range(grass_transforms.size()):
+		grass_multimesh.set_instance_transform(index, grass_transforms[index])
+		grass_multimesh.set_instance_color(index, grass_colors[index])
+	mesh_root.add_child(grass)
+	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _park_vegetation_variation(index: int, seed: int) -> float:
+	return fposmod(sin(float(index * 127 + seed) * 12.9898) * 43758.5453, 1.0)
+
+
+func _build_park_wild_grass_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade_index in range(5):
+		var angle := TAU * float(blade_index) / 5.0
+		var direction := Vector3(cos(angle), 0.0, sin(angle))
+		var side := Vector3(-direction.z, 0.0, direction.x) * 0.075
+		var height := 0.34 + float(blade_index % 3) * 0.09
+		var tip := direction * (0.08 + float(blade_index % 2) * 0.05) + Vector3(0.0, height, 0.0)
+		var color := Color("#4B7D43").lerp(Color("#91A65C"), float(blade_index) / 5.0)
+		surface.set_color(color)
+		surface.add_vertex(-side)
+		surface.set_color(color)
+		surface.add_vertex(side)
+		surface.set_color(color)
+		surface.add_vertex(tip)
+	surface.generate_normals()
+	return surface.commit()
+
+
 func _add_park_specimen_tree(pos: Vector3, scale_factor: float, foliage_color: Color) -> void:
 	# A compact, low-poly broadleaf tree used only inside authored park footprints.
 	# The trunk and two canopy layers are children of the building visual root,
@@ -2010,6 +2121,12 @@ func _build_botanical_garden(w: float, d: float, stage: int) -> void:
 			var bed_center := Vector3(bed_x * w * 0.30, 0.27, bed_z * d * 0.30)
 			_add_box(Vector3(w * 0.22, 0.18, d * 0.20), bed_center, stone, "stone")
 			_add_cylinder(0.22, 0.28, 0.38, bed_center + Vector3(0, 0.28, 0), planting, "wood")
+	_add_dense_park_understory(w, d, [
+		Vector3(-w * 0.30, 0.27, -d * 0.30),
+		Vector3(w * 0.30, 0.27, -d * 0.30),
+		Vector3(-w * 0.30, 0.27, d * 0.30),
+		Vector3(w * 0.30, 0.27, d * 0.30)
+	], 6113)
 	# Central glasshouse with a pitched roof and visible entrance.
 	_add_box(Vector3(w * 0.38, 0.92, d * 0.28), Vector3(0, 0.72, -d * 0.20), glass, "glass")
 	_add_box_rotated(Vector3(w * 0.42, 0.14, d * 0.32), Vector3(0, 1.28, -d * 0.20), bronze, Vector3(deg_to_rad(18.0), 0, 0), "metal")
@@ -2101,6 +2218,10 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 			0.42,
 			Color("#416F45") if bed < 0.0 else Color("#5B854C")
 		)
+	_add_dense_park_understory(w, d, [
+		Vector3(-w * 0.34, 0.18, -d * 0.30),
+		Vector3(w * 0.34, 0.18, -d * 0.30)
+	], 3107)
 	for seat in [-1.0, 1.0]:
 		_add_box(Vector3(0.62, 0.12, 0.20), Vector3(seat * w * 0.30, 0.44, d * 0.30), Color(0.48,0.27,0.14))
 		_add_box(Vector3(0.62, 0.38, 0.08), Vector3(seat * w * 0.30, 0.66, d * 0.39), Color(0.48,0.27,0.14))
