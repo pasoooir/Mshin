@@ -222,10 +222,21 @@ func _refresh_processing() -> void:
 func play_startup_intro() -> void:
 	# Play once per scene launch, after save restoration and world presentation.
 	# Manual camera input interrupts the intro through the existing focus cancellation path.
-	# The deterministic sky acceptance camera must not be overwritten by the
+	# Deterministic visual-acceptance cameras must not be overwritten by the
 	# normal city fly-in that GameBootstrap starts after world presentation.
 	if _sky_acceptance_enabled:
 		_startup_intro_played = true
+		return
+	# GameBootstrap calls this only after City ready. Apply the tunnel camera
+	# directly here instead of chaining it to the intro Tween's finished signal:
+	# Chromium/WebGL may pause or replace that Tween while the first heavy frame
+	# is presented, which previously left the tunnel acceptance camera unset.
+	if _pending_tunnel_acceptance and is_inside_tree():
+		var direction := _pending_tunnel_acceptance_direction
+		_pending_tunnel_acceptance = false
+		_startup_intro_played = true
+		_cancel_focus_transition(true)
+		_apply_tunnel_acceptance_after_startup(direction)
 		return
 	if _startup_intro_played or not is_inside_tree():
 		return
