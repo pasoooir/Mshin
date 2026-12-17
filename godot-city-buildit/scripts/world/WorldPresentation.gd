@@ -395,18 +395,21 @@ func _create_locked_land_grass_tuft_mesh() -> ArrayMesh:
 		Color("#477A3E"), Color("#5F9148"), Color("#78A957"),
 		Color("#3F7039"), Color("#6B9B4D")
 	]
-	for blade_index in range(5):
-		var angle := float(blade_index) * TAU / 5.0 + 0.18
+	# A broad, layered clump reads as continuous groundcover at the default
+	# camera distance; narrow five-blade tufts were rendered as isolated pixels.
+	for blade_index in range(13):
+		var angle := float(blade_index) * TAU / 13.0 + 0.18
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
 		var side := Vector3(-direction.z, 0.0, direction.x)
-		var height := 0.72 + float((blade_index * 7) % 5) * 0.105
-		var width := 0.105 + float(blade_index % 3) * 0.018
-		var lean := direction * (0.12 + float(blade_index % 2) * 0.055)
-		var left := -side * width
-		var right := side * width
+		var ring := 0.18 + float(blade_index % 4) * 0.105
+		var height := 0.34 + float((blade_index * 7) % 7) * 0.075
+		var width := 0.16 + float(blade_index % 3) * 0.035
+		var lean := direction * (ring + 0.12 + float(blade_index % 2) * 0.055)
+		var left := direction * ring - side * width
+		var right := direction * ring + side * width
 		var tip := lean + Vector3(0.0, height, 0.0)
-		var color := blade_palette[blade_index]
-		surface.set_color(color.darkened(0.08))
+		var color := blade_palette[blade_index % blade_palette.size()]
+		surface.set_color(color.darkened(0.12))
 		surface.add_vertex(left)
 		surface.set_color(color.lightened(0.04))
 		surface.add_vertex(right)
@@ -473,13 +476,13 @@ func _create_locked_land_shrub_mesh() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var palette: Array[Color] = [Color("#174728"), Color("#205A30"), Color("#34783B"), Color("#559347")]
-	for leaf_index in range(84):
+	for leaf_index in range(144):
 		var seed_value := float(leaf_index + 1)
 		var angle := seed_value * 2.399963
-		var radial := sqrt(float(leaf_index % 17) / 17.0) * 0.88
-		var center := Vector3(cos(angle) * radial, 0.18 + float((leaf_index * 7) % 13) * 0.035, sin(angle) * radial)
+		var radial := sqrt(float(leaf_index % 29) / 29.0) * 1.28
+		var center := Vector3(cos(angle) * radial, 0.20 + float((leaf_index * 7) % 13) * 0.055, sin(angle) * radial)
 		var direction := Vector3(cos(angle + 0.7), 0.22 + float(leaf_index % 4) * 0.12, sin(angle + 0.7))
-		_append_locked_land_leaf(surface, center, direction, 0.34 + float(leaf_index % 3) * 0.07, 0.105, palette[leaf_index % palette.size()])
+		_append_locked_land_leaf(surface, center, direction, 0.48 + float(leaf_index % 3) * 0.09, 0.145, palette[leaf_index % palette.size()])
 	surface.generate_normals()
 	return surface.commit()
 
@@ -577,10 +580,10 @@ func _build_unpurchased_land_vegetation() -> void:
 				continue
 			var tile_origin_x := float(tile_x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var tile_origin_z := float(tile_z * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			for local_z in range(1, 16, detail_stride):
-				for local_x in range(1, 16, detail_stride):
-					var x := tile_origin_x + float(local_x) + sin(float(candidate_index * 13)) * 0.62
-					var z := tile_origin_z + float(local_z) + cos(float(candidate_index * 7)) * 0.62
+			for local_z in range(0, 16, detail_stride):
+				for local_x in range(0, 16, detail_stride):
+					var x := tile_origin_x + float(local_x) + sin(float(candidate_index * 13)) * 0.38
+					var z := tile_origin_z + float(local_z) + cos(float(candidate_index * 7)) * 0.38
 					candidate_index += 1
 					var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
 					if LandExpansionManager.is_tile_owned(LandExpansionManager.get_tile_for_cell(cell)):
@@ -591,10 +594,10 @@ func _build_unpurchased_land_vegetation() -> void:
 						continue
 					var ground_y := _terrain_height(x, z) + 0.025
 					grass_positions.append(Vector3(x, ground_y, z))
-					if posmod(candidate_index, 6) == 0:
+					if posmod(candidate_index, 3) == 0:
 						shrub_positions.append(Vector3(x, ground_y, z))
-					if posmod(candidate_index, 70) == 0:
-						var species := posmod(int(candidate_index / 70), 4)
+					if posmod(candidate_index, 32) == 0:
+						var species := posmod(int(candidate_index / 32), 4)
 						tree_species_positions[species].append(Vector3(x, ground_y, z))
 	var has_tree_positions := false
 	for species_positions in tree_species_positions:
