@@ -397,8 +397,8 @@ func _create_locked_land_grass_tuft_mesh() -> ArrayMesh:
 	]
 	# A broad, layered clump reads as continuous groundcover at the default
 	# camera distance; narrow five-blade tufts were rendered as isolated pixels.
-	for blade_index in range(13):
-		var angle := float(blade_index) * TAU / 13.0 + 0.18
+	for blade_index in range(9):
+		var angle := float(blade_index) * TAU / 9.0 + 0.18
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
 		var side := Vector3(-direction.z, 0.0, direction.x)
 		var ring := 0.18 + float(blade_index % 4) * 0.105
@@ -476,7 +476,7 @@ func _create_locked_land_shrub_mesh() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var palette: Array[Color] = [Color("#174728"), Color("#205A30"), Color("#34783B"), Color("#559347")]
-	for leaf_index in range(144):
+	for leaf_index in range(48):
 		var seed_value := float(leaf_index + 1)
 		var angle := seed_value * 2.399963
 		var radial := sqrt(float(leaf_index % 29) / 29.0) * 1.28
@@ -536,7 +536,7 @@ func _create_locked_land_tree_mesh(species: int) -> ArrayMesh:
 		var branch_end := Vector3(cos(angle) * branch_length, minf(crown_center + sin(angle * 2.0) * 0.45, branch_height + 1.1), sin(angle) * branch_length * crown_radius_z / maxf(crown_radius_x, 0.1))
 		_append_locked_land_branch(surface, Vector3(0.0, branch_start_y, 0.0), branch_end, 0.075, bark)
 	var leaf_palette: Array[Color] = [Color("#2D642F"), Color("#397A37"), Color("#4D8A3D"), Color("#6B9B4D"), Color("#83A94D")]
-	var leaf_count := 260 if species == 0 or species == 2 else 220
+	var leaf_count := 100
 	for leaf_index in range(leaf_count):
 		var seed_value := float(leaf_index + 1)
 		var angle := seed_value * 2.399963
@@ -569,7 +569,7 @@ func _build_unpurchased_land_vegetation() -> void:
 	var grass_positions: Array[Vector3] = []
 	var shrub_positions: Array[Vector3] = []
 	var tree_species_positions: Array = [[], [], [], []]
-	var detail_stride := 2 if _is_low_graphics() else 1
+	var detail_stride := 3 if _is_low_graphics() else 2
 	var candidate_index := 0
 	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
 		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
