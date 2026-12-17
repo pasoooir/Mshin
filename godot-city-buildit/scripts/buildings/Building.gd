@@ -1949,6 +1949,38 @@ func _build_wind_turbine() -> void:
 	_add_box(Vector3(0.22, 0.68, 0.035), Vector3(0, 1.05, 0.22), Color(0.25, 0.31, 0.35))
 
 
+func _add_park_specimen_tree(pos: Vector3, scale_factor: float, foliage_color: Color) -> void:
+	# A compact, low-poly broadleaf tree used only inside authored park footprints.
+	# The trunk and two canopy layers are children of the building visual root,
+	# so moving, demolishing, saving, and restoring the park keeps them together.
+	_add_cylinder(
+		0.055 * scale_factor,
+		0.085 * scale_factor,
+		0.92 * scale_factor,
+		pos + Vector3(0.0, 0.46 * scale_factor, 0.0),
+		Color("#765139"),
+		"wood"
+	)
+	for layer in range(2):
+		var canopy := MeshInstance3D.new()
+		var crown := SphereMesh.new()
+		crown.radial_segments = 8
+		crown.rings = 4
+		crown.radius = (0.43 if layer == 0 else 0.32) * scale_factor
+		crown.height = (0.78 if layer == 0 else 0.62) * scale_factor
+		canopy.mesh = crown
+		canopy.material_override = _make_surface_material(
+			foliage_color.lightened(0.06 * float(layer)),
+			"wood"
+		)
+		canopy.position = pos + Vector3(
+			0.0,
+			(1.12 if layer == 0 else 1.48) * scale_factor,
+			0.0
+		)
+		mesh_root.add_child(canopy)
+
+
 func _build_botanical_garden(w: float, d: float, stage: int) -> void:
 	# A botanical garden is a curated conservatory campus, not a larger pocket park.
 	var paving := Color("#C7C2AE")
@@ -1956,6 +1988,15 @@ func _build_botanical_garden(w: float, d: float, stage: int) -> void:
 	var glass := Color("#8BBCC2")
 	var bronze := Color("#806B4A")
 	var planting := Color("#477B4B")
+	# Four specimen trees occupy the botanical garden's corner planting courts.
+	# Their crowns stay inside the 3x3 plot and clear the cross-shaped paths and glasshouse.
+	for tree_x in [-1.0, 1.0]:
+		for tree_z in [-1.0, 1.0]:
+			_add_park_specimen_tree(
+				Vector3(tree_x * w * 0.40, 0.20, tree_z * d * 0.40),
+				0.78,
+				[Color("#416F45"), Color("#507D4A"), Color("#5B854C"), Color("#3E6942")][int((tree_x + 1.0) * 2.0 + (tree_z + 1.0)) % 4]
+			)
 	_add_box(Vector3(w * 0.96, 0.14, d * 0.96), Vector3(0, 0.10, 0), Color("#476D48"), "concrete")
 	_add_box(Vector3(w * 0.82, 0.07, 0.30), Vector3(0, 0.20, 0), paving, "stone")
 	_add_box(Vector3(0.30, 0.07, d * 0.82), Vector3(0, 0.22, 0), paving, "stone")
