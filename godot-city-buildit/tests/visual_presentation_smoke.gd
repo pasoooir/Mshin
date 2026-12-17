@@ -349,10 +349,7 @@ func _ready() -> void:
 		"range(1, 16, detail_stride)",
 		"posmod(candidate_index, 12)",
 		"posmod(candidate_index, 70)",
-		"_create_locked_land_grass_tuft_mesh()",
-		
-		
-		
+		"_create_locked_land_grass_tuft_mesh()"
 	]:
 		if not vegetation_builder_source.contains(vegetation_contract):
 			push_error("[VisualPresentationSmoke] Unpurchased-land vegetation safety contract is missing: " + vegetation_contract)
