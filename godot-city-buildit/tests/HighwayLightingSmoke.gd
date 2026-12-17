@@ -32,6 +32,14 @@ func _run() -> void:
 	var highway := Node3D.new()
 	highway.name = "CoastalHighway"
 	presentation.add_child(highway)
+	# Match the two production carriageway surface nodes that HighwayLighting
+	# decorates after HighwaySystem has created the road ribbons.
+	for direction in ["Westbound", "Eastbound"]:
+		var asphalt_surface := MeshInstance3D.new()
+		asphalt_surface.name = "HighwayCarriageway_%sSurface" % direction
+		asphalt_surface.mesh = BoxMesh.new()
+		asphalt_surface.material_override = StandardMaterial3D.new()
+		highway.add_child(asphalt_surface)
 	var lighting := HighwayLightingScript.new()
 	lighting.name = "HighwayLighting"
 	highway.add_child(lighting)
