@@ -2005,6 +2005,7 @@ func _add_dense_park_understory(plot_width: float, plot_depth: float, planting_c
 	shrubs.material_override = shrub_material
 	shrubs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shrubs.set_meta("vegetation_instance_count", shrub_transforms.size())
+	shrubs.set_meta("vegetation_transforms", shrub_transforms)
 	for index in range(shrub_transforms.size()):
 		shrub_multimesh.set_instance_transform(index, shrub_transforms[index])
 		shrub_multimesh.set_instance_color(index, shrub_colors[index])
@@ -2027,6 +2028,7 @@ func _add_dense_park_understory(plot_width: float, plot_depth: float, planting_c
 	grass.material_override = grass_material
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grass.set_meta("vegetation_instance_count", grass_transforms.size())
+	grass.set_meta("vegetation_transforms", grass_transforms)
 	for index in range(grass_transforms.size()):
 		grass_multimesh.set_instance_transform(index, grass_transforms[index])
 		grass_multimesh.set_instance_color(index, grass_colors[index])
