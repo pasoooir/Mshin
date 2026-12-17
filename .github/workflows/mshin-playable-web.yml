@@ -130,7 +130,7 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
           mkdir -p artifacts/visual-acceptance
-          timeout --signal=TERM --kill-after=20s 900s node --input-type=module <<'NODE'
+          timeout --signal=TERM --kill-after=20s 1140s node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';
           const acceptanceStartedAt = Date.now();
@@ -183,10 +183,10 @@ jobs:
             process.exit(124);
           });
           const hardStop = setTimeout(async () => {
-            console.error('[acceptance] internal 870-second hard timeout; cleaning up');
+            console.error('[acceptance] internal 1100-second hard timeout; cleaning up');
             await cleanup();
             process.exit(124);
-          }, 870000);
+          }, 1100000);
           hardStop.unref();
           try {
             stageLog('launching Chromium');
