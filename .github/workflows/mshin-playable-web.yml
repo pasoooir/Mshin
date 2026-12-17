@@ -904,18 +904,22 @@ jobs:
             const tunnelUrl = new URL(await gameFrame.getAttribute('src'), page.url());
             tunnelUrl.searchParams.delete('tunnel_north_acceptance');
             tunnelUrl.searchParams.delete('tunnel_south_acceptance');
-            tunnelUrl.searchParams.set('highway_acceptance', '1');
+            // Tunnel framing and highway overview are independent acceptance
+            // modes. Do not let the highway camera command overwrite the
+            // deterministic tunnel camera in the same WebGL scene.
+            tunnelUrl.searchParams.delete('highway_acceptance');
             tunnelUrl.searchParams.set('tunnel_' + side + '_acceptance', '1');
             await gameFrame.evaluate((frame, src) => { frame.src = src; }, tunnelUrl.toString());
             await waitForTunnelGameReady(side);
           };
           const northDiagnosticStart = highwayVisualDiagnostics.length;
           await loadTunnelView('north');
-          await capture('artifacts/visual-acceptance/08-north-tunnel.png');
-          // Wait for a real westbound vehicle to cross the north portal plane and
-          // become visible just inside the 130 m bore; no simulated still image.
+          // Wait for a real westbound vehicle to cross the north portal plane
+          // before taking screenshots. SwiftShader screenshot readback can
+          // stall rendering for tens of seconds; capturing first used to stop
+          // the live traffic diagnostics before the moving vehicle was sampled.
           let northTunnelVehicle = null;
-          for (let attempt = 0; attempt < 80 && northTunnelVehicle === null; attempt++) {
+          for (let attempt = 0; attempt < 160 && northTunnelVehicle === null; attempt++) {
             const samples = highwayVisualDiagnostics.slice(northDiagnosticStart).map(line => {
               try { return JSON.parse(line.slice(line.indexOf('{'))); } catch { return null; }
             }).filter(Boolean);
@@ -932,9 +936,11 @@ jobs:
             if (northTunnelVehicle === null) await page.waitForTimeout(250);
           }
           if (northTunnelVehicle === null) {
-            throw new Error('No live westbound vehicle was observed entering the north tunnel in the WebGL camera frustum.');
+            const recentSamples = highwayVisualDiagnostics.slice(northDiagnosticStart).slice(-3);
+            throw new Error('No live westbound vehicle was observed entering the north tunnel in the WebGL camera frustum. Recent traffic samples: ' + JSON.stringify(recentSamples));
           }
           console.log('[north tunnel vehicle entry verified] ' + JSON.stringify(northTunnelVehicle));
+          await capture('artifacts/visual-acceptance/08-north-tunnel.png');
           await capture('artifacts/visual-acceptance/09-north-tunnel-vehicle-entering.png');
           await loadTunnelView('south');
           await capture('artifacts/visual-acceptance/10-south-tunnel.png');
