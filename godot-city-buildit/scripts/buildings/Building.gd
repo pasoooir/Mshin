@@ -1968,7 +1968,7 @@ func _add_park_specimen_tree(pos: Vector3, scale_factor: float, foliage_color: C
 		crown.rings = 4
 		crown.radius = (0.43 if layer == 0 else 0.32) * scale_factor
 		crown.height = (0.78 if layer == 0 else 0.62) * scale_factor
-		canopy.name = "BotanicalGardenSpecimenCanopy_%d_%d_%d" % [roundi(pos.x * 100.0), roundi(pos.z * 100.0), layer]
+		canopy.name = "ParkSpecimenCanopy_%s_%d_%d_%d" % [building_type, roundi(pos.x * 100.0), roundi(pos.z * 100.0), layer]
 		canopy.mesh = crown
 		canopy.material_override = _make_surface_material(
 			foliage_color.lightened(0.06 * float(layer)),
@@ -2076,6 +2076,8 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 		return
 	# A pocket park has a paved entry, crossing path, planted beds, seating and
 	# a small fountain; it is a miniature public space rather than a green cube.
+	# Two compact specimen trees grow from the existing corner planting beds.
+	# Their crowns remain clear of both crossing paths and the fountain.
 	_add_box(Vector3(w * 0.98, 0.15, d * 0.98), Vector3(0, 0.10, 0), Color(0.26,0.48,0.30))
 	_add_box(Vector3(w * 0.86, 0.06, 0.48), Vector3(0, 0.20, 0), Color(0.72,0.68,0.58))
 	_add_box(Vector3(0.42, 0.065, d * 0.84), Vector3(0, 0.22, 0), Color(0.72,0.68,0.58))
@@ -2085,6 +2087,11 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 		_add_box(Vector3(0.34, 0.16, 0.30), Vector3(bed * w * 0.34, 0.28, -d * 0.30), Color(0.36,0.25,0.16))
 		_add_cylinder(0.13, 0.17, 0.48, Vector3(bed * w * 0.34, 0.58, -d * 0.30), Color(0.22,0.52,0.28))
 		_add_cylinder(0.035, 0.035, 0.42, Vector3(bed * w * 0.34, 0.88, -d * 0.30), Color(0.42,0.28,0.16))
+		_add_park_specimen_tree(
+			Vector3(bed * w * 0.34, 0.82, -d * 0.30),
+			0.42,
+			Color("#416F45") if bed < 0.0 else Color("#5B854C")
+		)
 	for seat in [-1.0, 1.0]:
 		_add_box(Vector3(0.62, 0.12, 0.20), Vector3(seat * w * 0.30, 0.44, d * 0.30), Color(0.48,0.27,0.14))
 		_add_box(Vector3(0.62, 0.38, 0.08), Vector3(seat * w * 0.30, 0.66, d * 0.39), Color(0.48,0.27,0.14))
