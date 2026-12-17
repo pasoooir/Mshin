@@ -416,40 +416,6 @@ func _create_locked_land_grass_tuft_mesh() -> ArrayMesh:
 	return surface.commit()
 
 
-func _create_locked_land_shrub_texture() -> Texture2D:
-	# Seamless spherical sampling avoids a visible vertical seam on each shrub.
-	# Two inexpensive noise octaves create broad leaf masses and fine foliage grain.
-	const TEXTURE_SIZE := 128
-	var broad_noise := FastNoiseLite.new()
-	broad_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	broad_noise.frequency = 0.72
-	broad_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	broad_noise.fractal_octaves = 3
-	broad_noise.fractal_gain = 0.56
-	var leaf_noise := FastNoiseLite.new()
-	leaf_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	leaf_noise.frequency = 2.8
-	leaf_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
-	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
-	var deep_green := Color("#123D24")
-	var forest_green := Color("#205A30")
-	var leaf_green := Color("#39783B")
-	for y in range(TEXTURE_SIZE):
-		var latitude := (float(y) / float(TEXTURE_SIZE - 1) - 0.5) * PI
-		for x in range(TEXTURE_SIZE):
-			var longitude := float(x) / float(TEXTURE_SIZE) * TAU
-			var sample_x := cos(longitude)
-			var sample_y := sin(longitude)
-			var broad := broad_noise.get_noise_3d(sample_x * 3.2, sample_y * 3.2, latitude * 3.2)
-			var leaf := leaf_noise.get_noise_3d(sample_x * 8.0, sample_y * 8.0, latitude * 8.0)
-			var foliage_mix := clampf(0.52 + broad * 0.34 + leaf * 0.14, 0.0, 1.0)
-			var foliage_color := deep_green.lerp(forest_green, smoothstep(0.08, 0.62, foliage_mix))
-			foliage_color = foliage_color.lerp(leaf_green, smoothstep(0.58, 0.96, foliage_mix) * 0.42)
-			image.set_pixel(x, y, Color(foliage_color.r, foliage_color.g, foliage_color.b, 1.0))
-	return ImageTexture.create_from_image(image)
-
-
-
 func _append_locked_land_branch(surface: SurfaceTool, start: Vector3, finish: Vector3, radius: float, color: Color) -> void:
 	var axis := (finish - start).normalized()
 	var side := axis.cross(Vector3.UP).normalized()
