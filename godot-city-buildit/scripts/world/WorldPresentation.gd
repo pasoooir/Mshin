@@ -449,6 +449,148 @@ func _create_locked_land_shrub_texture() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+
+func _append_locked_land_branch(surface: SurfaceTool, start: Vector3, finish: Vector3, radius: float, color: Color) -> void:
+	var axis := (finish - start).normalized()
+	var side := axis.cross(Vector3.UP).normalized()
+	if side.length_squared() < 0.001:
+		side = axis.cross(Vector3.RIGHT).normalized()
+	var other := axis.cross(side).normalized()
+	const SIDES := 5
+	for side_index in range(SIDES):
+		var angle0 := TAU * float(side_index) / float(SIDES)
+		var angle1 := TAU * float(side_index + 1) / float(SIDES)
+		var radial0 := side * cos(angle0) + other * sin(angle0)
+		var radial1 := side * cos(angle1) + other * sin(angle1)
+		var p0 := start + radial0 * radius
+		var p1 := start + radial1 * radius
+		var p2 := finish + radial0 * radius * 0.52
+		var p3 := finish + radial1 * radius * 0.52
+		surface.set_color(color.darkened(0.10))
+		surface.add_vertex(p0)
+		surface.add_vertex(p1)
+		surface.set_color(color.lightened(0.06))
+		surface.add_vertex(p2)
+		surface.add_vertex(p2)
+		surface.add_vertex(p1)
+		surface.add_vertex(p3)
+
+
+func _append_locked_land_leaf(surface: SurfaceTool, center: Vector3, direction: Vector3, length: float, width: float, color: Color) -> void:
+	var forward := direction.normalized()
+	var side := forward.cross(Vector3.UP).normalized()
+	if side.length_squared() < 0.001:
+		side = forward.cross(Vector3.RIGHT).normalized()
+	var base := center - forward * length * 0.34
+	var tip := center + forward * length * 0.66
+	var left := center - side * width
+	var right := center + side * width
+	var ridge := center + Vector3.UP * width * 0.22
+	surface.set_color(color.darkened(0.16))
+	surface.add_vertex(base)
+	surface.add_vertex(left)
+	surface.set_color(color.lightened(0.12))
+	surface.add_vertex(ridge)
+	surface.add_vertex(base)
+	surface.add_vertex(ridge)
+	surface.add_vertex(right)
+	surface.add_vertex(ridge)
+	surface.add_vertex(left)
+	surface.add_vertex(tip)
+	surface.add_vertex(ridge)
+	surface.add_vertex(right)
+	surface.add_vertex(tip)
+
+
+func _create_locked_land_shrub_mesh() -> ArrayMesh:
+	# A low, irregular bundle of pointed leaves and visible twig tips; no sphere primitives.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var palette: Array[Color] = [Color("#174728"), Color("#205A30"), Color("#34783B"), Color("#559347")]
+	for leaf_index in range(84):
+		var seed_value := float(leaf_index + 1)
+		var angle := seed_value * 2.399963
+		var radial := sqrt(float(leaf_index % 17) / 17.0) * 0.88
+		var center := Vector3(cos(angle) * radial, 0.18 + float((leaf_index * 7) % 13) * 0.035, sin(angle) * radial)
+		var direction := Vector3(cos(angle + 0.7), 0.22 + float(leaf_index % 4) * 0.12, sin(angle + 0.7))
+		_append_locked_land_leaf(surface, center, direction, 0.34 + float(leaf_index % 3) * 0.07, 0.105, palette[leaf_index % palette.size()])
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _create_locked_land_tree_mesh(species: int) -> ArrayMesh:
+	# Four distinct silhouettes built from bark branches and pointed leaf geometry.
+	# Each finished species is one shared mesh and is instanced through MultiMesh.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bark := Color("#72533A")
+	var branch_height := 3.7
+	var crown_center := 4.15
+	var crown_height := 1.65
+	var crown_radius_x := 1.75
+	var crown_radius_z := 1.55
+	match species:
+		0: # Broad, multi-stem grove canopy.
+			branch_height = 3.25
+			crown_center = 3.55
+			crown_height = 1.35
+			crown_radius_x = 2.55
+			crown_radius_z = 1.72
+			for stem in range(3):
+				var angle := TAU * float(stem) / 3.0
+				var offset := Vector3(cos(angle) * 0.20, 0.0, sin(angle) * 0.20)
+				_append_locked_land_branch(surface, offset, offset + Vector3(cos(angle) * 0.42, 3.05, sin(angle) * 0.42), 0.12, bark)
+		1: # Tall, narrow poplar-like crown.
+			branch_height = 6.1
+			crown_center = 4.65
+			crown_height = 2.75
+			crown_radius_x = 0.88
+			crown_radius_z = 0.82
+		2: # Rounded, dense deciduous crown.
+			branch_height = 3.8
+			crown_center = 4.05
+			crown_height = 1.95
+			crown_radius_x = 1.88
+			crown_radius_z = 1.72
+		3: # Open, irregular branching tree with a broad leaf crown.
+			branch_height = 4.0
+			crown_center = 4.05
+			crown_height = 2.15
+			crown_radius_x = 2.08
+			crown_radius_z = 1.82
+	var trunk_top := Vector3(0.0, branch_height, 0.0)
+	_append_locked_land_branch(surface, Vector3.ZERO, trunk_top, 0.19 if species != 1 else 0.14, bark)
+	for branch_index in range(9):
+		var angle := float(branch_index) * TAU / 9.0 + float(species) * 0.31
+		var branch_start_y := branch_height * (0.36 + float(branch_index % 4) * 0.13)
+		var branch_length := crown_radius_x * (0.42 + float(branch_index % 3) * 0.12)
+		var branch_end := Vector3(cos(angle) * branch_length, minf(crown_center + sin(angle * 2.0) * 0.45, branch_height + 1.1), sin(angle) * branch_length * crown_radius_z / maxf(crown_radius_x, 0.1))
+		_append_locked_land_branch(surface, Vector3(0.0, branch_start_y, 0.0), branch_end, 0.075, bark)
+	var leaf_palette: Array[Color] = [Color("#2D642F"), Color("#397A37"), Color("#4D8A3D"), Color("#6B9B4D"), Color("#83A94D")]
+	var leaf_count := 260 if species == 0 or species == 2 else 220
+	for leaf_index in range(leaf_count):
+		var seed_value := float(leaf_index + 1)
+		var angle := seed_value * 2.399963
+		var vertical := sin(seed_value * 17.13) * 0.82
+		var radial := sqrt(absf(cos(seed_value * 9.71))) * 0.92
+		var center := Vector3(
+			cos(angle) * radial * crown_radius_x,
+			crown_center + vertical * crown_height * 0.5,
+			sin(angle) * radial * crown_radius_z
+		)
+		if species == 1:
+			center.y = 2.05 + float(leaf_index % 47) / 47.0 * 5.0
+			center.x *= 0.82
+			center.z *= 0.82
+		elif species == 0:
+			center.y += sin(angle * 2.0) * 0.22
+		var direction := Vector3(cos(angle + 0.8), 0.25 + sin(seed_value * 4.1) * 0.45, sin(angle + 0.8))
+		var leaf_length := 0.22 + float(leaf_index % 5) * 0.035
+		_append_locked_land_leaf(surface, center, direction, leaf_length, 0.075, leaf_palette[leaf_index % leaf_palette.size()])
+	surface.generate_normals()
+	return surface.commit()
+
+
 func _build_unpurchased_land_vegetation() -> void:
 	var previous := get_node_or_null("UnpurchasedLandVegetation")
 	if is_instance_valid(previous):
@@ -457,8 +599,7 @@ func _build_unpurchased_land_vegetation() -> void:
 	root.name = "UnpurchasedLandVegetation"
 	var grass_positions: Array[Vector3] = []
 	var shrub_positions: Array[Vector3] = []
-	var trunk_positions: Array[Vector3] = []
-	var canopy_positions: Array[Vector3] = []
+	var tree_species_positions: Array = [[], [], [], []]
 	var detail_stride := 2 if _is_low_graphics() else 1
 	var candidate_index := 0
 	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
@@ -470,8 +611,6 @@ func _build_unpurchased_land_vegetation() -> void:
 				continue
 			var tile_origin_x := float(tile_x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var tile_origin_z := float(tile_z * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			# One-meter spacing creates continuous low groundcover at normal zoom.
-			# Low graphics keeps a two-meter stride to protect mobile fill rate.
 			for local_z in range(1, 16, detail_stride):
 				for local_x in range(1, 16, detail_stride):
 					var x := tile_origin_x + float(local_x) + sin(float(candidate_index * 13)) * 0.62
@@ -487,16 +626,14 @@ func _build_unpurchased_land_vegetation() -> void:
 					var ground_y := _terrain_height(x, z) + 0.025
 					grass_positions.append(Vector3(x, ground_y, z))
 					if posmod(candidate_index, 6) == 0:
-						shrub_positions.append(Vector3(x, ground_y + 0.36, z))
+						shrub_positions.append(Vector3(x, ground_y, z))
 					if posmod(candidate_index, 70) == 0:
-						trunk_positions.append(Vector3(x, ground_y + 0.92, z))
-						canopy_positions.append(Vector3(x, ground_y + 2.00, z))
-	if grass_positions.is_empty() and shrub_positions.is_empty() and trunk_positions.is_empty():
+						var species := posmod(int(candidate_index / 70), 4)
+						tree_species_positions[species].append(Vector3(x, ground_y, z))
+	if grass_positions.is_empty() and shrub_positions.is_empty() and tree_species_positions.all(func(items): return items.is_empty()):
 		root.free()
 		return
 
-	# A tuft is a small cluster of tapered blades, not a single upright box.
-	# One shared low-poly mesh keeps the denser groundcover to one MultiMesh draw.
 	var grass_mesh := _create_locked_land_grass_tuft_mesh()
 	var grass_material := StandardMaterial3D.new()
 	grass_material.vertex_color_use_as_albedo = true
@@ -507,48 +644,33 @@ func _build_unpurchased_land_vegetation() -> void:
 		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(grass_batch)
 
-	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 0.92
-	shrub_mesh.height = 1.08
-	shrub_mesh.radial_segments = 7
-	shrub_mesh.rings = 4
+	var shrub_mesh := _create_locked_land_shrub_mesh()
 	var shrub_material := StandardMaterial3D.new()
-	shrub_material.albedo_texture = _create_locked_land_shrub_texture()
-	shrub_material.albedo_color = Color("#D5E4D2")
+	shrub_material.vertex_color_use_as_albedo = true
 	shrub_material.roughness = 1.0
-	shrub_material.metallic = 0.0
+	shrub_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not shrub_positions.is_empty():
 		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material, true)
 		shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(shrub_batch)
 
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.11
-	trunk_mesh.bottom_radius = 0.17
-	trunk_mesh.height = 1.84
-	trunk_mesh.radial_segments = 6
-	var trunk_material := StandardMaterial3D.new()
-	trunk_material.albedo_color = Color("#70513A")
-	trunk_material.roughness = 1.0
-	if not trunk_positions.is_empty():
-		var trunk_batch := _make_world_multimesh("LockedLandTreeTrunkBatch", trunk_mesh, trunk_positions, trunk_material, true)
-		trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(trunk_batch)
-
-	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.12
-	canopy_mesh.height = 1.86
-	canopy_mesh.radial_segments = 8
-	canopy_mesh.rings = 5
-	var canopy_material := StandardMaterial3D.new()
-	canopy_material.albedo_color = Color("#3E7541")
-	canopy_material.roughness = 1.0
-	if not canopy_positions.is_empty():
-		var canopy_batch := _make_world_multimesh("LockedLandTreeCanopyBatch", canopy_mesh, canopy_positions, canopy_material, true)
-		canopy_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(canopy_batch)
+	var tree_names := ["LockedLandBroadCanopyTreeBatch", "LockedLandColumnarTreeBatch", "LockedLandRoundTreeBatch", "LockedLandOpenBranchTreeBatch"]
+	for species in range(4):
+		var positions: Array[Vector3] = tree_species_positions[species]
+		if positions.is_empty():
+			continue
+		var tree_material := StandardMaterial3D.new()
+		tree_material.vertex_color_use_as_albedo = true
+		tree_material.roughness = 0.96
+		tree_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var tree_batch := _make_world_multimesh(tree_names[species], _create_locked_land_tree_mesh(species), positions, tree_material, true)
+		tree_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(tree_batch)
 	add_child(root)
-	print("[WorldPresentation] Unpurchased land vegetation: grass=%d shrubs=%d trees=%d" % [grass_positions.size(), shrub_positions.size(), trunk_positions.size()])
+	var tree_total := 0
+	for species_positions in tree_species_positions:
+		tree_total += species_positions.size()
+	print("[WorldPresentation] Unpurchased land vegetation: grass=%d shrubs=%d trees=%d species=4" % [grass_positions.size(), shrub_positions.size(), tree_total])
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
