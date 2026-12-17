@@ -675,7 +675,8 @@ func _ready() -> void:
 			return
 		natural_cover_totals[batch_name] = expected_count
 		for placement in placement_transforms:
-			var natural_world_position := _vegetation_world_position(natural_batch, (placement as Transform3D).origin)
+			var placement_transform: Transform3D = placement
+			var natural_world_position := _vegetation_world_position(natural_batch, placement_transform.origin)
 			if not bool(live_biome.call("_natural_land_cover_sample_allowed", natural_world_position.x, natural_world_position.z)):
 				push_error("[VisualPresentationSmoke] Natural cover violates the permanent-land eligibility mask: %s at %s" % [batch_name, natural_world_position])
 				_free_generated_biome(generated_biome)
