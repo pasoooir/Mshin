@@ -259,6 +259,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var parallel_first := center + Vector2(-60.0, -20.0)
 	var parallel_second := center + Vector2(60.0, -20.0)
 	rig.set("current_zoom", 110.0)
+	rig.set("camera_pitch_degrees", 42.0)
 	rig.set("_tilt_target_degrees", 42.0)
 	_dispatch_touch_start(rig, 56, parallel_first)
 	_dispatch_touch_start(rig, 57, parallel_second)
