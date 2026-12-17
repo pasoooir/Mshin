@@ -614,7 +614,7 @@ func _build_unpurchased_land_vegetation() -> void:
 	grass_material.roughness = 1.0
 	grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not grass_positions.is_empty():
-		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material, true)
+		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material, true, Vector3(1.7, 1.25, 1.7))
 		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(grass_batch)
 
@@ -624,7 +624,7 @@ func _build_unpurchased_land_vegetation() -> void:
 	shrub_material.roughness = 1.0
 	shrub_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not shrub_positions.is_empty():
-		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material, true)
+		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material, true, Vector3(1.45, 1.25, 1.45))
 		shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(shrub_batch)
 
@@ -640,7 +640,7 @@ func _build_unpurchased_land_vegetation() -> void:
 		tree_material.vertex_color_use_as_albedo = true
 		tree_material.roughness = 0.96
 		tree_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var tree_batch := _make_world_multimesh(tree_names[species], _create_locked_land_tree_mesh(species), positions, tree_material, true)
+		var tree_batch := _make_world_multimesh(tree_names[species], _create_locked_land_tree_mesh(species), positions, tree_material, true, Vector3(1.1, 1.12, 1.1))
 		tree_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(tree_batch)
 	add_child(root)
@@ -1077,7 +1077,7 @@ func _build_coastal_highway() -> void:
 
 
 
-func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material, randomize_instances: bool = false) -> MultiMeshInstance3D:
+func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material, randomize_instances: bool = false, scale_multiplier: Vector3 = Vector3.ONE) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
@@ -1087,9 +1087,9 @@ func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vecto
 		if randomize_instances:
 			var seed_value := float(index + 1)
 			var yaw := sin(seed_value * 12.9898) * PI
-			var scale_x := 0.82 + absf(sin(seed_value * 4.173)) * 0.36
-			var scale_y := 0.84 + absf(cos(seed_value * 7.117)) * 0.34
-			var scale_z := 0.82 + absf(sin(seed_value * 9.731)) * 0.36
+			var scale_x := (0.82 + absf(sin(seed_value * 4.173)) * 0.36) * scale_multiplier.x
+			var scale_y := (0.84 + absf(cos(seed_value * 7.117)) * 0.34) * scale_multiplier.y
+			var scale_z := (0.82 + absf(sin(seed_value * 9.731)) * 0.36) * scale_multiplier.z
 			instance_basis = Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))
 		multimesh.set_instance_transform(index, Transform3D(instance_basis, positions[index]))
 	var instance := MultiMeshInstance3D.new()
