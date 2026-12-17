@@ -161,7 +161,7 @@ func _publish_web_loading_phase(stage: String) -> void:
 		"beach": "Finishing the shoreline",
 		"shoreline": "Preparing coastal details",
 		"coastal-details": "Restoring saved roads, buildings and land",
-		"world-ready": "Finalizing the city without decorative vegetation meshes"
+		"world-ready": "Finishing the natural landscape"
 	}
 	if not stage_labels.has(stage):
 		return
