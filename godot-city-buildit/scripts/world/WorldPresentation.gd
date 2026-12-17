@@ -362,7 +362,6 @@ func refresh_region_appearance() -> void:
 			old_node.free()
 	_build_terrain()
 	_build_city_grid()
-	_refresh_natural_land_cover()
 
 
 func _on_land_expansion_changed() -> void:
@@ -378,19 +377,11 @@ func _on_land_expansion_changed() -> void:
 	# terrain/ownership meshes; keep both expensive water meshes alive.
 	_build_terrain(false)
 	_build_city_grid()
-	_refresh_natural_land_cover()
-
-
-func _refresh_natural_land_cover() -> void:
-	var biome := get_node_or_null("CoastalBiome")
-	if is_instance_valid(biome) and biome.has_method("build_natural_land_cover"):
-		biome.call("build_natural_land_cover", self)
 
 
 func build_authored_nature_after_restore() -> void:
-	# Save restoration must complete before vegetation is scattered so newly
-	# owned parcels, buildings and the highway corridor are excluded correctly.
-	_refresh_natural_land_cover()
+	# Keep the bootstrap completion contract, but deliberately create no
+	# decorative vegetation geometry in any graphics tier or camera view.
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
 	_mark_presentation_ready()
