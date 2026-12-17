@@ -2852,6 +2852,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	inward_first.index = 1
 	inward_first.position = center + Vector2(-30.0, 0.0)
 	camera_rig._unhandled_input(inward_first)
+	camera_rig._flush_pending_pinch_update()
 	var zoomed_in_distance: float = camera_rig.current_zoom
 	_check(zoomed_in_distance < gesture_start_zoom, "Two-finger pinch inward must zoom in.")
 	_check(is_equal_approx(camera_rig.orbit_pivot.rotation_degrees.y, yaw_before_pinch), "Pinch gestures must not accidentally orbit the camera.")
@@ -2867,6 +2868,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	outward_first.index = 1
 	outward_first.position = center + Vector2(-65.0, 0.0)
 	camera_rig._unhandled_input(outward_first)
+	camera_rig._flush_pending_pinch_update()
 	_check(camera_rig.current_zoom > zoomed_in_distance, "Two-finger pinch outward must zoom out.")
 
 	var release_second := InputEventScreenTouch.new()
@@ -2901,6 +2903,7 @@ func _test_camera_touch_gesture_integration() -> void:
 	tilt_drag_second.index = 4
 	tilt_drag_second.position = center + Vector2(50.0, 30.0)
 	camera_rig._unhandled_input(tilt_drag_second)
+	camera_rig._flush_pending_pinch_update()
 	_check(camera_rig._tilt_target_degrees > pitch_before_anchor_drag, "Two-finger parallel downward movement must tilt the camera toward the ground.")
 	_check(is_equal_approx(camera_rig.current_zoom, zoom_before_anchor_drag), "Parallel two-finger vertical movement must preserve zoom distance.")
 	var tilt_release := InputEventScreenTouch.new()
