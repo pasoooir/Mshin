@@ -136,11 +136,24 @@ func _focus_highway_acceptance() -> void:
 	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
 
 func _focus_tunnel_acceptance_after_startup(direction: float) -> void:
-	# GameBootstrap may apply its initial camera state while the world is being built.
-	# Wait until that one-time startup framing has completed before applying the CI view.
-	await get_tree().create_timer(3.0).timeout
+	# Schedule through SceneTreeTimer signals rather than an un-awaited coroutine
+	# dispatched by call_deferred. The WebGL acceptance runner must observe the
+	# camera transition after GameBootstrap has completed its startup framing.
+	if not is_inside_tree():
+		return
+	var focus_timer := get_tree().create_timer(3.0)
+	focus_timer.timeout.connect(_apply_tunnel_acceptance_after_startup.bind(direction), CONNECT_ONE_SHOT)
+
+func _apply_tunnel_acceptance_after_startup(direction: float) -> void:
+	if not is_inside_tree():
+		return
 	_focus_tunnel_acceptance(direction)
-	await get_tree().create_timer(1.0).timeout
+	var settle_timer := get_tree().create_timer(1.0)
+	settle_timer.timeout.connect(_log_tunnel_acceptance_settled.bind(direction), CONNECT_ONE_SHOT)
+
+func _log_tunnel_acceptance_settled(direction: float) -> void:
+	if not is_inside_tree():
+		return
 	var side := "north" if direction < 0.0 else "south"
 	print("[TunnelVisualAcceptanceCamera] settled side=%s position=%s yaw=%.1f pitch=%.1f zoom=%.1f" % [side, global_position, orbit_pivot.rotation_degrees.y, camera_pitch_degrees, current_zoom])
 
