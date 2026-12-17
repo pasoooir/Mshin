@@ -1953,14 +1953,17 @@ func _add_park_specimen_tree(pos: Vector3, scale_factor: float, foliage_color: C
 	# A compact, low-poly broadleaf tree used only inside authored park footprints.
 	# The trunk and two canopy layers are children of the building visual root,
 	# so moving, demolishing, saving, and restoring the park keeps them together.
-	_add_cylinder(
-		0.055 * scale_factor,
-		0.085 * scale_factor,
-		0.92 * scale_factor,
-		pos + Vector3(0.0, 0.46 * scale_factor, 0.0),
-		Color("#765139"),
-		"wood"
-	)
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.055 * scale_factor
+	trunk_mesh.bottom_radius = 0.085 * scale_factor
+	trunk_mesh.height = 0.92 * scale_factor
+	trunk_mesh.radial_segments = 5
+	trunk.mesh = trunk_mesh
+	trunk.material_override = _make_surface_material(Color("#765139"), "wood")
+	trunk.position = pos + Vector3(0.0, 0.46 * scale_factor, 0.0)
+	trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh_root.add_child(trunk)
 	for layer in range(2):
 		var canopy := MeshInstance3D.new()
 		var crown := SphereMesh.new()
@@ -1970,6 +1973,7 @@ func _add_park_specimen_tree(pos: Vector3, scale_factor: float, foliage_color: C
 		crown.height = (0.78 if layer == 0 else 0.62) * scale_factor
 		canopy.name = "ParkSpecimenCanopy_%s_%d_%d_%d" % [building_type, roundi(pos.x * 100.0), roundi(pos.z * 100.0), layer]
 		canopy.mesh = crown
+		canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		canopy.material_override = _make_surface_material(
 			foliage_color.lightened(0.06 * float(layer)),
 			"wood"
