@@ -166,4 +166,8 @@ func _run() -> void:
 		return
 
 	print("[HighwayLightingSmoke] PASS")
+	# Release the temporary world while the tree is still running so the
+	# autoload cannot retain references to its MeshInstances during shutdown.
+	scene_root.free()
+	await process_frame
 	quit(0)
