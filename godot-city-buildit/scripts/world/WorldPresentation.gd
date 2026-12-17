@@ -409,8 +409,8 @@ func _build_unpurchased_land_vegetation() -> void:
 				continue
 			var tile_origin_x := float(tile_x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var tile_origin_z := float(tile_z * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			for local_z in range(2, 16, 4 * detail_stride):
-				for local_x in range(2, 16, 4 * detail_stride):
+			for local_z in range(1, 16, 2 * detail_stride):
+				for local_x in range(1, 16, 2 * detail_stride):
 					var x := tile_origin_x + float(local_x) + sin(float(candidate_index * 13)) * 0.62
 					var z := tile_origin_z + float(local_z) + cos(float(candidate_index * 7)) * 0.62
 					candidate_index += 1
@@ -423,61 +423,61 @@ func _build_unpurchased_land_vegetation() -> void:
 						continue
 					var ground_y := _terrain_height(x, z) + 0.025
 					grass_positions.append(Vector3(x, ground_y + 0.16, z))
-					if posmod(candidate_index, 4) == 0:
-						shrub_positions.append(Vector3(x, ground_y + 0.30, z))
-					if posmod(candidate_index, 11) == 0:
-						trunk_positions.append(Vector3(x, ground_y + 0.82, z))
-						canopy_positions.append(Vector3(x, ground_y + 1.72, z))
+					if posmod(candidate_index, 6) == 0:
+						shrub_positions.append(Vector3(x, ground_y + 0.36, z))
+					if posmod(candidate_index, 29) == 0:
+						trunk_positions.append(Vector3(x, ground_y + 0.92, z))
+						canopy_positions.append(Vector3(x, ground_y + 2.00, z))
 	if grass_positions.is_empty() and shrub_positions.is_empty() and trunk_positions.is_empty():
 		root.free()
 		return
 
 	var grass_mesh := BoxMesh.new()
-	grass_mesh.size = Vector3(0.13, 0.34, 0.10)
+	grass_mesh.size = Vector3(0.24, 0.48, 0.20)
 	var grass_material := StandardMaterial3D.new()
 	grass_material.albedo_color = Color("#6F9D55")
 	grass_material.roughness = 1.0
 	if not grass_positions.is_empty():
-		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material)
+		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material, true)
 		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(grass_batch)
 
 	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 0.58
-	shrub_mesh.height = 0.72
+	shrub_mesh.radius = 0.72
+	shrub_mesh.height = 0.88
 	shrub_mesh.radial_segments = 7
 	shrub_mesh.rings = 4
 	var shrub_material := StandardMaterial3D.new()
 	shrub_material.albedo_color = Color("#477B43")
 	shrub_material.roughness = 1.0
 	if not shrub_positions.is_empty():
-		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material)
+		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material, true)
 		shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(shrub_batch)
 
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.10
-	trunk_mesh.bottom_radius = 0.16
-	trunk_mesh.height = 1.65
+	trunk_mesh.top_radius = 0.11
+	trunk_mesh.bottom_radius = 0.17
+	trunk_mesh.height = 1.84
 	trunk_mesh.radial_segments = 6
 	var trunk_material := StandardMaterial3D.new()
 	trunk_material.albedo_color = Color("#70513A")
 	trunk_material.roughness = 1.0
 	if not trunk_positions.is_empty():
-		var trunk_batch := _make_world_multimesh("LockedLandTreeTrunkBatch", trunk_mesh, trunk_positions, trunk_material)
+		var trunk_batch := _make_world_multimesh("LockedLandTreeTrunkBatch", trunk_mesh, trunk_positions, trunk_material, true)
 		trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(trunk_batch)
 
 	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 0.92
-	canopy_mesh.height = 1.55
+	canopy_mesh.radius = 1.12
+	canopy_mesh.height = 1.86
 	canopy_mesh.radial_segments = 8
 	canopy_mesh.rings = 5
 	var canopy_material := StandardMaterial3D.new()
 	canopy_material.albedo_color = Color("#3E7541")
 	canopy_material.roughness = 1.0
 	if not canopy_positions.is_empty():
-		var canopy_batch := _make_world_multimesh("LockedLandTreeCanopyBatch", canopy_mesh, canopy_positions, canopy_material)
+		var canopy_batch := _make_world_multimesh("LockedLandTreeCanopyBatch", canopy_mesh, canopy_positions, canopy_material, true)
 		canopy_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(canopy_batch)
 	add_child(root)
@@ -911,13 +911,21 @@ func _build_coastal_highway() -> void:
 
 
 
-func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material) -> MultiMeshInstance3D:
+func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material, randomize_instances: bool = false) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
 	multimesh.instance_count = positions.size()
 	for index in range(positions.size()):
-		multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, positions[index]))
+		var instance_basis := Basis.IDENTITY
+		if randomize_instances:
+			var seed_value := float(index + 1)
+			var yaw := sin(seed_value * 12.9898) * PI
+			var scale_x := 0.82 + absf(sin(seed_value * 4.173)) * 0.36
+			var scale_y := 0.84 + absf(cos(seed_value * 7.117)) * 0.34
+			var scale_z := 0.82 + absf(sin(seed_value * 9.731)) * 0.36
+			instance_basis = Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))
+		multimesh.set_instance_transform(index, Transform3D(instance_basis, positions[index]))
 	var instance := MultiMeshInstance3D.new()
 	instance.name = node_name
 	instance.multimesh = multimesh
