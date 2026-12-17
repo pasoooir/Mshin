@@ -41,6 +41,16 @@ func _ready() -> void:
 				return
 
 			var mesh_nodes: Array[Node] = probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
+			if type_id == "botanical_garden":
+				var specimen_canopy_count := 0
+				for mesh_variant in mesh_nodes:
+					if str(mesh_variant.name).begins_with("BotanicalGardenSpecimenCanopy_"):
+						specimen_canopy_count += 1
+				if specimen_canopy_count != 8:
+					probe.mesh_root.free()
+					probe.free()
+					_fail("Botanical garden must render four complete specimen trees; canopy meshes=%d" % specimen_canopy_count)
+					return
 			if mesh_nodes.is_empty():
 				probe.mesh_root.free()
 				probe.free()
