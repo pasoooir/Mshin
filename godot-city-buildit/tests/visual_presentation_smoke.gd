@@ -347,7 +347,7 @@ func _ready() -> void:
 		"LockedLandShrubBatch",
 		"LockedLandTreeCanopyBatch",
 		"range(1, 16, detail_stride)",
-		"posmod(candidate_index, 12)",
+		"posmod(candidate_index, 6)",
 		"posmod(candidate_index, 70)",
 		"_create_locked_land_grass_tuft_mesh()"
 	]:
@@ -360,6 +360,13 @@ func _ready() -> void:
 	var grass_tuft_source := nature_world_source.substr(grass_tuft_start, grass_tuft_end - grass_tuft_start) if grass_tuft_start >= 0 and grass_tuft_end > grass_tuft_start else ""
 	if not grass_tuft_source.contains("for blade_index in range(5)") or not grass_tuft_source.contains("surface.add_vertex(tip)") or not grass_tuft_source.contains("blade_palette"):
 		push_error("[VisualPresentationSmoke] Groundcover must use a five-blade low-poly grass tuft rather than isolated box markers")
+		get_tree().quit(1)
+		return
+	var shrub_texture_start := nature_world_source.find("func _create_locked_land_shrub_texture()")
+	var shrub_texture_end := nature_world_source.find("\n\nfunc _build_unpurchased_land_vegetation()", shrub_texture_start)
+	var shrub_texture_source := nature_world_source.substr(shrub_texture_start, shrub_texture_end - shrub_texture_start) if shrub_texture_start >= 0 and shrub_texture_end > shrub_texture_start else ""
+	if not shrub_texture_source.contains("FastNoiseLite.TYPE_SIMPLEX") or not shrub_texture_source.contains("FastNoiseLite.TYPE_CELLULAR") or not shrub_texture_source.contains('Color("#123D24")') or not shrub_texture_source.contains('Color("#205A30")') or not vegetation_builder_source.contains("shrub_material.albedo_texture = _create_locked_land_shrub_texture()"):
+		push_error("[VisualPresentationSmoke] Locked-land shrubs must use a locally generated, varied dark-green foliage texture")
 		get_tree().quit(1)
 		return
 	if not nature_world_source.contains("randomize_instances: bool = false") or not nature_world_source.contains("Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))"):
