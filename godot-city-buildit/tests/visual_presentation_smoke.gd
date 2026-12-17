@@ -359,7 +359,7 @@ func _ready() -> void:
 	var grass_tuft_end := nature_world_source.find("\n\nfunc _build_unpurchased_land_vegetation()", grass_tuft_start)
 	var grass_tuft_source := nature_world_source.substr(grass_tuft_start, grass_tuft_end - grass_tuft_start) if grass_tuft_start >= 0 and grass_tuft_end > grass_tuft_start else ""
 	if not grass_tuft_source.contains("for blade_index in range(9)") or not grass_tuft_source.contains("surface.add_vertex(tip)") or not grass_tuft_source.contains("blade_palette"):
-		push_error("[VisualPresentationSmoke] Groundcover must use a broad thirteen-blade groundcover clump rather than isolated box markers")
+		push_error("[VisualPresentationSmoke] Groundcover must use a broad nine-blade groundcover clump rather than isolated box markers")
 		get_tree().quit(1)
 		return
 	var shrub_mesh_start := nature_world_source.find("func _create_locked_land_shrub_mesh()")
