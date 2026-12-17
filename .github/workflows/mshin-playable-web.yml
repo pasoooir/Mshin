@@ -847,20 +847,21 @@ jobs:
             await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
             await page.waitForTimeout(80);
           };
-          // Positive screen-up motion tilts toward the ground; repeat with
-          // fresh touch baselines to reach the upper pitch stop in bounded space.
-          for (let sweep = 0; sweep < 5; sweep++) {
-            stageLog('upward tilt sweep ' + (sweep + 1) + '/5');
+          // A 112 px centroid translation changes pitch by 13.44 degrees
+          // (112 * TOUCH_TILT_SENSITIVITY 0.12). Three fresh-baseline sweeps
+          // therefore cover the full 40 degree production range without
+          // repeating already-clamped gestures on the slow SwiftShader runner.
+          for (let sweep = 0; sweep < 3; sweep++) {
+            stageLog('upward tilt sweep ' + (sweep + 1) + '/3');
             await runVerticalTiltSweep(-1, sweep);
           }
           await assertCanvasStillRendered('Repeated upward two-finger tilt');
           await capture('artifacts/visual-acceptance/06-tilt-ground-limit.png');
-          // Reverse the same gesture all the way back toward the minimum safe
-          // downward-facing angle; this must not cross the horizon or flip.
-          // Four full 112 px sweeps exceed the 40 degree production pitch
-          // range; ten sweeps only repeated a clamped gesture and wasted CI time.
-          for (let sweep = 0; sweep < 4; sweep++) {
-            stageLog('downward tilt sweep ' + (sweep + 1) + '/4');
+          // Reverse the same measured travel to the minimum safe angle. The
+          // camera pitch is clamped at 25..65 degrees; three sweeps span 40.32
+          // degrees, so no additional downward gestures are needed.
+          for (let sweep = 0; sweep < 3; sweep++) {
+            stageLog('downward tilt sweep ' + (sweep + 1) + '/3');
             await runVerticalTiltSweep(1, sweep + 10);
           }
           await assertCanvasStillRendered('Repeated downward two-finger tilt');
