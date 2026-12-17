@@ -73,7 +73,7 @@ func _ready() -> void:
 					_fail("%s understory density mismatch: shrubs=%d/%d grass=%d/%d" % [type_id, shrub_batch.multimesh.instance_count, expected_shrubs, grass_batch.multimesh.instance_count, expected_grass])
 					return
 				for batch in [shrub_batch, grass_batch]:
-					if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					if int(batch.get("cast_shadow")) != int(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF):
 						probe.mesh_root.free()
 						probe.free()
 					_fail("%s understory batches must not cast individual shadows" % type_id)
