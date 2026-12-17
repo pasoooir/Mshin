@@ -835,26 +835,32 @@ jobs:
               type: 'touchStart',
               touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, startY)]
             });
-            for (let step = 1; step <= 8; step++) {
-              const y = startY + (endY - startY) * step / 8;
+            // Four intermediate moves preserve the same 112 px total gesture
+            // while avoiding dozens of expensive SwiftShader/CDP round trips.
+            for (let step = 1; step <= 4; step++) {
+              const y = startY + (endY - startY) * step / 4;
               await touchSession.send('Input.dispatchTouchEvent', {
                 type: 'touchMove',
                 touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, y)]
               });
             }
             await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-            await page.waitForTimeout(120);
+            await page.waitForTimeout(80);
           };
           // Positive screen-up motion tilts toward the ground; repeat with
           // fresh touch baselines to reach the upper pitch stop in bounded space.
           for (let sweep = 0; sweep < 5; sweep++) {
+            stageLog('upward tilt sweep ' + (sweep + 1) + '/5');
             await runVerticalTiltSweep(-1, sweep);
           }
           await assertCanvasStillRendered('Repeated upward two-finger tilt');
           await capture('artifacts/visual-acceptance/06-tilt-ground-limit.png');
           // Reverse the same gesture all the way back toward the minimum safe
           // downward-facing angle; this must not cross the horizon or flip.
-          for (let sweep = 0; sweep < 10; sweep++) {
+          // Four full 112 px sweeps exceed the 40 degree production pitch
+          // range; ten sweeps only repeated a clamped gesture and wasted CI time.
+          for (let sweep = 0; sweep < 4; sweep++) {
+            stageLog('downward tilt sweep ' + (sweep + 1) + '/4');
             await runVerticalTiltSweep(1, sweep + 10);
           }
           await assertCanvasStillRendered('Repeated downward two-finger tilt');
