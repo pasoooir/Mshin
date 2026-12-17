@@ -388,6 +388,34 @@ func build_authored_nature_after_restore() -> void:
 	_mark_presentation_ready()
 
 
+func _create_locked_land_grass_tuft_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blade_palette: Array[Color] = [
+		Color("#477A3E"), Color("#5F9148"), Color("#78A957"),
+		Color("#3F7039"), Color("#6B9B4D")
+	]
+	for blade_index in range(5):
+		var angle := float(blade_index) * TAU / 5.0 + 0.18
+		var direction := Vector3(cos(angle), 0.0, sin(angle))
+		var side := Vector3(-direction.z, 0.0, direction.x)
+		var height := 0.72 + float((blade_index * 7) % 5) * 0.105
+		var width := 0.105 + float(blade_index % 3) * 0.018
+		var lean := direction * (0.12 + float(blade_index % 2) * 0.055)
+		var left := -side * width
+		var right := side * width
+		var tip := lean + Vector3(0.0, height, 0.0)
+		var color := blade_palette[blade_index]
+		surface.set_color(color.darkened(0.08))
+		surface.add_vertex(left)
+		surface.set_color(color.lightened(0.04))
+		surface.add_vertex(right)
+		surface.set_color(color.lightened(0.16))
+		surface.add_vertex(tip)
+	surface.generate_normals()
+	return surface.commit()
+
+
 func _build_unpurchased_land_vegetation() -> void:
 	var previous := get_node_or_null("UnpurchasedLandVegetation")
 	if is_instance_valid(previous):
@@ -409,8 +437,10 @@ func _build_unpurchased_land_vegetation() -> void:
 				continue
 			var tile_origin_x := float(tile_x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
 			var tile_origin_z := float(tile_z * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			for local_z in range(1, 16, 2 * detail_stride):
-				for local_x in range(1, 16, 2 * detail_stride):
+			# One-meter spacing creates continuous low groundcover at normal zoom.
+			# Low graphics keeps a two-meter stride to protect mobile fill rate.
+			for local_z in range(1, 16, detail_stride):
+				for local_x in range(1, 16, detail_stride):
 					var x := tile_origin_x + float(local_x) + sin(float(candidate_index * 13)) * 0.62
 					var z := tile_origin_z + float(local_z) + cos(float(candidate_index * 7)) * 0.62
 					candidate_index += 1
@@ -422,21 +452,23 @@ func _build_unpurchased_land_vegetation() -> void:
 					if _is_owned_plot_or_terrain_buffer(x, z) or _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
 						continue
 					var ground_y := _terrain_height(x, z) + 0.025
-					grass_positions.append(Vector3(x, ground_y + 0.16, z))
-					if posmod(candidate_index, 6) == 0:
+					grass_positions.append(Vector3(x, ground_y, z))
+					if posmod(candidate_index, 12) == 0:
 						shrub_positions.append(Vector3(x, ground_y + 0.36, z))
-					if posmod(candidate_index, 29) == 0:
+					if posmod(candidate_index, 70) == 0:
 						trunk_positions.append(Vector3(x, ground_y + 0.92, z))
 						canopy_positions.append(Vector3(x, ground_y + 2.00, z))
 	if grass_positions.is_empty() and shrub_positions.is_empty() and trunk_positions.is_empty():
 		root.free()
 		return
 
-	var grass_mesh := BoxMesh.new()
-	grass_mesh.size = Vector3(0.24, 0.48, 0.20)
+	# A tuft is a small cluster of tapered blades, not a single upright box.
+	# One shared low-poly mesh keeps the denser groundcover to one MultiMesh draw.
+	var grass_mesh := _create_locked_land_grass_tuft_mesh()
 	var grass_material := StandardMaterial3D.new()
-	grass_material.albedo_color = Color("#6F9D55")
+	grass_material.vertex_color_use_as_albedo = true
 	grass_material.roughness = 1.0
+	grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not grass_positions.is_empty():
 		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material, true)
 		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
