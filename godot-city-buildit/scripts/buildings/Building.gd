@@ -1968,7 +1968,7 @@ func _add_park_specimen_tree(pos: Vector3, scale_factor: float, foliage_color: C
 		crown.rings = 4
 		crown.radius = (0.43 if layer == 0 else 0.32) * scale_factor
 		crown.height = (0.78 if layer == 0 else 0.62) * scale_factor
-		canopy.name = "BotanicalGardenSpecimenCanopy_%d_%d" % [roundi(pos.x * 100.0), layer]
+		canopy.name = "BotanicalGardenSpecimenCanopy_%d_%d_%d" % [roundi(pos.x * 100.0), roundi(pos.z * 100.0), layer]
 		canopy.mesh = crown
 		canopy.material_override = _make_surface_material(
 			foliage_color.lightened(0.06 * float(layer)),
