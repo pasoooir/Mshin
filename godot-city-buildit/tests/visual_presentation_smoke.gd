@@ -479,6 +479,13 @@ func _ready() -> void:
 		"Color(\"#4A7C59\")",
 		"func _create_mountain_slope_trees(",
 		"func _create_natural_slope_groundcover(",
+		"func build_natural_land_cover(",
+		"func _natural_land_cover_sample_allowed(",
+		"func _add_natural_land_cover_batch(",
+		"NaturalLandGrassBatch",
+		"NaturalLandShrubBatch",
+		"NaturalLandTreeTrunks",
+		"NaturalLandTreeCrowns",
 		"func _build_wild_grass_tuft_mesh()",
 		"MountainSlopeWildShrubBatch",
 		"MountainSlopeWildGrassBatch",
@@ -626,6 +633,68 @@ func _ready() -> void:
 				await _release_main_instance(main_instance)
 				get_tree().quit(1)
 				return
+	if not live_biome.has_method("build_natural_land_cover"):
+		push_error("[VisualPresentationSmoke] CoastalBiome must expose the post-restore natural land-cover builder")
+		_free_generated_biome(generated_biome)
+		await _release_main_instance(main_instance)
+		get_tree().quit(1)
+		return
+	live_biome.call("build_natural_land_cover", runtime_world)
+	var natural_cover_totals := {"NaturalLandGrassBatch": 0, "NaturalLandShrubBatch": 0, "NaturalLandTreeTrunks": 0, "NaturalLandTreeCrowns": 0}
+	for batch_name in natural_cover_totals.keys():
+		var natural_batch := live_biome.get_node_or_null(str(batch_name)) as Node3D
+		if natural_batch == null:
+			push_error("[VisualPresentationSmoke] Natural perimeter cover batch is missing: " + str(batch_name))
+			_free_generated_biome(generated_biome)
+			await _release_main_instance(main_instance)
+			get_tree().quit(1)
+			return
+		var expected_count := int(natural_batch.get_meta("vegetation_instance_count", -1))
+		if DisplayServer.get_name() == "headless":
+			if not bool(natural_batch.get_meta("headless_vegetation_batch", false)) or expected_count <= 0 or bool(natural_batch.get_meta("vegetation_cast_shadow", true)):
+				push_error("[VisualPresentationSmoke] Headless natural cover must use non-rendering, non-shadowing placement records: " + str(batch_name))
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
+				get_tree().quit(1)
+				return
+		else:
+			var rendered_natural_batch := natural_batch as MultiMeshInstance3D
+			if rendered_natural_batch == null or rendered_natural_batch.multimesh == null or rendered_natural_batch.multimesh.instance_count <= 0 or rendered_natural_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				push_error("[VisualPresentationSmoke] Rendered natural cover must use populated shadow-free MultiMeshes: " + str(batch_name))
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
+				get_tree().quit(1)
+				return
+			expected_count = rendered_natural_batch.multimesh.instance_count
+		var placement_transforms: Array = natural_batch.get_meta("vegetation_transforms", [])
+		if placement_transforms.size() != expected_count:
+			push_error("[VisualPresentationSmoke] Natural cover metadata count mismatch: " + str(batch_name))
+			_free_generated_biome(generated_biome)
+			await _release_main_instance(main_instance)
+			get_tree().quit(1)
+			return
+		natural_cover_totals[batch_name] = expected_count
+		for placement in placement_transforms:
+			var natural_world_position := _vegetation_world_position(natural_batch, (placement as Transform3D).origin)
+			if not bool(live_biome.call("_natural_land_cover_sample_allowed", natural_world_position.x, natural_world_position.z)):
+				push_error("[VisualPresentationSmoke] Natural cover violates the permanent-land eligibility mask: %s at %s" % [batch_name, natural_world_position])
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
+				get_tree().quit(1)
+				return
+			var natural_cell := Vector2i(floori(natural_world_position.x / BuildManager.GRID_SIZE), floori(natural_world_position.z / BuildManager.GRID_SIZE))
+			if LandExpansionManager.is_cell_inside_coastal_build_boundary(natural_cell) or LandExpansionManager.is_world_position_unlocked(Vector3(natural_world_position.x, 0.0, natural_world_position.z)):
+				push_error("[VisualPresentationSmoke] Natural cover overlaps a buildable or unlocked parcel")
+				_free_generated_biome(generated_biome)
+				await _release_main_instance(main_instance)
+				get_tree().quit(1)
+				return
+	if natural_cover_totals["NaturalLandGrassBatch"] < 1500 or natural_cover_totals["NaturalLandShrubBatch"] < 500 or natural_cover_totals["NaturalLandTreeTrunks"] < 70 or natural_cover_totals["NaturalLandTreeCrowns"] != natural_cover_totals["NaturalLandTreeTrunks"]:
+		push_error("[VisualPresentationSmoke] Natural perimeter cover is not sufficiently dense or tree batches are unbalanced: %s" % natural_cover_totals)
+		_free_generated_biome(generated_biome)
+		await _release_main_instance(main_instance)
+		get_tree().quit(1)
+		return
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
 	var total_wild_shrubs := 0
 	var total_wild_grass := 0
