@@ -43,7 +43,7 @@ func _ready() -> void:
 
 			var mesh_nodes: Array[Node] = probe.mesh_root.find_children("*", "MeshInstance3D", true, false)
 			var expected_specimen_canopies := 0
-			if type_id == "botanical_garden":
+			if type_id == "botanical_garden" or type_id == "public_plaza":
 				expected_specimen_canopies = 8
 			elif type_id == "park_small":
 				expected_specimen_canopies = 4
