@@ -437,9 +437,10 @@ func _build_unpurchased_land_vegetation() -> void:
 	var grass_material := StandardMaterial3D.new()
 	grass_material.albedo_color = Color("#6F9D55")
 	grass_material.roughness = 1.0
-	var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material)
-	grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(grass_batch)
+	if not grass_positions.is_empty():
+		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material)
+		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(grass_batch)
 
 	var shrub_mesh := SphereMesh.new()
 	shrub_mesh.radius = 0.58
@@ -449,9 +450,10 @@ func _build_unpurchased_land_vegetation() -> void:
 	var shrub_material := StandardMaterial3D.new()
 	shrub_material.albedo_color = Color("#477B43")
 	shrub_material.roughness = 1.0
-	var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material)
-	shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(shrub_batch)
+	if not shrub_positions.is_empty():
+		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material)
+		shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(shrub_batch)
 
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.10
@@ -461,9 +463,10 @@ func _build_unpurchased_land_vegetation() -> void:
 	var trunk_material := StandardMaterial3D.new()
 	trunk_material.albedo_color = Color("#70513A")
 	trunk_material.roughness = 1.0
-	var trunk_batch := _make_world_multimesh("LockedLandTreeTrunkBatch", trunk_mesh, trunk_positions, trunk_material)
-	trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(trunk_batch)
+	if not trunk_positions.is_empty():
+		var trunk_batch := _make_world_multimesh("LockedLandTreeTrunkBatch", trunk_mesh, trunk_positions, trunk_material)
+		trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(trunk_batch)
 
 	var canopy_mesh := SphereMesh.new()
 	canopy_mesh.radius = 0.92
@@ -473,9 +476,10 @@ func _build_unpurchased_land_vegetation() -> void:
 	var canopy_material := StandardMaterial3D.new()
 	canopy_material.albedo_color = Color("#3E7541")
 	canopy_material.roughness = 1.0
-	var canopy_batch := _make_world_multimesh("LockedLandTreeCanopyBatch", canopy_mesh, canopy_positions, canopy_material)
-	canopy_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(canopy_batch)
+	if not canopy_positions.is_empty():
+		var canopy_batch := _make_world_multimesh("LockedLandTreeCanopyBatch", canopy_mesh, canopy_positions, canopy_material)
+		canopy_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(canopy_batch)
 	add_child(root)
 	print("[WorldPresentation] Unpurchased land vegetation: grass=%d shrubs=%d trees=%d" % [grass_positions.size(), shrub_positions.size(), trunk_positions.size()])
 
