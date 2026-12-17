@@ -254,6 +254,11 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check(not is_equal_approx(float(rig.get("_orbit_target_degrees")), simultaneous_yaw_before), "two-finger twist rotates horizontally while pinch and tilt are active")
 	_check(float(rig.get("_tilt_target_degrees")) > simultaneous_pitch_before, "same-direction downward movement of both fingers tilts toward the ground")
 	_check(float(rig.get("_tilt_target_degrees")) <= 65.0 and float(rig.get("_tilt_target_degrees")) >= 25.0, "two-finger tilt stays inside the 25-to-65-degree safe downward-only interval")
+	# End this two-pointer case before opening the next one. Leaving pointers 51/52
+	# active would create four simultaneous contacts and invalidate the pair-only test.
+	_dispatch_touch_release(rig, 52)
+	_dispatch_touch_release(rig, 51)
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "completed two-finger gesture releases both pointers before the next case")
 	# Parallel vertical movement is a tilt gesture, not a transient pinch,
 	# even when Godot reports the two finger drags as separate input events.
 	var parallel_first := center + Vector2(-60.0, -20.0)
@@ -273,8 +278,6 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_check(float(rig.get("_tilt_target_degrees")) > 42.0, "parallel two-finger vertical translation still tilts toward the ground")
 	_dispatch_touch_release(rig, 57)
 	_dispatch_touch_release(rig, 56)
-	_dispatch_touch_release(rig, 52)
-	_dispatch_touch_release(rig, 51)
 
 	# A single finger is never allowed to tilt or orbit the camera.
 	var single_pitch_before := float(rig.get("_tilt_target_degrees"))
