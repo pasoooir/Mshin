@@ -76,21 +76,21 @@ func _ready() -> void:
 					if int(batch.get("cast_shadow")) != int(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF):
 						probe.mesh_root.free()
 						probe.free()
-					_fail("%s understory batches must not cast individual shadows" % type_id)
-					return
+						_fail("%s understory batches must not cast individual shadows" % type_id)
+						return
 					var transforms: Array = batch.get_meta("vegetation_transforms", [])
 					if transforms.size() != batch.multimesh.instance_count:
 						probe.mesh_root.free()
 						probe.free()
-					_fail("%s vegetation placement metadata must match its MultiMesh instances" % type_id)
-					return
+						_fail("%s vegetation placement metadata must match its MultiMesh instances" % type_id)
+						return
 					for transform_variant in transforms:
 						var local_position: Vector3 = transform_variant.origin
 						if absf(local_position.x) > width * 0.5 + PLOT_OVERHANG_TOLERANCE or absf(local_position.z) > depth * 0.5 + PLOT_OVERHANG_TOLERANCE:
 							probe.mesh_root.free()
 							probe.free()
-						_fail("%s understory escaped its buildable park footprint" % type_id)
-						return
+							_fail("%s understory escaped its buildable park footprint" % type_id)
+							return
 			if mesh_nodes.is_empty():
 				probe.mesh_root.free()
 				probe.free()
