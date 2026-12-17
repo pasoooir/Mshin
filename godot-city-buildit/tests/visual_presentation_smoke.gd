@@ -350,13 +350,15 @@ func _ready() -> void:
 		"posmod(candidate_index, 6)",
 		"posmod(candidate_index, 29)",
 		"grass_mesh.size = Vector3(0.24, 0.48, 0.20)",
-		"randomize_instances: bool = false",
-		"Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))"
 	]:
 		if not vegetation_builder_source.contains(vegetation_contract):
 			push_error("[VisualPresentationSmoke] Unpurchased-land vegetation safety contract is missing: " + vegetation_contract)
 			get_tree().quit(1)
 			return
+	if not nature_world_source.contains("randomize_instances: bool = false") or not nature_world_source.contains("Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))"):
+		push_error("[VisualPresentationSmoke] Locked-land vegetation must retain deterministic per-instance rotation and scale variation")
+		get_tree().quit(1)
+		return
 	if not nature_world_source.contains("_build_unpurchased_land_vegetation()") or not nature_world_source.contains("if is_presentation_ready:"):
 		push_error("[VisualPresentationSmoke] Vegetation must build after save restoration and refresh after land ownership changes")
 		get_tree().quit(1)
