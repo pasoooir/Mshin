@@ -478,7 +478,12 @@ func _ready() -> void:
 		"PlaneMesh.new()",
 		"Color(\"#4A7C59\")",
 		"func _create_mountain_slope_trees(",
+		"const TREE_SPACING_METERS := 34.0",
 		"func _create_natural_slope_groundcover(",
+		"const SHRUB_ROWS := 5",
+		"const GRASS_ROWS := 6",
+		"const SHRUB_SPACING_METERS := 8.5",
+		"const GRASS_SPACING_METERS := 6.0",
 		"func _build_wild_grass_tuft_mesh()",
 		"MountainSlopeWildShrubBatch",
 		"MountainSlopeWildGrassBatch",
@@ -629,6 +634,7 @@ func _ready() -> void:
 	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
 	var total_wild_shrubs := 0
 	var total_wild_grass := 0
+	var total_slope_trees := 0
 	for ridge_suffix in expected_ridges:
 		var ridge := live_biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
 		if ridge == null:
@@ -707,8 +713,10 @@ func _ready() -> void:
 				total_wild_shrubs += instance_count
 			if batch_name == "MountainSlopeWildGrassBatch":
 				total_wild_grass += instance_count
-	if total_wild_shrubs < 24 or total_wild_grass < 80:
-		push_error("[VisualPresentationSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_wild_shrubs, total_wild_grass])
+			if batch_name == "MountainSlopeTreeTrunks":
+				total_slope_trees += instance_count
+	if total_slope_trees < 120 or total_wild_shrubs < 900 or total_wild_grass < 2000:
+		push_error("[VisualPresentationSmoke] Permanent mountain vegetation is not sufficiently dense: trees=%d shrubs=%d grass=%d" % [total_slope_trees, total_wild_shrubs, total_wild_grass])
 		_free_generated_biome(generated_biome)
 		await _release_main_instance(main_instance)
 		get_tree().quit(1)

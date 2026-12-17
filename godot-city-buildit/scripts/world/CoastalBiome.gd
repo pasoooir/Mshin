@@ -332,49 +332,45 @@ func _create_tunnel_crown_backfill(
 	ridge.add_child(end_cap)
 
 func _create_mountain_slope_trees(ridge: Node3D, wall: Dictionary, seed_value: int) -> void:
-	# One compact low-poly tree batch per ridge; instances are baked into the
-	# existing mountain slope and cast no shadows to keep mobile rendering cheap.
-	const TREE_COUNT := 12
+	# Spread low-poly trees across the inward-facing mountain slope. The
+	# density scales with ridge length, not a fixed handful per wall.
+	const TREE_SPACING_METERS := 34.0
 	var width := float(wall.width)
 	var depth := float(wall.depth)
 	var height := float(wall.height)
+	var tree_count := maxi(18, int(ceil(width / TREE_SPACING_METERS)))
 	var inward_sign := 1.0
 	if str(wall.name) in ["SouthPerimeter", "EastPerimeter"]:
 		inward_sign = -1.0
 	var trunk_transforms: Array[Transform3D] = []
 	var crown_transforms: Array[Transform3D] = []
 	var crown_colors: Array[Color] = []
-	for index in range(TREE_COUNT):
-		var ratio := (float(index) + 0.5) / float(TREE_COUNT)
-		var u := clampf(0.10 + ratio * 0.80 + sin(float(index + seed_value) * 0.31) * 0.025, 0.06, 0.94)
-		var depth_ratio := 0.5 + inward_sign * 0.25
-		var ridge_height := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+	for index in range(tree_count):
+		var ratio := (float(index) + 0.5) / float(tree_count)
+		var jitter := _natural_variation(index + 17, seed_value)
+		var u := clampf(0.035 + ratio * 0.93 + (jitter - 0.5) * 0.045, 0.025, 0.975)
+		var depth_ratio := 0.5 + inward_sign * lerpf(0.20, 0.43, _natural_variation(index + 41, seed_value))
 		var local_x := (u - 0.5) * width
+		if not _is_mountain_vegetation_sample_allowed(str(wall.name), local_x):
+			continue
+		var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
+		if steepness > 2.35 and jitter < 0.55:
+			continue
 		var local_z := (depth_ratio - 0.5) * depth
-		# Keep the existing slope-tree batch clear of both highway tunnel bores.
-		if str(wall.name) in ["NorthPerimeter", "SouthPerimeter"] and absf(local_x + 425.0) < 28.0:
-			local_x = -425.0 + (28.0 if local_x >= -425.0 else -28.0)
-		elif str(wall.name) == "EastPerimeter":
-			# Keep every tree outside the complete inlet plus a crown-width margin.
-			var inlet_clearance := STRAIT_HALF_WIDTH + STRAIT_SHOULDER_WIDTH + 2.0
-			if absf(local_x - STRAIT_CENTER_LOCAL_X) <= inlet_clearance:
-				var safe_side := -1.0 if local_x < STRAIT_CENTER_LOCAL_X else 1.0
-				local_x = STRAIT_CENTER_LOCAL_X + safe_side * (inlet_clearance + 18.0)
-		# Clearance can move a sample along the ridge. Re-sample its exact height.
-		var final_u := clampf(local_x / width + 0.5, 0.0, 1.0)
-		ridge_height = height * _mountain_height_ratio(final_u, depth_ratio, seed_value)
-		var scale := 0.72 + float((index * 7 + seed_value) % 6) * 0.075
-		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var ridge_height := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+		var scale := 0.76 + _natural_variation(index + 73, seed_value) * 0.52
+		var yaw := _natural_variation(index + 97, seed_value) * TAU
+		var trunk_basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
 		var trunk_origin := Vector3(local_x, ridge_height + 0.9 * scale, local_z)
 		trunk_transforms.append(Transform3D(trunk_basis, trunk_origin))
-		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
+		var crown_basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
 		var crown_origin := Vector3(local_x, ridge_height + 3.15 * scale, local_z)
 		crown_transforms.append(Transform3D(crown_basis, crown_origin))
-		crown_colors.append(Color("#315B3D").lerp(Color("#55764A"), float(index % 4) / 5.0))
+		var crown_palette: Array[Color] = [Color("#315B3D"), Color("#416B45"), Color("#55764A"), Color("#66804D")]
+		crown_colors.append(crown_palette[index % crown_palette.size()])
 
-	# Godot 4.3's dummy renderer cannot safely own these procedural MultiMesh
-	# RIDs. Headless validation uses the exact authored transforms/counts in
-	# lightweight Node3D records; rendered builds still create real MultiMeshes.
+	# The dummy renderer receives placement records only; rendered builds use
+	# two compact MultiMeshes and never allocate one node per tree.
 	if DisplayServer.get_name() == "headless":
 		_add_headless_vegetation_batch(ridge, "MountainSlopeTreeTrunks", trunk_transforms)
 		_add_headless_vegetation_batch(ridge, "MountainSlopeTreeCrowns", crown_transforms)
@@ -403,7 +399,7 @@ func _create_mountain_slope_trees(ridge: Node3D, wall: Dictionary, seed_value: i
 	var trunk_multimesh := MultiMesh.new()
 	trunk_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	trunk_multimesh.mesh = trunk_mesh
-	trunk_multimesh.instance_count = TREE_COUNT
+	trunk_multimesh.instance_count = trunk_transforms.size()
 	trunks.multimesh = trunk_multimesh
 	trunks.material_override = trunk_material
 	var crowns := MultiMeshInstance3D.new()
@@ -412,17 +408,17 @@ func _create_mountain_slope_trees(ridge: Node3D, wall: Dictionary, seed_value: i
 	crown_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	crown_multimesh.use_colors = true
 	crown_multimesh.mesh = crown_mesh
-	crown_multimesh.instance_count = TREE_COUNT
+	crown_multimesh.instance_count = crown_transforms.size()
 	crowns.multimesh = crown_multimesh
 	crowns.material_override = crown_material
-	for index in range(TREE_COUNT):
+	for index in range(trunk_transforms.size()):
 		trunk_multimesh.set_instance_transform(index, trunk_transforms[index])
 		crown_multimesh.set_instance_transform(index, crown_transforms[index])
 		crown_multimesh.set_instance_color(index, crown_colors[index])
 	trunks.set_meta("vegetation_transforms", trunk_transforms)
 	crowns.set_meta("vegetation_transforms", crown_transforms)
-	trunks.set_meta("vegetation_instance_count", TREE_COUNT)
-	crowns.set_meta("vegetation_instance_count", TREE_COUNT)
+	trunks.set_meta("vegetation_instance_count", trunk_transforms.size())
+	crowns.set_meta("vegetation_instance_count", crown_transforms.size())
 	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ridge.add_child(trunks)
@@ -431,60 +427,81 @@ func _create_mountain_slope_trees(ridge: Node3D, wall: Dictionary, seed_value: i
 
 
 func _create_natural_slope_groundcover(ridge: Node3D, wall: Dictionary, seed_value: int, inward_sign: float) -> void:
-	# Small, precomputed batches add natural understory to the same permanent
-	# perimeter slopes as the existing trees. All transforms use the exact
-	# ridge height function; no vegetation is sampled over the expandable city.
-	const SHRUB_CANDIDATES := 18
-	const GRASS_CANDIDATES := 46
+	# Multi-row, density-masked scatter covers the actual inward mountain face,
+	# not just one thin line along its inner edge. The candidate spacing is
+	# world-scaled, so long ridges receive proportionally more instances.
+	const SHRUB_ROWS := 5
+	const GRASS_ROWS := 6
+	const SHRUB_SPACING_METERS := 8.5
+	const GRASS_SPACING_METERS := 6.0
 	var wall_name := str(wall.name)
 	var width := float(wall.width)
 	var depth := float(wall.depth)
 	var height := float(wall.height)
+	var shrub_columns := maxi(1, int(ceil(width / SHRUB_SPACING_METERS)))
+	var grass_columns := maxi(1, int(ceil(width / GRASS_SPACING_METERS)))
 	var shrub_transforms: Array[Transform3D] = []
 	var shrub_colors: Array[Color] = []
 	var grass_transforms: Array[Transform3D] = []
 	var grass_colors: Array[Color] = []
+	var shrub_palette: Array[Color] = [
+		Color("#355B3C"), Color("#416A43"), Color("#4C7548"),
+		Color("#5B7C4B"), Color("#6A8450")
+	]
 
-	for index in range(SHRUB_CANDIDATES):
-		var jitter := _natural_variation(index + 17, seed_value)
-		var u := 0.055 + fposmod(float(index) * 0.61803398875 + jitter * 0.19, 0.89)
-		var depth_ratio := 0.5 + inward_sign * lerpf(0.285, 0.405, _natural_variation(index + 61, seed_value))
-		var local_x := (u - 0.5) * width
-		if not _is_mountain_vegetation_sample_allowed(wall_name, local_x):
-			continue
-		var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
-		if steepness > 2.1 and jitter < 0.34:
-			continue
-		var local_z := (depth_ratio - 0.5) * depth
-		var ground_y := height * _mountain_height_ratio(u, depth_ratio, seed_value)
-		var scale := 0.72 + _natural_variation(index + 103, seed_value) * 0.58
-		var yaw := _natural_variation(index + 149, seed_value) * TAU
-		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale * 1.22, scale * 0.72, scale))
-		shrub_transforms.append(Transform3D(basis, Vector3(local_x, ground_y + scale * 0.46, local_z)))
-		var palette_index := index % 4
-		var shrub_palette: Array[Color] = [Color("#355B3C"), Color("#416A43"), Color("#4C7548"), Color("#5B7C4B")]
-		shrub_colors.append(shrub_palette[palette_index])
+	for row in range(SHRUB_ROWS):
+		for column in range(shrub_columns):
+			var index := row * shrub_columns + column
+			var jitter := _natural_variation(index + 17, seed_value)
+			var x_jitter := _natural_variation(index + 29, seed_value)
+			var u := clampf((float(column) + 0.5 + (x_jitter - 0.5) * 0.78) / float(shrub_columns), 0.025, 0.975)
+			var depth_t := clampf((float(row) + 0.5 + (jitter - 0.5) * 0.62) / float(SHRUB_ROWS), 0.0, 1.0)
+			var depth_ratio := 0.5 + inward_sign * lerpf(0.08, 0.46, depth_t)
+			var local_x := (u - 0.5) * width
+			if not _is_mountain_vegetation_sample_allowed(wall_name, local_x):
+				continue
+			var grove_signal := sin(u * 17.0 + depth_ratio * 11.0 + float(seed_value) * 0.013) * cos(u * 7.0 - depth_ratio * 19.0)
+			var grove_density := clampf(0.5 + grove_signal * 0.5, 0.0, 1.0)
+			if _natural_variation(index + 43, seed_value) > 0.30 + grove_density * 0.38:
+				continue
+			var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
+			if steepness > 2.25 and jitter < 0.48:
+				continue
+			var local_z := (depth_ratio - 0.5) * depth
+			var ground_y := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+			var scale := 0.76 + _natural_variation(index + 61, seed_value) * 0.72
+			var yaw := _natural_variation(index + 79, seed_value) * TAU
+			var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale * 1.28, scale * 0.78, scale))
+			shrub_transforms.append(Transform3D(basis, Vector3(local_x, ground_y + scale * 0.46, local_z)))
+			shrub_colors.append(shrub_palette[index % shrub_palette.size()])
 
-	for index in range(GRASS_CANDIDATES):
-		var jitter := _natural_variation(index + 211, seed_value)
-		var u := 0.035 + fposmod(float(index) * 0.7548776662 + jitter * 0.23, 0.93)
-		var depth_ratio := 0.5 + inward_sign * lerpf(0.405, 0.49, _natural_variation(index + 263, seed_value))
-		var local_x := (u - 0.5) * width
-		if not _is_mountain_vegetation_sample_allowed(wall_name, local_x):
-			continue
-		var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
-		if steepness > 2.6 and jitter < 0.42:
-			continue
-		var local_z := (depth_ratio - 0.5) * depth
-		var ground_y := height * _mountain_height_ratio(u, depth_ratio, seed_value)
-		var scale := 0.62 + _natural_variation(index + 307, seed_value) * 0.72
-		var yaw := _natural_variation(index + 353, seed_value) * TAU
-		grass_transforms.append(Transform3D(
-			Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale)),
-			Vector3(local_x, ground_y + 0.018, local_z)
-		))
-		var grass_color := Color("#477747").lerp(Color("#73934F"), _natural_variation(index + 401, seed_value) * 0.72)
-		grass_colors.append(grass_color)
+	for row in range(GRASS_ROWS):
+		for column in range(grass_columns):
+			var index := row * grass_columns + column
+			var jitter := _natural_variation(index + 211, seed_value)
+			var x_jitter := _natural_variation(index + 233, seed_value)
+			var u := clampf((float(column) + 0.5 + (x_jitter - 0.5) * 0.92) / float(grass_columns), 0.015, 0.985)
+			var depth_t := clampf((float(row) + 0.5 + (jitter - 0.5) * 0.66) / float(GRASS_ROWS), 0.0, 1.0)
+			var depth_ratio := 0.5 + inward_sign * lerpf(0.12, 0.49, depth_t)
+			var local_x := (u - 0.5) * width
+			if not _is_mountain_vegetation_sample_allowed(wall_name, local_x):
+				continue
+			var grove_signal := sin(u * 19.0 + depth_ratio * 13.0 + float(seed_value) * 0.017) * cos(u * 9.0 - depth_ratio * 23.0)
+			var grove_density := clampf(0.5 + grove_signal * 0.5, 0.0, 1.0)
+			if _natural_variation(index + 257, seed_value) > 0.48 + grove_density * 0.34:
+				continue
+			var steepness := _mountain_slope_steepness(u, depth_ratio, seed_value, height, depth)
+			if steepness > 2.7 and jitter < 0.42:
+				continue
+			var local_z := (depth_ratio - 0.5) * depth
+			var ground_y := height * _mountain_height_ratio(u, depth_ratio, seed_value)
+			var scale := 0.66 + _natural_variation(index + 307, seed_value) * 0.88
+			var yaw := _natural_variation(index + 353, seed_value) * TAU
+			grass_transforms.append(Transform3D(
+				Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale)),
+				Vector3(local_x, ground_y + 0.018, local_z)
+			))
+			grass_colors.append(Color("#477747").lerp(Color("#91A65C"), _natural_variation(index + 401, seed_value) * 0.72))
 
 	if DisplayServer.get_name() == "headless":
 		if not shrub_transforms.is_empty():
@@ -785,3 +802,5 @@ func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_val
 		clampf(base.b + mineral_variation * 0.42 - warm_cool_variation * 0.25 + strata * 0.40, 0.0, 1.0),
 		1.0
 	)
+
+
