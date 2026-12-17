@@ -44,6 +44,8 @@ var _saved_view_yaw: float = -45.0
 var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
+var _pending_tunnel_acceptance: bool = false
+var _pending_tunnel_acceptance_direction: float = 0.0
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 const CAMERA_ANGLE_SMOOTHING := 10.0
@@ -83,9 +85,11 @@ func _ready() -> void:
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
 	if acceptance_query.contains("tunnel_north_acceptance=1"):
-		call_deferred("_focus_tunnel_acceptance_after_startup", -1.0)
+		_pending_tunnel_acceptance = true
+		_pending_tunnel_acceptance_direction = -1.0
 	elif acceptance_query.contains("tunnel_south_acceptance=1"):
-		call_deferred("_focus_tunnel_acceptance_after_startup", 1.0)
+		_pending_tunnel_acceptance = true
+		_pending_tunnel_acceptance_direction = 1.0
 	if acceptance_query.contains("mshin_sky_acceptance=1"):
 		_sky_acceptance_enabled = true
 		call_deferred("_focus_sky_acceptance")
@@ -135,16 +139,9 @@ func _focus_highway_acceptance() -> void:
 	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
 	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
 
-func _focus_tunnel_acceptance_after_startup(direction: float) -> void:
-	# Schedule through SceneTreeTimer signals rather than an un-awaited coroutine
-	# dispatched by call_deferred. The WebGL acceptance runner must observe the
-	# camera transition after GameBootstrap has completed its startup framing.
-	if not is_inside_tree():
-		return
-	var focus_timer := get_tree().create_timer(3.0)
-	focus_timer.timeout.connect(_apply_tunnel_acceptance_after_startup.bind(direction), CONNECT_ONE_SHOT)
-
 func _apply_tunnel_acceptance_after_startup(direction: float) -> void:
+	# This is invoked by the startup intro's finished signal, not by a timer
+	# started in _ready. GameBootstrap starts the intro only after City ready.
 	if not is_inside_tree():
 		return
 	_focus_tunnel_acceptance(direction)
@@ -252,6 +249,15 @@ func play_startup_intro() -> void:
 	focus_target = city_center
 	focus_zoom_target = fitted_zoom
 	_start_focus_tween(focus_target, fitted_zoom, -45.0, 42.0, 2.4)
+	# Run tunnel acceptance only after the city intro has finished. Scheduling it
+	# from _ready races GameBootstrap, which starts this intro after City ready.
+	if _pending_tunnel_acceptance:
+		var direction := _pending_tunnel_acceptance_direction
+		_pending_tunnel_acceptance = false
+		if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+			_focus_tween.finished.connect(_apply_tunnel_acceptance_after_startup.bind(direction), CONNECT_ONE_SHOT)
+		else:
+			call_deferred("_apply_tunnel_acceptance_after_startup", direction)
 
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
