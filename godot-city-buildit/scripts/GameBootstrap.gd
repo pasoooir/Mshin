@@ -68,6 +68,11 @@ func _restore_city() -> void:
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
 	StartupProfiler.mark_ready()
 	_notify_web_startup_ready()
+	# Highway vehicles are decorative simulation at startup, not a prerequisite
+	# for city interaction. Load the imported FBX and spawn the 24-car fleet
+	# only after the loading overlay has been released.
+	if is_instance_valid(HighwayTrafficManager) and HighwayTrafficManager.has_method("start_initial_fleet"):
+		HighwayTrafficManager.start_initial_fleet()
 	# Start the cinematic fly-in only after account/save restoration and the
 	# procedural world are ready. The browser loading overlay is released first.
 	var camera_controller := get_node_or_null("CameraRig")

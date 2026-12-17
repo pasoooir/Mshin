@@ -119,15 +119,25 @@ func _get_template_relative_transform(root: Node3D, node: Node3D) -> Transform3D
 			return Transform3D.IDENTITY
 	return relative
 
+var _startup_fleet_enabled: bool = false
+
 func _ready() -> void:
-	print("[HighwayTrafficManager] Independent two-way motorway fleet online")
+	print("[HighwayTrafficManager] Independent two-way motorway fleet online; initial fleet waits for game-ready signal")
+
+## Called by GameBootstrap only after the city is playable and the loading
+## overlay has been released. This keeps imported FBX loading and 24 vehicle
+## node creations out of the critical startup path.
+func start_initial_fleet() -> void:
+	if _startup_fleet_enabled:
+		return
+	_startup_fleet_enabled = true
 	call_deferred("_populate_initial_fleet")
 
 func _process(delta: float) -> void:
-	if not _enabled:
+	if not _enabled or not _startup_fleet_enabled:
 		return
-	# The main scene may become current after this autoload's _ready() runs.
-	# Retry the evenly spaced initial layout once the playable world is ready.
+	# Retry the evenly spaced initial layout if the main scene was not yet
+	# available when the game-ready callback enabled traffic.
 	if _fleet.is_empty():
 		_populate_initial_fleet()
 		if _fleet.is_empty():
