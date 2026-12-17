@@ -345,7 +345,7 @@ func _ready() -> void:
 		"_is_city_road_footprint(x, z)",
 		"LockedLandGrassBatch",
 		"LockedLandShrubBatch",
-		"LockedLandTreeCanopyBatch",
+		"LockedLandBroadCanopyTreeBatch",
 		"range(1, 16, detail_stride)",
 		"posmod(candidate_index, 6)",
 		"posmod(candidate_index, 70)",
