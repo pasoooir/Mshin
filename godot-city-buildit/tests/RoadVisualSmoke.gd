@@ -628,7 +628,31 @@ func _run() -> void:
 				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
 				and (render_node as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			)
-			if is_approved_grass_base or is_approved_mountain_tree_batch or is_approved_mountain_understory_batch:
+			var unpurchased_foliage_root := render_node.get_parent() as Node3D
+			var is_approved_unpurchased_land_batch: bool = (
+				str(render_node.name) in [
+					"LockedLandGrassBatch", "LockedLandShrubBatch",
+					"LockedLandTreeTrunkBatch", "LockedLandTreeCanopyBatch"
+				]
+				and unpurchased_foliage_root != null
+				and str(unpurchased_foliage_root.name) == "UnpurchasedLandVegetation"
+				and unpurchased_foliage_root.get_parent() == world_presentation
+				and render_node is MultiMeshInstance3D
+				and (render_node as MultiMeshInstance3D).multimesh != null
+				and (render_node as MultiMeshInstance3D).multimesh.instance_count > 0
+				and (render_node as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				and (render_node as MultiMeshInstance3D).material_override is StandardMaterial3D
+			)
+			if is_approved_unpurchased_land_batch:
+				var foliage_multimesh := (render_node as MultiMeshInstance3D).multimesh
+				match str(render_node.name):
+					"LockedLandGrassBatch":
+						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is BoxMesh
+					"LockedLandShrubBatch", "LockedLandTreeCanopyBatch":
+						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is SphereMesh
+					"LockedLandTreeTrunkBatch":
+						is_approved_unpurchased_land_batch = foliage_multimesh.mesh is CylinderMesh
+			if is_approved_grass_base or is_approved_mountain_tree_batch or is_approved_mountain_understory_batch or is_approved_unpurchased_land_batch:
 				continue
 			push_error("[RoadVisualSmoke] An unapproved vegetation mesh is attached to the live viewport: " + str(render_node.name))
 			await _finish(1, scene, road_system)
