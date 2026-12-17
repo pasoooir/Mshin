@@ -345,7 +345,13 @@ func _ready() -> void:
 		"_is_city_road_footprint(x, z)",
 		"LockedLandGrassBatch",
 		"LockedLandShrubBatch",
-		"LockedLandTreeCanopyBatch"
+		"LockedLandTreeCanopyBatch",
+		"range(1, 16, 2 * detail_stride)",
+		"posmod(candidate_index, 6)",
+		"posmod(candidate_index, 29)",
+		"grass_mesh.size = Vector3(0.24, 0.48, 0.20)",
+		"randomize_instances: bool = false",
+		"Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))"
 	]:
 		if not vegetation_builder_source.contains(vegetation_contract):
 			push_error("[VisualPresentationSmoke] Unpurchased-land vegetation safety contract is missing: " + vegetation_contract)
