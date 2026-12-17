@@ -785,3 +785,176 @@ func _mountain_color(height_ratio: float, u: float, depth_ratio: float, seed_val
 		clampf(base.b + mineral_variation * 0.42 - warm_cool_variation * 0.25 + strata * 0.40, 0.0, 1.0),
 		1.0
 	)
+
+
+
+func build_natural_land_cover(world_presentation: Node3D) -> void:
+	# Populate only permanent natural ground outside the full city expansion
+	# boundary. All categories share four MultiMesh draw calls; no per-instance
+	# scene nodes, runtime textures, or shadow casters are created.
+	_world_presentation = world_presentation
+	for batch_name in ["NaturalLandGrassBatch", "NaturalLandShrubBatch", "NaturalLandTreeTrunks", "NaturalLandTreeCrowns"]:
+		var old_batch := get_node_or_null(batch_name)
+		if is_instance_valid(old_batch):
+			old_batch.free()
+
+	var grass_transforms: Array[Transform3D] = []
+	var grass_colors: Array[Color] = []
+	var shrub_transforms: Array[Transform3D] = []
+	var shrub_colors: Array[Color] = []
+	var trunk_transforms: Array[Transform3D] = []
+	var trunk_colors: Array[Color] = []
+	var crown_transforms: Array[Transform3D] = []
+	var crown_colors: Array[Color] = []
+
+	const SAMPLE_STEP := 7.0
+	const MIN_X := -414.0
+	const MAX_X := 92.0
+	const MIN_Z := -312.0
+	const MAX_Z := 312.0
+	var column_count := int(floor((MAX_X - MIN_X) / SAMPLE_STEP))
+	var row_count := int(floor((MAX_Z - MIN_Z) / SAMPLE_STEP))
+	for row in range(row_count + 1):
+		for column in range(column_count + 1):
+			var jitter_x := _natural_cover_hash(column, row, 11)
+			var jitter_z := _natural_cover_hash(column, row, 23)
+			var x := MIN_X + float(column) * SAMPLE_STEP + (jitter_x - 0.5) * 3.2
+			var z := MIN_Z + float(row) * SAMPLE_STEP + (jitter_z - 0.5) * 3.2
+			if not _natural_land_cover_sample_allowed(x, z):
+				continue
+
+			var ground_y := float(_world_presentation.call("_terrain_height", x, z))
+			var slope_x := absf(float(_world_presentation.call("_terrain_height", x + 1.8, z)) - ground_y) / 1.8
+			var slope_z := absf(float(_world_presentation.call("_terrain_height", x, z + 1.8)) - ground_y) / 1.8
+			var slope := Vector2(slope_x, slope_z).length()
+			if slope > 0.82:
+				continue
+
+			# Low-frequency density fields form irregular groves and open
+			# clearings. Independent hash streams prevent visible grid repetition.
+			var grove_wave := sin(x * 0.014 + sin(z * 0.019) * 1.3) * cos(z * 0.016 - x * 0.009)
+			var grove_density := clampf(0.5 + grove_wave * 0.5, 0.0, 1.0)
+			var tree_roll := _natural_cover_hash(column, row, 37)
+			var shrub_roll := _natural_cover_hash(column, row, 53)
+			var grass_roll := _natural_cover_hash(column, row, 71)
+			var has_tree := tree_roll < 0.012 + grove_density * 0.052
+			if has_tree:
+				var tree_scale := 0.76 + _natural_cover_hash(column, row, 89) * 0.48
+				var yaw := _natural_cover_hash(column, row, 101) * TAU
+				var trunk_basis := Basis(Vector3.UP, yaw).scaled(Vector3(tree_scale, tree_scale, tree_scale))
+				var crown_basis := Basis(Vector3.UP, yaw).scaled(Vector3(tree_scale * 1.45, tree_scale * 1.25, tree_scale * 1.45))
+				trunk_transforms.append(Transform3D(trunk_basis, Vector3(x, ground_y + 1.25 * tree_scale, z)))
+				crown_transforms.append(Transform3D(crown_basis, Vector3(x, ground_y + 3.0 * tree_scale, z)))
+				trunk_colors.append(Color("#60452F"))
+				var crown_palette: Array[Color] = [Color("#315B3D"), Color("#416B45"), Color("#55764A"), Color("#66804D")]
+				crown_colors.append(crown_palette[int(_natural_cover_hash(column, row, 113) * float(crown_palette.size())) % crown_palette.size()])
+			elif shrub_roll < 0.10 + grove_density * 0.29:
+				var shrub_scale := 0.78 + _natural_cover_hash(column, row, 127) * 0.82
+				var shrub_yaw := _natural_cover_hash(column, row, 139) * TAU
+				var shrub_basis := Basis(Vector3.UP, shrub_yaw).scaled(Vector3(shrub_scale * 1.25, shrub_scale * 0.76, shrub_scale))
+				shrub_transforms.append(Transform3D(shrub_basis, Vector3(x, ground_y + shrub_scale * 0.42, z)))
+				var shrub_palette: Array[Color] = [Color("#355B3C"), Color("#416A43"), Color("#4C7548"), Color("#5B7C4B")]
+				shrub_colors.append(shrub_palette[int(_natural_cover_hash(column, row, 151) * float(shrub_palette.size())) % shrub_palette.size()])
+
+			if grass_roll < 0.36 + grove_density * 0.46:
+				var grass_scale := 0.68 + _natural_cover_hash(column, row, 167) * 0.92
+				var grass_yaw := _natural_cover_hash(column, row, 179) * TAU
+				var grass_basis := Basis(Vector3.UP, grass_yaw).scaled(Vector3(grass_scale, grass_scale, grass_scale))
+				grass_transforms.append(Transform3D(grass_basis, Vector3(x, ground_y + 0.018, z)))
+				grass_colors.append(Color("#477747").lerp(Color("#91A65C"), _natural_cover_hash(column, row, 191) * 0.72))
+
+	var grass_mesh := _build_wild_grass_tuft_mesh()
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 0.92
+	shrub_mesh.height = 1.20
+	shrub_mesh.radial_segments = 7
+	shrub_mesh.rings = 3
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.12
+	trunk_mesh.bottom_radius = 0.19
+	trunk_mesh.height = 2.5
+	trunk_mesh.radial_segments = 5
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.0
+	crown_mesh.height = 2.0
+	crown_mesh.radial_segments = 8
+	crown_mesh.rings = 4
+
+	_add_natural_land_cover_batch("NaturalLandGrassBatch", grass_mesh, grass_transforms, grass_colors, Color.WHITE)
+	_add_natural_land_cover_batch("NaturalLandShrubBatch", shrub_mesh, shrub_transforms, shrub_colors, Color.WHITE)
+	_add_natural_land_cover_batch("NaturalLandTreeTrunks", trunk_mesh, trunk_transforms, trunk_colors, Color("#60452F"))
+	_add_natural_land_cover_batch("NaturalLandTreeCrowns", crown_mesh, crown_transforms, crown_colors, Color.WHITE)
+	print("[CoastalBiome] Natural perimeter cover: grass=%d shrubs=%d trees=%d" % [grass_transforms.size(), shrub_transforms.size(), trunk_transforms.size()])
+
+
+func _natural_land_cover_sample_allowed(x: float, z: float) -> bool:
+	if _world_presentation == null:
+		return false
+	if z < -312.0 or z > 312.0 or x < -414.0:
+		return false
+	var coastline_x := float(_world_presentation.call("_coastline", z))
+	# Keep the entire beach, promenade, surf and harbor approach unobstructed.
+	if x >= coastline_x - 26.0:
+		return false
+	var cell := Vector2i(floori(x / 2.0), floori(z / 2.0))
+	if LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+		return false
+	if LandExpansionManager.is_world_position_unlocked(Vector3(x, 0.0, z)):
+		return false
+	if _world_presentation.has_method("_owned_plot_edge_distance"):
+		if float(_world_presentation.call("_owned_plot_edge_distance", x, z)) >= 0.0:
+			return false
+	if _world_presentation.has_method("_is_permanent_highway_footprint"):
+		if bool(_world_presentation.call("_is_permanent_highway_footprint", x, z)):
+			return false
+	# Keep the western landmark campus and its paved forecourt entirely clear.
+	if absf(x - -164.0) < 56.0 and absf(z - 4.0) < 74.0:
+		return false
+	# The creek has a narrow wet bed and exposed eroded banks that must remain readable.
+	if absf(z) < 90.0:
+		var creek_center_x := 36.0 + sin(z * 0.045) * 2.0
+		if absf(x - creek_center_x) < 9.0:
+			return false
+	return true
+
+
+func _natural_cover_hash(column: int, row: int, salt: int) -> float:
+	var signal_value := sin(float(column * 127 + row * 311 + salt * 719) * 12.9898) * 43758.5453
+	return fposmod(signal_value, 1.0)
+
+
+func _add_natural_land_cover_batch(
+	batch_name: String,
+	mesh: Mesh,
+	transforms: Array[Transform3D],
+	colors: Array[Color],
+	fallback_color: Color
+) -> void:
+	if transforms.is_empty():
+		return
+	if DisplayServer.get_name() == "headless":
+		_add_headless_vegetation_batch(self, batch_name, transforms)
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = mesh
+	multimesh.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		multimesh.set_instance_transform(index, transforms[index])
+		multimesh.set_instance_color(index, colors[index] if index < colors.size() else fallback_color)
+	var batch := MultiMeshInstance3D.new()
+	batch.name = batch_name
+	batch.multimesh = multimesh
+	batch.set_meta("vegetation_transforms", transforms)
+	batch.set_meta("vegetation_instance_count", transforms.size())
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.metallic = 0.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = fallback_color
+	batch.material_override = material
+	add_child(batch)
