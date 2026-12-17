@@ -847,10 +847,11 @@ jobs:
           // 168 px centroid translations cover 40.32 degrees, matching the
           // complete 25..65 degree pitch clamp. The fixed 84 px finger spacing
           // must remain unchanged, proving tilt does not accidentally zoom.
-          for (let sweep = 0; sweep < 2; sweep++) {
-            stageLog('minimum-safe-angle tilt sweep ' + (sweep + 1) + '/2');
-            await runVerticalTiltSweep(-1, sweep);
-          }
+          // From the known 42-degree startup pitch, one 168 px upward
+          // translation reaches the 25-degree minimum clamp (42 - 20.16).
+          // Do not repeat a gesture after the clamp has already been reached.
+          stageLog('minimum-safe-angle tilt sweep 1/1');
+          await runVerticalTiltSweep(-1, 0);
           await assertCanvasStillRendered('Two-finger tilt to minimum safe angle');
           await capture('artifacts/visual-acceptance/06-tilt-minimum-safe-angle.png');
           for (let sweep = 0; sweep < 2; sweep++) {
