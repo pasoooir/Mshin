@@ -155,26 +155,33 @@ func _log_tunnel_acceptance_settled(direction: float) -> void:
 
 
 func _focus_tunnel_acceptance(direction: float) -> void:
-	# CI-only close-up from the city side of each unchanged perimeter ridge.
-	# North looks toward -Z; south looks toward +Z. Set the complete camera state
-	# synchronously so the visual test never races a Tween or renderer timer.
+	# CI-only camera pose for a real close-up of the tunnel bore. The regular
+	# orbit rig's short 45 m zoom places the portal behind/under the camera on
+	# the long highway axis; set an explicit world-space look-at pose instead.
+	# This path is only enabled by the tunnel acceptance URL parameters.
 	var side := "north" if direction < 0.0 else "south"
 	var portal_z := -320.0 if direction < 0.0 else 320.0
-	var target := _clamp_world_target(Vector3(-85.0, global_position.y, portal_z))
-	var target_yaw := 0.0 if direction < 0.0 else 180.0
-	global_position = target
-	focus_target = target
-	current_zoom = 45.0
+	var target := Vector3(-85.0, 0.0, portal_z + direction * 35.0)
+	var camera_position := Vector3(-85.0, 55.0, portal_z - direction * 90.0)
+	global_position = _clamp_world_target(Vector3(-85.0, global_position.y, portal_z))
+	focus_target = global_position
+	current_zoom = 110.0
 	focus_zoom_target = -1.0
-	orbit_pivot.rotation_degrees.y = target_yaw
+	orbit_pivot.rotation_degrees.y = 0.0 if direction < 0.0 else 180.0
 	camera_pitch_degrees = 25.0
-	_orbit_target_degrees = target_yaw
+	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
 	_tilt_target_degrees = 25.0
 	is_focus_animating = false
 	pan_velocity = Vector2.ZERO
 	_update_camera_transform()
+	# Frame the actual roadway segment containing the portal and the vehicle
+	# crossing window. look_at removes Euler/pivot sign ambiguity and keeps
+	# the lane centered horizontally in both north and south captures.
+	camera.global_position = camera_position
+	camera.look_at(target, Vector3.UP)
+	camera.fov = 62.0
 	_refresh_processing()
-	print("[TunnelVisualAcceptanceCamera] side=%s target=%s zoom=45.0" % [side, target])
+	print("[TunnelVisualAcceptanceCamera] side=%s camera=%s target=%s fov=%.1f" % [side, camera.global_position, target, camera.fov])
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
