@@ -57,6 +57,40 @@ func _ready() -> void:
 					probe.free()
 					_fail("%s specimen tree canopy count mismatch: expected=%d actual=%d" % [type_id, expected_specimen_canopies, specimen_canopy_count])
 					return
+			if type_id == "park_small" or type_id == "botanical_garden":
+				var expected_shrubs := 24 if type_id == "park_small" else 48
+				var expected_grass := 36 if type_id == "park_small" else 72
+				var shrub_batch := probe.mesh_root.get_node_or_null("ParkUnderstoryShrubs") as MultiMeshInstance3D
+				var grass_batch := probe.mesh_root.get_node_or_null("ParkUnderstoryWildGrass") as MultiMeshInstance3D
+				if shrub_batch == null or grass_batch == null or shrub_batch.multimesh == null or grass_batch.multimesh == null:
+					probe.mesh_root.free()
+					probe.free()
+					_fail("%s must render batched shrub and wild-grass understory" % type_id)
+					return
+				if shrub_batch.multimesh.instance_count != expected_shrubs or grass_batch.multimesh.instance_count != expected_grass:
+					probe.mesh_root.free()
+					probe.free()
+					_fail("%s understory density mismatch: shrubs=%d/%d grass=%d/%d" % [type_id, shrub_batch.multimesh.instance_count, expected_shrubs, grass_batch.multimesh.instance_count, expected_grass])
+					return
+				for batch in [shrub_batch, grass_batch]:
+					if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+						probe.mesh_root.free()
+						probe.free()
+					_fail("%s understory batches must not cast individual shadows" % type_id)
+					return
+					var transforms: Array = batch.get_meta("vegetation_transforms", [])
+					if transforms.size() != batch.multimesh.instance_count:
+						probe.mesh_root.free()
+						probe.free()
+					_fail("%s vegetation placement metadata must match its MultiMesh instances" % type_id)
+					return
+					for transform_variant in transforms:
+						var local_position: Vector3 = transform_variant.origin
+						if absf(local_position.x) > width * 0.5 + PLOT_OVERHANG_TOLERANCE or absf(local_position.z) > depth * 0.5 + PLOT_OVERHANG_TOLERANCE:
+							probe.mesh_root.free()
+							probe.free()
+						_fail("%s understory escaped its buildable park footprint" % type_id)
+						return
 			if mesh_nodes.is_empty():
 				probe.mesh_root.free()
 				probe.free()
