@@ -486,7 +486,7 @@ func _build_unpurchased_land_vegetation() -> void:
 						continue
 					var ground_y := _terrain_height(x, z) + 0.025
 					grass_positions.append(Vector3(x, ground_y, z))
-					if posmod(candidate_index, 12) == 0:
+					if posmod(candidate_index, 6) == 0:
 						shrub_positions.append(Vector3(x, ground_y + 0.36, z))
 					if posmod(candidate_index, 70) == 0:
 						trunk_positions.append(Vector3(x, ground_y + 0.92, z))
@@ -508,8 +508,8 @@ func _build_unpurchased_land_vegetation() -> void:
 		root.add_child(grass_batch)
 
 	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 0.72
-	shrub_mesh.height = 0.88
+	shrub_mesh.radius = 0.92
+	shrub_mesh.height = 1.08
 	shrub_mesh.radial_segments = 7
 	shrub_mesh.rings = 4
 	var shrub_material := StandardMaterial3D.new()
