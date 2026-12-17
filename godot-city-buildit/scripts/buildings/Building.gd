@@ -2049,6 +2049,11 @@ func _build_public_plaza(w: float, d: float, stage: int) -> void:
 			var planter_pos := Vector3(planter_x * w * 0.34, 0.28, planter_z * d * 0.34)
 			_add_box(Vector3(0.52, 0.18, 0.52), planter_pos, stone, "stone")
 			_add_cylinder(0.16, 0.22, 0.42, planter_pos + Vector3(0, 0.28, 0), Color("#4B7D4A"), "wood")
+			_add_park_specimen_tree(
+				planter_pos + Vector3(0.0, 0.49, 0.0),
+				0.34,
+				Color("#416F45") if planter_x * planter_z < 0.0 else Color("#5B854C")
+			)
 	for bench_side in [-1.0, 1.0]:
 		_add_box(Vector3(0.68, 0.12, 0.18), Vector3(bench_side * w * 0.28, 0.42, d * 0.12), bronze, "wood")
 		_add_box(Vector3(0.68, 0.36, 0.08), Vector3(bench_side * w * 0.28, 0.64, d * 0.18), bronze, "wood")
