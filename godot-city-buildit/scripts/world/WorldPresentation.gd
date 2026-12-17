@@ -596,7 +596,12 @@ func _build_unpurchased_land_vegetation() -> void:
 					if posmod(candidate_index, 70) == 0:
 						var species := posmod(int(candidate_index / 70), 4)
 						tree_species_positions[species].append(Vector3(x, ground_y, z))
-	if grass_positions.is_empty() and shrub_positions.is_empty() and tree_species_positions.all(func(items): return items.is_empty()):
+	var has_tree_positions := false
+	for species_positions in tree_species_positions:
+		if not species_positions.is_empty():
+			has_tree_positions = true
+			break
+	if grass_positions.is_empty() and shrub_positions.is_empty() and not has_tree_positions:
 		root.free()
 		return
 
@@ -622,7 +627,10 @@ func _build_unpurchased_land_vegetation() -> void:
 
 	var tree_names := ["LockedLandBroadCanopyTreeBatch", "LockedLandColumnarTreeBatch", "LockedLandRoundTreeBatch", "LockedLandOpenBranchTreeBatch"]
 	for species in range(4):
-		var positions: Array[Vector3] = tree_species_positions[species]
+		var positions: Array[Vector3] = []
+		for stored_position in tree_species_positions[species]:
+			var tree_position: Vector3 = stored_position
+			positions.append(tree_position)
 		if positions.is_empty():
 			continue
 		var tree_material := StandardMaterial3D.new()
