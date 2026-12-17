@@ -32,6 +32,27 @@ func _run() -> void:
 	var highway := Node3D.new()
 	highway.name = "CoastalHighway"
 	presentation.add_child(highway)
+	# Match the two production carriageway surface nodes that HighwayLighting
+	# decorates after HighwaySystem has created the road ribbons. Build a tiny
+	# explicit ArrayMesh so the headless dummy renderer never has to lazily
+	# generate primitive mesh surfaces during teardown.
+	var fixture_mesh := ArrayMesh.new()
+	var fixture_arrays: Array = []
+	fixture_arrays.resize(Mesh.ARRAY_MAX)
+	fixture_arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3(-1.0, 0.0, -1.0), Vector3(1.0, 0.0, -1.0), Vector3(0.0, 0.0, 1.0)
+	])
+	fixture_arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([
+		Vector3.UP, Vector3.UP, Vector3.UP
+	])
+	fixture_arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	fixture_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fixture_arrays)
+	for direction in ["Westbound", "Eastbound"]:
+		var asphalt_surface := MeshInstance3D.new()
+		asphalt_surface.name = "HighwayCarriageway_%sSurface" % direction
+		asphalt_surface.mesh = fixture_mesh
+		asphalt_surface.material_override = StandardMaterial3D.new()
+		highway.add_child(asphalt_surface)
 	var lighting := HighwayLightingScript.new()
 	lighting.name = "HighwayLighting"
 	highway.add_child(lighting)
@@ -40,22 +61,20 @@ func _run() -> void:
 	var pole_batches := lighting.find_children("HighwayPoleBatch_*", "MultiMeshInstance3D", true, false)
 	var fixture_batches := lighting.find_children("HighwayLEDHeadBatch_*", "MultiMeshInstance3D", true, false)
 	var lights := lighting.find_children("HighwayLEDLight_*", "OmniLight3D", true, false)
-	var road_pool_batches := lighting.find_children("HighwayNightAsphaltLightPools_*", "MultiMeshInstance3D", true, false)
-	if road_pool_batches.size() != 2:
-		push_error("[HighwayLightingSmoke] Both carriageways require WebGL-visible nighttime asphalt light pools")
+	var asphalt_surfaces := highway.find_children("HighwayCarriageway_*Surface", "MeshInstance3D", true, false)
+	if asphalt_surfaces.size() != 2:
+		push_error("[HighwayLightingSmoke] Both highway carriageways must expose their own asphalt surface.")
 		quit(1)
 		return
-	for pool_batch in road_pool_batches:
-		var pool_multi := (pool_batch as MultiMeshInstance3D).multimesh
-		var pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if pool_multi == null or pool_multi.instance_count < 14 or pool_material == null or not pool_material.emission_enabled:
-			push_error("[HighwayLightingSmoke] Asphalt light pools must be batched, emissive, and cover the motorway length")
+	var asphalt_materials: Array[StandardMaterial3D] = []
+	for surface_node in asphalt_surfaces:
+		var surface := surface_node as MeshInstance3D
+		var asphalt_material := surface.material_override as StandardMaterial3D
+		if asphalt_material == null or not asphalt_material.emission_enabled:
+			push_error("[HighwayLightingSmoke] Highway asphalt must use an isolated emissive material for the night-light pass.")
 			quit(1)
 			return
-		if pool_multi.instance_count < 18:
-			push_error("[HighwayLightingSmoke] Asphalt pools must provide near-continuous coverage")
-			quit(1)
-			return
+		asphalt_materials.append(asphalt_material)
 	if pole_batches.size() != 2 or fixture_batches.size() != 2:
 		push_error("[HighwayLightingSmoke] Two batched pole rows and two LED fixture batches are required")
 		quit(1)
@@ -112,10 +131,9 @@ func _run() -> void:
 		return
 	manager.set_cycle_enabled(false)
 	manager.set_time_hours(12.0)
-	for pool_batch in road_pool_batches:
-		var day_pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if not is_zero_approx(day_pool_material.albedo_color.a):
-			push_error("[HighwayLightingSmoke] Asphalt light pools must be fully invisible at noon")
+	for asphalt_material in asphalt_materials:
+		if not is_zero_approx(asphalt_material.emission_energy_multiplier):
+			push_error("[HighwayLightingSmoke] Highway asphalt emission must be disabled at noon.")
 			quit(1)
 			return
 	for light_node in lights:
@@ -124,10 +142,9 @@ func _run() -> void:
 			quit(1)
 			return
 	manager.set_time_hours(0.0)
-	for pool_batch in road_pool_batches:
-		var night_pool_material := (pool_batch as MultiMeshInstance3D).material_override as StandardMaterial3D
-		if not is_equal_approx(night_pool_material.albedo_color.a, HighwayLightingScript.ROAD_POOL_ALPHA):
-			push_error("[HighwayLightingSmoke] Asphalt light pools must reach the configured visible opacity at midnight")
+	for asphalt_material in asphalt_materials:
+		if not is_equal_approx(asphalt_material.emission_energy_multiplier, 0.72):
+			push_error("[HighwayLightingSmoke] Highway asphalt must reach the configured emissive fill at midnight.")
 			quit(1)
 			return
 	for light_node in lights:
@@ -149,4 +166,8 @@ func _run() -> void:
 		return
 
 	print("[HighwayLightingSmoke] PASS")
+	# Release the temporary world while the tree is still running so the
+	# autoload cannot retain references to its MeshInstances during shutdown.
+	scene_root.free()
+	await process_frame
 	quit(0)
