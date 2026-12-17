@@ -141,13 +141,14 @@ func _run() -> void:
 
 	var total_slope_shrubs := 0
 	var total_slope_grass := 0
+	var total_slope_trees := 0
 	for ridge_suffix in ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]:
 		var ridge := biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
 		if ridge == null:
 			push_error("[RoadVisualSmoke] Missing mountain ridge for natural vegetation: " + ridge_suffix)
 			await _finish(1, scene, road_system)
 			return
-		for batch_name in ["MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
+		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
 			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
 			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
 				push_error("[RoadVisualSmoke] Natural mountain understory batch is missing: %s/%s" % [ridge_suffix, batch_name])
@@ -157,19 +158,21 @@ func _run() -> void:
 				push_error("[RoadVisualSmoke] Mountain understory must not cast mobile shadows: " + batch_name)
 				await _finish(1, scene, road_system)
 				return
-			if batch_name == "MountainSlopeWildShrubBatch":
+			if batch_name == "MountainSlopeTreeTrunks":
+				total_slope_trees += batch.multimesh.instance_count
+			elif batch_name == "MountainSlopeWildShrubBatch":
 				total_slope_shrubs += batch.multimesh.instance_count
-			else:
+			elif batch_name == "MountainSlopeWildGrassBatch":
 				total_slope_grass += batch.multimesh.instance_count
-	if total_slope_shrubs < 24 or total_slope_grass < 80:
-		push_error("[RoadVisualSmoke] Natural mountain understory is too sparse: shrubs=%d grass=%d" % [total_slope_shrubs, total_slope_grass])
+	if total_slope_trees < 120 or total_slope_shrubs < 900 or total_slope_grass < 2000:
+		push_error("[RoadVisualSmoke] Permanent mountain vegetation is too sparse: trees=%d shrubs=%d grass=%d" % [total_slope_trees, total_slope_shrubs, total_slope_grass])
 		await _finish(1, scene, road_system)
 		return
 	if biome.get_node_or_null("CoconutPalmTrunkBatch") != null or biome.get_node_or_null("CoconutPalmCrownBatch") != null:
 		push_error("[RoadVisualSmoke] Coastal palms must not occupy locked expansion parcels or overhang buildable land.")
 		await _finish(1, scene, road_system)
 		return
-	print("[RoadVisualSmoke] Natural slope vegetation PASS: shrubs=%d grass=%d; no vegetation canopy on expandable coastal parcels." % [total_slope_shrubs, total_slope_grass])
+	print("[RoadVisualSmoke] Dense natural slope vegetation PASS: trees=%d shrubs=%d grass=%d; no canopy on expandable land." % [total_slope_trees, total_slope_shrubs, total_slope_grass])
 	var build_grid := scene.get_node_or_null("World/WorldPresentation/BuildablePlotGrid") as Node3D
 	var road_grid := scene.get_node_or_null("World/WorldPresentation/RoadPlacementGrid") as Node3D
 	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
