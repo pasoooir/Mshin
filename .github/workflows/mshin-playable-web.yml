@@ -383,7 +383,7 @@ jobs:
             'Finishing the shoreline',
             'Preparing coastal details',
             'Verifying restored roads, buildings and land',
-            'Finalizing the city without decorative vegetation meshes',
+            'Finishing the natural landscape',
             'Finalizing your city',
             'City ready'
           ];
