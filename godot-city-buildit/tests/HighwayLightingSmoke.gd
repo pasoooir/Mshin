@@ -33,11 +33,24 @@ func _run() -> void:
 	highway.name = "CoastalHighway"
 	presentation.add_child(highway)
 	# Match the two production carriageway surface nodes that HighwayLighting
-	# decorates after HighwaySystem has created the road ribbons.
+	# decorates after HighwaySystem has created the road ribbons. Build a tiny
+	# explicit ArrayMesh so the headless dummy renderer never has to lazily
+	# generate primitive mesh surfaces during teardown.
+	var fixture_mesh := ArrayMesh.new()
+	var fixture_arrays: Array = []
+	fixture_arrays.resize(Mesh.ARRAY_MAX)
+	fixture_arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3(-1.0, 0.0, -1.0), Vector3(1.0, 0.0, -1.0), Vector3(0.0, 0.0, 1.0)
+	])
+	fixture_arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([
+		Vector3.UP, Vector3.UP, Vector3.UP
+	])
+	fixture_arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	fixture_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fixture_arrays)
 	for direction in ["Westbound", "Eastbound"]:
 		var asphalt_surface := MeshInstance3D.new()
 		asphalt_surface.name = "HighwayCarriageway_%sSurface" % direction
-		asphalt_surface.mesh = BoxMesh.new()
+		asphalt_surface.mesh = fixture_mesh
 		asphalt_surface.material_override = StandardMaterial3D.new()
 		highway.add_child(asphalt_surface)
 	var lighting := HighwayLightingScript.new()
