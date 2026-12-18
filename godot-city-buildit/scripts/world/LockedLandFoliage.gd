@@ -43,18 +43,18 @@ func build(world: Node3D) -> void:
 
 func _build_species_meshes() -> void:
     if _shared_species_resources.is_empty():
-        for key in ["conifer", "broadleaf", "shrub"]:
+        for key in ["conifer", "broadleaf", "shrub", "grass"]:
             _materials[key] = _make_wind_material()
-        for key in ["conifer", "broadleaf", "shrub"]:
+        for key in ["conifer", "broadleaf", "shrub", "grass"]:
             _shared_species_resources[key] = {
                 "mesh": _make_tree_mesh(key),
                 "material": _materials[key]
             }
-    for key in ["conifer", "broadleaf", "shrub"]:
+    for key in ["conifer", "broadleaf", "shrub", "grass"]:
         var resources: Dictionary = _shared_species_resources[key]
         _materials[key] = resources["material"]
         _instances[key] = _make_batch(
-            "LockedLandConifers" if key == "conifer" else ("LockedLandBroadleaf" if key == "broadleaf" else "LockedLandShrubs"),
+            "LockedLandConifers" if key == "conifer" else ("LockedLandBroadleaf" if key == "broadleaf" else ("LockedLandShrubs" if key == "shrub" else "LockedLandGrass")),
             resources["mesh"],
             _materials[key]
         )
@@ -157,7 +157,47 @@ func _append_branch(target: ArrayMesh, bark: Material, start_point: Vector3, end
     _append_surface(target, branch, bark, Transform3D(basis, (start_point + end_point) * 0.5))
 
 
+func _make_grass_mesh() -> ArrayMesh:
+    # One low-poly tuft per MultiMesh instance: crossed, tapered blades remain
+    # legible at gameplay distance without one node or draw call per blade.
+    var result := ArrayMesh.new()
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var first_vertex := 0
+    for blade_index in range(9):
+        var angle := TAU * float(blade_index) / 9.0 + float(blade_index % 3) * 0.19
+        var direction := Vector3(cos(angle), 0.0, sin(angle))
+        var side := Vector3(-direction.z, 0.0, direction.x)
+        var height := [0.78, 0.94, 1.06, 0.86, 0.99, 0.73, 1.12, 0.91, 0.82][blade_index]
+        var width := 0.13 + float(blade_index % 3) * 0.025
+        var offset := direction * (0.10 if blade_index >= 5 else 0.025)
+        var tip := offset + direction * (0.12 + float(blade_index % 2) * 0.08) + Vector3(0.0, height, 0.0)
+        var left_base := offset - side * width * 0.5
+        var right_base := offset + side * width * 0.5
+        var left_tip := tip - side * width * 0.075
+        var right_tip := tip + side * width * 0.075
+        surface.add_vertex(left_base)
+        surface.add_vertex(right_base)
+        surface.add_vertex(left_tip)
+        surface.add_vertex(right_tip)
+        surface.add_index(first_vertex)
+        surface.add_index(first_vertex + 1)
+        surface.add_index(first_vertex + 2)
+        surface.add_index(first_vertex + 2)
+        surface.add_index(first_vertex + 1)
+        surface.add_index(first_vertex + 3)
+        first_vertex += 4
+    surface.generate_normals()
+    var arrays := surface.commit_to_arrays()
+    if not arrays.is_empty() and not arrays[Mesh.ARRAY_VERTEX].is_empty():
+        result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+        result.surface_set_material(0, _materials["grass"])
+    return result
+
+
 func _make_tree_mesh(species: String) -> ArrayMesh:
+    if species == "grass":
+        return _make_grass_mesh()
     var result := ArrayMesh.new()
     var bark := StandardMaterial3D.new()
     bark.albedo_color = Color("#594333")
@@ -321,7 +361,7 @@ func _place_locked_foliage() -> void:
             await get_tree().process_frame
 
     var spatial_hash: Dictionary = {}
-    var species_positions := {"conifer": [], "broadleaf": [], "shrub": []}
+    var species_positions := {"conifer": [], "broadleaf": [], "shrub": [], "grass": []}
     var accepted_count := 0
     var accepted_cluster_count := 0
     var best_cluster_center := Vector2.ZERO
@@ -351,6 +391,20 @@ func _place_locked_foliage() -> void:
                 var secondary_roll := _rng.randf()
                 species = "conifer" if secondary_roll < 0.40 else ("broadleaf" if secondary_roll < 0.84 else "shrub")
             species_positions[species].append(point)
+        # Grass tufts share the locked-land validator with every other species.
+        # Each MultiMesh instance contains nine blades, not nine scene nodes.
+        var grass_cluster_count := _rng.randi_range(2, 4)
+        for grass_index in range(grass_cluster_count):
+            var grass_angle := _rng.randf_range(0.0, TAU)
+            var grass_radius := _rng.randf_range(2.2, 8.0)
+            var grass_point := Vector3(
+                center.x + cos(grass_angle) * grass_radius,
+                0.0,
+                center.y + sin(grass_angle) * grass_radius
+            )
+            if _is_valid_locked_position(grass_point):
+                species_positions["grass"].append(grass_point)
+
         var cluster_instance_count := accepted_count - accepted_before_cluster
         if cluster_instance_count > 0:
             accepted_cluster_count += 1
@@ -362,7 +416,7 @@ func _place_locked_foliage() -> void:
             clusters_since_yield = 0
             await get_tree().process_frame
 
-    for species in ["conifer", "broadleaf", "shrub"]:
+    for species in ["conifer", "broadleaf", "shrub", "grass"]:
         await _write_instances(species, species_positions[species])
     if _acceptance_enabled:
         _publish_foliage_acceptance_state(accepted_cluster_count, accepted_count, species_positions, best_cluster_center, best_cluster_size)
@@ -372,7 +426,7 @@ func _publish_foliage_acceptance_state(cluster_count: int, instance_count: int, 
     if instance_count <= 0 or best_cluster_size <= 0:
         JavaScriptBridge.eval("window.__mshinLockedLandFoliageState = {ready:true, cluster_count:0, instance_count:0, wind_enabled:false};")
         return
-    for species in ["conifer", "broadleaf", "shrub"]:
+    for species in ["conifer", "broadleaf", "shrub", "grass"]:
         var material: ShaderMaterial = _materials[species]
         material.set_shader_parameter("wind_amplitude", 0.36)
         material.set_shader_parameter("wind_frequency", 0.90)
@@ -384,9 +438,11 @@ func _publish_foliage_acceptance_state(cluster_count: int, instance_count: int, 
     var conifer_count := (species_positions["conifer"] as Array).size()
     var broadleaf_count := (species_positions["broadleaf"] as Array).size()
     var shrub_count := (species_positions["shrub"] as Array).size()
-    var state_script := "window.__mshinLockedLandFoliageState = {ready:true, cluster_count:%d, instance_count:%d, best_cluster_size:%d, conifer_count:%d, broadleaf_count:%d, shrub_count:%d, wind_enabled:true, focus:{x:%.3f,z:%.3f}};" % [cluster_count, instance_count, best_cluster_size, conifer_count, broadleaf_count, shrub_count, focus_center.x, focus_center.y]
+    var grass_count := (species_positions["grass"] as Array).size()
+    var total_instance_count := instance_count + grass_count
+    var state_script := "window.__mshinLockedLandFoliageState = {ready:true, cluster_count:%d, instance_count:%d, tree_instance_count:%d, best_cluster_size:%d, conifer_count:%d, broadleaf_count:%d, shrub_count:%d, grass_count:%d, wind_enabled:true, focus:{x:%.3f,z:%.3f}};" % [cluster_count, total_instance_count, instance_count, best_cluster_size, conifer_count, broadleaf_count, shrub_count, grass_count, focus_center.x, focus_center.y]
     JavaScriptBridge.eval(state_script)
-    print("[LockedLandFoliageAcceptance] clusters=%d instances=%d best_cluster=%d conifer=%d broadleaf=%d shrub=%d focus=(%.2f,%.2f) wind=true" % [cluster_count, instance_count, best_cluster_size, conifer_count, broadleaf_count, shrub_count, focus_center.x, focus_center.y])
+    print("[LockedLandFoliageAcceptance] clusters=%d instances=%d trees=%d grass=%d best_cluster=%d conifer=%d broadleaf=%d shrub=%d focus=(%.2f,%.2f) wind=true" % [cluster_count, total_instance_count, instance_count, grass_count, best_cluster_size, conifer_count, broadleaf_count, shrub_count, focus_center.x, focus_center.y])
 
 
 func _write_instances(species: String, positions: Array) -> void:
@@ -396,8 +452,21 @@ func _write_instances(species: String, positions: Array) -> void:
     for i in range(positions.size()):
         var point: Vector3 = positions[i]
         var yaw := _rng.randf_range(-PI, PI)
-        var base_scale := _rng.randf_range(0.78, 1.28) if species != "shrub" else _rng.randf_range(0.72, 1.22)
-        var height_scale := base_scale * _rng.randf_range(0.88, 1.16)
+        var base_scale := 1.0
+        var height_scale := 1.0
+        match species:
+            "conifer":
+                base_scale = _rng.randf_range(1.30, 1.62)
+                height_scale = _rng.randf_range(1.68, 2.02)
+            "broadleaf":
+                base_scale = _rng.randf_range(1.34, 1.68)
+                height_scale = _rng.randf_range(1.58, 1.92)
+            "shrub":
+                base_scale = _rng.randf_range(1.48, 1.86)
+                height_scale = _rng.randf_range(1.42, 1.78)
+            "grass":
+                base_scale = _rng.randf_range(0.94, 1.28)
+                height_scale = _rng.randf_range(0.96, 1.24)
         var lean := _rng.randf_range(-0.055, 0.055)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
         basis = basis.scaled(Vector3(base_scale, height_scale, base_scale))
@@ -409,12 +478,14 @@ func _write_instances(species: String, positions: Array) -> void:
                 palette = [Color("#244A35"), Color("#315B3D"), Color("#3E6848"), Color("#426B57")]
             "broadleaf":
                 palette = [Color("#668B4B"), Color("#789B53"), Color("#8AA85D"), Color("#527B4C")]
-            _:
+            "shrub":
                 palette = [Color("#47734A"), Color("#5D8550"), Color("#6F9256"), Color("#3E6848")]
+            _:
+                palette = [Color("#527D3F"), Color("#68934A"), Color("#7BA451"), Color("#47723D")]
         multimesh.set_instance_color(i, palette[_rng.randi_range(0, palette.size() - 1)])
-        var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else 0.81)
+        var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else (0.81 if species == "shrub" else 1.12))
         var crown_height_inverse := 1.0 / crown_height
-        var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else 0.42)
+        var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else (0.42 if species == "shrub" else 0.58))
         multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height_inverse, 1.0))
         if (i + 1) % INSTANCE_WRITE_YIELD_INTERVAL == 0:
             await get_tree().process_frame
