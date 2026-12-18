@@ -145,7 +145,7 @@ func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom:
 	_cancel_focus_transition(true)
 	global_position = _clamp_world_target(Vector3(target_position.x, global_position.y, target_position.z))
 	focus_target = global_position
-	current_zoom = clampf(target_zoom, min_zoom, max_zoom)
+	current_zoom = clampf(target_zoom, 12.0, max_zoom)
 	focus_zoom_target = -1.0
 	camera_pitch_degrees = 42.0
 	_tilt_target_degrees = 42.0
