@@ -168,10 +168,10 @@ func _make_grass_mesh() -> ArrayMesh:
         var angle := TAU * float(blade_index) / 9.0 + float(blade_index % 3) * 0.19
         var direction := Vector3(cos(angle), 0.0, sin(angle))
         var side := Vector3(-direction.z, 0.0, direction.x)
-        var height: float = [0.78, 0.94, 1.06, 0.86, 0.99, 0.73, 1.12, 0.91, 0.82][blade_index]
-        var width := 0.13 + float(blade_index % 3) * 0.025
-        var offset := direction * (0.10 if blade_index >= 5 else 0.025)
-        var tip := offset + direction * (0.12 + float(blade_index % 2) * 0.08) + Vector3(0.0, height, 0.0)
+        var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08][blade_index]
+        var width := 0.19 + float(blade_index % 3) * 0.04
+        var offset := direction * (0.18 if blade_index >= 5 else 0.045)
+        var tip := offset + direction * (0.24 + float(blade_index % 2) * 0.12) + Vector3(0.0, height, 0.0)
         var left_base := offset - side * width * 0.5
         var right_base := offset + side * width * 0.5
         var left_tip := tip - side * width * 0.075
@@ -477,8 +477,8 @@ func _write_instances(species: String, positions: Array) -> void:
                 base_scale = _rng.randf_range(1.48, 1.86)
                 height_scale = _rng.randf_range(1.42, 1.78)
             "grass":
-                base_scale = _rng.randf_range(0.94, 1.28)
-                height_scale = _rng.randf_range(0.96, 1.24)
+                base_scale = _rng.randf_range(1.25, 1.55)
+                height_scale = _rng.randf_range(1.15, 1.45)
         var lean := _rng.randf_range(-0.055, 0.055)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
         basis = basis.scaled(Vector3(base_scale, height_scale, base_scale))
@@ -495,7 +495,7 @@ func _write_instances(species: String, positions: Array) -> void:
             _:
                 palette = [Color("#527D3F"), Color("#68934A"), Color("#7BA451"), Color("#47723D")]
         multimesh.set_instance_color(i, palette[_rng.randi_range(0, palette.size() - 1)])
-        var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else (0.81 if species == "shrub" else 1.12))
+        var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else (0.81 if species == "shrub" else 1.46))
         var crown_height_inverse := 1.0 / crown_height
         var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else (0.42 if species == "shrub" else 0.58))
         multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height_inverse, 1.0))
