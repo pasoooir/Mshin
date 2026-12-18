@@ -137,15 +137,20 @@ func _focus_sky_acceptance() -> void:
 	camera.fov = 110.0
 	print("[SkyVisualAcceptanceCamera] hours=%.2f azimuth=%.2f elevation=%.2f fov=110.00 body=%s" % [hours, target_azimuth, rad_to_deg(target_elevation), "moon" if is_moon_view else "sun"])
 
-func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom: float = 18.0) -> void:
-	# CI-only deterministic framing for a real generated locked-land cluster.
-	# The production camera pose and controls are untouched without the query flag.
+func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom: float = 110.0) -> void:
+	# CI-only deterministic framing for real foliage at normal, medium and close
+	# gameplay distances. No production camera pose or control changes are made.
 	if not _foliage_acceptance_enabled:
 		return
+	var requested_zoom := target_zoom
+	if OS.has_feature("web"):
+		var zoom_query := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('foliage_zoom') || ''"))
+		if zoom_query.is_valid_float():
+			requested_zoom = zoom_query.to_float()
 	_cancel_focus_transition(true)
 	global_position = _clamp_world_target(Vector3(target_position.x, global_position.y, target_position.z))
 	focus_target = global_position
-	current_zoom = clampf(target_zoom, 12.0, max_zoom)
+	current_zoom = clampf(requested_zoom, min_zoom, max_zoom)
 	focus_zoom_target = -1.0
 	camera_pitch_degrees = 42.0
 	_tilt_target_degrees = 42.0
