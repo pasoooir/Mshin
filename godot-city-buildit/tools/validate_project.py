@@ -297,7 +297,7 @@ for foliage_contract in [
     "func _is_valid_locked_position(",
     "LandExpansionManager.is_cell_unlocked(cell)",
     "LandExpansionManager.is_tile_owned(tile)",
-    "LandExpansionManager.is_cell_buildable(cell)",
+    "LandExpansionManager.HIGHWAY_RESERVED_CELL_MIN_X and cell.x <= LandExpansionManager.HIGHWAY_RESERVED_CELL_MAX_X",
     "LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
     'position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE',
     "_blocked_road_cells.has(cell)",
