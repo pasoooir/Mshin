@@ -266,7 +266,7 @@ func _ready() -> void:
 		return
 	var road_placement_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	var building_placement_source := FileAccess.get_file_as_string("res://scripts/autoload/BuildManager.gd")
-	if not road_placement_source.contains('land_manager.call("is_cell_unlocked", cell)') or not road_placement_source.contains('land_manager.call("is_cell_road_buildable", cell)') or not building_placement_source.contains("LandExpansionManager.is_cell_buildable(cell)"):
+	if not road_placement_source.contains('land_manager.call("is_cell_unlocked", cell)') or not road_placement_source.contains('land_manager.call("is_cell_road_buildable", cell)') or not building_placement_source.contains("LandExpansionManager.HIGHWAY_RESERVED_CELL_MIN_X and cell.x <= LandExpansionManager.HIGHWAY_RESERVED_CELL_MAX_X"):
 		push_error("[VisualPresentationSmoke] Road and building placement must consume the same authoritative owned-land boundary")
 		LandExpansionManager.from_save_dict(original_land_snapshot)
 		get_tree().quit(1)
@@ -335,7 +335,7 @@ func _ready() -> void:
 	var nature_world_source := world_source
 	var locked_foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
 	var foliage_wind_source := FileAccess.get_file_as_string("res://shaders/foliage_wind.gdshader")
-	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("LandExpansionManager.is_tile_owned(tile)") or not locked_foliage_source.contains("LandExpansionManager.is_cell_buildable(cell)") or not locked_foliage_source.contains("LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)") or not locked_foliage_source.contains("_blocked_road_cells.has(cell)") or not locked_foliage_source.contains("absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE") or not locked_foliage_source.contains("BEACH_CLEARANCE") or not locked_foliage_source.contains("BuildManager.building_at_cell(cell) != null"):
+	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("LandExpansionManager.is_tile_owned(tile)") or not locked_foliage_source.contains("LandExpansionManager.HIGHWAY_RESERVED_CELL_MIN_X and cell.x <= LandExpansionManager.HIGHWAY_RESERVED_CELL_MAX_X") or not locked_foliage_source.contains("LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)") or not locked_foliage_source.contains("_blocked_road_cells.has(cell)") or not locked_foliage_source.contains("absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE") or not locked_foliage_source.contains("BEACH_CLEARANCE") or not locked_foliage_source.contains("BuildManager.building_at_cell(cell) != null"):
 		push_error("[VisualPresentationSmoke] Locked-land foliage must retain unlocked-plot and road placement guards")
 		get_tree().quit(1)
 		return
