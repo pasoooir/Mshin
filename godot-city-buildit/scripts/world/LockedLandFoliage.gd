@@ -168,7 +168,7 @@ func _make_grass_mesh() -> ArrayMesh:
         var angle := TAU * float(blade_index) / 9.0 + float(blade_index % 3) * 0.19
         var direction := Vector3(cos(angle), 0.0, sin(angle))
         var side := Vector3(-direction.z, 0.0, direction.x)
-        var height := [0.78, 0.94, 1.06, 0.86, 0.99, 0.73, 1.12, 0.91, 0.82][blade_index]
+        var height: float = [0.78, 0.94, 1.06, 0.86, 0.99, 0.73, 1.12, 0.91, 0.82][blade_index]
         var width := 0.13 + float(blade_index % 3) * 0.025
         var offset := direction * (0.10 if blade_index >= 5 else 0.025)
         var tip := offset + direction * (0.12 + float(blade_index % 2) * 0.08) + Vector3(0.0, height, 0.0)
@@ -186,15 +186,19 @@ func _make_grass_mesh() -> ArrayMesh:
         surface.add_index(first_vertex + 2)
         surface.add_index(first_vertex + 1)
         surface.add_index(first_vertex + 3)
-        # Grass blades are thin planes; duplicate reverse winding so they are
-        # visible from either side with the shared foliage shader's back-face culling.
-        surface.add_index(first_vertex + 2)
-        surface.add_index(first_vertex + 1)
-        surface.add_index(first_vertex)
-        surface.add_index(first_vertex + 3)
-        surface.add_index(first_vertex + 1)
-        surface.add_index(first_vertex + 2)
-        first_vertex += 4
+        # Give the reverse-facing triangles independent vertices so generated
+        # normals do not cancel the front-face normals.
+        surface.add_vertex(left_base)
+        surface.add_vertex(right_base)
+        surface.add_vertex(left_tip)
+        surface.add_vertex(right_tip)
+        surface.add_index(first_vertex + 6)
+        surface.add_index(first_vertex + 5)
+        surface.add_index(first_vertex + 4)
+        surface.add_index(first_vertex + 7)
+        surface.add_index(first_vertex + 5)
+        surface.add_index(first_vertex + 6)
+        first_vertex += 8
     surface.generate_normals()
     var arrays := surface.commit_to_arrays()
     if not arrays.is_empty() and not arrays[Mesh.ARRAY_VERTEX].is_empty():
