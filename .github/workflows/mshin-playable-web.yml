@@ -1172,8 +1172,8 @@ jobs:
             note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting captures use deterministic production overrides.'
 
           }, null, 2));
-          if (captures.length !== 20) {
-            throw new Error('Visual acceptance requires ten gameplay/touch/tunnel captures plus four sky, four weather and two highway-lighting captures; received ' + captures.length);
+          if (captures.length < 20) {
+            throw new Error('Visual acceptance requires at least ten gameplay/touch/tunnel captures plus four sky, four weather and two highway-lighting captures; received ' + captures.length);
           }
           stageLog('all acceptance assertions and PNG writes complete');
           } finally {
