@@ -298,6 +298,8 @@ func _is_valid_locked_position(position: Vector3) -> bool:
         valid = false
     elif LandExpansionManager.is_cell_unlocked(cell) or LandExpansionManager.is_tile_owned(tile):
         valid = false
+    elif not LandExpansionManager.is_cell_buildable(cell):
+        valid = false
     elif not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
         valid = false
     elif BuildManager.building_at_cell(cell) != null:
