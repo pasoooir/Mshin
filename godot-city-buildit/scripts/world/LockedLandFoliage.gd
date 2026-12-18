@@ -30,6 +30,8 @@ static var _shared_species_resources: Dictionary = {}
 
 func build(world: Node3D) -> void:
     _world = world
+    if OS.has_feature("web"):
+        _acceptance_enabled = str(JavaScriptBridge.eval("window.location.search")).contains("foliage_acceptance=1")
     _road_system = world.get_parent().get_node_or_null("RoadSystem")
     _last_low_quality = GraphicsSettingsManager.quality == "low"
     _build_species_meshes()
@@ -276,8 +278,12 @@ func _place_locked_foliage() -> void:
     var spatial_hash: Dictionary = {}
     var species_positions := {"conifer": [], "broadleaf": [], "shrub": []}
     var accepted_count := 0
+    var accepted_cluster_count := 0
+    var best_cluster_center := Vector2.ZERO
+    var best_cluster_size := 0
     var clusters_since_yield := 0
     for center in clusters:
+        var accepted_before_cluster := accepted_count
         if accepted_count >= max_instances:
             break
         var dominant_roll := _rng.randf()
@@ -300,6 +306,12 @@ func _place_locked_foliage() -> void:
                 var secondary_roll := _rng.randf()
                 species = "conifer" if secondary_roll < 0.40 else ("broadleaf" if secondary_roll < 0.84 else "shrub")
             species_positions[species].append(point)
+        var cluster_instance_count := accepted_count - accepted_before_cluster
+        if cluster_instance_count > 0:
+            accepted_cluster_count += 1
+            if cluster_instance_count > best_cluster_size:
+                best_cluster_size = cluster_instance_count
+                best_cluster_center = center
         clusters_since_yield += 1
         if clusters_since_yield >= PLACEMENT_YIELD_INTERVAL:
             clusters_since_yield = 0
@@ -307,6 +319,30 @@ func _place_locked_foliage() -> void:
 
     for species in ["conifer", "broadleaf", "shrub"]:
         await _write_instances(species, species_positions[species])
+    if _acceptance_enabled:
+        _publish_foliage_acceptance_state(accepted_cluster_count, accepted_count, species_positions, best_cluster_center, best_cluster_size)
+
+
+func _publish_foliage_acceptance_state(cluster_count: int, instance_count: int, species_positions: Dictionary, focus_center: Vector2, best_cluster_size: int) -> void:
+    if instance_count <= 0 or best_cluster_size <= 0:
+        JavaScriptBridge.eval("window.__mshinLockedLandFoliageState = {ready:true, cluster_count:0, instance_count:0, wind_enabled:false};")
+        return
+    for species in ["conifer", "broadleaf", "shrub"]:
+        var material: ShaderMaterial = _materials[species]
+        material.set_shader_parameter("wind_amplitude", 0.12)
+        material.set_shader_parameter("wind_frequency", 0.72)
+        material.set_shader_parameter("gust_strength", 0.28)
+        material.set_shader_parameter("wind_enabled", 1.0)
+    var camera_rig := get_tree().root.find_child("CameraRig", true, false)
+    if is_instance_valid(camera_rig) and camera_rig.has_method("focus_locked_land_foliage_acceptance"):
+        camera_rig.call("focus_locked_land_foliage_acceptance", Vector3(focus_center.x, 0.0, focus_center.y), 28.0)
+    var conifer_count := (species_positions["conifer"] as Array).size()
+    var broadleaf_count := (species_positions["broadleaf"] as Array).size()
+    var shrub_count := (species_positions["shrub"] as Array).size()
+    var state_script := "window.__mshinLockedLandFoliageState = {ready:true, cluster_count:%d, instance_count:%d, best_cluster_size:%d, conifer_count:%d, broadleaf_count:%d, shrub_count:%d, wind_enabled:true, focus:{x:%.3f,z:%.3f}};" % [cluster_count, instance_count, best_cluster_size, conifer_count, broadleaf_count, shrub_count, focus_center.x, focus_center.y]
+    JavaScriptBridge.eval(state_script)
+    print("[LockedLandFoliageAcceptance] clusters=%d instances=%d best_cluster=%d conifer=%d broadleaf=%d shrub=%d focus=(%.2f,%.2f) wind=true" % [cluster_count, instance_count, best_cluster_size, conifer_count, broadleaf_count, shrub_count, focus_center.x, focus_center.y])
+
 
 func _write_instances(species: String, positions: Array) -> void:
     var batch: MultiMeshInstance3D = _instances[species]
@@ -349,6 +385,6 @@ func _on_quality_changed(quality: String, preset: Dictionary) -> void:
         material.set_shader_parameter("wind_amplitude", 0.055 if low else 0.12)
         material.set_shader_parameter("wind_frequency", 0.62 if low else 0.72)
         material.set_shader_parameter("gust_strength", 0.16 if low else 0.28)
-        material.set_shader_parameter("wind_enabled", 0.0 if bool(preset.get("foliage_wind_disabled", false)) else 1.0)
+        material.set_shader_parameter("wind_enabled", 1.0 if _acceptance_enabled else (0.0 if bool(preset.get("foliage_wind_disabled", false)) else 1.0))
         var batch: MultiMeshInstance3D = _instances[species]
         batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
