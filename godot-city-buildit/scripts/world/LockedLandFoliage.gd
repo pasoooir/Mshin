@@ -76,41 +76,67 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
     var bark := StandardMaterial3D.new()
     bark.albedo_color = Color("#594333")
     bark.roughness = 1.0
-    var trunk := CylinderMesh.new()
-    trunk.top_radius = 0.10 if species != "shrub" else 0.035
-    trunk.bottom_radius = 0.16 if species != "shrub" else 0.06
-    trunk.height = 2.0 if species == "conifer" else (2.35 if species == "broadleaf" else 0.42)
+
     if species != "shrub":
+        var trunk := CylinderMesh.new()
+        trunk.top_radius = 0.075 if species == "conifer" else 0.11
+        trunk.bottom_radius = 0.15 if species == "conifer" else 0.17
+        trunk.height = 2.05 if species == "conifer" else 2.25
+        trunk.radial_segments = 8
         _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, trunk.height * 0.5, 0.0)))
 
-    var crown: Mesh
-    var crown_transform := Transform3D.IDENTITY
+    # Compose each species from several low-poly lobes/tiers in one mesh.
+    # This avoids the repeated single-cone/sphere silhouette while keeping
+    # exactly one MultiMesh batch and one foliage material per species.
+    var crown_tool := SurfaceTool.new()
+    crown_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+
     match species:
         "conifer":
-            var cone := CylinderMesh.new()
-            cone.top_radius = 0.03
-            cone.bottom_radius = 1.0
-            cone.height = 2.65
-            crown = cone
-            crown_transform.origin = Vector3(0.0, 2.28, 0.0)
+            var tiers := [
+                {"radius": 0.92, "height": 2.18, "y": 1.52},
+                {"radius": 0.72, "height": 1.82, "y": 2.05},
+                {"radius": 0.52, "height": 1.42, "y": 2.48}
+            ]
+            for tier in tiers:
+                var cone := CylinderMesh.new()
+                cone.top_radius = 0.025
+                cone.bottom_radius = float(tier["radius"])
+                cone.height = float(tier["height"])
+                cone.radial_segments = 9
+                cone.rings = 2
+                crown_tool.append_from(cone, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, float(tier["y"]), 0.0)))
         "broadleaf":
-            var sphere := SphereMesh.new()
-            sphere.radius = 1.0
-            sphere.height = 1.9
-            crown = sphere
-            crown_transform = Transform3D(Basis.from_scale(Vector3(1.0, 0.86, 0.92)), Vector3(0.0, 2.55, 0.0))
+            var broadleaf_lobes := [
+                {"position": Vector3(0.0, 2.70, 0.0), "scale": Vector3(0.82, 0.72, 0.82)},
+                {"position": Vector3(-0.48, 2.53, 0.08), "scale": Vector3(0.62, 0.59, 0.66)},
+                {"position": Vector3(0.45, 2.58, -0.10), "scale": Vector3(0.67, 0.62, 0.62)},
+                {"position": Vector3(0.06, 2.56, 0.48), "scale": Vector3(0.61, 0.57, 0.62)},
+                {"position": Vector3(-0.08, 2.50, -0.47), "scale": Vector3(0.60, 0.56, 0.61)}
+            ]
+            for lobe in broadleaf_lobes:
+                var crown := SphereMesh.new()
+                crown.radius = 1.0
+                crown.height = 1.72
+                crown.radial_segments = 10
+                crown.rings = 6
+                crown_tool.append_from(crown, 0, Transform3D(Basis.from_scale(lobe["scale"]), lobe["position"]))
         _:
-            var bush := SphereMesh.new()
-            bush.radius = 0.62
-            bush.height = 0.9
-            crown = bush
-            crown_transform = Transform3D(Basis.from_scale(Vector3(1.25, 0.68, 1.08)), Vector3(0.0, 0.36, 0.0))
+            var shrub_lobes := [
+                {"position": Vector3(0.0, 0.42, 0.0), "scale": Vector3(0.56, 0.46, 0.56)},
+                {"position": Vector3(-0.38, 0.34, 0.12), "scale": Vector3(0.43, 0.36, 0.45)},
+                {"position": Vector3(0.34, 0.36, -0.16), "scale": Vector3(0.45, 0.38, 0.43)}
+            ]
+            for lobe in shrub_lobes:
+                var bush := SphereMesh.new()
+                bush.radius = 1.0
+                bush.height = 0.9
+                bush.radial_segments = 9
+                bush.rings = 5
+                crown_tool.append_from(bush, 0, Transform3D(Basis.from_scale(lobe["scale"]), lobe["position"]))
 
-    var leaf_tool := SurfaceTool.new()
-    leaf_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-    leaf_tool.append_from(crown, 0, crown_transform)
-    leaf_tool.generate_normals()
-    var leaf_arrays := leaf_tool.commit_to_arrays()
+    crown_tool.generate_normals()
+    var leaf_arrays := crown_tool.commit_to_arrays()
     if not leaf_arrays.is_empty() and not leaf_arrays[Mesh.ARRAY_VERTEX].is_empty():
         var leaf_surface := result.get_surface_count()
         result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, leaf_arrays)
