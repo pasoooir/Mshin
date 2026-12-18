@@ -2053,10 +2053,8 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 	if building_type == "public_plaza":
 		_build_public_plaza(w, d, clampi(stage, 1, 6))
 		return
-	# A pocket park has a paved entry, crossing path, planted beds, seating and
+	# A pocket park has a paved entry, crossing path, empty hardscape beds, seating and
 	# a small fountain; it is a miniature public space rather than a green cube.
-	# Two compact specimen trees grow from the existing corner planting beds.
-	# Their crowns remain clear of both crossing paths and the fountain.
 	_add_box(Vector3(w * 0.98, 0.15, d * 0.98), Vector3(0, 0.10, 0), Color(0.26,0.48,0.30))
 	_add_box(Vector3(w * 0.86, 0.06, 0.48), Vector3(0, 0.20, 0), Color(0.72,0.68,0.58))
 	_add_box(Vector3(0.42, 0.065, d * 0.84), Vector3(0, 0.22, 0), Color(0.72,0.68,0.58))
@@ -2065,15 +2063,6 @@ func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:
 	for bed in [-1.0, 1.0]:
 		_add_box(Vector3(0.34, 0.16, 0.30), Vector3(bed * w * 0.34, 0.28, -d * 0.30), Color(0.36,0.25,0.16))
 		# Plant cylinders removed; retain the empty bed boundary.
-		_add_park_specimen_tree(
-			Vector3(bed * w * 0.34, 0.82, -d * 0.30),
-			0.42,
-			Color("#416F45") if bed < 0.0 else Color("#5B854C")
-		)
-	_add_dense_park_understory(w, d, [
-		Vector3(-w * 0.34, 0.18, -d * 0.30),
-		Vector3(w * 0.34, 0.18, -d * 0.30)
-	], 3107)
 	for seat in [-1.0, 1.0]:
 		_add_box(Vector3(0.62, 0.12, 0.20), Vector3(seat * w * 0.30, 0.44, d * 0.30), Color(0.48,0.27,0.14))
 		_add_box(Vector3(0.62, 0.38, 0.08), Vector3(seat * w * 0.30, 0.66, d * 0.39), Color(0.48,0.27,0.14))
