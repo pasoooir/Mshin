@@ -344,6 +344,18 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
+	if not locked_foliage_source.contains("func _append_organic_blob(") or not locked_foliage_source.contains("func _append_branch("):
+		push_error("[VisualPresentationSmoke] Tree meshes must contain irregular organic crowns and tapered branch structure")
+		get_tree().quit(1)
+		return
+	var tree_mesh_builder_start := locked_foliage_source.find("func _make_tree_mesh(")
+	var tree_mesh_builder_end := locked_foliage_source.find("func _is_valid_locked_position", tree_mesh_builder_start)
+	var tree_mesh_builder := locked_foliage_source.substr(tree_mesh_builder_start, tree_mesh_builder_end - tree_mesh_builder_start)
+	if tree_mesh_builder.contains("SphereMesh.new()"):
+		push_error("[VisualPresentationSmoke] Tree crowns must not regress to primitive sphere meshes")
+		get_tree().quit(1)
+		return
+
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
 		push_error("[VisualPresentationSmoke] The placement grid must be hidden during normal city viewing")
