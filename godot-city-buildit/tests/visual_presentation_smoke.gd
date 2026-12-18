@@ -333,8 +333,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	if nature_world_source.contains("_build_unpurchased_land_vegetation()") or nature_world_source.contains("LockedLandGrassBatch") or nature_world_source.contains("LockedLandShrubBatch"):
-		push_error("[VisualPresentationSmoke] Rejected procedural locked-land foliage must not be spawned in the live world")
+	var locked_foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
+	var foliage_wind_source := FileAccess.get_file_as_string("res://shaders/foliage_wind.gdshader")
+	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("roads.has(cell + Vector2i(dx, dz))"):
+		push_error("[VisualPresentationSmoke] Locked-land foliage must retain unlocked-plot and road placement guards")
+		get_tree().quit(1)
+		return
+	if not foliage_wind_source.contains("INSTANCE_CUSTOM.x") or not foliage_wind_source.contains("wind_amplitude"):
+		push_error("[VisualPresentationSmoke] MultiMesh foliage must use the instance-aware vertex wind shader")
 		get_tree().quit(1)
 		return
 
