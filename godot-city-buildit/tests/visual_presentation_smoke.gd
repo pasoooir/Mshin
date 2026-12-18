@@ -355,6 +355,22 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Tree crowns must not regress to primitive sphere meshes")
 		get_tree().quit(1)
 		return
+	for scale_contract in [
+		"_rng.randf_range(1.30, 1.62)",
+		"_rng.randf_range(1.68, 2.02)",
+		"_rng.randf_range(1.34, 1.68)",
+		"_rng.randf_range(1.58, 1.92)",
+		"_rng.randf_range(1.48, 1.86)",
+		"func _make_grass_mesh()",
+		"for blade_index in range(9)",
+		"if _is_valid_locked_position(grass_point)",
+		"species_positions[\"grass\"].append(grass_point)",
+		"\"LockedLandGrass\""
+	]:
+		if not locked_foliage_source.contains(scale_contract):
+			push_error("[VisualPresentationSmoke] Locked-land vegetation size/grass acceptance contract is missing: " + scale_contract)
+			get_tree().quit(1)
+			return
 
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
