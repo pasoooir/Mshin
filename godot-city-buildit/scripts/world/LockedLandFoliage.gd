@@ -186,6 +186,14 @@ func _make_grass_mesh() -> ArrayMesh:
         surface.add_index(first_vertex + 2)
         surface.add_index(first_vertex + 1)
         surface.add_index(first_vertex + 3)
+        # Grass blades are thin planes; duplicate reverse winding so they are
+        # visible from either side with the shared foliage shader's back-face culling.
+        surface.add_index(first_vertex + 2)
+        surface.add_index(first_vertex + 1)
+        surface.add_index(first_vertex)
+        surface.add_index(first_vertex + 3)
+        surface.add_index(first_vertex + 1)
+        surface.add_index(first_vertex + 2)
         first_vertex += 4
     surface.generate_normals()
     var arrays := surface.commit_to_arrays()
@@ -394,7 +402,7 @@ func _place_locked_foliage() -> void:
         # Grass tufts share the locked-land validator with every other species.
         # Each MultiMesh instance contains nine blades, not nine scene nodes.
         var grass_cluster_count := _rng.randi_range(2, 4)
-        for grass_index in range(grass_cluster_count):
+        for _grass_index in range(grass_cluster_count):
             var grass_angle := _rng.randf_range(0.0, TAU)
             var grass_radius := _rng.randf_range(2.2, 8.0)
             var grass_point := Vector3(
