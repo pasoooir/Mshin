@@ -222,32 +222,32 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
     if species == "conifer":
         var trunk := CylinderMesh.new()
         trunk.top_radius = 0.035
-        trunk.bottom_radius = 0.17
+        trunk.bottom_radius = 0.22
         trunk.height = 3.55
         trunk.radial_segments = 7
         _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.775, 0.0)))
         # Irregular branch whorls break the stacked-cone silhouette.
         for level in range(5):
             var y := 0.85 + float(level) * 0.49
-            var spread := 0.90 * (1.0 - float(level) * 0.13)
+            var spread := 1.12 * (1.0 - float(level) * 0.12)
             for arm in range(5):
                 var angle := TAU * float(arm) / 5.0 + float(level) * 0.43
                 var start_point := Vector3(cos(angle) * 0.035, y, sin(angle) * 0.035)
                 var end_point := Vector3(cos(angle) * spread, y + 0.24, sin(angle) * spread)
                 _append_branch(result, bark, start_point, end_point, 0.045 - float(level) * 0.004)
-                foliage_vertex_count = _append_organic_blob(foliage, end_point, Vector3(spread * 0.43, 0.25, spread * 0.43), angle + float(level), foliage_vertex_count, 5, 9)
+                foliage_vertex_count = _append_organic_blob(foliage, end_point, Vector3(spread * 0.49, 0.31, spread * 0.49), angle + float(level), foliage_vertex_count, 5, 9)
         foliage_vertex_count = _append_organic_blob(foliage, Vector3(0.0, 2.85, 0.0), Vector3(0.39, 0.92, 0.39), 1.7, foliage_vertex_count, 8, 12)
     elif species == "broadleaf":
         var trunk := CylinderMesh.new()
-        trunk.top_radius = 0.065
-        trunk.bottom_radius = 0.19
+        trunk.top_radius = 0.085
+        trunk.bottom_radius = 0.23
         trunk.height = 2.65
         trunk.radial_segments = 8
         _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.325, 0.0)))
         for arm in range(6):
             var angle := TAU * float(arm) / 6.0 + 0.24
             var branch_start := Vector3(0.0, 1.65 + float(arm % 2) * 0.16, 0.0)
-            var branch_end := Vector3(cos(angle) * 0.92, 2.55 + float(arm % 3) * 0.13, sin(angle) * 0.92)
+            var branch_end := Vector3(cos(angle) * 1.12, 2.55 + float(arm % 3) * 0.13, sin(angle) * 1.12)
             _append_branch(result, bark, branch_start, branch_end, 0.075)
         # Overlapping, asymmetrical crown masses create a broken natural canopy.
         var crown_centers := [
@@ -260,7 +260,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
         ]
         for i in range(crown_centers.size()):
             var offset := float(i) * 1.31
-            var crown_scale := Vector3(0.56, 0.53, 0.58) if i == 0 else Vector3(0.48, 0.43, 0.49)
+            var crown_scale := Vector3(0.72, 0.62, 0.74) if i == 0 else Vector3(0.64, 0.53, 0.66)
             foliage_vertex_count = _append_organic_blob(foliage, crown_centers[i], crown_scale, offset + 0.8, foliage_vertex_count, 7, 11)
     else:
         var shrub_centers := [
@@ -270,7 +270,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
             Vector3(0.08, 0.32, 0.36)
         ]
         for i in range(shrub_centers.size()):
-            foliage_vertex_count = _append_organic_blob(foliage, shrub_centers[i], Vector3(0.42, 0.34, 0.44), float(i) * 2.17, foliage_vertex_count, 6, 10)
+            foliage_vertex_count = _append_organic_blob(foliage, shrub_centers[i], Vector3(0.56, 0.44, 0.58), float(i) * 2.17, foliage_vertex_count, 6, 10)
 
     foliage.generate_normals()
     var foliage_arrays := foliage.commit_to_arrays()
@@ -511,7 +511,7 @@ func _write_instances(species: String, positions: Array) -> void:
                 height_scale = _rng.randf_range(3.10, 3.50)
             "grass":
                 base_scale = _rng.randf_range(2.85, 3.15)
-                height_scale = _rng.randf_range(1.65, 1.90)
+                height_scale = _rng.randf_range(1.80, 2.05)
         var lean := _rng.randf_range(-0.055, 0.055)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
         basis = basis.scaled(Vector3(base_scale, height_scale, base_scale))
