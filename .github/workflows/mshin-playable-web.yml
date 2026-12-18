@@ -1191,6 +1191,7 @@ jobs:
             || lockedLandFoliageState.runtime?.instance_count < 20
             || lockedLandFoliageState.runtime?.cluster_count < 5
             || lockedLandFoliageState.runtime?.best_cluster_size < 3
+            || lockedLandFoliageState.runtime?.grass_count <= 0
             || lockedLandFoliageState.runtime?.wind_enabled !== true) {
             throw new Error('Locked-land foliage did not produce a visible wind-enabled MultiMesh cluster: ' + JSON.stringify(lockedLandFoliageState));
           }
