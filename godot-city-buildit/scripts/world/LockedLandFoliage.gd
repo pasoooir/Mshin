@@ -164,14 +164,14 @@ func _make_grass_mesh() -> ArrayMesh:
     var surface := SurfaceTool.new()
     surface.begin(Mesh.PRIMITIVE_TRIANGLES)
     var first_vertex := 0
-    for blade_index in range(9):
-        var angle := TAU * float(blade_index) / 9.0 + float(blade_index % 3) * 0.19
+    for blade_index in range(13):
+        var angle := TAU * float(blade_index) / 13.0 + float(blade_index % 4) * 0.14
         var direction := Vector3(cos(angle), 0.0, sin(angle))
         var side := Vector3(-direction.z, 0.0, direction.x)
-        var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08][blade_index]
-        var width := 0.19 + float(blade_index % 3) * 0.04
-        var offset := direction * (0.18 if blade_index >= 5 else 0.045)
-        var tip := offset + direction * (0.24 + float(blade_index % 2) * 0.12) + Vector3(0.0, height, 0.0)
+        var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08, 1.32, 1.16, 1.42, 1.26][blade_index]
+        var width := 0.28 + float(blade_index % 4) * 0.035
+        var offset := direction * (0.28 if blade_index >= 7 else 0.08)
+        var tip := offset + direction * (0.32 + float(blade_index % 3) * 0.11) + Vector3(0.0, height, 0.0)
         var left_base := offset - side * width * 0.5
         var right_base := offset + side * width * 0.5
         var left_tip := tip - side * width * 0.075
@@ -309,7 +309,7 @@ func _is_valid_locked_footprint(position: Vector3, species: String) -> bool:
     # Validate the complete rendered crown/tuft footprint, not only its trunk
     # origin. Every intersected parcel cell must remain locked, unowned and
     # free of roads, highway clearance, beach clearance and buildings.
-    var footprint_radius := 3.6 if species == "broadleaf" else (2.4 if species == "shrub" else (3.7 if species == "conifer" else 1.8))
+    var footprint_radius := 3.6 if species == "broadleaf" else (2.4 if species == "shrub" else (3.7 if species == "conifer" else 3.0))
     var grid_size := float(BuildManager.GRID_SIZE)
     var center_cell := Vector2i(floori(position.x / grid_size), floori(position.z / grid_size))
     var center_2d := Vector2(position.x, position.z)
@@ -508,8 +508,8 @@ func _write_instances(species: String, positions: Array) -> void:
                 base_scale = _rng.randf_range(2.40, 2.80)
                 height_scale = _rng.randf_range(2.50, 2.90)
             "grass":
-                base_scale = _rng.randf_range(1.90, 2.20)
-                height_scale = _rng.randf_range(1.75, 2.05)
+                base_scale = _rng.randf_range(2.20, 2.50)
+                height_scale = _rng.randf_range(1.65, 1.90)
         var lean := _rng.randf_range(-0.055, 0.055)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
         basis = basis.scaled(Vector3(base_scale, height_scale, base_scale))
