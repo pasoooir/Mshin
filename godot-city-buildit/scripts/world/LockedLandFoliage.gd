@@ -305,6 +305,35 @@ func _is_valid_locked_position(position: Vector3) -> bool:
     _valid_cell_cache[cell] = valid
     return valid
 
+func _is_valid_locked_footprint(position: Vector3, species: String) -> bool:
+    # Validate the complete rendered crown/tuft footprint, not only its trunk
+    # origin. Every intersected parcel cell must remain locked, unowned and
+    # free of roads, highway clearance, beach clearance and buildings.
+    var footprint_radius := 2.6 if species == "broadleaf" else (1.55 if species == "shrub" else (1.3 if species == "conifer" else 1.15))
+    var grid_size := float(BuildManager.GRID_SIZE)
+    var center_cell := Vector2i(floori(position.x / grid_size), floori(position.z / grid_size))
+    var center_2d := Vector2(position.x, position.z)
+    var radius_cells := ceili(footprint_radius / grid_size) + 1
+    for dx in range(-radius_cells, radius_cells + 1):
+        for dz in range(-radius_cells, radius_cells + 1):
+            var sample_cell := center_cell + Vector2i(dx, dz)
+            var cell_min := Vector2(float(sample_cell.x) * grid_size, float(sample_cell.y) * grid_size)
+            var closest_point := Vector2(
+                clampf(center_2d.x, cell_min.x, cell_min.x + grid_size),
+                clampf(center_2d.y, cell_min.y, cell_min.y + grid_size)
+            )
+            if closest_point.distance_squared_to(center_2d) > footprint_radius * footprint_radius:
+                continue
+            var cell_center := Vector3(
+                (float(sample_cell.x) + 0.5) * grid_size,
+                0.0,
+                (float(sample_cell.y) + 0.5) * grid_size
+            )
+            if not _is_valid_locked_position(cell_center):
+                return false
+    return true
+
+
 func _edge_acceptance(position: Vector3) -> float:
     var edge_distance := minf(
         minf(position.x - FOREST_BOUNDS.position.x, FOREST_BOUNDS.end.x - position.x),
@@ -392,16 +421,18 @@ func _place_locked_foliage() -> void:
             var angle := _rng.randf_range(0.0, TAU)
             var radius := sqrt(_rng.randf()) * _rng.randf_range(4.0, 11.5)
             var point := Vector3(center.x + cos(angle) * radius, 0.0, center.y + sin(angle) * radius)
-            if not _is_valid_locked_position(point) or _rng.randf() > _edge_acceptance(point):
+            if _rng.randf() > _edge_acceptance(point):
+                continue
+            var species := dominant_species
+            if _rng.randf() > 0.68:
+                var secondary_roll := _rng.randf()
+                species = "conifer" if secondary_roll < 0.40 else ("broadleaf" if secondary_roll < 0.84 else "shrub")
+            if not _is_valid_locked_footprint(point, species):
                 continue
             if not _is_spaced_from_neighbors(point, spatial_hash):
                 continue
             _register_spatial_point(point, spatial_hash)
             accepted_count += 1
-            var species := dominant_species
-            if _rng.randf() > 0.68:
-                var secondary_roll := _rng.randf()
-                species = "conifer" if secondary_roll < 0.40 else ("broadleaf" if secondary_roll < 0.84 else "shrub")
             species_positions[species].append(point)
         # Grass tufts share the locked-land validator with every other species.
         # Each MultiMesh instance contains nine blades, not nine scene nodes.
@@ -414,7 +445,7 @@ func _place_locked_foliage() -> void:
                 0.0,
                 center.y + sin(grass_angle) * grass_radius
             )
-            if _is_valid_locked_position(grass_point):
+            if _is_valid_locked_footprint(grass_point, "grass"):
                 species_positions["grass"].append(grass_point)
 
         var cluster_instance_count := accepted_count - accepted_before_cluster
