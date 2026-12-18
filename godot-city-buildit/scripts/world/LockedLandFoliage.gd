@@ -229,7 +229,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
         # Irregular branch whorls break the stacked-cone silhouette.
         for level in range(5):
             var y := 0.85 + float(level) * 0.49
-            var spread := 0.72 * (1.0 - float(level) * 0.13)
+            var spread := 0.90 * (1.0 - float(level) * 0.13)
             for arm in range(5):
                 var angle := TAU * float(arm) / 5.0 + float(level) * 0.43
                 var start_point := Vector3(cos(angle) * 0.035, y, sin(angle) * 0.035)
@@ -309,7 +309,7 @@ func _is_valid_locked_footprint(position: Vector3, species: String) -> bool:
     # Validate the complete rendered crown/tuft footprint, not only its trunk
     # origin. Every intersected parcel cell must remain locked, unowned and
     # free of roads, highway clearance, beach clearance and buildings.
-    var footprint_radius := 2.6 if species == "broadleaf" else (1.55 if species == "shrub" else (1.75 if species == "conifer" else 1.15))
+    var footprint_radius := 2.6 if species == "broadleaf" else (1.7 if species == "shrub" else (2.7 if species == "conifer" else 1.3))
     var grid_size := float(BuildManager.GRID_SIZE)
     var center_cell := Vector2i(floori(position.x / grid_size), floori(position.z / grid_size))
     var center_2d := Vector2(position.x, position.z)
@@ -499,14 +499,14 @@ func _write_instances(species: String, positions: Array) -> void:
         var height_scale := 1.0
         match species:
             "conifer":
-                base_scale = _rng.randf_range(1.30, 1.62)
-                height_scale = _rng.randf_range(1.68, 2.02)
+                base_scale = _rng.randf_range(1.75, 2.00)
+                height_scale = _rng.randf_range(2.20, 2.50)
             "broadleaf":
-                base_scale = _rng.randf_range(1.34, 1.68)
-                height_scale = _rng.randf_range(1.58, 1.92)
+                base_scale = _rng.randf_range(1.75, 2.05)
+                height_scale = _rng.randf_range(2.10, 2.40)
             "shrub":
-                base_scale = _rng.randf_range(1.48, 1.86)
-                height_scale = _rng.randf_range(1.42, 1.78)
+                base_scale = _rng.randf_range(1.75, 2.05)
+                height_scale = _rng.randf_range(1.65, 1.95)
             "grass":
                 base_scale = _rng.randf_range(1.25, 1.55)
                 height_scale = _rng.randf_range(1.15, 1.45)
