@@ -309,8 +309,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_start(rig, 61, radial_second)
 	radial_second.x += 24.0
 	_dispatch_touch_drag(rig, 61, radial_second)
-	for _frame in range(4):
-		await get_tree().process_frame
+	await get_tree().create_timer(0.12).timeout
 	_check(not is_equal_approx(float(rig.get("current_zoom")), 110.0), "single-contact radial pinch remains responsive after pair-settling grace")
 	_dispatch_touch_release(rig, 61)
 	_dispatch_touch_release(rig, 60)
