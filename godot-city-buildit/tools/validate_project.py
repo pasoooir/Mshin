@@ -313,6 +313,8 @@ for foliage_contract in [
     "if not _is_valid_locked_footprint(point, species)",
     "footprint_radius := 3.6",
         "3.7 if species == \"conifer\"",
+    "else 3.0))",
+    "for blade_index in range(13)",
     "var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08, 1.32, 1.16, 1.42, 1.26]",
     "var width := 0.28",
     "_rng.randf_range(2.20, 2.50)",
