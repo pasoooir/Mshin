@@ -246,8 +246,9 @@ func _write_instances(species: String, positions: Array) -> void:
                 palette = [Color("#47734A"), Color("#5D8550"), Color("#6F9256"), Color("#3E6848")]
         multimesh.set_instance_color(i, palette[_rng.randi_range(0, palette.size() - 1)])
         var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else 0.81)
+        var crown_height_inverse := 1.0 / crown_height
         var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else 0.42)
-        multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height, 1.0))
+        multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height_inverse, 1.0))
 
 func _on_quality_changed(quality: String, preset: Dictionary) -> void:
     var low := quality == "low"
