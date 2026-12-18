@@ -744,8 +744,8 @@ jobs:
           const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = false) => {
             stageLog('entering mixed-touch case: ' + label);
             await refreshMixedTouchPixels(true);
-            const hudPointer = touch(101, hudButtonX(), hudButtonY);
-            const worldPointer = touch(102, worldTouchX, worldTouchY);
+            const hudPointer = touch(9, hudButtonX(), hudButtonY);
+            const worldPointer = touch(10, worldTouchX, worldTouchY);
             if (hudFirst) {
               await dispatchMixedTouch('touchStart', [hudPointer]);
               await dispatchMixedTouch('touchStart', [hudPointer, worldPointer]);
@@ -753,13 +753,13 @@ jobs:
               await dispatchMixedTouch('touchStart', [worldPointer]);
               await dispatchMixedTouch('touchStart', [worldPointer, hudPointer]);
             }
-            const movedWorldPointer = touch(102, worldTouchX + 72, worldTouchY + 18);
+            const movedWorldPointer = touch(10, worldTouchX + 72, worldTouchY + 18);
             await dispatchMixedTouch('touchMove', [hudPointer, movedWorldPointer]);
             if (hudReleaseFirst) {
               // Release the HUD control first; the still-held city pointer is
               // moved again to prove that it cannot resume a stale camera drag.
               await dispatchMixedTouch('touchEnd', [movedWorldPointer]);
-              await dispatchMixedTouch('touchMove', [touch(102, worldTouchX + 108, worldTouchY + 26)]);
+              await dispatchMixedTouch('touchMove', [touch(10, worldTouchX + 108, worldTouchY + 26)]);
               await dispatchMixedTouch('touchEnd', []);
             } else {
               // Release the city pointer first while the HUD still owns the
