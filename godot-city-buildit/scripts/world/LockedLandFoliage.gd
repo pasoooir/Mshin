@@ -4,9 +4,13 @@ class_name LockedLandFoliage
 const WIND_SHADER: Shader = preload("res://shaders/foliage_wind.gdshader")
 const WORLD_SEED := 731_947
 const MIN_TREE_SPACING := 4.8
-const CLUSTER_SPACING := 19.0
-const TARGET_CLUSTERS := 320
-const MAX_CANDIDATES := 2200
+const CLUSTER_SPACING := 23.0
+const LOW_TARGET_CLUSTERS := 54
+const BALANCED_TARGET_CLUSTERS := 150
+const LOW_MAX_INSTANCES := 220
+const BALANCED_MAX_INSTANCES := 760
+const PLACEMENT_YIELD_INTERVAL := 12
+const INSTANCE_WRITE_YIELD_INTERVAL := 128
 const BEACH_CLEARANCE := 8.0
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_CLEARANCE := 20.0
@@ -19,26 +23,57 @@ var _world: Node3D
 var _road_system: Node
 var _rng := RandomNumberGenerator.new()
 var _last_low_quality := false
+var _valid_cell_cache: Dictionary = {}
+var _blocked_road_cells: Dictionary = {}
+static var _shared_species_resources: Dictionary = {}
 
 func build(world: Node3D) -> void:
     _world = world
     _road_system = world.get_parent().get_node_or_null("RoadSystem")
     _last_low_quality = GraphicsSettingsManager.quality == "low"
     _build_species_meshes()
-    _place_locked_foliage()
+    _prepare_placement_cache()
+    call_deferred("_place_locked_foliage_deferred")
     if GraphicsSettingsManager.has_signal("quality_changed"):
         GraphicsSettingsManager.quality_changed.connect(_on_quality_changed)
     _on_quality_changed(GraphicsSettingsManager.quality, GraphicsSettingsManager.get_quality_preset(GraphicsSettingsManager.quality))
 
 func _build_species_meshes() -> void:
-    _materials["conifer"] = _make_wind_material()
-    _materials["broadleaf"] = _make_wind_material()
-    _materials["shrub"] = _make_wind_material()
-    _instances["conifer"] = _make_batch("LockedLandConifers", _make_tree_mesh("conifer"), _materials["conifer"])
-    _instances["broadleaf"] = _make_batch("LockedLandBroadleaf", _make_tree_mesh("broadleaf"), _materials["broadleaf"])
-    _instances["shrub"] = _make_batch("LockedLandShrubs", _make_tree_mesh("shrub"), _materials["shrub"])
+    if _shared_species_resources.is_empty():
+        for key in ["conifer", "broadleaf", "shrub"]:
+            _materials[key] = _make_wind_material()
+        for key in ["conifer", "broadleaf", "shrub"]:
+            _shared_species_resources[key] = {
+                "mesh": _make_tree_mesh(key),
+                "material": _materials[key]
+            }
     for key in ["conifer", "broadleaf", "shrub"]:
+        var resources: Dictionary = _shared_species_resources[key]
+        _materials[key] = resources["material"]
+        _instances[key] = _make_batch(
+            "LockedLandConifers" if key == "conifer" else ("LockedLandBroadleaf" if key == "broadleaf" else "LockedLandShrubs"),
+            resources["mesh"],
+            _materials[key]
+        )
         add_child(_instances[key])
+
+func _prepare_placement_cache() -> void:
+    _valid_cell_cache.clear()
+    _blocked_road_cells.clear()
+    if _road_system == null:
+        return
+    var roads: Dictionary = _road_system.get("roads")
+    for road_cell in roads.keys():
+        for dx in range(-2, 3):
+            for dz in range(-2, 3):
+                _blocked_road_cells[road_cell + Vector2i(dx, dz)] = true
+
+func _place_locked_foliage_deferred() -> void:
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if not is_inside_tree():
+        return
+    await _place_locked_foliage()
 
 func _make_wind_material() -> ShaderMaterial:
     var material := ShaderMaterial.new()
@@ -146,29 +181,29 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
     return result
 
 func _is_valid_locked_position(position: Vector3) -> bool:
-    var cell := Vector2i(floori(position.x / BuildManager.GRID_SIZE), floori(position.z / BuildManager.GRID_SIZE))
-    var tile := LandExpansionManager.get_tile_for_cell(cell)
-    if tile.x < LandExpansionManager.EXPANSION_MIN_TILE_X or tile.x > LandExpansionManager.EXPANSION_MAX_TILE_X:
-        return false
-    if tile.y < LandExpansionManager.EXPANSION_MIN_TILE_Y or tile.y > LandExpansionManager.EXPANSION_MAX_TILE_Y:
-        return false
-    if LandExpansionManager.is_cell_unlocked(cell) or LandExpansionManager.is_tile_owned(tile):
-        return false
-    if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+    if absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE:
         return false
     if _world.has_method("_coastline") and position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE:
         return false
-    if absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE:
+    var cell := Vector2i(floori(position.x / BuildManager.GRID_SIZE), floori(position.z / BuildManager.GRID_SIZE))
+    if _blocked_road_cells.has(cell):
         return false
-    if _road_system != null:
-        var roads: Dictionary = _road_system.get("roads")
-        for dx in range(-2, 3):
-            for dz in range(-2, 3):
-                if roads.has(cell + Vector2i(dx, dz)):
-                    return false
-    if BuildManager.building_at_cell(cell) != null:
-        return false
-    return true
+    if _valid_cell_cache.has(cell):
+        return bool(_valid_cell_cache[cell])
+    var tile := LandExpansionManager.get_tile_for_cell(cell)
+    var valid := true
+    if tile.x < LandExpansionManager.EXPANSION_MIN_TILE_X or tile.x > LandExpansionManager.EXPANSION_MAX_TILE_X:
+        valid = false
+    elif tile.y < LandExpansionManager.EXPANSION_MIN_TILE_Y or tile.y > LandExpansionManager.EXPANSION_MAX_TILE_Y:
+        valid = false
+    elif LandExpansionManager.is_cell_unlocked(cell) or LandExpansionManager.is_tile_owned(tile):
+        valid = false
+    elif not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
+        valid = false
+    elif BuildManager.building_at_cell(cell) != null:
+        valid = false
+    _valid_cell_cache[cell] = valid
+    return valid
 
 func _edge_acceptance(position: Vector3) -> float:
     var edge_distance := minf(
@@ -199,27 +234,48 @@ func _register_spatial_point(point: Vector3, spatial_hash: Dictionary) -> void:
 
 func _place_locked_foliage() -> void:
     _rng.seed = WORLD_SEED
+    var low := GraphicsSettingsManager.quality == "low"
+    var target_clusters := LOW_TARGET_CLUSTERS if low else BALANCED_TARGET_CLUSTERS
+    var max_instances := LOW_MAX_INSTANCES if low else BALANCED_MAX_INSTANCES
     var clusters: Array[Vector2] = []
-    var attempts := TARGET_CLUSTERS * 18
-    while clusters.size() < TARGET_CLUSTERS and attempts > 0:
+    var cluster_hash: Dictionary = {}
+    var attempts := target_clusters * 12
+    var attempts_since_yield := 0
+    while clusters.size() < target_clusters and attempts > 0:
         attempts -= 1
-        var center := Vector2(_rng.randf_range(FOREST_BOUNDS.position.x, FOREST_BOUNDS.end.x), _rng.randf_range(FOREST_BOUNDS.position.y, FOREST_BOUNDS.end.y))
+        attempts_since_yield += 1
+        var center := Vector2(
+            _rng.randf_range(FOREST_BOUNDS.position.x, FOREST_BOUNDS.end.x),
+            _rng.randf_range(FOREST_BOUNDS.position.y, FOREST_BOUNDS.end.y)
+        )
         if not _is_valid_locked_position(Vector3(center.x, 0.0, center.y)):
             continue
+        var hash_cell := Vector2i(floori(center.x / CLUSTER_SPACING), floori(center.y / CLUSTER_SPACING))
         var separated := true
-        for existing in clusters:
-            if center.distance_squared_to(existing) < CLUSTER_SPACING * CLUSTER_SPACING:
-                separated = false
+        for dx in range(-1, 2):
+            for dz in range(-1, 2):
+                var neighbors: Array = cluster_hash.get(hash_cell + Vector2i(dx, dz), [])
+                for neighbor in neighbors:
+                    if center.distance_squared_to(neighbor) < CLUSTER_SPACING * CLUSTER_SPACING:
+                        separated = false
+                        break
+                if not separated:
+                    break
+            if not separated:
                 break
         if separated:
             clusters.append(center)
+            if not cluster_hash.has(hash_cell):
+                cluster_hash[hash_cell] = []
+            cluster_hash[hash_cell].append(center)
+        if attempts_since_yield >= 240:
+            attempts_since_yield = 0
+            await get_tree().process_frame
 
     var spatial_hash: Dictionary = {}
     var species_positions := {"conifer": [], "broadleaf": [], "shrub": []}
-    var low_density := 0.42 if GraphicsSettingsManager.quality == "low" else 1.0
-    var max_instances := int(float(MAX_CANDIDATES) * low_density)
     var accepted_count := 0
-
+    var clusters_since_yield := 0
     for center in clusters:
         if accepted_count >= max_instances:
             break
@@ -238,15 +294,18 @@ func _place_locked_foliage() -> void:
                 continue
             _register_spatial_point(point, spatial_hash)
             accepted_count += 1
-
             var species := dominant_species
             if _rng.randf() > 0.68:
                 var secondary_roll := _rng.randf()
                 species = "conifer" if secondary_roll < 0.40 else ("broadleaf" if secondary_roll < 0.84 else "shrub")
             species_positions[species].append(point)
+        clusters_since_yield += 1
+        if clusters_since_yield >= PLACEMENT_YIELD_INTERVAL:
+            clusters_since_yield = 0
+            await get_tree().process_frame
 
     for species in ["conifer", "broadleaf", "shrub"]:
-        _write_instances(species, species_positions[species])
+        await _write_instances(species, species_positions[species])
 
 func _write_instances(species: String, positions: Array) -> void:
     var batch: MultiMeshInstance3D = _instances[species]
@@ -275,11 +334,14 @@ func _write_instances(species: String, positions: Array) -> void:
         var crown_height_inverse := 1.0 / crown_height
         var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else 0.42)
         multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height_inverse, 1.0))
+        if (i + 1) % INSTANCE_WRITE_YIELD_INTERVAL == 0:
+            await get_tree().process_frame
 
 func _on_quality_changed(quality: String, preset: Dictionary) -> void:
     var low := quality == "low"
     if low != _last_low_quality:
         _last_low_quality = low
+        _valid_cell_cache.clear()
         _place_locked_foliage()
     for species in ["conifer", "broadleaf", "shrub"]:
         var material: ShaderMaterial = _materials[species]
@@ -288,4 +350,4 @@ func _on_quality_changed(quality: String, preset: Dictionary) -> void:
         material.set_shader_parameter("gust_strength", 0.16 if low else 0.28)
         material.set_shader_parameter("wind_enabled", 0.0 if bool(preset.get("foliage_wind_disabled", false)) else 1.0)
         var batch: MultiMeshInstance3D = _instances[species]
-        batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
