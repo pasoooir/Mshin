@@ -5,22 +5,27 @@ const WIND_SHADER: Shader = preload("res://shaders/foliage_wind.gdshader")
 const WORLD_SEED := 731_947
 const MIN_TREE_SPACING := 4.8
 const CLUSTER_SPACING := 19.0
+const TARGET_CLUSTERS := 260
 const MAX_CANDIDATES := 1900
+const BEACH_CLEARANCE := 8.0
 const HIGHWAY_MIN_CELL_X := -35
 const HIGHWAY_MAX_CELL_X := -24
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_CLEARANCE := 18.0
+const FOREST_BOUNDS := Rect2(-408.0, -310.0, 496.0, 620.0)
+const EDGE_FADE_WIDTH := 34.0
 
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
 var _world: Node3D
 var _road_system: Node
 var _rng := RandomNumberGenerator.new()
+var _last_low_quality := false
 
 func build(world: Node3D) -> void:
     _world = world
     _road_system = world.get_parent().get_node_or_null("RoadSystem")
-    _rng.seed = WORLD_SEED
+    _last_low_quality = GraphicsSettingsManager.quality == "low"
     _build_species_meshes()
     _place_locked_foliage()
     if GraphicsSettingsManager.has_signal("quality_changed"):
@@ -77,9 +82,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
     trunk.height = 2.0 if species == "conifer" else (2.35 if species == "broadleaf" else 0.42)
     if species != "shrub":
         _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, trunk.height * 0.5, 0.0)))
-    var leaves := StandardMaterial3D.new()
-    leaves.albedo_color = Color.WHITE
-    leaves.vertex_color_use_as_albedo = true
+
     var crown: Mesh
     var crown_transform := Transform3D.IDENTITY
     match species:
@@ -102,6 +105,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
             bush.height = 0.9
             crown = bush
             crown_transform = Transform3D(Basis.from_scale(Vector3(1.25, 0.68, 1.08)), Vector3(0.0, 0.36, 0.0))
+
     var leaf_tool := SurfaceTool.new()
     leaf_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
     leaf_tool.append_from(crown, 0, crown_transform)
@@ -124,6 +128,8 @@ func _is_valid_locked_position(position: Vector3) -> bool:
         return false
     if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
         return false
+    if _world.has_method("_coastline") and position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE:
+        return false
     if cell.x >= HIGHWAY_MIN_CELL_X and cell.x <= HIGHWAY_MAX_CELL_X:
         return false
     if absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE:
@@ -138,37 +144,81 @@ func _is_valid_locked_position(position: Vector3) -> bool:
         return false
     return true
 
+func _edge_acceptance(position: Vector3) -> float:
+    var edge_distance := minf(
+        minf(position.x - FOREST_BOUNDS.position.x, FOREST_BOUNDS.end.x - position.x),
+        minf(position.z - FOREST_BOUNDS.position.y, FOREST_BOUNDS.end.y - position.z)
+    )
+    return clampf(edge_distance / EDGE_FADE_WIDTH, 0.28, 1.0)
+
+func _is_spaced_from_neighbors(point: Vector3, spatial_hash: Dictionary) -> bool:
+    var cell := Vector2i(floori(point.x / MIN_TREE_SPACING), floori(point.z / MIN_TREE_SPACING))
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            var key := cell + Vector2i(dx, dz)
+            if not spatial_hash.has(key):
+                continue
+            var neighbors: Array = spatial_hash[key]
+            for other in neighbors:
+                var other_point: Vector2 = other
+                if Vector2(point.x - other_point.x, point.z - other_point.y).length_squared() < MIN_TREE_SPACING * MIN_TREE_SPACING:
+                    return false
+    return true
+
+func _register_spatial_point(point: Vector3, spatial_hash: Dictionary) -> void:
+    var cell := Vector2i(floori(point.x / MIN_TREE_SPACING), floori(point.z / MIN_TREE_SPACING))
+    if not spatial_hash.has(cell):
+        spatial_hash[cell] = []
+    spatial_hash[cell].append(Vector2(point.x, point.z))
+
 func _place_locked_foliage() -> void:
+    _rng.seed = WORLD_SEED
     var clusters: Array[Vector2] = []
-    for _i in range(260):
-        var x := _rng.randf_range(-408.0, 88.0)
-        var z := _rng.randf_range(-310.0, 310.0)
-        if _is_valid_locked_position(Vector3(x, 0.0, z)):
-            clusters.append(Vector2(x, z))
-    var accepted: Array[Vector3] = []
+    var attempts := TARGET_CLUSTERS * 18
+    while clusters.size() < TARGET_CLUSTERS and attempts > 0:
+        attempts -= 1
+        var center := Vector2(_rng.randf_range(FOREST_BOUNDS.position.x, FOREST_BOUNDS.end.x), _rng.randf_range(FOREST_BOUNDS.position.y, FOREST_BOUNDS.end.y))
+        if not _is_valid_locked_position(Vector3(center.x, 0.0, center.y)):
+            continue
+        var separated := true
+        for existing in clusters:
+            if center.distance_squared_to(existing) < CLUSTER_SPACING * CLUSTER_SPACING:
+                separated = false
+                break
+        if separated:
+            clusters.append(center)
+
+    var spatial_hash: Dictionary = {}
     var species_positions := {"conifer": [], "broadleaf": [], "shrub": []}
     var low_density := 0.42 if GraphicsSettingsManager.quality == "low" else 1.0
+    var max_instances := int(float(MAX_CANDIDATES) * low_density)
+    var accepted_count := 0
+
     for center in clusters:
+        if accepted_count >= max_instances:
+            break
+        var dominant_roll := _rng.randf()
+        var dominant_species := "conifer" if dominant_roll < 0.46 else ("broadleaf" if dominant_roll < 0.88 else "shrub")
         var count := _rng.randi_range(3, 7)
         for _j in range(count):
-            if float(accepted.size()) >= float(MAX_CANDIDATES) * low_density:
+            if accepted_count >= max_instances:
                 break
             var angle := _rng.randf_range(0.0, TAU)
             var radius := sqrt(_rng.randf()) * _rng.randf_range(4.0, 11.5)
             var point := Vector3(center.x + cos(angle) * radius, 0.0, center.y + sin(angle) * radius)
-            if not _is_valid_locked_position(point):
+            if not _is_valid_locked_position(point) or _rng.randf() > _edge_acceptance(point):
                 continue
-            var spaced := true
-            for other in accepted:
-                if Vector2(point.x - other.x, point.z - other.z).length() < MIN_TREE_SPACING:
-                    spaced = false
-                    break
-            if not spaced:
+            if not _is_spaced_from_neighbors(point, spatial_hash):
                 continue
-            accepted.append(point)
-            var roll := _rng.randf()
-            var species := "conifer" if roll < 0.43 else ("broadleaf" if roll < 0.82 else "shrub")
+            _register_spatial_point(point, spatial_hash)
+            accepted_count += 1
+
+            var species := dominant_species
+            if _rng.randf() > 0.68:
+                var secondary_roll := _rng.randf()
+                species = "conifer" if secondary_roll < 0.40 else ("broadleaf" if secondary_roll < 0.84 else "shrub")
             species_positions[species].append(point)
+
     for species in ["conifer", "broadleaf", "shrub"]:
         _write_instances(species, species_positions[species])
 
@@ -185,6 +235,7 @@ func _write_instances(species: String, positions: Array) -> void:
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
         basis = basis.scaled(Vector3(base_scale, height_scale, base_scale))
         multimesh.set_instance_transform(i, Transform3D(basis, point))
+
         var palette: Array[Color] = []
         match species:
             "conifer":
@@ -194,10 +245,15 @@ func _write_instances(species: String, positions: Array) -> void:
             _:
                 palette = [Color("#47734A"), Color("#5D8550"), Color("#6F9256"), Color("#3E6848")]
         multimesh.set_instance_color(i, palette[_rng.randi_range(0, palette.size() - 1)])
-        multimesh.set_instance_custom_data(i, Color(_rng.randf(), 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else 0.42), 0.0, 1.0))
+        var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else 0.81)
+        var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else 0.42)
+        multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height, 1.0))
 
-func _on_quality_changed(_quality: String, preset: Dictionary) -> void:
-    var low := _quality == "low"
+func _on_quality_changed(quality: String, preset: Dictionary) -> void:
+    var low := quality == "low"
+    if low != _last_low_quality:
+        _last_low_quality = low
+        _place_locked_foliage()
     for species in ["conifer", "broadleaf", "shrub"]:
         var material: ShaderMaterial = _materials[species]
         material.set_shader_parameter("wind_amplitude", 0.055 if low else 0.12)
