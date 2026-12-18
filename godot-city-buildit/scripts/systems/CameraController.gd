@@ -780,7 +780,7 @@ func _advance_pending_pinch_update() -> void:
 		_flush_pending_pinch_update(true)
 
 
-func _flush_pending_pinch_update(force: bool = false) -> void:
+func _flush_pending_pinch_update(force: bool = true) -> void:
 	if not _pinch_update_pending:
 		return
 	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_frames_waited < PINCH_PAIR_GRACE_FRAMES:
