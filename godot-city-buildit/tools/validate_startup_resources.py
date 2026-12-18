@@ -17,7 +17,7 @@ def main() -> int:
     if start < 0:
         errors.append("WorldPresentation.gd is missing _create_natural_ground_material().")
     else:
-        end = world.find("\\nfunc ", start + 1)
+        end = world.find("\nfunc ", start + 1)
         block = world[start:end if end >= 0 else len(world)]
         if "NoiseTexture2D.new()" in block or "albedo_texture" in block:
             errors.append("WorldPresentation.gd:_create_natural_ground_material must remain untextured.")
