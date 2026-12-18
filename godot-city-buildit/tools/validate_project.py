@@ -963,7 +963,7 @@ for contract in [
     if contract not in level_up_source:
         errors.append(f"Level-up celebration must remain input-transparent: {contract}")
 
-# Visual-quality contracts: local Build SVGs, hidden roof labels, grounded trees and shared shadows.
+# Visual-quality contracts: local Build SVGs, hidden roof labels, and shared shadows; vegetation is intentionally absent.
 building_source = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
 # The Building Supplies shop is the first detailed, colour-separated commercial hero asset.
 for visual_contract in [
@@ -1003,7 +1003,7 @@ for visual_contract in [
     "Large warm windows with luminous inner panes",
     "Two-plane pitched roof with saturated red tiles",
     "Emissive wall sconces",
-    "Flower boxes, tiny shrubs and a colourful front garden edge",
+    "Emissive wall sconces",
 ]:
     if visual_contract not in building_source:
         errors.append(f"Level-one residential villa visual contract is missing: {visual_contract}")
@@ -1196,7 +1196,7 @@ for identity_contract in [
     'func _build_park(w: float, d: float, color: Color, stage: int = 1) -> void:',
     "if stage >= 6:",
     "_build_service_stage_architecture",
-    'a paved entry, crossing path, planted beds, seating and',
+    'a paved entry, crossing path, empty hardscape beds, seating and',
 ]:
     if identity_contract not in building_source:
         errors.append(f"Building identity visual contract is missing: {identity_contract}")
