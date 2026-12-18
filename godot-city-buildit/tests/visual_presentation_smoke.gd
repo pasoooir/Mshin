@@ -333,73 +333,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	var vegetation_start := nature_world_source.find("func _build_unpurchased_land_vegetation()")
-	var vegetation_end := nature_world_source.find("\n\nfunc _build_terrain(", vegetation_start)
-	var vegetation_builder_source := nature_world_source.substr(vegetation_start, vegetation_end - vegetation_start) if vegetation_start >= 0 and vegetation_end > vegetation_start else ""
-	for vegetation_contract in [
-		"LandExpansionManager._is_tile_in_bounds(tile)",
-		"LandExpansionManager.is_tile_owned(tile)",
-		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
-		"_is_owned_plot_or_terrain_buffer(x, z)",
-		"_is_permanent_highway_footprint(x, z)",
-		"_is_city_road_footprint(x, z)",
-		"LockedLandGrassBatch",
-		"LockedLandShrubBatch",
-		"LockedLandBroadCanopyTreeBatch",
-		"range(0, 16, detail_stride)",
-		"posmod(candidate_index, 3)",
-		"posmod(candidate_index, 32)",
-		"_create_locked_land_grass_tuft_mesh()"
-	]:
-		if not vegetation_builder_source.contains(vegetation_contract):
-			push_error("[VisualPresentationSmoke] Unpurchased-land vegetation safety contract is missing: " + vegetation_contract)
-			get_tree().quit(1)
-			return
-	var grass_tuft_start := nature_world_source.find("func _create_locked_land_grass_tuft_mesh()")
-	var grass_tuft_end := nature_world_source.find("\n\nfunc _build_unpurchased_land_vegetation()", grass_tuft_start)
-	var grass_tuft_source := nature_world_source.substr(grass_tuft_start, grass_tuft_end - grass_tuft_start) if grass_tuft_start >= 0 and grass_tuft_end > grass_tuft_start else ""
-	if not grass_tuft_source.contains("for blade_index in range(9)") or not grass_tuft_source.contains("surface.add_vertex(tip)") or not grass_tuft_source.contains("blade_palette"):
-		push_error("[VisualPresentationSmoke] Groundcover must use a broad nine-blade groundcover clump rather than isolated box markers")
-		get_tree().quit(1)
-		return
-	var shrub_mesh_start := nature_world_source.find("func _create_locked_land_shrub_mesh()")
-	var shrub_mesh_end := nature_world_source.find("\n\nfunc _create_locked_land_tree_mesh(", shrub_mesh_start)
-	var shrub_mesh_source := nature_world_source.substr(shrub_mesh_start, shrub_mesh_end - shrub_mesh_start) if shrub_mesh_start >= 0 and shrub_mesh_end > shrub_mesh_start else ""
-	if not shrub_mesh_source.contains("for leaf_index in range(48)") or not shrub_mesh_source.contains("_append_locked_land_leaf") or not shrub_mesh_source.contains("surface.generate_normals()") or not vegetation_builder_source.contains("_create_locked_land_shrub_mesh()"):
-		push_error("[VisualPresentationSmoke] Shrubs must use a dense irregular pointed-leaf mesh, not spherical lumps")
-		get_tree().quit(1)
-		return
-	var tree_mesh_start := nature_world_source.find("func _create_locked_land_tree_mesh(species: int)")
-	var tree_mesh_end := nature_world_source.find("\n\nfunc _build_unpurchased_land_vegetation()", tree_mesh_start)
-	var tree_mesh_source := nature_world_source.substr(tree_mesh_start, tree_mesh_end - tree_mesh_start) if tree_mesh_start >= 0 and tree_mesh_end > tree_mesh_start else ""
-	for tree_contract in ["match species", "Broad, multi-stem grove canopy", "Tall, narrow poplar-like crown", "Rounded, dense deciduous crown", "Open, irregular branching tree", "_append_locked_land_branch", "_append_locked_land_leaf", "leaf_count := 100"]:
-		if not tree_mesh_source.contains(tree_contract):
-			push_error("[VisualPresentationSmoke] One of the four natural tree silhouettes is missing: " + tree_contract)
-			get_tree().quit(1)
-			return
-	for tree_batch_name in ["LockedLandBroadCanopyTreeBatch", "LockedLandColumnarTreeBatch", "LockedLandRoundTreeBatch", "LockedLandOpenBranchTreeBatch"]:
-		if not vegetation_builder_source.contains(tree_batch_name):
-			push_error("[VisualPresentationSmoke] A required tree species MultiMesh batch is missing: " + tree_batch_name)
-			get_tree().quit(1)
-			return
-	if vegetation_builder_source.contains("SphereMesh.new()") or tree_mesh_source.contains("SphereMesh.new()"):
-		push_error("[VisualPresentationSmoke] Locked-land shrubs and trees must not regress to spherical foliage primitives")
-		get_tree().quit(1)
-		return
-	if not vegetation_builder_source.contains("var detail_stride := 3 if _is_low_graphics() else 2"):
-		push_error("[VisualPresentationSmoke] Locked-land vegetation candidate spacing must cap full-quality density at a 2 m grid and low-quality at 3 m")
-		get_tree().quit(1)
-		return
-	if not vegetation_builder_source.contains("Vector3(1.7, 1.25, 1.7)") or not vegetation_builder_source.contains("Vector3(1.45, 1.25, 1.45)"):
-		push_error("[VisualPresentationSmoke] Groundcover and shrubs must retain enough physical scale to read as plants at the default city camera distance")
-		get_tree().quit(1)
-		return
-	if not nature_world_source.contains("randomize_instances: bool = false") or not nature_world_source.contains("Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))"):
-		push_error("[VisualPresentationSmoke] Locked-land vegetation must retain deterministic per-instance rotation and scale variation")
-		get_tree().quit(1)
-		return
-	if not nature_world_source.contains("_build_unpurchased_land_vegetation()") or not nature_world_source.contains("if is_presentation_ready:"):
-		push_error("[VisualPresentationSmoke] Vegetation must build after save restoration and refresh after land ownership changes")
+	if nature_world_source.contains("_build_unpurchased_land_vegetation()") or nature_world_source.contains("LockedLandGrassBatch") or nature_world_source.contains("LockedLandShrubBatch"):
+		push_error("[VisualPresentationSmoke] Rejected procedural locked-land foliage must not be spawned in the live world")
 		get_tree().quit(1)
 		return
 
