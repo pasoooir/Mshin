@@ -1167,6 +1167,7 @@ jobs:
             foliageGameUrl.searchParams.delete(key);
           }
           foliageGameUrl.searchParams.set('foliage_acceptance', '1');
+          foliageGameUrl.searchParams.set('foliage_zoom', '110');
           await gameFrame.evaluate((frame, src) => { frame.src = src; }, foliageGameUrl.toString());
           await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
           await page.waitForFunction(() => {
@@ -1193,7 +1194,35 @@ jobs:
             || lockedLandFoliageState.runtime?.wind_enabled !== true) {
             throw new Error('Locked-land foliage did not produce a visible wind-enabled MultiMesh cluster: ' + JSON.stringify(lockedLandFoliageState));
           }
-          await capture('artifacts/visual-acceptance/foliage-locked-land-cluster.png');
+          await capture('artifacts/visual-acceptance/foliage-normal-distance.png');
+
+          // Repeat the same deterministic locked-land cluster at the two
+          // closer production zoom limits; no close-up-only acceptance is allowed.
+          for (const foliageView of [
+            { label: 'medium-distance', zoom: 70 },
+            { label: 'close-up', zoom: 45 }
+          ]) {
+            const viewUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+            viewUrl.searchParams.set('foliage_acceptance', '1');
+            viewUrl.searchParams.set('foliage_zoom', String(foliageView.zoom));
+            await gameFrame.evaluate((frame, src) => { frame.src = src; }, viewUrl.toString());
+            await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+            await page.waitForFunction((zoom) => {
+              const frame = document.getElementById('game-frame');
+              const childWindow = frame?.contentWindow;
+              const params = new URLSearchParams(childWindow?.location?.search || '');
+              const history = childWindow?.__mshinLoadingHistory || [];
+              const state = childWindow?.__mshinLockedLandFoliageState;
+              return params.get('foliage_zoom') === String(zoom)
+                && params.get('foliage_acceptance') === '1'
+                && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+                && state?.ready === true && state.instance_count >= 20
+                && state.grass_count > 0 && state.wind_enabled === true;
+            }, foliageView.zoom, { timeout: 90000, polling: 100 });
+            await page.waitForTimeout(900);
+            await capture('artifacts/visual-acceptance/foliage-' + foliageView.label + '.png');
+            stageLog('captured foliage view: ' + foliageView.label + ' at zoom ' + foliageView.zoom);
+          }
 
           const readFoliageMotionPixels = async () => mobileCanvas.evaluate(canvas => {
             const sourceX = Math.floor(canvas.width * 0.25);
@@ -1244,13 +1273,13 @@ jobs:
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'real locked-land MultiMesh cluster focus and three live vertex-wind frames'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
             skyVisualMetrics,
             weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
             highwayLightingCaptures: highwayLightingCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'highway-' + item.label + '.png' })),
-            lockedLandFoliage: { ...lockedLandFoliageState.runtime, changedPixels: foliageChangedPixels, clusterCapture: 'foliage-locked-land-cluster.png', swayFrames: ['foliage-sway-frame-1.png', 'foliage-sway-frame-2.png', 'foliage-sway-frame-3.png'] },
+            lockedLandFoliage: { ...lockedLandFoliageState.runtime, changedPixels: foliageChangedPixels, clusterCapture: 'foliage-normal-distance.png', mediumCapture: 'foliage-medium-distance.png', closeCapture: 'foliage-close-up.png', swayFrames: ['foliage-sway-frame-1.png', 'foliage-sway-frame-2.png', 'foliage-sway-frame-3.png'] },
             note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
 
           }, null, 2));
