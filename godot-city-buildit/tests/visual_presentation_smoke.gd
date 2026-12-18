@@ -356,16 +356,17 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	for scale_contract in [
-		"_rng.randf_range(1.30, 1.62)",
-		"_rng.randf_range(1.68, 2.02)",
-		"_rng.randf_range(1.34, 1.68)",
-		"_rng.randf_range(1.58, 1.92)",
-		"_rng.randf_range(1.48, 1.86)",
+		"_rng.randf_range(1.75, 2.00)",
+		"_rng.randf_range(2.20, 2.50)",
+		"_rng.randf_range(1.75, 2.05)",
+		"_rng.randf_range(2.10, 2.40)",
+		"_rng.randf_range(1.75, 2.05)",
 		"func _make_grass_mesh()",
 		"func _is_valid_locked_footprint(position: Vector3, species: String)",
+		"var spread := 0.90 * (1.0 - float(level) * 0.13)",
 		"if not _is_valid_locked_footprint(point, species)",
 		"footprint_radius := 2.6",
-		"1.75 if species == \"conifer\"",
+		"2.7 if species == \"conifer\"",
 		"for blade_index in range(9)",
 		"var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08]",
 		"var width := 0.19",
