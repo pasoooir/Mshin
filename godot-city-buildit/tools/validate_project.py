@@ -316,6 +316,7 @@ for foliage_contract in [
     "_rng.randf_range(1.48, 1.86)",
     "if _is_valid_locked_position(grass_point)",
     'species_positions["grass"].append(grass_point)',
+    'batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low or species == "grass"',
 ]:
     if foliage_contract not in foliage_source:
         errors.append(f"Locked-land foliage contract is missing: {foliage_contract}")
