@@ -724,7 +724,7 @@ func _ready() -> void:
 	sandy_beach_mesh = null
 	shoreline_foam_mesh = null
 	print("[VisualPresentationSmoke] cleanup: standalone validation meshes released")
-	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
+	print("[VisualPresentationSmoke] cleanup: vegetation-free terrain validation complete")
 	# Free the two off-tree/root Node3D instances synchronously. queue_free()
 	# defers deletion until after process_frame; quitting in the same coroutine
 	# otherwise leaves both Nodes in ObjectDB at process exit.
