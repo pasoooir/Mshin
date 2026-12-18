@@ -48,6 +48,7 @@ var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
 var _pending_tunnel_acceptance: bool = false
 var _pending_tunnel_acceptance_direction: float = 0.0
+var _foliage_acceptance_enabled: bool = false
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 const CAMERA_ANGLE_SMOOTHING := 10.0
@@ -87,6 +88,8 @@ func _ready() -> void:
 	if acceptance_query.contains("highway_acceptance=1"):
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
+	if acceptance_query.contains("foliage_acceptance=1"):
+		_foliage_acceptance_enabled = true
 	if acceptance_query.contains("tunnel_north_acceptance=1"):
 		_pending_tunnel_acceptance = true
 		_pending_tunnel_acceptance_direction = -1.0
@@ -133,6 +136,27 @@ func _focus_sky_acceptance() -> void:
 	camera.look_at(camera.global_position + view_direction * 1000.0, Vector3.UP)
 	camera.fov = 110.0
 	print("[SkyVisualAcceptanceCamera] hours=%.2f azimuth=%.2f elevation=%.2f fov=110.00 body=%s" % [hours, target_azimuth, rad_to_deg(target_elevation), "moon" if is_moon_view else "sun"])
+
+func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom: float = 28.0) -> void:
+	# CI-only deterministic framing for a real generated locked-land cluster.
+	# The production camera pose and controls are untouched without the query flag.
+	if not _foliage_acceptance_enabled:
+		return
+	_cancel_focus_transition(true)
+	global_position = _clamp_world_target(Vector3(target_position.x, global_position.y, target_position.z))
+	focus_target = global_position
+	current_zoom = clampf(target_zoom, min_zoom, max_zoom)
+	focus_zoom_target = -1.0
+	camera_pitch_degrees = 42.0
+	_tilt_target_degrees = 42.0
+	orbit_pivot.rotation_degrees.y = -45.0
+	_orbit_target_degrees = -45.0
+	is_focus_animating = false
+	pan_velocity = Vector2.ZERO
+	camera.fov = 62.0
+	_update_camera_transform()
+	print("[LockedLandFoliageAcceptanceCamera] target=", target_position, " zoom=", current_zoom)
+
 
 func _focus_highway_acceptance() -> void:
 	# CI-only deterministic view: align the camera with the motorway axis.
