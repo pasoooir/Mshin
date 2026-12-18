@@ -11,8 +11,8 @@ varying vec3 instance_tint;
 void vertex() {
     float phase = INSTANCE_CUSTOM.x * 6.2831853;
     float species_gain = INSTANCE_CUSTOM.y;
-    float crown_height = max(INSTANCE_CUSTOM.z, 0.001);
-    float height_weight = clamp(VERTEX.y / crown_height, 0.0, 1.0);
+    float crown_height_inverse = max(INSTANCE_CUSTOM.z, 0.001);
+    float height_weight = clamp(VERTEX.y * crown_height_inverse, 0.0, 1.0);
     float envelope = height_weight * height_weight * (0.72 + 0.28 * height_weight);
 
     float gust = 1.0 + sin(TIME * 0.19 + phase * 0.31) * gust_strength;
