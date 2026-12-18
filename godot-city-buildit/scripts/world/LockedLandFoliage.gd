@@ -107,80 +107,125 @@ func _append_surface(target: ArrayMesh, source: Mesh, material: Material, transf
     target.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     target.surface_set_material(surface, material)
 
+func _append_organic_blob(tool: SurfaceTool, center: Vector3, scale: Vector3, seed: float, first_vertex: int, rings: int = 7, segments: int = 12) -> int:
+    for ring in range(rings + 1):
+        var latitude := PI * float(ring) / float(rings)
+        var sin_latitude := sin(latitude)
+        var cos_latitude := cos(latitude)
+        for segment in range(segments + 1):
+            var longitude := TAU * float(segment) / float(segments)
+            var organic := 1.0
+            organic += 0.105 * sin(3.0 * longitude + seed) * sin_latitude * sin_latitude
+            organic += 0.065 * cos(5.0 * longitude - seed * 1.7) * sin_latitude * sin_latitude
+            organic += 0.045 * sin(2.0 * latitude + seed)
+            var vertex := Vector3(
+                cos(longitude) * sin_latitude * scale.x,
+                cos_latitude * scale.y,
+                sin(longitude) * sin_latitude * scale.z
+            ) * organic
+            tool.add_vertex(center + vertex)
+    var row_width := segments + 1
+    for ring in range(rings):
+        for segment in range(segments):
+            var a := first_vertex + ring * row_width + segment
+            var b := a + row_width
+            tool.add_index(a)
+            tool.add_index(b)
+            tool.add_index(a + 1)
+            tool.add_index(a + 1)
+            tool.add_index(b)
+            tool.add_index(b + 1)
+    return first_vertex + (rings + 1) * (segments + 1)
+
+
+func _append_branch(target: ArrayMesh, bark: Material, start_point: Vector3, end_point: Vector3, radius: float) -> void:
+    var direction := end_point - start_point
+    var length := direction.length()
+    if length < 0.08:
+        return
+    var branch := CylinderMesh.new()
+    branch.top_radius = maxf(radius * 0.12, 0.012)
+    branch.bottom_radius = radius
+    branch.height = length
+    branch.radial_segments = 6
+    var y_axis := direction / length
+    var x_axis := Vector3.UP.cross(y_axis).normalized()
+    if x_axis.length_squared() < 0.001:
+        x_axis = Vector3.RIGHT
+    var z_axis := x_axis.cross(y_axis).normalized()
+    var basis := Basis(x_axis, y_axis, z_axis)
+    _append_surface(target, branch, bark, Transform3D(basis, (start_point + end_point) * 0.5))
+
+
 func _make_tree_mesh(species: String) -> ArrayMesh:
     var result := ArrayMesh.new()
     var bark := StandardMaterial3D.new()
     bark.albedo_color = Color("#594333")
     bark.roughness = 1.0
 
-    if species != "shrub":
+    var foliage := SurfaceTool.new()
+    foliage.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var foliage_vertex_count := 0
+
+    if species == "conifer":
         var trunk := CylinderMesh.new()
-        trunk.top_radius = 0.075 if species == "conifer" else 0.11
-        trunk.bottom_radius = 0.15 if species == "conifer" else 0.17
-        trunk.height = 2.05 if species == "conifer" else 2.25
+        trunk.top_radius = 0.035
+        trunk.bottom_radius = 0.17
+        trunk.height = 3.55
+        trunk.radial_segments = 7
+        _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.775, 0.0)))
+        # Irregular branch whorls break the stacked-cone silhouette.
+        for level in range(5):
+            var y := 0.85 + float(level) * 0.49
+            var spread := 0.72 * (1.0 - float(level) * 0.13)
+            for arm in range(5):
+                var angle := TAU * float(arm) / 5.0 + float(level) * 0.43
+                var start_point := Vector3(cos(angle) * 0.035, y, sin(angle) * 0.035)
+                var end_point := Vector3(cos(angle) * spread, y + 0.24, sin(angle) * spread)
+                _append_branch(result, bark, start_point, end_point, 0.045 - float(level) * 0.004)
+                foliage_vertex_count = _append_organic_blob(foliage, end_point, Vector3(spread * 0.43, 0.25, spread * 0.43), angle + float(level), foliage_vertex_count, 5, 9)
+        foliage_vertex_count = _append_organic_blob(foliage, Vector3(0.0, 2.85, 0.0), Vector3(0.39, 0.92, 0.39), 1.7, foliage_vertex_count, 8, 12)
+    elif species == "broadleaf":
+        var trunk := CylinderMesh.new()
+        trunk.top_radius = 0.065
+        trunk.bottom_radius = 0.19
+        trunk.height = 2.65
         trunk.radial_segments = 8
-        _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, trunk.height * 0.5, 0.0)))
+        _append_surface(result, trunk, bark, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.325, 0.0)))
+        for arm in range(6):
+            var angle := TAU * float(arm) / 6.0 + 0.24
+            var branch_start := Vector3(0.0, 1.65 + float(arm % 2) * 0.16, 0.0)
+            var branch_end := Vector3(cos(angle) * 0.92, 2.55 + float(arm % 3) * 0.13, sin(angle) * 0.92)
+            _append_branch(result, bark, branch_start, branch_end, 0.075)
+        # Overlapping, asymmetrical crown masses create a broken natural canopy.
+        var crown_centers := [
+            Vector3(0.0, 2.93, 0.0),
+            Vector3(-0.54, 2.72, 0.13),
+            Vector3(0.48, 2.78, -0.21),
+            Vector3(0.12, 2.68, 0.58),
+            Vector3(-0.18, 2.66, -0.57),
+            Vector3(0.67, 2.55, 0.39)
+        ]
+        for i in range(crown_centers.size()):
+            var offset := float(i) * 1.31
+            var crown_scale := Vector3(0.56, 0.53, 0.58) if i == 0 else Vector3(0.48, 0.43, 0.49)
+            foliage_vertex_count = _append_organic_blob(foliage, crown_centers[i], crown_scale, offset + 0.8, foliage_vertex_count, 7, 11)
+    else:
+        var shrub_centers := [
+            Vector3(0.0, 0.43, 0.0),
+            Vector3(-0.35, 0.35, 0.14),
+            Vector3(0.31, 0.37, -0.19),
+            Vector3(0.08, 0.32, 0.36)
+        ]
+        for i in range(shrub_centers.size()):
+            foliage_vertex_count = _append_organic_blob(foliage, shrub_centers[i], Vector3(0.42, 0.34, 0.44), float(i) * 2.17, foliage_vertex_count, 6, 10)
 
-    # Compose each species from several low-poly lobes/tiers in one mesh.
-    # This avoids the repeated single-cone/sphere silhouette while keeping
-    # exactly one MultiMesh batch and one foliage material per species.
-    var crown_tool := SurfaceTool.new()
-    crown_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-    match species:
-        "conifer":
-            var tiers := [
-                {"radius": 0.92, "height": 2.18, "y": 1.52},
-                {"radius": 0.72, "height": 1.82, "y": 2.05},
-                {"radius": 0.52, "height": 1.42, "y": 2.48}
-            ]
-            for tier in tiers:
-                var cone := CylinderMesh.new()
-                cone.top_radius = 0.025
-                cone.bottom_radius = float(tier["radius"])
-                cone.height = float(tier["height"])
-                cone.radial_segments = 9
-                cone.rings = 2
-                crown_tool.append_from(cone, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, float(tier["y"]), 0.0)))
-        "broadleaf":
-            var broadleaf_lobes := [
-                {"position": Vector3(0.0, 2.70, 0.0), "scale": Vector3(0.82, 0.72, 0.82)},
-                {"position": Vector3(-0.48, 2.53, 0.08), "scale": Vector3(0.62, 0.59, 0.66)},
-                {"position": Vector3(0.45, 2.58, -0.10), "scale": Vector3(0.67, 0.62, 0.62)},
-                {"position": Vector3(0.06, 2.56, 0.48), "scale": Vector3(0.61, 0.57, 0.62)},
-                {"position": Vector3(-0.08, 2.50, -0.47), "scale": Vector3(0.60, 0.56, 0.61)}
-            ]
-            for lobe in broadleaf_lobes:
-                var crown := SphereMesh.new()
-                crown.radius = 1.0
-                crown.height = 1.72
-                crown.radial_segments = 10
-                crown.rings = 6
-                var broadleaf_scale: Vector3 = lobe["scale"]
-                var broadleaf_position: Vector3 = lobe["position"]
-                crown_tool.append_from(crown, 0, Transform3D(Basis.from_scale(broadleaf_scale), broadleaf_position))
-        _:
-            var shrub_lobes := [
-                {"position": Vector3(0.0, 0.42, 0.0), "scale": Vector3(0.56, 0.46, 0.56)},
-                {"position": Vector3(-0.38, 0.34, 0.12), "scale": Vector3(0.43, 0.36, 0.45)},
-                {"position": Vector3(0.34, 0.36, -0.16), "scale": Vector3(0.45, 0.38, 0.43)}
-            ]
-            for lobe in shrub_lobes:
-                var bush := SphereMesh.new()
-                bush.radius = 1.0
-                bush.height = 0.9
-                bush.radial_segments = 9
-                bush.rings = 5
-                var shrub_scale: Vector3 = lobe["scale"]
-                var shrub_position: Vector3 = lobe["position"]
-                crown_tool.append_from(bush, 0, Transform3D(Basis.from_scale(shrub_scale), shrub_position))
-
-    crown_tool.generate_normals()
-    var leaf_arrays := crown_tool.commit_to_arrays()
-    if not leaf_arrays.is_empty() and not leaf_arrays[Mesh.ARRAY_VERTEX].is_empty():
-        var leaf_surface := result.get_surface_count()
-        result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, leaf_arrays)
-        result.surface_set_material(leaf_surface, _materials[species])
+    foliage.generate_normals()
+    var foliage_arrays := foliage.commit_to_arrays()
+    if not foliage_arrays.is_empty() and not foliage_arrays[Mesh.ARRAY_VERTEX].is_empty():
+        var surface := result.get_surface_count()
+        result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, foliage_arrays)
+        result.surface_set_material(surface, _materials[species])
     return result
 
 func _is_valid_locked_position(position: Vector3) -> bool:
