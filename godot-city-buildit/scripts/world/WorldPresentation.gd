@@ -94,8 +94,7 @@ func _ready() -> void:
 	_restore_sky_environment_contract()
 	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
-	# The city ground remains flat inside the build boundary; procedural grass,
-	# distant mountain ridges and coastal coconut palms are batched separately.
+	# The city ground and perimeter mountains remain free of vegetation meshes.
 	StartupProfiler.begin_stage("world.city_grid")
 	_build_city_grid()
 	StartupProfiler.end_stage("world.city_grid", {"children": get_child_count()})
@@ -112,7 +111,7 @@ func _ready() -> void:
 	_build_sandy_beach()
 	StartupProfiler.end_stage("world.beach")
 	await _yield_startup_frame("beach")
-	# Keep shoreline surface details alongside the separately batched palm canopy.
+	# Keep shoreline surface details independent of vegetation rendering.
 	StartupProfiler.begin_stage("world.shoreline_foam")
 	_build_shoreline_foam()
 	StartupProfiler.end_stage("world.shoreline_foam")
@@ -909,8 +908,7 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 
 func _create_natural_ground_material() -> StandardMaterial3D:
 	# The city ground is intentionally flat and untextured. Avoid generating
-	# a 512x512 NoiseTexture2D at startup; grass variation belongs to 3D
-	# vegetation instances, not a screen-filling ground texture.
+	# a 512x512 NoiseTexture2D at startup; terrain remains texture-free.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color("#4A7C59")
