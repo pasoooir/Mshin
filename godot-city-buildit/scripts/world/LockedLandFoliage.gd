@@ -5,11 +5,11 @@ const WIND_SHADER: Shader = preload("res://shaders/foliage_wind.gdshader")
 const WORLD_SEED := 731_947
 const MIN_TREE_SPACING := 4.8
 const CLUSTER_SPACING := 19.0
-const TARGET_CLUSTERS := 260
-const MAX_CANDIDATES := 1900
+const TARGET_CLUSTERS := 320
+const MAX_CANDIDATES := 2200
 const BEACH_CLEARANCE := 8.0
 const HIGHWAY_CENTER_X := -85.0
-const HIGHWAY_CLEARANCE := 18.0
+const HIGHWAY_CLEARANCE := 20.0
 const FOREST_BOUNDS := Rect2(-408.0, -310.0, 496.0, 620.0)
 const EDGE_FADE_WIDTH := 34.0
 
@@ -225,7 +225,7 @@ func _place_locked_foliage() -> void:
             break
         var dominant_roll := _rng.randf()
         var dominant_species := "conifer" if dominant_roll < 0.46 else ("broadleaf" if dominant_roll < 0.88 else "shrub")
-        var count := _rng.randi_range(3, 7)
+        var count := _rng.randi_range(4, 8)
         for _j in range(count):
             if accepted_count >= max_instances:
                 break
