@@ -312,7 +312,7 @@ for foliage_contract in [
     "var spread := 0.90 * (1.0 - float(level) * 0.13)",
     "if not _is_valid_locked_footprint(point, species)",
     "footprint_radius := 3.6",
-        "2.7 if species == \"conifer\"",
+        "3.7 if species == \"conifer\"",
     "var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08]",
     "var width := 0.19",
     "_rng.randf_range(1.25, 1.55)",
