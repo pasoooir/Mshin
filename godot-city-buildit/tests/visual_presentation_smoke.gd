@@ -335,7 +335,7 @@ func _ready() -> void:
 	var nature_world_source := world_source
 	var locked_foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
 	var foliage_wind_source := FileAccess.get_file_as_string("res://shaders/foliage_wind.gdshader")
-	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("_blocked_road_cells.has(cell)"):
+	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("LandExpansionManager.is_tile_owned(tile)") or not locked_foliage_source.contains("LandExpansionManager.HIGHWAY_RESERVED_CELL_MIN_X and cell.x <= LandExpansionManager.HIGHWAY_RESERVED_CELL_MAX_X") or not locked_foliage_source.contains("LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)") or not locked_foliage_source.contains("_blocked_road_cells.has(cell)") or not locked_foliage_source.contains("absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE") or not locked_foliage_source.contains("BEACH_CLEARANCE") or not locked_foliage_source.contains("BuildManager.building_at_cell(cell) != null"):
 		push_error("[VisualPresentationSmoke] Locked-land foliage must retain unlocked-plot and road placement guards")
 		get_tree().quit(1)
 		return
@@ -355,6 +355,36 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Tree crowns must not regress to primitive sphere meshes")
 		get_tree().quit(1)
 		return
+	for scale_contract in [
+		"_rng.randf_range(2.95, 3.25)",
+		"_rng.randf_range(3.80, 4.20)",
+		"_rng.randf_range(2.85, 3.15)",
+		"_rng.randf_range(3.60, 4.00)",
+		"_rng.randf_range(3.00, 3.40)",
+		"_rng.randf_range(3.10, 3.50)",
+		"_rng.randf_range(2.85, 3.15)",
+		"_rng.randf_range(1.80, 2.05)",
+		"func _make_grass_mesh()",
+		"func _is_valid_locked_footprint(position: Vector3, species: String)",
+		"var spread := 1.12 * (1.0 - float(level) * 0.12)",
+		"if not _is_valid_locked_footprint(point, species)",
+		"footprint_radius := 4.6",
+		"4.8 if species == \"conifer\"",
+		"else 3.6))",
+		"for blade_index in range(13)",
+		"var height: float = [1.30, 1.48, 1.62, 1.38, 1.55, 1.22, 1.72, 1.42, 1.32, 1.58, 1.40, 1.66, 1.50]",
+		"var width := 0.38",
+		"_rng.randf_range(2.85, 3.15)",
+		"_rng.randf_range(1.80, 2.05)",
+		"if _is_valid_locked_footprint(grass_point, \"grass\")",
+		"species_positions[\"grass\"].append(grass_point)",
+		"batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low or species == \"grass\"",
+		"\"LockedLandGrass\""
+	]:
+		if not locked_foliage_source.contains(scale_contract):
+			push_error("[VisualPresentationSmoke] Locked-land vegetation size/grass acceptance contract is missing: " + scale_contract)
+			get_tree().quit(1)
+			return
 
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	if presentation._is_build_overlay_active():
