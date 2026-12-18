@@ -285,6 +285,22 @@ tunnel_portal_contract = (ROOT / "scripts/world/roads/HighwayTunnelPortals.gd").
 if "const HIGHWAY_LENGTH: float = 900.0" not in highway_traffic_contract or "const HIGHWAY_END_Z := 450.0" not in tunnel_portal_contract or "const PORTAL_OFFSET_Z := 320.0" not in tunnel_portal_contract:
     errors.append("Highway traffic and both tunnel bores must share the 900 m outer-edge route geometry")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
+for removed_vegetation_contract in [
+    "_build_unpurchased_land_vegetation()",
+    "LockedLandGrassBatch",
+    "LockedLandShrubBatch",
+    "LockedLandTreeTrunkBatch",
+    "LockedLandTreeCanopyBatch",
+    "EmeraldGrassBasePlane",
+    "CoconutPalmTrunkBatch",
+    "CoconutPalmCrownBatch",
+    "MountainSlopeTreeTrunks",
+    "MountainSlopeTreeCrowns",
+    "MountainSlopeWildShrubBatch",
+    "MountainSlopeWildGrassBatch",
+]:
+    if removed_vegetation_contract in world_presentation_source:
+        errors.append(f"WorldPresentation.gd still references removed vegetation: {removed_vegetation_contract}")
 for contract in [
     "func _create_coastal_water_mesh(",
     "var near_x0 := coast_x0 + shore_offset",
