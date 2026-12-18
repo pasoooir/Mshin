@@ -23,6 +23,7 @@ var _world: Node3D
 var _road_system: Node
 var _rng := RandomNumberGenerator.new()
 var _last_low_quality := false
+var _acceptance_enabled := false
 var _valid_cell_cache: Dictionary = {}
 var _blocked_road_cells: Dictionary = {}
 static var _shared_species_resources: Dictionary = {}
