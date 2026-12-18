@@ -301,6 +301,17 @@ for removed_vegetation_contract in [
 ]:
     if removed_vegetation_contract in world_presentation_source:
         errors.append(f"WorldPresentation.gd still references removed vegetation: {removed_vegetation_contract}")
+building_source_for_vegetation = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
+for removed_building_vegetation_contract in [
+    "ParkUnderstoryShrubs",
+    "ParkUnderstoryWildGrass",
+    "ParkSpecimenCanopy",
+    "func _build_park_wild_grass_mesh(",
+    "func _park_vegetation_variation(",
+    "vegetation_instance_count",
+]:
+    if removed_building_vegetation_contract in building_source_for_vegetation:
+        errors.append(f"Building.gd still contains a rendered vegetation generator: {removed_building_vegetation_contract}")
 for contract in [
     "func _create_coastal_water_mesh(",
     "var near_x0 := coast_x0 + shore_offset",
