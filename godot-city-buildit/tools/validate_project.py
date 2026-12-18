@@ -289,14 +289,14 @@ foliage_source = (ROOT / "scripts/world/LockedLandFoliage.gd").read_text(encodin
 foliage_shader = (ROOT / "shaders/foliage_wind.gdshader").read_text(encoding="utf-8")
 for foliage_contract in [
     "const WORLD_SEED := 731_947",
-    "const CLUSTER_SPACING := 19.0",
+    "const CLUSTER_SPACING := 23.0",
     "const BEACH_CLEARANCE := 8.0",
     "func _is_valid_locked_position(",
     "LandExpansionManager.is_cell_unlocked(cell)",
     "LandExpansionManager.is_tile_owned(tile)",
     "LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
     'position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE',
-    "roads.has(cell + Vector2i(dx, dz))",
+    "_blocked_road_cells.has(cell)",
     "func _edge_acceptance(",
     "func _place_locked_foliage()",
     "MultiMeshInstance3D",
