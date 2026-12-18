@@ -28,6 +28,8 @@ var last_mouse_position: Vector2 = Vector2.ZERO
 var _last_single_touch_position: Vector2 = Vector2.ZERO
 var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
+var _pinch_update_pending: bool = false
+var _pending_pinch_previous_points: Dictionary = {}
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -42,6 +44,8 @@ var _saved_view_yaw: float = -45.0
 var _saved_view_pitch: float = 42.0
 var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
+var _pending_tunnel_acceptance: bool = false
+var _pending_tunnel_acceptance_direction: float = 0.0
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 const CAMERA_ANGLE_SMOOTHING := 10.0
@@ -81,9 +85,11 @@ func _ready() -> void:
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
 	if acceptance_query.contains("tunnel_north_acceptance=1"):
-		call_deferred("_focus_tunnel_acceptance_after_startup", -1.0)
+		_pending_tunnel_acceptance = true
+		_pending_tunnel_acceptance_direction = -1.0
 	elif acceptance_query.contains("tunnel_south_acceptance=1"):
-		call_deferred("_focus_tunnel_acceptance_after_startup", 1.0)
+		_pending_tunnel_acceptance = true
+		_pending_tunnel_acceptance_direction = 1.0
 	if acceptance_query.contains("mshin_sky_acceptance=1"):
 		_sky_acceptance_enabled = true
 		call_deferred("_focus_sky_acceptance")
@@ -133,30 +139,54 @@ func _focus_highway_acceptance() -> void:
 	print("[HighwayAcceptanceCamera] enabled=true target=", target, " zoom_before=", current_zoom)
 	_start_focus_tween(target, 68.0, 0.0, 65.0, 0.8)
 
-func _focus_tunnel_acceptance_after_startup(direction: float) -> void:
-	# GameBootstrap may apply its initial camera state while the world is being built.
-	# Wait until that one-time startup framing has completed before applying the CI view.
-	await get_tree().create_timer(3.0).timeout
+func _apply_tunnel_acceptance_after_startup(direction: float) -> void:
+	# Called only after GameBootstrap reports City ready. CI tunnel framing is
+	# deterministic: no startup-intro Tween, SceneTree timer, or delayed signal.
+	if not is_inside_tree():
+		return
 	_focus_tunnel_acceptance(direction)
-	await get_tree().create_timer(1.0).timeout
+	_log_tunnel_acceptance_settled(direction)
+
+func _log_tunnel_acceptance_settled(direction: float) -> void:
+	if not is_inside_tree() or not is_instance_valid(orbit_pivot) or not is_instance_valid(camera):
+		return
 	var side := "north" if direction < 0.0 else "south"
 	print("[TunnelVisualAcceptanceCamera] settled side=%s position=%s yaw=%.1f pitch=%.1f zoom=%.1f" % [side, global_position, orbit_pivot.rotation_degrees.y, camera_pitch_degrees, current_zoom])
 
 
 func _focus_tunnel_acceptance(direction: float) -> void:
-	# CI-only close-up from the city side of each unchanged perimeter ridge.
-	# North looks toward -Z; south looks toward +Z. Normal player camera behavior is untouched.
+	# CI-only camera pose for a real close-up of the tunnel bore. The regular
+	# orbit rig's short 45 m zoom places the portal behind/under the camera on
+	# the long highway axis; set an explicit world-space look-at pose instead.
+	# This path is only enabled by the tunnel acceptance URL parameters.
 	var side := "north" if direction < 0.0 else "south"
 	var portal_z := -320.0 if direction < 0.0 else 320.0
-	var target := _clamp_world_target(Vector3(-85.0, global_position.y, portal_z))
-	focus_target = target
-	var target_yaw := 0.0 if direction < 0.0 else 180.0
-	print("[TunnelVisualAcceptanceCamera] side=%s target=%s zoom=45.0" % [side, target])
-	_start_focus_tween(target, 45.0, target_yaw, 25.0, 0.8)
+	var target := Vector3(-85.0, 0.0, portal_z + direction * 35.0)
+	var camera_position := Vector3(-85.0, 55.0, portal_z - direction * 90.0)
+	global_position = _clamp_world_target(Vector3(-85.0, global_position.y, portal_z))
+	focus_target = global_position
+	current_zoom = 110.0
+	focus_zoom_target = -1.0
+	orbit_pivot.rotation_degrees.y = 0.0 if direction < 0.0 else 180.0
+	camera_pitch_degrees = 25.0
+	_orbit_target_degrees = orbit_pivot.rotation_degrees.y
+	_tilt_target_degrees = 25.0
+	is_focus_animating = false
+	pan_velocity = Vector2.ZERO
+	_update_camera_transform()
+	# Frame the actual roadway segment containing the portal and the vehicle
+	# crossing window. look_at removes Euler/pivot sign ambiguity and keeps
+	# the lane centered horizontally in both north and south captures.
+	camera.global_position = camera_position
+	camera.look_at(target, Vector3.UP)
+	camera.fov = 62.0
+	_refresh_processing()
+	print("[TunnelVisualAcceptanceCamera] side=%s camera=%s target=%s fov=%.1f" % [side, camera.global_position, target, camera.fov])
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
+	_flush_pending_pinch_update()
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
@@ -203,15 +233,27 @@ func _refresh_processing() -> void:
 		is_focus_animating
 		or pan_velocity.length() > PAN_INERTIA_STOP_SPEED
 		or angle_pending
+		or _pinch_update_pending
 	)
 
 func play_startup_intro() -> void:
 	# Play once per scene launch, after save restoration and world presentation.
 	# Manual camera input interrupts the intro through the existing focus cancellation path.
-	# The deterministic sky acceptance camera must not be overwritten by the
+	# Deterministic visual-acceptance cameras must not be overwritten by the
 	# normal city fly-in that GameBootstrap starts after world presentation.
 	if _sky_acceptance_enabled:
 		_startup_intro_played = true
+		return
+	# GameBootstrap calls this only after City ready. Apply the tunnel camera
+	# directly here instead of chaining it to the intro Tween's finished signal:
+	# Chromium/WebGL may pause or replace that Tween while the first heavy frame
+	# is presented, which previously left the tunnel acceptance camera unset.
+	if _pending_tunnel_acceptance and is_inside_tree():
+		var direction := _pending_tunnel_acceptance_direction
+		_pending_tunnel_acceptance = false
+		_startup_intro_played = true
+		_cancel_focus_transition(true)
+		_apply_tunnel_acceptance_after_startup(direction)
 		return
 	if _startup_intro_played or not is_inside_tree():
 		return
@@ -235,6 +277,15 @@ func play_startup_intro() -> void:
 	focus_target = city_center
 	focus_zoom_target = fitted_zoom
 	_start_focus_tween(focus_target, fitted_zoom, -45.0, 42.0, 2.4)
+	# Run tunnel acceptance only after the city intro has finished. Scheduling it
+	# from _ready races GameBootstrap, which starts this intro after City ready.
+	if _pending_tunnel_acceptance:
+		var direction := _pending_tunnel_acceptance_direction
+		_pending_tunnel_acceptance = false
+		if is_instance_valid(_focus_tween) and _focus_tween.is_running():
+			_focus_tween.finished.connect(_apply_tunnel_acceptance_after_startup.bind(direction), CONNECT_ONE_SHOT)
+		else:
+			call_deferred("_apply_tunnel_acceptance_after_startup", direction)
 
 
 func focus_on(target_position: Vector3, target_zoom: float = -1.0) -> void:
@@ -588,6 +639,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_processing()
 	elif event is InputEventScreenTouch:
 		if event.pressed:
+			_flush_pending_pinch_update()
 			# Every pointer-count transition starts with fresh baselines. A tap
 			# must not discard the saved overview: it may select a second object.
 			pan_velocity = Vector2.ZERO
@@ -601,6 +653,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_pinch_baseline()
 			_refresh_processing()
 		else:
+			_flush_pending_pinch_update()
 			if is_cancelled_touch_release(event):
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
@@ -633,7 +686,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_velocity = clamp_pan_velocity(event.velocity)
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
-			_update_pinch(previous_touch_points)
+			# Godot may deliver each finger's drag as a separate input event.
+			# Defer pair geometry until both updates for this frame are applied;
+			# otherwise a parallel two-finger translation briefly looks like a pinch.
+			if not _pinch_update_pending:
+				_pending_pinch_previous_points = previous_touch_points.duplicate()
+				_pinch_update_pending = true
 		_refresh_processing()
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
@@ -696,6 +754,16 @@ func _update_pinch_baseline() -> void:
 		return
 	last_pinch_distance = points[0].distance_to(points[1])
 	last_pinch_centroid = touch_centroid(points[0], points[1])
+
+
+func _flush_pending_pinch_update() -> void:
+	if not _pinch_update_pending:
+		return
+	var previous_points := _pending_pinch_previous_points
+	_pending_pinch_previous_points = {}
+	_pinch_update_pending = false
+	if touch_points.size() >= 2:
+		_update_pinch(previous_points)
 
 
 func _update_pinch(previous_touch_points: Dictionary) -> void:

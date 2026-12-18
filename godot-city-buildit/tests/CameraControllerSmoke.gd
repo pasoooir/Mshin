@@ -209,6 +209,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	var zoom_before := float(rig.get("current_zoom"))
 	var pitch_before := float(rig.get("camera_pitch_degrees"))
 	_dispatch_touch_drag(rig, 22, second_position + Vector2(24.0, 0.0))
+	rig.call("_flush_pending_pinch_update")
 	_check(absf(float(rig.get("_orbit_target_degrees")) - yaw_before) > 0.1, "fixed-first-finger orbit updates the smoothed target during the active drag event")
 	_check(float(rig.get("current_zoom")) >= float(rig.get("min_zoom")) and float(rig.get("current_zoom")) <= float(rig.get("max_zoom")), "twist keeps zoom within the configured range")
 	_check(is_equal_approx(float(rig.get("camera_pitch_degrees")), pitch_before), "horizontal orbit input does not introduce unintended tilt")
@@ -216,6 +217,7 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	# The inverse ownership arrangement must work too: the second finger stays fixed.
 	var fixed_second_yaw_before := float(rig.get("_orbit_target_degrees"))
 	_dispatch_touch_drag(rig, 11, first_position + Vector2(44.0, 0.0))
+	rig.call("_flush_pending_pinch_update")
 	_check(absf(float(rig.get("_orbit_target_degrees")) - fixed_second_yaw_before) > 0.1, "fixed-second-finger orbit updates the smoothed target during the active drag event")
 
 	# Releasing one pointer must establish a fresh baseline for the remaining finger.
@@ -247,12 +249,35 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_drag(rig, 51, gesture_first)
 	gesture_second += Vector2(10.0, 30.0)
 	_dispatch_touch_drag(rig, 52, gesture_second)
+	rig.call("_flush_pending_pinch_update")
 	_check(not is_equal_approx(float(rig.get("current_zoom")), simultaneous_zoom_before), "two-finger pinch zoom remains active during simultaneous twist and vertical translation")
 	_check(not is_equal_approx(float(rig.get("_orbit_target_degrees")), simultaneous_yaw_before), "two-finger twist rotates horizontally while pinch and tilt are active")
 	_check(float(rig.get("_tilt_target_degrees")) > simultaneous_pitch_before, "same-direction downward movement of both fingers tilts toward the ground")
 	_check(float(rig.get("_tilt_target_degrees")) <= 65.0 and float(rig.get("_tilt_target_degrees")) >= 25.0, "two-finger tilt stays inside the 25-to-65-degree safe downward-only interval")
+	# End this two-pointer case before opening the next one. Leaving pointers 51/52
+	# active would create four simultaneous contacts and invalidate the pair-only test.
 	_dispatch_touch_release(rig, 52)
 	_dispatch_touch_release(rig, 51)
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "completed two-finger gesture releases both pointers before the next case")
+	# Parallel vertical movement is a tilt gesture, not a transient pinch,
+	# even when Godot reports the two finger drags as separate input events.
+	var parallel_first := center + Vector2(-60.0, -20.0)
+	var parallel_second := center + Vector2(60.0, -20.0)
+	rig.set("current_zoom", 110.0)
+	rig.set("camera_pitch_degrees", 42.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	_dispatch_touch_start(rig, 56, parallel_first)
+	_dispatch_touch_start(rig, 57, parallel_second)
+	var parallel_zoom_before := float(rig.get("current_zoom"))
+	parallel_first.y += 24.0
+	parallel_second.y += 24.0
+	_dispatch_touch_drag(rig, 56, parallel_first)
+	_dispatch_touch_drag(rig, 57, parallel_second)
+	rig.call("_flush_pending_pinch_update")
+	_check(is_equal_approx(float(rig.get("current_zoom")), parallel_zoom_before), "parallel two-finger vertical translation never changes zoom")
+	_check(float(rig.get("_tilt_target_degrees")) > 42.0, "parallel two-finger vertical translation still tilts toward the ground")
+	_dispatch_touch_release(rig, 57)
+	_dispatch_touch_release(rig, 56)
 
 	# A single finger is never allowed to tilt or orbit the camera.
 	var single_pitch_before := float(rig.get("_tilt_target_degrees"))
@@ -276,12 +301,14 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 		limit_second.y += 18.0
 		_dispatch_touch_drag(rig, 54, limit_first)
 		_dispatch_touch_drag(rig, 55, limit_second)
+		rig.call("_flush_pending_pinch_update")
 	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 65.0), "two-finger downward tilt stops at the 65-degree safe maximum")
 	for step in range(30):
 		limit_first.y -= 18.0
 		limit_second.y -= 18.0
 		_dispatch_touch_drag(rig, 54, limit_first)
 		_dispatch_touch_drag(rig, 55, limit_second)
+		rig.call("_flush_pending_pinch_update")
 	_check(is_equal_approx(float(rig.get("_tilt_target_degrees")), 25.0), "upward two-finger movement stops at the 25-degree safe minimum and cannot point at sky")
 	_dispatch_touch_release(rig, 55)
 	_dispatch_touch_release(rig, 54)
@@ -440,6 +467,7 @@ func _test_full_touch_direction_matrix(rig: Node3D, camera: Camera3D) -> void:
 		var pitch_before := float(rig.get("_tilt_target_degrees"))
 		_dispatch_touch_drag(rig, 201, first_position - axis * 8.0 + tangent * 12.0 + Vector2(0.0, 8.0))
 		_dispatch_touch_drag(rig, 202, second_position + axis * 8.0 - tangent * 12.0 + Vector2(0.0, 8.0))
+		rig.call("_flush_pending_pinch_update")
 		_check(float(rig.get("current_zoom")) != zoom_before, "combined two-finger movement retains pinch response for axis %d" % axis_index)
 		_check(float(rig.get("_orbit_target_degrees")) != yaw_before, "combined two-finger movement retains twist response for axis %d" % axis_index)
 		_check(float(rig.get("_tilt_target_degrees")) > pitch_before, "combined two-finger movement retains ground-tilt response for axis %d" % axis_index)

@@ -94,8 +94,7 @@ func _ready() -> void:
 	_restore_sky_environment_contract()
 	StartupProfiler.end_stage("world.coastal_biome", {"children": coastal_biome.get_child_count()})
 	await _yield_startup_frame("terrain")
-	# The city ground remains flat inside the build boundary; procedural grass,
-	# distant mountain ridges and coastal coconut palms are batched separately.
+	# The city ground and perimeter mountains remain free of vegetation meshes.
 	StartupProfiler.begin_stage("world.city_grid")
 	_build_city_grid()
 	StartupProfiler.end_stage("world.city_grid", {"children": get_child_count()})
@@ -112,7 +111,7 @@ func _ready() -> void:
 	_build_sandy_beach()
 	StartupProfiler.end_stage("world.beach")
 	await _yield_startup_frame("beach")
-	# Keep shoreline surface details alongside the separately batched palm canopy.
+	# Keep shoreline surface details independent of vegetation rendering.
 	StartupProfiler.begin_stage("world.shoreline_foam")
 	_build_shoreline_foam()
 	StartupProfiler.end_stage("world.shoreline_foam")
@@ -374,114 +373,15 @@ func _on_land_expansion_changed() -> void:
 			old_node.free()
 	_build_terrain(false)
 	_build_city_grid()
-	# Ownership signals can fire while a save is still restoring roads. Wait
-	# for the post-restore presentation callback before placing foliage.
-	if is_presentation_ready:
-		_build_unpurchased_land_vegetation()
 
 
 func build_authored_nature_after_restore() -> void:
 	# Save restoration has completed: roads and owned plots are now authoritative.
-	_build_unpurchased_land_vegetation()
+	# Procedural locked-land foliage was removed; keep the post-restore
+	# presentation-ready transition without spawning the rejected vegetation.
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
 	_mark_presentation_ready()
-
-
-func _build_unpurchased_land_vegetation() -> void:
-	var previous := get_node_or_null("UnpurchasedLandVegetation")
-	if is_instance_valid(previous):
-		previous.free()
-	var root := Node3D.new()
-	root.name = "UnpurchasedLandVegetation"
-	var grass_positions: Array[Vector3] = []
-	var shrub_positions: Array[Vector3] = []
-	var trunk_positions: Array[Vector3] = []
-	var canopy_positions: Array[Vector3] = []
-	var detail_stride := 2 if _is_low_graphics() else 1
-	var candidate_index := 0
-	for tile_x in range(LandExpansionManager.EXPANSION_MIN_TILE_X, LandExpansionManager.EXPANSION_MAX_TILE_X + 1):
-		for tile_z in range(LandExpansionManager.EXPANSION_MIN_TILE_Y, LandExpansionManager.EXPANSION_MAX_TILE_Y + 1):
-			var tile := Vector2i(tile_x, tile_z)
-			if not LandExpansionManager._is_tile_in_bounds(tile) or LandExpansionManager.is_tile_owned(tile):
-				continue
-			if tile_x >= LandExpansionManager.HIGHWAY_RESERVED_TILE_MIN_X and tile_x <= LandExpansionManager.HIGHWAY_RESERVED_TILE_MAX_X:
-				continue
-			var tile_origin_x := float(tile_x * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			var tile_origin_z := float(tile_z * LandExpansionManager.TILE_CELLS) * BuildManager.GRID_SIZE
-			for local_z in range(1, 16, 2 * detail_stride):
-				for local_x in range(1, 16, 2 * detail_stride):
-					var x := tile_origin_x + float(local_x) + sin(float(candidate_index * 13)) * 0.62
-					var z := tile_origin_z + float(local_z) + cos(float(candidate_index * 7)) * 0.62
-					candidate_index += 1
-					var cell := Vector2i(floori(x / BuildManager.GRID_SIZE), floori(z / BuildManager.GRID_SIZE))
-					if LandExpansionManager.is_tile_owned(LandExpansionManager.get_tile_for_cell(cell)):
-						continue
-					if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
-						continue
-					if _is_owned_plot_or_terrain_buffer(x, z) or _is_permanent_highway_footprint(x, z) or _is_city_road_footprint(x, z):
-						continue
-					var ground_y := _terrain_height(x, z) + 0.025
-					grass_positions.append(Vector3(x, ground_y + 0.16, z))
-					if posmod(candidate_index, 6) == 0:
-						shrub_positions.append(Vector3(x, ground_y + 0.36, z))
-					if posmod(candidate_index, 29) == 0:
-						trunk_positions.append(Vector3(x, ground_y + 0.92, z))
-						canopy_positions.append(Vector3(x, ground_y + 2.00, z))
-	if grass_positions.is_empty() and shrub_positions.is_empty() and trunk_positions.is_empty():
-		root.free()
-		return
-
-	var grass_mesh := BoxMesh.new()
-	grass_mesh.size = Vector3(0.24, 0.48, 0.20)
-	var grass_material := StandardMaterial3D.new()
-	grass_material.albedo_color = Color("#6F9D55")
-	grass_material.roughness = 1.0
-	if not grass_positions.is_empty():
-		var grass_batch := _make_world_multimesh("LockedLandGrassBatch", grass_mesh, grass_positions, grass_material, true)
-		grass_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(grass_batch)
-
-	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 0.72
-	shrub_mesh.height = 0.88
-	shrub_mesh.radial_segments = 7
-	shrub_mesh.rings = 4
-	var shrub_material := StandardMaterial3D.new()
-	shrub_material.albedo_color = Color("#477B43")
-	shrub_material.roughness = 1.0
-	if not shrub_positions.is_empty():
-		var shrub_batch := _make_world_multimesh("LockedLandShrubBatch", shrub_mesh, shrub_positions, shrub_material, true)
-		shrub_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(shrub_batch)
-
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.11
-	trunk_mesh.bottom_radius = 0.17
-	trunk_mesh.height = 1.84
-	trunk_mesh.radial_segments = 6
-	var trunk_material := StandardMaterial3D.new()
-	trunk_material.albedo_color = Color("#70513A")
-	trunk_material.roughness = 1.0
-	if not trunk_positions.is_empty():
-		var trunk_batch := _make_world_multimesh("LockedLandTreeTrunkBatch", trunk_mesh, trunk_positions, trunk_material, true)
-		trunk_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(trunk_batch)
-
-	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.12
-	canopy_mesh.height = 1.86
-	canopy_mesh.radial_segments = 8
-	canopy_mesh.rings = 5
-	var canopy_material := StandardMaterial3D.new()
-	canopy_material.albedo_color = Color("#3E7541")
-	canopy_material.roughness = 1.0
-	if not canopy_positions.is_empty():
-		var canopy_batch := _make_world_multimesh("LockedLandTreeCanopyBatch", canopy_mesh, canopy_positions, canopy_material, true)
-		canopy_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(canopy_batch)
-	add_child(root)
-	print("[WorldPresentation] Unpurchased land vegetation: grass=%d shrubs=%d trees=%d" % [grass_positions.size(), shrub_positions.size(), trunk_positions.size()])
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
@@ -911,7 +811,7 @@ func _build_coastal_highway() -> void:
 
 
 
-func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material, randomize_instances: bool = false) -> MultiMeshInstance3D:
+func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vector3], material: Material, randomize_instances: bool = false, scale_multiplier: Vector3 = Vector3.ONE) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
@@ -921,9 +821,9 @@ func _make_world_multimesh(node_name: String, mesh: Mesh, positions: Array[Vecto
 		if randomize_instances:
 			var seed_value := float(index + 1)
 			var yaw := sin(seed_value * 12.9898) * PI
-			var scale_x := 0.82 + absf(sin(seed_value * 4.173)) * 0.36
-			var scale_y := 0.84 + absf(cos(seed_value * 7.117)) * 0.34
-			var scale_z := 0.82 + absf(sin(seed_value * 9.731)) * 0.36
+			var scale_x := (0.82 + absf(sin(seed_value * 4.173)) * 0.36) * scale_multiplier.x
+			var scale_y := (0.84 + absf(cos(seed_value * 7.117)) * 0.34) * scale_multiplier.y
+			var scale_z := (0.82 + absf(sin(seed_value * 9.731)) * 0.36) * scale_multiplier.z
 			instance_basis = Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))
 		multimesh.set_instance_transform(index, Transform3D(instance_basis, positions[index]))
 	var instance := MultiMeshInstance3D.new()
@@ -1008,8 +908,7 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 
 func _create_natural_ground_material() -> StandardMaterial3D:
 	# The city ground is intentionally flat and untextured. Avoid generating
-	# a 512x512 NoiseTexture2D at startup; grass variation belongs to 3D
-	# vegetation instances, not a screen-filling ground texture.
+	# a 512x512 NoiseTexture2D at startup; terrain remains texture-free.
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color("#4A7C59")
@@ -1815,7 +1714,7 @@ func _create_warm_fill_light() -> DirectionalLight3D:
 func _add_headless_test_markers() -> void:
 	# These names are part of the smoke-test scene contract; they intentionally
 	# contain no MeshInstance3D nodes and therefore allocate no render meshes.
-	for marker_name in ["NaturalTerrain", "CoastalBiome", "EmeraldGrassBasePlane", "CoconutPalmTrunkBatch", "CoconutPalmCrownBatch", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
+	for marker_name in ["NaturalTerrain", "CoastalBiome", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
 		var marker := Node3D.new()
 		marker.name = marker_name
 		add_child(marker)

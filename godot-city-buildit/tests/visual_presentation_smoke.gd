@@ -333,34 +333,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var nature_world_source := world_source
-	var vegetation_start := nature_world_source.find("func _build_unpurchased_land_vegetation()")
-	var vegetation_end := nature_world_source.find("\n\nfunc _build_terrain(", vegetation_start)
-	var vegetation_builder_source := nature_world_source.substr(vegetation_start, vegetation_end - vegetation_start) if vegetation_start >= 0 and vegetation_end > vegetation_start else ""
-	for vegetation_contract in [
-		"LandExpansionManager._is_tile_in_bounds(tile)",
-		"LandExpansionManager.is_tile_owned(tile)",
-		"LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
-		"_is_owned_plot_or_terrain_buffer(x, z)",
-		"_is_permanent_highway_footprint(x, z)",
-		"_is_city_road_footprint(x, z)",
-		"LockedLandGrassBatch",
-		"LockedLandShrubBatch",
-		"LockedLandTreeCanopyBatch",
-		"range(1, 16, 2 * detail_stride)",
-		"posmod(candidate_index, 6)",
-		"posmod(candidate_index, 29)",
-		"grass_mesh.size = Vector3(0.24, 0.48, 0.20)",
-	]:
-		if not vegetation_builder_source.contains(vegetation_contract):
-			push_error("[VisualPresentationSmoke] Unpurchased-land vegetation safety contract is missing: " + vegetation_contract)
-			get_tree().quit(1)
-			return
-	if not nature_world_source.contains("randomize_instances: bool = false") or not nature_world_source.contains("Basis(Vector3.UP, yaw).scaled(Vector3(scale_x, scale_y, scale_z))"):
-		push_error("[VisualPresentationSmoke] Locked-land vegetation must retain deterministic per-instance rotation and scale variation")
-		get_tree().quit(1)
-		return
-	if not nature_world_source.contains("_build_unpurchased_land_vegetation()") or not nature_world_source.contains("if is_presentation_ready:"):
-		push_error("[VisualPresentationSmoke] Vegetation must build after save restoration and refresh after land ownership changes")
+	if nature_world_source.contains("_build_unpurchased_land_vegetation()") or nature_world_source.contains("LockedLandGrassBatch") or nature_world_source.contains("LockedLandShrubBatch"):
+		push_error("[VisualPresentationSmoke] Rejected procedural locked-land foliage must not be spawned in the live world")
 		get_tree().quit(1)
 		return
 
@@ -497,27 +471,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# The city ground must remain a flat, untextured emerald surface.
+	# The city ground must remain terrain-only; no grass overlay is allowed.
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	for required_biome_contract in [
-		"func _create_grass_base_plane() -> void:",
-		"PlaneMesh.new()",
-		"Color(\"#4A7C59\")",
-		"func _create_mountain_slope_trees(",
-		"const TREE_SPACING_METERS := 34.0",
-		"func _create_natural_slope_groundcover(",
-		"const SHRUB_ROWS := 5",
-		"const GRASS_ROWS := 6",
-		"const SHRUB_SPACING_METERS := 8.5",
-		"const GRASS_SPACING_METERS := 6.0",
-		"func _build_wild_grass_tuft_mesh()",
-		"MountainSlopeWildShrubBatch",
-		"MountainSlopeWildGrassBatch",
-		"_add_headless_vegetation_batch(",
-		"headless_vegetation_batch",
-		"vegetation_instance_count",
-		"_is_mountain_vegetation_sample_allowed(",
-		"_mountain_slope_steepness(",
+		
 		"func _create_mountain_backdrop() -> void:",
 		"func _build_ridge_mesh(",
 		"Color(\"#2F4A38\")",
@@ -657,103 +614,15 @@ func _ready() -> void:
 				await _release_main_instance(main_instance)
 				get_tree().quit(1)
 				return
-	var expected_ridges := ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]
-	var total_wild_shrubs := 0
-	var total_wild_grass := 0
-	var total_slope_trees := 0
-	for ridge_suffix in expected_ridges:
-		var ridge := live_biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
-		if ridge == null:
-			push_error("[VisualPresentationSmoke] Permanent perimeter ridge is missing: " + ridge_suffix)
-			_free_generated_biome(generated_biome)
-			await _release_main_instance(main_instance)
-			get_tree().quit(1)
-			return
-		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
-			var batch := ridge.get_node_or_null(batch_name) as Node3D
-			if batch == null:
-				push_error("[VisualPresentationSmoke] Mountain vegetation batch is missing: %s/%s" % [ridge_suffix, batch_name])
+	# All vegetation render nodes must be absent from the generated coastal biome.
+	for render_type in ["MeshInstance3D", "MultiMeshInstance3D"]:
+		for render_node in live_biome.find_children("*", render_type, true, false):
+			if _is_vegetation_mesh_name(str(render_node.name)):
+				push_error("[VisualPresentationSmoke] Vegetation rendering must be completely disabled: " + str(render_node.name))
 				_free_generated_biome(generated_biome)
 				await _release_main_instance(main_instance)
 				get_tree().quit(1)
 				return
-			var instance_count := int(batch.get_meta("vegetation_instance_count", -1))
-			if DisplayServer.get_name() == "headless":
-				if not bool(batch.get_meta("headless_vegetation_batch", false)) or instance_count <= 0:
-					push_error("[VisualPresentationSmoke] Headless vegetation must use a non-rendering placement record: %s/%s" % [ridge_suffix, batch_name])
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-				if bool(batch.get_meta("vegetation_cast_shadow", true)):
-					push_error("[VisualPresentationSmoke] Headless vegetation metadata must declare shadow casting disabled: " + batch_name)
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-			else:
-				var rendered_batch := batch as MultiMeshInstance3D
-				if rendered_batch == null or rendered_batch.multimesh == null or rendered_batch.multimesh.instance_count <= 0:
-					push_error("[VisualPresentationSmoke] Rendered vegetation must use a populated MultiMesh: %s/%s" % [ridge_suffix, batch_name])
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-				instance_count = rendered_batch.multimesh.instance_count
-				if rendered_batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-					push_error("[VisualPresentationSmoke] Natural slope vegetation must not cast expensive mobile shadows: " + batch_name)
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-			if batch.get_meta("vegetation_transforms", []).size() != instance_count:
-				push_error("[VisualPresentationSmoke] Vegetation placement metadata does not match instance count: %s/%s" % [ridge_suffix, batch_name])
-				_free_generated_biome(generated_biome)
-				await _release_main_instance(main_instance)
-				get_tree().quit(1)
-				return
-			var placement_transforms: Array = batch.get_meta("vegetation_transforms", [])
-			for instance_index in range(placement_transforms.size()):
-				var local_transform: Transform3D = placement_transforms[instance_index]
-				var world_position := _vegetation_world_position(batch, local_transform.origin)
-				var world_cell := Vector2i(floori(world_position.x / BuildManager.GRID_SIZE), floori(world_position.z / BuildManager.GRID_SIZE))
-				if LandExpansionManager.is_cell_inside_coastal_build_boundary(world_cell):
-					push_error("[VisualPresentationSmoke] Natural vegetation overlaps permanently expandable/buildable land: %s/%s/%d" % [ridge_suffix, batch_name, instance_index])
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-				if ridge_suffix in ["NorthPerimeter", "SouthPerimeter"] and absf(local_transform.origin.x + 425.0) < 28.0:
-					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into a highway tunnel portal clearance")
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-				if ridge_suffix == "EastPerimeter" and absf(local_transform.origin.x - CoastalBiomeScript.STRAIT_CENTER_LOCAL_X) < CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0:
-					push_error("[VisualPresentationSmoke] Mountain vegetation intrudes into the navigable ocean inlet: %s/%s/%d x=%.3f center=%.3f clearance=%.3f" % [ridge_suffix, batch_name, instance_index, local_transform.origin.x, CoastalBiomeScript.STRAIT_CENTER_LOCAL_X, CoastalBiomeScript.STRAIT_HALF_WIDTH + CoastalBiomeScript.STRAIT_SHOULDER_WIDTH + 2.0])
-					_free_generated_biome(generated_biome)
-					await _release_main_instance(main_instance)
-					get_tree().quit(1)
-					return
-			if batch_name == "MountainSlopeWildShrubBatch":
-				total_wild_shrubs += instance_count
-			if batch_name == "MountainSlopeWildGrassBatch":
-				total_wild_grass += instance_count
-			if batch_name == "MountainSlopeTreeTrunks":
-				total_slope_trees += instance_count
-	if total_slope_trees < 120 or total_wild_shrubs < 900 or total_wild_grass < 2000:
-		push_error("[VisualPresentationSmoke] Permanent mountain vegetation is not sufficiently dense: trees=%d shrubs=%d grass=%d" % [total_slope_trees, total_wild_shrubs, total_wild_grass])
-		_free_generated_biome(generated_biome)
-		await _release_main_instance(main_instance)
-		get_tree().quit(1)
-		return
-	# Former coastal palms were placed inside locked expansion parcels. They
-	# must remain absent until a canopy can fit wholly inside permanent beach land.
-	if live_biome.find_children("CoconutPalm*", "MultiMeshInstance3D", true, false).size() > 0:
-		push_error("[VisualPresentationSmoke] Coastal palm canopies must not overhang future buildable parcels")
-		await _release_main_instance(main_instance)
-		get_tree().quit(1)
-		return
 	var city_camera := main_instance.get_node_or_null("CameraRig/OrbitPivot/TiltPivot/Camera3D") as Camera3D
 	if city_camera == null:
 		push_error("[VisualPresentationSmoke] Main scene must expose its playable city camera")
@@ -855,7 +724,7 @@ func _ready() -> void:
 	sandy_beach_mesh = null
 	shoreline_foam_mesh = null
 	print("[VisualPresentationSmoke] cleanup: standalone validation meshes released")
-	print("[VisualPresentationSmoke] cleanup: natural mountain vegetation validation complete")
+	print("[VisualPresentationSmoke] cleanup: vegetation-free terrain validation complete")
 	# Free the two off-tree/root Node3D instances synchronously. queue_free()
 	# defers deletion until after process_frame; quitting in the same coroutine
 	# otherwise leaves both Nodes in ObjectDB at process exit.
