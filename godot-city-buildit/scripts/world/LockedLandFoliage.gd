@@ -309,7 +309,7 @@ func _is_valid_locked_footprint(position: Vector3, species: String) -> bool:
     # Validate the complete rendered crown/tuft footprint, not only its trunk
     # origin. Every intersected parcel cell must remain locked, unowned and
     # free of roads, highway clearance, beach clearance and buildings.
-    var footprint_radius := 2.6 if species == "broadleaf" else (1.7 if species == "shrub" else (2.7 if species == "conifer" else 1.3))
+    var footprint_radius := 3.6 if species == "broadleaf" else (2.4 if species == "shrub" else (3.7 if species == "conifer" else 1.8))
     var grid_size := float(BuildManager.GRID_SIZE)
     var center_cell := Vector2i(floori(position.x / grid_size), floori(position.z / grid_size))
     var center_2d := Vector2(position.x, position.z)
@@ -499,17 +499,17 @@ func _write_instances(species: String, positions: Array) -> void:
         var height_scale := 1.0
         match species:
             "conifer":
-                base_scale = _rng.randf_range(1.75, 2.00)
-                height_scale = _rng.randf_range(2.20, 2.50)
+                base_scale = _rng.randf_range(2.45, 2.75)
+                height_scale = _rng.randf_range(3.15, 3.55)
             "broadleaf":
-                base_scale = _rng.randf_range(1.75, 2.05)
-                height_scale = _rng.randf_range(2.10, 2.40)
+                base_scale = _rng.randf_range(2.35, 2.65)
+                height_scale = _rng.randf_range(3.00, 3.35)
             "shrub":
-                base_scale = _rng.randf_range(1.75, 2.05)
-                height_scale = _rng.randf_range(1.65, 1.95)
+                base_scale = _rng.randf_range(2.40, 2.80)
+                height_scale = _rng.randf_range(2.50, 2.90)
             "grass":
-                base_scale = _rng.randf_range(1.25, 1.55)
-                height_scale = _rng.randf_range(1.15, 1.45)
+                base_scale = _rng.randf_range(1.90, 2.20)
+                height_scale = _rng.randf_range(1.75, 2.05)
         var lean := _rng.randf_range(-0.055, 0.055)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
         basis = basis.scaled(Vector3(base_scale, height_scale, base_scale))
