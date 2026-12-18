@@ -374,7 +374,10 @@ func _on_land_expansion_changed() -> void:
 			old_node.free()
 	_build_terrain(false)
 	_build_city_grid()
-	_rebuild_locked_land_foliage()
+	# Save loading emits land_changed before roads/buildings are fully restored.
+	# The post-restore bootstrap performs the first authoritative foliage build.
+	if SaveManager.persistence_ready:
+		_rebuild_locked_land_foliage()
 
 
 func build_authored_nature_after_restore() -> void:
