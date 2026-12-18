@@ -1714,7 +1714,7 @@ func _create_warm_fill_light() -> DirectionalLight3D:
 func _add_headless_test_markers() -> void:
 	# These names are part of the smoke-test scene contract; they intentionally
 	# contain no MeshInstance3D nodes and therefore allocate no render meshes.
-	for marker_name in ["NaturalTerrain", "CoastalBiome", "EmeraldGrassBasePlane", "CoconutPalmTrunkBatch", "CoconutPalmCrownBatch", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
+	for marker_name in ["NaturalTerrain", "CoastalBiome", "MountainRangeNorthLayer1", "CoastalWater", "BuildablePlotGrid", "LandExpansionMarkers", "CoastalHighway", "PacificCoastalPromenade", "PassengerHarbor", "CargoShipVisual", "HighwayLandmarkDistrict"]:
 		var marker := Node3D.new()
 		marker.name = marker_name
 		add_child(marker)
