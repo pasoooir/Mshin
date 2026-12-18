@@ -204,3 +204,5 @@ func _on_quality_changed(_quality: String, preset: Dictionary) -> void:
         material.set_shader_parameter("wind_frequency", 0.62 if low else 0.72)
         material.set_shader_parameter("gust_strength", 0.16 if low else 0.28)
         material.set_shader_parameter("wind_enabled", 0.0 if bool(preset.get("foliage_wind_disabled", false)) else 1.0)
+        var batch: MultiMeshInstance3D = _instances[species]
+        batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
