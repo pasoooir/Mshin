@@ -31,7 +31,7 @@ var _multi_touch_gesture_active: bool = false
 var _pinch_update_pending: bool = false
 var _pending_pinch_previous_points: Dictionary = {}
 var _pending_pinch_moved_ids: Dictionary = {}
-var _pending_pinch_frames_waited: int = 0
+var _pending_pinch_elapsed_seconds: float = 0.0
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -57,7 +57,7 @@ const TOUCH_YAW_SENSITIVITY := 0.85
 const TOUCH_TILT_SENSITIVITY := 0.12
 const PAN_INERTIA_STOP_SPEED := 8.0
 const PINCH_DEADZONE := 0.25
-const PINCH_PAIR_GRACE_FRAMES := 3
+const PINCH_PAIR_GRACE_SECONDS := 0.075
 const FOCAL_ANCHOR_MAX_CENTROID_SHIFT := 2.0
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
@@ -189,7 +189,7 @@ func _focus_tunnel_acceptance(direction: float) -> void:
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	_advance_pending_pinch_update()
+	_advance_pending_pinch_update(delta)
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
@@ -696,7 +696,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not _pinch_update_pending:
 				_pending_pinch_previous_points = previous_touch_points.duplicate()
 				_pending_pinch_moved_ids.clear()
-				_pending_pinch_frames_waited = 0
+				_pending_pinch_elapsed_seconds = 0
 				_pinch_update_pending = true
 			_pending_pinch_moved_ids[event.index] = true
 			if _pending_pinch_moved_ids.size() >= 2:
@@ -716,7 +716,7 @@ func _reset_touch_session() -> void:
 	_pinch_update_pending = false
 	_pending_pinch_previous_points.clear()
 	_pending_pinch_moved_ids.clear()
-	_pending_pinch_frames_waited = 0
+	_pending_pinch_elapsed_seconds = 0
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -769,26 +769,25 @@ func _update_pinch_baseline() -> void:
 	last_pinch_centroid = touch_centroid(points[0], points[1])
 
 
-func _advance_pending_pinch_update() -> void:
+func _advance_pending_pinch_update(delta: float) -> void:
 	if not _pinch_update_pending:
 		return
-	_pending_pinch_frames_waited += 1
-	# Two full render frames allow a paired WebGL touchMove to deliver both
-	# pointer updates. If only one pointer moved, process it as a real pinch
-	# after this bounded grace period rather than leaving zoom unresponsive.
-	if _pending_pinch_moved_ids.size() >= 2 or _pending_pinch_frames_waited >= PINCH_PAIR_GRACE_FRAMES:
+	_pending_pinch_elapsed_seconds += maxf(delta, 0.0)
+	# A short wall-clock grace period allows paired WebGL contacts to arrive
+	# across rendered frames without making the threshold FPS-dependent.
+	if _pending_pinch_moved_ids.size() >= 2 or _pending_pinch_elapsed_seconds >= PINCH_PAIR_GRACE_SECONDS:
 		_flush_pending_pinch_update(true)
 
 
 func _flush_pending_pinch_update(force: bool = true) -> void:
 	if not _pinch_update_pending:
 		return
-	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_frames_waited < PINCH_PAIR_GRACE_FRAMES:
+	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_elapsed_seconds < PINCH_PAIR_GRACE_SECONDS:
 		return
 	var previous_points := _pending_pinch_previous_points
 	_pending_pinch_previous_points = {}
 	_pending_pinch_moved_ids.clear()
-	_pending_pinch_frames_waited = 0
+	_pending_pinch_elapsed_seconds = 0
 	_pinch_update_pending = false
 	if touch_points.size() >= 2:
 		_update_pinch(previous_points)
