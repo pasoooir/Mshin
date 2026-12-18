@@ -107,8 +107,7 @@ func _append_surface(target: ArrayMesh, source: Mesh, material: Material, transf
     target.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     target.surface_set_material(surface, material)
 
-func _append_organic_blob(tool: SurfaceTool, center: Vector3, scale: Vector3, seed: float, rings: int = 7, segments: int = 12) -> void:
-    var first_vertex := tool.get_vertex_count()
+func _append_organic_blob(tool: SurfaceTool, center: Vector3, scale: Vector3, seed: float, first_vertex: int, rings: int = 7, segments: int = 12) -> int:
     for ring in range(rings + 1):
         var latitude := PI * float(ring) / float(rings)
         var sin_latitude := sin(latitude)
@@ -136,6 +135,7 @@ func _append_organic_blob(tool: SurfaceTool, center: Vector3, scale: Vector3, se
             tool.add_index(a + 1)
             tool.add_index(b)
             tool.add_index(b + 1)
+    return first_vertex + (rings + 1) * (segments + 1)
 
 
 func _append_branch(target: ArrayMesh, bark: Material, start_point: Vector3, end_point: Vector3, radius: float) -> void:
@@ -165,6 +165,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
 
     var foliage := SurfaceTool.new()
     foliage.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var foliage_vertex_count := 0
 
     if species == "conifer":
         var trunk := CylinderMesh.new()
@@ -182,8 +183,8 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
                 var start_point := Vector3(cos(angle) * 0.035, y, sin(angle) * 0.035)
                 var end_point := Vector3(cos(angle) * spread, y + 0.24, sin(angle) * spread)
                 _append_branch(result, bark, start_point, end_point, 0.045 - float(level) * 0.004)
-                _append_organic_blob(foliage, end_point, Vector3(spread * 0.43, 0.25, spread * 0.43), angle + float(level), 5, 9)
-        _append_organic_blob(foliage, Vector3(0.0, 2.85, 0.0), Vector3(0.39, 0.92, 0.39), 1.7, 8, 12)
+                foliage_vertex_count = _append_organic_blob(foliage, end_point, Vector3(spread * 0.43, 0.25, spread * 0.43), angle + float(level), foliage_vertex_count, 5, 9)
+        foliage_vertex_count = _append_organic_blob(foliage, Vector3(0.0, 2.85, 0.0), Vector3(0.39, 0.92, 0.39), 1.7, foliage_vertex_count, 8, 12)
     elif species == "broadleaf":
         var trunk := CylinderMesh.new()
         trunk.top_radius = 0.065
@@ -208,7 +209,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
         for i in range(crown_centers.size()):
             var offset := float(i) * 1.31
             var crown_scale := Vector3(0.56, 0.53, 0.58) if i == 0 else Vector3(0.48, 0.43, 0.49)
-            _append_organic_blob(foliage, crown_centers[i], crown_scale, offset + 0.8, 7, 11)
+            foliage_vertex_count = _append_organic_blob(foliage, crown_centers[i], crown_scale, offset + 0.8, foliage_vertex_count, 7, 11)
     else:
         var shrub_centers := [
             Vector3(0.0, 0.43, 0.0),
@@ -217,7 +218,7 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
             Vector3(0.08, 0.32, 0.36)
         ]
         for i in range(shrub_centers.size()):
-            _append_organic_blob(foliage, shrub_centers[i], Vector3(0.42, 0.34, 0.44), float(i) * 2.17, 6, 10)
+            foliage_vertex_count = _append_organic_blob(foliage, shrub_centers[i], Vector3(0.42, 0.34, 0.44), float(i) * 2.17, foliage_vertex_count, 6, 10)
 
     foliage.generate_normals()
     var foliage_arrays := foliage.commit_to_arrays()
