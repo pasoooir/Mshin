@@ -335,7 +335,7 @@ func _publish_foliage_acceptance_state(cluster_count: int, instance_count: int, 
         material.set_shader_parameter("wind_enabled", 1.0)
     var camera_rig := get_tree().root.find_child("CameraRig", true, false)
     if is_instance_valid(camera_rig) and camera_rig.has_method("focus_locked_land_foliage_acceptance"):
-        camera_rig.call("focus_locked_land_foliage_acceptance", Vector3(focus_center.x, 0.0, focus_center.y), 28.0)
+        camera_rig.call("focus_locked_land_foliage_acceptance", Vector3(focus_center.x, 0.0, focus_center.y), 18.0)
     var conifer_count := (species_positions["conifer"] as Array).size()
     var broadleaf_count := (species_positions["broadleaf"] as Array).size()
     var shrub_count := (species_positions["shrub"] as Array).size()
