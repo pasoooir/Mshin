@@ -517,4 +517,4 @@ func _on_quality_changed(quality: String, preset: Dictionary) -> void:
         # enabled on Low so the locked-land forest never becomes static.
         material.set_shader_parameter("wind_enabled", 1.0)
         var batch: MultiMeshInstance3D = _instances[species]
-        batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+        batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low or species == "grass" else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
