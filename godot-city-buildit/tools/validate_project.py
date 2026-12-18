@@ -303,6 +303,15 @@ for foliage_contract in [
     '"conifer"',
     '"broadleaf"',
     '"shrub"',
+    '"grass"',
+    "func _make_grass_mesh(",
+    "_rng.randf_range(1.30, 1.62)",
+    "_rng.randf_range(1.68, 2.02)",
+    "_rng.randf_range(1.34, 1.68)",
+    "_rng.randf_range(1.58, 1.92)",
+    "_rng.randf_range(1.48, 1.86)",
+    "if _is_valid_locked_position(grass_point)",
+    'species_positions["grass"].append(grass_point)',
 ]:
     if foliage_contract not in foliage_source:
         errors.append(f"Locked-land foliage contract is missing: {foliage_contract}")
