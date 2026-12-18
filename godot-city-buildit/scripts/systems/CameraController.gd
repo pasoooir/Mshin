@@ -137,7 +137,7 @@ func _focus_sky_acceptance() -> void:
 	camera.fov = 110.0
 	print("[SkyVisualAcceptanceCamera] hours=%.2f azimuth=%.2f elevation=%.2f fov=110.00 body=%s" % [hours, target_azimuth, rad_to_deg(target_elevation), "moon" if is_moon_view else "sun"])
 
-func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom: float = 28.0) -> void:
+func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom: float = 18.0) -> void:
 	# CI-only deterministic framing for a real generated locked-land cluster.
 	# The production camera pose and controls are untouched without the query flag.
 	if not _foliage_acceptance_enabled:
