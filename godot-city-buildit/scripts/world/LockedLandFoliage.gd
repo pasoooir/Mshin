@@ -8,8 +8,6 @@ const CLUSTER_SPACING := 19.0
 const TARGET_CLUSTERS := 260
 const MAX_CANDIDATES := 1900
 const BEACH_CLEARANCE := 8.0
-const HIGHWAY_MIN_CELL_X := -35
-const HIGHWAY_MAX_CELL_X := -24
 const HIGHWAY_CENTER_X := -85.0
 const HIGHWAY_CLEARANCE := 18.0
 const FOREST_BOUNDS := Rect2(-408.0, -310.0, 496.0, 620.0)
@@ -120,7 +118,9 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
                 crown.height = 1.72
                 crown.radial_segments = 10
                 crown.rings = 6
-                crown_tool.append_from(crown, 0, Transform3D(Basis.from_scale(lobe["scale"]), lobe["position"]))
+                var lobe_scale: Vector3 = lobe["scale"]
+                var lobe_position: Vector3 = lobe["position"]
+                crown_tool.append_from(crown, 0, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
         _:
             var shrub_lobes := [
                 {"position": Vector3(0.0, 0.42, 0.0), "scale": Vector3(0.56, 0.46, 0.56)},
@@ -133,7 +133,9 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
                 bush.height = 0.9
                 bush.radial_segments = 9
                 bush.rings = 5
-                crown_tool.append_from(bush, 0, Transform3D(Basis.from_scale(lobe["scale"]), lobe["position"]))
+                var lobe_scale: Vector3 = lobe["scale"]
+                var lobe_position: Vector3 = lobe["position"]
+                crown_tool.append_from(bush, 0, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
 
     crown_tool.generate_normals()
     var leaf_arrays := crown_tool.commit_to_arrays()
@@ -155,8 +157,6 @@ func _is_valid_locked_position(position: Vector3) -> bool:
     if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
         return false
     if _world.has_method("_coastline") and position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE:
-        return false
-    if cell.x >= HIGHWAY_MIN_CELL_X and cell.x <= HIGHWAY_MAX_CELL_X:
         return false
     if absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE:
         return false
