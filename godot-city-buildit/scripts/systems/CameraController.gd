@@ -30,6 +30,8 @@ var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
 var _pinch_update_pending: bool = false
 var _pending_pinch_previous_points: Dictionary = {}
+var _pending_pinch_moved_ids: Dictionary = {}
+var _pending_pinch_elapsed_seconds: float = 0.0
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -46,6 +48,7 @@ var _restore_after_focus_tween: bool = false
 var _startup_intro_played: bool = false
 var _pending_tunnel_acceptance: bool = false
 var _pending_tunnel_acceptance_direction: float = 0.0
+var _foliage_acceptance_enabled: bool = false
 var _orbit_target_degrees: float = -45.0
 var _tilt_target_degrees: float = 42.0
 const CAMERA_ANGLE_SMOOTHING := 10.0
@@ -55,6 +58,7 @@ const TOUCH_YAW_SENSITIVITY := 0.85
 const TOUCH_TILT_SENSITIVITY := 0.12
 const PAN_INERTIA_STOP_SPEED := 8.0
 const PINCH_DEADZONE := 0.25
+const PINCH_PAIR_GRACE_SECONDS := 0.075
 const FOCAL_ANCHOR_MAX_CENTROID_SHIFT := 2.0
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
@@ -84,6 +88,8 @@ func _ready() -> void:
 	if acceptance_query.contains("highway_acceptance=1"):
 		_highway_acceptance_enabled = true
 		call_deferred("_focus_highway_acceptance")
+	if acceptance_query.contains("foliage_acceptance=1"):
+		_foliage_acceptance_enabled = true
 	if acceptance_query.contains("tunnel_north_acceptance=1"):
 		_pending_tunnel_acceptance = true
 		_pending_tunnel_acceptance_direction = -1.0
@@ -130,6 +136,27 @@ func _focus_sky_acceptance() -> void:
 	camera.look_at(camera.global_position + view_direction * 1000.0, Vector3.UP)
 	camera.fov = 110.0
 	print("[SkyVisualAcceptanceCamera] hours=%.2f azimuth=%.2f elevation=%.2f fov=110.00 body=%s" % [hours, target_azimuth, rad_to_deg(target_elevation), "moon" if is_moon_view else "sun"])
+
+func focus_locked_land_foliage_acceptance(target_position: Vector3, target_zoom: float = 18.0) -> void:
+	# CI-only deterministic framing for a real generated locked-land cluster.
+	# The production camera pose and controls are untouched without the query flag.
+	if not _foliage_acceptance_enabled:
+		return
+	_cancel_focus_transition(true)
+	global_position = _clamp_world_target(Vector3(target_position.x, global_position.y, target_position.z))
+	focus_target = global_position
+	current_zoom = clampf(target_zoom, 12.0, max_zoom)
+	focus_zoom_target = -1.0
+	camera_pitch_degrees = 42.0
+	_tilt_target_degrees = 42.0
+	orbit_pivot.rotation_degrees.y = -45.0
+	_orbit_target_degrees = -45.0
+	is_focus_animating = false
+	pan_velocity = Vector2.ZERO
+	camera.fov = 62.0
+	_update_camera_transform()
+	print("[LockedLandFoliageAcceptanceCamera] target=", target_position, " zoom=", current_zoom)
+
 
 func _focus_highway_acceptance() -> void:
 	# CI-only deterministic view: align the camera with the motorway axis.
@@ -186,7 +213,7 @@ func _focus_tunnel_acceptance(direction: float) -> void:
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	_flush_pending_pinch_update()
+	_advance_pending_pinch_update(delta)
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
@@ -639,7 +666,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_processing()
 	elif event is InputEventScreenTouch:
 		if event.pressed:
-			_flush_pending_pinch_update()
+			_flush_pending_pinch_update(true)
 			# Every pointer-count transition starts with fresh baselines. A tap
 			# must not discard the saved overview: it may select a second object.
 			pan_velocity = Vector2.ZERO
@@ -653,7 +680,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_pinch_baseline()
 			_refresh_processing()
 		else:
-			_flush_pending_pinch_update()
+			_flush_pending_pinch_update(true)
 			if is_cancelled_touch_release(event):
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
@@ -686,12 +713,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_velocity = clamp_pan_velocity(event.velocity)
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
-			# Godot may deliver each finger's drag as a separate input event.
-			# Defer pair geometry until both updates for this frame are applied;
-			# otherwise a parallel two-finger translation briefly looks like a pinch.
+			# Godot/WebGL can deliver the two contacts from one browser touchMove
+			# in different rendered frames. Do not interpret the first contact's
+			# half-update as a pinch: wait until both IDs have moved, or briefly
+			# fall back for a genuine one-finger radial pinch.
 			if not _pinch_update_pending:
 				_pending_pinch_previous_points = previous_touch_points.duplicate()
+				_pending_pinch_moved_ids.clear()
+				_pending_pinch_elapsed_seconds = 0
 				_pinch_update_pending = true
+			_pending_pinch_moved_ids[event.index] = true
+			if _pending_pinch_moved_ids.size() >= 2:
+				_flush_pending_pinch_update(true)
 		_refresh_processing()
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
@@ -704,6 +737,10 @@ func _reset_touch_session() -> void:
 	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
+	_pinch_update_pending = false
+	_pending_pinch_previous_points.clear()
+	_pending_pinch_moved_ids.clear()
+	_pending_pinch_elapsed_seconds = 0
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -756,11 +793,25 @@ func _update_pinch_baseline() -> void:
 	last_pinch_centroid = touch_centroid(points[0], points[1])
 
 
-func _flush_pending_pinch_update() -> void:
+func _advance_pending_pinch_update(delta: float) -> void:
 	if not _pinch_update_pending:
+		return
+	_pending_pinch_elapsed_seconds += maxf(delta, 0.0)
+	# A short wall-clock grace period allows paired WebGL contacts to arrive
+	# across rendered frames without making the threshold FPS-dependent.
+	if _pending_pinch_moved_ids.size() >= 2 or _pending_pinch_elapsed_seconds >= PINCH_PAIR_GRACE_SECONDS:
+		_flush_pending_pinch_update(true)
+
+
+func _flush_pending_pinch_update(force: bool = true) -> void:
+	if not _pinch_update_pending:
+		return
+	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_elapsed_seconds < PINCH_PAIR_GRACE_SECONDS:
 		return
 	var previous_points := _pending_pinch_previous_points
 	_pending_pinch_previous_points = {}
+	_pending_pinch_moved_ids.clear()
+	_pending_pinch_elapsed_seconds = 0
 	_pinch_update_pending = false
 	if touch_points.size() >= 2:
 		_update_pinch(previous_points)

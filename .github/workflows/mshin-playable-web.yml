@@ -1158,18 +1158,100 @@ jobs:
             stageLog('captured highway lighting: ' + lightingCase.label);
           }
 
+          // Capture a real generated locked-land forest cluster from the live
+          // WebGL canvas. The query flag only frames the generated cluster for CI.
+          stageLog('loading locked-land foliage wind acceptance view');
+          const foliageGameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+          for (const key of ['mshin_time', 'mshin_weather', 'highway_acceptance',
+            'tunnel_north_acceptance', 'tunnel_south_acceptance', 'mshin_sky_acceptance']) {
+            foliageGameUrl.searchParams.delete(key);
+          }
+          foliageGameUrl.searchParams.set('foliage_acceptance', '1');
+          await gameFrame.evaluate((frame, src) => { frame.src = src; }, foliageGameUrl.toString());
+          await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+          await page.waitForFunction(() => {
+            const frame = document.getElementById('game-frame');
+            const state = frame?.contentWindow?.__mshinLockedLandFoliageState;
+            return state?.ready === true && state.instance_count >= 20
+              && state.cluster_count >= 5 && state.best_cluster_size >= 3
+              && state.wind_enabled === true;
+          }, null, { timeout: 90000, polling: 100 });
+          await page.waitForTimeout(900);
+          const lockedLandFoliageState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
+            const frame = canvas.ownerDocument.defaultView;
+            return {
+              runtime: frame.__mshinLockedLandFoliageState || null,
+              query: new URLSearchParams(frame.location.search).get('foliage_acceptance'),
+              canvas: { width: canvas.width, height: canvas.height }
+            };
+          });
+          if (lockedLandFoliageState.query !== '1'
+            || lockedLandFoliageState.runtime?.ready !== true
+            || lockedLandFoliageState.runtime?.instance_count < 20
+            || lockedLandFoliageState.runtime?.cluster_count < 5
+            || lockedLandFoliageState.runtime?.best_cluster_size < 3
+            || lockedLandFoliageState.runtime?.wind_enabled !== true) {
+            throw new Error('Locked-land foliage did not produce a visible wind-enabled MultiMesh cluster: ' + JSON.stringify(lockedLandFoliageState));
+          }
+          await capture('artifacts/visual-acceptance/foliage-locked-land-cluster.png');
+
+          const readFoliageMotionPixels = async () => mobileCanvas.evaluate(canvas => {
+            const sourceX = Math.floor(canvas.width * 0.25);
+            const sourceY = Math.floor(canvas.height * 0.18);
+            const sourceWidth = Math.floor(canvas.width * 0.50);
+            const sourceHeight = Math.floor(canvas.height * 0.64);
+            const probe = document.createElement('canvas');
+            probe.width = 180;
+            probe.height = 140;
+            const context = probe.getContext('2d', { willReadFrequently: true });
+            if (!context) throw new Error('Unable to allocate foliage sway pixel probe');
+            context.drawImage(canvas, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, probe.width, probe.height);
+            return Array.from(context.getImageData(0, 0, probe.width, probe.height).data);
+          });
+          const foliageSwayFrames = [];
+          foliageSwayFrames.push(await readFoliageMotionPixels());
+          await capture('artifacts/visual-acceptance/foliage-sway-frame-1.png');
+          await page.waitForTimeout(280);
+          foliageSwayFrames.push(await readFoliageMotionPixels());
+          await capture('artifacts/visual-acceptance/foliage-sway-frame-2.png');
+          await page.waitForTimeout(280);
+          foliageSwayFrames.push(await readFoliageMotionPixels());
+          await capture('artifacts/visual-acceptance/foliage-sway-frame-3.png');
+          let foliageChangedPixels = 0;
+          for (let offset = 0; offset < foliageSwayFrames[0].length; offset += 4) {
+            const difference = Math.max(
+              Math.abs(foliageSwayFrames[0][offset] - foliageSwayFrames[2][offset]),
+              Math.abs(foliageSwayFrames[0][offset + 1] - foliageSwayFrames[2][offset + 1]),
+              Math.abs(foliageSwayFrames[0][offset + 2] - foliageSwayFrames[2][offset + 2])
+            );
+            if (difference > 16) foliageChangedPixels++;
+          }
+          console.log('[locked-land foliage sway probe] ' + JSON.stringify({
+            runtime: lockedLandFoliageState.runtime,
+            changedPixels: foliageChangedPixels,
+            probe: { width: 180, height: 140 }
+          }));
+          if (foliageChangedPixels < 8) {
+            throw new Error('Three live WebGL frames did not show measurable locked-land leaf sway: ' + JSON.stringify({
+              changedPixels: foliageChangedPixels,
+              runtime: lockedLandFoliageState.runtime
+            }));
+          }
+          stageLog('locked-land foliage cluster and three wind-sway frames verified');
+
           await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
             build: process.env.GITHUB_SHA,
             viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
             canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
             captures,
-            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore'],
+            interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'real locked-land MultiMesh cluster focus and three live vertex-wind frames'],
             mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
             skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
             skyVisualMetrics,
             weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
             highwayLightingCaptures: highwayLightingCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'highway-' + item.label + '.png' })),
-            note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting captures use deterministic production overrides.'
+            lockedLandFoliage: { ...lockedLandFoliageState.runtime, changedPixels: foliageChangedPixels, clusterCapture: 'foliage-locked-land-cluster.png', swayFrames: ['foliage-sway-frame-1.png', 'foliage-sway-frame-2.png', 'foliage-sway-frame-3.png'] },
+            note: 'PNG evidence is exported from the live WebGL canvas at the real 844x390 mobile landscape viewport. Sky, weather and highway lighting use deterministic production overrides; foliage captures show generated locked-land MultiMesh instances and live vertex-wind motion.'
 
           }, null, 2));
           if (captures.length < 20) {
@@ -1183,6 +1265,8 @@ jobs:
           NODE
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5
+        env:
+          MSHIN_DISABLE_FOLIAGE: "1"
         run: |
           set -o pipefail
           command -v xvfb-run

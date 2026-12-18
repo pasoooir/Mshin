@@ -25,6 +25,7 @@ const GatewayConnectorScript = preload("res://scripts/world/roads/GatewayConnect
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
+const LockedLandFoliageScript = preload("res://scripts/world/LockedLandFoliage.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -373,15 +374,32 @@ func _on_land_expansion_changed() -> void:
 			old_node.free()
 	_build_terrain(false)
 	_build_city_grid()
+	# Save loading emits land_changed before roads/buildings are fully restored.
+	# The post-restore bootstrap performs the first authoritative foliage build.
+	if SaveManager.persistence_ready:
+		_rebuild_locked_land_foliage()
 
 
 func build_authored_nature_after_restore() -> void:
-	# Save restoration has completed: roads and owned plots are now authoritative.
-	# Procedural locked-land foliage was removed; keep the post-restore
-	# presentation-ready transition without spawning the rejected vegetation.
+	# Build only after saved ownership, roads and buildings have been restored.
+	_rebuild_locked_land_foliage()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
 	_mark_presentation_ready()
+
+
+func _rebuild_locked_land_foliage() -> void:
+	var previous := get_node_or_null("LockedLandFoliage")
+	if DisplayServer.get_name() == "headless" or OS.get_environment("MSHIN_DISABLE_FOLIAGE") == "1":
+		if is_instance_valid(previous):
+			previous.free()
+		return
+	if is_instance_valid(previous):
+		previous.free()
+	var foliage := LockedLandFoliageScript.new()
+	foliage.name = "LockedLandFoliage"
+	add_child(foliage)
+	foliage.build(self)
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:

@@ -279,6 +279,41 @@ func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
 	_dispatch_touch_release(rig, 57)
 	_dispatch_touch_release(rig, 56)
 
+	# WebGL may deliver the contacts of one browser touchMove in separate
+	# rendered frames. The first half-update must remain pending, not zoom.
+	var split_first := center + Vector2(-60.0, -20.0)
+	var split_second := center + Vector2(60.0, -20.0)
+	rig.set("current_zoom", 110.0)
+	rig.set("_tilt_target_degrees", 42.0)
+	_dispatch_touch_start(rig, 58, split_first)
+	_dispatch_touch_start(rig, 59, split_second)
+	var split_zoom_before := float(rig.get("current_zoom"))
+	split_first.y += 24.0
+	_dispatch_touch_drag(rig, 58, split_first)
+	await get_tree().process_frame
+	_check(is_equal_approx(float(rig.get("current_zoom")), split_zoom_before), "first half of split WebGL two-finger translation cannot trigger pinch zoom")
+	split_second.y += 24.0
+	_dispatch_touch_drag(rig, 59, split_second)
+	rig.call("_flush_pending_pinch_update")
+	_check(is_equal_approx(float(rig.get("current_zoom")), split_zoom_before), "split-frame parallel translation preserves zoom after both contacts arrive")
+	_check(float(rig.get("_tilt_target_degrees")) > 42.0, "split-frame parallel translation still applies vertical tilt")
+	_dispatch_touch_release(rig, 59)
+	_dispatch_touch_release(rig, 58)
+
+	# A true radial pinch with only one moving contact still zooms after the
+	# bounded pair-settling grace period.
+	var radial_first := center + Vector2(-60.0, 40.0)
+	var radial_second := center + Vector2(60.0, 40.0)
+	rig.set("current_zoom", 110.0)
+	_dispatch_touch_start(rig, 60, radial_first)
+	_dispatch_touch_start(rig, 61, radial_second)
+	radial_second.x += 24.0
+	_dispatch_touch_drag(rig, 61, radial_second)
+	await get_tree().create_timer(0.12).timeout
+	_check(not is_equal_approx(float(rig.get("current_zoom")), 110.0), "single-contact radial pinch remains responsive after pair-settling grace")
+	_dispatch_touch_release(rig, 61)
+	_dispatch_touch_release(rig, 60)
+
 	# A single finger is never allowed to tilt or orbit the camera.
 	var single_pitch_before := float(rig.get("_tilt_target_degrees"))
 	var single_yaw_before := float(rig.get("_orbit_target_degrees"))

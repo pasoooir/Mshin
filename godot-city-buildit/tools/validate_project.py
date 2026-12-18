@@ -285,22 +285,32 @@ tunnel_portal_contract = (ROOT / "scripts/world/roads/HighwayTunnelPortals.gd").
 if "const HIGHWAY_LENGTH: float = 900.0" not in highway_traffic_contract or "const HIGHWAY_END_Z := 450.0" not in tunnel_portal_contract or "const PORTAL_OFFSET_Z := 320.0" not in tunnel_portal_contract:
     errors.append("Highway traffic and both tunnel bores must share the 900 m outer-edge route geometry")
 world_presentation_source = (ROOT / "scripts/world/WorldPresentation.gd").read_text(encoding="utf-8")
-for removed_vegetation_contract in [
-    "_build_unpurchased_land_vegetation()",
-    "LockedLandGrassBatch",
-    "LockedLandShrubBatch",
-    "LockedLandTreeTrunkBatch",
-    "LockedLandTreeCanopyBatch",
-    "EmeraldGrassBasePlane",
-    "CoconutPalmTrunkBatch",
-    "CoconutPalmCrownBatch",
-    "MountainSlopeTreeTrunks",
-    "MountainSlopeTreeCrowns",
-    "MountainSlopeWildShrubBatch",
-    "MountainSlopeWildGrassBatch",
+foliage_source = (ROOT / "scripts/world/LockedLandFoliage.gd").read_text(encoding="utf-8")
+foliage_shader = (ROOT / "shaders/foliage_wind.gdshader").read_text(encoding="utf-8")
+for foliage_contract in [
+    "const WORLD_SEED := 731_947",
+    "const CLUSTER_SPACING := 23.0",
+    "const BEACH_CLEARANCE := 8.0",
+    "func _is_valid_locked_position(",
+    "LandExpansionManager.is_cell_unlocked(cell)",
+    "LandExpansionManager.is_tile_owned(tile)",
+    "LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)",
+    'position.x >= float(_world.call("_coastline", position.z)) - BEACH_CLEARANCE',
+    "_blocked_road_cells.has(cell)",
+    "func _edge_acceptance(",
+    "func _place_locked_foliage()",
+    "MultiMeshInstance3D",
+    '"conifer"',
+    '"broadleaf"',
+    '"shrub"',
 ]:
-    if removed_vegetation_contract in world_presentation_source:
-        errors.append(f"WorldPresentation.gd still references removed vegetation: {removed_vegetation_contract}")
+    if foliage_contract not in foliage_source:
+        errors.append(f"Locked-land foliage contract is missing: {foliage_contract}")
+for wind_contract in ["INSTANCE_CUSTOM.x", "INSTANCE_CUSTOM.z", "wind_amplitude", "wind_frequency", "gust_strength", "TIME", "VERTEX.y * crown_height_inverse"]:
+    if wind_contract not in foliage_shader:
+        errors.append(f"Foliage wind shader contract is missing: {wind_contract}")
+if 'const LockedLandFoliageScript = preload("res://scripts/world/LockedLandFoliage.gd")' not in world_presentation_source or "foliage.build(self)" not in world_presentation_source:
+    errors.append("Locked-land foliage is not integrated into WorldPresentation")
 building_source_for_vegetation = (ROOT / "scripts/buildings/Building.gd").read_text(encoding="utf-8")
 for removed_building_vegetation_contract in [
     "ParkUnderstoryShrubs",
