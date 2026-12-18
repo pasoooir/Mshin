@@ -8,6 +8,8 @@ const CLUSTER_SPACING := 19.0
 const MAX_CANDIDATES := 1900
 const HIGHWAY_MIN_CELL_X := -35
 const HIGHWAY_MAX_CELL_X := -24
+const HIGHWAY_CENTER_X := -85.0
+const HIGHWAY_CLEARANCE := 18.0
 
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
@@ -49,7 +51,6 @@ func _make_batch(batch_name: String, mesh: Mesh, material: ShaderMaterial) -> Mu
     var node := MultiMeshInstance3D.new()
     node.name = batch_name
     node.multimesh = data
-    node.material_override = material
     node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     return node
 
@@ -124,6 +125,8 @@ func _is_valid_locked_position(position: Vector3) -> bool:
     if not LandExpansionManager.is_cell_inside_coastal_build_boundary(cell):
         return false
     if cell.x >= HIGHWAY_MIN_CELL_X and cell.x <= HIGHWAY_MAX_CELL_X:
+        return false
+    if absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE:
         return false
     if _road_system != null:
         var roads: Dictionary = _road_system.get("roads")
