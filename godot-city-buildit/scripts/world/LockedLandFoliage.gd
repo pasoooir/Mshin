@@ -3,7 +3,7 @@ class_name LockedLandFoliage
 
 const WIND_SHADER: Shader = preload("res://shaders/foliage_wind.gdshader")
 const WORLD_SEED := 731_947
-const MIN_TREE_SPACING := 4.8
+const MIN_TREE_SPACING := 6.0
 const CLUSTER_SPACING := 23.0
 const LOW_TARGET_CLUSTERS := 54
 const BALANCED_TARGET_CLUSTERS := 150
@@ -168,10 +168,10 @@ func _make_grass_mesh() -> ArrayMesh:
         var angle := TAU * float(blade_index) / 13.0 + float(blade_index % 4) * 0.14
         var direction := Vector3(cos(angle), 0.0, sin(angle))
         var side := Vector3(-direction.z, 0.0, direction.x)
-        var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08, 1.32, 1.16, 1.42, 1.26][blade_index]
-        var width := 0.28 + float(blade_index % 4) * 0.035
-        var offset := direction * (0.28 if blade_index >= 7 else 0.08)
-        var tip := offset + direction * (0.32 + float(blade_index % 3) * 0.11) + Vector3(0.0, height, 0.0)
+        var height: float = [1.30, 1.48, 1.62, 1.38, 1.55, 1.22, 1.72, 1.42, 1.32, 1.58, 1.40, 1.66, 1.50][blade_index]
+        var width := 0.38 + float(blade_index % 4) * 0.045
+        var offset := direction * (0.42 if blade_index >= 7 else 0.12)
+        var tip := offset + direction * (0.44 + float(blade_index % 3) * 0.14) + Vector3(0.0, height, 0.0)
         var left_base := offset - side * width * 0.5
         var right_base := offset + side * width * 0.5
         var left_tip := tip - side * width * 0.075
@@ -311,7 +311,7 @@ func _is_valid_locked_footprint(position: Vector3, species: String) -> bool:
     # Validate the complete rendered crown/tuft footprint, not only its trunk
     # origin. Every intersected parcel cell must remain locked, unowned and
     # free of roads, highway clearance, beach clearance and buildings.
-    var footprint_radius := 3.6 if species == "broadleaf" else (2.4 if species == "shrub" else (3.7 if species == "conifer" else 3.0))
+    var footprint_radius := 4.6 if species == "broadleaf" else (3.2 if species == "shrub" else (4.8 if species == "conifer" else 3.6))
     var grid_size := float(BuildManager.GRID_SIZE)
     var center_cell := Vector2i(floori(position.x / grid_size), floori(position.z / grid_size))
     var center_2d := Vector2(position.x, position.z)
@@ -501,16 +501,16 @@ func _write_instances(species: String, positions: Array) -> void:
         var height_scale := 1.0
         match species:
             "conifer":
-                base_scale = _rng.randf_range(2.45, 2.75)
-                height_scale = _rng.randf_range(3.15, 3.55)
+                base_scale = _rng.randf_range(2.95, 3.25)
+                height_scale = _rng.randf_range(3.80, 4.20)
             "broadleaf":
-                base_scale = _rng.randf_range(2.35, 2.65)
-                height_scale = _rng.randf_range(3.00, 3.35)
+                base_scale = _rng.randf_range(2.85, 3.15)
+                height_scale = _rng.randf_range(3.60, 4.00)
             "shrub":
-                base_scale = _rng.randf_range(2.40, 2.80)
-                height_scale = _rng.randf_range(2.50, 2.90)
+                base_scale = _rng.randf_range(3.00, 3.40)
+                height_scale = _rng.randf_range(3.10, 3.50)
             "grass":
-                base_scale = _rng.randf_range(2.20, 2.50)
+                base_scale = _rng.randf_range(2.85, 3.15)
                 height_scale = _rng.randf_range(1.65, 1.90)
         var lean := _rng.randf_range(-0.055, 0.055)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, lean)
