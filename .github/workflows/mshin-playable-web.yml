@@ -825,8 +825,11 @@ jobs:
             // 168 px x 0.12 sensitivity = 20.16 degrees per sweep.
             // Two sweeps cover the complete 40-degree pitch range.
             const endY = startY + direction * 168;
-            const firstId = 300 + sessionOffset;
-            const secondId = 400 + sessionOffset;
+            // Chromium CDP accepts the same bounded touch IDs used by the
+            // mixed HUD/world test. Each sweep ends before the next begins,
+            // so reusing IDs 9 and 10 is safe and avoids invalid high IDs.
+            const firstId = 9;
+            const secondId = 10;
             await touchSession.send('Input.dispatchTouchEvent', {
               type: 'touchStart',
               touchPoints: [touch(firstId, fixedX, startY), touch(secondId, movingX, startY)]
