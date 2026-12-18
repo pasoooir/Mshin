@@ -437,7 +437,7 @@ func _place_locked_foliage() -> void:
             accepted_count += 1
             species_positions[species].append(point)
         # Grass tufts share the locked-land validator with every other species.
-        # Each MultiMesh instance contains nine blades, not nine scene nodes.
+        # Each MultiMesh instance contains thirteen broad blades, not separate scene nodes.
         var grass_cluster_count := _rng.randi_range(2, 4)
         for _grass_index in range(grass_cluster_count):
             var grass_angle := _rng.randf_range(0.0, TAU)
