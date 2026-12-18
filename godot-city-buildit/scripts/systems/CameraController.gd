@@ -57,6 +57,7 @@ const TOUCH_YAW_SENSITIVITY := 0.85
 const TOUCH_TILT_SENSITIVITY := 0.12
 const PAN_INERTIA_STOP_SPEED := 8.0
 const PINCH_DEADZONE := 0.25
+const PINCH_PAIR_GRACE_FRAMES := 3
 const FOCAL_ANCHOR_MAX_CENTROID_SHIFT := 2.0
 const TOP_DOWN_PITCH_THRESHOLD := 89.95
 const MAX_CAMERA_STEP := 1.0 / 10.0
@@ -775,14 +776,14 @@ func _advance_pending_pinch_update() -> void:
 	# Two full render frames allow a paired WebGL touchMove to deliver both
 	# pointer updates. If only one pointer moved, process it as a real pinch
 	# after this bounded grace period rather than leaving zoom unresponsive.
-	if _pending_pinch_moved_ids.size() >= 2 or _pending_pinch_frames_waited >= 2:
+	if _pending_pinch_moved_ids.size() >= 2 or _pending_pinch_frames_waited >= PINCH_PAIR_GRACE_FRAMES:
 		_flush_pending_pinch_update(true)
 
 
 func _flush_pending_pinch_update(force: bool = false) -> void:
 	if not _pinch_update_pending:
 		return
-	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_frames_waited < 2:
+	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_frames_waited < PINCH_PAIR_GRACE_FRAMES:
 		return
 	var previous_points := _pending_pinch_previous_points
 	_pending_pinch_previous_points = {}
