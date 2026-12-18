@@ -335,7 +335,7 @@ func _ready() -> void:
 	var nature_world_source := world_source
 	var locked_foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
 	var foliage_wind_source := FileAccess.get_file_as_string("res://shaders/foliage_wind.gdshader")
-	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("_blocked_road_cells.has(cell)"):
+	if not nature_world_source.contains("LockedLandFoliageScript") or not locked_foliage_source.contains("LandExpansionManager.is_cell_unlocked(cell)") or not locked_foliage_source.contains("LandExpansionManager.is_tile_owned(tile)") or not locked_foliage_source.contains("LandExpansionManager.is_cell_inside_coastal_build_boundary(cell)") or not locked_foliage_source.contains("_blocked_road_cells.has(cell)") or not locked_foliage_source.contains("absf(position.x - HIGHWAY_CENTER_X) <= HIGHWAY_CLEARANCE") or not locked_foliage_source.contains("BEACH_CLEARANCE") or not locked_foliage_source.contains("BuildManager.building_at_cell(cell) != null"):
 		push_error("[VisualPresentationSmoke] Locked-land foliage must retain unlocked-plot and road placement guards")
 		get_tree().quit(1)
 		return
