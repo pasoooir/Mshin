@@ -48,20 +48,20 @@ func _run() -> void:
 		await _finish(1, scene, road_system)
 		return
 
-	# Visual acceptance must prove the new biome is inside the real startup
-	# camera frustum, not merely present as off-screen meshes in the scene tree.
+	# Visual acceptance checks the perimeter terrain in the real startup camera, not merely off-screen scene nodes.
 	var biome := scene.get_node_or_null("World/WorldPresentation/CoastalBiome") as Node3D
 	var startup_camera := get_viewport().get_camera_3d() as Camera3D
 	if biome == null or startup_camera == null:
 		push_error("[RoadVisualSmoke] Startup camera or CoastalBiome is missing.")
 		await _finish(1, scene, road_system)
 		return
-	var grass_base := biome.get_node_or_null("EmeraldGrassBasePlane") as MeshInstance3D
-	var grass_material := grass_base.material_override as StandardMaterial3D if grass_base != null else null
-	if grass_base == null or not (grass_base.mesh is PlaneMesh) or grass_material == null or grass_material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
-		push_error("[RoadVisualSmoke] Emerald grass base must be a visible PlaneMesh with palette-preserving material.")
-		await _finish(1, scene, road_system)
-		return
+	# The coastal biome must contain no vegetation render nodes.
+	for render_type in ["MeshInstance3D", "MultiMeshInstance3D"]:
+		for render_node in biome.find_children("*", render_type, true, false):
+			if _is_vegetation_mesh_name(str(render_node.name)):
+				push_error("[RoadVisualSmoke] Coastal biome must be vegetation-free: " + str(render_node.name))
+				await _finish(1, scene, road_system)
+				return
 
 	# Only four new perimeter walls may remain. The complete playable rectangle
 	# includes offshore water: X=-420..1100 and Z=-320..320. The shoreline is
@@ -139,40 +139,6 @@ func _run() -> void:
 		if not startup_camera.is_position_behind(ridge_peak) and viewport_rect.has_point(startup_camera.unproject_position(ridge_peak)):
 			visible_mountain_count += 1
 
-	var total_slope_shrubs := 0
-	var total_slope_grass := 0
-	var total_slope_trees := 0
-	for ridge_suffix in ["WestPerimeter", "NorthPerimeter", "SouthPerimeter", "EastPerimeter"]:
-		var ridge := biome.get_node_or_null("MountainRange%sLayer1" % ridge_suffix) as Node3D
-		if ridge == null:
-			push_error("[RoadVisualSmoke] Missing mountain ridge for natural vegetation: " + ridge_suffix)
-			await _finish(1, scene, road_system)
-			return
-		for batch_name in ["MountainSlopeTreeTrunks", "MountainSlopeTreeCrowns", "MountainSlopeWildShrubBatch", "MountainSlopeWildGrassBatch"]:
-			var batch := ridge.get_node_or_null(batch_name) as MultiMeshInstance3D
-			if batch == null or batch.multimesh == null or batch.multimesh.instance_count <= 0:
-				push_error("[RoadVisualSmoke] Natural mountain understory batch is missing: %s/%s" % [ridge_suffix, batch_name])
-				await _finish(1, scene, road_system)
-				return
-			if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				push_error("[RoadVisualSmoke] Mountain understory must not cast mobile shadows: " + batch_name)
-				await _finish(1, scene, road_system)
-				return
-			if batch_name == "MountainSlopeTreeTrunks":
-				total_slope_trees += batch.multimesh.instance_count
-			elif batch_name == "MountainSlopeWildShrubBatch":
-				total_slope_shrubs += batch.multimesh.instance_count
-			elif batch_name == "MountainSlopeWildGrassBatch":
-				total_slope_grass += batch.multimesh.instance_count
-	if total_slope_trees < 120 or total_slope_shrubs < 900 or total_slope_grass < 2000:
-		push_error("[RoadVisualSmoke] Permanent mountain vegetation is too sparse: trees=%d shrubs=%d grass=%d" % [total_slope_trees, total_slope_shrubs, total_slope_grass])
-		await _finish(1, scene, road_system)
-		return
-	if biome.get_node_or_null("CoconutPalmTrunkBatch") != null or biome.get_node_or_null("CoconutPalmCrownBatch") != null:
-		push_error("[RoadVisualSmoke] Coastal palms must not occupy locked expansion parcels or overhang buildable land.")
-		await _finish(1, scene, road_system)
-		return
-	print("[RoadVisualSmoke] Dense natural slope vegetation PASS: trees=%d shrubs=%d grass=%d; no canopy on expandable land." % [total_slope_trees, total_slope_shrubs, total_slope_grass])
 	var build_grid := scene.get_node_or_null("World/WorldPresentation/BuildablePlotGrid") as Node3D
 	var road_grid := scene.get_node_or_null("World/WorldPresentation/RoadPlacementGrid") as Node3D
 	var tutorial_guide := scene.get_node_or_null("TutorialGuide") as CanvasLayer
