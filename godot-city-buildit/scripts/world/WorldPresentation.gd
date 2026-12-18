@@ -389,9 +389,11 @@ func build_authored_nature_after_restore() -> void:
 
 
 func _rebuild_locked_land_foliage() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
 	var previous := get_node_or_null("LockedLandFoliage")
+	if DisplayServer.get_name() == "headless" or OS.get_environment("MSHIN_DISABLE_FOLIAGE") == "1":
+		if is_instance_valid(previous):
+			previous.free()
+		return
 	if is_instance_valid(previous):
 		previous.free()
 	var foliage := LockedLandFoliageScript.new()
