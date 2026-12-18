@@ -1183,6 +1183,8 @@ jobs:
           NODE
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5
+        env:
+          MSHIN_DISABLE_FOLIAGE: "1"
         run: |
           set -o pipefail
           command -v xvfb-run
