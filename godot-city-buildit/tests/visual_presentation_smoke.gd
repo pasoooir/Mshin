@@ -363,6 +363,10 @@ func _ready() -> void:
 		"_rng.randf_range(1.48, 1.86)",
 		"func _make_grass_mesh()",
 		"for blade_index in range(9)",
+		"var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08]",
+		"var width := 0.19",
+		"_rng.randf_range(1.25, 1.55)",
+		"_rng.randf_range(1.15, 1.45)",
 		"if _is_valid_locked_position(grass_point)",
 		"species_positions[\"grass\"].append(grass_point)",
 		"\"LockedLandGrass\""
