@@ -311,6 +311,7 @@ for foliage_contract in [
     "func _is_valid_locked_footprint(position: Vector3, species: String)",
     "if not _is_valid_locked_footprint(point, species)",
     "footprint_radius := 2.6",
+        "1.75 if species == \"conifer\"",
     "var height: float = [1.05, 1.24, 1.38, 1.12, 1.30, 0.98, 1.46, 1.18, 1.08]",
     "var width := 0.19",
     "_rng.randf_range(1.25, 1.55)",
