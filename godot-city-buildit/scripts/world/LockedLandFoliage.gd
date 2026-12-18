@@ -309,7 +309,7 @@ func _is_valid_locked_footprint(position: Vector3, species: String) -> bool:
     # Validate the complete rendered crown/tuft footprint, not only its trunk
     # origin. Every intersected parcel cell must remain locked, unowned and
     # free of roads, highway clearance, beach clearance and buildings.
-    var footprint_radius := 2.6 if species == "broadleaf" else (1.55 if species == "shrub" else (1.3 if species == "conifer" else 1.15))
+    var footprint_radius := 2.6 if species == "broadleaf" else (1.55 if species == "shrub" else (1.75 if species == "conifer" else 1.15))
     var grid_size := float(BuildManager.GRID_SIZE)
     var center_cell := Vector2i(floori(position.x / grid_size), floori(position.z / grid_size))
     var center_2d := Vector2(position.x, position.z)
