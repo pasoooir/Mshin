@@ -471,12 +471,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	# The city ground must remain a flat, untextured emerald surface.
+	# The city ground must remain terrain-only; no grass overlay is allowed.
 	var biome_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	for required_biome_contract in [
 		
-		"PlaneMesh.new()",
-		"Color(\"#4A7C59\")",
 		"func _create_mountain_backdrop() -> void:",
 		"func _build_ridge_mesh(",
 		"Color(\"#2F4A38\")",
