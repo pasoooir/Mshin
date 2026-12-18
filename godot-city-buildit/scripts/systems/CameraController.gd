@@ -30,6 +30,8 @@ var touch_points: Dictionary = {}
 var _multi_touch_gesture_active: bool = false
 var _pinch_update_pending: bool = false
 var _pending_pinch_previous_points: Dictionary = {}
+var _pending_pinch_moved_ids: Dictionary = {}
+var _pending_pinch_frames_waited: int = 0
 var last_pinch_distance: float = 0.0
 var last_pinch_centroid: Vector2 = Vector2.ZERO
 var pan_velocity: Vector2 = Vector2.ZERO
@@ -186,7 +188,7 @@ func _focus_tunnel_acceptance(direction: float) -> void:
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	_flush_pending_pinch_update()
+	_advance_pending_pinch_update()
 	var step_delta := camera_step_delta(delta)
 	if BuildManager.is_moving:
 		pan_velocity = Vector2.ZERO
@@ -639,7 +641,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_processing()
 	elif event is InputEventScreenTouch:
 		if event.pressed:
-			_flush_pending_pinch_update()
+			_flush_pending_pinch_update(true)
 			# Every pointer-count transition starts with fresh baselines. A tap
 			# must not discard the saved overview: it may select a second object.
 			pan_velocity = Vector2.ZERO
@@ -653,7 +655,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_pinch_baseline()
 			_refresh_processing()
 		else:
-			_flush_pending_pinch_update()
+			_flush_pending_pinch_update(true)
 			if is_cancelled_touch_release(event):
 				_reset_touch_session()
 				# Do not consume the event: CityInput must also clear its matching pointer.
@@ -686,12 +688,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				pan_velocity = clamp_pan_velocity(event.velocity)
 			_last_single_touch_position = event.position
 		elif touch_points.size() >= 2:
-			# Godot may deliver each finger's drag as a separate input event.
-			# Defer pair geometry until both updates for this frame are applied;
-			# otherwise a parallel two-finger translation briefly looks like a pinch.
+			# Godot/WebGL can deliver the two contacts from one browser touchMove
+			# in different rendered frames. Do not interpret the first contact's
+			# half-update as a pinch: wait until both IDs have moved, or briefly
+			# fall back for a genuine one-finger radial pinch.
 			if not _pinch_update_pending:
 				_pending_pinch_previous_points = previous_touch_points.duplicate()
+				_pending_pinch_moved_ids.clear()
+				_pending_pinch_frames_waited = 0
 				_pinch_update_pending = true
+			_pending_pinch_moved_ids[event.index] = true
+			if _pending_pinch_moved_ids.size() >= 2:
+				_flush_pending_pinch_update(true)
 		_refresh_processing()
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
@@ -704,6 +712,10 @@ func _reset_touch_session() -> void:
 	# Reset pointer state without interrupting an object-focus restore tween.
 	touch_points.clear()
 	_multi_touch_gesture_active = false
+	_pinch_update_pending = false
+	_pending_pinch_previous_points.clear()
+	_pending_pinch_moved_ids.clear()
+	_pending_pinch_frames_waited = 0
 	last_pinch_distance = 0.0
 	last_pinch_centroid = Vector2.ZERO
 	_last_single_touch_position = Vector2.ZERO
@@ -756,11 +768,26 @@ func _update_pinch_baseline() -> void:
 	last_pinch_centroid = touch_centroid(points[0], points[1])
 
 
-func _flush_pending_pinch_update() -> void:
+func _advance_pending_pinch_update() -> void:
 	if not _pinch_update_pending:
+		return
+	_pending_pinch_frames_waited += 1
+	# Two full render frames allow a paired WebGL touchMove to deliver both
+	# pointer updates. If only one pointer moved, process it as a real pinch
+	# after this bounded grace period rather than leaving zoom unresponsive.
+	if _pending_pinch_moved_ids.size() >= 2 or _pending_pinch_frames_waited >= 2:
+		_flush_pending_pinch_update(true)
+
+
+func _flush_pending_pinch_update(force: bool = false) -> void:
+	if not _pinch_update_pending:
+		return
+	if not force and _pending_pinch_moved_ids.size() < 2 and _pending_pinch_frames_waited < 2:
 		return
 	var previous_points := _pending_pinch_previous_points
 	_pending_pinch_previous_points = {}
+	_pending_pinch_moved_ids.clear()
+	_pending_pinch_frames_waited = 0
 	_pinch_update_pending = false
 	if touch_points.size() >= 2:
 		_update_pinch(previous_points)
