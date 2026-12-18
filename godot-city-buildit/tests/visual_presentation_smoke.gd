@@ -369,6 +369,7 @@ func _ready() -> void:
 		"_rng.randf_range(1.15, 1.45)",
 		"if _is_valid_locked_position(grass_point)",
 		"species_positions[\"grass\"].append(grass_point)",
+		"batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low or species == \"grass\"",
 		"\"LockedLandGrass\""
 	]:
 		if not locked_foliage_source.contains(scale_contract):
