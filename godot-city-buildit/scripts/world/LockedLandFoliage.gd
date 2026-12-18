@@ -496,7 +496,7 @@ func _on_quality_changed(quality: String, preset: Dictionary) -> void:
         _last_low_quality = low
         _valid_cell_cache.clear()
         _place_locked_foliage()
-    for species in ["conifer", "broadleaf", "shrub"]:
+    for species in ["conifer", "broadleaf", "shrub", "grass"]:
         var material: ShaderMaterial = _materials[species]
         material.set_shader_parameter("wind_amplitude", 0.11 if low else 0.18)
         material.set_shader_parameter("wind_frequency", 0.70 if low else 0.82)
