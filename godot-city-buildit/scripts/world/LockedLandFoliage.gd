@@ -108,7 +108,7 @@ func _append_surface(target: ArrayMesh, source: Mesh, material: Material, transf
     target.surface_set_material(surface, material)
 
 func _append_organic_blob(tool: SurfaceTool, center: Vector3, scale: Vector3, seed: float, rings: int = 7, segments: int = 12) -> void:
-    var first_vertex := 0
+    var first_vertex := tool.get_vertex_count()
     for ring in range(rings + 1):
         var latitude := PI * float(ring) / float(rings)
         var sin_latitude := sin(latitude)
