@@ -118,9 +118,9 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
                 crown.height = 1.72
                 crown.radial_segments = 10
                 crown.rings = 6
-                var lobe_scale: Vector3 = lobe["scale"]
-                var lobe_position: Vector3 = lobe["position"]
-                crown_tool.append_from(crown, 0, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
+                var broadleaf_scale: Vector3 = lobe["scale"]
+                var broadleaf_position: Vector3 = lobe["position"]
+                crown_tool.append_from(crown, 0, Transform3D(Basis.from_scale(broadleaf_scale), broadleaf_position))
         _:
             var shrub_lobes := [
                 {"position": Vector3(0.0, 0.42, 0.0), "scale": Vector3(0.56, 0.46, 0.56)},
@@ -133,9 +133,9 @@ func _make_tree_mesh(species: String) -> ArrayMesh:
                 bush.height = 0.9
                 bush.radial_segments = 9
                 bush.rings = 5
-                var lobe_scale: Vector3 = lobe["scale"]
-                var lobe_position: Vector3 = lobe["position"]
-                crown_tool.append_from(bush, 0, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
+                var shrub_scale: Vector3 = lobe["scale"]
+                var shrub_position: Vector3 = lobe["position"]
+                crown_tool.append_from(bush, 0, Transform3D(Basis.from_scale(shrub_scale), shrub_position))
 
     crown_tool.generate_normals()
     var leaf_arrays := crown_tool.commit_to_arrays()
