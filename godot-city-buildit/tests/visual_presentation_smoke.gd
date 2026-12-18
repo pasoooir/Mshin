@@ -356,10 +356,13 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	for scale_contract in [
-		"_rng.randf_range(1.75, 2.00)",
-		"_rng.randf_range(2.20, 2.50)",
-		"_rng.randf_range(1.75, 2.05)",
-		"_rng.randf_range(2.10, 2.40)",
+		"_rng.randf_range(2.45, 2.75)",
+		"_rng.randf_range(3.15, 3.55)",
+		"_rng.randf_range(2.35, 2.65)",
+		"_rng.randf_range(3.00, 3.35)",
+		"_rng.randf_range(2.40, 2.80)",
+		"_rng.randf_range(2.50, 2.90)",
+		"_rng.randf_range(1.90, 2.20)",
 		"_rng.randf_range(1.75, 2.05)",
 		"func _make_grass_mesh()",
 		"func _is_valid_locked_footprint(position: Vector3, species: String)",
