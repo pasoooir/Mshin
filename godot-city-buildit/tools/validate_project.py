@@ -294,25 +294,8 @@ for contract in [
     if contract not in world_presentation_source:
         errors.append(f"Coastal continuity contract is missing: {contract}")
 biome_source = (ROOT / "scripts/world/CoastalBiome.gd").read_text(encoding="utf-8")
+# The coastal biome intentionally contains terrain and perimeter rock only.
 for biome_contract in [
-    "func _create_grass_base_plane() -> void:",
-    "PlaneMesh.new()",
-    'Color("#4A7C59")',
-    "func _create_mountain_slope_trees(",
-    "const TREE_SPACING_METERS := 34.0",
-    "func _create_natural_slope_groundcover(",
-    "const SHRUB_ROWS := 5",
-    "const GRASS_ROWS := 6",
-    "const SHRUB_SPACING_METERS := 8.5",
-    "const GRASS_SPACING_METERS := 6.0",
-    "func _build_wild_grass_tuft_mesh()",
-    "MountainSlopeTreeTrunks",
-    "MountainSlopeTreeCrowns",
-    "MountainSlopeWildShrubBatch",
-    "MountainSlopeWildGrassBatch",
-    "_is_mountain_vegetation_sample_allowed(",
-    "_mountain_slope_steepness(",
-    "SHADOW_CASTING_SETTING_OFF",
     "func _create_mountain_backdrop() -> void:",
     "func _build_ridge_mesh(",
     'Color("#2F4A38")',
@@ -325,7 +308,23 @@ for biome_contract in [
     "environment.adjustment_enabled = true",
 ]:
     if biome_contract not in biome_source:
-        errors.append(f"Procedural coastal biome contract is missing: {biome_contract}")
+        errors.append(f"Coastal terrain/sky contract is missing: {biome_contract}")
+for removed_vegetation_contract in [
+    "func _create_grass_base_plane(",
+    "func _create_mountain_slope_trees(",
+    "func _create_natural_slope_groundcover(",
+    "func _build_wild_grass_tuft_mesh(",
+    "MountainSlopeTreeTrunks",
+    "MountainSlopeTreeCrowns",
+    "MountainSlopeWildShrubBatch",
+    "MountainSlopeWildGrassBatch",
+    "CoconutPalmTrunkBatch",
+    "CoconutPalmCrownBatch",
+    "EmeraldGrassBasePlane",
+    "PlaneMesh.new()",
+]:
+    if removed_vegetation_contract in biome_source:
+        errors.append(f"Removed vegetation generator/render node remains in CoastalBiome: {removed_vegetation_contract}")
 if 'const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")' not in world_presentation_source or "coastal_biome.build(self)" not in world_presentation_source:
     errors.append("Procedural coastal biome is not integrated into WorldPresentation")
 if "environment.background_mode = Environment.BG_COLOR" in biome_source:
