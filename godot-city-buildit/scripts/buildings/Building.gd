@@ -1940,32 +1940,12 @@ func _build_wind_turbine() -> void:
 
 
 
-func _add_dense_park_understory(_plot_width: float, _plot_depth: float, _planting_centers: Array[Vector3], _seed: int) -> void:
-	# Vegetation rendering is intentionally disabled across all building plots.
-	return
-
-
-func _add_park_specimen_tree(_pos: Vector3, _scale_factor: float, _foliage_color: Color) -> void:
-	# Do not create decorative tree meshes while vegetation is disabled.
-	return
-
-
 func _build_botanical_garden(w: float, d: float, stage: int) -> void:
 	# A botanical garden is a curated conservatory campus, not a larger pocket park.
 	var paving := Color("#C7C2AE")
 	var stone := Color("#A99B7E")
 	var glass := Color("#8BBCC2")
 	var bronze := Color("#806B4A")
-	var planting := Color("#477B4B")
-	# Four specimen trees occupy the botanical garden's corner planting courts.
-	# Their crowns stay inside the 3x3 plot and clear the cross-shaped paths and glasshouse.
-	for tree_x in [-1.0, 1.0]:
-		for tree_z in [-1.0, 1.0]:
-			_add_park_specimen_tree(
-				Vector3(tree_x * w * 0.415, 0.20, tree_z * d * 0.415),
-				0.78,
-				[Color("#416F45"), Color("#507D4A"), Color("#5B854C"), Color("#3E6942")][int((tree_x + 1.0) * 2.0 + (tree_z + 1.0)) % 4]
-			)
 	_add_box(Vector3(w * 0.96, 0.14, d * 0.96), Vector3(0, 0.10, 0), Color("#476D48"), "concrete")
 	_add_box(Vector3(w * 0.82, 0.07, 0.30), Vector3(0, 0.20, 0), paving, "stone")
 	_add_box(Vector3(0.30, 0.07, d * 0.82), Vector3(0, 0.22, 0), paving, "stone")
@@ -1974,12 +1954,6 @@ func _build_botanical_garden(w: float, d: float, stage: int) -> void:
 			var bed_center := Vector3(bed_x * w * 0.30, 0.27, bed_z * d * 0.30)
 			_add_box(Vector3(w * 0.22, 0.18, d * 0.20), bed_center, stone, "stone")
 			# Plant specimen removed; retain the hardscape bed.
-	_add_dense_park_understory(w, d, [
-		Vector3(-w * 0.30, 0.27, -d * 0.30),
-		Vector3(w * 0.30, 0.27, -d * 0.30),
-		Vector3(-w * 0.30, 0.27, d * 0.30),
-		Vector3(w * 0.30, 0.27, d * 0.30)
-	], 6113)
 	# Central glasshouse with a pitched roof and visible entrance.
 	_add_box(Vector3(w * 0.38, 0.92, d * 0.28), Vector3(0, 0.72, -d * 0.20), glass, "glass")
 	_add_box_rotated(Vector3(w * 0.42, 0.14, d * 0.32), Vector3(0, 1.28, -d * 0.20), bronze, Vector3(deg_to_rad(18.0), 0, 0), "metal")
@@ -2019,11 +1993,6 @@ func _build_public_plaza(w: float, d: float, stage: int) -> void:
 			var planter_pos := Vector3(planter_x * w * 0.34, 0.28, planter_z * d * 0.34)
 			_add_box(Vector3(0.52, 0.18, 0.52), planter_pos, stone, "stone")
 				# No planted cylinder in plaza planters.
-			_add_park_specimen_tree(
-				planter_pos + Vector3(0.0, 0.49, 0.0),
-				0.34,
-				Color("#416F45") if planter_x * planter_z < 0.0 else Color("#5B854C")
-			)
 	for bench_side in [-1.0, 1.0]:
 		_add_box(Vector3(0.68, 0.12, 0.18), Vector3(bench_side * w * 0.28, 0.42, d * 0.12), bronze, "wood")
 		_add_box(Vector3(0.68, 0.36, 0.08), Vector3(bench_side * w * 0.28, 0.64, d * 0.18), bronze, "wood")
