@@ -329,9 +329,9 @@ func _publish_foliage_acceptance_state(cluster_count: int, instance_count: int, 
         return
     for species in ["conifer", "broadleaf", "shrub"]:
         var material: ShaderMaterial = _materials[species]
-        material.set_shader_parameter("wind_amplitude", 0.12)
-        material.set_shader_parameter("wind_frequency", 0.72)
-        material.set_shader_parameter("gust_strength", 0.28)
+        material.set_shader_parameter("wind_amplitude", 0.36)
+        material.set_shader_parameter("wind_frequency", 0.90)
+        material.set_shader_parameter("gust_strength", 0.45)
         material.set_shader_parameter("wind_enabled", 1.0)
     var camera_rig := get_tree().root.find_child("CameraRig", true, false)
     if is_instance_valid(camera_rig) and camera_rig.has_method("focus_locked_land_foliage_acceptance"):
@@ -382,9 +382,11 @@ func _on_quality_changed(quality: String, preset: Dictionary) -> void:
         _place_locked_foliage()
     for species in ["conifer", "broadleaf", "shrub"]:
         var material: ShaderMaterial = _materials[species]
-        material.set_shader_parameter("wind_amplitude", 0.055 if low else 0.12)
-        material.set_shader_parameter("wind_frequency", 0.62 if low else 0.72)
-        material.set_shader_parameter("gust_strength", 0.16 if low else 0.28)
-        material.set_shader_parameter("wind_enabled", 1.0 if _acceptance_enabled else (0.0 if bool(preset.get("foliage_wind_disabled", false)) else 1.0))
+        material.set_shader_parameter("wind_amplitude", 0.11 if low else 0.18)
+        material.set_shader_parameter("wind_frequency", 0.70 if low else 0.82)
+        material.set_shader_parameter("gust_strength", 0.26 if low else 0.38)
+        # Vertex-shader wind is inexpensive on GL Compatibility and remains
+        # enabled on Low so the locked-land forest never becomes static.
+        material.set_shader_parameter("wind_enabled", 1.0)
         var batch: MultiMeshInstance3D = _instances[species]
         batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
