@@ -60,6 +60,27 @@ function profileDefault(playerId) {
   return { schema_version: 1, user_id: playerId, revision: 0, created_at: null, updated_at: null, market_account: null, game_state: null };
 }
 
+function invalidProfile() {
+  return Object.assign(new Error("profile_invalid"), { status: 500 });
+}
+
+function validateStoredProfile(profile, playerId) {
+  if (!profile || typeof profile !== "object" || Array.isArray(profile) ||
+      profile.schema_version !== 1 ||
+      profile.user_id !== playerId ||
+      !Number.isSafeInteger(profile.revision) || profile.revision < 0 ||
+      (profile.created_at !== null && typeof profile.created_at !== "string") ||
+      (profile.updated_at !== null && typeof profile.updated_at !== "string") ||
+      (profile.market_account !== null &&
+        (typeof profile.market_account !== "object" || Array.isArray(profile.market_account))) ||
+      (profile.game_state !== null &&
+        (typeof profile.game_state !== "object" || Array.isArray(profile.game_state))) ||
+      hasEmail(profile)) {
+    throw invalidProfile();
+  }
+  return profile;
+}
+
 export class MshinApiCoordinator {
   constructor(state, env) {
     this.state = state;
@@ -99,8 +120,7 @@ export class MshinApiCoordinator {
       const readProfile = async id => {
         const profile = await storage.readJson("players/" + id + ".json");
         if (profile === null) return profileDefault(id);
-        if (profile.user_id !== id || hasEmail(profile)) throw new Error("stored_profile_invalid");
-        return profile;
+        return validateStoredProfile(profile, id);
       };
       const writeProfile = async (id, profile) => storage.writeMany([{ path: "players/" + id + ".json", value: profile }]);
 
@@ -188,7 +208,11 @@ export class MshinApiCoordinator {
             }
             const profile = await readProfile(playerId);
             return jsonResponse(200, profile, { etag: '"' + profile.revision + '"' });
-          } catch { return jsonResponse(500, { error: "profile_read_failed" }); }
+          } catch (error) {
+            return jsonResponse(error.status || 500, {
+              error: error.status ? error.message : "profile_read_failed"
+            });
+          }
         }
         try {
           const body = await readBody(request);
