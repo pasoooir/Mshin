@@ -35,3 +35,5 @@ func _initialize() -> void:
     return
   print("[GrassTerrainSmoke] PASS")
   quit(0)
+
+# Re-run the import smoke test after the 8 m cluster was regenerated.
