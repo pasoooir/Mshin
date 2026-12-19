@@ -1734,6 +1734,8 @@ for contract in [
     "identity-credentials-get",
     "frame.allowFullscreen = false",
     "frame.allowFullscreen = true",
+    "fullscreen 'none'",
+    "fullscreen 'src'",
     "mshin-google-auth-request",
     "mshin-google-auth-response",
     "mshin-login-ready",
