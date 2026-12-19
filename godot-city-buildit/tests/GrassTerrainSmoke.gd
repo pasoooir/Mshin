@@ -69,3 +69,5 @@ func _test_coastline(_z: float) -> float:
 
 func _test_exclusion(x: float, z: float) -> bool:
   return absf(x) < 10.0 and absf(z) < 10.0
+
+# Revalidate after the world-transform-baked grass GLB was regenerated.
