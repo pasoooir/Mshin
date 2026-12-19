@@ -20,6 +20,7 @@ var _transition: Tween
 var _rain_base_amount := RAIN_AMOUNT
 var _snow_base_amount := SNOW_AMOUNT
 var _weather_clock := 0.0
+var _target_fog_density_boost := 0.0
 
 func configure(scene_root: Node, environment: Environment) -> void:
 	_environment = environment
@@ -56,7 +57,7 @@ func set_weather(weather: String) -> bool:
 	if not ["clear", "cloudy", "rain", "snow", "fog"].has(normalized):
 		return false
 	current_weather = normalized
-	fog_density_boost = 0.0015 if normalized == "fog" else (0.00045 if normalized == "rain" else (0.00018 if normalized == "cloudy" else 0.0))
+	_target_fog_density_boost = 0.0015 if normalized == "fog" else (0.00045 if normalized == "rain" else (0.00018 if normalized == "cloudy" else 0.0))
 	if is_instance_valid(_transition) and _transition.is_running():
 		_transition.kill()
 	if normalized == "rain":
@@ -65,6 +66,7 @@ func set_weather(weather: String) -> bool:
 		_snow.emitting = true
 	_transition = create_tween()
 	_transition.set_parallel(true)
+	_transition.tween_property(self, "fog_density_boost", _target_fog_density_boost, WEATHER_TRANSITION_SECONDS)
 	_transition.tween_property(_rain_material, "albedo_color", Color(0.66, 0.82, 0.96, 0.48 if normalized == "rain" else 0.0), WEATHER_TRANSITION_SECONDS)
 	_transition.tween_property(_snow_material, "albedo_color", Color(0.88, 0.96, 1.0, 0.78 if normalized == "snow" else 0.0), WEATHER_TRANSITION_SECONDS)
 	_transition.chain().tween_callback(Callable(self, "_finish_weather_transition"))
