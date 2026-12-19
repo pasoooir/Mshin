@@ -22,8 +22,8 @@ func _initialize() -> void:
     quit(1)
     return
   var bounds := mesh_instance.mesh.get_aabb()
-  if bounds.size.x < 10.0 or bounds.size.z < 10.0 or bounds.size.y <= 0.0:
-    push_error("[GrassTerrainSmoke] Invalid grass patch bounds: %s" % str(bounds.size))
+  if bounds.size.x < 6.0 or bounds.size.z < 6.0 or bounds.size.x > 10.0 or bounds.size.z > 10.0 or bounds.size.y <= 0.0:
+    push_error("[GrassTerrainSmoke] Invalid 8 m grass cluster bounds: %s" % str(bounds.size))
     scene.free()
     quit(1)
     return
@@ -35,5 +35,3 @@ func _initialize() -> void:
     return
   print("[GrassTerrainSmoke] PASS")
   quit(0)
-
-# Revalidate after the optimized GLB was committed by the asset pipeline.
