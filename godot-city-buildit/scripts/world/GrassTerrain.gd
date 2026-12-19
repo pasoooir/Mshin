@@ -55,8 +55,20 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
   surface_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   grass_mesh.surface_set_material(0, surface_material)
 
-  var source_transform: Transform3D = _get_transform_to_root(source_instance, source)
   var local_bounds: AABB = grass_mesh.get_aabb()
+  if local_bounds.size.x <= 0.0 or local_bounds.size.y <= 0.0 or local_bounds.size.z <= 0.0:
+    source.free()
+    push_warning("[GrassTerrain] Optimized grass mesh has invalid source bounds")
+    return false
+  # The source GLTF stores model units at a very small, nonuniform scale.
+  # Normalize the 2 m source patch to an 8 m terrain cluster and raise its
+  # short source blades to a visible 0.65 m grass height.
+  var source_scale := Vector3(
+    8.0 / local_bounds.size.x,
+    0.65 / local_bounds.size.y,
+    8.0 / local_bounds.size.z
+  )
+  var source_transform := Transform3D(Basis.IDENTITY.scaled(source_scale), Vector3.ZERO)
   var bounds: AABB = _transformed_aabb(local_bounds, source_transform)
   source.free()
   if bounds.size.x < 6.0 or bounds.size.z < 6.0 or bounds.size.x > 10.0 or bounds.size.z > 10.0:
@@ -133,21 +145,6 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
     str(bounds.size)
   ])
   return true
-
-
-func _get_transform_to_root(node: Node, root: Node) -> Transform3D:
-  var chain: Array[Node3D] = []
-  var current: Node = node
-  while current != null:
-    if current is Node3D:
-      chain.push_front(current as Node3D)
-    if current == root:
-      break
-    current = current.get_parent()
-  var combined := Transform3D.IDENTITY
-  for node_3d in chain:
-    combined = combined * node_3d.transform
-  return combined
 
 
 func _transformed_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
