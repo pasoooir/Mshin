@@ -44,5 +44,23 @@ func _run() -> void:
 		push_error("[PlayerAccountSmoke] Guest fallback path changed unexpectedly.")
 		quit(1)
 		return
+	var guest_snapshot := {
+		"saved_at": "2026-12-19T12:00:00",
+		"game": {"city_name": "Guest City", "level": 7},
+		"roads": [[1, 2, 1]],
+		"buildings": [{"type": "residential_1", "grid": [3, 4]}]
+	}
+	if not account.should_seed_guest_city(false, guest_snapshot):
+		push_error("[PlayerAccountSmoke] A first-time Google profile did not qualify to inherit the saved guest city.")
+		quit(1)
+		return
+	if account.should_seed_guest_city(true, guest_snapshot):
+		push_error("[PlayerAccountSmoke] Guest city would overwrite an existing remote Google profile.")
+		quit(1)
+		return
+	if account.should_seed_guest_city(false, null):
+		push_error("[PlayerAccountSmoke] An invalid guest snapshot was accepted for first-login seeding.")
+		quit(1)
+		return
 	print("[PlayerAccountSmoke] PASS")
 	quit(0)
