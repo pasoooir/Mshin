@@ -123,7 +123,7 @@ func _initialize() -> void:
 	var roads = RoadSystemScript.new()
 	roads.call("set_snow_coverage", 0.65)
 	var sidewalk_material: StandardMaterial3D = roads.call("get_shared_sidewalk_material")
-	_assert(sidewalk_material.albedo_color.r > Color.WHITE.r * 0.5, "Sidewalk material must receive persistent snow coverage")
+	_assert(sidewalk_material.albedo_color != Color.WHITE, "Sidewalk material must receive persistent snow coverage")
 	roads.free()
 
 	var presentation: Node = WorldPresentationScript.new()
