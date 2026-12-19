@@ -683,6 +683,10 @@ func _apply_time_of_day() -> void:
 		_celestial_visuals.call("update_time_of_day", game_time_hours, daylight, twilight)
 	var weather_fog_boost := float(_weather_effects.get("fog_density_boost")) if is_instance_valid(_weather_effects) else 0.0
 	_environment.fog_density = lerpf(0.00028, 0.00020, daylight) + weather_fog_boost
+	if OS.has_feature("web") and _weather_acceptance_override_active and _weather_acceptance_state_published:
+		var fog_density_value := str(_environment.fog_density)
+		var simulation_time_value := str(game_time_hours)
+		JavaScriptBridge.eval("if (window.__mshinWeatherState) { window.__mshinWeatherState.fog_density = " + fog_density_value + "; window.__mshinWeatherState.game_time_hours = " + simulation_time_value + "; window.__mshinWeatherState.weather = '" + current_weather + "'; window.__mshinWeatherState.weather_phase = '" + _weather_phase + "'; }", true)
 	# Publish one authoritative runtime snapshot for the browser visual gate.
 	# Use the browser's global execution context explicitly: the default
 	# JavaScriptBridge.eval context is local to the engine callback and does not
