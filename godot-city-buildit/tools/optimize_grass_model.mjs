@@ -46,16 +46,26 @@ const selected = new Set();
 for (let i = 0; i < keepCount; i++) {
   selected.add(grassNodes[Math.floor(i * grassNodes.length / keepCount)]);
 }
-const translations = new Map();
+const meshCenters = new Map();
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const node of grassNodes) {
-  const matrix = node.getMatrix();
-  const t = matrix && matrix.length === 16
-    ? [matrix[12], matrix[13], matrix[14]]
-    : node.getTranslation();
-  translations.set(node, { matrix: matrix ? Array.from(matrix) : null, translation: Array.from(t) });
-  minX = Math.min(minX, t[0]); maxX = Math.max(maxX, t[0]);
-  minZ = Math.min(minZ, t[2]); maxZ = Math.max(maxZ, t[2]);
+  const mesh = node.getMesh();
+  let sumX = 0, sumZ = 0, vertexCount = 0;
+  for (const primitive of mesh.listPrimitives()) {
+    const position = primitive.getAttribute("POSITION");
+    if (!position) continue;
+    const array = position.getArray();
+    for (let i = 0; i < array.length; i += 3) {
+      sumX += array[i];
+      sumZ += array[i + 2];
+      vertexCount++;
+    }
+  }
+  if (vertexCount === 0) throw new Error(`Grass source node ${node.getName()} has no POSITION vertices.`);
+  const center = [sumX / vertexCount, sumZ / vertexCount];
+  meshCenters.set(node, center);
+  minX = Math.min(minX, center[0]); maxX = Math.max(maxX, center[0]);
+  minZ = Math.min(minZ, center[1]); maxZ = Math.max(maxZ, center[1]);
 }
 const centerX = (minX + maxX) * 0.5;
 const centerZ = (minZ + maxZ) * 0.5;
@@ -64,15 +74,20 @@ for (const node of grassNodes) {
     node.dispose();
     continue;
   }
-  const saved = translations.get(node);
-  if (saved.matrix) {
-    const matrix = saved.matrix;
-    matrix[12] = (saved.translation[0] - centerX) * 4.0;
-    matrix[14] = (saved.translation[2] - centerZ) * 4.0;
-    node.setMatrix(matrix);
-  } else {
-    const t = saved.translation;
-    node.setTranslation([(t[0] - centerX) * 4.0, t[1], (t[2] - centerZ) * 4.0]);
+  const center = meshCenters.get(node);
+  const targetX = (center[0] - centerX) * 4.0;
+  const targetZ = (center[1] - centerZ) * 4.0;
+  const deltaX = targetX - center[0];
+  const deltaZ = targetZ - center[1];
+  for (const primitive of node.getMesh().listPrimitives()) {
+    const position = primitive.getAttribute("POSITION");
+    if (!position) continue;
+    const array = position.getArray();
+    for (let i = 0; i < array.length; i += 3) {
+      array[i] += deltaX;
+      array[i + 2] += deltaZ;
+    }
+    position.setArray(array);
   }
 }
 
@@ -99,7 +114,7 @@ await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
-  "64 evenly sampled source grass meshes are spread to an 8 m cluster using node world translations; blade geometry/material are preserved.\n" +
+  "64 evenly sampled source grass meshes are translated into an 8 m cluster after hierarchy transforms are baked; individual blade geometry/material are preserved.\n" +
   "The source grass base-color uses the repository's existing Grass.png texture.\n" +
   `Vertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
