@@ -982,6 +982,10 @@ func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> vo
 		# the cover back to the original meadow palette.
 		var coverage := clampf(snow_amount, 0.0, 1.0) if snow_amount >= 0.0 else (1.0 if weather == "snow" else 0.0)
 		var target_ground_color := Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+		if weather == "rain":
+			# Wet natural ground darkens slightly, making rainfall readable on
+			# the city surface instead of limiting its impact to the sky.
+			target_ground_color = target_ground_color.darkened(0.12)
 		if snow_amount >= 0.0:
 			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
 				_snow_cover_tween.kill()
@@ -1132,22 +1136,22 @@ void fragment() {
 	float crest = smoothstep(0.54, 0.92, wave_value);
 	// Animated, cell-based impact rings make rainfall legible on the ocean
 	// itself. Every cell gets a phase-shifted drop, avoiding a static grid.
-	vec2 rain_cell = floor(world_position.xz * 0.72);
-	vec2 rain_local = fract(world_position.xz * 0.72) - 0.5;
+	vec2 rain_cell = floor(world_position.xz * 0.42);
+	vec2 rain_local = fract(world_position.xz * 0.42) - 0.5;
 	float rain_hash = fract(sin(dot(rain_cell, vec2(127.1, 311.7))) * 43758.5453);
 	float rain_phase = fract(TIME * 0.72 + rain_hash);
-	float rain_radius = 0.04 + rain_phase * 0.43;
+	float rain_radius = 0.08 + rain_phase * 0.78;
 	float rain_distance = length(rain_local);
-	float rain_ring = 1.0 - smoothstep(0.018, 0.075, abs(rain_distance - rain_radius));
+	float rain_ring = 1.0 - smoothstep(0.035, 0.12, abs(rain_distance - rain_radius));
 	float rain_drop = (1.0 - smoothstep(0.0, 0.16, rain_phase)) * (1.0 - smoothstep(0.025, 0.11, rain_distance));
 	float rain_impact = max(rain_ring * (1.0 - rain_phase) * 0.72, rain_drop * 0.45) * rain_intensity;
-	vec2 snow_cell = floor(world_position.xz * 1.15);
-	vec2 snow_local = fract(world_position.xz * 1.15) - 0.5;
+	vec2 snow_cell = floor(world_position.xz * 0.52);
+	vec2 snow_local = fract(world_position.xz * 0.52) - 0.5;
 	float snow_hash = fract(sin(dot(snow_cell, vec2(269.5, 183.3))) * 24634.6345);
 	float snow_phase = fract(TIME * 0.16 + snow_hash);
 	float snow_drift = sin(TIME * 0.7 + snow_hash * 6.2831) * 0.10;
 	float snow_distance = length(snow_local - vec2(snow_drift, 0.0));
-	float snow_flake = (1.0 - smoothstep(0.035, 0.095, snow_distance)) * step(0.22, snow_phase) * snow_intensity;
+	float snow_flake = (1.0 - smoothstep(0.075, 0.19, snow_distance)) * step(0.22, snow_phase) * snow_intensity;
 	float trough = smoothstep(-0.92, -0.58, wave_value);
 	NORMAL = normalize(vec3(-wave_normal_x, 1.0, -wave_normal_z));
 	float facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
@@ -1158,7 +1162,7 @@ void fragment() {
 	water_color += vec3(0.16, 0.23, 0.24) * glint_pattern;
 	water_color = mix(water_color, vec3(0.22, 0.39, 0.48), fresnel * 0.12);
 	water_color += vec3(0.34, 0.48, 0.52) * rain_impact;
-	water_color = mix(water_color, vec3(0.78, 0.88, 0.94), clamp(snow_flake * 0.92, 0.0, 0.92));
+	water_color = mix(water_color, vec3(0.88, 0.94, 0.98), clamp(snow_flake * 0.98, 0.0, 0.92));
 	ALBEDO = max(water_color, vec3(0.0));
 	ROUGHNESS = clamp(mix(0.22, 0.34, offshore) + weather_roughness + rain_intensity * 0.08, 0.12, 0.82);
 	METALLIC = 0.0;

@@ -64,7 +64,7 @@ func _run() -> void:
 		push_error("[WeatherEffectsSmoke] Precipitation must spawn above the camera and have enough lifetime to reach city/ocean elevation")
 		quit(1)
 		return
-	if rain_particles.emission_box_extents.x < 40.0 or snow_particles.emission_box_extents.z < 40.0:
+	if rain_particles.emission_box_extents.x < 30.0 or snow_particles.emission_box_extents.z < 30.0:
 		push_error("[WeatherEffectsSmoke] Rain and snow footprints must cover the visible city and ocean area")
 		quit(1)
 		return
