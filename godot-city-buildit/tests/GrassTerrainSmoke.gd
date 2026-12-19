@@ -63,3 +63,5 @@ func _test_coastline(_z: float) -> float:
   return 110.0
 
 # Re-run the import smoke test after the 8 m cluster was regenerated.
+
+# Validate the current regenerated 8 m grass-cluster asset.
