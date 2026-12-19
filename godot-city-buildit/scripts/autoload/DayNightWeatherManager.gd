@@ -60,6 +60,9 @@ var _precipitation_intensity := 0.0
 var _calendar_day_index := 0
 var _calendar_start_year := 2026
 var _last_published_snow_bucket := -1
+var _weather_visual_from := "clear"
+var _weather_visual_blend := 1.0
+var _weather_visual_tween: Tween
 signal weather_changed(weather: String)
 
 func _ready() -> void:
@@ -194,6 +197,15 @@ func set_weather(weather: String) -> bool:
 	var normalized := weather.strip_edges().to_lower()
 	if not ["clear", "cloudy", "rain", "snow", "fog"].has(normalized):
 		return false
+	if normalized != current_weather:
+		_weather_visual_from = current_weather
+		_weather_visual_blend = 0.0 if is_inside_tree() else 1.0
+		if is_inside_tree():
+			if is_instance_valid(_weather_visual_tween) and _weather_visual_tween.is_running():
+				_weather_visual_tween.kill()
+			_weather_visual_tween = create_tween()
+			var transition_seconds := maxf(1.0, cycle_duration_seconds * transition_duration_hours / 24.0)
+			_weather_visual_tween.tween_property(self, "_weather_visual_blend", 1.0, transition_seconds)
 	current_weather = normalized
 	_apply_weather_surface_state(normalized)
 	if is_system_bound():
@@ -427,6 +439,8 @@ func from_save_dict(data: Dictionary) -> void:
 	_snow_cover = clampf(float(data.get("snow_cover", 0.0)), 0.0, 1.0)
 	_precipitation_intensity = clampf(float(data.get("precipitation_intensity", 0.0)), 0.0, 1.0)
 	_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
+	_weather_visual_from = current_weather
+	_weather_visual_blend = 1.0
 	_last_published_snow_bucket = -1
 	_apply_weather_surface_state(current_weather)
 	_publish_snow_coverage()
@@ -465,6 +479,51 @@ func _apply_weather_surface_state(weather: String) -> void:
 		presentation.call("set_weather_surface_state", weather, _snow_cover)
 
 
+func _get_weather_sun_multiplier(weather: String) -> float:
+	match weather:
+		"rain":
+			return 0.62
+		"snow":
+			return 0.88
+		"cloudy":
+			return 0.90
+		"fog":
+			return 0.74
+		_:
+			return 1.0
+
+
+func _get_weather_ambient_multiplier(weather: String) -> float:
+	match weather:
+		"rain":
+			return 0.78
+		"snow":
+			return 0.94
+		"fog":
+			return 0.82
+		_:
+			return 1.0
+
+
+func _get_weather_sky_colors(weather: String, base_top: Color, base_horizon: Color) -> Dictionary:
+	var top := base_top
+	var horizon := base_horizon
+	match weather:
+		"cloudy":
+			top = top.lerp(Color("#8498A8"), 0.18)
+			horizon = horizon.lerp(Color("#B1C1CC"), 0.16)
+		"rain":
+			top = top.lerp(Color("#536579"), 0.48)
+			horizon = horizon.lerp(Color("#8A9AA8"), 0.42)
+		"snow":
+			top = top.lerp(Color("#9FB8CC"), 0.26)
+			horizon = horizon.lerp(Color("#C5D6E1"), 0.30)
+		"fog":
+			top = top.lerp(Color("#7C8C98"), 0.36)
+			horizon = horizon.lerp(Color("#B7C2C8"), 0.48)
+	return {"top": top, "horizon": horizon}
+
+
 func _apply_time_of_day() -> void:
 	if not is_system_bound():
 		return
@@ -481,16 +540,11 @@ func _apply_time_of_day() -> void:
 	# celestial meshes; the sun continues below the horizon behind the world.
 	var sun_azimuth := -105.0 + fposmod(game_time_hours - 6.0, 24.0) * 15.0
 
-	var weather_sun_multiplier := 1.0
-	match current_weather:
-		"rain":
-			weather_sun_multiplier = 0.62
-		"snow":
-			weather_sun_multiplier = 0.88
-		"cloudy":
-			weather_sun_multiplier = 0.90
-		"fog":
-			weather_sun_multiplier = 0.74
+	var weather_sun_multiplier := lerpf(
+		_get_weather_sun_multiplier(_weather_visual_from),
+		_get_weather_sun_multiplier(current_weather),
+		_weather_visual_blend
+	)
 	_key_light.rotation_degrees = Vector3(-sun_elevation, sun_azimuth, 0.0)
 	_key_light.light_energy = lerpf(0.015, 1.15, daylight) * weather_sun_multiplier
 	_key_light.light_color = TWILIGHT_SUN_COLOR.lerp(DAY_SUN_COLOR, daylight)
@@ -505,19 +559,14 @@ func _apply_time_of_day() -> void:
 	var horizon_color := NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, daylight)
 	horizon_color = horizon_color.lerp(TWILIGHT_HORIZON, twilight * 0.95)
 	top_color = top_color.lerp(TWILIGHT_SKY_TOP, twilight * 0.58)
-	match current_weather:
-		"cloudy":
-			top_color = top_color.lerp(Color("#8498A8"), 0.18)
-			horizon_color = horizon_color.lerp(Color("#B1C1CC"), 0.16)
-		"rain":
-			top_color = top_color.lerp(Color("#536579"), 0.48)
-			horizon_color = horizon_color.lerp(Color("#8A9AA8"), 0.42)
-		"snow":
-			top_color = top_color.lerp(Color("#9FB8CC"), 0.26)
-			horizon_color = horizon_color.lerp(Color("#C5D6E1"), 0.30)
-		"fog":
-			top_color = top_color.lerp(Color("#7C8C98"), 0.36)
-			horizon_color = horizon_color.lerp(Color("#B7C2C8"), 0.48)
+	var from_sky := _get_weather_sky_colors(_weather_visual_from, top_color, horizon_color)
+	var target_sky := _get_weather_sky_colors(current_weather, top_color, horizon_color)
+	var from_top: Color = from_sky["top"]
+	var target_top: Color = target_sky["top"]
+	var from_horizon: Color = from_sky["horizon"]
+	var target_horizon: Color = target_sky["horizon"]
+	top_color = from_top.lerp(target_top, _weather_visual_blend)
+	horizon_color = from_horizon.lerp(target_horizon, _weather_visual_blend)
 	_sky_material.sky_top_color = top_color
 	_sky_material.sky_horizon_color = horizon_color
 	# Keep the lower hemisphere darker than the sky horizon so the coastal
@@ -537,13 +586,12 @@ func _apply_time_of_day() -> void:
 	# opaque alpha, so Compatibility can composite clouds without a white wash.
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	var ambient_energy := lerpf(0.22, 0.72, daylight)
-	match current_weather:
-		"rain":
-			ambient_energy *= 0.78
-		"snow":
-			ambient_energy *= 0.94
-		"fog":
-			ambient_energy *= 0.82
+	var ambient_weather_multiplier := lerpf(
+		_get_weather_ambient_multiplier(_weather_visual_from),
+		_get_weather_ambient_multiplier(current_weather),
+		_weather_visual_blend
+	)
+	ambient_energy *= ambient_weather_multiplier
 	# Ambient illumination is sampled from the active Sky, not a separately
 	# assigned flat color. This keeps scene lighting synchronized with sky color.
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
