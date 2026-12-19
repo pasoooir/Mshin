@@ -25,7 +25,6 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
     return false
 
   var source := packed.instantiate()
-  add_child(source)
   var mesh_nodes := source.find_children("*", "MeshInstance3D", true, false)
   if source is MeshInstance3D:
     mesh_nodes.push_front(source)
@@ -56,7 +55,7 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
   surface_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   grass_mesh.surface_set_material(0, surface_material)
 
-  var source_transform: Transform3D = global_transform.affine_inverse() * source_instance.global_transform
+  var source_transform: Transform3D = _get_transform_to_root(source_instance, source)
   var local_bounds: AABB = grass_mesh.get_aabb()
   var bounds: AABB = _transformed_aabb(local_bounds, source_transform)
   source.free()
@@ -134,6 +133,21 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
     str(bounds.size)
   ])
   return true
+
+
+func _get_transform_to_root(node: Node, root: Node) -> Transform3D:
+  var chain: Array[Node3D] = []
+  var current: Node = node
+  while current != null:
+    if current is Node3D:
+      chain.push_front(current as Node3D)
+    if current == root:
+      break
+    current = current.get_parent()
+  var combined := Transform3D.IDENTITY
+  for node_3d in chain:
+    combined = combined * node_3d.transform
+  return combined
 
 
 func _transformed_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
