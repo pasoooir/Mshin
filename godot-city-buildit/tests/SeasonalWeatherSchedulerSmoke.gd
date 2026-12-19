@@ -212,6 +212,8 @@ func _run() -> void:
 	_assert(road_system_source.contains("func set_snow_coverage") and road_system_source.contains("sidewalk.albedo_color") and road_system_source.contains("curb.albedo_color"), "Road shoulders, sidewalks and curbs must receive snow coverage")
 	_assert(building_source.contains("mshin_surface_type") and building_source.contains("material_overlay"), "Building roof snow must use material-aware overlays")
 	_assert(foliage_source.contains("set_snow_coverage") and coastal_source.contains("mshin_snow_surface") and coastal_source.contains("set_snow_coverage"), "Vegetation and mountain snow coverage must be wired")
+	var mountain_builder := coastal_source.split("func _create_mountain_backdrop", true)[1].split("func _create_tunnel_crown_backfill", true)[0]
+	_assert(mountain_builder.contains("set_snow_coverage(_snow_coverage)"), "Existing winter snow must be applied after mountain meshes are generated")
 	_assert(snow_shader_source.contains("MODEL_NORMAL_MATRIX") and snow_shader_source.contains("snowline_height") and snow_shader_source.contains("snow_surface_mask"), "Snow must be restricted by surface orientation and mountain elevation")
 
 	if _failed:
