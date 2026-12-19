@@ -90,7 +90,7 @@ func _ready() -> void:
 
 func _apply_current_snow_coverage() -> void:
 	if is_instance_valid(DayNightWeatherManager):
-	    set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
+		set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
 
 
 func _get_shared_roof_snow_overlay() -> ShaderMaterial:
