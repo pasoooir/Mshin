@@ -438,10 +438,23 @@ func _wait_for_save_manager_ready() -> bool:
 
 
 func _restore_authenticated_profile_game_state() -> bool:
-	if not _remote_profile_has_game_state:
-		return true
 	if not has_node("/root/SaveManager") or not SaveManager.persistence_ready or get_tree().current_scene == null:
 		return false
+	if not _remote_profile_has_game_state:
+		# A genuinely new account must receive a clean starter city. Leaving the
+		# previous account's live scene untouched would visually leak its homes
+		# and roads into this identity even though the JSON paths are isolated.
+		if not SaveManager.reset_to_new_player_city():
+			return false
+		if not SaveManager.save_game(false):
+			push_error("Could not persist the clean starter city for the new player.")
+			return false
+		var starter_snapshot: Variant = _read_local_game_state()
+		if not starter_snapshot is Dictionary or not await save_profile_now(starter_snapshot):
+			push_error("Could not initialize the new player's private city profile.")
+			return false
+		_remote_profile_has_game_state = true
+		return true
 	# fetch_remote_profile wrote this account's remote game_state to the active
 	# player-specific path. Load it before the post-login autosave can run.
 	return SaveManager.load_game()
