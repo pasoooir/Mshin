@@ -997,11 +997,13 @@ func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> vo
 		var water_tint := Vector3.ONE
 		var water_roughness := 0.0
 		var sun_reflection_strength := 1.0
+		var rain_intensity := 0.0
 		match weather:
 			"rain":
 				water_tint = Vector3(0.78, 0.84, 0.90)
 				water_roughness = 0.14
 				sun_reflection_strength = 0.62
+				rain_intensity = 0.72
 			"snow":
 				water_tint = Vector3(0.88, 0.94, 1.0)
 				water_roughness = 0.08
@@ -1013,6 +1015,7 @@ func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> vo
 		_water_material.set_shader_parameter("weather_tint", water_tint)
 		_water_material.set_shader_parameter("weather_roughness", water_roughness)
 		_water_material.set_shader_parameter("sun_reflection_strength", sun_reflection_strength)
+		_water_material.set_shader_parameter("rain_intensity", rain_intensity)
 	if not is_instance_valid(_highway_asphalt_material):
 		return
 	match weather:
@@ -1086,6 +1089,7 @@ varying float wave_normal_z;
 uniform vec3 weather_tint = vec3(1.0, 1.0, 1.0);
 uniform float weather_roughness = 0.0;
 uniform float sun_reflection_strength = 1.0;
+uniform float rain_intensity = 0.0;
 void vertex() {
 	vec3 p = VERTEX;
 	// Long, crossing swells travel in three non-parallel directions. Their
@@ -1121,6 +1125,17 @@ void fragment() {
 	float fine_ripple = sin(world_position.x * 0.24 - world_position.z * 0.18 + TIME * 0.82 + cross_wave * 0.35);
 	float wave_value = swell_a * 0.55 + swell_b * 0.27 + cross_wave * 0.14 + fine_ripple * 0.04;
 	float crest = smoothstep(0.54, 0.92, wave_value);
+	// Animated, cell-based impact rings make rainfall legible on the ocean
+	// itself. Every cell gets a phase-shifted drop, avoiding a static grid.
+	vec2 rain_cell = floor(world_position.xz * 0.72);
+	vec2 rain_local = fract(world_position.xz * 0.72) - 0.5;
+	float rain_hash = fract(sin(dot(rain_cell, vec2(127.1, 311.7))) * 43758.5453);
+	float rain_phase = fract(TIME * 0.72 + rain_hash);
+	float rain_radius = 0.04 + rain_phase * 0.43;
+	float rain_distance = length(rain_local);
+	float rain_ring = 1.0 - smoothstep(0.018, 0.075, abs(rain_distance - rain_radius));
+	float rain_drop = (1.0 - smoothstep(0.0, 0.16, rain_phase)) * (1.0 - smoothstep(0.025, 0.11, rain_distance));
+	float rain_impact = max(rain_ring * (1.0 - rain_phase) * 0.72, rain_drop * 0.45) * rain_intensity;
 	float trough = smoothstep(-0.92, -0.58, wave_value);
 	NORMAL = normalize(vec3(-wave_normal_x, 1.0, -wave_normal_z));
 	float facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
@@ -1130,8 +1145,9 @@ void fragment() {
 	water_color -= vec3(0.008, 0.015, 0.020) * trough;
 	water_color += vec3(0.16, 0.23, 0.24) * glint_pattern;
 	water_color = mix(water_color, vec3(0.22, 0.39, 0.48), fresnel * 0.12);
+	water_color += vec3(0.34, 0.48, 0.52) * rain_impact;
 	ALBEDO = max(water_color, vec3(0.0));
-	ROUGHNESS = clamp(mix(0.22, 0.34, offshore) + weather_roughness, 0.12, 0.82);
+	ROUGHNESS = clamp(mix(0.22, 0.34, offshore) + weather_roughness + rain_intensity * 0.08, 0.12, 0.82);
 	METALLIC = 0.0;
 	SPECULAR = 0.62 * sun_reflection_strength;
 }
