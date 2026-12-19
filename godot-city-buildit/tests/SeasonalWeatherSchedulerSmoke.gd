@@ -99,7 +99,7 @@ func _initialize() -> void:
 		if manager._weather_transition_target == "rain":
 			manager._simulation_elapsed_hours = manager._weather_transition_end_hours
 			manager._update_weather_scheduler(0.01)
-			var duration := manager._weather_event_end_hours - manager._simulation_elapsed_hours
+			var duration: float = float(manager._weather_event_end_hours) - float(manager._simulation_elapsed_hours)
 			_assert(duration >= 5.0 and duration <= 12.0, "Rain event duration must be randomized within 5–12 game hours")
 			rain_duration_verified = true
 			break
