@@ -222,6 +222,10 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_apply_weather_surface_state(current_weather)
 	_publish_snow_coverage()
 	_apply_weather_effects(current_weather)
+	# An early WebGL snapshot may be published before the scene's particle nodes bind.
+	# Force one fresh snapshot after the real weather emitters are attached.
+	if OS.has_feature("web"):
+		_weather_acceptance_state_published = false
 	if DisplayServer.get_name() != "headless" and not is_instance_valid(_celestial_visuals):
 		_celestial_visuals = CelestialVisualsScript.new()
 		_celestial_visuals.name = "CelestialVisuals"
