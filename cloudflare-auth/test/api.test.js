@@ -252,3 +252,45 @@ test("Cloudflare API rejects oversized request bodies while streaming", async ()
   assert.equal(response.status, 413);
   assert.equal((await response.json()).error, "payload_too_large");
 });
+
+
+test("profile reads reject invalid schema, identity, revision and payload types without replacing the file", async () => {
+  const cases = [
+    { name: "unsupported schema", mutate: p => { p.schema_version = 2; } },
+    { name: "wrong owner", mutate: p => { p.user_id = 100002; } },
+    { name: "negative revision", mutate: p => { p.revision = -1; } },
+    { name: "non-integer revision", mutate: p => { p.revision = "1"; } },
+    { name: "array game state", mutate: p => { p.game_state = []; } },
+    { name: "array market account", mutate: p => { p.market_account = []; } },
+    { name: "invalid timestamp type", mutate: p => { p.created_at = false; } },
+    { name: "email in nested data", mutate: p => { p.game_state = { account: { email_address: "private@example.test" } }; } }
+  ];
+
+  for (const entry of cases) {
+    const { coordinator, files, writes } = setup();
+    const stored = files.get("players/100001.json");
+    entry.mutate(stored);
+    files.set("players/100001.json", stored);
+
+    const response = await call(coordinator, 100001, "/v1/profile");
+    assert.equal(response.status, 500, entry.name);
+    assert.equal((await response.json()).error, "profile_invalid", entry.name);
+    assert.deepEqual(writes, [], entry.name + " must not trigger a replacement write");
+    assert.deepEqual(files.get("players/100001.json"), stored, entry.name + " must preserve the original file");
+  }
+});
+
+test("profile updates refuse to overwrite a malformed existing profile", async () => {
+  const { coordinator, files, writes } = setup();
+  const stored = files.get("players/100001.json");
+  stored.revision = Number.NaN;
+  files.set("players/100001.json", stored);
+
+  const response = await call(coordinator, 100001, "/v1/profile", "PUT", {
+    expected_revision: 0,
+    game_state: { game: { level: 2 } }
+  });
+  assert.equal(response.status, 500);
+  assert.equal((await response.json()).error, "profile_invalid");
+  assert.deepEqual(writes, []);
+});
