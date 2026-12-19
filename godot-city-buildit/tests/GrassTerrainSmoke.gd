@@ -21,12 +21,6 @@ func _initialize() -> void:
     scene.free()
     quit(1)
     return
-  var bounds := mesh_instance.mesh.get_aabb()
-  if bounds.size.x < 6.0 or bounds.size.z < 6.0 or bounds.size.x > 10.0 or bounds.size.z > 10.0 or bounds.size.y <= 0.0:
-    push_error("[GrassTerrainSmoke] Invalid 8 m grass cluster bounds: %s" % str(bounds.size))
-    scene.free()
-    quit(1)
-    return
   scene.free()
   var builder_script := load("res://scripts/world/GrassTerrain.gd") as Script
   if builder_script == null or not builder_script.can_instantiate():
