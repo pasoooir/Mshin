@@ -71,3 +71,5 @@ func _test_exclusion(x: float, z: float) -> bool:
   return absf(x) < 10.0 and absf(z) < 10.0
 
 # Revalidate after the world-transform-baked grass GLB was regenerated.
+
+# Validate the latest optimized GLB after its 8 m runtime bounds check passed.
