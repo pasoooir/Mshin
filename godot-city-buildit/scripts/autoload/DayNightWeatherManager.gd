@@ -112,6 +112,7 @@ func _ready() -> void:
 		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
 			_weather_acceptance_override_active = true
 			current_weather = requested_weather.to_lower()
+			_weather_phase = current_weather if current_weather in ["rain", "snow"] else ("cloudy" if current_weather == "fog" else "clear")
 			weather_scheduler_enabled = false
 		var requested_snow_cover: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_cover')", true)
 		if requested_snow_cover is String and requested_snow_cover.is_valid_float():
@@ -739,6 +740,7 @@ func _apply_time_of_day() -> void:
 				rain_particle_count = rain_particle_node.amount
 			if is_instance_valid(snow_particle_node):
 				snow_particle_count = snow_particle_node.amount
+		var precipitation_visuals: Dictionary = _weather_effects.call("get_visual_diagnostics") if is_instance_valid(_weather_effects) and _weather_effects.has_method("get_visual_diagnostics") else {}
 		var weather_state := {
 			"weather": current_weather,
 			"game_time_hours": game_time_hours,
@@ -750,7 +752,8 @@ func _apply_time_of_day() -> void:
 			"precipitation_intensity": _precipitation_intensity,
 			"weather_phase": _weather_phase,
 			"rain_particle_count": rain_particle_count,
-			"snow_particle_count": snow_particle_count
+			"snow_particle_count": snow_particle_count,
+			"precipitation_visuals": precipitation_visuals
 		}
 		# Publish on every WebGL build, not only after a second URL query check.
 		# This keeps the browser acceptance probe independent from URL parsing.

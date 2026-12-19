@@ -56,6 +56,29 @@ func _run() -> void:
 		quit(1)
 		return
 
+	camera.global_position = Vector3(0.0, 72.0, 0.0)
+	effects.call("_update_emitter_geometry")
+	var rain_particles := effects.get_node("RainParticles") as CPUParticles3D
+	var snow_particles := effects.get_node("SnowParticles") as CPUParticles3D
+	if float(effects.global_position.y) < 98.0 or rain_particles.lifetime < 3.5 or snow_particles.lifetime < 16.0:
+		push_error("[WeatherEffectsSmoke] Precipitation must spawn above the camera and have enough lifetime to reach city/ocean elevation")
+		quit(1)
+		return
+	if rain_particles.emission_box_extents.x < 40.0 or snow_particles.emission_box_extents.z < 40.0:
+		push_error("[WeatherEffectsSmoke] Rain and snow footprints must cover the visible city and ocean area")
+		quit(1)
+		return
+	effects.call("set_intensity", 0.60)
+	if rain_particles.amount < 250 or snow_particles.amount < 180:
+		push_error("[WeatherEffectsSmoke] Medium precipitation must remain clearly populated")
+		quit(1)
+		return
+	var diagnostics: Dictionary = effects.call("get_visual_diagnostics")
+	if float(diagnostics.get("emitter_height", 0.0)) < 98.0 or not bool(diagnostics.get("rain_emitting", false)):
+		push_error("[WeatherEffectsSmoke] Runtime precipitation diagnostics must report active elevated rain")
+		quit(1)
+		return
+
 	if not manager.set_weather("rain") or manager.current_weather != "rain":
 		push_error("[WeatherEffectsSmoke] Rain preset could not be selected")
 		quit(1)
