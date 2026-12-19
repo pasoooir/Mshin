@@ -953,6 +953,13 @@ func _create_sand_texture() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+func set_snow_coverage(amount: float) -> void:
+	if not is_instance_valid(_terrain_material):
+		return
+	var coverage := clampf(amount, 0.0, 1.0)
+	_terrain_material.albedo_color = Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+
+
 func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> void:
 	if is_instance_valid(_terrain_material):
 		# Snow settles gradually over the natural ground; clearing weather melts
