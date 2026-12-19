@@ -116,7 +116,7 @@ stageLog('navigating to launcher');
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
 stageLog('launcher DOM ready');
 stageLog('clicking Play Mshin');
-await page.getByRole('button', { name: /PLAY MSHIN/i }).click();
+await page.getByRole('button', { name: /SIGN IN TO PLAY/i }).click();
 stageLog('Play Mshin clicked');
 const gameFrame = page.locator('#game-frame');
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
@@ -126,6 +126,17 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 const gameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
 gameUrl.searchParams.set('highway_acceptance', '1');
 await gameFrame.evaluate((frame, src) => { frame.src = src; }, gameUrl.toString());
+// CI visual acceptance uses a synthetic authenticated event to unlock the
+// launcher after proving its mandatory sign-in screen. The Google token
+// bridge is independently exercised below with the deterministic GIS stub.
+await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  window.dispatchEvent(new MessageEvent('message', {
+    data: { type: 'mshin-authenticated' },
+    origin: location.origin,
+    source: frame.contentWindow
+  }));
+});
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
@@ -195,13 +206,11 @@ await mobileCanvas.evaluate((canvas, nonce) => {
   }, window.location.origin);
 }, bridgeNonce);
 const bridgeSurface = await page.evaluate(() => {
-  const frame = document.getElementById('game-frame');
-  const doc = frame?.contentDocument;
-  const overlay = doc?.getElementById('mshin-google-signin-overlay');
-  const button = doc?.querySelector('#mshin-google-render-button button');
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  const button = document.querySelector('#mshin-google-render-button button');
   if (!overlay || !button) return { overlay: !!overlay, button: !!button };
   const rect = button.getBoundingClientRect();
-  const hit = doc.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
   const pointerHitsGoogleButton = !!hit && (hit === button || button.contains(hit));
   const pointerHitsOverlay = !!hit && overlay.contains(hit);
   if (pointerHitsGoogleButton) button.click();
