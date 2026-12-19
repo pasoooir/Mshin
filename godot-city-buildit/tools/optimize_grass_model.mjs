@@ -32,6 +32,11 @@ if (soilNodes.length !== 1) {
 }
 for (const node of soilNodes) node.dispose();
 
+for (const material of root.listMaterials()) {
+  material.setBaseColorTexture(null);
+  material.setBaseColorFactor([0.49, 0.70, 0.30, 1.0]);
+}
+
 const grassNodes = root.listNodes().filter((node) => node.getMesh());
 if (grassNodes.length !== 9436) {
   throw new Error(`Expected 9,436 grass source nodes after removing the soil plane, found ${grassNodes.length}.`);
@@ -105,6 +110,6 @@ await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
   "64 evenly sampled source grass meshes are flattened and joined, then expanded 4x horizontally. The source GLTF unit scale yields an approximately 8 m Godot-world cluster; blade height and normals are preserved.\n" +
-  "The source grass base-color uses the repository's existing Grass.png texture.\n" +
+  "The source base-color image is absent from the repository; the unrelated Grass.png atlas is deliberately not used. Grass geometry receives a natural green base-color factor.\n" +
   `Source-space bounds: ${clusterWidth.toFixed(1)} x ${clusterDepth.toFixed(1)} units; expected Godot-world bounds: approximately 8 x 8 m\nVertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
