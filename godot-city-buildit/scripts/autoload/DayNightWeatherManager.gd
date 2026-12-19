@@ -308,6 +308,8 @@ func _update_weather_scheduler(delta_hours: float) -> void:
 			_precipitation_intensity = _weather_rng.randf_range(0.25, 0.55)
 			if _weather_rng.randf() < 0.22:
 				_precipitation_intensity = _weather_rng.randf_range(0.72, 1.0)
+			if is_instance_valid(_weather_effects) and _weather_effects.has_method("set_intensity"):
+				_weather_effects.call("set_intensity", _precipitation_intensity)
 			_weather_event_end_hours = _simulation_elapsed_hours + (_weather_rng.randf_range(5.0, 12.0) if target == "rain" else _weather_rng.randf_range(6.0, 14.0))
 			if target == "rain":
 				_rain_cooldown_until = _weather_event_end_hours + 18.0
@@ -428,6 +430,8 @@ func _apply_weather_effects(weather: String) -> void:
 		_scene_root.add_child(_weather_effects)
 		_weather_effects.call("configure", _scene_root, _environment)
 	_weather_effects.call("set_weather", weather)
+	if weather in ["rain", "snow"] and _weather_effects.has_method("set_intensity"):
+		_weather_effects.call("set_intensity", maxf(_precipitation_intensity, 0.35))
 
 func _apply_weather_surface_state(weather: String) -> void:
 	if not is_instance_valid(_scene_root):
