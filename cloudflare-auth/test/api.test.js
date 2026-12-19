@@ -294,3 +294,43 @@ test("profile updates refuse to overwrite a malformed existing profile", async (
   assert.equal((await response.json()).error, "profile_invalid");
   assert.deepEqual(writes, []);
 });
+
+
+test("two authenticated player IDs keep independent city JSON and revisions", async () => {
+  const { coordinator, files, writes } = setup();
+  const playerAState = {
+    game: { city_name: "Alpha Harbor", level: 8 },
+    roads: [[1, 2, 1]],
+    buildings: [{ id: "alpha-home", type: "residential_1" }]
+  };
+  const playerBState = {
+    game: { city_name: "Beta Bay", level: 3 },
+    roads: [[9, 8, 2]],
+    buildings: [{ id: "beta-home", type: "residential_2" }]
+  };
+
+  const saveA = await call(coordinator, 100001, "/v1/profile", "PUT", {
+    expected_revision: 0, game_state: playerAState
+  });
+  const saveB = await call(coordinator, 100002, "/v1/profile", "PUT", {
+    expected_revision: 0, game_state: playerBState
+  });
+  assert.equal(saveA.status, 200);
+  assert.equal(saveB.status, 200);
+
+  const readA = await call(coordinator, 100001, "/v1/profile");
+  const readB = await call(coordinator, 100002, "/v1/profile");
+  const profileA = await readA.json();
+  const profileB = await readB.json();
+
+  assert.equal(profileA.user_id, 100001);
+  assert.equal(profileB.user_id, 100002);
+  assert.equal(profileA.revision, 1);
+  assert.equal(profileB.revision, 1);
+  assert.deepEqual(profileA.game_state, playerAState);
+  assert.deepEqual(profileB.game_state, playerBState);
+  assert.notDeepEqual(profileA.game_state, profileB.game_state);
+  assert.deepEqual(files.get("players/100001.json").game_state, playerAState);
+  assert.deepEqual(files.get("players/100002.json").game_state, playerBState);
+  assert.ok(writes.every(batch => batch.every(path => path === "players/100001.json" || path === "players/100002.json")));
+});
