@@ -8349,6 +8349,7 @@ func _run_gameplay_test() -> void:
 	_test_performance_monitor_aggregation()
 	_test_world_presentation_mobile_shadow_budget()
 	_test_building_placement_save_restore()
+	await _test_empty_player_city_reset()
 
 	if failures.is_empty():
 		print("[GameplaySmoke] PASS: road network, footprint collision, road access, touch drag safety, fire hazard coverage/smoke timers, construction, production, collection, crafting, utilities, upgrade, population, save and load.")
@@ -8358,6 +8359,22 @@ func _run_gameplay_test() -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	_finish(0 if failures.is_empty() else 1)
+
+
+func _test_empty_player_city_reset() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_empty_player_city_reset")
+	var road_system = get_node_or_null("World/RoadSystem")
+	_check(road_system != null, "Account-switch reset smoke test requires the live city road system.")
+	if road_system == null:
+		return
+	_check(not BuildManager.buildings.is_empty(), "Account-switch reset fixture must begin with a live residential building.")
+	_check(SaveManager.reset_to_new_player_city(), "A new player must be able to reset the live city to its starter state.")
+	await get_tree().process_frame
+	_check(BuildManager.buildings.is_empty(), "Switching to a new player must remove every previous player's live building.")
+	_check(road_system.roads.size() > 0 and road_system.roads.size() < 60, "A new player must receive only the short starter road corridor, not the previous player's road network.")
+	_check(GameManager.level == 1 and GameManager.experience == 0 and GameManager.population == 0 and GameManager.city_name.is_empty(), "A new player must receive clean Mayor progression and city identity.")
+	_check(EconomyManager.simoleons == 25000 and EconomyManager.golden_keys == 10 and EconomyManager.sim_cash == 25, "A new player must receive the starter economy rather than the previous player's balances.")
+	_check(StorageManager.items.is_empty() and RegionManager.active_region_id == "capital" and RegionManager.unlocked_regions.size() == 1, "A new player must receive empty inventory and only the starter region.")
 
 func _test_level_first_unlock_advisor_contract() -> void:
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
