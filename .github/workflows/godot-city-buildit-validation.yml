@@ -55,6 +55,14 @@ jobs:
       - name: Import and parse project
         run: godot --headless --path godot-city-buildit --editor --import
 
+
+      - name: Optimized 3D grass terrain smoke test
+        run: |
+          set -o pipefail
+          timeout 45s godot --headless --path godot-city-buildit --script res://tests/GrassTerrainSmoke.gd 2>&1 | tee /tmp/godot-grass-terrain.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-grass-terrain.log; then exit 1; fi
+          grep -F "[GrassTerrainSmoke] PASS" /tmp/godot-grass-terrain.log
+
       - name: Headless startup smoke test
         run: |
           set -o pipefail
