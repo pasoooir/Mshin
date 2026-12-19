@@ -88,8 +88,15 @@ func _ready() -> void:
 	if hard_hat:
 		hard_hat.visible = false
 
+func _get_weather_manager() -> Node:
+	var scene_tree := Engine.get_main_loop() as SceneTree
+	if scene_tree == null:
+		return null
+	return scene_tree.root.get_node_or_null("DayNightWeatherManager")
+
+
 func _apply_current_snow_coverage() -> void:
-	var weather_manager := get_node_or_null("/root/DayNightWeatherManager")
+	var weather_manager := _get_weather_manager()
 	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
 		var coverage := float(weather_manager.call("get_snow_coverage"))
 		if coverage > 0.001:
