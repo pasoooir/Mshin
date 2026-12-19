@@ -17,6 +17,8 @@ var _environment: Environment
 var _rain_material: StandardMaterial3D
 var _snow_material: StandardMaterial3D
 var _transition: Tween
+var _rain_base_amount := RAIN_AMOUNT
+var _snow_base_amount := SNOW_AMOUNT
 
 func configure(scene_root: Node, environment: Environment) -> void:
 	_environment = environment
@@ -30,6 +32,8 @@ func configure(scene_root: Node, environment: Environment) -> void:
 		"medium":
 			rain_amount = 280
 			snow_amount = 160
+	_rain_base_amount = rain_amount
+	_snow_base_amount = snow_amount
 	_rain = _create_precipitation_emitter("RainParticles", rain_amount, false)
 	_snow = _create_precipitation_emitter("SnowParticles", snow_amount, true)
 	add_child(_rain)
@@ -57,6 +61,14 @@ func set_weather(weather: String) -> bool:
 	_transition.tween_property(_snow_material, "albedo_color", Color(0.88, 0.96, 1.0, 0.78 if normalized == "snow" else 0.0), WEATHER_TRANSITION_SECONDS)
 	_transition.chain().tween_callback(Callable(self, "_finish_weather_transition"))
 	return true
+
+func set_intensity(intensity: float) -> void:
+	var normalized := clampf(intensity, 0.0, 1.0)
+	if is_instance_valid(_rain):
+		_rain.amount = maxi(24, roundi(float(_rain_base_amount) * lerpf(0.35, 1.0, normalized)))
+	if is_instance_valid(_snow):
+		_snow.amount = maxi(16, roundi(float(_snow_base_amount) * lerpf(0.35, 1.0, normalized)))
+
 
 func _finish_weather_transition() -> void:
 	if current_weather != "rain":
