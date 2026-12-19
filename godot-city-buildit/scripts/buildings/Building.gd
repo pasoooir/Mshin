@@ -580,7 +580,8 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 	window_lights.multimesh = multimesh
 	window_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	window_lights.add_to_group("mshin_night_windows")
-	window_lights.visible = DayNightWeatherManager.is_night_time()
+	var weather_manager := get_node_or_null("/root/DayNightWeatherManager")
+	window_lights.visible = bool(weather_manager.call("is_night_time")) if is_instance_valid(weather_manager) else false
 	add_child(window_lights)
 
 func _should_use_external_model(model_path: String) -> bool:
