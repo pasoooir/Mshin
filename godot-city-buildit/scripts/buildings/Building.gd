@@ -89,8 +89,11 @@ func _ready() -> void:
 		hard_hat.visible = false
 
 func _apply_current_snow_coverage() -> void:
-	if is_instance_valid(DayNightWeatherManager):
-		set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
+	var weather_manager := get_node_or_null("/root/DayNightWeatherManager")
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
+		var coverage := float(weather_manager.call("get_snow_coverage"))
+		if coverage > 0.001:
+			set_snow_coverage(coverage)
 
 
 func _get_shared_roof_snow_overlay() -> ShaderMaterial:
