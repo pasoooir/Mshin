@@ -77,7 +77,7 @@ func _initialize() -> void:
 		if manager._weather_transition_target == "snow":
 			manager._simulation_elapsed_hours = manager._weather_transition_end_hours
 			manager._update_weather_scheduler(0.01)
-			var duration := manager._weather_event_end_hours - manager._simulation_elapsed_hours
+			var duration: float = float(manager._weather_event_end_hours) - float(manager._simulation_elapsed_hours)
 			_assert(duration >= 6.0 and duration <= 14.0, "Snow event duration must be randomized within 6–14 game hours")
 			snow_duration_verified = true
 			break
@@ -186,7 +186,7 @@ func _initialize() -> void:
 	restored.calendar_start_month = 6
 	restored._calendar_day_index = 0
 	restored._weather_phase = "clear"
-	var snow_before_melt := restored._snow_cover
+	var snow_before_melt: float = float(restored._snow_cover)
 	restored._update_weather_scheduler(1.0)
 	_assert(restored._snow_cover < snow_before_melt, "Snow must melt gradually in warm clear weather")
 
