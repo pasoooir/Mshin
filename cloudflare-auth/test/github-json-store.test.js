@@ -45,3 +45,40 @@ test("rejects traversal and malformed repository names", async () => {
     token: "test-token-that-is-long-enough-for-validation"
   }), /invalid_github_json_repository/);
 });
+
+
+test("returns null only when the requested Contents API path is missing", async () => {
+  const calls = [];
+  const store = new GitHubJsonStore({
+    repository: "pasoooir/mshin-player-data",
+    token: "test-token-that-is-long-enough-for-validation",
+    fetchImpl: async url => {
+      calls.push(String(url));
+      return Response.json({ message: "Not Found" }, { status: 404 });
+    }
+  });
+  assert.equal(await store.readJson("players/100099.json"), null);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /contents\/players\/100099\.json/);
+});
+
+test("does not treat a missing Git blob as a missing player profile", async () => {
+  const calls = [];
+  const store = new GitHubJsonStore({
+    repository: "pasoooir/mshin-player-data",
+    token: "test-token-that-is-long-enough-for-validation",
+    fetchImpl: async url => {
+      calls.push(String(url));
+      if (String(url).includes("/contents/players/100099.json")) {
+        return Response.json({ type: "file", sha: "missing-blob-sha", encoding: "none", content: "" });
+      }
+      return Response.json({ message: "Not Found" }, { status: 404 });
+    }
+  });
+  await assert.rejects(store.readJson("players/100099.json"), error => {
+    assert.equal(error.status, 404);
+    assert.equal(error.message, "github_storage_404");
+    return true;
+  });
+  assert.equal(calls.length, 2);
+});
