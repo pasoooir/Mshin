@@ -25,6 +25,7 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
     return false
 
   var source := packed.instantiate()
+  add_child(source)
   var mesh_nodes := source.find_children("*", "MeshInstance3D", true, false)
   if source is MeshInstance3D:
     mesh_nodes.push_front(source)
@@ -55,8 +56,8 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
   surface_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   grass_mesh.surface_set_material(0, surface_material)
 
-  var source_transform := source_instance.transform
-  var local_bounds := grass_mesh.get_aabb()
+  var source_transform: Transform3D = global_transform.affine_inverse() * source_instance.global_transform
+  var local_bounds: AABB = grass_mesh.get_aabb()
   var bounds: AABB = _transformed_aabb(local_bounds, source_transform)
   source.free()
   if bounds.size.x < 6.0 or bounds.size.z < 6.0 or bounds.size.x > 10.0 or bounds.size.z > 10.0:
