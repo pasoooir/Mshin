@@ -37,13 +37,13 @@ func _initialize() -> void:
   get_root().add_child(root)
   var builder := builder_script.new() as Node3D
   root.add_child(builder)
-  if not builder.build(-420.0, 320.0, Callable(self, "_test_coastline"), "low"):
+  if not builder.build(-420.0, 320.0, Callable(self, "_test_coastline"), Callable(self, "_test_exclusion"), "low"):
     push_error("[GrassTerrainSmoke] Terrain builder could not create the MultiMesh")
     root.free()
     quit(1)
     return
   var grass_instances := builder.get_node_or_null("GrassInstances") as MultiMeshInstance3D
-  if grass_instances == null or grass_instances.multimesh == null or grass_instances.multimesh.instance_count < 5000:
+  if grass_instances == null or grass_instances.multimesh == null or grass_instances.multimesh.instance_count < 5000 or grass_instances.multimesh.instance_count >= 5360:
     push_error("[GrassTerrainSmoke] Expected terrain-wide GPU instancing, found fewer than 5,000 clusters")
     root.free()
     quit(1)
@@ -65,3 +65,7 @@ func _test_coastline(_z: float) -> float:
 # Re-run the import smoke test after the 8 m cluster was regenerated.
 
 # Validate the current regenerated 8 m grass-cluster asset.
+
+
+func _test_exclusion(x: float, z: float) -> bool:
+  return absf(x) < 10.0 and absf(z) < 10.0
