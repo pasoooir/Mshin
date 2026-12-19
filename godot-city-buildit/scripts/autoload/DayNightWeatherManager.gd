@@ -219,6 +219,7 @@ func bind_to_scene(scene_root: Node) -> bool:
 
 func set_time_hours(hours: float) -> void:
 	game_time_hours = fposmod(hours, 24.0)
+	_calendar_previous_hour = game_time_hours
 	if is_system_bound():
 		_apply_time_of_day()
 
@@ -487,6 +488,7 @@ func from_save_dict(data: Dictionary) -> void:
 		return
 	_simulation_elapsed_hours = maxf(0.0, float(data.get("simulation_elapsed_hours", 0.0)))
 	game_time_hours = fposmod(float(data.get("game_time_hours", game_time_hours)), 24.0)
+	_calendar_previous_hour = game_time_hours
 	_calendar_day_index = maxi(0, int(data.get("calendar_day_index", 0)))
 	_weather_phase = str(data.get("weather_phase", "clear"))
 	current_weather = str(data.get("weather", "clear"))
