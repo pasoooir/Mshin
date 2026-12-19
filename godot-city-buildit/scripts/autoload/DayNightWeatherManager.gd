@@ -106,6 +106,12 @@ func _ready() -> void:
 		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
 			current_weather = requested_weather.to_lower()
 			weather_scheduler_enabled = false
+		var requested_snow_cover: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_cover')", true)
+		if requested_snow_cover is String and requested_snow_cover.is_valid_float():
+			_snow_cover = clampf(float(requested_snow_cover), 0.0, 1.0)
+		var requested_intensity: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_precipitation_intensity')", true)
+		if requested_intensity is String and requested_intensity.is_valid_float():
+			_precipitation_intensity = clampf(float(requested_intensity), 0.0, 1.0)
 	call_deferred("_try_bind_scene")
 
 func _process(delta: float) -> void:
@@ -647,7 +653,11 @@ func _apply_time_of_day() -> void:
 			"season_date": get_calendar_date(),
 			"rain_emitting": rain_emitting,
 			"snow_emitting": snow_emitting,
-			"fog_density": _environment.fog_density
+			"fog_density": _environment.fog_density,
+			"snow_cover": _snow_cover,
+			"precipitation_intensity": _precipitation_intensity,
+			"rain_particle_count": int(_weather_effects.get_node("RainParticles").amount) if is_instance_valid(_weather_effects) and is_instance_valid(_weather_effects.get_node_or_null("RainParticles")) else 0,
+			"snow_particle_count": int(_weather_effects.get_node("SnowParticles").amount) if is_instance_valid(_weather_effects) and is_instance_valid(_weather_effects.get_node_or_null("SnowParticles")) else 0
 		}
 		# Publish on every WebGL build, not only after a second URL query check.
 		# This keeps the browser acceptance probe independent from URL parsing.
