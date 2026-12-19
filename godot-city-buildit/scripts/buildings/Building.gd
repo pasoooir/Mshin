@@ -108,7 +108,7 @@ func set_snow_coverage(amount: float) -> void:
             continue
         var surface_material := mesh_instance.material_override as StandardMaterial3D
         if is_instance_valid(surface_material) and str(surface_material.get_meta("mshin_surface_type", "")) == "roof":
-            mesh_instance.material_overlay = _shared_roof_snow_overlay
+            mesh_instance.material_overlay = _shared_roof_snow_overlay if _snow_coverage > 0.001 else null
 
 
 func _create_hard_hat_visual() -> void:
