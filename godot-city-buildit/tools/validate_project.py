@@ -1736,6 +1736,8 @@ for contract in [
     "frame.allowFullscreen = true",
     "fullscreen 'none'",
     "fullscreen 'src'",
+    "document.createElement('dialog')",
+    "overlay.showModal()",
     "mshin-google-auth-request",
     "mshin-google-auth-response",
     "mshin-login-ready",
