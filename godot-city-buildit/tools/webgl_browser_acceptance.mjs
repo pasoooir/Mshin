@@ -269,6 +269,39 @@ if (!canvasBounds || canvasBounds.width < 320 || canvasBounds.height < 180) {
 // drawing buffer makes this deterministic on SwiftShader CI runners.
 const captures = [];
 const skyVisualMetrics = [];
+let clearWeatherSurfaceSignature = null;
+const readWeatherSurfaceSignature = async () => mobileCanvas.evaluate(canvas => {
+  const sample = document.createElement('canvas');
+  sample.width = canvas.width;
+  sample.height = canvas.height;
+  const context = sample.getContext('2d', { willReadFrequently: true });
+  context.drawImage(canvas, 0, 0);
+  const { data } = context.getImageData(0, 0, sample.width, sample.height);
+  const columns = 24, rows = 16;
+  const signature = [];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x0 = Math.floor(column * sample.width / columns);
+      const x1 = Math.floor((column + 1) * sample.width / columns);
+      const y0 = Math.floor(sample.height * (0.25 + row * 0.70 / rows));
+      const y1 = Math.floor(sample.height * (0.25 + (row + 1) * 0.70 / rows));
+      let total = 0, count = 0;
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+        const i = (y * sample.width + x) * 4;
+        total += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        count++;
+      }
+      signature.push(count ? total / count : 0);
+    }
+  }
+  return signature;
+});
+const changedSurfaceCellRatio = (baseline, current) => {
+  if (!baseline || baseline.length !== current.length) return 0;
+  let changed = 0;
+  for (let i = 0; i < baseline.length; i++) if (Math.abs(baseline[i] - current[i]) >= 7.0) changed++;
+  return changed / baseline.length;
+};
 const inspectSkyPixels = async () => mobileCanvas.evaluate(async canvas => {
   const image = new Image();
   image.src = canvas.toDataURL('image/png');
@@ -906,8 +939,8 @@ const weatherCases = [
   { label: 'clear', weather: 'clear', snowCover: 0.0 },
   { label: 'light-rain', weather: 'rain', intensity: 0.28 },
   { label: 'moderate-rain', weather: 'rain', intensity: 0.60 },
-  { label: 'light-snow', weather: 'snow', intensity: 0.30, snowCover: 0.22 },
-  { label: 'moderate-snow', weather: 'snow', intensity: 0.58, snowCover: 0.64 },
+  { label: 'light-snow', weather: 'snow', intensity: 0.30, snowCover: 0.0 },
+  { label: 'moderate-snow', weather: 'snow', intensity: 0.58, snowCover: 0.0 },
   { label: 'christmas-accumulated-snow', weather: 'snow', intensity: 0.68, snowCover: 0.94 },
   { label: 'clear-winter-after-snow', weather: 'clear', snowCover: 0.64 },
   { label: 'fog', weather: 'fog', snowCover: 0.0 }
@@ -951,8 +984,24 @@ for (const weatherCase of weatherCases) {
     || (weatherCase.weather === 'fog' && weatherState.runtime.fog_density <= 0.0015)
     || (weatherCase.weather === 'clear' && weatherState.runtime.fog_density >= 0.0004)
     || (weatherCase.snowCover !== undefined && Math.abs((weatherState.runtime?.snow_cover ?? -1) - weatherCase.snowCover) > 0.015)
-    || (weatherCase.intensity !== undefined && Math.abs((weatherState.runtime?.precipitation_intensity ?? -1) - weatherCase.intensity) > 0.015)) {
+    || (weatherCase.intensity !== undefined && Math.abs((weatherState.runtime?.precipitation_intensity ?? -1) - weatherCase.intensity) > 0.015)
+    || (weatherCase.weather === 'rain' && ((weatherState.runtime?.precipitation_visuals?.emitter_height ?? 0) < 58
+      || (weatherState.runtime?.precipitation_visuals?.rain_lifetime ?? 0) < 2.8
+      || (weatherState.runtime?.precipitation_visuals?.rain_amount ?? 0) < 250))
+    || (weatherCase.weather === 'snow' && ((weatherState.runtime?.precipitation_visuals?.emitter_height ?? 0) < 58
+      || (weatherState.runtime?.precipitation_visuals?.snow_lifetime ?? 0) < 12
+      || (weatherState.runtime?.precipitation_visuals?.snow_amount ?? 0) < 180))) {
     throw new Error('Production weather runtime did not apply the requested preset: ' + JSON.stringify(weatherState));
+  }
+  const surfaceSignature = await readWeatherSurfaceSignature();
+  if (weatherCase.weather === 'clear') {
+    clearWeatherSurfaceSignature = surfaceSignature;
+  } else if (weatherCase.weather === 'rain' || weatherCase.weather === 'snow') {
+    const changedRatio = changedSurfaceCellRatio(clearWeatherSurfaceSignature, surfaceSignature);
+    if (changedRatio < 0.06) {
+      throw new Error('Precipitation produced no sufficiently visible change across the city/ocean view: ' + JSON.stringify({ weather: weatherCase.weather, changedSurfaceCellRatio: changedRatio, visuals: weatherState.runtime?.precipitation_visuals }));
+    }
+    weatherState.runtime.surface_view_changed_cell_ratio = changedRatio;
   }
   await capture('artifacts/visual-acceptance/weather-' + weatherCase.label + '.png');
   console.log('[weather visual capture] ' + JSON.stringify(weatherState));
