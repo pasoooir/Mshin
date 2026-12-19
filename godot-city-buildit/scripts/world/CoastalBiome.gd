@@ -121,6 +121,7 @@ func set_snow_coverage(amount: float) -> void:
 		_snow_overlay = ShaderMaterial.new()
 		_snow_overlay.shader = SNOW_OVERLAY_SHADER
 	_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+	_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
 	var temperature := 0.0
 	var weather_manager := _get_weather_manager()
 	if is_instance_valid(weather_manager) and weather_manager.has_method("get_seasonal_temperature_c"):
