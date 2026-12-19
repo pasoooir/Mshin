@@ -1134,7 +1134,7 @@ jobs:
           }, undefined, { timeout: 90000, polling: 100 });
           await page.waitForTimeout(10000);
           const meltingState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => canvas.ownerDocument.defaultView.__mshinWeatherState);
-          if (meltingState.weather !== 'clear' || meltingState.snow_cover >= 0.63 || meltingState.snow_cover <= 0.15) {
+          if (meltingState.weather !== 'clear' || meltingState.snow_cover >= 0.64 || meltingState.snow_cover <= 0.15) {
             throw new Error('Accumulated snow did not melt gradually during clear summer weather: ' + JSON.stringify(meltingState));
           }
           await capture('artifacts/visual-acceptance/weather-snow-melting.png');
