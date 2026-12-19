@@ -357,6 +357,10 @@ func _schedule_next_weather_event() -> void:
 	_weather_transition_end_hours = _simulation_elapsed_hours + transition_duration_hours
 
 
+func get_snow_coverage() -> float:
+	return _snow_cover
+
+
 func _publish_snow_coverage() -> void:
 	var bucket := int(round(_snow_cover * 100.0))
 	if bucket == _last_published_snow_bucket:
@@ -364,6 +368,12 @@ func _publish_snow_coverage() -> void:
 	_last_published_snow_bucket = bucket
 	if not is_instance_valid(_scene_root):
 		return
+	var foliage := _scene_root.find_child("LockedLandFoliage", true, false)
+	if is_instance_valid(foliage) and foliage.has_method("set_snow_coverage"):
+		foliage.call("set_snow_coverage", _snow_cover)
+	for building in BuildManager.buildings.values():
+		if is_instance_valid(building) and building.has_method("set_snow_coverage"):
+			building.call("set_snow_coverage", _snow_cover)
 	var road_system := _scene_root.get_node_or_null("World/RoadSystem")
 	if is_instance_valid(road_system) and road_system.has_method("set_snow_coverage"):
 		road_system.call("set_snow_coverage", _snow_cover)
