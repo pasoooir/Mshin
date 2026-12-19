@@ -1747,24 +1747,34 @@ for contract in [
 if "frame.contentDocument" in launcher_source or "gameDocument.createElement" in launcher_source:
     errors.append("Google account chooser must render in the top-level launcher, not inside the Godot iframe.")
 for contract in [
-    "SIGN IN TO PLAY",
+    "LOADING CITY RESOURCES…",
+    "Google account selection will appear automatically",
     "mshin-authenticated",
     "mshin-auth-failed",
     "frame.style.opacity = '0'",
     "frame.style.pointerEvents = 'none'",
     "if (landing) landing.remove()",
+    "Start loading immediately",
 ]:
     if contract not in launcher_source:
-        errors.append(f"Mandatory pre-game Google login gate is missing: {contract}")
+        errors.append(f"Automatic post-load Google login gate is missing: {contract}")
 if 'id="direct-link"' in launcher_source or "OPEN GAME DIRECTLY" in launcher_source:
     errors.append("The launcher must not expose a guest/direct-play bypass around mandatory Google sign-in.")
+bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
 for contract in [
-    'call_deferred("begin_google_sign_in", false)',
+    "PlayerAccountManager.begin_google_sign_in(false)",
+    "StartupProfiler.mark_ready()",
+]:
+    if contract not in bootstrap_source:
+        errors.append(f"Deferred Google sign-in after city readiness is missing: {contract}")
+if bootstrap_source.find("PlayerAccountManager.begin_google_sign_in(false)") < bootstrap_source.find("StartupProfiler.mark_ready()"):
+    errors.append("Google sign-in must begin only after city startup is marked ready.")
+for contract in [
     'func _notify_web_login_gate(authenticated: bool) -> void:',
     '"mshin-authenticated" if authenticated else "mshin-auth-failed"',
 ]:
     if contract not in player_account_manager_source:
-        errors.append(f"Mandatory Google login gate callback is missing: {contract}")
+        errors.append(f"Google login gate callback is missing: {contract}")
 for contract in [
     "window.parent.postMessage({",
     'type: "mshin-google-auth-request"',
