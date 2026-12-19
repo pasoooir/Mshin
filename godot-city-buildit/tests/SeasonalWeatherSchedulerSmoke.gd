@@ -21,6 +21,10 @@ func _initialize() -> void:
 	manager._calendar_day_index = 0
 	_assert(int(manager.get_weather_weights()["snow"]) == 50, "Christmas snowfall weight must be 50 percent")
 	_assert(int(manager.get_weather_weights()["rain"]) == 10, "Christmas rain weight must be 10 percent")
+	manager._calendar_day_index = 17
+	_assert(int(manager.get_calendar_date()["month"]) == 1 and int(manager.get_calendar_date()["day"]) == 6, "Christmas weather window must end after January 5")
+	_assert(not manager.is_christmas_period(), "January 6 must not be in the Christmas weather window")
+	manager._calendar_day_index = 0
 
 	manager.calendar_start_month = 1
 	manager.calendar_start_day = 1
@@ -137,6 +141,34 @@ func _initialize() -> void:
 			rain_streak_limit_respected = false
 	_assert(rain_streak_limit_respected, "No more than two consecutive rain events may be scheduled")
 
+	# Snow has its own minimum interval and two-event streak cap.
+	manager.calendar_start_month = 12
+	manager.calendar_start_day = 20
+	manager._calendar_day_index = 0
+	manager._simulation_elapsed_hours = 150.0
+	manager._rain_cooldown_until = 0.0
+	manager._snow_cooldown_until = 1000.0
+	var snow_cooldown_respected := true
+	for seed in range(1, 120):
+		manager._weather_rng.seed = seed
+		manager._weather_phase = "clear"
+		manager._weather_transition_target = ""
+		manager._schedule_next_weather_event()
+		if manager._weather_transition_target == "snow":
+			snow_cooldown_respected = false
+	_assert(snow_cooldown_respected, "Snow cooldown must prevent a new snowfall for 24 in-game hours after an event")
+	manager._snow_cooldown_until = 0.0
+	manager._consecutive_snow_events = 2
+	var snow_streak_limit_respected := true
+	for seed in range(1, 120):
+		manager._weather_rng.seed = seed
+		manager._weather_phase = "clear"
+		manager._weather_transition_target = ""
+		manager._schedule_next_weather_event()
+		if manager._weather_transition_target == "snow":
+			snow_streak_limit_respected = false
+	_assert(snow_streak_limit_respected, "No more than two consecutive snow events may be scheduled")
+
 	manager._weather_phase = "snow"
 	manager._simulation_elapsed_hours = 500.0
 	manager._weather_event_end_hours = 900.0
@@ -156,6 +188,14 @@ func _initialize() -> void:
 	var snow_before_melt := restored._snow_cover
 	restored._update_weather_scheduler(1.0)
 	_assert(restored._snow_cover < snow_before_melt, "Snow must melt gradually in warm clear weather")
+
+	var foliage_shader := FileAccess.get_file_as_string("res://shaders/foliage_wind.gdshader")
+	var roof_shader := FileAccess.get_file_as_string("res://shaders/snow_surface_overlay.gdshader")
+	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
+	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	_assert(foliage_shader.contains("snow_coverage") and foliage_shader.contains("snow_surface_mask"), "Tree, shrub and grass shaders must snow-cover upward-facing foliage surfaces")
+	_assert(roof_shader.contains("MODEL_NORMAL_MATRIX") and roof_shader.contains("snow_surface_mask"), "Roof snow overlay must be surface-orientation aware")
+	_assert(foliage_source.contains("set_snow_coverage") and building_source.contains("mshin_surface_type") and building_source.contains("material_overlay"), "Live vegetation and roof renderers must receive accumulated snow")
 
 	var roads = RoadSystemScript.new()
 	roads.call("set_snow_coverage", 0.65)
