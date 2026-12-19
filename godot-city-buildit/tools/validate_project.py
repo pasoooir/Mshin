@@ -1732,6 +1732,8 @@ for contract in [
 launcher_source = (ROOT / "web/launcher.html").read_text(encoding="utf-8")
 for contract in [
     "identity-credentials-get",
+    "frame.allowFullscreen = false",
+    "frame.allowFullscreen = true",
     "mshin-google-auth-request",
     "mshin-google-auth-response",
     "mshin-login-ready",
