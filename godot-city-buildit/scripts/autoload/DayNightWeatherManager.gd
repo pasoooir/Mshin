@@ -12,7 +12,6 @@ const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd"
 @export_group("Seasonal weather scheduler")
 @export var weather_scheduler_enabled: bool = true
 @export var weather_random_seed: int = 0
-@export_range(0.25, 8.0, 0.25) var weather_check_interval_hours: float = 1.0
 @export_range(12.0, 72.0, 1.0) var minimum_event_gap_hours: float = 18.0
 @export_range(0.1, 2.0, 0.1) var transition_duration_hours: float = 0.5
 @export_range(0.0, 1.0, 0.01) var snow_accumulation_per_hour: float = 0.045
@@ -60,7 +59,6 @@ var _snow_cover := 0.0
 var _precipitation_intensity := 0.0
 var _calendar_day_index := 0
 var _calendar_start_year := 2026
-var _weather_manual_override := false
 var _last_published_snow_bucket := -1
 signal weather_changed(weather: String)
 
@@ -81,7 +79,6 @@ func _ready() -> void:
 		var requested_weather: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_weather')", true)
 		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
 			current_weather = requested_weather.to_lower()
-			_weather_manual_override = true
 			weather_scheduler_enabled = false
 	call_deferred("_try_bind_scene")
 
