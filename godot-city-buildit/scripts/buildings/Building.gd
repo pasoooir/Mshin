@@ -88,11 +88,15 @@ func _ready() -> void:
 	if hard_hat:
 		hard_hat.visible = false
 
-func _get_weather_manager() -> Node:
+func _get_autoload_node(autoload_name: String) -> Node:
 	var scene_tree := Engine.get_main_loop() as SceneTree
 	if scene_tree == null:
 		return null
-	return scene_tree.root.get_node_or_null("DayNightWeatherManager")
+	return scene_tree.root.get_node_or_null(autoload_name)
+
+
+func _get_weather_manager() -> Node:
+	return _get_autoload_node("DayNightWeatherManager")
 
 
 func _apply_current_snow_coverage() -> void:
@@ -587,7 +591,7 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 	window_lights.multimesh = multimesh
 	window_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	window_lights.add_to_group("mshin_night_windows")
-	var weather_manager := get_node_or_null("/root/DayNightWeatherManager")
+	var weather_manager := _get_weather_manager()
 	window_lights.visible = bool(weather_manager.call("is_night_time")) if is_instance_valid(weather_manager) else false
 	add_child(window_lights)
 
@@ -2643,8 +2647,9 @@ func _on_construction_finished() -> void:
 	if definition.has("water"):
 		ServiceManager.register_water(definition.water)
 	ServiceManager.recalculate_from_buildings()
-	if has_node("/root/FireHazardManager"):
-		FireHazardManager.on_city_changed()
+	var fire_manager := _get_autoload_node("FireHazardManager")
+	if is_instance_valid(fire_manager) and fire_manager.has_method("on_city_changed"):
+		fire_manager.call("on_city_changed")
 	if definition.get("happiness", 0) > 0:
 		GameManager.set_happiness(min(100.0, GameManager.happiness + definition.happiness))
 
