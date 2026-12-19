@@ -85,12 +85,29 @@ func _run() -> void:
 		push_error("[PlayerAccountSmoke] A first-time Google profile did not qualify to inherit the saved guest city.")
 		quit(1)
 		return
+	if account.should_seed_guest_city(false, guest_snapshot, false):
+		push_error("[PlayerAccountSmoke] A later Google account could inherit the already-consumed guest city.")
+		quit(1)
+		return
 	if account.should_seed_guest_city(true, guest_snapshot):
 		push_error("[PlayerAccountSmoke] Guest city would overwrite an existing remote Google profile.")
 		quit(1)
 		return
 	if account.should_seed_guest_city(false, null):
 		push_error("[PlayerAccountSmoke] An invalid guest snapshot was accepted for first-login seeding.")
+		quit(1)
+		return
+	# Empty profiles with no account-scoped local save require a clean starter city.
+	if not account.should_initialize_clean_city(false, null):
+		push_error("[PlayerAccountSmoke] An empty account profile did not request a clean starter city.")
+		quit(1)
+		return
+	if account.should_initialize_clean_city(true, null):
+		push_error("[PlayerAccountSmoke] A returning cloud profile was incorrectly treated as a new city.")
+		quit(1)
+		return
+	if account.should_initialize_clean_city(false, guest_snapshot):
+		push_error("[PlayerAccountSmoke] An existing account-local offline city would be discarded.")
 		quit(1)
 		return
 	print("[PlayerAccountSmoke] PASS")

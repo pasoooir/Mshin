@@ -2771,13 +2771,12 @@ func _test_account_profile_restore_isolation() -> void:
 
 	GameManager.city_name = "Guest Session City"
 	PlayerAccountManager._remote_profile_has_game_state = true
-	var restored_remote_profile := PlayerAccountManager._restore_authenticated_profile_game_state()
+	var restored_remote_profile := await PlayerAccountManager._restore_authenticated_profile_game_state()
 	_check(restored_remote_profile and str(GameManager.city_name) == "Remote Mayor City", "Returning Google accounts must load their own remote city before any post-login save can overwrite it.")
 
-	GameManager.city_name = "Guest Session City"
 	PlayerAccountManager._remote_profile_has_game_state = false
-	var new_profile_keeps_guest := PlayerAccountManager._restore_authenticated_profile_game_state()
-	_check(new_profile_keeps_guest and str(GameManager.city_name) == "Guest Session City", "A first-time Google account with no remote game_state must keep the guest city for one-time account migration.")
+	_check(PlayerAccountManager.should_initialize_clean_city(false, null), "An account with no cloud or account-local save must initialize a clean starter city.")
+	_check(not PlayerAccountManager.should_seed_guest_city(false, remote_save_snapshot, false), "A later Google account must not inherit the one-time guest migration snapshot.")
 
 	PlayerAccountManager.player_id = original_player_id
 	PlayerAccountManager.access_token = original_access_token
@@ -6796,7 +6795,7 @@ func _run_gameplay_test() -> void:
 	_test_fire_hazard_state_machine()
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
-	_test_account_profile_restore_isolation()
+	await _test_account_profile_restore_isolation()
 	_test_camera_touch_gesture_integration()
 	_test_camera_focus_math()
 	_test_traffic_manager_frame_budget()
@@ -8349,6 +8348,7 @@ func _run_gameplay_test() -> void:
 	_test_performance_monitor_aggregation()
 	_test_world_presentation_mobile_shadow_budget()
 	_test_building_placement_save_restore()
+	await _test_empty_player_city_reset()
 
 	if failures.is_empty():
 		print("[GameplaySmoke] PASS: road network, footprint collision, road access, touch drag safety, fire hazard coverage/smoke timers, construction, production, collection, crafting, utilities, upgrade, population, save and load.")
@@ -8358,6 +8358,22 @@ func _run_gameplay_test() -> void:
 	TrafficManager.clear_active_vehicle()
 	await get_tree().process_frame
 	_finish(0 if failures.is_empty() else 1)
+
+
+func _test_empty_player_city_reset() -> void:
+	print("[GameplaySmokeTrace] ENTER _test_empty_player_city_reset")
+	var road_system = get_node_or_null("World/RoadSystem")
+	_check(road_system != null, "Account-switch reset smoke test requires the live city road system.")
+	if road_system == null:
+		return
+	_check(not BuildManager.buildings.is_empty(), "Account-switch reset fixture must begin with a live residential building.")
+	_check(SaveManager.reset_to_new_player_city(), "A new player must be able to reset the live city to its starter state.")
+	await get_tree().process_frame
+	_check(BuildManager.buildings.is_empty(), "Switching to a new player must remove every previous player's live building.")
+	_check(road_system.roads.size() > 0 and road_system.roads.size() < 60, "A new player must receive only the short starter road corridor, not the previous player's road network.")
+	_check(GameManager.level == 1 and GameManager.experience == 0 and GameManager.population == 0 and GameManager.city_name.is_empty(), "A new player must receive clean Mayor progression and city identity.")
+	_check(EconomyManager.simoleons == 25000 and EconomyManager.golden_keys == 10 and EconomyManager.sim_cash == 25, "A new player must receive the starter economy rather than the previous player's balances.")
+	_check(StorageManager.items.is_empty() and RegionManager.active_region_id == "capital" and RegionManager.unlocked_regions.size() == 1, "A new player must receive empty inventory and only the starter region.")
 
 func _test_level_first_unlock_advisor_contract() -> void:
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")

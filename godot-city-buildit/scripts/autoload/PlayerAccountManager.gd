@@ -35,6 +35,21 @@ func _set_google_auto_sign_in(enabled: bool) -> void:
 	if error != OK:
 		push_warning("Could not save Google sign-in preference: %s" % error)
 
+func _has_completed_guest_city_migration() -> bool:
+	var preferences := ConfigFile.new()
+	if preferences.load("user://account_session.cfg") != OK:
+		return false
+	return bool(preferences.get_value("account", "guest_city_migration_completed", false))
+
+
+func _mark_guest_city_migration_completed() -> void:
+	var preferences := ConfigFile.new()
+	preferences.load("user://account_session.cfg")
+	preferences.set_value("account", "guest_city_migration_completed", true)
+	var error := preferences.save("user://account_session.cfg")
+	if error != OK:
+		push_warning("Could not persist the one-time guest city migration marker: %s" % error)
+
 func is_authenticated() -> bool:
 	return player_id > 0 and not access_token.is_empty()
 
@@ -59,8 +74,11 @@ static func should_prefer_local_profile_state(local_state: Variant, remote_state
 	var remote_timestamp := Time.get_unix_time_from_datetime_string(remote_saved_at)
 	return local_timestamp > remote_timestamp
 
-func should_seed_guest_city(remote_profile_has_game_state: bool, guest_state: Variant) -> bool:
-	return not remote_profile_has_game_state and guest_state is Dictionary
+func should_seed_guest_city(remote_profile_has_game_state: bool, guest_state: Variant, guest_migration_available: bool = true) -> bool:
+	return guest_migration_available and not remote_profile_has_game_state and guest_state is Dictionary
+
+static func should_initialize_clean_city(profile_has_game_state: bool, local_state: Variant) -> bool:
+	return not profile_has_game_state and not local_state is Dictionary
 
 func get_player_file_path(file_name: String) -> String:
 	if not is_authenticated():
@@ -173,16 +191,19 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 		_last_auth_error = "Google was verified, but the private player JSON profile could not be created or loaded. Check Cloudflare/GitHub storage and retry."
 		_clear_failed_session()
 		return false
-	if should_seed_guest_city(_remote_profile_has_game_state, guest_snapshot):
+	if should_seed_guest_city(_remote_profile_has_game_state, guest_snapshot, not _has_completed_guest_city_migration()):
 		if not _write_local_game_state(guest_snapshot) or not await save_profile_now(guest_snapshot):
 			_last_auth_error = "Your new Google profile could not safely receive the guest city. The original guest save has been preserved."
 			_clear_failed_session()
 			return false
 		_remote_profile_has_game_state = true
-	if not _restore_authenticated_profile_game_state():
+	if not await _restore_authenticated_profile_game_state():
 		_last_auth_error = "The saved city for this Google account could not be restored. Your guest city has been preserved."
 		_clear_failed_session()
 		return false
+	# The shared guest city is a one-time migration source, never a template that
+	# every later Google account on this browser can inherit.
+	_mark_guest_city_migration_completed()
 	var reward_result := await claim_login_rewards()
 	if not bool(reward_result.get("ok", false)):
 		_last_login_reward_error = str(reward_result.get("error", "reward_sync_unavailable"))
@@ -438,10 +459,29 @@ func _wait_for_save_manager_ready() -> bool:
 
 
 func _restore_authenticated_profile_game_state() -> bool:
-	if not _remote_profile_has_game_state:
-		return true
 	if not has_node("/root/SaveManager") or not SaveManager.persistence_ready or get_tree().current_scene == null:
 		return false
+	var local_snapshot: Variant = _read_local_game_state()
+	if should_initialize_clean_city(_remote_profile_has_game_state, local_snapshot):
+		# A genuinely new account must receive a clean starter city. Leaving the
+		# previous account's live scene untouched would visually leak its homes
+		# and roads into this identity even though the JSON paths are isolated.
+		if not SaveManager.reset_to_new_player_city():
+			return false
+		if not SaveManager.save_game(false):
+			push_error("Could not persist the clean starter city for the new player.")
+			return false
+		var starter_snapshot: Variant = _read_local_game_state()
+		if not starter_snapshot is Dictionary or not await save_profile_now(starter_snapshot):
+			push_error("Could not initialize the new player's private city profile.")
+			return false
+		_remote_profile_has_game_state = true
+		return true
+	if not _remote_profile_has_game_state and local_snapshot is Dictionary:
+		# Recover an account-scoped offline snapshot if it appeared after profile fetch.
+		if not await save_profile_now(local_snapshot):
+			return false
+		_remote_profile_has_game_state = true
 	# fetch_remote_profile wrote this account's remote game_state to the active
 	# player-specific path. Load it before the post-login autosave can run.
 	return SaveManager.load_game()

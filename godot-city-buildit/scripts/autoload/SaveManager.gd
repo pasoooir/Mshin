@@ -345,9 +345,105 @@ func _apply_saved_region_storage(region_snapshot: Dictionary, legacy_storage: Di
 		StorageManager.from_save_dict(legacy_storage)
 
 
+
+func reset_to_new_player_city() -> bool:
+	var scene = get_tree().current_scene
+	if scene == null or scene.get_node_or_null("World/RoadSystem") == null:
+		return false
+	var road_system = scene.get_node("World/RoadSystem")
+	is_loading = true
+	_save_pending = false
+	if is_instance_valid(_save_debounce_timer):
+		_save_debounce_timer.stop()
+
+	# Reset every persisted city subsystem before exposing this identity.
+	GameManager.level = 1
+	GameManager.experience = 0
+	GameManager.population = 0
+	GameManager.happiness = 100.0
+	GameManager.city_name = ""
+	LevelProgression._apply_level(1)
+	RegionManager.from_save_dict({})
+	EconomyManager.simoleons = 25000
+	EconomyManager.golden_keys = 10
+	EconomyManager.sim_cash = 25
+	EconomyManager.transaction_ledger.clear()
+	EconomyManager.transaction_sequence = 0
+	EconomyManager.tax_income_per_minute = 0
+	EconomyManager.last_tax_time = Time.get_unix_time_from_system()
+	PaymentManager.from_save_dict({})
+	StorageManager.from_save_dict({})
+	TradeManager.from_save_dict({})
+	AchievementManager.from_save_dict({})
+	LandExpansionManager.from_save_dict({})
+	PlayerMarketManager.public_listings.clear()
+	PlayerMarketManager.my_listings.clear()
+
+	# Clear the actual scene graph, including queued buildings and road meshes.
+	var restored := _restore_region_world([], [], {}, true, {})
+	if not restored:
+		is_loading = false
+		return false
+	road_system.clear_roads()
+	road_system.seed_starter_access(true)
+	BuildManager.factory_count = 0
+	EpicProjectManager.from_save_dict({})
+	DayNightWeatherManager.from_save_dict({
+		"simulation_elapsed_hours": 0.0,
+		"game_time_hours": 12.0,
+		"calendar_day_index": 0,
+		"weather_phase": "clear",
+		"weather": "clear",
+		"next_weather_check_hours": 3.0,
+		"weather_event_end_hours": -1.0,
+		"weather_transition_end_hours": -1.0,
+		"weather_transition_target": "",
+		"last_event_type": "",
+		"consecutive_rain_events": 0,
+		"consecutive_snow_events": 0,
+		"rain_cooldown_until": 0.0,
+		"snow_cooldown_until": 0.0,
+		"snow_cover": 0.0,
+		"precipitation_intensity": 0.0
+	})
+	var tutorial = scene.get_node_or_null("TutorialGuide")
+	if tutorial != null and tutorial.has_method("from_save_dict"):
+		tutorial.from_save_dict({
+			"current_step": 0,
+			"completed": false,
+			"tutorial_enabled": true,
+			"milestones": {}
+		})
+	_notification_preferences = DEFAULT_NOTIFICATION_PREFERENCES.duplicate(true)
+	_apply_notification_preferences_to_scene()
+	StorageManager.storage_changed.emit()
+	StorageManager.capacity_changed.emit(StorageManager.max_capacity)
+	ServiceManager.recalculate_from_buildings()
+	HappinessManager.reset_transient_city_state()
+	HappinessManager.recalculate_city()
+	if has_node("/root/FireHazardManager"):
+		FireHazardManager.reset_for_city_load()
+	GameManager.level_changed.emit(GameManager.level)
+	GameManager.xp_changed.emit(GameManager.experience, GameManager.get_xp_needed())
+	GameManager.population_changed.emit(GameManager.population)
+	GameManager.happiness_changed.emit(GameManager.happiness)
+	EconomyManager.simoleons_changed.emit(EconomyManager.simoleons)
+	EconomyManager.sim_cash_changed.emit(EconomyManager.sim_cash)
+	EconomyManager.keys_changed.emit(EconomyManager.golden_keys)
+	RegionManager.store_active_region_snapshot(capture_region_snapshot())
+	is_loading = false
+	print("[SaveManager] Reset live city to a clean starter city for the active player.")
+	return true
 func load_game() -> bool:
 	var active_save_path := get_active_save_path()
 	if not FileAccess.file_exists(active_save_path):
+		# A missing save is a new city, not permission to keep the previous
+		# account's in-memory buildings, roads, inventory or progression.
+		var reset_ok := reset_to_new_player_city()
+		if not reset_ok:
+			push_error("Could not initialize a clean starter city for the active player.")
+			load_completed.emit(false)
+			return false
 		_load_legacy_notification_preferences()
 		_apply_notification_preferences_to_scene()
 		load_completed.emit(false)
