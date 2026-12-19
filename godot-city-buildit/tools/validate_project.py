@@ -1732,8 +1732,16 @@ for contract in [
 launcher_source = (ROOT / "web/launcher.html").read_text(encoding="utf-8")
 for contract in [
     "identity-credentials-get",
+    "frame.allowFullscreen = false",
+    "frame.allowFullscreen = true",
+    "fullscreen 'none'",
+    "fullscreen 'src'",
+    "document.createElement('div')",
+    "setAttribute('role', 'dialog')",
     "mshin-google-auth-request",
     "mshin-google-auth-response",
+    "mshin-login-ready",
+    "mshin-google-auth-unavailable",
     "event.source !== frame.contentWindow",
     "event.origin !== location.origin",
     "437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com",
@@ -1764,10 +1772,11 @@ bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8
 for contract in [
     "PlayerAccountManager.begin_google_sign_in(false)",
     "StartupProfiler.mark_ready()",
+    "mshin-login-ready",
 ]:
     if contract not in bootstrap_source:
         errors.append(f"Deferred Google sign-in after city readiness is missing: {contract}")
-if bootstrap_source.find("PlayerAccountManager.begin_google_sign_in(false)") < bootstrap_source.find("StartupProfiler.mark_ready()"):
+if bootstrap_source.find("mshin-login-ready") < bootstrap_source.find("StartupProfiler.mark_ready()") or bootstrap_source.find("PlayerAccountManager.begin_google_sign_in(false)") < bootstrap_source.find("mshin-login-ready"):
     errors.append("Google sign-in must begin only after city startup is marked ready.")
 for contract in [
     'func _notify_web_login_gate(authenticated: bool) -> void:',

@@ -78,6 +78,41 @@
         return googleIdentityPromise;
       };
 
+      // Google Identity Services and its account chooser remain in the top-level launcher document.
+      // The Godot iframe only sends readiness and nonce-bound credential messages.
+      const ensureGoogleSignInOverlay = () => {
+        let overlay = document.getElementById('mshin-google-signin-overlay');
+        if (overlay) return {
+          overlay,
+          subtitle: overlay.querySelector('#mshin-google-signin-subtitle'),
+          button: overlay.querySelector('#mshin-google-render-button')
+        };
+        // A fixed, top-level launcher surface remains above the hidden game iframe.
+        // Fullscreen permission is withheld until authentication succeeds.
+        overlay = document.createElement('div');
+        overlay.id = 'mshin-google-signin-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-busy', 'true');
+        overlay.setAttribute('aria-label', 'Sign in with Google');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:20px;border:0;background:rgba(3,13,27,.82);backdrop-filter:blur(9px);pointer-events:auto;color:#f5fbff;';
+        const card = document.createElement('div');
+        card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:18px;min-width:300px;max-width:92vw;padding:30px 26px 24px;border:1px solid rgba(91,215,247,.8);border-radius:22px;background:linear-gradient(145deg,#1c3d5d,#10253d);box-shadow:0 22px 70px rgba(0,0,0,.55);';
+        const heading = document.createElement('div');
+        heading.textContent = 'Connect your city';
+        heading.style.cssText = 'font:700 22px system-ui,sans-serif;color:#f5fbff;';
+        const subtitle = document.createElement('div');
+        subtitle.id = 'mshin-google-signin-subtitle';
+        subtitle.textContent = 'Preparing secure Google sign-in…';
+        subtitle.style.cssText = 'font:14px system-ui,sans-serif;color:#c8dced;text-align:center;max-width:290px;';
+        const button = document.createElement('div');
+        button.id = 'mshin-google-render-button';
+        card.append(heading, subtitle, button);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+        return { overlay, subtitle, button };
+      };
+
       const finishGoogleSignIn = (frame, nonce, credential) => {
         if (activeGoogleNonce !== nonce) return;
         activeGoogleNonce = '';
@@ -97,7 +132,27 @@
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
+        if (request.type === 'mshin-login-ready') {
+          // A same-origin iframe can inherit the default fullscreen allowlist.
+          // Explicitly exit any early fullscreen request and keep the feature
+          // policy disabled until authentication has completed.
+          if (document.fullscreenElement === frame) {
+            await document.exitFullscreen().catch(() => {});
+          }
+          ensureGoogleSignInOverlay();
+          return;
+        }
+        if (request.type === 'mshin-google-auth-unavailable') {
+          const ui = ensureGoogleSignInOverlay();
+          if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
+          if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+          return;
+        }
         if (request.type === 'mshin-authenticated') {
+          // Do not let Godot enter the browser's fullscreen top layer before
+          // the parent-owned Google chooser has completed authentication.
+          frame.allow = "fullscreen 'src'; autoplay; gamepad; identity-credentials-get";
+          frame.allowFullscreen = true;
           const landing = document.getElementById('landing');
           if (landing) landing.remove();
           frame.style.opacity = '1';
@@ -133,28 +188,12 @@
             return;
           }
 
-          // Render Google's official account-selection button in the top-level launcher document.
-          // Rendering GIS inside the Godot iframe can cause
-          // FedCM/account-chooser UI to be hidden or lose taps on mobile browsers.
-          const overlay = document.createElement('div');
-          overlay.id = 'mshin-google-signin-overlay';
-          overlay.setAttribute('role', 'dialog');
-          overlay.setAttribute('aria-modal', 'true');
-          overlay.setAttribute('aria-label', 'Sign in with Google');
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,13,27,.82);backdrop-filter:blur(9px);pointer-events:auto;color:#f5fbff;';
-          const card = document.createElement('div');
-          card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:18px;min-width:300px;max-width:92vw;padding:30px 26px 24px;border:1px solid rgba(91,215,247,.8);border-radius:22px;background:linear-gradient(145deg,#1c3d5d,#10253d);box-shadow:0 22px 70px rgba(0,0,0,.55);';
-          const heading = document.createElement('div');
-          heading.textContent = 'Connect your city';
-          heading.style.cssText = 'font:700 22px system-ui,sans-serif;color:#f5fbff;';
-          const subtitle = document.createElement('div');
-          subtitle.textContent = 'Choose a Google account to save and sync your city';
-          subtitle.style.cssText = 'font:14px system-ui,sans-serif;color:#c8dced;text-align:center;max-width:290px;';
-          const button = document.createElement('div');
-          button.id = 'mshin-google-render-button';
-          card.append(heading, subtitle, button);
-          overlay.appendChild(card);
-          document.body.appendChild(overlay);
+          // The sign-in surface is already visible from the exact city-ready
+          // event. The nonce and GIS may finish later; upgrade the placeholder
+          // in place instead of delaying the login screen until network work ends.
+          const { overlay, subtitle, button } = ensureGoogleSignInOverlay();
+          if (subtitle) subtitle.textContent = 'Choose a Google account to save and sync your city';
+          overlay.setAttribute('aria-busy', 'false');
           window.google.accounts.id.renderButton(button, {
             type: 'standard',
             theme: 'outline',
@@ -178,8 +217,11 @@
       const frame = document.createElement('iframe');
       frame.id = 'game-frame';
       frame.title = 'Pasoo City BuildIt';
-      frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
-      frame.allowFullscreen = true;
+      // Keep fullscreen permission withheld until the Google login gate succeeds.
+      // A fullscreen iframe occupies the browser top layer and would cover the
+      // parent-document Google chooser even when the game canvas is transparent.
+      frame.allow = "fullscreen 'none'; autoplay; gamepad; identity-credentials-get";
+      frame.allowFullscreen = false;
       const targetUrl = new URL(gameUrl, location.href);
       // Preserve deterministic acceptance flags when the launcher is opened by CI.
       new URLSearchParams(location.search).forEach((value, key) => targetUrl.searchParams.set(key, value));

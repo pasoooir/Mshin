@@ -113,6 +113,27 @@ page.on('console', message => {
 });
 page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
 stageLog('navigating to launcher');
+let releaseNonceResponse;
+let nonceRequestSeen = false;
+let markNonceRequestSeen;
+const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
+const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
+  nonceRequestSeen = true;
+  markNonceRequestSeen();
+  await nonceResponseGate;
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    headers: {
+      'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin'
+    },
+    body: JSON.stringify({ nonce: 'B'.repeat(43) })
+  });
+});
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
 stageLog('launcher DOM ready');
 stageLog('waiting for automatic game resource loading');
@@ -123,21 +144,103 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  const subtitle = overlay?.querySelector('#mshin-google-signin-subtitle');
   return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
-    && !!document.getElementById('mshin-google-signin-overlay');
+    && !!overlay && subtitle?.textContent === 'Preparing secure Google sign-in…'
+    && frame?.style.opacity === '0';
 }, null, { timeout: 180000, polling: 100 });
+await Promise.race([
+  nonceRequestObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Secure nonce request did not start after city readiness')), 15000))
+]);
 const initialLoginTiming = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return { cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100), overlay: !!document.getElementById('mshin-google-signin-overlay'), iframeOpacity: frame?.style.opacity };
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  return {
+    cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100),
+    overlay: !!overlay,
+    placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
+    iframeOpacity: frame?.style.opacity,
+    allowFullscreen: frame?.allowFullscreen,
+    allow: frame?.getAttribute('allow') || '',
+    fullscreenElement: document.fullscreenElement?.id || null
+  };
 });
-if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay || initialLoginTiming.iframeOpacity !== '0') {
-  throw new Error('Google login did not appear after city resources were ready and before city reveal: ' + JSON.stringify(initialLoginTiming));
+if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
+    || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
+    || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
+    || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
+    || initialLoginTiming.fullscreenElement === 'game-frame' || !nonceRequestSeen) {
+  throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
-stageLog('automatic Google login displayed after city resources completed');
-// CI visual acceptance uses a synthetic authenticated event to unlock the
-// launcher after proving the mandatory sign-in timing. The Google token
-// bridge is independently exercised below with the deterministic GIS stub.
+stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
+releaseNonceResponse();
+await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
+stageLog('Google account chooser became available after secure nonce initialization');
+// Verify that the actual Google button is tappable while the game is still
+// hidden, and that its nonce-bound credential returns to the requesting iframe.
+await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  window.__mshinGoogleBridgeDiagnostics = {
+    topOrigin: location.origin,
+    googleReady: !!window.google?.accounts?.id,
+    iframeOrigin: frame?.contentWindow?.location?.origin || null,
+    requests: []
+  };
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'mshin-google-auth-request') {
+      window.__mshinGoogleBridgeDiagnostics.requests.push({
+        sourceMatches: event.source === frame.contentWindow,
+        origin: event.origin,
+        expectedOrigin: location.origin,
+        clientId: event.data.clientId,
+        nonceLength: String(event.data.nonce || '').length
+      });
+    }
+  });
+  frame.contentWindow.__mshinGoogleBridgeResult = null;
+  frame.contentWindow.addEventListener('message', event => {
+    if (event.source !== frame.contentWindow.parent || event.origin !== location.origin) return;
+    if (event.data?.type === 'mshin-google-auth-response') {
+      frame.contentWindow.__mshinGoogleBridgeResult = event.data;
+    }
+  });
+});
+const bridgeSurface = await page.evaluate(() => {
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  const button = document.querySelector('#mshin-google-render-button button');
+  const rect = button?.getBoundingClientRect();
+  const frame = document.getElementById('game-frame');
+  return {
+    overlay: !!overlay,
+    role: overlay?.getAttribute('role'),
+    button: !!button,
+    ariaBusy: overlay?.getAttribute('aria-busy'),
+    buttonBounds: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+    viewport: { width: innerWidth, height: innerHeight },
+    iframeOpacity: frame?.style.opacity
+  };
+});
+if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '0') {
+  throw new Error('Google sign-in control was not ready while the city remained hidden: ' + JSON.stringify(bridgeSurface));
+}
+// Playwright performs a real pointer hit-test for this click; it fails if the
+// Google control is covered or outside the tappable launcher viewport.
+await page.locator('#mshin-google-render-button button').click({ timeout: 10000 });
+await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockButtonClicked === true, null, { timeout: 5000, polling: 50 });
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
+}, null, { timeout: 15000, polling: 100 });
+const bridgeResponse = await page.evaluate(() => document.getElementById('game-frame')?.contentWindow?.__mshinGoogleBridgeResult);
+if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
+  throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
+}
+stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
+// CI continues with a synthetic authenticated event after proving the real
+// launcher gate and the same-origin Google credential message boundary.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   document.getElementById('mshin-google-signin-overlay')?.remove();
@@ -150,6 +253,9 @@ await page.evaluate(() => {
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
+}
+if (!desktopFramePermissions.includes("fullscreen 'src'") || await gameFrame.evaluate(frame => frame.allowFullscreen) !== true) {
+  throw new Error('Fullscreen permission must be granted only after Google authentication succeeds: ' + JSON.stringify(desktopFramePermissions));
 }
 try {
   stageLog('waiting for WebGL canvas visibility');
@@ -187,70 +293,7 @@ const readRoadPixelMetrics = async () => mobileCanvas.evaluate(canvas => {
   // Sample asphalt only; exclude grass and shoulders from the metric.
   return { west_carriageway_mean_luma: sample(397, 420), east_carriageway_mean_luma: sample(422, 445) };
 });
-// Prove the actual top-level Google bridge returns a credential only
-// to the requesting same-origin game iframe.
-const bridgeNonce = 'A'.repeat(43);
-await page.evaluate(() => {
-  const frame = document.getElementById('game-frame');
-  window.__mshinGoogleBridgeDiagnostics = { topOrigin: location.origin, googleReady: !!window.google?.accounts?.id, iframeOrigin: frame?.contentWindow?.location?.origin || null, requests: [] };
-  window.addEventListener('message', event => {
-    if (event.data?.type === 'mshin-google-auth-request') {
-      window.__mshinGoogleBridgeDiagnostics.requests.push({ sourceMatches: event.source === frame.contentWindow, origin: event.origin, expectedOrigin: location.origin, clientId: event.data.clientId, nonceLength: String(event.data.nonce || '').length });
-    }
-  });
-});
-await mobileCanvas.evaluate((canvas, nonce) => {
-  window.__mshinGoogleBridgeResult = null;
-  const receive = event => {
-    if (event.source !== window.parent || event.origin !== window.location.origin) return;
-    if (!event.data || event.data.type !== 'mshin-google-auth-response' || event.data.nonce !== nonce) return;
-    window.removeEventListener('message', receive);
-    window.__mshinGoogleBridgeResult = event.data;
-  };
-  window.addEventListener('message', receive);
-  window.parent.postMessage({
-    type: 'mshin-google-auth-request',
-    clientId: '437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com',
-    nonce,
-    autoSelect: false
-  }, window.location.origin);
-}, bridgeNonce);
-const bridgeSurface = await page.evaluate(() => {
-  const overlay = document.getElementById('mshin-google-signin-overlay');
-  const button = document.querySelector('#mshin-google-render-button button');
-  if (!overlay || !button) return { overlay: !!overlay, button: !!button };
-  const rect = button.getBoundingClientRect();
-  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  const pointerHitsGoogleButton = !!hit && (hit === button || button.contains(hit));
-  const pointerHitsOverlay = !!hit && overlay.contains(hit);
-  if (pointerHitsGoogleButton) button.click();
-  return { overlay: true, button: true, width: rect.width, height: rect.height, pointerHitsGoogleButton, pointerHitsOverlay, hitTag: hit?.tagName || null };
-});
-if (!bridgeSurface.overlay || !bridgeSurface.button || !bridgeSurface.pointerHitsGoogleButton || !bridgeSurface.pointerHitsOverlay) {
-  throw new Error('Google sign-in control is not the topmost tappable surface inside the fullscreen game: ' + JSON.stringify(bridgeSurface));
-}
-try {
-  // The bridge response is owned by the game iframe. Poll it from
-  // the parent page through the same-origin frame reference so the
-  // wait and the diagnostics observe exactly the same JS context.
-  stageLog('waiting for Google/FedCM bridge response');
-await page.waitForFunction(() => {
-    const frame = document.getElementById('game-frame');
-    return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
-  }, null, { timeout: 15000, polling: 100 });
-} catch (error) {
-  const diagnostics = await page.evaluate(() => {
-    const frame = document.getElementById('game-frame');
-    return { bridge: window.__mshinGoogleBridgeDiagnostics, childResponse: frame?.contentWindow?.__mshinGoogleBridgeResult || null };
-  });
-  throw new Error('Google callback did not return its ID token to the game frame: ' + JSON.stringify(diagnostics));
-}
-stageLog('Google/FedCM bridge response received');
-const bridgeResponse = await mobileCanvas.evaluate(() => window.__mshinGoogleBridgeResult);
-if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || bridgeResponse.nonce !== bridgeNonce) {
-  const diagnostics = await page.evaluate(() => window.__mshinGoogleBridgeDiagnostics);
-  throw new Error('Top-level Google sign-in bridge did not return the nonce-bound credential to the game iframe: ' + JSON.stringify({ bridgeResponse, diagnostics }));
-}
+
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
