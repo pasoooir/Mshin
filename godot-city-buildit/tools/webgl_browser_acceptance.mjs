@@ -745,10 +745,10 @@ const runVerticalTiltSweep = async (direction, sessionOffset) => {
   await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(100);
 };
-// Drain delayed Chromium/Godot console delivery from the preceding mixed HUD/world gesture.
-// Those pinch diagnostics can arrive after the gesture has ended; they must not be
-// attributed to the subsequent vertical-only tilt acceptance sweep.
-await page.waitForTimeout(1500);
+// Drain delayed Chromium/Godot console delivery from preceding pinch gestures.
+// SwiftShader can defer console delivery while touch input and frame readback settle;
+// stale pinch diagnostics must not be attributed to the subsequent vertical-only tilt sweep.
+await page.waitForTimeout(5000);
 cameraZoomDiagnostics.length = 0;
 const zoomDiagnosticsBeforeTilt = cameraZoomDiagnostics.length;
 // The production sensitivity is 0.12 degrees per CSS pixel. Two
