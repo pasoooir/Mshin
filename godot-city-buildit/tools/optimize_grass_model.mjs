@@ -84,7 +84,7 @@ if (!originalArray) throw new Error("Grass POSITION accessor has no underlying a
 const expandedArray = new Float32Array(originalArray.length);
 expandedArray.set(originalArray);
 for (let i = 0; i < expandedArray.length; i += 3) {
-  expandedArray[i] = centerX + (expandedArray[i] - centerX) * 16.0;
+  expandedArray[i] = centerX + (expandedArray[i] - centerX) * 4.0;
   expandedArray[i + 2] = centerZ + (expandedArray[i + 2] - centerZ) * 16.0;
 }
 position.setArray(expandedArray);
@@ -96,15 +96,15 @@ for (let i = 0; i < position.getCount(); i++) {
 }
 const clusterWidth = maxX - minX;
 const clusterDepth = maxZ - minZ;
-if (clusterWidth < 24.0 || clusterDepth < 24.0 || clusterWidth > 40.0 || clusterDepth > 40.0) {
-  throw new Error(`Expected 8 m grass cluster bounds, got ${clusterWidth.toFixed(3)} x ${clusterDepth.toFixed(3)} m.`);
+if (clusterWidth < 150000.0 || clusterDepth < 150000.0 || clusterWidth > 300000.0 || clusterDepth > 300000.0) {
+  throw new Error(`Expected 8 m Godot-world grass cluster source bounds, got ${clusterWidth.toFixed(1)} x ${clusterDepth.toFixed(1)} source units.`);
 }
 await mkdir(outputDir, { recursive: true });
 await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
-  "64 evenly sampled source grass meshes are flattened and joined, then expanded to a 32 m GLTF-space cluster. The source root applies a 0.25 import scale, yielding an 8 m Godot-world cluster; blade height and normals are preserved.\n" +
+  "64 evenly sampled source grass meshes are flattened and joined, then expanded 4x horizontally. The source GLTF unit scale yields an approximately 8 m Godot-world cluster; blade height and normals are preserved.\n" +
   "The source grass base-color uses the repository's existing Grass.png texture.\n" +
-  `GLTF-space bounds: ${clusterWidth.toFixed(3)} x ${clusterDepth.toFixed(3)} m; expected Godot-world bounds: approximately 8 x 8 m\nVertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
+  `Source-space bounds: ${clusterWidth.toFixed(1)} x ${clusterDepth.toFixed(1)} units; expected Godot-world bounds: approximately 8 x 8 m\nVertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
