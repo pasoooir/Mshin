@@ -106,7 +106,10 @@ func _get_weather_manager() -> Node:
 	var scene_tree := Engine.get_main_loop() as SceneTree
 	if scene_tree == null:
 		return null
-	return scene_tree.root.get_node_or_null("DayNightWeatherManager")
+	for child in scene_tree.root.get_children():
+		if child.name == "DayNightWeatherManager":
+			return child
+	return null
 
 
 func set_snow_coverage(amount: float) -> void:
