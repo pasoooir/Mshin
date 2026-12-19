@@ -56,14 +56,15 @@ func _initialize() -> void:
 	presentation.call("set_weather_surface_state", "rain")
 	var rain_water_roughness: float = water_material.get_shader_parameter("weather_roughness")
 	var rain_reflection: float = water_material.get_shader_parameter("sun_reflection_strength")
-	if rain_water_roughness <= 0.0 or rain_reflection >= 1.0:
-		push_error("[WeatherSurfaceSmoke] Rain must roughen the ocean and soften its sun reflections")
+	var rain_impact_intensity: float = water_material.get_shader_parameter("rain_intensity")
+	if rain_water_roughness <= 0.0 or rain_reflection >= 1.0 or rain_impact_intensity < 0.65:
+		push_error("[WeatherSurfaceSmoke] Rain must visibly roughen the ocean, soften reflections and enable animated impact rings")
 		presentation.free()
 		quit(1)
 		return
 	presentation.call("set_weather_surface_state", "clear")
-	if terrain_material.albedo_color != Color("#4A7C59") or highway_material.albedo_color != Color.WHITE or water_material.get_shader_parameter("weather_tint") != Vector3.ONE:
-		push_error("[WeatherSurfaceSmoke] Clear weather must remove accumulated snow tint")
+	if terrain_material.albedo_color != Color("#4A7C59") or highway_material.albedo_color != Color.WHITE or water_material.get_shader_parameter("weather_tint") != Vector3.ONE or float(water_material.get_shader_parameter("rain_intensity")) != 0.0:
+		push_error("[WeatherSurfaceSmoke] Clear weather must remove accumulated snow tint and disable ocean rain impacts")
 		presentation.free()
 		quit(1)
 		return
