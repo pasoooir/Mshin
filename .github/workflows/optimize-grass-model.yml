@@ -2,7 +2,7 @@ name: Optimize Mshin 3D Grass Model
 
 on:
   push:
-    branches: [feat/3d-grass-terrain]
+    branches: [main, feat/3d-grass-terrain]
     paths:
       - "godot-city-buildit/assets/3d/Textures/scene.gltf"
       - "godot-city-buildit/assets/3d/Textures/scene.bin"
@@ -10,6 +10,10 @@ on:
       - "godot-city-buildit/tools/optimize_grass_model.mjs"
       - ".github/workflows/optimize-grass-model.yml"
   workflow_dispatch:
+
+concurrency:
+  group: grass-model-optimization-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -22,7 +26,7 @@ jobs:
       - name: Checkout branch
         uses: actions/checkout@v4
         with:
-          ref: feat/3d-grass-terrain
+          ref: ${{ github.ref_name }}
           persist-credentials: true
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -43,6 +47,6 @@ jobs:
             echo "Optimized grass asset is already up to date."
           else
             git commit -m "Generate optimized 3D grass terrain asset"
-            git pull --rebase origin feat/3d-grass-terrain
-            git push origin HEAD:feat/3d-grass-terrain
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
