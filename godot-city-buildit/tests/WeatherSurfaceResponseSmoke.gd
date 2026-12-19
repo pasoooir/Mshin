@@ -58,7 +58,7 @@ func _initialize() -> void:
 	var rain_water_roughness: float = water_material.get_shader_parameter("weather_roughness")
 	var rain_reflection: float = water_material.get_shader_parameter("sun_reflection_strength")
 	var rain_impact_intensity: float = water_material.get_shader_parameter("rain_intensity")
-	if rain_water_roughness <= 0.0 or rain_reflection >= 1.0 or rain_impact_intensity < 0.65:
+	if rain_water_roughness <= 0.0 or rain_reflection >= 1.0 or rain_impact_intensity < 0.65 or terrain_material.albedo_color.r >= 0.5:
 		push_error("[WeatherSurfaceSmoke] Rain must visibly roughen the ocean, soften reflections and enable animated impact rings")
 		presentation.free()
 		quit(1)
