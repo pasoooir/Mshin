@@ -31,7 +31,7 @@ void vertex() {
     vec3 world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
     float upward_surface = smoothstep(0.30, 0.78, world_normal.y);
     float exposed_height = smoothstep(0.36, 0.70, height_weight);
-    float is_grass = step(0.59, species_gain);
+    float is_grass = step(0.55, species_gain) * step(0.55, crown_height_inverse);
     float grass_tip_mask = smoothstep(0.70, 0.98, height_weight);
     snow_surface_mask = mix(upward_surface * exposed_height, grass_tip_mask, is_grass);
 }
