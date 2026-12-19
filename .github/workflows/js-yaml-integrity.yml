@@ -15,9 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  syntax-and-tests:
+  source-integrity:
+    name: JavaScript, JSON and YAML integrity
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,7 +37,7 @@ jobs:
             echo "Checking $file"
             node --check "$file"
             count=$((count + 1))
-          done < <(find . -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -not -path './.git/*' -print0)
+          done < <(find . -type f \\( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \\) -not -path './.git/*' -print0)
           test "$count" -gt 0
           echo "Parsed $count JavaScript source/test files."
           node -e 'const paths = require("./godot-city-buildit/tools/generate_icon_assets.js").allPaths().map(item => item.path); if (new Set(paths).size !== paths.length) throw new Error("Icon generator returned duplicate output paths"); console.log("Validated " + paths.length + " unique generated icon paths.");'
@@ -57,27 +58,114 @@ jobs:
           python -m pip install --disable-pip-version-check yamllint
           yamllint -d "{extends: relaxed, rules: {line-length: disable, truthy: disable}}" .github/workflows server/docker-compose.yml
 
+  workflow-semantics:
+    name: GitHub Actions semantics (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up Go for actionlint
         uses: actions/setup-go@v5
         with:
           go-version: "1.23"
 
-      - name: Install actionlint and ShellCheck without Docker
+      - name: Install actionlint
         shell: bash
         run: |
           set -euo pipefail
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          sudo apt-get update
-          sudo apt-get install --yes shellcheck
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Validate GitHub Actions workflow semantics
-        run: actionlint -color
+      - name: Validate workflow semantics without ShellCheck integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=5s 120s actionlint -debug -color -shellcheck=''
 
+  shellcheck-isolation:
+    name: Isolate ShellCheck integration per workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go for actionlint
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Install actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Find the workflow that stalls ShellCheck
+        shell: bash
+        run: |
+          set -uo pipefail
+          command -v shellcheck
+          mapfile -d '' workflows < <(find .github/workflows -type f \\( -name '*.yml' -o -name '*.yaml' \\) -print0 | sort -z)
+          test "${#workflows[@]}" -gt 0
+          mkdir -p /tmp/actionlint-diagnostics
+          for workflow in "${workflows[@]}"; do
+            log="/tmp/actionlint-diagnostics/$(basename "$workflow").log"
+            echo "::group::actionlint with ShellCheck: $workflow"
+            set +e
+            timeout --signal=TERM --kill-after=3s 20s actionlint -debug -color "$workflow" >"$log" 2>&1
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              echo "PASS: $workflow"
+              echo "::endgroup::"
+              continue
+            fi
+            cat "$log"
+            if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+              echo "ShellCheck-enabled actionlint timed out on: $workflow"
+              echo "Re-running the same workflow with ShellCheck integration disabled..."
+              if timeout --signal=TERM --kill-after=3s 30s actionlint -debug -color -shellcheck='' "$workflow"; then
+                echo "::error title=ShellCheck integration hang::$workflow passes actionlint semantic validation when ShellCheck is disabled; the stall is in ShellCheck integration."
+              else
+                echo "::error title=actionlint diagnostic failure::$workflow also fails with ShellCheck disabled; inspect the diagnostic output above."
+              fi
+            else
+              echo "::error title=actionlint validation failure::$workflow exited with status $status."
+            fi
+            exit 1
+          done
+          echo "ShellCheck-enabled actionlint completed for all workflow files."
+
+  cloudflare-tests:
+    name: Cloudflare Worker and shared API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Test Cloudflare Worker and shared API
         working-directory: cloudflare-auth
         run: npm test
 
+  node-api-tests:
+    name: Node JSON API and marketplace tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Test Node JSON API and marketplace
         working-directory: server
         run: npm test
