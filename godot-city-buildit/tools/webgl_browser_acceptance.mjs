@@ -81,7 +81,7 @@ await page.addInitScript(() => {
   if (window.top === window) {
     let authConfig = null;
     window.google = { accounts: { id: {
-      initialize(config) { authConfig = config; window.__mshinGoogleBridgeDiagnostics.initialized = true; },
+      initialize(config) { authConfig = config; window.__mshinGoogleBridgeDiagnostics ||= {}; window.__mshinGoogleBridgeDiagnostics.initialized = true; },
       renderButton(target) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -140,6 +140,7 @@ stageLog('automatic Google login displayed after city resources completed');
 // bridge is independently exercised below with the deterministic GIS stub.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
+  document.getElementById('mshin-google-signin-overlay')?.remove();
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'mshin-authenticated' },
     origin: location.origin,
