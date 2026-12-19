@@ -217,8 +217,13 @@ func _initialize_weather_rng() -> void:
 func get_calendar_date() -> Dictionary:
 	var month_lengths := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 	var day_of_year := posmod(_calendar_day_index, 365)
-	var month := clampi(calendar_start_month, 1, 12)
-	var day := clampi(calendar_start_day, 1, month_lengths[month - 1])
+	var start_month := clampi(calendar_start_month, 1, 12)
+	var start_day := clampi(calendar_start_day, 1, month_lengths[start_month - 1])
+	var start_ordinal := start_day - 1
+	for month_index in range(start_month - 1):
+		start_ordinal += month_lengths[month_index]
+	var month := start_month
+	var day := start_day
 	var remaining := day_of_year
 	while remaining > 0:
 		day += 1
@@ -226,7 +231,7 @@ func get_calendar_date() -> Dictionary:
 			day = 1
 			month = month % 12 + 1
 		remaining -= 1
-	return {"year": _calendar_start_year + int((_calendar_day_index + calendar_start_day - 1) / 365), "month": month, "day": day}
+	return {"year": _calendar_start_year + int((start_ordinal + _calendar_day_index) / 365), "month": month, "day": day}
 
 
 func is_christmas_period() -> bool:
@@ -243,9 +248,11 @@ func get_seasonal_temperature_c() -> float:
 			return -1.0
 		3:
 			return 5.0
-		4, 10:
-			return 9.0
-		5, 9:
+		10:
+			return 2.0
+		11:
+			return 0.5
+		4, 5, 9:
 			return 14.0
 		6, 7, 8:
 			return 22.0
