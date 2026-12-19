@@ -70,6 +70,10 @@ func _restore_city() -> void:
 	# Show Google's account chooser only after the complete city is loaded and
 	# restored. The launcher still hides the city until authentication succeeds.
 	if OS.has_feature("web"):
+		# Reveal the login surface immediately at the ready boundary. The secure
+		# nonce request and Google Identity Services initialization continue after
+		# this message, without holding the login UI behind network latency.
+		JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-login-ready'}, window.location.origin);")
 		PlayerAccountManager.begin_google_sign_in(false)
 	_notify_web_startup_ready()
 	# Start the cinematic fly-in only after account/save restoration and the
