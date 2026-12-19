@@ -102,6 +102,13 @@ func _terrain_height_at(x: float, z: float) -> float:
 	return 0.0
 
 
+func _get_weather_manager() -> Node:
+	var scene_tree := Engine.get_main_loop() as SceneTree
+	if scene_tree == null:
+		return null
+	return scene_tree.root.get_node_or_null("DayNightWeatherManager")
+
+
 func set_snow_coverage(amount: float) -> void:
 	_snow_coverage = clampf(amount, 0.0, 1.0)
 	if _snow_overlay == null:
@@ -109,7 +116,7 @@ func set_snow_coverage(amount: float) -> void:
 		_snow_overlay.shader = SNOW_OVERLAY_SHADER
 	_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
 	var temperature := 0.0
-	var weather_manager := get_node_or_null("/root/DayNightWeatherManager")
+	var weather_manager := _get_weather_manager()
 	if is_instance_valid(weather_manager) and weather_manager.has_method("get_seasonal_temperature_c"):
 		temperature = float(weather_manager.call("get_seasonal_temperature_c"))
 	_snow_overlay.set_shader_parameter("snowline_height", 28.0 if temperature <= 0.0 else 46.0)
