@@ -277,6 +277,7 @@ func save_game(sync_profile: bool = true) -> bool:
 	var building_data: Array = region_snapshot.get("buildings", [])
 	var payload: Dictionary = {
 		"version": SAVE_VERSION,
+		"weather_state": DayNightWeatherManager.to_save_dict(),
 		"saved_at": Time.get_datetime_string_from_system(true),
 		"starter_grant_claimed": true,
 		"game": {
@@ -373,6 +374,7 @@ func load_game() -> bool:
 
 	is_loading = true
 	var game_data: Dictionary = parsed.get("game", {})
+	var saved_weather_state: Dictionary = parsed.get("weather_state", {})
 	GameManager.city_name = str(game_data.get("city_name", "")).strip_edges()
 	var economy_data: Dictionary = parsed.get("economy", {})
 	var storage_data: Dictionary = parsed.get("storage", {})
@@ -405,6 +407,7 @@ func load_game() -> bool:
 		is_loading = false
 		load_completed.emit(false)
 		return false
+	DayNightWeatherManager.from_save_dict(saved_weather_state)
 
 	EconomyManager.simoleons = int(economy_data.get("simoleons", 5000))
 	# One-time welcome grant for cities created before the starter-economy update.
