@@ -35,3 +35,5 @@ func _initialize() -> void:
     return
   print("[GrassTerrainSmoke] PASS")
   quit(0)
+
+# Revalidate after the optimized GLB was committed by the asset pipeline.
