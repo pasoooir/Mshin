@@ -12,7 +12,7 @@ const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd"
 @export_group("Seasonal weather scheduler")
 @export var weather_scheduler_enabled: bool = true
 @export var weather_random_seed: int = 0
-@export_range(12.0, 72.0, 1.0) var minimum_event_gap_hours: float = 18.0
+@export_range(3.0, 24.0, 1.0) var minimum_event_gap_hours: float = 6.0
 @export_range(0.1, 2.0, 0.1) var transition_duration_hours: float = 0.5
 @export_range(0.0, 1.0, 0.01) var snow_accumulation_per_hour: float = 0.045
 @export_range(0.0, 0.1, 0.001) var snow_melt_per_hour: float = 0.004
@@ -41,6 +41,10 @@ const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd"
 @export_range(1, 5, 1) var maximum_consecutive_rain_events := 2
 @export_range(1, 5, 1) var maximum_consecutive_snow_events := 2
 @export_range(-5.0, 10.0, 0.5) var snow_temperature_threshold_c := 2.5
+
+const INITIAL_WEATHER_CHECK_MIN_HOURS := 2.0
+const INITIAL_WEATHER_CHECK_MAX_HOURS := 4.0
+const MAX_RESTORED_CLEAR_WAIT_HOURS := 8.0
 
 const DAY_SKY_TOP := Color("#287BB0")
 const DAY_SKY_HORIZON := Color("#91C6E5")
@@ -92,7 +96,7 @@ signal weather_changed(weather: String)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_initialize_weather_rng()
-	_next_weather_check_hours = _weather_rng.randf_range(minimum_event_gap_hours, maxf(minimum_event_gap_hours + 1.0, 36.0))
+	_schedule_initial_weather_check()
 	# Optional deterministic WebGL capture override used by visual acceptance:
 	# ?mshin_time=6 (sunrise), 12 (noon), 18 (sunset), or 0 (midnight).
 	# Normal players keep the standard automatic day/night cycle.
@@ -282,6 +286,10 @@ func set_weather(weather: String) -> bool:
 	weather_changed.emit(normalized)
 	return true
 
+func _schedule_initial_weather_check() -> void:
+	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(INITIAL_WEATHER_CHECK_MIN_HOURS, INITIAL_WEATHER_CHECK_MAX_HOURS)
+
+
 func _initialize_weather_rng() -> void:
 	if _weather_rng_initialized:
 		return
@@ -430,7 +438,7 @@ func _schedule_next_weather_event() -> void:
 		selected = "clear"
 	if selected == "snow" and (_simulation_elapsed_hours < _snow_cooldown_until or _consecutive_snow_events >= maximum_consecutive_snow_events or get_seasonal_temperature_c() > snow_temperature_threshold_c):
 		selected = "clear"
-	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(minimum_event_gap_hours, maxf(minimum_event_gap_hours + 1.0, 42.0))
+	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(minimum_event_gap_hours, maxf(minimum_event_gap_hours + 1.0, minimum_event_gap_hours * 2.0))
 	if selected == "clear":
 		_consecutive_rain_events = 0
 		_consecutive_snow_events = 0
@@ -523,12 +531,27 @@ func from_save_dict(data: Dictionary) -> void:
 	_snow_cover = clampf(float(data.get("snow_cover", 0.0)), 0.0, 1.0)
 	_precipitation_intensity = clampf(float(data.get("precipitation_intensity", 0.0)), 0.0, 1.0)
 	_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
+	_normalize_restored_weather_schedule()
 	_weather_visual_from = current_weather
 	_weather_visual_blend = 1.0
 	_last_published_snow_bucket = -1
 	_apply_weather_surface_state(current_weather)
 	_publish_snow_coverage()
 	_apply_weather_effects(current_weather)
+
+
+func _normalize_restored_weather_schedule() -> void:
+	# Older saves could preserve a clear-sky timer dozens of simulated hours away.
+	# Bound that stale wait so returning players still encounter seasonal weather.
+	if _weather_phase not in ["clear", "cloudy"]:
+		return
+	if current_weather not in ["clear", "cloudy"]:
+		return
+	if _weather_transition_end_hours >= 0.0 or not _weather_transition_target.is_empty():
+		return
+	var remaining_hours := _next_weather_check_hours - _simulation_elapsed_hours
+	if remaining_hours > MAX_RESTORED_CLEAR_WAIT_HOURS:
+		_next_weather_check_hours = _simulation_elapsed_hours + MAX_RESTORED_CLEAR_WAIT_HOURS
 
 
 func _apply_weather_effects(weather: String) -> void:

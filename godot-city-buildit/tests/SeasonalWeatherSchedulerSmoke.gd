@@ -16,6 +16,26 @@ func _run() -> void:
 
 	manager.set("weather_random_seed", 73191)
 	manager.call("_initialize_weather_rng")
+	manager.set("_simulation_elapsed_hours", 50.0)
+	manager.call("_schedule_initial_weather_check")
+	var initial_wait := float(manager.get("_next_weather_check_hours")) - float(manager.get("_simulation_elapsed_hours"))
+	_assert(initial_wait >= 2.0 and initial_wait <= 4.0, "A new city must check seasonal weather within 2–4 game hours")
+	manager.set("minimum_event_gap_hours", 6.0)
+	manager.set("_rain_cooldown_until", 1000.0)
+	manager.set("_weather_phase", "clear")
+	manager.call("_schedule_next_weather_event")
+	var recurring_wait := float(manager.get("_next_weather_check_hours")) - float(manager.get("_simulation_elapsed_hours"))
+	_assert(recurring_wait >= 6.0 and recurring_wait <= 12.0, "Recurring weather checks must be spaced 6–12 game hours apart")
+	var delayed_save: Dictionary = manager.call("to_save_dict")
+	delayed_save["simulation_elapsed_hours"] = 250.0
+	delayed_save["weather_phase"] = "clear"
+	delayed_save["weather"] = "clear"
+	delayed_save["next_weather_check_hours"] = 500.0
+	delayed_save["weather_transition_end_hours"] = -1.0
+	delayed_save["weather_transition_target"] = ""
+	manager.call("from_save_dict", delayed_save)
+	var restored_wait := float(manager.get("_next_weather_check_hours")) - float(manager.get("_simulation_elapsed_hours"))
+	_assert(restored_wait <= 8.0, "A restored clear-weather save must not retain an excessive wait")
 
 	manager.set("calendar_start_month", 12)
 	manager.set("calendar_start_day", 20)
