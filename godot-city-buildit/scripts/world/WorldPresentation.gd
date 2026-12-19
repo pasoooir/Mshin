@@ -1008,7 +1008,7 @@ func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> vo
 				water_tint = Vector3(0.78, 0.84, 0.90)
 				water_roughness = 0.14
 				sun_reflection_strength = 0.62
-				rain_intensity = 0.72
+				rain_intensity = 0.95
 				snow_intensity = 0.0
 			"snow":
 				water_tint = Vector3(0.88, 0.94, 1.0)
@@ -1142,9 +1142,9 @@ void fragment() {
 	float rain_phase = fract(TIME * 0.72 + rain_hash);
 	float rain_radius = 0.08 + rain_phase * 0.78;
 	float rain_distance = length(rain_local);
-	float rain_ring = 1.0 - smoothstep(0.035, 0.12, abs(rain_distance - rain_radius));
+	float rain_ring = 1.0 - smoothstep(0.055, 0.17, abs(rain_distance - rain_radius));
 	float rain_drop = (1.0 - smoothstep(0.0, 0.16, rain_phase)) * (1.0 - smoothstep(0.025, 0.11, rain_distance));
-	float rain_impact = max(rain_ring * (1.0 - rain_phase) * 0.72, rain_drop * 0.45) * rain_intensity;
+	float rain_impact = max(rain_ring * (1.0 - rain_phase) * 0.92, rain_drop * 0.62) * rain_intensity;
 	vec2 snow_cell = floor(world_position.xz * 0.52);
 	vec2 snow_local = fract(world_position.xz * 0.52) - 0.5;
 	float snow_hash = fract(sin(dot(snow_cell, vec2(269.5, 183.3))) * 24634.6345);
@@ -1161,7 +1161,7 @@ void fragment() {
 	water_color -= vec3(0.008, 0.015, 0.020) * trough;
 	water_color += vec3(0.16, 0.23, 0.24) * glint_pattern;
 	water_color = mix(water_color, vec3(0.22, 0.39, 0.48), fresnel * 0.12);
-	water_color += vec3(0.34, 0.48, 0.52) * rain_impact;
+	water_color = mix(water_color, vec3(0.46, 0.68, 0.78), clamp(rain_impact * 0.88, 0.0, 0.82));
 	water_color = mix(water_color, vec3(0.88, 0.94, 0.98), clamp(snow_flake * 0.98, 0.0, 0.92));
 	ALBEDO = max(water_color, vec3(0.0));
 	ROUGHNESS = clamp(mix(0.22, 0.34, offshore) + weather_roughness + rain_intensity * 0.08, 0.12, 0.82);
