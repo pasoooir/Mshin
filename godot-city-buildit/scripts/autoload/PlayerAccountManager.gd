@@ -197,7 +197,7 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 			_clear_failed_session()
 			return false
 		_remote_profile_has_game_state = true
-	if not _restore_authenticated_profile_game_state():
+	if not await _restore_authenticated_profile_game_state():
 		_last_auth_error = "The saved city for this Google account could not be restored. Your guest city has been preserved."
 		_clear_failed_session()
 		return false
