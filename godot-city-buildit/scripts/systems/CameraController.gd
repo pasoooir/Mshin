@@ -612,15 +612,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var hud := scene.get_node_or_null("HUD") if is_instance_valid(scene) else null
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if is_instance_valid(hud) and hud.has_method("has_active_native_ui_touch") and hud.has_active_native_ui_touch():
-			# A HUD-owned finger blocks every world-camera pointer until release.
-			touch_points.clear()
-			_multi_touch_gesture_active = false
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
-			_last_single_touch_position = Vector2.ZERO
-			pan_velocity = Vector2.ZERO
-			is_mouse_panning = false
-			_refresh_processing()
+			# A HUD-owned pointer cancels the entire world gesture session. Clear
+			# pending paired-touch deltas too, or a stale pinch can be flushed
+			# after the HUD releases and corrupt the next two-finger tilt gesture.
+			_reset_touch_session()
 			# Both world handlers must observe a blocked pointer to clear their own state.
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
@@ -629,14 +624,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var production_modal = hud.get("production_overlay")
 		var residential_modal = hud.get("residential_overlay")
 		if (production_modal is Control and is_instance_valid(production_modal)) or (residential_modal is Control and is_instance_valid(residential_modal)):
-			touch_points.clear()
-			_multi_touch_gesture_active = false
-			last_pinch_distance = 0.0
-			last_pinch_centroid = Vector2.ZERO
-			_last_single_touch_position = Vector2.ZERO
-			is_mouse_panning = false
-			pan_velocity = Vector2.ZERO
-			_refresh_processing()
+			_reset_touch_session()
 			if should_consume_blocked_world_input(event):
 				get_viewport().set_input_as_handled()
 			return
