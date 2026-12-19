@@ -21,6 +21,12 @@ func _initialize() -> void:
     scene.free()
     quit(1)
     return
+  var imported_material := mesh_instance.mesh.surface_get_material(0) as StandardMaterial3D
+  if imported_material == null or imported_material.albedo_texture != null:
+    push_error("[GrassTerrainSmoke] Grass material must use the optimized natural-green base color, not the unrelated atlas texture")
+    scene.free()
+    quit(1)
+    return
   scene.free()
   var builder_script := load("res://scripts/world/GrassTerrain.gd") as Script
   if builder_script == null or not builder_script.can_instantiate():
