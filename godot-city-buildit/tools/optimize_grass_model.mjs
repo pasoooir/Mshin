@@ -50,10 +50,24 @@ const worldData = new Map();
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const node of grassNodes) {
   const matrix = Array.from(node.getWorldMatrix());
-  const translation = [matrix[12], matrix[13], matrix[14]];
-  worldData.set(node, { matrix, translation });
-  minX = Math.min(minX, translation[0]); maxX = Math.max(maxX, translation[0]);
-  minZ = Math.min(minZ, translation[2]); maxZ = Math.max(maxZ, translation[2]);
+  let sumX = 0, sumZ = 0, vertexCount = 0;
+  for (const primitive of node.getMesh().listPrimitives()) {
+    const position = primitive.getAttribute("POSITION");
+    if (!position) continue;
+    for (let i = 0; i < position.getCount(); i++) {
+      const p = position.getElement(i, []);
+      const x = matrix[0] * p[0] + matrix[4] * p[1] + matrix[8] * p[2] + matrix[12];
+      const z = matrix[2] * p[0] + matrix[6] * p[1] + matrix[10] * p[2] + matrix[14];
+      sumX += x;
+      sumZ += z;
+      vertexCount++;
+    }
+  }
+  if (vertexCount === 0) throw new Error(`Grass source node ${node.getName()} has no POSITION vertices.`);
+  const center = [sumX / vertexCount, sumZ / vertexCount];
+  worldData.set(node, { matrix, center });
+  minX = Math.min(minX, center[0]); maxX = Math.max(maxX, center[0]);
+  minZ = Math.min(minZ, center[1]); maxZ = Math.max(maxZ, center[1]);
 }
 const centerX = (minX + maxX) * 0.5;
 const centerZ = (minZ + maxZ) * 0.5;
@@ -66,11 +80,11 @@ for (const node of grassNodes) {
     node.dispose();
     continue;
   }
-  const { matrix, translation } = worldData.get(node);
-  const targetX = (translation[0] - centerX) * 4.0;
-  const targetZ = (translation[2] - centerZ) * 4.0;
-  const deltaX = targetX - translation[0];
-  const deltaZ = targetZ - translation[2];
+  const { matrix, center } = worldData.get(node);
+  const targetX = (center[0] - centerX) * 4.0;
+  const targetZ = (center[1] - centerZ) * 4.0;
+  const deltaX = targetX - center[0];
+  const deltaZ = targetZ - center[1];
 
   for (const primitive of node.getMesh().listPrimitives()) {
     const position = primitive.getAttribute("POSITION");
@@ -100,7 +114,6 @@ for (const node of grassNodes) {
   node.setMatrix(identity);
 }
 
-
 await document.transform(
   dedup(),
   join({ keepNamed: false }),
@@ -119,6 +132,19 @@ const position = primitive.getAttribute("POSITION");
 if (!position || position.getCount() < 500) {
   throw new Error("Optimized grass cluster has insufficient vertex data.");
 }
+const positions = position.getArray();
+let boundsMinX = Infinity, boundsMaxX = -Infinity, boundsMinZ = Infinity, boundsMaxZ = -Infinity;
+for (let i = 0; i < positions.length; i += 3) {
+  boundsMinX = Math.min(boundsMinX, positions[i]);
+  boundsMaxX = Math.max(boundsMaxX, positions[i]);
+  boundsMinZ = Math.min(boundsMinZ, positions[i + 2]);
+  boundsMaxZ = Math.max(boundsMaxZ, positions[i + 2]);
+}
+const clusterWidth = boundsMaxX - boundsMinX;
+const clusterDepth = boundsMaxZ - boundsMinZ;
+if (clusterWidth < 6.0 || clusterDepth < 6.0 || clusterWidth > 10.0 || clusterDepth > 10.0) {
+  throw new Error(`Expected 8 m grass cluster bounds, got ${clusterWidth.toFixed(3)} x ${clusterDepth.toFixed(3)} m.`);
+}
 await mkdir(outputDir, { recursive: true });
 await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
@@ -126,5 +152,5 @@ await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
   "64 evenly sampled source grass meshes are world-transform-baked into one 8 m cluster; blade size, orientation and material are preserved.\n" +
   "The source grass base-color uses the repository's existing Grass.png texture.\n" +
-  `Vertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
+  `Bounds: ${clusterWidth.toFixed(3)} x ${clusterDepth.toFixed(3)} m\nVertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
