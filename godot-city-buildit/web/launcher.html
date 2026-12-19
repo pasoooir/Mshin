@@ -131,6 +131,12 @@
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
         if (request.type === 'mshin-login-ready') {
+          // A same-origin iframe can inherit the default fullscreen allowlist.
+          // Explicitly exit any early fullscreen request and keep the feature
+          // policy disabled until authentication has completed.
+          if (document.fullscreenElement === frame) {
+            await document.exitFullscreen().catch(() => {});
+          }
           ensureGoogleSignInOverlay();
           return;
         }
@@ -143,7 +149,7 @@
         if (request.type === 'mshin-authenticated') {
           // Do not let Godot enter the browser's fullscreen top layer before
           // the parent-owned Google chooser has completed authentication.
-          frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
+          frame.allow = "fullscreen 'src'; autoplay; gamepad; identity-credentials-get";
           frame.allowFullscreen = true;
           const landing = document.getElementById('landing');
           if (landing) landing.remove();
@@ -212,7 +218,7 @@
       // Keep fullscreen permission withheld until the Google login gate succeeds.
       // A fullscreen iframe occupies the browser top layer and would cover the
       // parent-document Google chooser even when the game canvas is transparent.
-      frame.allow = 'autoplay; gamepad; identity-credentials-get';
+      frame.allow = "fullscreen 'none'; autoplay; gamepad; identity-credentials-get";
       frame.allowFullscreen = false;
       const targetUrl = new URL(gameUrl, location.href);
       // Preserve deterministic acceptance flags when the launcher is opened by CI.
