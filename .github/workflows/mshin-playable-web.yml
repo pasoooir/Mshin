@@ -1032,10 +1032,14 @@ jobs:
           // Each reload starts from the same camera and solar time so the images
           // can be compared without the preceding touch/sky test state.
           const weatherCases = [
-            { label: 'clear', weather: 'clear' },
-            { label: 'rain', weather: 'rain' },
-            { label: 'snow', weather: 'snow' },
-            { label: 'fog', weather: 'fog' }
+            { label: 'clear', weather: 'clear', snowCover: 0.0 },
+            { label: 'light-rain', weather: 'rain', intensity: 0.28 },
+            { label: 'moderate-rain', weather: 'rain', intensity: 0.60 },
+            { label: 'light-snow', weather: 'snow', intensity: 0.30, snowCover: 0.22 },
+            { label: 'moderate-snow', weather: 'snow', intensity: 0.58, snowCover: 0.64 },
+            { label: 'christmas-accumulated-snow', weather: 'snow', intensity: 0.68, snowCover: 0.94 },
+            { label: 'clear-winter-after-snow', weather: 'clear', snowCover: 0.64 },
+            { label: 'fog', weather: 'fog', snowCover: 0.0 }
           ];
           for (const weatherCase of weatherCases) {
             stageLog('loading weather capture: ' + weatherCase.label);
@@ -1043,6 +1047,10 @@ jobs:
             weatherGameUrl.searchParams.delete('highway_acceptance');
             weatherGameUrl.searchParams.set('mshin_time', '12');
             weatherGameUrl.searchParams.set('mshin_weather', weatherCase.weather);
+            weatherGameUrl.searchParams.delete('mshin_snow_cover');
+            weatherGameUrl.searchParams.delete('mshin_precipitation_intensity');
+            if (weatherCase.snowCover !== undefined) weatherGameUrl.searchParams.set('mshin_snow_cover', String(weatherCase.snowCover));
+            if (weatherCase.intensity !== undefined) weatherGameUrl.searchParams.set('mshin_precipitation_intensity', String(weatherCase.intensity));
             await gameFrame.evaluate((frame, src) => { frame.src = src; }, weatherGameUrl.toString());
             await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
             await page.waitForFunction((weather) => {
@@ -1070,7 +1078,9 @@ jobs:
               || (weatherCase.weather === 'rain' && !weatherState.runtime.rain_emitting)
               || (weatherCase.weather === 'snow' && !weatherState.runtime.snow_emitting)
               || (weatherCase.weather === 'fog' && weatherState.runtime.fog_density <= 0.0015)
-              || (weatherCase.weather === 'clear' && weatherState.runtime.fog_density >= 0.0004)) {
+              || (weatherCase.weather === 'clear' && weatherState.runtime.fog_density >= 0.0004)
+              || (weatherCase.snowCover !== undefined && Math.abs((weatherState.runtime?.snow_cover ?? -1) - weatherCase.snowCover) > 0.015)
+              || (weatherCase.intensity !== undefined && Math.abs((weatherState.runtime?.precipitation_intensity ?? -1) - weatherCase.intensity) > 0.015)) {
               throw new Error('Production weather runtime did not apply the requested preset: ' + JSON.stringify(weatherState));
             }
             await capture('artifacts/visual-acceptance/weather-' + weatherCase.label + '.png');
