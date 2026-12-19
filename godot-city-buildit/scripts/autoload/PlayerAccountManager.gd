@@ -59,6 +59,9 @@ static func should_prefer_local_profile_state(local_state: Variant, remote_state
 	var remote_timestamp := Time.get_unix_time_from_datetime_string(remote_saved_at)
 	return local_timestamp > remote_timestamp
 
+func should_seed_guest_city(remote_profile_has_game_state: bool, guest_state: Variant) -> bool:
+	return not remote_profile_has_game_state and guest_state is Dictionary
+
 func get_player_file_path(file_name: String) -> String:
 	if not is_authenticated():
 		return "user://" + file_name
@@ -142,6 +145,16 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if not SaveManager.save_game(false):
 		_last_auth_error = "Your current city could not be saved before Google sign-in."
 		return false
+	# Capture the guest city before activating the Google player scope. The first
+	# cloud profile is intentionally empty, so without this snapshot a new Mayor
+	# would start with a blank city instead of inheriting the city they just built.
+	var guest_save_path := SaveManager.get_active_save_path()
+	var guest_snapshot: Variant = null
+	if FileAccess.file_exists(guest_save_path):
+		guest_snapshot = JSON.parse_string(FileAccess.get_file_as_string(guest_save_path))
+	if not guest_snapshot is Dictionary:
+		_last_auth_error = "Your guest city snapshot could not be read safely. Google sign-in was cancelled to protect your city."
+		return false
 	var response := await _request_json(
 		_auth_url() + "/v1/auth/google",
 		HTTPClient.METHOD_POST,
@@ -160,6 +173,12 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 		_last_auth_error = "Google was verified, but the private player JSON profile could not be created or loaded. Check Cloudflare/GitHub storage and retry."
 		_clear_failed_session()
 		return false
+	if should_seed_guest_city(_remote_profile_has_game_state, guest_snapshot):
+		if not _write_local_game_state(guest_snapshot) or not await save_profile_now(guest_snapshot):
+			_last_auth_error = "Your new Google profile could not safely receive the guest city. The original guest save has been preserved."
+			_clear_failed_session()
+			return false
+		_remote_profile_has_game_state = true
 	if not _restore_authenticated_profile_game_state():
 		_last_auth_error = "The saved city for this Google account could not be restored. Your guest city has been preserved."
 		_clear_failed_session()
