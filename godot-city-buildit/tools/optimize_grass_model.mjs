@@ -19,8 +19,7 @@ if (source.buffers?.[0]?.uri !== "scene.bin") {
 if (!source.images?.length || !source.images[0].uri) {
   throw new Error("Source grass base-color texture reference is missing.");
 }
-const grassTexture = path.join(sourceDir, "Grass.png");
-await readFile(grassTexture);
+await readFile(path.join(sourceDir, "Grass.png"));
 for (const image of source.images) image.uri = "Grass.png";
 await writeFile(patchedGltf, JSON.stringify(source));
 
@@ -33,9 +32,41 @@ if (soilNodes.length !== 1) {
 }
 for (const node of soilNodes) node.dispose();
 
+await document.transform(flatten());
+const grassNodes = root.listNodes().filter((node) => node.getMesh());
+if (grassNodes.length !== 9436) {
+  throw new Error(`Expected 9,436 grass source nodes after removing the soil plane, found ${grassNodes.length}.`);
+}
+
+// Keep a deterministic, evenly sampled set of source grass meshes. The source
+// is a 2 m patch; spread only their positions into an 8 m cluster while keeping
+// each blade's local geometry, orientation, scale and material unchanged.
+const keepCount = 64;
+const selected = new Set();
+for (let i = 0; i < keepCount; i++) {
+  selected.add(grassNodes[Math.floor(i * grassNodes.length / keepCount)]);
+}
+const translations = new Map();
+let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+for (const node of grassNodes) {
+  const t = node.getTranslation();
+  translations.set(node, t);
+  minX = Math.min(minX, t[0]); maxX = Math.max(maxX, t[0]);
+  minZ = Math.min(minZ, t[2]); maxZ = Math.max(maxZ, t[2]);
+}
+const centerX = (minX + maxX) * 0.5;
+const centerZ = (minZ + maxZ) * 0.5;
+for (const node of grassNodes) {
+  if (!selected.has(node)) {
+    node.dispose();
+    continue;
+  }
+  const t = translations.get(node);
+  node.setTranslation([(t[0] - centerX) * 4.0, t[1], (t[2] - centerZ) * 4.0]);
+}
+
 await document.transform(
   dedup(),
-  flatten(),
   join({ keepNamed: false }),
   weld(),
   quantize(),
@@ -45,21 +76,19 @@ await document.transform(
 const meshNodes = root.listNodes().filter((node) => node.getMesh());
 const meshes = root.listMeshes();
 if (meshNodes.length !== 1 || meshes.length !== 1 || meshes[0].listPrimitives().length !== 1) {
-  throw new Error(`Grass optimization did not collapse to one mesh/primitive (nodes=${meshNodes.length}, meshes=${meshes.length}, primitives=${meshes[0]?.listPrimitives().length ?? 0}).`);
+  throw new Error(`Grass cluster must collapse to one mesh/primitive (nodes=${meshNodes.length}, meshes=${meshes.length}, primitives=${meshes[0]?.listPrimitives().length ?? 0}).`);
 }
 const primitive = meshes[0].listPrimitives()[0];
 const position = primitive.getAttribute("POSITION");
-if (!position || position.getCount() < 1000) {
-  throw new Error("Optimized grass mesh has no meaningful vertex data.");
+if (!position || position.getCount() < 500) {
+  throw new Error("Optimized grass cluster has insufficient vertex data.");
 }
 await mkdir(outputDir, { recursive: true });
 await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
-  "The single Soil base plane is intentionally omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
-  "All grass geometry is flattened and joined into one mesh; the source grass material uses the repository's existing Grass.png texture.\n" +
-  `Vertices: ${position.getCount()}\n` +
-  `Primitives: ${meshes[0].listPrimitives().length}\n`);
-console.log(`Optimized grass model: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
-
-// Regeneration is triggered by the dedicated GitHub Actions workflow.
+  "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
+  "64 evenly sampled source grass meshes are combined into one 8 m cluster; blade geometry/material are preserved.\n" +
+  "The source grass base-color uses the repository's existing Grass.png texture.\n" +
+  `Vertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
+console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
