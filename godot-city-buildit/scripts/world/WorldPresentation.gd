@@ -400,6 +400,7 @@ func _rebuild_locked_land_foliage() -> void:
 	foliage.name = "LockedLandFoliage"
 	add_child(foliage)
 	foliage.build(self)
+	foliage.set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
