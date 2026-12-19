@@ -364,6 +364,9 @@ func _publish_snow_coverage() -> void:
 	_last_published_snow_bucket = bucket
 	if not is_instance_valid(_scene_root):
 		return
+	var road_system := _scene_root.get_node_or_null("World/RoadSystem")
+	if is_instance_valid(road_system) and road_system.has_method("set_snow_coverage"):
+		road_system.call("set_snow_coverage", _snow_cover)
 	var presentation := _scene_root.get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(presentation) and presentation.has_method("set_snow_coverage"):
 		presentation.call("set_snow_coverage", _snow_cover)
@@ -439,6 +442,8 @@ func _apply_weather_surface_state(weather: String) -> void:
 	var road_system := world.get_node_or_null("RoadSystem")
 	if is_instance_valid(road_system) and road_system.has_method("set_weather_surface_state"):
 		road_system.call("set_weather_surface_state", weather)
+	if is_instance_valid(road_system) and road_system.has_method("set_snow_coverage"):
+		road_system.call("set_snow_coverage", _snow_cover)
 	var presentation := world.get_node_or_null("WorldPresentation")
 	if is_instance_valid(presentation) and presentation.has_method("set_weather_surface_state"):
 		presentation.call("set_weather_surface_state", weather, _snow_cover)
