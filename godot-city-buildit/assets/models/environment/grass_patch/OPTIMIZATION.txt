@@ -1,0 +1,7 @@
+Generated from assets/3d/Textures/scene.gltf + scene.bin.
+The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.
+64 evenly sampled source grass meshes are flattened and joined, then expanded 4x horizontally. The source GLTF unit scale yields an approximately 8 m Godot-world cluster; blade height and normals are preserved.
+The source base-color image is absent from the repository; the unrelated Grass.png atlas is deliberately not used. Grass geometry receives a natural green base-color factor.
+Source-space bounds: 246680.0 x 1048544.0 units; expected Godot-world bounds: approximately 8 x 8 m
+Vertices: 1024
+Primitives: 1

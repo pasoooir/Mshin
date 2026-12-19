@@ -1,0 +1,52 @@
+name: Optimize Mshin 3D Grass Model
+
+on:
+  push:
+    branches: [main, feat/3d-grass-terrain]
+    paths:
+      - "godot-city-buildit/assets/3d/Textures/scene.gltf"
+      - "godot-city-buildit/assets/3d/Textures/scene.bin"
+      - "godot-city-buildit/assets/3d/Textures/Grass.png"
+      - "godot-city-buildit/tools/optimize_grass_model.mjs"
+      - ".github/workflows/optimize-grass-model.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: grass-model-optimization-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install glTF Transform
+        run: npm install --prefix "$RUNNER_TEMP/grass-optimizer" --no-save --no-package-lock @gltf-transform/core @gltf-transform/functions
+      - name: Optimize source grass scene
+        run: |
+          cp godot-city-buildit/tools/optimize_grass_model.mjs "$RUNNER_TEMP/grass-optimizer/optimize.mjs"
+          node "$RUNNER_TEMP/grass-optimizer/optimize.mjs" "$GITHUB_WORKSPACE"
+      - name: Commit optimized runtime asset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add godot-city-buildit/assets/models/environment/grass_patch/
+          if git diff --cached --quiet; then
+            echo "Optimized grass asset is already up to date."
+          else
+            git commit -m "Generate optimized 3D grass terrain asset"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
