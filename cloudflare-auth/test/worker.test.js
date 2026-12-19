@@ -277,6 +277,60 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
     }), env);
     assert.equal(wrongAudienceResponse.status, 401);
     assert.equal((await wrongAudienceResponse.json()).error, "invalid_google_audience");
+
+    // A second independent Google subject must receive a different player ID,
+    // while signing the first subject in again must return its original ID.
+    const secondNonceResponse = await worker.fetch(new Request("https://api.example/v1/auth/nonce", {
+      headers: { origin }
+    }), env);
+    const secondNonce = (await secondNonceResponse.json()).nonce;
+    const secondLoginResponse = await worker.fetch(new Request("https://api.example/v1/auth/google", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({
+        id_token: createGoogleToken(secondNonce, { sub: "second-stable-google-subject-for-ci" }),
+        nonce: secondNonce
+      })
+    }), env);
+    assert.equal(secondLoginResponse.status, 200);
+    const secondLogin = await secondLoginResponse.json();
+    assert.equal(secondLogin.user_id, 100002);
+    assert.notEqual(secondLogin.access_token, login.access_token);
+    assert.equal(identities.size, 2);
+
+    const returningNonceResponse = await worker.fetch(new Request("https://api.example/v1/auth/nonce", {
+      headers: { origin }
+    }), env);
+    const returningNonce = (await returningNonceResponse.json()).nonce;
+    const returningLoginResponse = await worker.fetch(new Request("https://api.example/v1/auth/google", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ id_token: createGoogleToken(returningNonce), nonce: returningNonce })
+    }), env);
+    assert.equal(returningLoginResponse.status, 200);
+    const returningLogin = await returningLoginResponse.json();
+    assert.equal(returningLogin.user_id, 100001);
+    assert.equal(identities.size, 2, "returning Google identities must not allocate duplicate player IDs");
+
+    const routedIds = [];
+    for (const bearer of [login.access_token, secondLogin.access_token]) {
+      const routed = await worker.fetch(new Request("https://api.example/v1/profile", {
+        headers: { origin, authorization: "Bearer " + bearer }
+      }), {
+        ...env,
+        API_COORDINATOR: {
+          idFromName() { return "two-player-test-object"; },
+          get() {
+            return { async fetch(request) {
+              routedIds.push(request.headers.get("x-mshin-player-id"));
+              return Response.json({ user_id: Number(request.headers.get("x-mshin-player-id")) });
+            }};
+          }
+        }
+      });
+      assert.equal(routed.status, 200);
+    }
+    assert.deepEqual(routedIds, ["100001", "100002"], "each bearer token must route only to its own player profile");
   } finally {
     globalThis.fetch = originalFetch;
   }
