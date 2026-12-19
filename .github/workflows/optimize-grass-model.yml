@@ -43,5 +43,6 @@ jobs:
             echo "Optimized grass asset is already up to date."
           else
             git commit -m "Generate optimized 3D grass terrain asset"
+            git pull --rebase origin feat/3d-grass-terrain
             git push origin HEAD:feat/3d-grass-terrain
           fi
