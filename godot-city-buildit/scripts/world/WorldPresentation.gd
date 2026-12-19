@@ -433,6 +433,9 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	terrain.material_override = _terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
+	var weather_manager := _get_weather_manager()
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
+		set_snow_coverage(float(weather_manager.call("get_snow_coverage")))
 	if not rebuild_coastal_water:
 		return
 
@@ -455,6 +458,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	shallow_water.material_override = _create_shallow_water_material()
 	shallow_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shallow_water)
+	if is_instance_valid(weather_manager):
+		set_weather_surface_state(str(weather_manager.get("current_weather")), float(weather_manager.call("get_snow_coverage")))
 
 
 func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int, columns: int, water_y: float) -> ArrayMesh:
@@ -952,6 +957,16 @@ func _create_sand_texture() -> Texture2D:
 			image.set_pixel(x, y, Color(value * 1.0, value * 0.91, value * 0.73, 1.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+func _get_weather_manager() -> Node:
+	var scene_tree := Engine.get_main_loop() as SceneTree
+	if scene_tree == null:
+		return null
+	for child in scene_tree.root.get_children():
+		if child.name == "DayNightWeatherManager":
+			return child
+	return null
 
 
 func set_snow_coverage(amount: float) -> void:
