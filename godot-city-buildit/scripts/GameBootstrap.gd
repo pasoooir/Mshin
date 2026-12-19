@@ -67,6 +67,10 @@ func _restore_city() -> void:
 		StartupProfiler.end_stage("game.wait_presentation", {"ready": bool(world_presentation.get("is_presentation_ready"))})
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
 	StartupProfiler.mark_ready()
+	# Show Google's account chooser only after the complete city is loaded and
+	# restored. The launcher still hides the city until authentication succeeds.
+	if OS.has_feature("web"):
+		PlayerAccountManager.begin_google_sign_in(false)
 	_notify_web_startup_ready()
 	# Start the cinematic fly-in only after account/save restoration and the
 	# procedural world are ready. The browser loading overlay is released first.
