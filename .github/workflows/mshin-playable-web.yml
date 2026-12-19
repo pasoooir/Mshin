@@ -1008,6 +1008,10 @@ jobs:
             if (skyCameraLog.skyAcceptance !== '1' || Number(skyCameraLog.time) !== skyCase.hours) {
               throw new Error('Sky acceptance camera/time override was not applied: ' + JSON.stringify(skyCameraLog));
             }
+            const skyRuntime = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => canvas.ownerDocument.defaultView.__mshinWeatherState);
+            if (!skyRuntime || Math.abs((skyRuntime.game_time_hours ?? -100) - skyCase.hours) > 0.05) {
+              throw new Error('Persisted save state overrode the requested solar time: ' + JSON.stringify(skyRuntime));
+            }
             const skyCapture = 'artifacts/visual-acceptance/sky-' + skyCase.label + '.png';
             await capture(skyCapture);
             const skyMetrics = await inspectSkyPixels();
