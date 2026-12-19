@@ -64,11 +64,11 @@ func _run() -> void:
 		push_error("[WeatherEffectsSmoke] Snow preset could not be selected")
 		quit(1)
 		return
-	if not manager.set_weather("fog") or float(effects.get("fog_density_boost")) <= 0.0:
+	if not manager.set_weather("fog") or float(effects.get("_target_fog_density_boost")) <= 0.0:
 		push_error("[WeatherEffectsSmoke] Fog preset must increase atmospheric density")
 		quit(1)
 		return
-	if not manager.set_weather("clear") or float(effects.get("fog_density_boost")) != 0.0:
+	if not manager.set_weather("clear") or float(effects.get("_target_fog_density_boost")) != 0.0:
 		push_error("[WeatherEffectsSmoke] Clear preset must remove weather fog")
 		quit(1)
 		return
