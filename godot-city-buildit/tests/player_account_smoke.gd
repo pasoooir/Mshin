@@ -93,5 +93,10 @@ func _run() -> void:
 		push_error("[PlayerAccountSmoke] An invalid guest snapshot was accepted for first-login seeding.")
 		quit(1)
 		return
+	# Empty cloud profiles must never inherit the previous account's live city.
+	if account.should_seed_guest_city(false, null):
+		push_error("[PlayerAccountSmoke] A missing guest snapshot was accepted for first-login seeding.")
+		quit(1)
+		return
 	print("[PlayerAccountSmoke] PASS")
 	quit(0)
