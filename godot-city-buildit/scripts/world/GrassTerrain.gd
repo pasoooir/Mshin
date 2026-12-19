@@ -18,7 +18,7 @@ func _exit_tree() -> void:
     GraphicsSettingsManager.quality_changed.disconnect(_on_quality_changed)
 
 
-func build(terrain_left: float, half_depth: float, coastline: Callable, quality: String) -> bool:
+func build(terrain_left: float, half_depth: float, coastline: Callable, excluded: Callable, quality: String) -> bool:
   var packed := load(GRASS_MODEL_PATH) as PackedScene
   if packed == null:
     push_warning("[GrassTerrain] Optimized grass model is not imported: " + GRASS_MODEL_PATH)
@@ -57,7 +57,7 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, quality:
 
   var source_transform := source_instance.transform
   var local_bounds := grass_mesh.get_aabb()
-  var bounds := local_bounds.transformed(source_transform)
+  var bounds: AABB = _transformed_aabb(local_bounds, source_transform)
   source.free()
   if bounds.size.x < 6.0 or bounds.size.z < 6.0 or bounds.size.x > 10.0 or bounds.size.z > 10.0:
     push_warning("[GrassTerrain] Expected an 8 m grass cluster, received bounds %s" % str(bounds.size))
@@ -65,30 +65,58 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, quality:
 
   var rows := maxi(1, ceili((half_depth * 2.0) / bounds.size.z))
   var cell_depth := (half_depth * 2.0) / float(rows)
+  var row_coastlines: Array[float] = []
   var max_land_width := 0.0
   for row in range(rows):
-    var z := -half_depth + (float(row) + 0.5) * cell_depth
-    max_land_width = maxf(max_land_width, float(coastline.call(z)) - terrain_left)
+    var z0 := -half_depth + float(row) * cell_depth
+    var z1 := z0 + cell_depth
+    var center_z := (z0 + z1) * 0.5
+    var coast_x := minf(float(coastline.call(z0)), minf(float(coastline.call(center_z)), float(coastline.call(z1))))
+    row_coastlines.append(coast_x)
+    max_land_width = maxf(max_land_width, coast_x - terrain_left)
   var columns := maxi(1, ceili(max_land_width / bounds.size.x))
-  var multimesh := MultiMesh.new()
-  multimesh.transform_format = MultiMesh.TRANSFORM_3D
-  multimesh.mesh = grass_mesh
-  multimesh.instance_count = columns * rows
 
-  var instance_index := 0
+  var transforms: Array[Transform3D] = []
+  var exclusion_samples := [
+    Vector2.ZERO,
+    Vector2(-0.44, -0.44),
+    Vector2(-0.44, 0.44),
+    Vector2(0.44, -0.44),
+    Vector2(0.44, 0.44)
+  ]
   for row in range(rows):
     var center_z := -half_depth + (float(row) + 0.5) * cell_depth
-    var coast_x := float(coastline.call(center_z))
+    var coast_x := row_coastlines[row]
     var cell_width := (coast_x - terrain_left) / float(columns)
     var scale_x := cell_width / bounds.size.x
     var scale_z := cell_depth / bounds.size.z
     var basis := Basis.IDENTITY.scaled(Vector3(scale_x, 1.0, scale_z)) * source_transform.basis
     for column in range(columns):
       var center_x := terrain_left + (float(column) + 0.5) * cell_width
+      var is_excluded := false
+      if excluded.is_valid():
+        for sample in exclusion_samples:
+          var sample_x := center_x + sample.x * cell_width
+          var sample_z := center_z + sample.y * cell_depth
+          if bool(excluded.call(sample_x, sample_z)):
+            is_excluded = true
+            break
+      if is_excluded:
+        continue
       var target_center := Vector3(center_x, 0.025 + bounds.size.y * 0.5, center_z)
       var origin := target_center - basis * local_bounds.get_center()
-      multimesh.set_instance_transform(instance_index, Transform3D(basis, origin))
-      instance_index += 1
+      transforms.append(Transform3D(basis, origin))
+
+  if transforms.is_empty():
+    push_warning("[GrassTerrain] All candidate clusters were excluded; no grass was created")
+    return false
+
+  var multimesh := MultiMesh.new()
+  multimesh.transform_format = MultiMesh.TRANSFORM_3D
+  multimesh.mesh = grass_mesh
+  multimesh.instance_count = transforms.size()
+  for index in range(transforms.size()):
+    multimesh.set_instance_transform(index, transforms[index])
 
   _grass_instance = MultiMeshInstance3D.new()
   _grass_instance.name = "GrassInstances"
@@ -98,12 +126,26 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, quality:
   _grass_instance.extra_cull_margin = 24.0
   add_child(_grass_instance)
   _apply_quality(quality)
-  print("[GrassTerrain] Ready: %d instances, %d vertices, cluster=%s" % [
+  print("[GrassTerrain] Ready: %d clusters from %d candidates, %d vertices, cluster=%s" % [
     multimesh.instance_count,
+    columns * rows,
     grass_mesh.surface_get_array_len(0),
     str(bounds.size)
   ])
   return true
+
+
+func _transformed_aabb(source_bounds: AABB, transform: Transform3D) -> AABB:
+  var first_corner := transform * source_bounds.position
+  var result := AABB(first_corner, Vector3.ZERO)
+  for corner_index in range(8):
+    var corner := source_bounds.position + Vector3(
+      source_bounds.size.x if (corner_index & 1) != 0 else 0.0,
+      source_bounds.size.y if (corner_index & 2) != 0 else 0.0,
+      source_bounds.size.z if (corner_index & 4) != 0 else 0.0
+    )
+    result = result.expand(transform * corner)
+  return result
 
 
 func _on_quality_changed(quality: String, _settings: Dictionary) -> void:
