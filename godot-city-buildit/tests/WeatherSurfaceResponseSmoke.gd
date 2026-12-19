@@ -48,7 +48,8 @@ func _initialize() -> void:
 	presentation.set("_water_material", water_material)
 	presentation.call("set_weather_surface_state", "snow")
 	var snow_water_tint: Vector3 = water_material.get_shader_parameter("weather_tint")
-	if terrain_material.albedo_color != Color("#DDE8ED") or highway_material.albedo_color != Color("#D6E0E7") or snow_water_tint.x >= 1.0:
+	var snow_impact_intensity: float = water_material.get_shader_parameter("snow_intensity")
+	if terrain_material.albedo_color != Color("#DDE8ED") or highway_material.albedo_color != Color("#D6E0E7") or snow_water_tint.x >= 1.0 or snow_impact_intensity < 0.8:
 		push_error("[WeatherSurfaceSmoke] Snow must cover terrain and highway surfaces")
 		presentation.free()
 		quit(1)
