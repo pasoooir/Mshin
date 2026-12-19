@@ -3,6 +3,8 @@ extends SceneTree
 const WeatherManagerScript = preload("res://scripts/autoload/DayNightWeatherManager.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 
+var _failed := false
+
 
 func _initialize() -> void:
 	var manager = WeatherManagerScript.new()
@@ -13,6 +15,9 @@ func _initialize() -> void:
 	manager.calendar_start_day = 20
 	manager._calendar_day_index = 0
 	_assert(manager.is_christmas_period(), "December 20 must start the Christmas weather window")
+	manager._calendar_day_index = 12
+	_assert(int(manager.get_calendar_date().month) == 1 and int(manager.get_calendar_date().day) == 1, "Christmas calendar must roll into January correctly")
+	manager._calendar_day_index = 0
 	_assert(int(manager.get_weather_weights()["snow"]) == 50, "Christmas snowfall weight must be 50 percent")
 	_assert(int(manager.get_weather_weights()["rain"]) == 10, "Christmas rain weight must be 10 percent")
 
@@ -118,11 +123,14 @@ func _initialize() -> void:
 	presentation.free()
 	manager.free()
 	restored.free()
-	print("[SeasonalWeatherSchedulerSmoke] PASS")
-	quit(0)
+	if _failed:
+		quit(1)
+	else:
+		print("[SeasonalWeatherSchedulerSmoke] PASS")
+		quit(0)
 
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("[SeasonalWeatherSchedulerSmoke] " + message)
-		quit(1)
+		_failed = true
