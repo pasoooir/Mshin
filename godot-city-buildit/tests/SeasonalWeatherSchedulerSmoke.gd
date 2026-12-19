@@ -100,6 +100,43 @@ func _initialize() -> void:
 			break
 	_assert(rain_duration_verified, "A seeded warm-season rain event must be reachable")
 
+	# A rain event must fade through cloudy weather before returning to clear.
+	manager.calendar_start_month = 6
+	manager._calendar_day_index = 0
+	manager._weather_phase = "rain"
+	manager._simulation_elapsed_hours = 100.0
+	manager._weather_event_end_hours = 100.0
+	manager._weather_transition_end_hours = -1.0
+	manager._update_weather_scheduler(0.01)
+	_assert(manager._weather_phase == "cloudy" and manager.current_weather == "cloudy", "Rain must transition through cloudy weather")
+	manager._simulation_elapsed_hours = manager._weather_transition_end_hours
+	manager._update_weather_scheduler(0.01)
+	_assert(manager._weather_phase == "clear" and manager.current_weather == "clear", "Cloudy weather must fade back to clear")
+
+	# Rain cooldown and consecutive-event limits must prevent immediate repeats.
+	manager._simulation_elapsed_hours = 150.0
+	manager._rain_cooldown_until = 1000.0
+	var rain_cooldown_respected := true
+	for seed in range(1, 80):
+		manager._weather_rng.seed = seed
+		manager._weather_phase = "clear"
+		manager._weather_transition_target = ""
+		manager._schedule_next_weather_event()
+		if manager._weather_transition_target == "rain":
+			rain_cooldown_respected = false
+	_assert(rain_cooldown_respected, "Rain cooldown must block all precipitation until the clear interval expires")
+	manager._rain_cooldown_until = 0.0
+	manager._consecutive_rain_events = 2
+	var rain_streak_limit_respected := true
+	for seed in range(1, 80):
+		manager._weather_rng.seed = seed
+		manager._weather_phase = "clear"
+		manager._weather_transition_target = ""
+		manager._schedule_next_weather_event()
+		if manager._weather_transition_target == "rain":
+			rain_streak_limit_respected = false
+	_assert(rain_streak_limit_respected, "No more than two consecutive rain events may be scheduled")
+
 	manager._weather_phase = "snow"
 	manager._simulation_elapsed_hours = 500.0
 	manager._weather_event_end_hours = 900.0
