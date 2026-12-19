@@ -224,6 +224,11 @@ func bind_to_scene(scene_root: Node) -> bool:
 		scene_root.add_child(_celestial_visuals)
 		_celestial_visuals.call("configure", scene_root)
 	_apply_time_of_day()
+	# The world presentation can finish its terrain/material setup after the
+	# autoload first binds. Re-publish once deferred so persisted snow is never
+	# lost to an early material-not-ready call.
+	_last_published_snow_bucket = -1
+	call_deferred("_publish_snow_coverage")
 	return true
 
 func set_time_hours(hours: float) -> void:
