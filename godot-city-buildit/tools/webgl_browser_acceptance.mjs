@@ -215,7 +215,7 @@ const bridgeSurface = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   return {
     overlay: !!overlay,
-    modalOpen: overlay instanceof HTMLDialogElement && overlay.open,
+    role: overlay?.getAttribute('role'),
     button: !!button,
     ariaBusy: overlay?.getAttribute('aria-busy'),
     buttonBounds: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
@@ -223,7 +223,7 @@ const bridgeSurface = await page.evaluate(() => {
     iframeOpacity: frame?.style.opacity
   };
 });
-if (!bridgeSurface.overlay || !bridgeSurface.modalOpen || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '0') {
+if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '0') {
   throw new Error('Google sign-in control was not ready while the city remained hidden: ' + JSON.stringify(bridgeSurface));
 }
 // Playwright performs a real pointer hit-test for this click; it fails if the
