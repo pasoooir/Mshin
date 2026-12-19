@@ -1104,7 +1104,7 @@ jobs:
               && frame?.contentWindow?.__mshinWeatherState?.weather === 'snow'
               && frame?.contentWindow?.__mshinWeatherState?.snow_emitting === true
               && frame?.contentWindow?.__mshinWeatherState?.snow_cover > 0.12;
-          }, { timeout: 45000, polling: 100 });
+          }, undefined, { timeout: 45000, polling: 100 });
           const accumulationState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => canvas.ownerDocument.defaultView.__mshinWeatherState);
           if (accumulationState.weather !== 'snow' || !accumulationState.snow_emitting || accumulationState.snow_cover <= 0.12) {
             throw new Error('Snow did not accumulate during the live snowfall acceptance run: ' + JSON.stringify(accumulationState));
@@ -1127,7 +1127,7 @@ jobs:
             const history = frame?.contentWindow?.__mshinLoadingHistory || [];
             return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
               && frame?.contentWindow?.__mshinWeatherState?.weather === 'clear';
-          }, { timeout: 90000, polling: 100 });
+          }, undefined, { timeout: 90000, polling: 100 });
           await page.waitForTimeout(10000);
           const meltingState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => canvas.ownerDocument.defaultView.__mshinWeatherState);
           if (meltingState.weather !== 'clear' || meltingState.snow_cover >= 0.63 || meltingState.snow_cover <= 0.15) {
