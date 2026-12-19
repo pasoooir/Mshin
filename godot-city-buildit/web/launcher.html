@@ -141,6 +141,10 @@
           return;
         }
         if (request.type === 'mshin-authenticated') {
+          // Do not let Godot enter the browser's fullscreen top layer before
+          // the parent-owned Google chooser has completed authentication.
+          frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
+          frame.allowFullscreen = true;
           const landing = document.getElementById('landing');
           if (landing) landing.remove();
           frame.style.opacity = '1';
@@ -205,8 +209,11 @@
       const frame = document.createElement('iframe');
       frame.id = 'game-frame';
       frame.title = 'Pasoo City BuildIt';
-      frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
-      frame.allowFullscreen = true;
+      // Keep fullscreen permission withheld until the Google login gate succeeds.
+      // A fullscreen iframe occupies the browser top layer and would cover the
+      // parent-document Google chooser even when the game canvas is transparent.
+      frame.allow = 'autoplay; gamepad; identity-credentials-get';
+      frame.allowFullscreen = false;
       const targetUrl = new URL(gameUrl, location.href);
       // Preserve deterministic acceptance flags when the launcher is opened by CI.
       new URLSearchParams(location.search).forEach((value, key) => targetUrl.searchParams.set(key, value));
