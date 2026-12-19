@@ -92,7 +92,10 @@ func _get_autoload_node(autoload_name: String) -> Node:
 	var scene_tree := Engine.get_main_loop() as SceneTree
 	if scene_tree == null:
 		return null
-	return scene_tree.root.get_node_or_null(autoload_name)
+	for child in scene_tree.root.get_children():
+		if child.name == autoload_name:
+			return child
+	return null
 
 
 func _get_weather_manager() -> Node:
