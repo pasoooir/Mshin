@@ -1738,9 +1738,14 @@ for contract in [
     "event.origin !== location.origin",
     "437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com",
     "window.google.accounts.id.renderButton",
+    "use_fedcm_for_button: true",
+    "document.body.appendChild(overlay)",
+    "top-level launcher document",
 ]:
     if contract not in launcher_source:
         errors.append(f"Top-level Google sign-in bridge contract is missing: {contract}")
+if "frame.contentDocument" in launcher_source or "gameDocument.createElement" in launcher_source:
+    errors.append("Google account chooser must render in the top-level launcher, not inside the Godot iframe.")
 for contract in [
     "window.parent.postMessage({",
     'type: "mshin-google-auth-request"',
