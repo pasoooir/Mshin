@@ -93,23 +93,31 @@ func _apply_current_snow_coverage() -> void:
 	    set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
 
 
+func _get_shared_roof_snow_overlay() -> ShaderMaterial:
+	if _shared_roof_snow_overlay == null:
+		_shared_roof_snow_overlay = ShaderMaterial.new()
+		_shared_roof_snow_overlay.shader = ROOF_SNOW_OVERLAY_SHADER
+	_shared_roof_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+	return _shared_roof_snow_overlay
+
+
+func _apply_roof_snow_overlay(mesh_instance: MeshInstance3D) -> void:
+	if not is_instance_valid(mesh_instance):
+		return
+	var surface_material := mesh_instance.material_override as StandardMaterial3D
+	if not is_instance_valid(surface_material) or str(surface_material.get_meta("mshin_surface_type", "")) != "roof":
+		return
+	mesh_instance.material_overlay = _get_shared_roof_snow_overlay() if _snow_coverage > 0.001 else null
+
+
 func set_snow_coverage(amount: float) -> void:
 	_snow_coverage = clampf(amount, 0.0, 1.0)
-	if _shared_roof_snow_overlay == null:
-	    _shared_roof_snow_overlay = ShaderMaterial.new()
-	    _shared_roof_snow_overlay.shader = ROOF_SNOW_OVERLAY_SHADER
-	_shared_roof_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+	_get_shared_roof_snow_overlay()
 	if not is_instance_valid(mesh_root):
-	    return
+		return
 	var mesh_nodes := mesh_root.find_children("*", "MeshInstance3D", true, false)
 	for candidate in mesh_nodes:
-	    var mesh_instance := candidate as MeshInstance3D
-	    if not is_instance_valid(mesh_instance):
-	        continue
-	    var surface_material := mesh_instance.material_override as StandardMaterial3D
-	    if is_instance_valid(surface_material) and str(surface_material.get_meta("mshin_surface_type", "")) == "roof":
-	        mesh_instance.material_overlay = _shared_roof_snow_overlay if _snow_coverage > 0.001 else null
-
+		_apply_roof_snow_overlay(candidate as MeshInstance3D)
 
 func _create_hard_hat_visual() -> void:
 	if not is_instance_valid(hard_hat) or hard_hat.get_child_count() > 0:
@@ -2128,6 +2136,7 @@ func _add_box(size: Vector3, pos: Vector3, color: Color, surface_hint: String = 
 	box.size = size
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _make_surface_material(color, surface_hint)
+	_apply_roof_snow_overlay(mesh_instance)
 	mesh_instance.position = pos
 	mesh_root.add_child(mesh_instance)
 
@@ -2137,6 +2146,7 @@ func _add_box_rotated(size: Vector3, pos: Vector3, color: Color, rotation: Vecto
 	box.size = size
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _make_surface_material(color, surface_hint)
+	_apply_roof_snow_overlay(mesh_instance)
 	mesh_instance.position = pos
 	mesh_instance.rotation = rotation
 	mesh_root.add_child(mesh_instance)
