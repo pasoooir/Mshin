@@ -4,6 +4,7 @@ var _road_system_cache: Node
 var _highway_asphalt_material: StandardMaterial3D
 var _terrain_material: StandardMaterial3D
 var _grass_material: StandardMaterial3D
+var _grass_cover_tween: Tween
 var _water_material: ShaderMaterial
 var _snow_cover_tween: Tween
 
@@ -466,23 +467,23 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 
 
 func _build_grass_terrain() -> void:
-  var previous := get_node_or_null("GrassTerrain")
-  if is_instance_valid(previous):
-    previous.queue_free()
-  _grass_material = null
-  var grass_terrain := GrassTerrainScript.new() as Node3D
-  grass_terrain.name = "GrassTerrain"
-  add_child(grass_terrain)
-  var built: bool = grass_terrain.build(
-    TERRAIN_LEFT,
-    TERRAIN_HALF_DEPTH,
-    Callable(self, "_coastline"),
-    GraphicsSettingsManager.quality
-  )
-  if built:
-    _grass_material = grass_terrain.get("surface_material") as StandardMaterial3D
-  else:
-    grass_terrain.queue_free()
+	var previous := get_node_or_null("GrassTerrain")
+	if is_instance_valid(previous):
+		previous.queue_free()
+	_grass_material = null
+	var grass_terrain := GrassTerrainScript.new() as Node3D
+	grass_terrain.name = "GrassTerrain"
+	add_child(grass_terrain)
+	var built: bool = grass_terrain.build(
+		TERRAIN_LEFT,
+		TERRAIN_HALF_DEPTH,
+		Callable(self, "_coastline"),
+		GraphicsSettingsManager.quality
+	)
+	if built:
+		_grass_material = grass_terrain.get("surface_material") as StandardMaterial3D
+	else:
+		grass_terrain.queue_free()
 
 
 func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int, columns: int, water_y: float) -> ArrayMesh:
@@ -993,37 +994,39 @@ func _get_weather_manager() -> Node:
 
 
 func set_snow_coverage(amount: float) -> void:
-  var coverage := clampf(amount, 0.0, 1.0)
-  if is_instance_valid(_terrain_material):
-    _terrain_material.albedo_color = Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
-  if is_instance_valid(_grass_material):
-    _grass_material.albedo_color = Color.WHITE.lerp(Color("#DDE8ED"), coverage)
+	var coverage := clampf(amount, 0.0, 1.0)
+	if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+		_snow_cover_tween.kill()
+	if is_instance_valid(_grass_cover_tween) and _grass_cover_tween.is_running():
+		_grass_cover_tween.kill()
+	if is_instance_valid(_terrain_material):
+		_terrain_material.albedo_color = Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+	if is_instance_valid(_grass_material):
+		_grass_material.albedo_color = Color.WHITE.lerp(Color("#DDE8ED"), coverage)
 
 
 func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> void:
-  var coverage := clampf(snow_amount, 0.0, 1.0) if snow_amount >= 0.0 else (1.0 if weather == "snow" else 0.0)
-  var target_ground_color := Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
-  var target_grass_color := Color.WHITE.lerp(Color("#DDE8ED"), coverage)
-  if weather == "rain" and coverage <= 0.0:
-    target_grass_color = Color("#C7D8C9")
-  if is_instance_valid(_terrain_material):
-    if snow_amount >= 0.0:
-      if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
-        _snow_cover_tween.kill()
-      _terrain_material.albedo_color = target_ground_color
-    elif is_inside_tree():
-      if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
-        _snow_cover_tween.kill()
-      _snow_cover_tween = create_tween()
-      _snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0 if coverage > _terrain_material.albedo_color.r else 18.0)
-    else:
-      _terrain_material.albedo_color = target_ground_color
-  if is_instance_valid(_grass_material):
-    if snow_amount >= 0.0 or not is_inside_tree():
-      _grass_material.albedo_color = target_grass_color
-    else:
-      var grass_tween := create_tween()
-      grass_tween.tween_property(_grass_material, "albedo_color", target_grass_color, 5.0 if coverage > 0.0 else 18.0)
+	var coverage := clampf(snow_amount, 0.0, 1.0) if snow_amount >= 0.0 else (1.0 if weather == "snow" else 0.0)
+	var target_ground_color := Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+	var target_grass_color := Color.WHITE.lerp(Color("#DDE8ED"), coverage)
+	if weather == "rain" and coverage <= 0.0:
+		target_grass_color = Color("#C7D8C9")
+	if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+		_snow_cover_tween.kill()
+	if is_instance_valid(_grass_cover_tween) and _grass_cover_tween.is_running():
+		_grass_cover_tween.kill()
+	if is_instance_valid(_terrain_material):
+		if snow_amount >= 0.0 or not is_inside_tree():
+			_terrain_material.albedo_color = target_ground_color
+		else:
+			_snow_cover_tween = create_tween()
+			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0 if coverage > 0.0 else 18.0)
+	if is_instance_valid(_grass_material):
+		if snow_amount >= 0.0 or not is_inside_tree():
+			_grass_material.albedo_color = target_grass_color
+		else:
+			_grass_cover_tween = create_tween()
+			_grass_cover_tween.tween_property(_grass_material, "albedo_color", target_grass_color, 5.0 if coverage > 0.0 else 18.0)
 	if is_instance_valid(_water_material):
 		var water_tint := Vector3.ONE
 		var water_roughness := 0.0
