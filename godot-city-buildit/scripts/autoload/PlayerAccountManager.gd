@@ -59,7 +59,7 @@ static func should_prefer_local_profile_state(local_state: Variant, remote_state
 	var remote_timestamp := Time.get_unix_time_from_datetime_string(remote_saved_at)
 	return local_timestamp > remote_timestamp
 
-static func should_seed_guest_city(remote_profile_has_game_state: bool, guest_state: Variant) -> bool:
+func should_seed_guest_city(remote_profile_has_game_state: bool, guest_state: Variant) -> bool:
 	return not remote_profile_has_game_state and guest_state is Dictionary
 
 func get_player_file_path(file_name: String) -> String:
