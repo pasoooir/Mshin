@@ -18,6 +18,29 @@ const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd"
 @export_range(0.0, 0.1, 0.001) var snow_melt_per_hour: float = 0.004
 @export var calendar_start_month: int = 1
 @export var calendar_start_day: int = 1
+@export_group("Seasonal weather weights")
+@export_range(0.0, 100.0, 1.0) var normal_clear_weight := 72.0
+@export_range(0.0, 100.0, 1.0) var normal_rain_weight := 23.0
+@export_range(0.0, 100.0, 1.0) var normal_snow_weight := 5.0
+@export_range(0.0, 100.0, 1.0) var autumn_clear_weight := 65.0
+@export_range(0.0, 100.0, 1.0) var autumn_rain_weight := 32.0
+@export_range(0.0, 100.0, 1.0) var autumn_snow_weight := 3.0
+@export_range(0.0, 100.0, 1.0) var winter_clear_weight := 55.0
+@export_range(0.0, 100.0, 1.0) var winter_rain_weight := 15.0
+@export_range(0.0, 100.0, 1.0) var winter_snow_weight := 30.0
+@export_range(0.0, 100.0, 1.0) var christmas_clear_weight := 40.0
+@export_range(0.0, 100.0, 1.0) var christmas_rain_weight := 10.0
+@export_range(0.0, 100.0, 1.0) var christmas_snow_weight := 50.0
+@export_group("Precipitation timing")
+@export_range(1.0, 24.0, 0.5) var rain_min_duration_hours := 5.0
+@export_range(1.0, 24.0, 0.5) var rain_max_duration_hours := 12.0
+@export_range(1.0, 36.0, 0.5) var snow_min_duration_hours := 6.0
+@export_range(1.0, 36.0, 0.5) var snow_max_duration_hours := 14.0
+@export_range(1.0, 48.0, 1.0) var rain_clear_cooldown_hours := 18.0
+@export_range(1.0, 72.0, 1.0) var snow_event_cooldown_hours := 24.0
+@export_range(1, 5, 1) var maximum_consecutive_rain_events := 2
+@export_range(1, 5, 1) var maximum_consecutive_snow_events := 2
+@export_range(-5.0, 10.0, 0.5) var snow_temperature_threshold_c := 2.5
 
 const DAY_SKY_TOP := Color("#287BB0")
 const DAY_SKY_HORIZON := Color("#91C6E5")
@@ -68,7 +91,7 @@ signal weather_changed(weather: String)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_initialize_weather_rng()
-	_next_weather_check_hours = _weather_rng.randf_range(18.0, 36.0)
+	_next_weather_check_hours = _weather_rng.randf_range(minimum_event_gap_hours, maxf(minimum_event_gap_hours + 1.0, 36.0))
 	# Optional deterministic WebGL capture override used by visual acceptance:
 	# ?mshin_time=6 (sunrise), 12 (noon), 18 (sunset), or 0 (midnight).
 	# Normal players keep the standard automatic day/night cycle.
@@ -272,14 +295,14 @@ func get_seasonal_temperature_c() -> float:
 func get_weather_weights() -> Dictionary:
 	var month := int(get_calendar_date().month)
 	var temperature := get_seasonal_temperature_c()
-	var weights := {"clear": 72.0, "rain": 23.0, "snow": 5.0}
+	var weights := {"clear": normal_clear_weight, "rain": normal_rain_weight, "snow": normal_snow_weight}
 	if month in [9, 10, 11]:
-		weights = {"clear": 65.0, "rain": 32.0, "snow": 3.0}
+		weights = {"clear": autumn_clear_weight, "rain": autumn_rain_weight, "snow": autumn_snow_weight}
 	if month in [12, 1, 2]:
-		weights = {"clear": 55.0, "rain": 15.0, "snow": 30.0}
+		weights = {"clear": winter_clear_weight, "rain": winter_rain_weight, "snow": winter_snow_weight}
 	if is_christmas_period():
-		weights = {"clear": 40.0, "rain": 10.0, "snow": 50.0}
-	if temperature > 2.5:
+		weights = {"clear": christmas_clear_weight, "rain": christmas_rain_weight, "snow": christmas_snow_weight}
+	if temperature > snow_temperature_threshold_c:
 		weights["snow"] = 0.0
 	return weights
 
@@ -320,13 +343,13 @@ func _update_weather_scheduler(delta_hours: float) -> void:
 				_precipitation_intensity = _weather_rng.randf_range(0.78, 1.0)
 			if is_instance_valid(_weather_effects) and _weather_effects.has_method("set_intensity"):
 				_weather_effects.call("set_intensity", _precipitation_intensity)
-			_weather_event_end_hours = _simulation_elapsed_hours + (_weather_rng.randf_range(5.0, 12.0) if target == "rain" else _weather_rng.randf_range(6.0, 14.0))
+			_weather_event_end_hours = _simulation_elapsed_hours + (_weather_rng.randf_range(rain_min_duration_hours, rain_max_duration_hours) if target == "rain" else _weather_rng.randf_range(snow_min_duration_hours, snow_max_duration_hours))
 			if target == "rain":
-				_rain_cooldown_until = _weather_event_end_hours + 18.0
+				_rain_cooldown_until = _weather_event_end_hours + rain_clear_cooldown_hours
 				_consecutive_rain_events += 1
 				_consecutive_snow_events = 0
 			else:
-				_snow_cooldown_until = _weather_event_end_hours + 24.0
+				_snow_cooldown_until = _weather_event_end_hours + snow_event_cooldown_hours
 				_consecutive_snow_events += 1
 				_consecutive_rain_events = 0
 			_last_event_type = target
@@ -357,14 +380,17 @@ func _schedule_next_weather_event() -> void:
 	var selected := choose_weather_for_current_season()
 	if selected in ["rain", "snow"] and _simulation_elapsed_hours < _rain_cooldown_until:
 		selected = "clear"
-	if selected == "rain" and _consecutive_rain_events >= 2:
+	if selected == "rain" and _consecutive_rain_events >= maximum_consecutive_rain_events:
 		selected = "clear"
-	if selected == "snow" and (_simulation_elapsed_hours < _snow_cooldown_until or _consecutive_snow_events >= 2 or get_seasonal_temperature_c() > 2.5):
+	if selected == "snow" and (_simulation_elapsed_hours < _snow_cooldown_until or _consecutive_snow_events >= maximum_consecutive_snow_events or get_seasonal_temperature_c() > snow_temperature_threshold_c):
 		selected = "clear"
-	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(minimum_event_gap_hours, 42.0)
+	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(minimum_event_gap_hours, maxf(minimum_event_gap_hours + 1.0, 42.0))
 	if selected == "clear":
 		_consecutive_rain_events = 0
 		_consecutive_snow_events = 0
+		if _weather_phase == "cloudy":
+			_weather_phase = "clear"
+			set_weather("clear")
 		return
 	_weather_phase = "cloudy"
 	set_weather("cloudy")
