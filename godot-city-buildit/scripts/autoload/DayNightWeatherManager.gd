@@ -648,6 +648,15 @@ func _apply_time_of_day() -> void:
 			var snow_particles := _weather_effects.get_node_or_null("SnowParticles") as CPUParticles3D
 			rain_emitting = is_instance_valid(rain_particles) and rain_particles.emitting
 			snow_emitting = is_instance_valid(snow_particles) and snow_particles.emitting
+		var rain_particle_count := 0
+		var snow_particle_count := 0
+		if is_instance_valid(_weather_effects):
+			var rain_particle_node := _weather_effects.get_node_or_null("RainParticles") as CPUParticles3D
+			var snow_particle_node := _weather_effects.get_node_or_null("SnowParticles") as CPUParticles3D
+			if is_instance_valid(rain_particle_node):
+				rain_particle_count = rain_particle_node.amount
+			if is_instance_valid(snow_particle_node):
+				snow_particle_count = snow_particle_node.amount
 		var weather_state := {
 			"weather": current_weather,
 			"snow_cover": _snow_cover,
@@ -656,8 +665,8 @@ func _apply_time_of_day() -> void:
 			"snow_emitting": snow_emitting,
 			"fog_density": _environment.fog_density,
 			"precipitation_intensity": _precipitation_intensity,
-			"rain_particle_count": int(_weather_effects.get_node("RainParticles").amount) if is_instance_valid(_weather_effects) and is_instance_valid(_weather_effects.get_node_or_null("RainParticles")) else 0,
-			"snow_particle_count": int(_weather_effects.get_node("SnowParticles").amount) if is_instance_valid(_weather_effects) and is_instance_valid(_weather_effects.get_node_or_null("SnowParticles")) else 0
+			"rain_particle_count": rain_particle_count,
+			"snow_particle_count": snow_particle_count
 		}
 		# Publish on every WebGL build, not only after a second URL query check.
 		# This keeps the browser acceptance probe independent from URL parsing.
