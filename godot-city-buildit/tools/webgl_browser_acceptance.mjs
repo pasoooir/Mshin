@@ -164,13 +164,15 @@ const initialLoginTiming = await page.evaluate(() => {
     placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
     iframeOpacity: frame?.style.opacity,
     allowFullscreen: frame?.allowFullscreen,
-    allow: frame?.getAttribute('allow') || ''
+    allow: frame?.getAttribute('allow') || '',
+    fullscreenElement: document.fullscreenElement?.id || null
   };
 });
 if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
     || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
-    || initialLoginTiming.allow.split(';').map(value => value.trim()).includes('fullscreen') || !nonceRequestSeen) {
+    || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
+    || initialLoginTiming.fullscreenElement === 'game-frame' || !nonceRequestSeen) {
   throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
@@ -251,8 +253,8 @@ const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').sp
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
 }
-if (!desktopFramePermissions.includes('fullscreen') || await gameFrame.evaluate(frame => frame.allowFullscreen) !== true) {
-  throw new Error('Fullscreen permission must be granted only after Google authentication succeeds');
+if (!desktopFramePermissions.includes("fullscreen 'src'") || await gameFrame.evaluate(frame => frame.allowFullscreen) !== true) {
+  throw new Error('Fullscreen permission must be granted only after Google authentication succeeds: ' + JSON.stringify(desktopFramePermissions));
 }
 try {
   stageLog('waiting for WebGL canvas visibility');
