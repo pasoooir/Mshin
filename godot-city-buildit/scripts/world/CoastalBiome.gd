@@ -244,6 +244,8 @@ func _create_mountain_backdrop() -> void:
 		if has_tunnel_aperture:
 			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), tunnel_center_local_x, 18.5, 3.12, 13.0)
 
+	# Apply an already-active winter snow preset after ridge meshes exist.
+	set_snow_coverage(_snow_coverage)
 
 func _create_tunnel_crown_backfill(
 	ridge: Node3D,
