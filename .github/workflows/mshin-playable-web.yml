@@ -1088,6 +1088,54 @@ jobs:
             stageLog('captured weather: ' + weatherCase.label);
           }
 
+          // Exercise real time-driven snow accumulation on terrain, foliage and roofs.
+          stageLog('loading live snow accumulation acceptance view');
+          const snowAccumulationUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+          for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
+            'mshin_snow_melt_acceptance', 'highway_acceptance']) snowAccumulationUrl.searchParams.delete(key);
+          snowAccumulationUrl.searchParams.set('mshin_time', '12');
+          snowAccumulationUrl.searchParams.set('mshin_snow_accumulation_acceptance', '1');
+          await gameFrame.evaluate((frame, src) => { frame.src = src; }, snowAccumulationUrl.toString());
+          await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+          await page.waitForFunction(() => {
+            const frame = document.getElementById('game-frame');
+            const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+            return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+              && frame?.contentWindow?.__mshinWeatherState?.weather === 'snow'
+              && frame?.contentWindow?.__mshinWeatherState?.snow_emitting === true
+              && frame?.contentWindow?.__mshinWeatherState?.snow_cover > 0.12;
+          }, { timeout: 45000, polling: 100 });
+          const accumulationState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => canvas.ownerDocument.defaultView.__mshinWeatherState);
+          if (accumulationState.weather !== 'snow' || !accumulationState.snow_emitting || accumulationState.snow_cover <= 0.12) {
+            throw new Error('Snow did not accumulate during the live snowfall acceptance run: ' + JSON.stringify(accumulationState));
+          }
+          await capture('artifacts/visual-acceptance/weather-snow-accumulation.png');
+          console.log('[snow accumulation visual capture] ' + JSON.stringify(accumulationState));
+
+          // Verify that accumulated snow remains visible and then melts gradually
+          // after snowfall stops, using a faster deterministic acceptance clock.
+          stageLog('loading gradual snow melting acceptance view');
+          const snowMeltUrl = new URL(await gameFrame.getAttribute('src'), page.url());
+          for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_intensity',
+            'mshin_snow_accumulation_acceptance', 'highway_acceptance']) snowMeltUrl.searchParams.delete(key);
+          snowMeltUrl.searchParams.set('mshin_time', '12');
+          snowMeltUrl.searchParams.set('mshin_snow_melt_acceptance', '1');
+          await gameFrame.evaluate((frame, src) => { frame.src = src; }, snowMeltUrl.toString());
+          await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
+          await page.waitForFunction(() => {
+            const frame = document.getElementById('game-frame');
+            const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+            return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+              && frame?.contentWindow?.__mshinWeatherState?.weather === 'clear';
+          }, { timeout: 90000, polling: 100 });
+          await page.waitForTimeout(10000);
+          const meltingState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => canvas.ownerDocument.defaultView.__mshinWeatherState);
+          if (meltingState.weather !== 'clear' || meltingState.snow_cover >= 0.63 || meltingState.snow_cover <= 0.15) {
+            throw new Error('Accumulated snow did not melt gradually during clear summer weather: ' + JSON.stringify(meltingState));
+          }
+          await capture('artifacts/visual-acceptance/weather-snow-melting.png');
+          console.log('[snow melting visual capture] ' + JSON.stringify(meltingState));
+
           // Capture the actual motorway twice from the deterministic highway camera:
           // noon proves the LED system is dormant; midnight proves live lights are active.
           const highwayLightingCases = [
