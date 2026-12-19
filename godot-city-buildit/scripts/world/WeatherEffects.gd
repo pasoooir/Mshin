@@ -6,8 +6,8 @@ class_name MshinWeatherEffects
 ## derived from its height, so rain and snow travel through the city view instead
 ## of remaining as a short-lived layer around the camera.
 
-const RAIN_AMOUNT := 900
-const SNOW_AMOUNT := 640
+const RAIN_AMOUNT := 1200
+const SNOW_AMOUNT := 1000
 const WEATHER_TRANSITION_SECONDS := 1.4
 const PRECIPITATION_FOOTPRINT := 46.0
 const MIN_EMITTER_HEIGHT := 58.0
@@ -37,11 +37,11 @@ func configure(scene_root: Node, environment: Environment) -> void:
 	var snow_amount := SNOW_AMOUNT
 	match GraphicsSettingsManager.quality:
 		"low":
-			rain_amount = 420
-			snow_amount = 260
+			rain_amount = 600
+			snow_amount = 520
 		"medium":
-			rain_amount = 700
-			snow_amount = 450
+			rain_amount = 900
+			snow_amount = 760
 	_rain_base_amount = rain_amount
 	_snow_base_amount = snow_amount
 	_rain = _create_precipitation_emitter("RainParticles", rain_amount, false)
@@ -142,7 +142,7 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	particles.scale_amount_max = 1.45 if is_snow else 1.25
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.34, 0.34) if is_snow else Vector2(0.075, 1.25)
+	quad.size = Vector2(0.44, 0.44) if is_snow else Vector2(0.075, 1.25)
 	particles.mesh = quad
 
 	var material := StandardMaterial3D.new()
