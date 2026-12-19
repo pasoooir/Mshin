@@ -469,7 +469,7 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 func _build_grass_terrain() -> void:
 	var previous := get_node_or_null("GrassTerrain")
 	if is_instance_valid(previous):
-		previous.queue_free()
+		previous.free()
 	_grass_material = null
 	var grass_terrain := GrassTerrainScript.new() as Node3D
 	grass_terrain.name = "GrassTerrain"
@@ -478,6 +478,7 @@ func _build_grass_terrain() -> void:
 		TERRAIN_LEFT,
 		TERRAIN_HALF_DEPTH,
 		Callable(self, "_coastline"),
+		Callable(self, "_is_grass_excluded"),
 		GraphicsSettingsManager.quality
 	)
 	if built:
@@ -1242,6 +1243,14 @@ func _get_permanent_highway_centerline() -> PackedVector3Array:
 		)
 		_permanent_highway_centerline = PackedVector3Array([crossing_start, gateway_edge])
 	return _permanent_highway_centerline
+
+
+func _is_grass_excluded(x: float, z: float) -> bool:
+	if _is_owned_plot_or_terrain_buffer(x, z):
+		return true
+	if _is_permanent_highway_footprint(x, z):
+		return true
+	return _is_city_road_footprint(x, z)
 
 
 func _is_permanent_highway_footprint(x: float, z: float) -> bool:
