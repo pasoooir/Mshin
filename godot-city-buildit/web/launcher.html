@@ -87,10 +87,11 @@
           subtitle: overlay.querySelector('#mshin-google-signin-subtitle'),
           button: overlay.querySelector('#mshin-google-render-button')
         };
-        // A modal dialog enters the browser top layer, so it remains above a
-        // fullscreen iframe even on mobile browsers that promoted Godot early.
-        overlay = document.createElement('dialog');
+        // A fixed, top-level launcher surface remains above the hidden game iframe.
+        // Fullscreen permission is withheld until authentication succeeds.
+        overlay = document.createElement('div');
         overlay.id = 'mshin-google-signin-overlay';
+        overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-busy', 'true');
         overlay.setAttribute('aria-label', 'Sign in with Google');
@@ -109,7 +110,6 @@
         card.append(heading, subtitle, button);
         overlay.appendChild(card);
         document.body.appendChild(overlay);
-        overlay.showModal();
         return { overlay, subtitle, button };
       };
 
