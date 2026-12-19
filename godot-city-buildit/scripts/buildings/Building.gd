@@ -62,6 +62,9 @@ const RESIDENTIAL_UPGRADE_DURATIONS_BY_STAGE := {1: 5, 2: 10, 3: 20, 4: 35, 5: 6
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingModelLoader = preload("res://scripts/buildings/BuildingModelLoader.gd")
 const BuildingSurfaceLibrary = preload("res://scripts/buildings/BuildingSurfaceLibrary.gd")
+const ROOF_SNOW_OVERLAY_SHADER: Shader = preload("res://shaders/snow_surface_overlay.gdshader")
+static var _shared_roof_snow_overlay: ShaderMaterial
+var _snow_coverage := 0.0
 var _wind_turbine_rotor: Node3D
 var _fire_smoke: CPUParticles3D = null
 
@@ -81,8 +84,59 @@ func _ready() -> void:
 		return
 	_create_visual_labels()
 	_create_hard_hat_visual()
+	call_deferred("_apply_current_snow_coverage")
 	if hard_hat:
 		hard_hat.visible = false
+
+func _get_autoload_node(autoload_name: String) -> Node:
+	var scene_tree := Engine.get_main_loop() as SceneTree
+	if scene_tree == null:
+		return null
+	for child in scene_tree.root.get_children():
+		if child.name == autoload_name:
+			return child
+	return null
+
+
+func _get_weather_manager() -> Node:
+	return _get_autoload_node("DayNightWeatherManager")
+
+
+func _apply_current_snow_coverage() -> void:
+	var weather_manager := _get_weather_manager()
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
+		var coverage := float(weather_manager.call("get_snow_coverage"))
+		if coverage > 0.001:
+			set_snow_coverage(coverage)
+
+
+func _get_shared_roof_snow_overlay() -> ShaderMaterial:
+	if _shared_roof_snow_overlay == null:
+		_shared_roof_snow_overlay = ShaderMaterial.new()
+		_shared_roof_snow_overlay.shader = ROOF_SNOW_OVERLAY_SHADER
+	_shared_roof_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+	return _shared_roof_snow_overlay
+
+
+func _apply_roof_snow_overlay(mesh_instance: MeshInstance3D) -> void:
+	if not is_instance_valid(mesh_instance):
+		return
+	var surface_material := mesh_instance.material_override as StandardMaterial3D
+	if not is_instance_valid(surface_material) or str(surface_material.get_meta("mshin_surface_type", "")) != "roof":
+		return
+	mesh_instance.material_overlay = _get_shared_roof_snow_overlay() if _snow_coverage > 0.001 else null
+
+
+func set_snow_coverage(amount: float) -> void:
+	var had_snow := _snow_coverage > 0.001
+	_snow_coverage = clampf(amount, 0.0, 1.0)
+	_get_shared_roof_snow_overlay()
+	var has_snow := _snow_coverage > 0.001
+	if had_snow == has_snow or not is_instance_valid(mesh_root):
+		return
+	var mesh_nodes := mesh_root.find_children("*", "MeshInstance3D", true, false)
+	for candidate in mesh_nodes:
+		_apply_roof_snow_overlay(candidate as MeshInstance3D)
 
 func _create_hard_hat_visual() -> void:
 	if not is_instance_valid(hard_hat) or hard_hat.get_child_count() > 0:
@@ -540,7 +594,8 @@ func _create_night_window_lights(width: float, depth: float, category: String, s
 	window_lights.multimesh = multimesh
 	window_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	window_lights.add_to_group("mshin_night_windows")
-	window_lights.visible = DayNightWeatherManager.is_night_time()
+	var weather_manager := _get_weather_manager()
+	window_lights.visible = bool(weather_manager.call("is_night_time")) if is_instance_valid(weather_manager) else false
 	add_child(window_lights)
 
 func _should_use_external_model(model_path: String) -> bool:
@@ -2064,6 +2119,7 @@ func _make_surface_material(color: Color, surface_hint: String = "") -> Standard
 	var maps := BuildingSurfaceLibrary.get_maps(surface_type)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
+	material.set_meta("mshin_surface_type", surface_type)
 	material.albedo_texture = maps["albedo"]
 	material.normal_enabled = true
 	material.normal_texture = maps["normal"]
@@ -2100,6 +2156,7 @@ func _add_box(size: Vector3, pos: Vector3, color: Color, surface_hint: String = 
 	box.size = size
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _make_surface_material(color, surface_hint)
+	_apply_roof_snow_overlay(mesh_instance)
 	mesh_instance.position = pos
 	mesh_root.add_child(mesh_instance)
 
@@ -2109,6 +2166,7 @@ func _add_box_rotated(size: Vector3, pos: Vector3, color: Color, rotation: Vecto
 	box.size = size
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _make_surface_material(color, surface_hint)
+	_apply_roof_snow_overlay(mesh_instance)
 	mesh_instance.position = pos
 	mesh_instance.rotation = rotation
 	mesh_root.add_child(mesh_instance)
@@ -2592,8 +2650,9 @@ func _on_construction_finished() -> void:
 	if definition.has("water"):
 		ServiceManager.register_water(definition.water)
 	ServiceManager.recalculate_from_buildings()
-	if has_node("/root/FireHazardManager"):
-		FireHazardManager.on_city_changed()
+	var fire_manager := _get_autoload_node("FireHazardManager")
+	if is_instance_valid(fire_manager) and fire_manager.has_method("on_city_changed"):
+		fire_manager.call("on_city_changed")
 	if definition.get("happiness", 0) > 0:
 		GameManager.set_happiness(min(100.0, GameManager.happiness + definition.happiness))
 

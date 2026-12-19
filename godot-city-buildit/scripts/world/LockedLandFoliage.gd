@@ -23,6 +23,7 @@ var _world: Node3D
 var _road_system: Node
 var _rng := RandomNumberGenerator.new()
 var _last_low_quality := false
+var _snow_coverage := 0.0
 var _acceptance_enabled := false
 var _valid_cell_cache: Dictionary = {}
 var _blocked_road_cells: Dictionary = {}
@@ -530,10 +531,18 @@ func _write_instances(species: String, positions: Array) -> void:
         multimesh.set_instance_color(i, palette[_rng.randi_range(0, palette.size() - 1)])
         var crown_height := 3.605 if species == "conifer" else (3.5 if species == "broadleaf" else (0.81 if species == "shrub" else 1.46))
         var crown_height_inverse := 1.0 / crown_height
-        var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else (0.42 if species == "shrub" else 0.58))
+        var species_gain := 0.82 if species == "conifer" else (1.0 if species == "broadleaf" else (0.42 if species == "shrub" else 0.62))
         multimesh.set_instance_custom_data(i, Color(_rng.randf(), species_gain, crown_height_inverse, 1.0))
         if (i + 1) % INSTANCE_WRITE_YIELD_INTERVAL == 0:
             await get_tree().process_frame
+
+func set_snow_coverage(amount: float) -> void:
+    _snow_coverage = clampf(amount, 0.0, 1.0)
+    for species in ["conifer", "broadleaf", "shrub", "grass"]:
+        var material: ShaderMaterial = _materials.get(species) as ShaderMaterial
+        if is_instance_valid(material):
+            material.set_shader_parameter("snow_coverage", _snow_coverage)
+
 
 func _on_quality_changed(quality: String, preset: Dictionary) -> void:
     var low := quality == "low"
@@ -549,5 +558,6 @@ func _on_quality_changed(quality: String, preset: Dictionary) -> void:
         # Vertex-shader wind is inexpensive on GL Compatibility and remains
         # enabled on Low so the locked-land forest never becomes static.
         material.set_shader_parameter("wind_enabled", 1.0)
+        material.set_shader_parameter("snow_coverage", _snow_coverage)
         var batch: MultiMeshInstance3D = _instances[species]
         batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if low or species == "grass" else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(preset.get("shadows", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

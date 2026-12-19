@@ -400,6 +400,7 @@ func _rebuild_locked_land_foliage() -> void:
 	foliage.name = "LockedLandFoliage"
 	add_child(foliage)
 	foliage.build(self)
+	foliage.set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
@@ -432,6 +433,9 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	terrain.material_override = _terrain_material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
+	var weather_manager := _get_weather_manager()
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
+		set_snow_coverage(float(weather_manager.call("get_snow_coverage")))
 	if not rebuild_coastal_water:
 		return
 
@@ -454,6 +458,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	shallow_water.material_override = _create_shallow_water_material()
 	shallow_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shallow_water)
+	if is_instance_valid(weather_manager):
+		set_weather_surface_state(str(weather_manager.get("current_weather")), float(weather_manager.call("get_snow_coverage")))
 
 
 func _create_coastal_water_mesh(shore_offset: float, far_edge: float, rows: int, columns: int, water_y: float) -> ArrayMesh:
@@ -953,16 +959,38 @@ func _create_sand_texture() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-func set_weather_surface_state(weather: String) -> void:
+func _get_weather_manager() -> Node:
+	var scene_tree := Engine.get_main_loop() as SceneTree
+	if scene_tree == null:
+		return null
+	for child in scene_tree.root.get_children():
+		if child.name == "DayNightWeatherManager":
+			return child
+	return null
+
+
+func set_snow_coverage(amount: float) -> void:
+	if not is_instance_valid(_terrain_material):
+		return
+	var coverage := clampf(amount, 0.0, 1.0)
+	_terrain_material.albedo_color = Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+
+
+func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> void:
 	if is_instance_valid(_terrain_material):
 		# Snow settles gradually over the natural ground; clearing weather melts
 		# the cover back to the original meadow palette.
-		if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
-			_snow_cover_tween.kill()
-		var target_ground_color := Color("#DDE8ED") if weather == "snow" else Color("#4A7C59")
-		if is_inside_tree():
+		var coverage := clampf(snow_amount, 0.0, 1.0) if snow_amount >= 0.0 else (1.0 if weather == "snow" else 0.0)
+		var target_ground_color := Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+		if snow_amount >= 0.0:
+			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+				_snow_cover_tween.kill()
+			_terrain_material.albedo_color = target_ground_color
+		elif is_inside_tree():
+			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+				_snow_cover_tween.kill()
 			_snow_cover_tween = create_tween()
-			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0)
+			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0 if coverage > _terrain_material.albedo_color.r else 18.0)
 		else:
 			_terrain_material.albedo_color = target_ground_color
 	if is_instance_valid(_water_material):

@@ -1,4 +1,6 @@
 extends Node3D
+
+const SNOW_OVERLAY_SHADER: Shader = preload("res://shaders/snow_surface_overlay.gdshader")
 ## Compatibility-renderer coastal biome built entirely from Godot primitives.
 
 const MOUNTAIN_DARK := Color("#2F4A38")
@@ -15,12 +17,17 @@ const STRAIT_SHOULDER_WIDTH := 18.0
 const STRAIT_SUBDIVISIONS := 160
 
 var _world_presentation: Node3D
+var _snow_overlay: ShaderMaterial
+var _snow_coverage := 0.0
 
 
 func build(world_presentation: Node3D) -> void:
 	_world_presentation = world_presentation
 	_configure_environment()
 	_create_mountain_backdrop()
+	var weather_manager := _get_weather_manager()
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
+		set_snow_coverage(float(weather_manager.call("get_snow_coverage")))
 
 
 func _configure_environment() -> void:
@@ -98,6 +105,35 @@ func _terrain_height_at(x: float, z: float) -> float:
 	return 0.0
 
 
+func _get_weather_manager() -> Node:
+	var scene_tree := Engine.get_main_loop() as SceneTree
+	if scene_tree == null:
+		return null
+	for child in scene_tree.root.get_children():
+		if child.name == "DayNightWeatherManager":
+			return child
+	return null
+
+
+func set_snow_coverage(amount: float) -> void:
+	_snow_coverage = clampf(amount, 0.0, 1.0)
+	if _snow_overlay == null:
+		_snow_overlay = ShaderMaterial.new()
+		_snow_overlay.shader = SNOW_OVERLAY_SHADER
+	_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+	_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+	var temperature := 0.0
+	var weather_manager := _get_weather_manager()
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_seasonal_temperature_c"):
+		temperature = float(weather_manager.call("get_seasonal_temperature_c"))
+	_snow_overlay.set_shader_parameter("snowline_height", 28.0 if temperature <= 0.0 else 46.0)
+	for candidate in find_children("*", "MeshInstance3D", true, false):
+		var ridge := candidate as MeshInstance3D
+		if not is_instance_valid(ridge) or not ridge.is_in_group("mshin_snow_surface"):
+			continue
+		ridge.material_overlay = _snow_overlay if _snow_coverage > 0.001 else null
+
+
 func _create_mountain_backdrop() -> void:
 	# Remove every previously generated ridge first. This makes rebuilds
 	# deterministic and prevents the former interior/corner mountains surviving.
@@ -172,6 +208,7 @@ func _create_mountain_backdrop() -> void:
 			continue
 		var ridge := MeshInstance3D.new()
 		ridge.name = "MountainRange%sLayer1" % wall.name
+		ridge.add_to_group("mshin_snow_surface")
 		ridge.position = ridge_position
 		ridge.rotation.y = float(wall.yaw)
 		var wall_name := str(wall.name)
@@ -207,6 +244,8 @@ func _create_mountain_backdrop() -> void:
 		if has_tunnel_aperture:
 			_create_tunnel_crown_backfill(ridge, wall, int(wall.width) + int(wall.depth), tunnel_center_local_x, 18.5, 3.12, 13.0)
 
+	# Apply an already-active winter snow preset after ridge meshes exist.
+	set_snow_coverage(_snow_coverage)
 
 func _create_tunnel_crown_backfill(
 	ridge: Node3D,
@@ -281,6 +320,7 @@ func _create_tunnel_crown_backfill(
 	surface.generate_normals()
 	var end_cap := MeshInstance3D.new()
 	end_cap.name = "TunnelCrownMountainEndCap_%s" % ("North" if inward_sign > 0.0 else "South")
+	end_cap.add_to_group("mshin_snow_surface")
 	end_cap.mesh = surface.commit()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL

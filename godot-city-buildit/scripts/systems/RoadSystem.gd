@@ -85,6 +85,9 @@ var _road_preview_valid: bool = true
 var _road_preview_materials: Dictionary = {}
 
 static var _shared_asphalt_material: StandardMaterial3D
+var _weather_surface_tween: Tween
+var _snow_coverage := 0.0
+var _current_weather_surface := "clear"
 static var _shared_sidewalk_material: StandardMaterial3D
 static var _shared_curb_material: StandardMaterial3D
 static var _shared_yellow_material: StandardMaterial3D
@@ -100,6 +103,10 @@ func _ready() -> void:
 	_road_preview_root.name = "RoadPlacementPreview"
 	_road_preview_root.visible = false
 	add_child(_road_preview_root)
+	var weather_manager := _get_optional_autoload("DayNightWeatherManager")
+	if is_instance_valid(weather_manager):
+		set_weather_surface_state(str(weather_manager.get("current_weather")))
+		set_snow_coverage(float(weather_manager.call("get_snow_coverage")))
 	print("[RoadSystem] Ready")
 
 func _exit_tree() -> void:
@@ -1509,27 +1516,60 @@ func _get_asphalt_material() -> StandardMaterial3D:
 	return _shared_asphalt_material
 
 
+func set_snow_coverage(amount: float) -> void:
+	_snow_coverage = clampf(amount, 0.0, 1.0)
+	var snow_color := Color("#DDE8ED")
+	var asphalt_base := Color.WHITE
+	match _current_weather_surface:
+		"rain":
+			asphalt_base = Color("#AEBBC4")
+		"snow":
+			asphalt_base = Color("#D6E0E7")
+	var asphalt := _get_asphalt_material()
+	var sidewalk := _get_sidewalk_material()
+	var curb := _get_curb_material()
+	# Keep vehicle lanes legible: asphalt receives a thin, partial dusting.
+	asphalt.albedo_color = asphalt_base.lerp(snow_color, _snow_coverage * 0.28)
+	# Exposed pedestrian paving and curb tops retain substantially more snow.
+	sidewalk.albedo_color = Color.WHITE.lerp(snow_color, _snow_coverage * 0.88)
+	curb.albedo_color = Color(0.72, 0.73, 0.69).lerp(snow_color, _snow_coverage * 0.62)
+
+
 func set_weather_surface_state(weather: String) -> void:
+	_current_weather_surface = weather
 	var material := _get_asphalt_material()
+	var target_color := Color.WHITE
+	var target_roughness := 0.97
+	var target_metallic := 0.0
+	var target_specular := 0.5
+	var transition_seconds := 18.0
 	match weather:
 		"rain":
-			# Wet asphalt reflects the bright sky and sun without creating extra lights.
-			material.albedo_color = Color("#AEBBC4")
-			material.roughness = 0.28
-			material.metallic = 0.035
-			material.metallic_specular = 0.92
+			target_color = Color("#AEBBC4")
+			target_roughness = 0.28
+			target_metallic = 0.035
+			target_specular = 0.92
+			transition_seconds = 2.5
 		"snow":
-			# A thin cool-white coating keeps lane geometry readable beneath snowfall.
-			material.albedo_color = Color("#D6E0E7")
-			material.roughness = 0.88
-			material.metallic = 0.0
-			material.metallic_specular = 0.28
-		_:
-			material.albedo_color = Color.WHITE
-			material.roughness = 0.97
-			material.metallic = 0.0
-			material.metallic_specular = 0.5
-
+			target_color = Color("#D6E0E7")
+			target_roughness = 0.88
+			target_specular = 0.28
+			transition_seconds = 5.0
+	var target_albedo := target_color.lerp(Color("#DDE8ED"), _snow_coverage * 0.28)
+	if is_instance_valid(_weather_surface_tween) and _weather_surface_tween.is_running():
+		_weather_surface_tween.kill()
+	if is_inside_tree():
+		_weather_surface_tween = create_tween()
+		_weather_surface_tween.set_parallel(true)
+		_weather_surface_tween.tween_property(material, "albedo_color", target_albedo, transition_seconds)
+		_weather_surface_tween.tween_property(material, "roughness", target_roughness, transition_seconds)
+		_weather_surface_tween.tween_property(material, "metallic", target_metallic, transition_seconds)
+		_weather_surface_tween.tween_property(material, "metallic_specular", target_specular, transition_seconds)
+	else:
+		material.albedo_color = target_albedo
+		material.roughness = target_roughness
+		material.metallic = target_metallic
+		material.metallic_specular = target_specular
 
 func get_shared_asphalt_material() -> StandardMaterial3D:
 	# Public material accessor for permanent highway and Gateway surfaces.

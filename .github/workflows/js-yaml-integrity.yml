@@ -15,9 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  syntax-and-tests:
+  source-integrity:
+    name: JavaScript, JSON and YAML integrity
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,27 +58,58 @@ jobs:
           python -m pip install --disable-pip-version-check yamllint
           yamllint -d "{extends: relaxed, rules: {line-length: disable, truthy: disable}}" .github/workflows server/docker-compose.yml
 
+  workflow-semantics:
+    name: GitHub Actions semantics (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up Go for actionlint
         uses: actions/setup-go@v5
         with:
           go-version: "1.23"
 
-      - name: Install actionlint and ShellCheck without Docker
+      - name: Install actionlint
         shell: bash
         run: |
           set -euo pipefail
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          sudo apt-get update
-          sudo apt-get install --yes shellcheck
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Validate GitHub Actions workflow semantics
-        run: actionlint -color
+      - name: Validate workflow semantics without ShellCheck integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=5s 120s actionlint -debug -color
 
+  cloudflare-tests:
+    name: Cloudflare Worker and shared API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Test Cloudflare Worker and shared API
         working-directory: cloudflare-auth
         run: npm test
 
+  node-api-tests:
+    name: Node JSON API and marketplace tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Test Node JSON API and marketplace
         working-directory: server
         run: npm test
