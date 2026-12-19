@@ -29,6 +29,7 @@ func _run() -> void:
 	await _test_touch_event_transitions(rig, camera)
 	await _test_full_touch_direction_matrix(rig, camera)
 	_test_camera_lifecycle_resets(rig)
+	_test_pending_pinch_reset(rig)
 
 	_check(rig.get_node_or_null("OrbitPivot/TiltPivot/Camera3D") == camera, "camera rig hierarchy")
 	_check(absf(float(rig.get("current_zoom")) - 110.0) < 0.01, "default camera distance")
@@ -185,6 +186,24 @@ func _run() -> void:
 	else:
 		push_error("[CameraControllerSmoke] FAILURES: %d" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+
+func _test_pending_pinch_reset(rig: Node3D) -> void:
+	# HUD/modal ownership must discard an unfinished paired-touch update.
+	# Otherwise its stale distance delta can be applied to the next tilt gesture.
+	rig.set("touch_points", {11: Vector2(100.0, 100.0), 12: Vector2(200.0, 100.0)})
+	rig.set("_multi_touch_gesture_active", true)
+	rig.set("_pinch_update_pending", true)
+	rig.set("_pending_pinch_previous_points", {11: Vector2(100.0, 100.0), 12: Vector2(200.0, 100.0)})
+	rig.set("_pending_pinch_moved_ids", {11: true})
+	rig.set("_pending_pinch_elapsed_seconds", 0.05)
+	rig.call("_reset_touch_session")
+	_check((rig.get("touch_points") as Dictionary).is_empty(), "touch reset clears active pointers")
+	_check(not bool(rig.get("_pinch_update_pending")), "touch reset cancels a pending pinch update")
+	_check((rig.get("_pending_pinch_previous_points") as Dictionary).is_empty(), "touch reset clears the stale pinch baseline")
+	_check((rig.get("_pending_pinch_moved_ids") as Dictionary).is_empty(), "touch reset clears paired-pointer movement tracking")
+	_check(is_equal_approx(float(rig.get("_pending_pinch_elapsed_seconds")), 0.0), "touch reset clears the pending pinch grace timer")
 
 
 func _test_touch_event_transitions(rig: Node3D, camera: Camera3D) -> void:
