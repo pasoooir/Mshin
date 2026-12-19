@@ -253,8 +253,6 @@ func get_seasonal_temperature_c() -> float:
 			return 14.0
 		6, 7, 8:
 			return 22.0
-		11:
-			return 3.0
 		_:
 			return 17.0
 
