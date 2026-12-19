@@ -62,6 +62,9 @@ static func should_prefer_local_profile_state(local_state: Variant, remote_state
 func should_seed_guest_city(remote_profile_has_game_state: bool, guest_state: Variant) -> bool:
 	return not remote_profile_has_game_state and guest_state is Dictionary
 
+static func should_initialize_clean_city(profile_has_game_state: bool, local_state: Variant) -> bool:
+	return not profile_has_game_state and not local_state is Dictionary
+
 func get_player_file_path(file_name: String) -> String:
 	if not is_authenticated():
 		return "user://" + file_name
@@ -440,7 +443,8 @@ func _wait_for_save_manager_ready() -> bool:
 func _restore_authenticated_profile_game_state() -> bool:
 	if not has_node("/root/SaveManager") or not SaveManager.persistence_ready or get_tree().current_scene == null:
 		return false
-	if not _remote_profile_has_game_state:
+	var local_snapshot: Variant = _read_local_game_state()
+	if should_initialize_clean_city(_remote_profile_has_game_state, local_snapshot):
 		# A genuinely new account must receive a clean starter city. Leaving the
 		# previous account's live scene untouched would visually leak its homes
 		# and roads into this identity even though the JSON paths are isolated.
@@ -455,6 +459,11 @@ func _restore_authenticated_profile_game_state() -> bool:
 			return false
 		_remote_profile_has_game_state = true
 		return true
+	if not _remote_profile_has_game_state and local_snapshot is Dictionary:
+		# Recover an account-scoped offline snapshot if it appeared after profile fetch.
+		if not await save_profile_now(local_snapshot):
+			return false
+		_remote_profile_has_game_state = true
 	# fetch_remote_profile wrote this account's remote game_state to the active
 	# player-specific path. Load it before the post-login autosave can run.
 	return SaveManager.load_game()
