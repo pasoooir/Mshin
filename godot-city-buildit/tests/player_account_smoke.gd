@@ -48,8 +48,9 @@ func _run() -> void:
 		quit(1)
 		return
 	account._activate_session({"user_id": 990002, "access_token": "test-token-b"}, "player2")
-	if account._read_local_game_state() != city_b:
-		push_error("[PlayerAccountSmoke] Player B did not restore its own city snapshot.")
+	var restored_b: Variant = account._read_local_game_state()
+	if restored_b != city_b:
+		push_error("[PlayerAccountSmoke] Player B did not restore its own city snapshot: " + JSON.stringify(restored_b))
 		quit(1)
 		return
 	account._activate_session({"user_id": 990001, "access_token": "test-token-a-returning"}, "admin")
