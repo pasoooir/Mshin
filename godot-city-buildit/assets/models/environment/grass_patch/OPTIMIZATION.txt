@@ -1,0 +1,5 @@
+Generated from assets/3d/Textures/scene.gltf + scene.bin.
+The single Soil base plane is intentionally omitted so roads, buildings, plots, beach and water remain independently rendered.
+All grass geometry is flattened and joined into one mesh; the source grass material uses the repository's existing Grass.png texture.
+Vertices: 150976
+Primitives: 1
