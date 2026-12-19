@@ -84,6 +84,9 @@ func _run() -> void:
 	if not account.should_seed_guest_city(false, guest_snapshot):
 		push_error("[PlayerAccountSmoke] A first-time Google profile did not qualify to inherit the saved guest city.")
 		quit(1)
+		return	if account.should_seed_guest_city(false, guest_snapshot, false):
+		push_error("[PlayerAccountSmoke] A later Google account could inherit the already-consumed guest city.")
+		quit(1)
 		return
 	if account.should_seed_guest_city(true, guest_snapshot):
 		push_error("[PlayerAccountSmoke] Guest city would overwrite an existing remote Google profile.")
