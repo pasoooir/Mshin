@@ -60,6 +60,8 @@ var _snow_cover := 0.0
 var _precipitation_intensity := 0.0
 var _calendar_day_index := 0
 var _calendar_start_year := 2026
+var _weather_manual_override := false
+var _last_published_snow_bucket := -1
 signal weather_changed(weather: String)
 
 func _ready() -> void:
@@ -79,6 +81,8 @@ func _ready() -> void:
 		var requested_weather: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_weather')", true)
 		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
 			current_weather = requested_weather.to_lower()
+			_weather_manual_override = true
+			weather_scheduler_enabled = false
 	call_deferred("_try_bind_scene")
 
 func _process(delta: float) -> void:
@@ -91,6 +95,7 @@ func _process(delta: float) -> void:
 			_calendar_day_index += 1
 		if weather_scheduler_enabled:
 			_update_weather_scheduler(simulation_delta_hours)
+			_publish_snow_coverage()
 	if not is_system_bound():
 		var now := Time.get_ticks_msec()
 		if now - _last_bind_attempt_msec >= 500:
@@ -147,6 +152,7 @@ func bind_to_scene(scene_root: Node) -> bool:
 	_key_light = key_light
 	_fill_light = fill_light
 	_apply_weather_surface_state(current_weather)
+	_publish_snow_coverage()
 	_apply_weather_effects(current_weather)
 	if DisplayServer.get_name() != "headless" and not is_instance_valid(_celestial_visuals):
 		_celestial_visuals = CelestialVisualsScript.new()
@@ -319,7 +325,7 @@ func _update_weather_scheduler(delta_hours: float) -> void:
 			_weather_event_end_hours = -1.0
 			_weather_transition_target = "clear"
 			_weather_transition_end_hours = _simulation_elapsed_hours + transition_duration_hours
-	else:
+	if _weather_phase != "snow":
 		var temperature := get_seasonal_temperature_c()
 		var daylight_factor := 1.0 if not is_night_time() else 0.45
 		var melt_rate := snow_melt_per_hour * maxf(0.0, (temperature + 2.0) / 8.0) * daylight_factor
@@ -336,11 +342,25 @@ func _schedule_next_weather_event() -> void:
 		selected = "clear"
 	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(minimum_event_gap_hours, 42.0)
 	if selected == "clear":
+		_consecutive_rain_events = 0
+		_consecutive_snow_events = 0
 		return
 	_weather_phase = "cloudy"
 	set_weather("cloudy")
 	_weather_transition_target = selected
 	_weather_transition_end_hours = _simulation_elapsed_hours + transition_duration_hours
+
+
+func _publish_snow_coverage() -> void:
+	var bucket := int(round(_snow_cover * 100.0))
+	if bucket == _last_published_snow_bucket:
+		return
+	_last_published_snow_bucket = bucket
+	if not is_instance_valid(_scene_root):
+		return
+	var presentation := _scene_root.get_node_or_null("World/WorldPresentation")
+	if is_instance_valid(presentation) and presentation.has_method("set_snow_coverage"):
+		presentation.call("set_snow_coverage", _snow_cover)
 
 
 func to_save_dict() -> Dictionary:
