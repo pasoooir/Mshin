@@ -411,6 +411,7 @@ func from_save_dict(data: Dictionary) -> void:
 	_precipitation_intensity = clampf(float(data.get("precipitation_intensity", 0.0)), 0.0, 1.0)
 	_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
 	_apply_weather_surface_state(current_weather)
+	_publish_snow_coverage()
 	_apply_weather_effects(current_weather)
 
 
@@ -464,6 +465,8 @@ func _apply_time_of_day() -> void:
 			weather_sun_multiplier = 0.62
 		"snow":
 			weather_sun_multiplier = 0.88
+		"cloudy":
+			weather_sun_multiplier = 0.90
 		"fog":
 			weather_sun_multiplier = 0.74
 	_key_light.rotation_degrees = Vector3(-sun_elevation, sun_azimuth, 0.0)
@@ -481,6 +484,9 @@ func _apply_time_of_day() -> void:
 	horizon_color = horizon_color.lerp(TWILIGHT_HORIZON, twilight * 0.95)
 	top_color = top_color.lerp(TWILIGHT_SKY_TOP, twilight * 0.58)
 	match current_weather:
+		"cloudy":
+			top_color = top_color.lerp(Color("#8498A8"), 0.18)
+			horizon_color = horizon_color.lerp(Color("#B1C1CC"), 0.16)
 		"rain":
 			top_color = top_color.lerp(Color("#536579"), 0.48)
 			horizon_color = horizon_color.lerp(Color("#8A9AA8"), 0.42)
