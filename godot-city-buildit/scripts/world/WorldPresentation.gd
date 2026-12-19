@@ -964,11 +964,15 @@ func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> vo
 	if is_instance_valid(_terrain_material):
 		# Snow settles gradually over the natural ground; clearing weather melts
 		# the cover back to the original meadow palette.
-		if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
-			_snow_cover_tween.kill()
 		var coverage := clampf(snow_amount, 0.0, 1.0) if snow_amount >= 0.0 else (1.0 if weather == "snow" else 0.0)
 		var target_ground_color := Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
-		if is_inside_tree():
+		if snow_amount >= 0.0:
+			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+				_snow_cover_tween.kill()
+			_terrain_material.albedo_color = target_ground_color
+		elif is_inside_tree():
+			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
+				_snow_cover_tween.kill()
 			_snow_cover_tween = create_tween()
 			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0 if coverage > _terrain_material.albedo_color.r else 18.0)
 		else:
