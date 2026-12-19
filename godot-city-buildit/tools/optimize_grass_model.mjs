@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { NodeIO } from "@gltf-transform/core";
-import { dedup, flatten, join, prune, quantize, weld } from "@gltf-transform/functions";
+import { dedup, join, prune, quantize, weld } from "@gltf-transform/functions";
 
 const repoRoot = process.argv[2];
 if (!repoRoot) throw new Error("Pass the repository root as the first argument.");
@@ -32,64 +32,74 @@ if (soilNodes.length !== 1) {
 }
 for (const node of soilNodes) node.dispose();
 
-await document.transform(flatten());
 const grassNodes = root.listNodes().filter((node) => node.getMesh());
 if (grassNodes.length !== 9436) {
   throw new Error(`Expected 9,436 grass source nodes after removing the soil plane, found ${grassNodes.length}.`);
 }
 
-// Keep a deterministic, evenly sampled set of source grass meshes. The source
-// is a 2 m patch; spread only their positions into an 8 m cluster while keeping
-// each blade's local geometry, orientation, scale and material unchanged.
+// Keep 64 evenly sampled blades. Bake each source node's complete world matrix
+// into its vertices, then spread only the blade origins into an 8 m cluster.
+// This preserves each blade's actual size/orientation while avoiding the
+// 18k-node source hierarchy at runtime.
 const keepCount = 64;
 const selected = new Set();
 for (let i = 0; i < keepCount; i++) {
   selected.add(grassNodes[Math.floor(i * grassNodes.length / keepCount)]);
 }
-const meshCenters = new Map();
+const worldData = new Map();
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const node of grassNodes) {
-  const mesh = node.getMesh();
-  let sumX = 0, sumZ = 0, vertexCount = 0;
-  for (const primitive of mesh.listPrimitives()) {
-    const position = primitive.getAttribute("POSITION");
-    if (!position) continue;
-    const array = position.getArray();
-    for (let i = 0; i < array.length; i += 3) {
-      sumX += array[i];
-      sumZ += array[i + 2];
-      vertexCount++;
-    }
-  }
-  if (vertexCount === 0) throw new Error(`Grass source node ${node.getName()} has no POSITION vertices.`);
-  const center = [sumX / vertexCount, sumZ / vertexCount];
-  meshCenters.set(node, center);
-  minX = Math.min(minX, center[0]); maxX = Math.max(maxX, center[0]);
-  minZ = Math.min(minZ, center[1]); maxZ = Math.max(maxZ, center[1]);
+  const matrix = Array.from(node.getWorldMatrix());
+  const translation = [matrix[12], matrix[13], matrix[14]];
+  worldData.set(node, { matrix, translation });
+  minX = Math.min(minX, translation[0]); maxX = Math.max(maxX, translation[0]);
+  minZ = Math.min(minZ, translation[2]); maxZ = Math.max(maxZ, translation[2]);
 }
 const centerX = (minX + maxX) * 0.5;
 const centerZ = (minZ + maxZ) * 0.5;
+const sceneRoot = root.listScenes()[0]?.getRoot();
+if (!sceneRoot) throw new Error("Source GLTF has no scene root.");
+const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
 for (const node of grassNodes) {
   if (!selected.has(node)) {
     node.dispose();
     continue;
   }
-  const center = meshCenters.get(node);
-  const targetX = (center[0] - centerX) * 4.0;
-  const targetZ = (center[1] - centerZ) * 4.0;
-  const deltaX = targetX - center[0];
-  const deltaZ = targetZ - center[1];
+  const { matrix, translation } = worldData.get(node);
+  const targetX = (translation[0] - centerX) * 4.0;
+  const targetZ = (translation[2] - centerZ) * 4.0;
+  const deltaX = targetX - translation[0];
+  const deltaZ = targetZ - translation[2];
+
   for (const primitive of node.getMesh().listPrimitives()) {
     const position = primitive.getAttribute("POSITION");
-    if (!position) continue;
-    const array = position.getArray();
-    for (let i = 0; i < array.length; i += 3) {
-      array[i] += deltaX;
-      array[i + 2] += deltaZ;
+    if (position) {
+      for (let i = 0; i < position.getCount(); i++) {
+        const p = position.getElement(i, []);
+        const x = p[0], y = p[1], z = p[2];
+        p[0] = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12] + deltaX;
+        p[1] = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13];
+        p[2] = matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14] + deltaZ;
+        position.setElement(i, p);
+      }
     }
-    position.setArray(array);
+    const normal = primitive.getAttribute("NORMAL");
+    if (normal) {
+      for (let i = 0; i < normal.getCount(); i++) {
+        const n = normal.getElement(i, []);
+        const nx = matrix[0] * n[0] + matrix[4] * n[1] + matrix[8] * n[2];
+        const ny = matrix[1] * n[0] + matrix[5] * n[1] + matrix[9] * n[2];
+        const nz = matrix[2] * n[0] + matrix[6] * n[1] + matrix[10] * n[2];
+        const length = Math.hypot(nx, ny, nz) || 1;
+        normal.setElement(i, [nx / length, ny / length, nz / length]);
+      }
+    }
   }
+  sceneRoot.addChild(node);
+  node.setMatrix(identity);
 }
+sceneRoot.setMatrix(identity);
 
 await document.transform(
   dedup(),
@@ -114,7 +124,7 @@ await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
-  "64 evenly sampled source grass meshes are translated into an 8 m cluster after hierarchy transforms are baked; individual blade geometry/material are preserved.\n" +
+  "64 evenly sampled source grass meshes are world-transform-baked into one 8 m cluster; blade size, orientation and material are preserved.\n" +
   "The source grass base-color uses the repository's existing Grass.png texture.\n" +
   `Vertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
