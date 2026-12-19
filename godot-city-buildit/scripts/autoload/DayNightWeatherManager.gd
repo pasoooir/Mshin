@@ -340,7 +340,9 @@ func _update_weather_scheduler(delta_hours: float) -> void:
 
 func _schedule_next_weather_event() -> void:
 	var selected := choose_weather_for_current_season()
-	if selected == "rain" and (_simulation_elapsed_hours < _rain_cooldown_until or _consecutive_rain_events >= 2):
+	if selected in ["rain", "snow"] and _simulation_elapsed_hours < _rain_cooldown_until:
+		selected = "clear"
+	if selected == "rain" and _consecutive_rain_events >= 2:
 		selected = "clear"
 	if selected == "snow" and (_simulation_elapsed_hours < _snow_cooldown_until or _consecutive_snow_events >= 2 or get_seasonal_temperature_c() > 2.5):
 		selected = "clear"
