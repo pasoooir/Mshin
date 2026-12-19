@@ -206,17 +206,24 @@ await page.evaluate(() => {
 const bridgeSurface = await page.evaluate(() => {
   const overlay = document.getElementById('mshin-google-signin-overlay');
   const button = document.querySelector('#mshin-google-render-button button');
-  if (!overlay || !button) return { overlay: !!overlay, button: !!button };
-  const rect = button.getBoundingClientRect();
-  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  const pointerHitsGoogleButton = !!hit && (hit === button || button.contains(hit));
-  const pointerHitsOverlay = !!hit && overlay.contains(hit);
-  if (pointerHitsGoogleButton) button.click();
-  return { overlay: true, button: true, width: rect.width, height: rect.height, pointerHitsGoogleButton, pointerHitsOverlay, hitTag: hit?.tagName || null };
+  const rect = button?.getBoundingClientRect();
+  const frame = document.getElementById('game-frame');
+  return {
+    overlay: !!overlay,
+    button: !!button,
+    ariaBusy: overlay?.getAttribute('aria-busy'),
+    buttonBounds: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+    viewport: { width: innerWidth, height: innerHeight },
+    iframeOpacity: frame?.style.opacity
+  };
 });
-if (!bridgeSurface.overlay || !bridgeSurface.button || !bridgeSurface.pointerHitsGoogleButton || !bridgeSurface.pointerHitsOverlay) {
-  throw new Error('Google sign-in control is not the topmost tappable surface before city reveal: ' + JSON.stringify(bridgeSurface));
+if (!bridgeSurface.overlay || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '0') {
+  throw new Error('Google sign-in control was not ready while the city remained hidden: ' + JSON.stringify(bridgeSurface));
 }
+// Playwright performs a real pointer hit-test for this click; it fails if the
+// Google control is covered or outside the tappable launcher viewport.
+await page.locator('#mshin-google-render-button button').click({ timeout: 10000 });
+await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockButtonClicked === true, null, { timeout: 5000, polling: 50 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
