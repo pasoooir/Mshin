@@ -86,6 +86,8 @@ var _road_preview_materials: Dictionary = {}
 
 static var _shared_asphalt_material: StandardMaterial3D
 var _weather_surface_tween: Tween
+var _snow_coverage := 0.0
+var _current_weather_surface := "clear"
 static var _shared_sidewalk_material: StandardMaterial3D
 static var _shared_curb_material: StandardMaterial3D
 static var _shared_yellow_material: StandardMaterial3D
@@ -1511,19 +1513,26 @@ func _get_asphalt_material() -> StandardMaterial3D:
 
 
 func set_snow_coverage(amount: float) -> void:
-	var coverage := clampf(amount, 0.0, 1.0)
+	_snow_coverage = clampf(amount, 0.0, 1.0)
 	var snow_color := Color("#DDE8ED")
+	var asphalt_base := Color.WHITE
+	match _current_weather_surface:
+		"rain":
+			asphalt_base = Color("#AEBBC4")
+		"snow":
+			asphalt_base = Color("#D6E0E7")
 	var asphalt := _get_asphalt_material()
 	var sidewalk := _get_sidewalk_material()
 	var curb := _get_curb_material()
 	# Keep vehicle lanes legible: asphalt receives a thin, partial dusting.
-	asphalt.albedo_color = Color.WHITE.lerp(snow_color, coverage * 0.28)
+	asphalt.albedo_color = asphalt_base.lerp(snow_color, _snow_coverage * 0.28)
 	# Exposed pedestrian paving and curb tops retain substantially more snow.
-	sidewalk.albedo_color = Color.WHITE.lerp(snow_color, coverage * 0.88)
-	curb.albedo_color = Color(0.72, 0.73, 0.69).lerp(snow_color, coverage * 0.62)
+	sidewalk.albedo_color = Color.WHITE.lerp(snow_color, _snow_coverage * 0.88)
+	curb.albedo_color = Color(0.72, 0.73, 0.69).lerp(snow_color, _snow_coverage * 0.62)
 
 
 func set_weather_surface_state(weather: String) -> void:
+	_current_weather_surface = weather
 	var material := _get_asphalt_material()
 	var target_color := Color.WHITE
 	var target_roughness := 0.97
@@ -1542,17 +1551,16 @@ func set_weather_surface_state(weather: String) -> void:
 			target_roughness = 0.88
 			target_specular = 0.28
 			transition_seconds = 5.0
+	material.albedo_color = target_color.lerp(Color("#DDE8ED"), _snow_coverage * 0.28)
 	if is_instance_valid(_weather_surface_tween) and _weather_surface_tween.is_running():
 		_weather_surface_tween.kill()
 	if is_inside_tree():
 		_weather_surface_tween = create_tween()
 		_weather_surface_tween.set_parallel(true)
-		_weather_surface_tween.tween_property(material, "albedo_color", target_color, transition_seconds)
 		_weather_surface_tween.tween_property(material, "roughness", target_roughness, transition_seconds)
 		_weather_surface_tween.tween_property(material, "metallic", target_metallic, transition_seconds)
 		_weather_surface_tween.tween_property(material, "metallic_specular", target_specular, transition_seconds)
 	else:
-		material.albedo_color = target_color
 		material.roughness = target_roughness
 		material.metallic = target_metallic
 		material.metallic_specular = target_specular
