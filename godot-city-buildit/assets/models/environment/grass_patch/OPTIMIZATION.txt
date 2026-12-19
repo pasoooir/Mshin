@@ -1,6 +1,6 @@
 Generated from assets/3d/Textures/scene.gltf + scene.bin.
 The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.
-64 evenly sampled source grass meshes are translated into an 8 m cluster after hierarchy transforms are baked; individual blade geometry/material are preserved.
+64 evenly sampled source grass meshes are world-transform-baked into one 8 m cluster; blade size, orientation and material are preserved.
 The source grass base-color uses the repository's existing Grass.png texture.
 Vertices: 1024
 Primitives: 1
