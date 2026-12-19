@@ -467,6 +467,8 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 
 
 func _build_grass_terrain() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var previous := get_node_or_null("GrassTerrain")
 	if is_instance_valid(previous):
 		previous.free()
