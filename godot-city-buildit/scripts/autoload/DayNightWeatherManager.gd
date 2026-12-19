@@ -65,6 +65,7 @@ var _weather_effects: Node
 var _celestial_visuals: Node
 var current_weather: String = "clear"
 var _weather_acceptance_state_published := false
+var _weather_acceptance_override_active := false
 var _weather_rng := RandomNumberGenerator.new()
 var _weather_rng_initialized := false
 var _simulation_elapsed_hours := 0.0
@@ -98,22 +99,27 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var requested_time: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_time')", true)
 		if requested_time is String and requested_time.is_valid_float():
+			_weather_acceptance_override_active = true
 			game_time_hours = fposmod(float(requested_time), 24.0)
 			cycle_enabled = false
 		# Deterministic weather selection is restricted to explicit browser
 		# acceptance URLs. Normal game sessions retain the clear default.
 		var requested_weather: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_weather')", true)
 		if requested_weather is String and ["clear", "rain", "snow", "fog"].has(requested_weather.to_lower()):
+			_weather_acceptance_override_active = true
 			current_weather = requested_weather.to_lower()
 			weather_scheduler_enabled = false
 		var requested_snow_cover: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_cover')", true)
 		if requested_snow_cover is String and requested_snow_cover.is_valid_float():
+			_weather_acceptance_override_active = true
 			_snow_cover = clampf(float(requested_snow_cover), 0.0, 1.0)
 		var requested_intensity: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_precipitation_intensity')", true)
 		if requested_intensity is String and requested_intensity.is_valid_float():
+			_weather_acceptance_override_active = true
 			_precipitation_intensity = clampf(float(requested_intensity), 0.0, 1.0)
 		var snow_accumulation_acceptance: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_accumulation_acceptance')", true)
 		if snow_accumulation_acceptance == "1":
+			_weather_acceptance_override_active = true
 			cycle_enabled = true
 			calendar_start_month = 12
 			calendar_start_day = 20
@@ -128,6 +134,7 @@ func _ready() -> void:
 			_next_weather_check_hours = _simulation_elapsed_hours + 1000.0
 		var snow_melt_acceptance: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_melt_acceptance')", true)
 		if snow_melt_acceptance == "1":
+			_weather_acceptance_override_active = true
 			cycle_enabled = true
 			calendar_start_month = 6
 			calendar_start_day = 1
@@ -487,6 +494,13 @@ func to_save_dict() -> Dictionary:
 func from_save_dict(data: Dictionary) -> void:
 	if data.is_empty():
 		return
+	if _weather_acceptance_override_active:
+		# Browser acceptance query values must win over the persisted city clock
+		# and weather snapshot so each screenshot exercises its requested state.
+		_apply_weather_surface_state(current_weather)
+		_publish_snow_coverage()
+		_apply_weather_effects(current_weather)
+		return
 	_simulation_elapsed_hours = maxf(0.0, float(data.get("simulation_elapsed_hours", 0.0)))
 	game_time_hours = fposmod(float(data.get("game_time_hours", game_time_hours)), 24.0)
 	_calendar_day_index = maxi(0, int(data.get("calendar_day_index", 0)))
@@ -692,6 +706,7 @@ func _apply_time_of_day() -> void:
 				snow_particle_count = snow_particle_node.amount
 		var weather_state := {
 			"weather": current_weather,
+			"game_time_hours": game_time_hours,
 			"snow_cover": _snow_cover,
 			"season_date": get_calendar_date(),
 			"rain_emitting": rain_emitting,
