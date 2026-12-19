@@ -1747,6 +1747,25 @@ for contract in [
 if "frame.contentDocument" in launcher_source or "gameDocument.createElement" in launcher_source:
     errors.append("Google account chooser must render in the top-level launcher, not inside the Godot iframe.")
 for contract in [
+    "SIGN IN TO PLAY",
+    "mshin-authenticated",
+    "mshin-auth-failed",
+    "frame.style.opacity = '0'",
+    "frame.style.pointerEvents = 'none'",
+    "if (landing) landing.remove()",
+]:
+    if contract not in launcher_source:
+        errors.append(f"Mandatory pre-game Google login gate is missing: {contract}")
+if 'id="direct-link"' in launcher_source or "OPEN GAME DIRECTLY" in launcher_source:
+    errors.append("The launcher must not expose a guest/direct-play bypass around mandatory Google sign-in.")
+for contract in [
+    'call_deferred("begin_google_sign_in", false)',
+    'func _notify_web_login_gate(authenticated: bool) -> void:',
+    '"mshin-authenticated" if authenticated else "mshin-auth-failed"',
+]:
+    if contract not in player_account_manager_source:
+        errors.append(f"Mandatory Google login gate callback is missing: {contract}")
+for contract in [
     "window.parent.postMessage({",
     'type: "mshin-google-auth-request"',
     'data.type !== "mshin-google-auth-response"',
