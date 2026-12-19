@@ -739,6 +739,7 @@ func _apply_time_of_day() -> void:
 				rain_particle_count = rain_particle_node.amount
 			if is_instance_valid(snow_particle_node):
 				snow_particle_count = snow_particle_node.amount
+		var precipitation_visuals: Dictionary = _weather_effects.call("get_visual_diagnostics") if is_instance_valid(_weather_effects) and _weather_effects.has_method("get_visual_diagnostics") else {}
 		var weather_state := {
 			"weather": current_weather,
 			"game_time_hours": game_time_hours,
@@ -750,7 +751,8 @@ func _apply_time_of_day() -> void:
 			"precipitation_intensity": _precipitation_intensity,
 			"weather_phase": _weather_phase,
 			"rain_particle_count": rain_particle_count,
-			"snow_particle_count": snow_particle_count
+			"snow_particle_count": snow_particle_count,
+			"precipitation_visuals": precipitation_visuals
 		}
 		# Publish on every WebGL build, not only after a second URL query check.
 		# This keeps the browser acceptance probe independent from URL parsing.
