@@ -300,11 +300,13 @@ test("two authenticated player IDs keep independent city JSON and revisions", as
   const { coordinator, files, writes } = setup();
   const playerAState = {
     game: { city_name: "Alpha Harbor", level: 8 },
+    economy: { simoleons: 100, sim_cash: 0 },
     roads: [[1, 2, 1]],
     buildings: [{ id: "alpha-home", type: "residential_1" }]
   };
   const playerBState = {
     game: { city_name: "Beta Bay", level: 3 },
+    economy: { simoleons: 1000, sim_cash: 0 },
     roads: [[9, 8, 2]],
     buildings: [{ id: "beta-home", type: "residential_2" }]
   };
