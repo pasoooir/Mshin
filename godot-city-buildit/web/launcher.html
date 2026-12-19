@@ -170,6 +170,8 @@
         }
       });
 
+      play.addEventListener('click', () => location.reload());
+
       // Start loading immediately. The game remains invisible and non-interactive
       // while Godot imports/restores the city; Google sign-in is requested by
       // GameBootstrap only after all world and foliage resources are ready.
