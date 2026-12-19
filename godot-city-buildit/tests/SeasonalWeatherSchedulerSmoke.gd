@@ -3,6 +3,7 @@ extends SceneTree
 const WeatherManagerScript = preload("res://scripts/autoload/DayNightWeatherManager.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
+const BuildingScript = preload("res://scripts/buildings/Building.gd")
 
 var _failed := false
 
@@ -196,6 +197,21 @@ func _initialize() -> void:
 	_assert(foliage_shader.contains("snow_coverage") and foliage_shader.contains("snow_surface_mask"), "Tree, shrub and grass shaders must snow-cover upward-facing foliage surfaces")
 	_assert(roof_shader.contains("MODEL_NORMAL_MATRIX") and roof_shader.contains("snow_surface_mask"), "Roof snow overlay must be surface-orientation aware")
 	_assert(foliage_source.contains("set_snow_coverage") and building_source.contains("mshin_surface_type") and building_source.contains("material_overlay"), "Live vegetation and roof renderers must receive accumulated snow")
+
+	var building = BuildingScript.new()
+	var roof_root := Node3D.new()
+	var roof_mesh := MeshInstance3D.new()
+	var roof_material := StandardMaterial3D.new()
+	roof_material.set_meta("mshin_surface_type", "roof")
+	roof_mesh.material_override = roof_material
+	roof_root.add_child(roof_mesh)
+	building.set("mesh_root", roof_root)
+	building.call("set_snow_coverage", 0.65)
+	_assert(roof_mesh.material_overlay is ShaderMaterial, "Upward-facing building roof must receive the snow overlay")
+	building.call("set_snow_coverage", 0.0)
+	_assert(roof_mesh.material_overlay == null, "Roof snow overlay must be removed after complete melting")
+	building.free()
+	roof_root.free()
 
 	var roads = RoadSystemScript.new()
 	roads.call("set_snow_coverage", 0.65)
