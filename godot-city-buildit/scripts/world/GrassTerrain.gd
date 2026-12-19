@@ -48,8 +48,9 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
 
   surface_material = imported_material.duplicate() as StandardMaterial3D
   surface_material.resource_name = "MshinGrassSurface"
-  surface_material.albedo_color = Color.WHITE
-  surface_material.roughness = 0.92
+  surface_material.albedo_texture = null
+  surface_material.albedo_color = Color("#82B85A")
+  surface_material.roughness = 0.96
   surface_material.metallic = 0.0
   surface_material.cull_mode = BaseMaterial3D.CULL_DISABLED
   surface_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -89,13 +90,7 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
   var columns := maxi(1, ceili(max_land_width / bounds.size.x))
 
   var transforms: Array[Transform3D] = []
-  var exclusion_samples := [
-    Vector2.ZERO,
-    Vector2(-0.44, -0.44),
-    Vector2(-0.44, 0.44),
-    Vector2(0.44, -0.44),
-    Vector2(0.44, 0.44)
-  ]
+  var exclusion_samples := [Vector2.ZERO]
   for row in range(rows):
     var center_z := -half_depth + (float(row) + 0.5) * cell_depth
     var coast_x := row_coastlines[row]
