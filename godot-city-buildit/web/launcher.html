@@ -78,6 +78,8 @@
         return googleIdentityPromise;
       };
 
+      // Google Identity Services and its account chooser remain in the top-level launcher document.
+      // The Godot iframe only sends readiness and nonce-bound credential messages.
       const ensureGoogleSignInOverlay = () => {
         let overlay = document.getElementById('mshin-google-signin-overlay');
         if (overlay) return {
