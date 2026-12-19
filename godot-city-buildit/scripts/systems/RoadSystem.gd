@@ -103,6 +103,10 @@ func _ready() -> void:
 	_road_preview_root.name = "RoadPlacementPreview"
 	_road_preview_root.visible = false
 	add_child(_road_preview_root)
+	var weather_manager := _get_optional_autoload("DayNightWeatherManager")
+	if is_instance_valid(weather_manager):
+		set_weather_surface_state(str(weather_manager.get("current_weather")))
+		set_snow_coverage(float(weather_manager.call("get_snow_coverage")))
 	print("[RoadSystem] Ready")
 
 func _exit_tree() -> void:
