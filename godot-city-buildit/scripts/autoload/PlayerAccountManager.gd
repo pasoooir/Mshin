@@ -725,24 +725,12 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 func _notify_web_login_unavailable() -> void:
 	if not OS.has_feature("web"):
 		return
-	var window := JavaScriptBridge.get_interface("window")
-	if window == null:
-		return
-	var parent_window = window.get("parent")
-	if parent_window == null:
-		return
-	parent_window.call("postMessage", {"type": "mshin-google-auth-unavailable"}, window.get("location").get("origin"))
+	JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-google-auth-unavailable'}, window.location.origin);")
 
 
 func _notify_web_login_gate(authenticated: bool) -> void:
 	if not OS.has_feature("web"):
 		return
-	var window := JavaScriptBridge.get_interface("window")
-	if window == null:
-		return
-	var parent_window = window.get("parent")
-	if parent_window == null:
-		return
 	var message_type := "mshin-authenticated" if authenticated else "mshin-auth-failed"
-	parent_window.call("postMessage", {"type": message_type}, window.get("location").get("origin"))
+	JavaScriptBridge.eval("window.parent.postMessage({type:%s}, window.location.origin);" % JSON.stringify(message_type))
 
