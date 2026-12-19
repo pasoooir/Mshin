@@ -25,6 +25,9 @@ func build(world_presentation: Node3D) -> void:
 	_world_presentation = world_presentation
 	_configure_environment()
 	_create_mountain_backdrop()
+	var weather_manager := _get_weather_manager()
+	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
+		set_snow_coverage(float(weather_manager.call("get_snow_coverage")))
 
 
 func _configure_environment() -> void:
