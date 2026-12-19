@@ -404,34 +404,59 @@ func _rebuild_locked_land_foliage() -> void:
 
 
 func _build_terrain(rebuild_coastal_water: bool = true) -> void:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
-	for z_index in range(divisions):
-		var z0 := -TERRAIN_HALF_DEPTH + (float(z_index) / divisions) * TERRAIN_HALF_DEPTH * 2.0
-		var z1 := -TERRAIN_HALF_DEPTH + (float(z_index + 1) / divisions) * TERRAIN_HALF_DEPTH * 2.0
-		var coast0 := _coastline(z0)
-		var coast1 := _coastline(z1)
-		for x_index in range(divisions):
-			var u0 := float(x_index) / divisions
-			var u1 := float(x_index + 1) / divisions
-			var x00 := lerpf(TERRAIN_LEFT, coast0, u0)
-			var x10 := lerpf(TERRAIN_LEFT, coast0, u1)
-			var x01 := lerpf(TERRAIN_LEFT, coast1, u0)
-			var x11 := lerpf(TERRAIN_LEFT, coast1, u1)
-			_add_terrain_vertex(surface, Vector3(x00, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
-			_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
-			_add_terrain_vertex(surface, Vector3(x11, 0.0, z1))
-	surface.generate_normals()
-	var terrain := MeshInstance3D.new()
+	# Replace the procedural flat green ground with the supplied authored grass field.
+	# The imported scene contains thousands of grass patches arranged across a
+	# roughly 200 x 200 m footprint; scale it to cover the full playable land area.
+	var terrain := Node3D.new()
 	terrain.name = "NaturalTerrain"
-	terrain.mesh = surface.commit()
-	_terrain_material = _create_natural_ground_material()
-	terrain.material_override = _terrain_material
-	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var grass_scene := load("res://assets/3d/Textures/scene.gltf") as PackedScene
+	if grass_scene != null:
+		var grass_field := grass_scene.instantiate() as Node3D
+		grass_field.name = "AuthoredGrassField"
+		grass_field.position = Vector3(-155.0, 0.0, 0.0)
+		grass_field.scale = Vector3(3.2, 3.2, 3.2)
+		terrain.add_child(grass_field)
+		# Share one textured material across grass patches so seasonal snow tint
+		# remains controllable without creating thousands of material instances.
+		_terrain_material = StandardMaterial3D.new()
+		_terrain_material.albedo_texture = load("res://assets/3d/Textures/Grass.png") as Texture2D
+		_terrain_material.albedo_color = Color("#4A7C59")
+		_terrain_material.roughness = 1.0
+		for patch in grass_field.find_children("*", "MeshInstance3D", true, false):
+			if patch.name.contains("_grass_"):
+				(patch as MeshInstance3D).material_override = _terrain_material
+		terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		push_error("[WorldPresentation] Authored grass scene failed to load; using safe procedural ground fallback")
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
+		for z_index in range(divisions):
+			var z0 := -TERRAIN_HALF_DEPTH + (float(z_index) / divisions) * TERRAIN_HALF_DEPTH * 2.0
+			var z1 := -TERRAIN_HALF_DEPTH + (float(z_index + 1) / divisions) * TERRAIN_HALF_DEPTH * 2.0
+			var coast0 := _coastline(z0)
+			var coast1 := _coastline(z1)
+			for x_index in range(divisions):
+				var u0 := float(x_index) / divisions
+				var u1 := float(x_index + 1) / divisions
+				var x00 := lerpf(TERRAIN_LEFT, coast0, u0)
+				var x10 := lerpf(TERRAIN_LEFT, coast0, u1)
+				var x01 := lerpf(TERRAIN_LEFT, coast1, u0)
+				var x11 := lerpf(TERRAIN_LEFT, coast1, u1)
+				_add_terrain_vertex(surface, Vector3(x00, 0.0, z0))
+				_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
+				_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
+				_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
+				_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
+				_add_terrain_vertex(surface, Vector3(x11, 0.0, z1))
+		surface.generate_normals()
+		var fallback_mesh := MeshInstance3D.new()
+		fallback_mesh.name = "ProceduralGroundFallback"
+		fallback_mesh.mesh = surface.commit()
+		_terrain_material = _create_natural_ground_material()
+		fallback_mesh.material_override = _terrain_material
+		fallback_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		terrain.add_child(fallback_mesh)
 	add_child(terrain)
 	var weather_manager := _get_weather_manager()
 	if is_instance_valid(weather_manager) and weather_manager.has_method("get_snow_coverage"):
