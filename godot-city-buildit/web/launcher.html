@@ -34,8 +34,8 @@
       <div class="city" aria-hidden="true">🏙️</div>
       <h1>PASOO CITY BUILD IT</h1>
       <p id="login-copy">Sign in with Google to access your city. Your progress is saved to your own account.</p>
-      <button id="play" type="button">▶ &nbsp; SIGN IN TO PLAY</button>
-      <span class="hint" id="hint">Google sign-in is required before entering the city.</span>
+      <button id="play" type="button" disabled>LOADING CITY RESOURCES…</button>
+      <span class="hint" id="hint">Google account selection will appear automatically when the city is ready.</span>
     </section>
   </main>
   <script>
@@ -170,49 +170,24 @@
         }
       });
 
-      play.addEventListener('click', () => {
-        if (document.getElementById('game-frame')) {
-          location.reload();
-          return;
-        }
-        // Load the game behind the mandatory sign-in screen. It remains hidden
-        // and non-interactive until Cloudflare accepts the Google ID token.
-        play.disabled = true;
-        play.textContent = 'WAITING FOR GOOGLE…';
-        hint.textContent = 'Complete Google sign-in to unlock your city.';
+      // Start loading immediately. The game remains invisible and non-interactive
+      // while Godot imports/restores the city; Google sign-in is requested by
+      // GameBootstrap only after all world and foliage resources are ready.
+      const frame = document.createElement('iframe');
+      frame.id = 'game-frame';
+      frame.title = 'Pasoo City BuildIt';
+      frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
+      frame.allowFullscreen = true;
+      const targetUrl = new URL(gameUrl, location.href);
+      // Preserve deterministic acceptance flags when the launcher is opened by CI.
+      new URLSearchParams(location.search).forEach((value, key) => targetUrl.searchParams.set(key, value));
+      frame.src = targetUrl.toString();
+      frame.style.opacity = '0';
+      frame.style.pointerEvents = 'none';
+      frame.style.transition = 'opacity 180ms ease';
+      document.body.appendChild(frame);
+      hint.textContent = 'Loading city resources. Google sign-in will appear automatically when ready.';
 
-        let fullscreenRequest = null;
-        try {
-          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-            fullscreenRequest = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-          }
-        } catch (_) { /* Fullscreen is optional. */ }
-
-        const frame = document.createElement('iframe');
-        frame.id = 'game-frame';
-        frame.title = 'Pasoo City BuildIt';
-        frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
-        frame.allowFullscreen = true;
-        frame.src = gameUrl;
-        frame.style.opacity = '0';
-        frame.style.pointerEvents = 'none';
-        frame.style.transition = 'opacity 180ms ease';
-        document.body.appendChild(frame);
-
-        const lockLandscape = () => {
-          try {
-            if (screen.orientation && screen.orientation.lock) {
-              const result = screen.orientation.lock('landscape');
-              if (result && typeof result.catch === 'function') result.catch(() => {});
-            }
-          } catch (_) { /* Orientation lock is optional. */ }
-        };
-        if (fullscreenRequest && typeof fullscreenRequest.then === 'function') {
-          fullscreenRequest.then(lockLandscape).catch(() => {});
-        } else {
-          lockLandscape();
-        }
-      });
     })();
   </script>
 </body>
