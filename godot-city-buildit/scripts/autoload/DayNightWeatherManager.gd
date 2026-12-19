@@ -654,7 +654,6 @@ func _apply_time_of_day() -> void:
 			"rain_emitting": rain_emitting,
 			"snow_emitting": snow_emitting,
 			"fog_density": _environment.fog_density,
-			"snow_cover": _snow_cover,
 			"precipitation_intensity": _precipitation_intensity,
 			"rain_particle_count": int(_weather_effects.get_node("RainParticles").amount) if is_instance_valid(_weather_effects) and is_instance_valid(_weather_effects.get_node_or_null("RainParticles")) else 0,
 			"snow_particle_count": int(_weather_effects.get_node("SnowParticles").amount) if is_instance_valid(_weather_effects) and is_instance_valid(_weather_effects.get_node_or_null("SnowParticles")) else 0
