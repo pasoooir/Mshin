@@ -721,7 +721,7 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 			authentication_feedback.emit(failure_message, false)
 
 func _notify_web_login_gate(authenticated: bool) -> void:
-	if not OS.has_feature("web") or window_is_not_embedded():
+	if not OS.has_feature("web"):
 		return
 	var window := JavaScriptBridge.get_interface("window")
 	if window == null:
@@ -732,8 +732,3 @@ func _notify_web_login_gate(authenticated: bool) -> void:
 	var message_type := "mshin-authenticated" if authenticated else "mshin-auth-failed"
 	parent_window.call("postMessage", {"type": message_type}, window.get("location").get("origin"))
 
-func window_is_not_embedded() -> bool:
-	var window := JavaScriptBridge.get_interface("window")
-	if window == null:
-		return true
-	return window.get("parent") == window
