@@ -1551,16 +1551,18 @@ func set_weather_surface_state(weather: String) -> void:
 			target_roughness = 0.88
 			target_specular = 0.28
 			transition_seconds = 5.0
-	material.albedo_color = target_color.lerp(Color("#DDE8ED"), _snow_coverage * 0.28)
+	var target_albedo := target_color.lerp(Color("#DDE8ED"), _snow_coverage * 0.28)
 	if is_instance_valid(_weather_surface_tween) and _weather_surface_tween.is_running():
 		_weather_surface_tween.kill()
 	if is_inside_tree():
 		_weather_surface_tween = create_tween()
 		_weather_surface_tween.set_parallel(true)
+		_weather_surface_tween.tween_property(material, "albedo_color", target_albedo, transition_seconds)
 		_weather_surface_tween.tween_property(material, "roughness", target_roughness, transition_seconds)
 		_weather_surface_tween.tween_property(material, "metallic", target_metallic, transition_seconds)
 		_weather_surface_tween.tween_property(material, "metallic_specular", target_specular, transition_seconds)
 	else:
+		material.albedo_color = target_albedo
 		material.roughness = target_roughness
 		material.metallic = target_metallic
 		material.metallic_specular = target_specular
