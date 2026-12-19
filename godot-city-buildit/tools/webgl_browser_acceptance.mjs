@@ -69,22 +69,6 @@ try {
 // game canvas directly. page.screenshot() invokes SwiftShader's
 // compositor readback and can hang for 30s on hosted Linux runners.
 await page.addInitScript(() => {
-  // Keep the real nonce request path deterministic in CI while deliberately
-  // holding its response until the test has observed the immediate login UI.
-  const nativeFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => {
-    const url = typeof input === 'string' ? input : input?.url || '';
-    if (url.endsWith('/v1/auth/nonce')) {
-      window.__mshinNonceFetchStarted = true;
-      return new Promise(resolve => {
-        window.__mshinResolveNonce = () => resolve(new Response(JSON.stringify({ nonce: 'B'.repeat(43) }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        }));
-      });
-    }
-    return nativeFetch(input, init);
-  };
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function(type, options) {
     if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
@@ -129,6 +113,27 @@ page.on('console', message => {
 });
 page.on('requestfailed', request => console.log('[desktop request failed] ' + request.url() + ' ' + (request.failure()?.errorText ?? 'unknown')));
 stageLog('navigating to launcher');
+let releaseNonceResponse;
+let nonceRequestSeen = false;
+let markNonceRequestSeen;
+const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
+const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
+  nonceRequestSeen = true;
+  markNonceRequestSeen();
+  await nonceResponseGate;
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    headers: {
+      'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin'
+    },
+    body: JSON.stringify({ nonce: 'B'.repeat(43) })
+  });
+});
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
 stageLog('launcher DOM ready');
 stageLog('waiting for automatic game resource loading');
@@ -145,6 +150,10 @@ await page.waitForFunction(() => {
     && !!overlay && subtitle?.textContent === 'Preparing secure Google sign-in…'
     && frame?.style.opacity === '0';
 }, null, { timeout: 180000, polling: 100 });
+await Promise.race([
+  nonceRequestObserved,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Secure nonce request did not start after city readiness')), 15000))
+]);
 const initialLoginTiming = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
@@ -153,20 +162,16 @@ const initialLoginTiming = await page.evaluate(() => {
     cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100),
     overlay: !!overlay,
     placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
-    iframeOpacity: frame?.style.opacity,
-    nonceFetchStarted: !!frame?.contentWindow?.__mshinNonceFetchStarted
+    iframeOpacity: frame?.style.opacity
   };
 });
 if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
-    || initialLoginTiming.iframeOpacity !== '0' || !initialLoginTiming.nonceFetchStarted) {
+    || initialLoginTiming.iframeOpacity !== '0' || !nonceRequestSeen) {
   throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
-stageLog('login surface displayed immediately after city resources completed; nonce request is still pending');
-await page.evaluate(() => {
-  const frame = document.getElementById('game-frame');
-  frame?.contentWindow?.__mshinResolveNonce?.();
-});
+stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
+releaseNonceResponse();
 await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
 stageLog('Google account chooser became available after secure nonce initialization');
 // CI visual acceptance uses a synthetic authenticated event to unlock the
