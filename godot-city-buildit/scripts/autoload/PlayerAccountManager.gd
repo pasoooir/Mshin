@@ -23,10 +23,10 @@ var _last_auth_error: String = ""
 var _last_login_reward_error: String = ""
 
 func _ready() -> void:
-	# The web launcher keeps the game hidden until this mandatory sign-in succeeds.
-	# Always request an explicit Google account selection instead of allowing guest play.
-	if OS.has_feature("web"):
-		call_deferred("begin_google_sign_in", false)
+	# Web sign-in is started by GameBootstrap only after every city resource,
+	# save and procedural presentation stage has completed. The launcher keeps
+	# this scene hidden until the account is authenticated.
+	pass
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
