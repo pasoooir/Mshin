@@ -2,6 +2,7 @@ extends SceneTree
 
 const WeatherManagerScript = preload("res://scripts/autoload/DayNightWeatherManager.gd")
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 
 var _failed := false
 
@@ -118,6 +119,12 @@ func _initialize() -> void:
 	var snow_before_melt := restored._snow_cover
 	restored._update_weather_scheduler(1.0)
 	_assert(restored._snow_cover < snow_before_melt, "Snow must melt gradually in warm clear weather")
+
+	var roads = RoadSystemScript.new()
+	roads.call("set_snow_coverage", 0.65)
+	var sidewalk_material: StandardMaterial3D = roads.call("get_shared_sidewalk_material")
+	_assert(sidewalk_material.albedo_color.r > Color.WHITE.r * 0.5, "Sidewalk material must receive persistent snow coverage")
+	roads.free()
 
 	var presentation: Node = WorldPresentationScript.new()
 	var terrain_material := StandardMaterial3D.new()
