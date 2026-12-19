@@ -5,8 +5,11 @@ uniform float wind_amplitude = 0.12;
 uniform float wind_frequency = 0.72;
 uniform float gust_strength = 0.28;
 uniform float wind_enabled = 1.0;
+uniform float snow_coverage : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 snow_color : source_color = vec3(0.88, 0.93, 0.96);
 
 varying vec3 instance_tint;
+varying float snow_surface_mask;
 
 void vertex() {
     float phase = INSTANCE_CUSTOM.x * 6.2831853;
@@ -25,10 +28,17 @@ void vertex() {
         * wind_amplitude * 0.22 * species_gain * envelope * wind_enabled;
 
     instance_tint = COLOR.rgb;
+    vec3 world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+    float upward_surface = smoothstep(0.30, 0.78, world_normal.y);
+    float exposed_height = smoothstep(0.36, 0.70, height_weight);
+    float is_grass = step(0.59, species_gain);
+    float grass_tip_mask = smoothstep(0.70, 0.98, height_weight);
+    snow_surface_mask = mix(upward_surface * exposed_height, grass_tip_mask, is_grass);
 }
 
 void fragment() {
-    ALBEDO = instance_tint;
+    float snow_amount = clamp(snow_coverage * snow_surface_mask * 0.94, 0.0, 1.0);
+    ALBEDO = mix(instance_tint, snow_color, snow_amount);
     ROUGHNESS = 0.94;
     SPECULAR = 0.12;
 }
