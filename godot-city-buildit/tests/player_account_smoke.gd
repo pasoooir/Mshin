@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PlayerAccountManagerScript = preload("res://scripts/autoload/PlayerAccountManager.gd")
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -50,7 +52,7 @@ func _run() -> void:
 		"roads": [[1, 2, 1]],
 		"buildings": [{"type": "residential_1", "grid": [3, 4]}]
 	}
-	if not account.should_seed_guest_city(false, guest_snapshot):
+	if not PlayerAccountManagerScript.should_seed_guest_city(false, guest_snapshot):
 		push_error("[PlayerAccountSmoke] A first-time Google profile did not qualify to inherit the saved guest city.")
 		quit(1)
 		return
