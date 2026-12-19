@@ -1,11 +1,21 @@
 extends Node3D
-## Builds a single GPU-instanced grass layer from the optimized source model.
-## The source Soil plane is removed during optimization; existing terrain,
-## roads, plots, buildings, beach and water remain the authoritative surfaces.
+## GPU-instanced grass clusters generated from the supplied GLTF model.
+## The source Soil plane is removed; all existing world surfaces remain authoritative.
 
 const GRASS_MODEL_PATH := "res://assets/models/environment/grass_patch/grass_terrain.glb"
 
 var surface_material: StandardMaterial3D
+var _grass_instance: MultiMeshInstance3D
+
+
+func _ready() -> void:
+  if not GraphicsSettingsManager.quality_changed.is_connected(_on_quality_changed):
+    GraphicsSettingsManager.quality_changed.connect(_on_quality_changed)
+
+
+func _exit_tree() -> void:
+  if GraphicsSettingsManager.quality_changed.is_connected(_on_quality_changed):
+    GraphicsSettingsManager.quality_changed.disconnect(_on_quality_changed)
 
 
 func build(terrain_left: float, half_depth: float, coastline: Callable, quality: String) -> bool:
@@ -26,7 +36,7 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, quality:
   var source_instance := mesh_nodes[0] as MeshInstance3D
   if source_instance.mesh == null or source_instance.mesh.get_surface_count() != 1:
     source.free()
-    push_warning("[GrassTerrain] Optimized grass mesh must contain exactly one material surface")
+    push_warning("[GrassTerrain] Optimized grass cluster must contain one material surface")
     return false
 
   var grass_mesh := source_instance.mesh.duplicate() as ArrayMesh
@@ -46,20 +56,20 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, quality:
   grass_mesh.surface_set_material(0, surface_material)
 
   var source_transform := source_instance.transform
-  var bounds := grass_mesh.get_aabb().transformed(source_transform)
+  var local_bounds := grass_mesh.get_aabb()
+  var bounds := local_bounds.transformed(source_transform)
   source.free()
-  if bounds.size.x < 10.0 or bounds.size.z < 10.0:
-    push_warning("[GrassTerrain] Source grass bounds are unexpectedly small: %s" % str(bounds.size))
+  if bounds.size.x < 6.0 or bounds.size.z < 6.0 or bounds.size.x > 10.0 or bounds.size.z > 10.0:
+    push_warning("[GrassTerrain] Expected an 8 m grass cluster, received bounds %s" % str(bounds.size))
     return false
 
-  var columns := 3
-  var rows := 4
-  var patch_width := bounds.size.x
-  var patch_depth := bounds.size.z
-  var first_z := -half_depth + patch_depth * 0.5
-  var last_z := half_depth - patch_depth * 0.5
-  var z_step := (last_z - first_z) / float(maxi(rows - 1, 1))
-
+  var rows := maxi(1, ceili((half_depth * 2.0) / bounds.size.z))
+  var cell_depth := (half_depth * 2.0) / float(rows)
+  var max_land_width := 0.0
+  for row in range(rows):
+    var z := -half_depth + (float(row) + 0.5) * cell_depth
+    max_land_width = maxf(max_land_width, float(coastline.call(z)) - terrain_left)
+  var columns := maxi(1, ceili(max_land_width / bounds.size.x))
   var multimesh := MultiMesh.new()
   multimesh.transform_format = MultiMesh.TRANSFORM_3D
   multimesh.mesh = grass_mesh
@@ -67,34 +77,46 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, quality:
 
   var instance_index := 0
   for row in range(rows):
-    var center_z := first_z + z_step * float(row)
+    var center_z := -half_depth + (float(row) + 0.5) * cell_depth
     var coast_x := float(coastline.call(center_z))
-    var first_x := terrain_left + patch_width * 0.5
-    var last_x := coast_x - patch_width * 0.5
+    var cell_width := (coast_x - terrain_left) / float(columns)
+    var scale_x := cell_width / bounds.size.x
+    var scale_z := cell_depth / bounds.size.z
+    var basis := Basis.IDENTITY.scaled(Vector3(scale_x, 1.0, scale_z)) * source_transform.basis
     for column in range(columns):
-      var center_x := lerpf(first_x, last_x, float(column) / float(maxi(columns - 1, 1)))
+      var center_x := terrain_left + (float(column) + 0.5) * cell_width
       var target_center := Vector3(center_x, 0.025 + bounds.size.y * 0.5, center_z)
-      var transform := Transform3D(Basis.IDENTITY, target_center - bounds.get_center()) * source_transform
-      multimesh.set_instance_transform(instance_index, transform)
+      var origin := target_center - basis * local_bounds.get_center()
+      multimesh.set_instance_transform(instance_index, Transform3D(basis, origin))
       instance_index += 1
 
-  var grass := MultiMeshInstance3D.new()
-  grass.name = "GrassInstances"
-  grass.multimesh = multimesh
-  grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-  grass.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-  grass.extra_cull_margin = 24.0
-  match quality:
-    "low":
-      grass.visibility_range_end = 420.0
-    "high":
-      grass.visibility_range_end = 1000.0
-    _:
-      grass.visibility_range_end = 720.0
-  add_child(grass)
-  print("[GrassTerrain] Ready: %d instances, %d vertices, bounds=%s" % [
+  _grass_instance = MultiMeshInstance3D.new()
+  _grass_instance.name = "GrassInstances"
+  _grass_instance.multimesh = multimesh
+  _grass_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  _grass_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+  _grass_instance.extra_cull_margin = 24.0
+  add_child(_grass_instance)
+  _apply_quality(quality)
+  print("[GrassTerrain] Ready: %d instances, %d vertices, cluster=%s" % [
     multimesh.instance_count,
     grass_mesh.surface_get_array_len(0),
     str(bounds.size)
   ])
   return true
+
+
+func _on_quality_changed(quality: String, _settings: Dictionary) -> void:
+  _apply_quality(quality)
+
+
+func _apply_quality(quality: String) -> void:
+  if not is_instance_valid(_grass_instance):
+    return
+  match quality:
+    "low":
+      _grass_instance.visibility_range_end = 650.0
+    "high":
+      _grass_instance.visibility_range_end = 1500.0
+    _:
+      _grass_instance.visibility_range_end = 1000.0
