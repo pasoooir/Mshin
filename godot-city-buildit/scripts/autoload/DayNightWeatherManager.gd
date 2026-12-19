@@ -493,7 +493,8 @@ func _apply_weather_effects(weather: String) -> void:
 		_weather_effects.call("configure", _scene_root, _environment)
 	_weather_effects.call("set_weather", weather)
 	if weather in ["rain", "snow"] and _weather_effects.has_method("set_intensity"):
-		_weather_effects.call("set_intensity", maxf(_precipitation_intensity, 0.35))
+		var initial_intensity := _precipitation_intensity if _precipitation_intensity > 0.0 else 0.35
+		_weather_effects.call("set_intensity", initial_intensity)
 
 func _apply_weather_surface_state(weather: String) -> void:
 	if not is_instance_valid(_scene_root):
