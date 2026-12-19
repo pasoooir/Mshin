@@ -25,7 +25,6 @@
       box-shadow: 0 10px 34px #28d6a744; }
     button:disabled { opacity: .7; cursor: wait; }
     .hint { display: block; margin-top: 18px; color: #8eafbf; font-size: 12px; }
-    .fallback { display: inline-block; margin-top: 14px; padding: 10px 18px; font-size: 12px; text-decoration: none; }
     @media (orientation: portrait) { .hint::after { content: " Rotate your phone to landscape for the best experience."; } }
   </style>
 </head>
@@ -34,10 +33,9 @@
     <section class="card">
       <div class="city" aria-hidden="true">🏙️</div>
       <h1>PASOO CITY BUILD IT</h1>
-      <p>Build roads, grow your neighborhood, produce materials and expand your own 3D city.</p>
-      <button id="play" type="button">▶ &nbsp; PLAY MSHIN</button>
-      <span class="hint" id="hint">Designed for mobile landscape · Best experienced in fullscreen</span>
-      <a class="fallback" id="direct-link" href="./game/__GAME_BUILD__/">OPEN GAME DIRECTLY</a>
+      <p id="login-copy">Sign in with Google to access your city. Your progress is saved to your own account.</p>
+      <button id="play" type="button">▶ &nbsp; SIGN IN TO PLAY</button>
+      <span class="hint" id="hint">Google sign-in is required before entering the city.</span>
     </section>
   </main>
   <script>
@@ -98,7 +96,21 @@
         const frame = document.getElementById('game-frame');
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
-        if (!request || request.type !== 'mshin-google-auth-request') return;
+        if (!request || typeof request.type !== 'string') return;
+        if (request.type === 'mshin-authenticated') {
+          const landing = document.getElementById('landing');
+          if (landing) landing.remove();
+          frame.style.opacity = '1';
+          frame.style.pointerEvents = 'auto';
+          return;
+        }
+        if (request.type === 'mshin-auth-failed') {
+          play.disabled = false;
+          play.textContent = 'RELOAD TO TRY AGAIN';
+          hint.textContent = 'Sign-in was not completed. Reload to retry; the city remains locked.';
+          return;
+        }
+        if (request.type !== 'mshin-google-auth-request') return;
         if (request.clientId !== GOOGLE_CLIENT_ID || typeof request.nonce !== 'string' || !/^[A-Za-z0-9_-]{40,60}$/.test(request.nonce)) return;
         if (activeGoogleNonce) finishGoogleSignIn(frame, activeGoogleNonce, null);
         const nonce = request.nonce;
@@ -140,12 +152,7 @@
           subtitle.style.cssText = 'font:14px system-ui,sans-serif;color:#c8dced;text-align:center;max-width:290px;';
           const button = document.createElement('div');
           button.id = 'mshin-google-render-button';
-          const cancel = document.createElement('button');
-          cancel.type = 'button';
-          cancel.textContent = 'Cancel';
-          cancel.style.cssText = 'border:0;border-radius:12px;padding:9px 20px;background:rgba(255,255,255,.10);color:#d8ebf7;font:600 14px system-ui,sans-serif;cursor:pointer;';
-          cancel.addEventListener('click', () => finishGoogleSignIn(frame, nonce, null));
-          card.append(heading, subtitle, button, cancel);
+          card.append(heading, subtitle, button);
           overlay.appendChild(card);
           document.body.appendChild(overlay);
           window.google.accounts.id.renderButton(button, {
@@ -164,20 +171,22 @@
       });
 
       play.addEventListener('click', () => {
-        // Launch immediately from the trusted tap. Do not await fullscreen or
-        // orientation APIs before creating the game frame: on some Android
-        // browsers those promises can be delayed or never settle.
+        if (document.getElementById('game-frame')) {
+          location.reload();
+          return;
+        }
+        // Load the game behind the mandatory sign-in screen. It remains hidden
+        // and non-interactive until Cloudflare accepts the Google ID token.
         play.disabled = true;
-        play.textContent = 'LOADING CITY…';
-        hint.textContent = 'Starting your city…';
+        play.textContent = 'WAITING FOR GOOGLE…';
+        hint.textContent = 'Complete Google sign-in to unlock your city.';
 
-        // Request fullscreen synchronously while the tap activation is valid.
         let fullscreenRequest = null;
         try {
           if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
             fullscreenRequest = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
           }
-        } catch (_) { /* Fullscreen is optional; never block game launch. */ }
+        } catch (_) { /* Fullscreen is optional. */ }
 
         const frame = document.createElement('iframe');
         frame.id = 'game-frame';
@@ -185,18 +194,18 @@
         frame.allow = 'fullscreen; autoplay; gamepad; identity-credentials-get';
         frame.allowFullscreen = true;
         frame.src = gameUrl;
-        document.body.replaceChildren(frame);
-        document.documentElement.style.background = '#071b2b';
-        document.body.style.background = '#071b2b';
+        frame.style.opacity = '0';
+        frame.style.pointerEvents = 'none';
+        frame.style.transition = 'opacity 180ms ease';
+        document.body.appendChild(frame);
 
-        // Orientation lock is best-effort and must not gate iframe creation.
         const lockLandscape = () => {
           try {
             if (screen.orientation && screen.orientation.lock) {
               const result = screen.orientation.lock('landscape');
               if (result && typeof result.catch === 'function') result.catch(() => {});
             }
-          } catch (_) { /* iOS Safari and restricted browsers may not support it. */ }
+          } catch (_) { /* Orientation lock is optional. */ }
         };
         if (fullscreenRequest && typeof fullscreenRequest.then === 'function') {
           fullscreenRequest.then(lockLandscape).catch(() => {});

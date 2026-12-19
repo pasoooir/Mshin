@@ -23,9 +23,10 @@ var _last_auth_error: String = ""
 var _last_login_reward_error: String = ""
 
 func _ready() -> void:
-	var preferences := ConfigFile.new()
-	if preferences.load("user://account_session.cfg") == OK and bool(preferences.get_value("account", "google_auto_sign_in", false)):
-		call_deferred("begin_google_sign_in", true)
+	# The web launcher keeps the game hidden until this mandatory sign-in succeeds.
+	# Always request an explicit Google account selection instead of allowing guest play.
+	if OS.has_feature("web"):
+		call_deferred("begin_google_sign_in", false)
 
 func _set_google_auto_sign_in(enabled: bool) -> void:
 	var preferences := ConfigFile.new()
@@ -690,11 +691,13 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 	var silent_attempt := bool(_google_pending_nonces[nonce])
 	_google_pending_nonces.erase(nonce)
 	if id_token.is_empty():
+		_notify_web_login_gate(false)
 		if not silent_attempt:
-			authentication_feedback.emit("Google sign-in was cancelled. You can try again whenever you're ready.", false)
+			authentication_feedback.emit("Google sign-in was cancelled. Reload the page to try again.", false)
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	if success:
+		_notify_web_login_gate(true)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
@@ -711,6 +714,21 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		authentication_feedback.emit("Signed in as Mayor #%d%s" % [player_id, reward_message], true)
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
-	elif not silent_attempt:
-		var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please try again."
-		authentication_feedback.emit(failure_message, false)
+	else:
+		_notify_web_login_gate(false)
+		if not silent_attempt:
+			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
+			authentication_feedback.emit(failure_message, false)
+
+func _notify_web_login_gate(authenticated: bool) -> void:
+	if not OS.has_feature("web"):
+		return
+	var window := JavaScriptBridge.get_interface("window")
+	if window == null:
+		return
+	var parent_window = window.get("parent")
+	if parent_window == null:
+		return
+	var message_type := "mshin-authenticated" if authenticated else "mshin-auth-failed"
+	parent_window.call("postMessage", {"type": message_type}, window.get("location").get("origin"))
+
