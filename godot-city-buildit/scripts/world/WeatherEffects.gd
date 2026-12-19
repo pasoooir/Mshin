@@ -19,6 +19,7 @@ var _snow_material: StandardMaterial3D
 var _transition: Tween
 var _rain_base_amount := RAIN_AMOUNT
 var _snow_base_amount := SNOW_AMOUNT
+var _weather_clock := 0.0
 
 func configure(scene_root: Node, environment: Environment) -> void:
 	_environment = environment
@@ -39,7 +40,14 @@ func configure(scene_root: Node, environment: Environment) -> void:
 	add_child(_rain)
 	add_child(_snow)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_weather_clock += delta
+	var wind_x := sin(_weather_clock * 0.13) * 0.24
+	var wind_z := cos(_weather_clock * 0.09) * 0.17
+	if is_instance_valid(_rain):
+		_rain.direction = Vector3(wind_x * 0.45, -1.0, wind_z * 0.45).normalized()
+	if is_instance_valid(_snow):
+		_snow.direction = Vector3(wind_x, -1.0, wind_z).normalized()
 	if is_instance_valid(_camera):
 		global_position = _camera.global_position + Vector3(0.0, 18.0, 0.0)
 
