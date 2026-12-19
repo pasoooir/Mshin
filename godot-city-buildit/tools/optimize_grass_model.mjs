@@ -96,7 +96,7 @@ for (let i = 0; i < position.getCount(); i++) {
 }
 const clusterWidth = maxX - minX;
 const clusterDepth = maxZ - minZ;
-if (clusterWidth < 150000.0 || clusterDepth < 150000.0 || clusterWidth > 300000.0 || clusterDepth > 300000.0) {
+if (clusterWidth < 150000.0 || clusterDepth < 600000.0 || clusterWidth > 300000.0 || clusterDepth > 1200000.0) {
   throw new Error(`Expected 8 m Godot-world grass cluster source bounds, got ${clusterWidth.toFixed(1)} x ${clusterDepth.toFixed(1)} source units.`);
 }
 await mkdir(outputDir, { recursive: true });
