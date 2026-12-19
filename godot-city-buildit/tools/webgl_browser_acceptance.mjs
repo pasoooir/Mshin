@@ -115,19 +115,28 @@ page.on('requestfailed', request => console.log('[desktop request failed] ' + re
 stageLog('navigating to launcher');
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
 stageLog('launcher DOM ready');
-stageLog('clicking Play Mshin');
-await page.getByRole('button', { name: /SIGN IN TO PLAY/i }).click();
-stageLog('Play Mshin clicked');
+stageLog('waiting for automatic game resource loading');
 const gameFrame = page.locator('#game-frame');
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
-// The game runs inside a same-origin iframe. A query on the launcher
-// URL is not inherited by the iframe, so pass the CI flag to the
-// actual Godot page before its first load.
-const gameUrl = new URL(await gameFrame.getAttribute('src'), page.url());
-gameUrl.searchParams.set('highway_acceptance', '1');
-await gameFrame.evaluate((frame, src) => { frame.src = src; }, gameUrl.toString());
+// The launcher starts Godot automatically and forwards the CI query flags.
+// Sign-in must not be requested until the complete city loading sequence ends.
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+    && !!document.getElementById('mshin-google-signin-overlay');
+}, null, { timeout: 180000, polling: 100 });
+const initialLoginTiming = await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  return { cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100), overlay: !!document.getElementById('mshin-google-signin-overlay'), iframeOpacity: frame?.style.opacity };
+});
+if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay || initialLoginTiming.iframeOpacity !== '0') {
+  throw new Error('Google login did not appear after city resources were ready and before city reveal: ' + JSON.stringify(initialLoginTiming));
+}
+stageLog('automatic Google login displayed after city resources completed');
 // CI visual acceptance uses a synthetic authenticated event to unlock the
-// launcher after proving its mandatory sign-in screen. The Google token
+// launcher after proving the mandatory sign-in timing. The Google token
 // bridge is independently exercised below with the deterministic GIS stub.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
