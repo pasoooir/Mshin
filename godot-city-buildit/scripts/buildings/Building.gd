@@ -111,9 +111,11 @@ func _apply_roof_snow_overlay(mesh_instance: MeshInstance3D) -> void:
 
 
 func set_snow_coverage(amount: float) -> void:
+	var had_snow := _snow_coverage > 0.001
 	_snow_coverage = clampf(amount, 0.0, 1.0)
 	_get_shared_roof_snow_overlay()
-	if not is_instance_valid(mesh_root):
+	var has_snow := _snow_coverage > 0.001
+	if had_snow == has_snow or not is_instance_valid(mesh_root):
 		return
 	var mesh_nodes := mesh_root.find_children("*", "MeshInstance3D", true, false)
 	for candidate in mesh_nodes:
