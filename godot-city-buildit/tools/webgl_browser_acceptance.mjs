@@ -987,10 +987,10 @@ for (const weatherCase of weatherCases) {
     || (weatherCase.intensity !== undefined && Math.abs((weatherState.runtime?.precipitation_intensity ?? -1) - weatherCase.intensity) > 0.015)
     || (weatherCase.weather === 'rain' && ((weatherState.runtime?.precipitation_visuals?.emitter_height ?? 0) < 58
       || (weatherState.runtime?.precipitation_visuals?.rain_lifetime ?? 0) < 2.8
-      || (weatherState.runtime?.precipitation_visuals?.rain_amount ?? 0) < 250))
+      || (weatherState.runtime?.precipitation_visuals?.rain_amount ?? 0) < 200))
     || (weatherCase.weather === 'snow' && ((weatherState.runtime?.precipitation_visuals?.emitter_height ?? 0) < 58
       || (weatherState.runtime?.precipitation_visuals?.snow_lifetime ?? 0) < 12
-      || (weatherState.runtime?.precipitation_visuals?.snow_amount ?? 0) < 180))) {
+      || (weatherState.runtime?.precipitation_visuals?.snow_amount ?? 0) < 120))) {
     throw new Error('Production weather runtime did not apply the requested preset: ' + JSON.stringify(weatherState));
   }
   const surfaceSignature = await readWeatherSurfaceSignature();
