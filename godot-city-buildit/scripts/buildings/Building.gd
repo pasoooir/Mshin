@@ -62,6 +62,9 @@ const RESIDENTIAL_UPGRADE_DURATIONS_BY_STAGE := {1: 5, 2: 10, 3: 20, 4: 35, 5: 6
 const ProductionComponentScript = preload("res://scripts/production/ProductionComponent.gd")
 const BuildingModelLoader = preload("res://scripts/buildings/BuildingModelLoader.gd")
 const BuildingSurfaceLibrary = preload("res://scripts/buildings/BuildingSurfaceLibrary.gd")
+const ROOF_SNOW_OVERLAY_SHADER: Shader = preload("res://shaders/snow_surface_overlay.gdshader")
+static var _shared_roof_snow_overlay: ShaderMaterial
+var _snow_coverage := 0.0
 var _wind_turbine_rotor: Node3D
 var _fire_smoke: CPUParticles3D = null
 
@@ -81,8 +84,32 @@ func _ready() -> void:
 		return
 	_create_visual_labels()
 	_create_hard_hat_visual()
+	call_deferred("_apply_current_snow_coverage")
 	if hard_hat:
 		hard_hat.visible = false
+
+func _apply_current_snow_coverage() -> void:
+    if is_instance_valid(DayNightWeatherManager):
+        set_snow_coverage(DayNightWeatherManager.get_snow_coverage())
+
+
+func set_snow_coverage(amount: float) -> void:
+    _snow_coverage = clampf(amount, 0.0, 1.0)
+    if _shared_roof_snow_overlay == null:
+        _shared_roof_snow_overlay = ShaderMaterial.new()
+        _shared_roof_snow_overlay.shader = ROOF_SNOW_OVERLAY_SHADER
+    _shared_roof_snow_overlay.set_shader_parameter("snow_coverage", _snow_coverage)
+    if not is_instance_valid(mesh_root):
+        return
+    var mesh_nodes := mesh_root.find_children("*", "MeshInstance3D", true, false)
+    for candidate in mesh_nodes:
+        var mesh_instance := candidate as MeshInstance3D
+        if not is_instance_valid(mesh_instance):
+            continue
+        var surface_material := mesh_instance.material_override as StandardMaterial3D
+        if is_instance_valid(surface_material) and str(surface_material.get_meta("mshin_surface_type", "")) == "roof":
+            mesh_instance.material_overlay = _shared_roof_snow_overlay
+
 
 func _create_hard_hat_visual() -> void:
 	if not is_instance_valid(hard_hat) or hard_hat.get_child_count() > 0:
@@ -2064,6 +2091,7 @@ func _make_surface_material(color: Color, surface_hint: String = "") -> Standard
 	var maps := BuildingSurfaceLibrary.get_maps(surface_type)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
+	material.set_meta("mshin_surface_type", surface_type)
 	material.albedo_texture = maps["albedo"]
 	material.normal_enabled = true
 	material.normal_texture = maps["normal"]
