@@ -441,6 +441,9 @@ func _publish_snow_coverage() -> void:
 	_last_published_snow_bucket = bucket
 	if not is_instance_valid(_scene_root):
 		return
+	var coastal_biome := _scene_root.get_node_or_null("World/WorldPresentation/CoastalBiome")
+	if is_instance_valid(coastal_biome) and coastal_biome.has_method("set_snow_coverage"):
+		coastal_biome.call("set_snow_coverage", _snow_cover)
 	var foliage := _scene_root.find_child("LockedLandFoliage", true, false)
 	if is_instance_valid(foliage) and foliage.has_method("set_snow_coverage"):
 		foliage.call("set_snow_coverage", _snow_cover)
