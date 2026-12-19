@@ -69,6 +69,22 @@ try {
 // game canvas directly. page.screenshot() invokes SwiftShader's
 // compositor readback and can hang for 30s on hosted Linux runners.
 await page.addInitScript(() => {
+  // Keep the real nonce request path deterministic in CI while deliberately
+  // holding its response until the test has observed the immediate login UI.
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    if (url.endsWith('/v1/auth/nonce')) {
+      window.__mshinNonceFetchStarted = true;
+      return new Promise(resolve => {
+        window.__mshinResolveNonce = () => resolve(new Response(JSON.stringify({ nonce: 'B'.repeat(43) }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        }));
+      });
+    }
+    return nativeFetch(input, init);
+  };
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function(type, options) {
     if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
@@ -123,18 +139,36 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  const subtitle = overlay?.querySelector('#mshin-google-signin-subtitle');
   return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
-    && !!document.getElementById('mshin-google-signin-overlay');
+    && !!overlay && subtitle?.textContent === 'Preparing secure Google sign-in…'
+    && frame?.style.opacity === '0';
 }, null, { timeout: 180000, polling: 100 });
 const initialLoginTiming = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return { cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100), overlay: !!document.getElementById('mshin-google-signin-overlay'), iframeOpacity: frame?.style.opacity };
+  const overlay = document.getElementById('mshin-google-signin-overlay');
+  return {
+    cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100),
+    overlay: !!overlay,
+    placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
+    iframeOpacity: frame?.style.opacity,
+    nonceFetchStarted: !!frame?.contentWindow?.__mshinNonceFetchStarted
+  };
 });
-if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay || initialLoginTiming.iframeOpacity !== '0') {
-  throw new Error('Google login did not appear after city resources were ready and before city reveal: ' + JSON.stringify(initialLoginTiming));
+if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
+    || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
+    || initialLoginTiming.iframeOpacity !== '0' || !initialLoginTiming.nonceFetchStarted) {
+  throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
-stageLog('automatic Google login displayed after city resources completed');
+stageLog('login surface displayed immediately after city resources completed; nonce request is still pending');
+await page.evaluate(() => {
+  const frame = document.getElementById('game-frame');
+  frame?.contentWindow?.__mshinResolveNonce?.();
+});
+await page.waitForFunction(() => !!document.querySelector('#mshin-google-render-button button'), null, { timeout: 15000, polling: 50 });
+stageLog('Google account chooser became available after secure nonce initialization');
 // CI visual acceptance uses a synthetic authenticated event to unlock the
 // launcher after proving the mandatory sign-in timing. The Google token
 // bridge is independently exercised below with the deterministic GIS stub.
