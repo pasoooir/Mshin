@@ -61,3 +61,5 @@ await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   `Vertices: ${position.getCount()}\n` +
   `Primitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized grass model: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
+
+// Regeneration is triggered by the dedicated GitHub Actions workflow.
