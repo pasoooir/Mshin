@@ -13,7 +13,7 @@ func _initialize() -> void:
 	manager.calendar_start_day = 20
 	manager._calendar_day_index = 0
 	_assert(manager.is_christmas_period(), "December 20 must start the Christmas weather window")
-	_assert(int(manager.get_weather_weights().snow) == 50, "Christmas snowfall weight must be 50 percent")
+	_assert(int(manager.get_weather_weights()["snow"]) == 50, "Christmas snowfall weight must be 50 percent")
 	_assert(int(manager.get_weather_weights().rain) == 10, "Christmas rain weight must be 10 percent")
 
 	manager.calendar_start_month = 1
@@ -25,15 +25,15 @@ func _initialize() -> void:
 	manager.calendar_start_day = 1
 	manager._calendar_day_index = 0
 	var autumn_weights: Dictionary = manager.get_weather_weights()
-	_assert(int(autumn_weights.clear) == 65 and int(autumn_weights.rain) == 32, "Autumn weights must be 65/32")
-	_assert(float(autumn_weights.snow) == 0.0, "Snow must be disabled above the temperature threshold")
+	_assert(int(autumn_weights["clear"]) == 65 and int(autumn_weights["rain"]) == 32, "Autumn weights must be 65/32")
+	_assert(float(autumn_weights["snow"]) == 0.0, "Snow must be disabled above the temperature threshold")
 
 	manager.calendar_start_month = 6
 	manager.calendar_start_day = 1
 	manager._calendar_day_index = 0
 	var normal_weights: Dictionary = manager.get_weather_weights()
-	_assert(int(normal_weights.clear) == 72 and int(normal_weights.rain) == 23, "Normal-season weights must be 72/23")
-	_assert(float(normal_weights.snow) == 0.0, "Warm-season snow must be disabled")
+	_assert(int(normal_weights["clear"]) == 72 and int(normal_weights["rain"]) == 23, "Normal-season weights must be 72/23")
+	_assert(float(normal_weights["snow"]) == 0.0, "Warm-season snow must be disabled")
 
 	var first_rng := RandomNumberGenerator.new()
 	var second_rng := RandomNumberGenerator.new()
