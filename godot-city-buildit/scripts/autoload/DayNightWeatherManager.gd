@@ -133,7 +133,7 @@ func _ready() -> void:
 			_weather_phase = "clear"
 			current_weather = "clear"
 			_precipitation_intensity = 0.0
-			snow_melt_per_hour = 0.015
+			snow_melt_per_hour = 0.03
 			_weather_event_end_hours = -1.0
 			_weather_transition_end_hours = -1.0
 			_weather_transition_target = ""
