@@ -14,12 +14,12 @@ func _initialize() -> void:
 	manager._calendar_day_index = 0
 	_assert(manager.is_christmas_period(), "December 20 must start the Christmas weather window")
 	_assert(int(manager.get_weather_weights()["snow"]) == 50, "Christmas snowfall weight must be 50 percent")
-	_assert(int(manager.get_weather_weights().rain) == 10, "Christmas rain weight must be 10 percent")
+	_assert(int(manager.get_weather_weights()["rain"]) == 10, "Christmas rain weight must be 10 percent")
 
 	manager.calendar_start_month = 1
 	manager.calendar_start_day = 1
 	manager._calendar_day_index = 30
-	_assert(int(manager.get_weather_weights().snow) == 30, "Winter snowfall weight must be 30 percent")
+	_assert(int(manager.get_weather_weights()["snow"]) == 30, "Winter snowfall weight must be 30 percent")
 
 	manager.calendar_start_month = 9
 	manager.calendar_start_day = 1
