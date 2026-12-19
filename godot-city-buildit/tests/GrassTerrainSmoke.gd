@@ -33,7 +33,33 @@ func _initialize() -> void:
     push_error("[GrassTerrainSmoke] GrassTerrain builder script failed to load")
     quit(1)
     return
+  var root := Node3D.new()
+  get_root().add_child(root)
+  var builder := builder_script.new() as Node3D
+  root.add_child(builder)
+  if not builder.build(-420.0, 320.0, Callable(self, "_test_coastline"), "low"):
+    push_error("[GrassTerrainSmoke] Terrain builder could not create the MultiMesh")
+    root.free()
+    quit(1)
+    return
+  var grass_instances := builder.get_node_or_null("GrassInstances") as MultiMeshInstance3D
+  if grass_instances == null or grass_instances.multimesh == null or grass_instances.multimesh.instance_count < 5000:
+    push_error("[GrassTerrainSmoke] Expected terrain-wide GPU instancing, found fewer than 5,000 clusters")
+    root.free()
+    quit(1)
+    return
+  builder.call("_on_quality_changed", "high", {})
+  if not is_equal_approx(grass_instances.visibility_range_end, 1500.0):
+    push_error("[GrassTerrainSmoke] High quality preset did not update grass visibility")
+    root.free()
+    quit(1)
+    return
+  root.free()
   print("[GrassTerrainSmoke] PASS")
   quit(0)
+
+
+func _test_coastline(_z: float) -> float:
+  return 110.0
 
 # Re-run the import smoke test after the 8 m cluster was regenerated.
