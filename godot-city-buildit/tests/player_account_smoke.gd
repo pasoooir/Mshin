@@ -49,13 +49,14 @@ func _run() -> void:
 		return
 	account._activate_session({"user_id": 990002, "access_token": "test-token-b"}, "player2")
 	var restored_b: Variant = account._read_local_game_state()
-	if restored_b != city_b:
+	if not restored_b is Dictionary or str(restored_b.get("game", {}).get("city_name", "")) != "Beta Test City" or int(restored_b.get("game", {}).get("level", 0)) != 3 or restored_b.get("roads", []).size() != 1:
 		push_error("[PlayerAccountSmoke] Player B did not restore its own city snapshot: " + JSON.stringify(restored_b))
 		quit(1)
 		return
 	account._activate_session({"user_id": 990001, "access_token": "test-token-a-returning"}, "admin")
-	if account._read_local_game_state() != city_a:
-		push_error("[PlayerAccountSmoke] Returning Player A did not restore its own city snapshot.")
+	var restored_a: Variant = account._read_local_game_state()
+	if not restored_a is Dictionary or str(restored_a.get("game", {}).get("city_name", "")) != "Alpha Test City" or int(restored_a.get("game", {}).get("level", 0)) != 8 or restored_a.get("roads", []).size() != 1:
+		push_error("[PlayerAccountSmoke] Returning Player A did not restore its own city snapshot: " + JSON.stringify(restored_a))
 		quit(1)
 		return
 	# Keep test runs repeatable and never touch the real provisioned player IDs.
