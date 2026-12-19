@@ -350,12 +350,13 @@ func _flush_pending_save() -> void:
 			# profile while this snapshot was in flight. Refresh the revision and
 			# preserve the server-owned wallet/warehouse before retrying the save.
 			var latest := await _request_json(_api_base() + "/v1/profile", HTTPClient.METHOD_GET, headers)
-			if latest.ok and latest.body.get("game_state", {}) is Dictionary:
+			var latest_game_state: Variant = latest.body.get("game_state") if latest.ok else null
+			if latest.ok and (latest_game_state == null or latest_game_state is Dictionary):
 				profile_revision = maxi(0, int(latest.body.get("revision", profile_revision)))
-				var server_state: Dictionary = latest.body.get("game_state", {})
-				var server_economy: Dictionary = server_state.get("economy", {})
+				var server_state: Dictionary = latest_game_state if latest_game_state is Dictionary else {}
+				var server_economy: Variant = server_state.get("economy", {})
 				var merged_economy: Dictionary = snapshot.get("economy", {}).duplicate(true)
-				if server_economy.has("simoleons"):
+				if server_economy is Dictionary and server_economy.has("simoleons"):
 					merged_economy["simoleons"] = server_economy.simoleons
 				snapshot["economy"] = merged_economy
 				if server_state.get("storage", {}) is Dictionary:
