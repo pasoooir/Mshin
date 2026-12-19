@@ -4,8 +4,8 @@ class_name MshinWeatherEffects
 ## Low-cost precipitation for the Compatibility renderer.
 ## One camera-following CPUParticles3D emitter per precipitation type.
 
-const RAIN_AMOUNT := 420
-const SNOW_AMOUNT := 240
+const RAIN_AMOUNT := 560
+const SNOW_AMOUNT := 320
 const WEATHER_TRANSITION_SECONDS := 1.4
 
 var current_weather: String = "clear"
@@ -29,11 +29,11 @@ func configure(scene_root: Node, environment: Environment) -> void:
 	var snow_amount := SNOW_AMOUNT
 	match GraphicsSettingsManager.quality:
 		"low":
-			rain_amount = 140
-			snow_amount = 80
+			rain_amount = 220
+			snow_amount = 110
 		"medium":
-			rain_amount = 280
-			snow_amount = 160
+			rain_amount = 380
+			snow_amount = 220
 	_rain_base_amount = rain_amount
 	_snow_base_amount = snow_amount
 	_rain = _create_precipitation_emitter("RainParticles", rain_amount, false)
@@ -67,7 +67,7 @@ func set_weather(weather: String) -> bool:
 	_transition = create_tween()
 	_transition.set_parallel(true)
 	_transition.tween_property(self, "fog_density_boost", _target_fog_density_boost, WEATHER_TRANSITION_SECONDS)
-	_transition.tween_property(_rain_material, "albedo_color", Color(0.66, 0.82, 0.96, 0.48 if normalized == "rain" else 0.0), WEATHER_TRANSITION_SECONDS)
+	_transition.tween_property(_rain_material, "albedo_color", Color(0.66, 0.82, 0.96, 0.58 if normalized == "rain" else 0.0), WEATHER_TRANSITION_SECONDS)
 	_transition.tween_property(_snow_material, "albedo_color", Color(0.88, 0.96, 1.0, 0.78 if normalized == "snow" else 0.0), WEATHER_TRANSITION_SECONDS)
 	_transition.chain().tween_callback(Callable(self, "_finish_weather_transition"))
 	return true
@@ -75,7 +75,7 @@ func set_weather(weather: String) -> bool:
 func set_intensity(intensity: float) -> void:
 	var normalized := clampf(intensity, 0.0, 1.0)
 	if is_instance_valid(_rain):
-		_rain.amount = maxi(24, roundi(float(_rain_base_amount) * lerpf(0.35, 1.0, normalized)))
+		_rain.amount = maxi(24, roundi(float(_rain_base_amount) * lerpf(0.45, 1.0, normalized)))
 	if is_instance_valid(_snow):
 		_snow.amount = maxi(16, roundi(float(_snow_base_amount) * lerpf(0.35, 1.0, normalized)))
 
@@ -96,7 +96,7 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	particles.visibility_aabb = AABB(Vector3(-48.0, -30.0, -48.0), Vector3(96.0, 65.0, 96.0))
 
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	particles.emission_box_extents = Vector3(42.0, 8.0, 42.0)
+	particles.emission_box_extents = Vector3(36.0, 8.0, 36.0) if is_snow else Vector3(30.0, 8.0, 30.0)
 	particles.direction = Vector3(0.0, -1.0, 0.0)
 	particles.spread = 8.0 if is_snow else 3.0
 	particles.initial_velocity_min = 1.8 if is_snow else 25.0
@@ -106,7 +106,7 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	particles.scale_amount_max = 1.3 if is_snow else 1.2
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.11, 0.11) if is_snow else Vector2(0.035, 0.72)
+	quad.size = Vector2(0.14, 0.14) if is_snow else Vector2(0.06, 0.95)
 	particles.mesh = quad
 
 	var material := StandardMaterial3D.new()
