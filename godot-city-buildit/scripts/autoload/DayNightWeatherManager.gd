@@ -114,6 +114,7 @@ func _ready() -> void:
 			_precipitation_intensity = clampf(float(requested_intensity), 0.0, 1.0)
 		var snow_accumulation_acceptance: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_accumulation_acceptance')", true)
 		if snow_accumulation_acceptance == "1":
+			cycle_enabled = true
 			calendar_start_month = 12
 			calendar_start_day = 20
 			_snow_cover = 0.0
@@ -127,6 +128,7 @@ func _ready() -> void:
 			_next_weather_check_hours = _simulation_elapsed_hours + 1000.0
 		var snow_melt_acceptance: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_melt_acceptance')", true)
 		if snow_melt_acceptance == "1":
+			cycle_enabled = true
 			calendar_start_month = 6
 			calendar_start_day = 1
 			_snow_cover = 0.65
