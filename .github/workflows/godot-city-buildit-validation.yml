@@ -75,6 +75,13 @@ jobs:
           if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-highway-lighting.log; then exit 1; fi
           grep -F "[HighwayLightingSmoke] PASS" /tmp/godot-highway-lighting.log
 
+      - name: Deterministic seasonal weather scheduler smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/SeasonalWeatherSchedulerSmoke.gd 2>&1 | tee /tmp/godot-seasonal-weather.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-seasonal-weather.log; then exit 1; fi
+          grep -F "[SeasonalWeatherSchedulerSmoke] PASS" /tmp/godot-seasonal-weather.log
+
       - name: Rain snow and fog effects smoke test
         run: |
           set -o pipefail
