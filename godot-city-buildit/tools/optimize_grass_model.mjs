@@ -57,8 +57,8 @@ for (const node of grassNodes) {
 }
 const centerX = (minX + maxX) * 0.5;
 const centerZ = (minZ + maxZ) * 0.5;
-const sceneRoot = root.listScenes()[0]?.getRoot();
-if (!sceneRoot) throw new Error("Source GLTF has no scene root.");
+const scene = root.listScenes()[0];
+if (!scene) throw new Error("Source GLTF has no scene.");
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 for (const node of grassNodes) {
@@ -96,10 +96,10 @@ for (const node of grassNodes) {
       }
     }
   }
-  sceneRoot.addChild(node);
+  scene.addChild(node);
   node.setMatrix(identity);
 }
-sceneRoot.setMatrix(identity);
+
 
 await document.transform(
   dedup(),
