@@ -194,9 +194,10 @@ func _initialize() -> void:
 	var roof_shader := FileAccess.get_file_as_string("res://shaders/snow_surface_overlay.gdshader")
 	var foliage_source := FileAccess.get_file_as_string("res://scripts/world/LockedLandFoliage.gd")
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
+	var coastal_source := FileAccess.get_file_as_string("res://scripts/world/CoastalBiome.gd")
 	_assert(foliage_shader.contains("snow_coverage") and foliage_shader.contains("snow_surface_mask"), "Tree, shrub and grass shaders must snow-cover upward-facing foliage surfaces")
-	_assert(roof_shader.contains("MODEL_NORMAL_MATRIX") and roof_shader.contains("snow_surface_mask"), "Roof snow overlay must be surface-orientation aware")
-	_assert(foliage_source.contains("set_snow_coverage") and building_source.contains("mshin_surface_type") and building_source.contains("material_overlay"), "Live vegetation and roof renderers must receive accumulated snow")
+	_assert(roof_shader.contains("MODEL_NORMAL_MATRIX") and roof_shader.contains("snow_surface_mask") and roof_shader.contains("snowline_height"), "Roof snow overlay must be surface-orientation aware")
+	_assert(foliage_source.contains("set_snow_coverage") and building_source.contains("mshin_surface_type") and building_source.contains("material_overlay") and coastal_source.contains("mshin_snow_surface") and coastal_source.contains("set_snow_coverage"), "Live vegetation and roof renderers must receive accumulated snow")
 
 	var building = BuildingScript.new()
 	var roof_root := Node3D.new()
