@@ -95,9 +95,9 @@ func build(terrain_left: float, half_depth: float, coastline: Callable, excluded
       var center_x := terrain_left + (float(column) + 0.5) * cell_width
       var is_excluded := false
       if excluded.is_valid():
-        for sample in exclusion_samples:
-          var sample_x := center_x + sample.x * cell_width
-          var sample_z := center_z + sample.y * cell_depth
+        for sample: Vector2 in exclusion_samples:
+          var sample_x: float = center_x + sample.x * cell_width
+          var sample_z: float = center_z + sample.y * cell_depth
           if bool(excluded.call(sample_x, sample_z)):
             is_excluded = true
             break
