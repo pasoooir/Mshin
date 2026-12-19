@@ -300,9 +300,12 @@ func _update_weather_scheduler(delta_hours: float) -> void:
 		elif target in ["rain", "snow"]:
 			_weather_phase = target
 			set_weather(target)
-			_precipitation_intensity = _weather_rng.randf_range(0.25, 0.55)
-			if _weather_rng.randf() < 0.22:
-				_precipitation_intensity = _weather_rng.randf_range(0.72, 1.0)
+			if target == "snow" and is_christmas_period():
+				_precipitation_intensity = _weather_rng.randf_range(0.45, 0.72)
+			else:
+				_precipitation_intensity = _weather_rng.randf_range(0.25, 0.55)
+			if _weather_rng.randf() < 0.10:
+				_precipitation_intensity = _weather_rng.randf_range(0.78, 1.0)
 			if is_instance_valid(_weather_effects) and _weather_effects.has_method("set_intensity"):
 				_weather_effects.call("set_intensity", _precipitation_intensity)
 			_weather_event_end_hours = _simulation_elapsed_hours + (_weather_rng.randf_range(5.0, 12.0) if target == "rain" else _weather_rng.randf_range(6.0, 14.0))
@@ -385,6 +388,7 @@ func _publish_snow_coverage() -> void:
 func to_save_dict() -> Dictionary:
 	return {
 		"simulation_elapsed_hours": _simulation_elapsed_hours,
+		"game_time_hours": game_time_hours,
 		"calendar_day_index": _calendar_day_index,
 		"weather_phase": _weather_phase,
 		"weather": current_weather,
@@ -407,6 +411,7 @@ func from_save_dict(data: Dictionary) -> void:
 	if data.is_empty():
 		return
 	_simulation_elapsed_hours = maxf(0.0, float(data.get("simulation_elapsed_hours", 0.0)))
+	game_time_hours = fposmod(float(data.get("game_time_hours", game_time_hours)), 24.0)
 	_calendar_day_index = maxi(0, int(data.get("calendar_day_index", 0)))
 	_weather_phase = str(data.get("weather_phase", "clear"))
 	current_weather = str(data.get("weather", "clear"))
@@ -422,6 +427,7 @@ func from_save_dict(data: Dictionary) -> void:
 	_snow_cover = clampf(float(data.get("snow_cover", 0.0)), 0.0, 1.0)
 	_precipitation_intensity = clampf(float(data.get("precipitation_intensity", 0.0)), 0.0, 1.0)
 	_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
+	_last_published_snow_bucket = -1
 	_apply_weather_surface_state(current_weather)
 	_publish_snow_coverage()
 	_apply_weather_effects(current_weather)
