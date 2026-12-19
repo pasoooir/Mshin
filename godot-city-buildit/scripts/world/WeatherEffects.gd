@@ -41,10 +41,10 @@ func _process(_delta: float) -> void:
 
 func set_weather(weather: String) -> bool:
 	var normalized := weather.strip_edges().to_lower()
-	if not ["clear", "rain", "snow", "fog"].has(normalized):
+	if not ["clear", "cloudy", "rain", "snow", "fog"].has(normalized):
 		return false
 	current_weather = normalized
-	fog_density_boost = 0.0015 if normalized == "fog" else (0.00045 if normalized == "rain" else 0.0)
+	fog_density_boost = 0.0015 if normalized == "fog" else (0.00045 if normalized == "rain" else (0.00018 if normalized == "cloudy" else 0.0))
 	if is_instance_valid(_transition) and _transition.is_running():
 		_transition.kill()
 	if normalized == "rain":
