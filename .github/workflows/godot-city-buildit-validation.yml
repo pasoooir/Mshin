@@ -2,7 +2,7 @@ name: Godot City BuildIt Validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
     paths:
       - "godot-city-buildit/**"
       - ".github/workflows/godot-city-buildit-validation.yml"
