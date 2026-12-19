@@ -9,6 +9,16 @@ const CelestialVisualsScript = preload("res://scripts/world/CelestialVisuals.gd"
 @export_range(120.0, 1200.0, 30.0) var cycle_duration_seconds: float = 600.0
 @export var cycle_enabled: bool = true
 @export_range(0.0, 24.0, 0.25) var game_time_hours: float = 12.0
+@export_group("Seasonal weather scheduler")
+@export var weather_scheduler_enabled: bool = true
+@export var weather_random_seed: int = 0
+@export_range(0.25, 8.0, 0.25) var weather_check_interval_hours: float = 1.0
+@export_range(12.0, 72.0, 1.0) var minimum_event_gap_hours: float = 18.0
+@export_range(0.1, 2.0, 0.1) var transition_duration_hours: float = 0.5
+@export_range(0.0, 1.0, 0.01) var snow_accumulation_per_hour: float = 0.045
+@export_range(0.0, 0.1, 0.001) var snow_melt_per_hour: float = 0.004
+@export var calendar_start_month: int = 1
+@export var calendar_start_day: int = 1
 
 const DAY_SKY_TOP := Color("#287BB0")
 const DAY_SKY_HORIZON := Color("#91C6E5")
@@ -33,10 +43,29 @@ var _weather_effects: Node
 var _celestial_visuals: Node
 var current_weather: String = "clear"
 var _weather_acceptance_state_published := false
+var _weather_rng := RandomNumberGenerator.new()
+var _weather_rng_initialized := false
+var _simulation_elapsed_hours := 0.0
+var _next_weather_check_hours := 18.0
+var _weather_event_end_hours := -1.0
+var _weather_transition_end_hours := -1.0
+var _weather_transition_target := ""
+var _weather_phase := "clear"
+var _last_event_type := ""
+var _consecutive_rain_events := 0
+var _consecutive_snow_events := 0
+var _rain_cooldown_until := 0.0
+var _snow_cooldown_until := 0.0
+var _snow_cover := 0.0
+var _precipitation_intensity := 0.0
+var _calendar_day_index := 0
+var _calendar_start_year := 2026
 signal weather_changed(weather: String)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_initialize_weather_rng()
+	_next_weather_check_hours = _weather_rng.randf_range(18.0, 36.0)
 	# Optional deterministic WebGL capture override used by visual acceptance:
 	# ?mshin_time=6 (sunrise), 12 (noon), 18 (sunset), or 0 (midnight).
 	# Normal players keep the standard automatic day/night cycle.
@@ -53,8 +82,15 @@ func _ready() -> void:
 	call_deferred("_try_bind_scene")
 
 func _process(delta: float) -> void:
+	var simulation_delta_hours := delta * 24.0 / maxf(cycle_duration_seconds, 1.0) if cycle_enabled else 0.0
 	if cycle_enabled:
-		game_time_hours = fposmod(game_time_hours + (delta * 24.0 / maxf(cycle_duration_seconds, 1.0)), 24.0)
+		var previous_hour := game_time_hours
+		game_time_hours = fposmod(game_time_hours + simulation_delta_hours, 24.0)
+		_simulation_elapsed_hours += simulation_delta_hours
+		if game_time_hours < previous_hour:
+			_calendar_day_index += 1
+		if weather_scheduler_enabled:
+			_update_weather_scheduler(simulation_delta_hours)
 	if not is_system_bound():
 		var now := Time.get_ticks_msec()
 		if now - _last_bind_attempt_msec >= 500:
@@ -153,7 +189,7 @@ func _update_highway_lights(daylight: float) -> void:
 
 func set_weather(weather: String) -> bool:
 	var normalized := weather.strip_edges().to_lower()
-	if not ["clear", "rain", "snow", "fog"].has(normalized):
+	if not ["clear", "cloudy", "rain", "snow", "fog"].has(normalized):
 		return false
 	current_weather = normalized
 	_apply_weather_surface_state(normalized)
@@ -161,6 +197,195 @@ func set_weather(weather: String) -> bool:
 		_apply_weather_effects(normalized)
 	weather_changed.emit(normalized)
 	return true
+
+func _initialize_weather_rng() -> void:
+	if _weather_rng_initialized:
+		return
+	if weather_random_seed == 0:
+		_weather_rng.randomize()
+	else:
+		_weather_rng.seed = weather_random_seed
+	_weather_rng_initialized = true
+
+
+func get_calendar_date() -> Dictionary:
+	var month_lengths := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	var day_of_year := posmod(_calendar_day_index, 365)
+	var month := clampi(calendar_start_month, 1, 12)
+	var day := clampi(calendar_start_day, 1, month_lengths[month - 1])
+	var remaining := day_of_year
+	while remaining > 0:
+		day += 1
+		if day > month_lengths[month - 1]:
+			day = 1
+			month = month % 12 + 1
+		remaining -= 1
+	return {"year": _calendar_start_year + int((_calendar_day_index + calendar_start_day - 1) / 365), "month": month, "day": day}
+
+
+func is_christmas_period() -> bool:
+	var date := get_calendar_date()
+	var month := int(date.month)
+	var day := int(date.day)
+	return (month == 12 and day >= 20) or (month == 1 and day <= 5)
+
+
+func get_seasonal_temperature_c() -> float:
+	var month := int(get_calendar_date().month)
+	match month:
+		12, 1, 2:
+			return -1.0
+		3:
+			return 5.0
+		4, 10:
+			return 9.0
+		5, 9:
+			return 14.0
+		6, 7, 8:
+			return 22.0
+		11:
+			return 3.0
+		_:
+			return 17.0
+
+
+func get_weather_weights() -> Dictionary:
+	var month := int(get_calendar_date().month)
+	var temperature := get_seasonal_temperature_c()
+	var weights := {"clear": 72.0, "rain": 23.0, "snow": 5.0}
+	if month in [9, 10, 11]:
+		weights = {"clear": 65.0, "rain": 32.0, "snow": 3.0}
+	if month in [12, 1, 2]:
+		weights = {"clear": 55.0, "rain": 15.0, "snow": 30.0}
+	if is_christmas_period():
+		weights = {"clear": 40.0, "rain": 10.0, "snow": 50.0}
+	if temperature > 2.5:
+		weights["snow"] = 0.0
+	return weights
+
+
+func choose_weather_for_current_season(rng: RandomNumberGenerator = null) -> String:
+	var source := _weather_rng if rng == null else rng
+	var weights := get_weather_weights()
+	var total := float(weights.clear) + float(weights.rain) + float(weights.snow)
+	if total <= 0.0:
+		return "clear"
+	var roll := source.randf() * total
+	if roll < float(weights.clear):
+		return "clear"
+	roll -= float(weights.clear)
+	if roll < float(weights.rain):
+		return "rain"
+	return "snow"
+
+
+func _update_weather_scheduler(delta_hours: float) -> void:
+	if delta_hours <= 0.0:
+		return
+	if _weather_transition_end_hours >= 0.0 and _simulation_elapsed_hours >= _weather_transition_end_hours:
+		_weather_transition_end_hours = -1.0
+		var target := _weather_transition_target
+		_weather_transition_target = ""
+		if target == "clear":
+			_weather_phase = "clear"
+			set_weather("clear")
+		elif target in ["rain", "snow"]:
+			_weather_phase = target
+			set_weather(target)
+			_precipitation_intensity = _weather_rng.randf_range(0.25, 0.55)
+			if _weather_rng.randf() < 0.22:
+				_precipitation_intensity = _weather_rng.randf_range(0.72, 1.0)
+			_weather_event_end_hours = _simulation_elapsed_hours + (_weather_rng.randf_range(5.0, 12.0) if target == "rain" else _weather_rng.randf_range(6.0, 14.0))
+			if target == "rain":
+				_rain_cooldown_until = _weather_event_end_hours + 18.0
+				_consecutive_rain_events += 1
+				_consecutive_snow_events = 0
+			else:
+				_snow_cooldown_until = _weather_event_end_hours + 24.0
+				_consecutive_snow_events += 1
+				_consecutive_rain_events = 0
+			_last_event_type = target
+		elif target == "cloudy_end":
+			_weather_phase = "cloudy"
+			set_weather("cloudy")
+			_weather_transition_target = "clear"
+			_weather_transition_end_hours = _simulation_elapsed_hours + transition_duration_hours
+	if _weather_phase in ["rain", "snow"]:
+		if _weather_phase == "snow":
+			_snow_cover = clampf(_snow_cover + snow_accumulation_per_hour * _precipitation_intensity * delta_hours, 0.0, 1.0)
+		if _simulation_elapsed_hours >= _weather_event_end_hours:
+			_weather_phase = "cloudy"
+			set_weather("cloudy")
+			_weather_event_end_hours = -1.0
+			_weather_transition_target = "clear"
+			_weather_transition_end_hours = _simulation_elapsed_hours + transition_duration_hours
+	else:
+		var temperature := get_seasonal_temperature_c()
+		var daylight_factor := 1.0 if not is_night_time() else 0.45
+		var melt_rate := snow_melt_per_hour * maxf(0.0, (temperature + 2.0) / 8.0) * daylight_factor
+		_snow_cover = maxf(0.0, _snow_cover - melt_rate * delta_hours)
+	if _weather_phase in ["clear", "cloudy"] and _simulation_elapsed_hours >= _next_weather_check_hours:
+		_schedule_next_weather_event()
+
+
+func _schedule_next_weather_event() -> void:
+	var selected := choose_weather_for_current_season()
+	if selected == "rain" and (_simulation_elapsed_hours < _rain_cooldown_until or _consecutive_rain_events >= 2):
+		selected = "clear"
+	if selected == "snow" and (_simulation_elapsed_hours < _snow_cooldown_until or _consecutive_snow_events >= 2 or get_seasonal_temperature_c() > 2.5):
+		selected = "clear"
+	_next_weather_check_hours = _simulation_elapsed_hours + _weather_rng.randf_range(minimum_event_gap_hours, 42.0)
+	if selected == "clear":
+		return
+	_weather_phase = "cloudy"
+	set_weather("cloudy")
+	_weather_transition_target = selected
+	_weather_transition_end_hours = _simulation_elapsed_hours + transition_duration_hours
+
+
+func to_save_dict() -> Dictionary:
+	return {
+		"simulation_elapsed_hours": _simulation_elapsed_hours,
+		"calendar_day_index": _calendar_day_index,
+		"weather_phase": _weather_phase,
+		"weather": current_weather,
+		"next_weather_check_hours": _next_weather_check_hours,
+		"weather_event_end_hours": _weather_event_end_hours,
+		"weather_transition_end_hours": _weather_transition_end_hours,
+		"weather_transition_target": _weather_transition_target,
+		"last_event_type": _last_event_type,
+		"consecutive_rain_events": _consecutive_rain_events,
+		"consecutive_snow_events": _consecutive_snow_events,
+		"rain_cooldown_until": _rain_cooldown_until,
+		"snow_cooldown_until": _snow_cooldown_until,
+		"snow_cover": _snow_cover,
+		"precipitation_intensity": _precipitation_intensity,
+		"rng_state": _weather_rng.state
+	}
+
+
+func from_save_dict(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	_simulation_elapsed_hours = maxf(0.0, float(data.get("simulation_elapsed_hours", 0.0)))
+	_calendar_day_index = maxi(0, int(data.get("calendar_day_index", 0)))
+	_weather_phase = str(data.get("weather_phase", "clear"))
+	current_weather = str(data.get("weather", "clear"))
+	_next_weather_check_hours = float(data.get("next_weather_check_hours", _simulation_elapsed_hours + 24.0))
+	_weather_event_end_hours = float(data.get("weather_event_end_hours", -1.0))
+	_weather_transition_end_hours = float(data.get("weather_transition_end_hours", -1.0))
+	_weather_transition_target = str(data.get("weather_transition_target", ""))
+	_last_event_type = str(data.get("last_event_type", ""))
+	_consecutive_rain_events = clampi(int(data.get("consecutive_rain_events", 0)), 0, 2)
+	_consecutive_snow_events = clampi(int(data.get("consecutive_snow_events", 0)), 0, 2)
+	_rain_cooldown_until = float(data.get("rain_cooldown_until", 0.0))
+	_snow_cooldown_until = float(data.get("snow_cooldown_until", 0.0))
+	_snow_cover = clampf(float(data.get("snow_cover", 0.0)), 0.0, 1.0)
+	_precipitation_intensity = clampf(float(data.get("precipitation_intensity", 0.0)), 0.0, 1.0)
+	_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
+	_apply_weather_surface_state(current_weather)
+	_apply_weather_effects(current_weather)
+
 
 func _apply_weather_effects(weather: String) -> void:
 	if not is_system_bound():
@@ -187,7 +412,7 @@ func _apply_weather_surface_state(weather: String) -> void:
 		road_system.call("set_weather_surface_state", weather)
 	var presentation := world.get_node_or_null("WorldPresentation")
 	if is_instance_valid(presentation) and presentation.has_method("set_weather_surface_state"):
-		presentation.call("set_weather_surface_state", weather)
+		presentation.call("set_weather_surface_state", weather, _snow_cover)
 
 
 func _apply_time_of_day() -> void:
@@ -289,6 +514,8 @@ func _apply_time_of_day() -> void:
 			snow_emitting = is_instance_valid(snow_particles) and snow_particles.emitting
 		var weather_state := {
 			"weather": current_weather,
+			"snow_cover": _snow_cover,
+			"season_date": get_calendar_date(),
 			"rain_emitting": rain_emitting,
 			"snow_emitting": snow_emitting,
 			"fog_density": _environment.fog_density
