@@ -280,14 +280,14 @@ func get_weather_weights() -> Dictionary:
 func choose_weather_for_current_season(rng: RandomNumberGenerator = null) -> String:
 	var source := _weather_rng if rng == null else rng
 	var weights := get_weather_weights()
-	var total := float(weights.clear) + float(weights.rain) + float(weights.snow)
+	var total := float(weights["clear"]) + float(weights["rain"]) + float(weights["snow"])
 	if total <= 0.0:
 		return "clear"
 	var roll := source.randf() * total
-	if roll < float(weights.clear):
+	if roll < float(weights["clear"]):
 		return "clear"
-	roll -= float(weights.clear)
-	if roll < float(weights.rain):
+	roll -= float(weights["clear"])
+	if roll < float(weights["rain"]):
 		return "rain"
 	return "snow"
 
