@@ -504,11 +504,13 @@ func begin_google_sign_in(auto_select: bool = false) -> bool:
 func _request_google_nonce_and_launch(client_id: String, auto_select: bool = false) -> void:
 	var nonce_response := await _request_json(_auth_url() + "/v1/auth/nonce", HTTPClient.METHOD_GET)
 	if not nonce_response.ok:
+		_notify_web_login_unavailable()
 		if not auto_select:
 			authentication_feedback.emit("Could not start secure Google sign-in. Please retry.", false)
 		return
 	var request_nonce := str(nonce_response.body.get("nonce", ""))
 	if request_nonce.length() < 32:
+		_notify_web_login_unavailable()
 		if not auto_select:
 			authentication_feedback.emit("Secure sign-in challenge was invalid. Please retry.", false)
 		return
@@ -719,6 +721,18 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		if not silent_attempt:
 			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
 			authentication_feedback.emit(failure_message, false)
+
+func _notify_web_login_unavailable() -> void:
+	if not OS.has_feature("web"):
+		return
+	var window := JavaScriptBridge.get_interface("window")
+	if window == null:
+		return
+	var parent_window = window.get("parent")
+	if parent_window == null:
+		return
+	parent_window.call("postMessage", {"type": "mshin-google-auth-unavailable"}, window.get("location").get("origin"))
+
 
 func _notify_web_login_gate(authenticated: bool) -> void:
 	if not OS.has_feature("web"):
