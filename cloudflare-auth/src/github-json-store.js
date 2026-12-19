@@ -59,20 +59,24 @@ export class GitHubJsonStore {
   }
   async readJson(relativePath) {
     const path = safePath(relativePath);
+    let file;
     try {
-      const file = await this.request("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(this.branch));
-      if (file.type !== "file" || !file.sha) throw new Error("github_json_file_invalid");
-      let encoded = file.content;
-      if (file.encoding !== "base64" || typeof encoded !== "string" || !encoded.trim()) {
-        const blob = await this.request("/git/blobs/" + file.sha);
-        if (blob.encoding !== "base64" || typeof blob.content !== "string") throw new Error("github_json_blob_invalid");
-        encoded = blob.content;
-      }
-      return JSON.parse(decodeBase64(encoded));
+      file = await this.request("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(this.branch));
     } catch (error) {
+      // Only a missing Contents API path means a player profile does not exist.
+      // A missing blob, revoked permission, or broken Git object is a storage
+      // failure and must never be mistaken for an empty profile.
       if (error.status === 404) return null;
       throw error;
     }
+    if (file.type !== "file" || !file.sha) throw new Error("github_json_file_invalid");
+    let encoded = file.content;
+    if (file.encoding !== "base64" || typeof encoded !== "string" || !encoded.trim()) {
+      const blob = await this.request("/git/blobs/" + file.sha);
+      if (blob.encoding !== "base64" || typeof blob.content !== "string") throw new Error("github_json_blob_invalid");
+      encoded = blob.content;
+    }
+    return JSON.parse(decodeBase64(encoded));
   }
   async writeMany(entries) {
     if (!Array.isArray(entries) || !entries.length) throw new Error("empty_json_storage_commit");
