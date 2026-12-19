@@ -79,12 +79,15 @@ const centerX = (minX + maxX) * 0.5;
 const centerZ = (minZ + maxZ) * 0.5;
 // The supplied 2 m source patch is expanded to an 8 m terrain cluster.
 // Horizontal blade width scales with the patch; blade height and normals stay unchanged.
-for (let i = 0; i < position.getCount(); i++) {
-  const p = position.getElement(i, []);
-  p[0] = centerX + (p[0] - centerX) * 16.0;
-  p[2] = centerZ + (p[2] - centerZ) * 16.0;
-  position.setElement(i, p);
+const originalArray = position.getArray();
+if (!originalArray) throw new Error("Grass POSITION accessor has no underlying array.");
+const expandedArray = new Float32Array(originalArray.length);
+expandedArray.set(originalArray);
+for (let i = 0; i < expandedArray.length; i += 3) {
+  expandedArray[i] = centerX + (expandedArray[i] - centerX) * 16.0;
+  expandedArray[i + 2] = centerZ + (expandedArray[i + 2] - centerZ) * 16.0;
 }
+position.setArray(expandedArray);
 minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
 for (let i = 0; i < position.getCount(); i++) {
   const p = position.getElement(i, []);
