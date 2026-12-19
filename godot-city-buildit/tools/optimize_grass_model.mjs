@@ -49,8 +49,11 @@ for (let i = 0; i < keepCount; i++) {
 const translations = new Map();
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const node of grassNodes) {
-  const t = node.getTranslation();
-  translations.set(node, t);
+  const matrix = node.getMatrix();
+  const t = matrix && matrix.length === 16
+    ? [matrix[12], matrix[13], matrix[14]]
+    : node.getTranslation();
+  translations.set(node, { matrix: matrix ? Array.from(matrix) : null, translation: Array.from(t) });
   minX = Math.min(minX, t[0]); maxX = Math.max(maxX, t[0]);
   minZ = Math.min(minZ, t[2]); maxZ = Math.max(maxZ, t[2]);
 }
@@ -61,8 +64,16 @@ for (const node of grassNodes) {
     node.dispose();
     continue;
   }
-  const t = translations.get(node);
-  node.setTranslation([(t[0] - centerX) * 4.0, t[1], (t[2] - centerZ) * 4.0]);
+  const saved = translations.get(node);
+  if (saved.matrix) {
+    const matrix = saved.matrix;
+    matrix[12] = (saved.translation[0] - centerX) * 4.0;
+    matrix[14] = (saved.translation[2] - centerZ) * 4.0;
+    node.setMatrix(matrix);
+  } else {
+    const t = saved.translation;
+    node.setTranslation([(t[0] - centerX) * 4.0, t[1], (t[2] - centerZ) * 4.0]);
+  }
 }
 
 await document.transform(
@@ -88,7 +99,7 @@ await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
-  "64 evenly sampled source grass meshes are combined into one 8 m cluster; blade geometry/material are preserved.\n" +
+  "64 evenly sampled source grass meshes are spread to an 8 m cluster using node world translations; blade geometry/material are preserved.\n" +
   "The source grass base-color uses the repository's existing Grass.png texture.\n" +
   `Vertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
