@@ -112,6 +112,32 @@ func _ready() -> void:
 		var requested_intensity: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_precipitation_intensity')", true)
 		if requested_intensity is String and requested_intensity.is_valid_float():
 			_precipitation_intensity = clampf(float(requested_intensity), 0.0, 1.0)
+		var snow_accumulation_acceptance: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_accumulation_acceptance')", true)
+		if snow_accumulation_acceptance == "1":
+			calendar_start_month = 12
+			calendar_start_day = 20
+			_snow_cover = 0.0
+			_weather_phase = "snow"
+			current_weather = "snow"
+			_precipitation_intensity = 0.70
+			snow_accumulation_per_hour = 0.60
+			_weather_event_end_hours = _simulation_elapsed_hours + 10.0
+			_weather_transition_end_hours = -1.0
+			_weather_transition_target = ""
+			_next_weather_check_hours = _simulation_elapsed_hours + 1000.0
+		var snow_melt_acceptance: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mshin_snow_melt_acceptance')", true)
+		if snow_melt_acceptance == "1":
+			calendar_start_month = 6
+			calendar_start_day = 1
+			_snow_cover = 0.65
+			_weather_phase = "clear"
+			current_weather = "clear"
+			_precipitation_intensity = 0.0
+			snow_melt_per_hour = 0.015
+			_weather_event_end_hours = -1.0
+			_weather_transition_end_hours = -1.0
+			_weather_transition_target = ""
+			_next_weather_check_hours = _simulation_elapsed_hours + 1000.0
 	call_deferred("_try_bind_scene")
 
 func _process(delta: float) -> void:
@@ -427,6 +453,8 @@ func _publish_snow_coverage() -> void:
 	var presentation := _scene_root.get_node_or_null("World/WorldPresentation")
 	if is_instance_valid(presentation) and presentation.has_method("set_snow_coverage"):
 		presentation.call("set_snow_coverage", _snow_cover)
+	if OS.has_feature("web") and _weather_acceptance_state_published:
+		JavaScriptBridge.eval("if (window.__mshinWeatherState) window.__mshinWeatherState.snow_cover = " + str(_snow_cover) + ";", true)
 
 
 func to_save_dict() -> Dictionary:
@@ -665,6 +693,7 @@ func _apply_time_of_day() -> void:
 			"snow_emitting": snow_emitting,
 			"fog_density": _environment.fog_density,
 			"precipitation_intensity": _precipitation_intensity,
+			"weather_phase": _weather_phase,
 			"rain_particle_count": rain_particle_count,
 			"snow_particle_count": snow_particle_count
 		}
