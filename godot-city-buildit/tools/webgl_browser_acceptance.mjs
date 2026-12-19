@@ -939,8 +939,8 @@ const weatherCases = [
   { label: 'clear', weather: 'clear', snowCover: 0.0 },
   { label: 'light-rain', weather: 'rain', intensity: 0.28 },
   { label: 'moderate-rain', weather: 'rain', intensity: 0.60 },
-  { label: 'light-snow', weather: 'snow', intensity: 0.30, snowCover: 0.0 },
-  { label: 'moderate-snow', weather: 'snow', intensity: 0.58, snowCover: 0.0 },
+  { label: 'light-snow', weather: 'snow', intensity: 0.30, snowCover: 0.22 },
+  { label: 'moderate-snow', weather: 'snow', intensity: 0.58, snowCover: 0.64 },
   { label: 'christmas-accumulated-snow', weather: 'snow', intensity: 0.68, snowCover: 0.94 },
   { label: 'clear-winter-after-snow', weather: 'clear', snowCover: 0.64 },
   { label: 'fog', weather: 'fog', snowCover: 0.0 }
