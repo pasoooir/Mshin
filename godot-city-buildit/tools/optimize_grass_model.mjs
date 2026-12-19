@@ -46,25 +46,8 @@ const selected = new Set();
 for (let i = 0; i < keepCount; i++) {
   selected.add(grassNodes[Math.floor(i * grassNodes.length / keepCount)]);
 }
-const translations = new Map();
-let minX = Infinity, maxX = -Infinity, minHorizontalY = Infinity, maxHorizontalY = -Infinity;
 for (const node of grassNodes) {
-  const t = Array.from(node.getTranslation());
-  translations.set(node, t);
-  minX = Math.min(minX, t[0]); maxX = Math.max(maxX, t[0]);
-  // Sketchfab's source hierarchy is Z-up; its local X/Y axes become world X/Z.
-  minHorizontalY = Math.min(minHorizontalY, t[1]);
-  maxHorizontalY = Math.max(maxHorizontalY, t[1]);
-}
-const centerX = (minX + maxX) * 0.5;
-const centerY = (minHorizontalY + maxHorizontalY) * 0.5;
-for (const node of grassNodes) {
-  if (!selected.has(node)) {
-    node.dispose();
-    continue;
-  }
-  const t = translations.get(node);
-  node.setTranslation([(t[0] - centerX) * 4.0, (t[1] - centerY) * 4.0, t[2]]);
+  if (!selected.has(node)) node.dispose();
 }
 
 await document.transform(
@@ -86,16 +69,30 @@ const position = primitive.getAttribute("POSITION");
 if (!position || position.getCount() < 500) {
   throw new Error("Optimized grass cluster has insufficient vertex data.");
 }
-const positions = position.getArray();
-let boundsMinX = Infinity, boundsMaxX = -Infinity, boundsMinZ = Infinity, boundsMaxZ = -Infinity;
-for (let i = 0; i < positions.length; i += 3) {
-  boundsMinX = Math.min(boundsMinX, positions[i]);
-  boundsMaxX = Math.max(boundsMaxX, positions[i]);
-  boundsMinZ = Math.min(boundsMinZ, positions[i + 2]);
-  boundsMaxZ = Math.max(boundsMaxZ, positions[i + 2]);
+let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+for (let i = 0; i < position.getCount(); i++) {
+  const p = position.getElement(i, []);
+  minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+  minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]);
 }
-const clusterWidth = boundsMaxX - boundsMinX;
-const clusterDepth = boundsMaxZ - boundsMinZ;
+const centerX = (minX + maxX) * 0.5;
+const centerZ = (minZ + maxZ) * 0.5;
+// The supplied 2 m source patch is expanded to an 8 m terrain cluster.
+// Horizontal blade width scales with the patch; blade height and normals stay unchanged.
+for (let i = 0; i < position.getCount(); i++) {
+  const p = position.getElement(i, []);
+  p[0] = centerX + (p[0] - centerX) * 4.0;
+  p[2] = centerZ + (p[2] - centerZ) * 4.0;
+  position.setElement(i, p);
+}
+minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
+for (let i = 0; i < position.getCount(); i++) {
+  const p = position.getElement(i, []);
+  minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+  minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]);
+}
+const clusterWidth = maxX - minX;
+const clusterDepth = maxZ - minZ;
 if (clusterWidth < 6.0 || clusterDepth < 6.0 || clusterWidth > 10.0 || clusterDepth > 10.0) {
   throw new Error(`Expected 8 m grass cluster bounds, got ${clusterWidth.toFixed(3)} x ${clusterDepth.toFixed(3)} m.`);
 }
@@ -104,7 +101,7 @@ await io.write(outputGlb, document);
 await writeFile(path.join(outputDir, "OPTIMIZATION.txt"),
   "Generated from assets/3d/Textures/scene.gltf + scene.bin.\n" +
   "The single Soil base plane is omitted so roads, buildings, plots, beach and water remain independently rendered.\n" +
-  "64 evenly sampled source grass meshes are spread along the source model's horizontal X/Y axes into one 8 m cluster; blade size, orientation and material are preserved.\n" +
+  "64 evenly sampled source grass meshes are flattened and joined, then expanded horizontally into one 8 m cluster; blade height, normals and material are preserved.\n" +
   "The source grass base-color uses the repository's existing Grass.png texture.\n" +
   `Bounds: ${clusterWidth.toFixed(3)} x ${clusterDepth.toFixed(3)} m\nVertices: ${position.getCount()}\nPrimitives: ${meshes[0].listPrimitives().length}\n`);
 console.log(`Optimized 8 m grass cluster: ${outputGlb}; nodes=${meshNodes.length}; vertices=${position.getCount()}`);
