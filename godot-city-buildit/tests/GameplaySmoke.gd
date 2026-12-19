@@ -2729,7 +2729,7 @@ func _test_camera_inertia_math() -> void:
 	var normalized_pan_1440 := pan_scale_1440 * 200.0
 	_check(is_equal_approx(normalized_pan_720, normalized_pan_1440), "Equivalent normalized touch drags must move the same world distance on different resolutions.")
 
-func _test_account_profile_restore_isolation() -> void:
+func await _test_account_profile_restore_isolation() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_account_profile_restore_isolation")
 	_check(SaveManager.persistence_ready, "Account profile restoration must wait until the local city save system is ready.")
 	if not SaveManager.persistence_ready:
@@ -2771,13 +2771,12 @@ func _test_account_profile_restore_isolation() -> void:
 
 	GameManager.city_name = "Guest Session City"
 	PlayerAccountManager._remote_profile_has_game_state = true
-	var restored_remote_profile := PlayerAccountManager._restore_authenticated_profile_game_state()
+	var restored_remote_profile := await PlayerAccountManager._restore_authenticated_profile_game_state()
 	_check(restored_remote_profile and str(GameManager.city_name) == "Remote Mayor City", "Returning Google accounts must load their own remote city before any post-login save can overwrite it.")
 
-	GameManager.city_name = "Guest Session City"
 	PlayerAccountManager._remote_profile_has_game_state = false
-	var new_profile_keeps_guest := PlayerAccountManager._restore_authenticated_profile_game_state()
-	_check(new_profile_keeps_guest and str(GameManager.city_name) == "Guest Session City", "A first-time Google account with no remote game_state must keep the guest city for one-time account migration.")
+	_check(PlayerAccountManager.should_initialize_clean_city(false, null), "An account with no cloud or account-local save must initialize a clean starter city.")
+	_check(not PlayerAccountManager.should_seed_guest_city(false, remote_save_snapshot, false), "A later Google account must not inherit the one-time guest migration snapshot.")
 
 	PlayerAccountManager.player_id = original_player_id
 	PlayerAccountManager.access_token = original_access_token
