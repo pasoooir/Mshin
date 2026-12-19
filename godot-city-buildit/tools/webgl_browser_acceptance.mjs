@@ -162,12 +162,15 @@ const initialLoginTiming = await page.evaluate(() => {
     cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100),
     overlay: !!overlay,
     placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
-    iframeOpacity: frame?.style.opacity
+    iframeOpacity: frame?.style.opacity,
+    allowFullscreen: frame?.allowFullscreen,
+    allow: frame?.getAttribute('allow') || ''
   };
 });
 if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
-    || initialLoginTiming.iframeOpacity !== '0' || !nonceRequestSeen) {
+    || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
+    || initialLoginTiming.allow.split(';').map(value => value.trim()).includes('fullscreen') || !nonceRequestSeen) {
   throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
@@ -247,6 +250,9 @@ await page.evaluate(() => {
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
+}
+if (!desktopFramePermissions.includes('fullscreen') || await gameFrame.evaluate(frame => frame.allowFullscreen) !== true) {
+  throw new Error('Fullscreen permission must be granted only after Google authentication succeeds');
 }
 try {
   stageLog('waiting for WebGL canvas visibility');
