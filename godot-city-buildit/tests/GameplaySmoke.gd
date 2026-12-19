@@ -2729,7 +2729,7 @@ func _test_camera_inertia_math() -> void:
 	var normalized_pan_1440 := pan_scale_1440 * 200.0
 	_check(is_equal_approx(normalized_pan_720, normalized_pan_1440), "Equivalent normalized touch drags must move the same world distance on different resolutions.")
 
-func await _test_account_profile_restore_isolation() -> void:
+func _test_account_profile_restore_isolation() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_account_profile_restore_isolation")
 	_check(SaveManager.persistence_ready, "Account profile restoration must wait until the local city save system is ready.")
 	if not SaveManager.persistence_ready:
@@ -6795,7 +6795,7 @@ func _run_gameplay_test() -> void:
 	_test_fire_hazard_state_machine()
 	_test_immigration_coefficients()
 	_test_camera_inertia_math()
-	_test_account_profile_restore_isolation()
+	await _test_account_profile_restore_isolation()
 	_test_camera_touch_gesture_integration()
 	_test_camera_focus_math()
 	_test_traffic_manager_frame_budget()
