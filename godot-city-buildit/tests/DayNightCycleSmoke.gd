@@ -115,8 +115,16 @@ func _run() -> void:
 		return
 
 	manager.set_time_hours(0.0)
-	if key_light.light_energy > 0.1 or environment.ambient_light_energy < 0.1:
-		push_error("[DayNightCycleSmoke] Midnight must dim the sun without blacking out ambient visibility")
+	if key_light.light_energy > 0.1 or environment.ambient_light_energy < 0.5:
+		push_error("[DayNightCycleSmoke] Midnight must dim the sun while retaining readable ambient illumination")
+		quit(1)
+		return
+	if environment.ambient_light_source != Environment.AMBIENT_SOURCE_COLOR:
+		push_error("[DayNightCycleSmoke] Midnight surface lighting must not be sampled from the near-black sky")
+		quit(1)
+		return
+	if environment.ambient_light_color.r < 0.40 or environment.ambient_light_color.b < 0.50:
+		push_error("[DayNightCycleSmoke] Midnight ambient fill must retain a visible cool-blue color")
 		quit(1)
 		return
 	if key_light.rotation_degrees.x <= 0.0:
