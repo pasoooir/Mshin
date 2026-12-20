@@ -506,7 +506,7 @@ func _test_building_placement_transform_contract() -> void:
 	# Touch placement and the ghost now share one continuous world-space
 	# footprint origin. Rotation still uses the legacy grid-centre transform
 	# for existing buildings, while the placement preview uses the exact origin.
-	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world(world_position)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
+	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world_origin(origin)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
 	_check(input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)") and ghost_source.contains("PlacementGeometry.footprint_center_world") and ghost_source.contains("func show_at_world_origin("), "Rotation of existing buildings and continuous placement previews must retain their matching footprint transforms.")
 
 
