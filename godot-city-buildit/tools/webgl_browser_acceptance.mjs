@@ -146,7 +146,8 @@ await page.waitForFunction(() => {
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
   const overlay = document.getElementById('mshin-google-signin-overlay');
   const subtitle = overlay?.querySelector('#mshin-google-signin-subtitle');
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+  return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
+    && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
     && !!overlay && subtitle?.textContent === 'Preparing secure Google sign-in…'
     && frame?.style.opacity === '0';
 }, null, { timeout: 180000, polling: 100 });
@@ -159,7 +160,8 @@ const initialLoginTiming = await page.evaluate(() => {
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
   const overlay = document.getElementById('mshin-google-signin-overlay');
   return {
-    cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100),
+    cityReady: history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100),
+    progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow'),
     overlay: !!overlay,
     placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
     iframeOpacity: frame?.style.opacity,
@@ -168,7 +170,7 @@ const initialLoginTiming = await page.evaluate(() => {
     fullscreenElement: document.fullscreenElement?.id || null
   };
 });
-if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
+if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
     || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
@@ -243,6 +245,7 @@ stageLog('Google button tap and nonce-bound iframe credential bridge verified be
 // launcher gate and the same-origin Google credential message boundary.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
+  frame.contentWindow.mshinCompleteAuthenticatedLoading?.();
   document.getElementById('mshin-google-signin-overlay')?.remove();
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'mshin-authenticated' },
@@ -250,6 +253,13 @@ await page.evaluate(() => {
     source: frame.contentWindow
   }));
 });
+const completedLoading = await gameFrame.evaluate(frame => ({
+  progress: frame.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow'),
+  splashRemoved: !frame.contentDocument?.getElementById('status')
+}));
+if (completedLoading.progress !== '100' || !completedLoading.splashRemoved) {
+  throw new Error('Authenticated login must complete the loading bar to 100% and remove the splash: ' + JSON.stringify(completedLoading));
+}
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
