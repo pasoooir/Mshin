@@ -332,7 +332,7 @@ const readRoadPixelMetrics = async () => mobileCanvas.evaluate(canvas => {
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+  return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
 }, null, { timeout: 90000, polling: 50 });
 const loadingHistory = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
@@ -349,7 +349,7 @@ const requiredLoadingLabels = [
   'Verifying restored roads, buildings and land',
   'Finishing the natural landscape',
   'Finalizing your city',
-  'City ready'
+  'Authenticated city ready'
 ];
 const missingLoadingLabels = requiredLoadingLabels.filter(label => !loadingHistory.some(entry => entry.label === label));
 const loadingProgress = loadingHistory.map(entry => entry.progress);
@@ -882,7 +882,7 @@ const waitForTunnelGameReady = async side => {
     const params = new URLSearchParams(childWindow?.location?.search || '');
     return params.get('tunnel_' + requestedSide + '_acceptance') === '1'
       && canvas && canvas.width >= 320 && canvas.height >= 180
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
   }, side, { timeout: 90000, polling: 100 });
   // Godot SceneTree timers can be delayed while the WebGL renderer is
   // completing its first heavy world frame. Wait for the camera's
@@ -896,7 +896,7 @@ const waitForTunnelGameReady = async side => {
     await page.waitForTimeout(100);
   }
   if (!tunnelCameraDiagnostics.some(line => line.includes('settled side=' + side))) {
-    throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal within 15 seconds after City ready: ' + tunnelCameraDiagnostics.join(' | '));
+    throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal within 15 seconds after Authenticated city ready: ' + tunnelCameraDiagnostics.join(' | '));
   }
 };
 const loadTunnelView = async side => {
@@ -985,7 +985,7 @@ for (const skyCase of skyTimeCases) {
     const params = new URLSearchParams(childWindow?.location?.search || '');
     if (!params.has('mshin_time') || Number(params.get('mshin_time')) !== hours) return false;
     if (!canvas || canvas.width < 320 || canvas.height < 180) return false;
-    if (!history.some(entry => entry.label === 'City ready' && entry.progress === 100)) return false;
+    if (!history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)) return false;
     try {
       // A sufficiently populated PNG data URL proves the resized
       // WebGL canvas has completed a real frame after the reload.
@@ -1062,7 +1062,7 @@ for (const weatherCase of weatherCases) {
     const params = new URLSearchParams(childWindow?.location?.search || '');
     return params.get('mshin_weather') === weather
       && canvas && canvas.width >= 320 && canvas.height >= 180
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
   }, weatherCase.weather, { timeout: 90000, polling: 100 });
   await page.waitForTimeout(4200);
   const weatherState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
@@ -1117,7 +1117,7 @@ await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+  return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
     && frame?.contentWindow?.__mshinWeatherState?.weather === 'snow'
     && frame?.contentWindow?.__mshinWeatherState?.snow_emitting === true
     && frame?.contentWindow?.__mshinWeatherState?.snow_cover > 0.12;
@@ -1142,7 +1142,7 @@ await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+  return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
     && frame?.contentWindow?.__mshinWeatherState?.weather === 'clear';
 }, undefined, { timeout: 90000, polling: 100 });
 await page.waitForTimeout(10000);
@@ -1178,7 +1178,7 @@ for (const lightingCase of highwayLightingCases) {
     return Number(params.get('mshin_time')) === hours
       && params.get('highway_acceptance') === '1'
       && canvas && canvas.width >= 320 && canvas.height >= 180
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
       && state && state.light_count === 12 && state.pole_count === 20
       && (hours === 12 ? state.maximum_light_energy <= 0.02 : state.maximum_light_energy >= 27.5);
   }, lightingCase.hours, { timeout: 90000, polling: 100 });
@@ -1291,7 +1291,7 @@ for (const foliageView of [
     const state = childWindow?.__mshinLockedLandFoliageState;
     return params.get('foliage_zoom') === String(zoom)
       && params.get('foliage_acceptance') === '1'
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
       && state?.ready === true && state.instance_count >= 20
       && state.grass_count > 0 && state.wind_enabled === true;
   }, foliageView.zoom, { timeout: 90000, polling: 100 });
