@@ -6,12 +6,16 @@ on:
       - "cloudflare-auth/**"
       - "server/src/market.mjs"
       - ".github/workflows/cloudflare-api.yml"
+      - "godot-city-buildit/scripts/autoload/PlayerAccountManager.gd"
+      - "godot-city-buildit/web/launcher.html"
   push:
     branches: [main]
     paths:
       - "cloudflare-auth/**"
       - "server/src/market.mjs"
       - ".github/workflows/cloudflare-api.yml"
+      - "godot-city-buildit/scripts/autoload/PlayerAccountManager.gd"
+      - "godot-city-buildit/web/launcher.html"
 
 permissions:
   contents: read
