@@ -321,7 +321,7 @@ func _has_confirmed_player_road() -> bool:
 	if road_system == null or not road_system.has_method("get_gateway_connected_roads"):
 		return false
 	var road_cells: Variant = road_system.get("roads")
-	if not road_cells is Dictionary:
+	if typeof(road_cells) != TYPE_DICTIONARY:
 		return false
 	var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
 	for cell_variant in road_cells.keys():
