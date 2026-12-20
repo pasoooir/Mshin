@@ -30,7 +30,7 @@ const completeSyntheticAuthGate = async page => {
   }
   await page.evaluate(() => window.mshinCompleteAuthenticatedLoading());
   await page.waitForFunction(() => window.__mshinAuthenticatedLoadingComplete === true
-    && document.getElementById('progress-track')?.getAttribute('aria-valuenow') === '100'
+    && !document.getElementById('status')
     && window.__mshinStartupProfile?.ready === true, null, { timeout: 30000, polling: 100 });
 };
   for (let run = 1; run <= 3; run++) {
