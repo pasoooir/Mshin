@@ -5,8 +5,10 @@ import { GitHubJsonStore } from "../src/github-json-store.js";
 test("calls the platform fetch function with its required global receiver", async () => {
   const originalFetch = globalThis.fetch;
   const receivers = [];
-  globalThis.fetch = async function (url) {
+  const requestHeaders = [];
+  globalThis.fetch = async function (url, init) {
     receivers.push(this);
+    requestHeaders.push(init.headers);
     if (String(url).endsWith("/git/ref/heads/main")) {
       return Response.json({ object: { sha: "commit-sha" } });
     }
@@ -23,6 +25,7 @@ test("calls the platform fetch function with its required global receiver", asyn
     assert.equal(result.branch, "main");
     assert.equal(receivers.length, 2);
     assert.ok(receivers.every(receiver => receiver === globalThis));
+    assert.ok(requestHeaders.every(headers => headers["user-agent"] === "Mshin-Cloudflare-Player-Storage/1.0"));
   } finally {
     globalThis.fetch = originalFetch;
   }
