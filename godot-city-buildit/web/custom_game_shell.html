@@ -107,7 +107,7 @@
         if (!engineStarted || !startupPhase) return;
         const completedStages = Math.min(startupPhaseCount, Math.max(0, Math.round(startupPhase.progress * startupPhaseCount / 100)));
         const currentStage = Math.min(startupPhaseCount, completedStages + 1);
-        const percent = Math.max(55, Math.min(100, 55 + startupPhase.progress * 0.45));
+        const percent = Math.max(55, Math.min(70, 55 + startupPhase.progress * 0.15));
         phase.textContent = startupPhase.label + ' · Stage ' + currentStage + '/' + startupPhaseCount
           + ' · ' + Math.round(percent) + '% · ' + formatElapsed(performance.now() - startupPhaseStartedAt);
         progressTrack.classList.remove('indeterminate');
@@ -189,6 +189,23 @@
         if (engineStarted) hideSplash();
       }
       window.mshinGameReady = markGameReady;
+
+      // Authentication is the final startup gate: keep the city at 70% until
+      // Google verification and the matching player profile have been restored.
+      window.mshinCompleteAuthenticatedLoading = () => {
+        if (!initializing) return;
+        phase.textContent = 'Account verified · city restored · 100%';
+        progressTrack.classList.remove('indeterminate');
+        progressTrack.setAttribute('aria-valuenow', '100');
+        progressFill.style.width = '100%';
+        window.__mshinAuthenticatedLoadingComplete = true;
+        window.__mshinLoadingHistory.push({
+          label: 'Authenticated city ready',
+          progress: 100,
+          sampledAt: performance.now()
+        });
+        markGameReady();
+      };
 
       function showFailure(error) {
         startupProfile.failure = error instanceof Error ? error.message : String(error || 'Unknown startup error');

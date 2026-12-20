@@ -141,15 +141,41 @@ const gameFrame = page.locator('#game-frame');
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The launcher starts Godot automatically and forwards the CI query flags.
 // Sign-in must not be requested until the complete city loading sequence ends.
-await page.waitForFunction(() => {
-  const frame = document.getElementById('game-frame');
-  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  const overlay = document.getElementById('mshin-google-signin-overlay');
-  const subtitle = overlay?.querySelector('#mshin-google-signin-subtitle');
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
-    && !!overlay && subtitle?.textContent === 'Preparing secure Google sign-in…'
-    && frame?.style.opacity === '0';
-}, null, { timeout: 180000, polling: 100 });
+try {
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+    const overlay = document.getElementById('mshin-google-signin-overlay');
+    return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
+      && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
+      && !!overlay && overlay.getAttribute('role') === 'dialog'
+      && frame?.style.opacity === '0';
+  }, null, { timeout: 30000, polling: 100 });
+} catch (error) {
+  const diagnostic = await page.evaluate(() => {
+    const frame = document.getElementById('game-frame');
+    const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+    const track = frame?.contentDocument?.getElementById('progress-track');
+    const overlay = document.getElementById('mshin-google-signin-overlay');
+    return {
+      loginReadyMessageReceived: window.__mshinLoginReadyMessageReceived === true,
+      authUnavailableMessageReceived: window.__mshinAuthUnavailableMessageReceived === true,
+      history: history.slice(-8),
+      progress: track?.getAttribute('aria-valuenow') ?? null,
+      iframeOpacity: frame?.style.opacity ?? null,
+      overlay: !!overlay,
+      overlayRole: overlay?.getAttribute('role') ?? null,
+      subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
+    };
+  });
+  throw new Error('Authenticated 70 percent gate was not observable: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+}
+const initialOverlayState = await page.evaluate(() => ({
+  subtitle: document.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
+}));
+if (initialOverlayState.subtitle !== 'Preparing secure Google sign-in…') {
+  throw new Error('Login placeholder changed before the nonce response was released: ' + JSON.stringify(initialOverlayState));
+}
 await Promise.race([
   nonceRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Secure nonce request did not start after city readiness')), 15000))
@@ -159,7 +185,8 @@ const initialLoginTiming = await page.evaluate(() => {
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
   const overlay = document.getElementById('mshin-google-signin-overlay');
   return {
-    cityReady: history.some(entry => entry.label === 'City ready' && entry.progress === 100),
+    cityReady: history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100),
+    progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow'),
     overlay: !!overlay,
     placeholder: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent,
     iframeOpacity: frame?.style.opacity,
@@ -168,7 +195,7 @@ const initialLoginTiming = await page.evaluate(() => {
     fullscreenElement: document.fullscreenElement?.id || null
   };
 });
-if (!initialLoginTiming.cityReady || !initialLoginTiming.overlay
+if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
     || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
@@ -243,6 +270,7 @@ stageLog('Google button tap and nonce-bound iframe credential bridge verified be
 // launcher gate and the same-origin Google credential message boundary.
 await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
+  frame.contentWindow.mshinCompleteAuthenticatedLoading?.();
   document.getElementById('mshin-google-signin-overlay')?.remove();
   window.dispatchEvent(new MessageEvent('message', {
     data: { type: 'mshin-authenticated' },
@@ -250,6 +278,13 @@ await page.evaluate(() => {
     source: frame.contentWindow
   }));
 });
+const completedLoading = await gameFrame.evaluate(frame => ({
+  complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
+  splashRemoved: !frame.contentDocument?.getElementById('status')
+}));
+if (!completedLoading.complete || !completedLoading.splashRemoved) {
+  throw new Error('Authenticated login must complete the loading bar to 100% and remove the splash: ' + JSON.stringify(completedLoading));
+}
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
 if (!desktopFramePermissions.includes('identity-credentials-get')) {
   throw new Error('Desktop game iframe must delegate Google FedCM identity-credentials-get permission');
@@ -297,7 +332,7 @@ const readRoadPixelMetrics = async () => mobileCanvas.evaluate(canvas => {
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+  return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
 }, null, { timeout: 90000, polling: 50 });
 const loadingHistory = await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
@@ -311,10 +346,10 @@ const requiredLoadingLabels = [
   'Preparing the beach',
   'Finishing the shoreline',
   'Preparing coastal details',
-  'Verifying restored roads, buildings and land',
+  'Restoring saved roads, buildings and land',
   'Finishing the natural landscape',
   'Finalizing your city',
-  'City ready'
+  'Authenticated city ready'
 ];
 const missingLoadingLabels = requiredLoadingLabels.filter(label => !loadingHistory.some(entry => entry.label === label));
 const loadingProgress = loadingHistory.map(entry => entry.progress);
@@ -847,7 +882,7 @@ const waitForTunnelGameReady = async side => {
     const params = new URLSearchParams(childWindow?.location?.search || '');
     return params.get('tunnel_' + requestedSide + '_acceptance') === '1'
       && canvas && canvas.width >= 320 && canvas.height >= 180
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
   }, side, { timeout: 90000, polling: 100 });
   // Godot SceneTree timers can be delayed while the WebGL renderer is
   // completing its first heavy world frame. Wait for the camera's
@@ -861,7 +896,7 @@ const waitForTunnelGameReady = async side => {
     await page.waitForTimeout(100);
   }
   if (!tunnelCameraDiagnostics.some(line => line.includes('settled side=' + side))) {
-    throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal within 15 seconds after City ready: ' + tunnelCameraDiagnostics.join(' | '));
+    throw new Error('Tunnel acceptance camera did not settle on the ' + side + ' portal within 15 seconds after Authenticated city ready: ' + tunnelCameraDiagnostics.join(' | '));
   }
 };
 const loadTunnelView = async side => {
@@ -950,7 +985,7 @@ for (const skyCase of skyTimeCases) {
     const params = new URLSearchParams(childWindow?.location?.search || '');
     if (!params.has('mshin_time') || Number(params.get('mshin_time')) !== hours) return false;
     if (!canvas || canvas.width < 320 || canvas.height < 180) return false;
-    if (!history.some(entry => entry.label === 'City ready' && entry.progress === 100)) return false;
+    if (!history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)) return false;
     try {
       // A sufficiently populated PNG data URL proves the resized
       // WebGL canvas has completed a real frame after the reload.
@@ -1027,7 +1062,7 @@ for (const weatherCase of weatherCases) {
     const params = new URLSearchParams(childWindow?.location?.search || '');
     return params.get('mshin_weather') === weather
       && canvas && canvas.width >= 320 && canvas.height >= 180
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100);
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100);
   }, weatherCase.weather, { timeout: 90000, polling: 100 });
   await page.waitForTimeout(4200);
   const weatherState = await page.frameLocator('#game-frame').locator('canvas').evaluate(canvas => {
@@ -1082,7 +1117,7 @@ await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+  return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
     && frame?.contentWindow?.__mshinWeatherState?.weather === 'snow'
     && frame?.contentWindow?.__mshinWeatherState?.snow_emitting === true
     && frame?.contentWindow?.__mshinWeatherState?.snow_cover > 0.12;
@@ -1107,7 +1142,7 @@ await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  return history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+  return history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
     && frame?.contentWindow?.__mshinWeatherState?.weather === 'clear';
 }, undefined, { timeout: 90000, polling: 100 });
 await page.waitForTimeout(10000);
@@ -1143,7 +1178,7 @@ for (const lightingCase of highwayLightingCases) {
     return Number(params.get('mshin_time')) === hours
       && params.get('highway_acceptance') === '1'
       && canvas && canvas.width >= 320 && canvas.height >= 180
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
       && state && state.light_count === 12 && state.pole_count === 20
       && (hours === 12 ? state.maximum_light_energy <= 0.02 : state.maximum_light_energy >= 27.5);
   }, lightingCase.hours, { timeout: 90000, polling: 100 });
@@ -1256,7 +1291,7 @@ for (const foliageView of [
     const state = childWindow?.__mshinLockedLandFoliageState;
     return params.get('foliage_zoom') === String(zoom)
       && params.get('foliage_acceptance') === '1'
-      && history.some(entry => entry.label === 'City ready' && entry.progress === 100)
+      && history.some(entry => entry.label === 'Authenticated city ready' && entry.progress === 100)
       && state?.ready === true && state.instance_count >= 20
       && state.grass_count > 0 && state.wind_enabled === true;
   }, foliageView.zoom, { timeout: 90000, polling: 100 });

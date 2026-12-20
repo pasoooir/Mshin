@@ -1773,6 +1773,7 @@ for contract in [
     "PlayerAccountManager.begin_google_sign_in(false)",
     "StartupProfiler.mark_ready()",
     "mshin-login-ready",
+    "Preparing your city and account sign-in",
 ]:
     if contract not in bootstrap_source:
         errors.append(f"Deferred Google sign-in after city readiness is missing: {contract}")
@@ -1781,6 +1782,7 @@ if bootstrap_source.find("mshin-login-ready") < bootstrap_source.find("StartupPr
 for contract in [
     'func _notify_web_login_gate(authenticated: bool) -> void:',
     '"mshin-authenticated" if authenticated else "mshin-auth-failed"',
+    "mshinCompleteAuthenticatedLoading",
 ]:
     if contract not in player_account_manager_source:
         errors.append(f"Google login gate callback is missing: {contract}")

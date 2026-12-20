@@ -110,13 +110,15 @@ func _request_json(url: String, method: int, headers: PackedStringArray = Packed
 	request_node.queue_free()
 	var response_code := int(completed[1])
 	var response_bytes: PackedByteArray = completed[3]
-	var parsed: Variant = JSON.parse_string(response_bytes.get_string_from_utf8())
+	var response_text := response_bytes.get_string_from_utf8()
+	var parsed: Variant = JSON.parse_string(response_text) if not response_text.strip_edges().is_empty() else {}
 	var response_body: Dictionary = parsed if parsed is Dictionary else {}
+	var response_error := str(response_body.get("error", "empty_response" if response_text.strip_edges().is_empty() else "invalid_json_response"))
 	return {
 		"ok": response_code >= 200 and response_code < 300,
 		"status": response_code,
 		"body": response_body,
-		"error": str(response_body.get("error", "http_%d" % response_code))
+		"error": response_error
 	}
 
 func bootstrap() -> bool:
@@ -699,6 +701,10 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	if success:
+		# Complete the final 30% only after Google verification and this player's
+		# private profile/city snapshot have been restored successfully.
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 		_notify_web_login_gate(true)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)

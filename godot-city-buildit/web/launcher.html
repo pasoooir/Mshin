@@ -139,10 +139,12 @@
           if (document.fullscreenElement === frame) {
             await document.exitFullscreen().catch(() => {});
           }
+          window.__mshinLoginReadyMessageReceived = true;
           ensureGoogleSignInOverlay();
           return;
         }
         if (request.type === 'mshin-google-auth-unavailable') {
+          window.__mshinAuthUnavailableMessageReceived = true;
           const ui = ensureGoogleSignInOverlay();
           if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
           if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
