@@ -34,8 +34,8 @@
       <div class="city" aria-hidden="true">🏙️</div>
       <h1>PASOO CITY BUILD IT</h1>
       <p id="login-copy">Sign in with Google to access your city. Your progress is saved to your own account.</p>
-      <button id="play" type="button" disabled>LOADING CITY RESOURCES…</button>
-      <span class="hint" id="hint">Google account selection will appear automatically when the city is ready.</span>
+      <button id="play" type="button">PLAY</button>
+      <span class="hint" id="hint">Press Play to view the SimCity BuildIt intro and start your city.</span>
     </section>
   </main>
   <script>
@@ -49,6 +49,10 @@
       const GOOGLE_CLIENT_ID = '437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com';
       let googleIdentityPromise = null;
       let activeGoogleNonce = '';
+      let playStarted = false;
+      let pendingGoogleChooser = false;
+      let pendingAuthUnavailable = false;
+      let frame = null;
       const loadGoogleIdentity = () => {
         if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
         if (googleIdentityPromise) return googleIdentityPromise;
@@ -113,6 +117,39 @@
         return { overlay, subtitle, button };
       };
 
+      const showGoogleChooser = () => {
+        if (!playStarted || !window.google?.accounts?.id) return;
+        const { overlay, subtitle, button } = ensureGoogleSignInOverlay();
+        if (subtitle) subtitle.textContent = 'Choose a Google account to save and sync your city';
+        overlay.setAttribute('aria-busy', 'false');
+        if (button && !button.hasChildNodes()) {
+          window.google.accounts.id.renderButton(button, {
+            type: 'standard', theme: 'outline', size: 'large', text: 'continue_with',
+            shape: 'pill', logo_alignment: 'left',
+            width: Math.min(300, Math.floor(window.innerWidth * .78))
+          });
+        }
+        pendingGoogleChooser = false;
+      };
+
+      const startGame = () => {
+        if (playStarted || !frame) return;
+        playStarted = true;
+        document.getElementById('landing')?.remove();
+        frame.style.opacity = '1';
+        frame.style.pointerEvents = 'auto';
+        if (pendingAuthUnavailable) {
+          const ui = ensureGoogleSignInOverlay();
+          if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
+          if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+          pendingAuthUnavailable = false;
+        } else if (pendingGoogleChooser) {
+          showGoogleChooser();
+        } else if (window.__mshinLoginReadyMessageReceived) {
+          ensureGoogleSignInOverlay();
+        }
+      };
+
       const finishGoogleSignIn = (frame, nonce, credential) => {
         if (activeGoogleNonce !== nonce) return;
         activeGoogleNonce = '';
@@ -140,14 +177,18 @@
             await document.exitFullscreen().catch(() => {});
           }
           window.__mshinLoginReadyMessageReceived = true;
-          ensureGoogleSignInOverlay();
+          if (playStarted) ensureGoogleSignInOverlay();
           return;
         }
         if (request.type === 'mshin-google-auth-unavailable') {
           window.__mshinAuthUnavailableMessageReceived = true;
-          const ui = ensureGoogleSignInOverlay();
-          if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
-          if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+          pendingAuthUnavailable = true;
+          if (playStarted) {
+            const ui = ensureGoogleSignInOverlay();
+            if (ui.subtitle) ui.subtitle.textContent = 'Secure sign-in could not connect. Reload to retry.';
+            if (ui.overlay) ui.overlay.setAttribute('aria-busy', 'false');
+            pendingAuthUnavailable = false;
+          }
           return;
         }
         if (request.type === 'mshin-authenticated') {
@@ -190,33 +231,22 @@
             return;
           }
 
-          // The sign-in surface is already visible from the exact city-ready
-          // event. The nonce and GIS may finish later; upgrade the placeholder
-          // in place instead of delaying the login screen until network work ends.
-          const { overlay, subtitle, button } = ensureGoogleSignInOverlay();
-          if (subtitle) subtitle.textContent = 'Choose a Google account to save and sync your city';
-          overlay.setAttribute('aria-busy', 'false');
-          window.google.accounts.id.renderButton(button, {
-            type: 'standard',
-            theme: 'outline',
-            size: 'large',
-            text: 'continue_with',
-            shape: 'pill',
-            logo_alignment: 'left',
-            width: Math.min(300, Math.floor(window.innerWidth * .78))
-          });
+          // Do not skip the classic Play -> intro sequence. Keep the chooser
+          // pending until the player dismisses the landing screen and sees Intro.jpg.
+          pendingGoogleChooser = true;
+          if (playStarted) showGoogleChooser();
         } catch (error) {
           console.error('[Mshin Google sign-in]', error);
           finishGoogleSignIn(frame, nonce, null);
         }
       });
 
-      play.addEventListener('click', () => location.reload());
+      play.addEventListener('click', startGame);
 
       // Start loading immediately. The game remains invisible and non-interactive
       // while Godot imports/restores the city; Google sign-in is requested by
       // GameBootstrap only after all world and foliage resources are ready.
-      const frame = document.createElement('iframe');
+      frame = document.createElement('iframe');
       frame.id = 'game-frame';
       frame.title = 'Pasoo City BuildIt';
       // Keep fullscreen permission withheld until the Google login gate succeeds.
@@ -232,7 +262,7 @@
       frame.style.pointerEvents = 'none';
       frame.style.transition = 'opacity 180ms ease';
       document.body.appendChild(frame);
-      hint.textContent = 'Loading city resources. Google sign-in will appear automatically when ready.';
+      hint.textContent = 'Press Play to view the intro and start loading your city.';
 
     })();
   </script>
