@@ -2,6 +2,32 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GitHubJsonStore } from "../src/github-json-store.js";
 
+test("calls the platform fetch function with its required global receiver", async () => {
+  const originalFetch = globalThis.fetch;
+  const receivers = [];
+  globalThis.fetch = async function (url) {
+    receivers.push(this);
+    if (String(url).endsWith("/git/ref/heads/main")) {
+      return Response.json({ object: { sha: "commit-sha" } });
+    }
+    return Response.json({ private: true });
+  };
+  try {
+    const store = new GitHubJsonStore({
+      repository: "pasoooir/mshin-player-data",
+      token: "test-token-that-is-long-enough-for-validation",
+      branch: "main"
+    });
+    const result = await store.verifyPrivateRepository();
+    assert.equal(result.private, true);
+    assert.equal(result.branch, "main");
+    assert.equal(receivers.length, 2);
+    assert.ok(receivers.every(receiver => receiver === globalThis));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("accepts only a private repository with an existing configured branch", async () => {
   const calls = [];
   const store = new GitHubJsonStore({
