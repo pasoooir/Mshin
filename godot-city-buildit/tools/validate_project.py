@@ -1757,7 +1757,7 @@ if "frame.contentDocument" in launcher_source or "gameDocument.createElement" in
 for contract in [
     '<button id="play" type="button">PLAY</button>',
     "Press Play to view the SimCity BuildIt intro",
-    "play.addEventListener('click', startGame)",
+    "play.addEventListener('click', () => {",
     "pendingGoogleChooser = true",
     "showGoogleChooser()",
     "mshin-authenticated",
