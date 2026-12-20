@@ -20,14 +20,12 @@ static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: 
 			rect.end.x,
 			rect.position.x - width,
 			rect.end.x - width,
-			rect.position.x + (rect.size.x - width) * 0.5
 		]
 		var z_candidates: Array[float] = [
 			rect.position.y,
 			rect.end.y,
 			rect.position.y - depth,
 			rect.end.y - depth,
-			rect.position.y + (rect.size.y - depth) * 0.5
 		]
 		if z_nearby:
 			for candidate in x_candidates:
