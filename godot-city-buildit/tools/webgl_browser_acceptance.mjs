@@ -346,7 +346,7 @@ const requiredLoadingLabels = [
   'Preparing the beach',
   'Finishing the shoreline',
   'Preparing coastal details',
-  'Verifying restored roads, buildings and land',
+  'Restoring saved roads, buildings and land',
   'Finishing the natural landscape',
   'Finalizing your city',
   'Authenticated city ready'
