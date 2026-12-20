@@ -1,6 +1,7 @@
 extends Node3D
 
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const PlacementSnapping = preload("res://scripts/systems/BuildingPlacementSnapping.gd")
 
 const TAP_SLOP: float = 14.0
 const LONG_PRESS_MOVE_SLOP: float = 36.0
@@ -14,6 +15,8 @@ var pointer_last_position: Dictionary = {}
 var placement_rotate_pointer: Dictionary = {}
 var move_pointer_id: int = -999
 const LONG_PRESS_SECONDS: float = 0.55
+var _placement_snap_rects: Array[Rect2] = []
+var _placement_snap_cache_dirty := true
 var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
@@ -35,7 +38,18 @@ var road_confirmation_panel: PanelContainer
 
 func _ready() -> void:
 	_refresh_camera_reference()
+	if not BuildManager.building_placed.is_connected(_on_placement_snap_cache_invalidated):
+		BuildManager.building_placed.connect(_on_placement_snap_cache_invalidated)
+	if not BuildManager.building_removed.is_connected(_on_placement_snap_cache_invalidated):
+		BuildManager.building_removed.connect(_on_placement_snap_cache_invalidated)
 	var road_system = _road_system()
+	if road_system != null:
+		if not road_system.road_placed.is_connected(_on_placement_snap_cache_invalidated):
+			road_system.road_placed.connect(_on_placement_snap_cache_invalidated)
+		if not road_system.road_removed.is_connected(_on_placement_snap_cache_invalidated):
+			road_system.road_removed.connect(_on_placement_snap_cache_invalidated)
+		if not road_system.road_network_reset.is_connected(_on_placement_snap_cache_invalidated):
+			road_system.road_network_reset.connect(_on_placement_snap_cache_invalidated)
 	if road_system != null and not road_system.road_mode_changed.is_connected(_on_road_mode_changed):
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
 		if road_system.is_road_mode:
@@ -956,12 +970,11 @@ func _handle_tap(screen_position: Vector2) -> void:
 		return
 	if BuildManager.is_placing:
 		var footprint := BuildManager.get_selected_size()
-		var origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
-		origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+		var origin := _smart_snapped_placement_origin(world_position, footprint)
 		var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 		if ghost:
 			ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
-		if BuildManager.place_building_at_world(world_position):
+		if BuildManager.place_building_at_world_origin(origin):
 			HapticsManager.pulse_for("place")
 			_set_status("Construction started. Tap another green plot to build again.")
 			if ghost:
@@ -1012,9 +1025,31 @@ func _update_ghost(screen_position: Vector2) -> void:
 	if ghost == null or world_position == null or not BuildManager.is_placing:
 		return
 	var footprint := BuildManager.get_selected_size()
-	var origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
-	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	var raw_origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
+	raw_origin = Vector2(snappedf(raw_origin.x, 0.1), snappedf(raw_origin.y, 0.1))
+	var snap_data := _smart_snap_data(raw_origin, footprint)
+	var origin: Vector2 = snap_data.get("origin", raw_origin)
 	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
+	if ghost.has_method("set_smart_guides"):
+		ghost.call("set_smart_guides", snap_data)
+
+func _smart_snapped_placement_origin(world_position: Vector3, footprint: Vector2i) -> Vector2:
+	var raw_origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
+	raw_origin = Vector2(snappedf(raw_origin.x, 0.1), snappedf(raw_origin.y, 0.1))
+	var snap_data := _smart_snap_data(raw_origin, footprint)
+	return snap_data.get("origin", raw_origin)
+
+func _on_placement_snap_cache_invalidated(_unused = null) -> void:
+	_placement_snap_cache_dirty = true
+
+func _smart_snap_data(origin: Vector2, footprint: Vector2i) -> Dictionary:
+	if _placement_snap_cache_dirty:
+		_placement_snap_rects = PlacementSnapping.rects_for_buildings(BuildManager.buildings)
+		var road_system = _road_system()
+		if road_system != null and road_system.has_method("get_road_surface_rects_for_placement"):
+			_placement_snap_rects.append_array(road_system.call("get_road_surface_rects_for_placement"))
+		_placement_snap_cache_dirty = false
+	return PlacementSnapping.snap_origin_to_rects(origin, footprint, _placement_snap_rects, 0.65)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
 	_refresh_camera_reference()

@@ -4,6 +4,7 @@ signal road_placed(grid_pos: Vector2i)
 signal road_removed(grid_pos: Vector2i)
 signal road_upgraded(grid_pos: Vector2i, new_level: int)
 signal road_mode_changed(active: bool)
+signal road_network_reset
 
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
@@ -387,6 +388,7 @@ func restore_road_level(grid_pos: Vector2i, level: int) -> void:
 # the short player-extended entrance.
 func seed_starter_access(short_for_onboarding: bool = false) -> void:
 	road_levels.clear()
+	road_network_reset.emit()
 	# Keep exactly one physical starter tile (two logical routing cells) inside the city.
 	# The permanent highway crossing reaches this single Gateway tile; the player
 	# builds every additional in-city road segment during first-run onboarding.
@@ -495,6 +497,14 @@ func does_world_rect_overlap_road_surface(footprint: Rect2) -> bool:
 		if PlacementGeometry.rects_overlap_physical_area(footprint, surface_rect):
 			return true
 	return false
+
+
+## Exact world-space road/sidewalk envelopes for placement alignment.
+## Rebuild lazily and return a copy so callers cannot mutate the collision cache.
+func get_road_surface_rects_for_placement() -> Array[Rect2]:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	return _road_surface_rects.duplicate()
 
 
 ## Walkable paving only; asphalt remains reserved but is not a pedestrian path.
@@ -624,6 +634,7 @@ func clear_roads() -> void:
 	road_levels.clear()
 	road_refresh_counts.clear()
 	invalidate_road_connectivity_cache()
+	road_network_reset.emit()
 
 func has_road(grid_pos: Vector2i) -> bool:
 	return roads.has(grid_pos)

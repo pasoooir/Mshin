@@ -2,6 +2,7 @@ extends Node3D
 
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const BuildingPlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const BuildingPlacementSnappingScript = preload("res://scripts/systems/BuildingPlacementSnapping.gd")
 
 const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
@@ -74,6 +75,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	print("[GameplaySmokeTrace] ENTER _ready")
 	_test_building_placement_geometry_profile()
+	_test_smart_building_alignment_contract()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
@@ -504,7 +506,7 @@ func _test_building_placement_transform_contract() -> void:
 	# Touch placement and the ghost now share one continuous world-space
 	# footprint origin. Rotation still uses the legacy grid-centre transform
 	# for existing buildings, while the placement preview uses the exact origin.
-	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world(world_position)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
+	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world_origin(origin)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
 	_check(input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)") and ghost_source.contains("PlacementGeometry.footprint_center_world") and ghost_source.contains("func show_at_world_origin("), "Rotation of existing buildings and continuous placement previews must retain their matching footprint transforms.")
 
 
@@ -8410,6 +8412,29 @@ func _test_level_first_unlock_advisor_contract() -> void:
 	_check(hud_source.contains("list_button.disabled = false") and hud_source.contains("collect.disabled = false") and hud_source.contains("cancel.disabled = false"), "Trade listing, collection and cancellation blockers must remain tappable and explain their requirements.")
 	_check(hud_source.contains("buy.disabled = bool(offer.get(\"sold\", false))") and hud_source.contains("load_button.disabled = delivered"), "Global market and cargo actions must not be disabled by missing currency, storage or inventory; taps must reveal the blocker.")
 	_check(hud_source.contains("Cargo manifest requires %d units") and hud_source.contains("All %d Trade Depot market slots are occupied"), "Cargo and Trade Depot notifications must report exact missing quantity and market-slot limits.")
+
+
+func _test_smart_building_alignment_contract() -> void:
+	var neighbors: Array[Rect2] = [Rect2(Vector2.ZERO, Vector2(4.0, 4.0))]
+	var aligned: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(4.3, 0.2), Vector2i(2, 2), neighbors, 0.65)
+	var aligned_origin: Vector2 = aligned.get("origin", Vector2(-999.0, -999.0))
+	_check(aligned_origin.is_equal_approx(Vector2(4.0, 0.0)), "Smart placement must snap a nearby footprint to neighboring building edges on both world axes.")
+	_check(bool(aligned.get("guide_x", false)) and bool(aligned.get("guide_z", false)), "Smart placement must expose contextual alignment guide state for both snapped axes.")
+	var distant: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(9.0, 9.0), Vector2i(2, 2), neighbors, 0.65)
+	_check(not bool(distant.get("snapped", true)), "Smart placement must preserve player intent when no neighboring alignment is within the snap threshold.")
+	var rotated_rects: Array[Rect2] = [Rect2(Vector2(0.0, 0.0), Vector2(6.0, 2.0))]
+	var rotated: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(6.2, 0.1), Vector2i(1, 3), rotated_rects, 0.65)
+	var rotated_origin: Vector2 = rotated.get("origin", Vector2.ZERO)
+	_check(rotated_origin.is_equal_approx(Vector2(6.0, 0.0)), "Smart placement must align non-square rotated footprints using their actual world dimensions.")
+	var road_envelopes: Array[Rect2] = [Rect2(Vector2(10.0, -4.0), Vector2(7.4, 8.0))]
+	var road_edge_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(17.2, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
+	_check(Vector2(road_edge_snap.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(17.4, -1.0)), "Building placement must snap flush to the outside edge of the real road/sidewalk envelope.")
+	var road_center_no_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(11.7, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
+	_check(not bool(road_center_no_snap.get("snapped", true)), "Building placement must never snap toward the center of a road surface, where the footprint would overlap asphalt.")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	_check(road_source.contains("func get_road_surface_rects_for_placement()") and road_source.contains("return _road_surface_rects.duplicate()"), "Road alignment must use the authoritative rendered road-surface rectangles rather than guessed grid widths.")
+	_check(input_source.contains("get_road_surface_rects_for_placement") and input_source.contains("road_placed.connect(_on_placement_snap_cache_invalidated)") and input_source.contains("road_removed.connect(_on_placement_snap_cache_invalidated)"), "The placement snap cache must include road envelopes and refresh after road edits.")
 
 
 func _finish(exit_code: int = 0) -> void:
