@@ -192,7 +192,8 @@ await page.locator('#play').click();
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const splash = frame?.contentDocument?.getElementById('status-splash');
-  return !document.getElementById('landing')
+  const landing = document.getElementById('landing');
+  return landing?.style.display === 'none'
     && frame?.style.opacity === '1'
     && splash?.getAttribute('src') === 'Intro.jpg'
     && splash.complete && splash.naturalWidth > 0;
@@ -222,7 +223,7 @@ try {
       history: history.slice(-8),
       progress: track?.getAttribute('aria-valuenow') ?? null,
       iframeOpacity: frame?.style.opacity ?? null,
-      landingVisible: !!document.getElementById('landing'),
+      landingVisible: document.getElementById('landing')?.style.display !== 'none',
       overlay: !!overlay,
       overlayRole: overlay?.getAttribute('role') ?? null,
       subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
