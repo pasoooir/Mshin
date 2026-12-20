@@ -254,10 +254,10 @@ await page.evaluate(() => {
   }));
 });
 const completedLoading = await gameFrame.evaluate(frame => ({
-  progress: frame.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow'),
+  complete: frame.contentWindow?.__mshinAuthenticatedLoadingComplete === true,
   splashRemoved: !frame.contentDocument?.getElementById('status')
 }));
-if (completedLoading.progress !== '100' || !completedLoading.splashRemoved) {
+if (!completedLoading.complete || !completedLoading.splashRemoved) {
   throw new Error('Authenticated login must complete the loading bar to 100% and remove the splash: ' + JSON.stringify(completedLoading));
 }
 const desktopFramePermissions = (await gameFrame.getAttribute('allow') || '').split(';').map(value => value.trim());
