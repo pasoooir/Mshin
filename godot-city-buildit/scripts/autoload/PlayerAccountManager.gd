@@ -110,13 +110,15 @@ func _request_json(url: String, method: int, headers: PackedStringArray = Packed
 	request_node.queue_free()
 	var response_code := int(completed[1])
 	var response_bytes: PackedByteArray = completed[3]
-	var parsed: Variant = JSON.parse_string(response_bytes.get_string_from_utf8())
+	var response_text := response_bytes.get_string_from_utf8()
+	var parsed: Variant = JSON.parse_string(response_text) if not response_text.strip_edges().is_empty() else {}
 	var response_body: Dictionary = parsed if parsed is Dictionary else {}
+	var response_error := str(response_body.get("error", "empty_response" if response_text.strip_edges().is_empty() else "invalid_json_response"))
 	return {
 		"ok": response_code >= 200 and response_code < 300,
 		"status": response_code,
 		"body": response_body,
-		"error": str(response_body.get("error", "http_%d" % response_code))
+		"error": response_error
 	}
 
 func bootstrap() -> bool:
