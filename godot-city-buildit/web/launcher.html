@@ -47,6 +47,7 @@
       // Google Identity Services runs in the top-level launcher, never in the
       // embedded Godot document. This avoids mobile FedCM iframe callback loss.
       const GOOGLE_CLIENT_ID = '437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com';
+      const GOOGLE_AUTH_BASE_URL = 'https://mshin-player-auth.pasoooir-erp.workers.dev';
       let googleIdentityPromise = null;
       let activeGoogleNonce = '';
       let playStarted = false;
@@ -170,6 +171,38 @@
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
+        if (request.type === 'mshin-google-nonce-request') {
+          const requestId = typeof request.requestId === 'string' ? request.requestId : '';
+          if (!/^[0-9]+_[0-9]+$/.test(requestId)) return;
+          const controller = new AbortController();
+          const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+          try {
+            // Keep the cross-origin nonce fetch in the top-level launcher,
+            // alongside Google Identity Services, instead of Godot's WebView bridge.
+            const response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/nonce', {
+              method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+              headers: { Accept: 'application/json' }, signal: controller.signal
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(String(payload.error || 'HTTP ' + response.status));
+            const nonce = typeof payload.nonce === 'string' ? payload.nonce : '';
+            if (!/^[A-Za-z0-9_-]{40,60}$/.test(nonce)) throw new Error('invalid_nonce_response');
+            frame.contentWindow.postMessage({
+              type: 'mshin-google-nonce-response', requestId, nonce
+            }, location.origin);
+          } catch (error) {
+            const reason = error && error.name === 'AbortError'
+              ? 'nonce_request_timeout'
+              : String(error && error.message || 'nonce_request_failed').slice(0, 120);
+            console.error('[Mshin secure nonce]', reason);
+            frame.contentWindow.postMessage({
+              type: 'mshin-google-nonce-response', requestId, error: reason
+            }, location.origin);
+          } finally {
+            window.clearTimeout(timeoutId);
+          }
+          return;
+        }
         if (request.type === 'mshin-login-ready') {
           // A same-origin iframe can inherit the default fullscreen allowlist.
           // Explicitly exit any early fullscreen request and keep the feature
