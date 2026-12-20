@@ -1755,10 +1755,15 @@ for contract in [
 if "frame.contentDocument" in launcher_source or "gameDocument.createElement" in launcher_source:
     errors.append("Google account chooser must render in the top-level launcher, not inside the Godot iframe.")
 for contract in [
-    "LOADING CITY RESOURCES…",
-    "Google account selection will appear automatically",
+    '<button id="play" type="button">PLAY</button>',
+    "Press Play to view the SimCity BuildIt intro",
+    "play.addEventListener('click', () => {",
+    "pendingGoogleChooser = true",
+    "showGoogleChooser()",
     "mshin-authenticated",
     "mshin-auth-failed",
+    "playStarted = false",
+    "location.reload()",
     "frame.style.opacity = '0'",
     "frame.style.pointerEvents = 'none'",
     "if (landing) landing.remove()",

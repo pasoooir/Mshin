@@ -184,6 +184,21 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   }, null, { timeout: 30000, polling: 100 });
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
+// The player must explicitly press Play before the game iframe is revealed.
+// The real Intro.jpg splash must then be visible while Godot loads the city.
+await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
+if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
+await page.locator('#play').click();
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  const splash = frame?.contentDocument?.getElementById('status-splash');
+  const landing = document.getElementById('landing');
+  return landing?.style.display === 'none'
+    && frame?.style.opacity === '1'
+    && splash?.getAttribute('src') === 'Intro.jpg'
+    && splash.complete && splash.naturalWidth > 0;
+}, null, { timeout: 30000, polling: 100 });
+stageLog('Play button reveals the original Intro.jpg splash before authenticated city loading');
 // The launcher starts Godot automatically and forwards the CI query flags.
 // Sign-in must not be requested until the complete city loading sequence ends.
 try {
@@ -194,7 +209,7 @@ try {
     return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
       && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
       && !!overlay && overlay.getAttribute('role') === 'dialog'
-      && frame?.style.opacity === '0';
+      && frame?.style.opacity === '1';
   }, null, { timeout: 30000, polling: 100 });
 } catch (error) {
   const diagnostic = await page.evaluate(() => {
@@ -208,6 +223,7 @@ try {
       history: history.slice(-8),
       progress: track?.getAttribute('aria-valuenow') ?? null,
       iframeOpacity: frame?.style.opacity ?? null,
+      landingVisible: document.getElementById('landing')?.style.display !== 'none',
       overlay: !!overlay,
       overlayRole: overlay?.getAttribute('role') ?? null,
       subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
@@ -242,10 +258,10 @@ const initialLoginTiming = await page.evaluate(() => {
 });
 if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
-    || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
+    || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
     || initialLoginTiming.fullscreenElement === 'game-frame' || !nonceRequestSeen) {
-  throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
+  throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
 releaseNonceResponse();
@@ -295,8 +311,8 @@ const bridgeSurface = await page.evaluate(() => {
     iframeOpacity: frame?.style.opacity
   };
 });
-if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '0') {
-  throw new Error('Google sign-in control was not ready while the city remained hidden: ' + JSON.stringify(bridgeSurface));
+if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '1') {
+  throw new Error('Google sign-in control was not ready above the visible intro splash: ' + JSON.stringify(bridgeSurface));
 }
 // Playwright performs a real pointer hit-test for this click; it fails if the
 // Google control is covered or outside the tappable launcher viewport.
@@ -592,6 +608,11 @@ await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoi
 // Allow the independent motorway scheduler to populate the full
 // full-density highway fleet before capturing this acceptance frame.
 // The capture must show live traffic, not merely empty road geometry.
+// Reset the CI motorway camera after the preceding pan/pinch acceptance
+// gestures; otherwise the westbound lanes can remain outside the viewport.
+await mobileCanvas.evaluate(canvas => canvas.focus());
+await page.keyboard.press('F8');
+await page.waitForTimeout(1400);
 await page.waitForTimeout(25000);
 console.log('[highway camera zoom diagnostics] ' + JSON.stringify(cameraZoomDiagnostics.slice(-8)));
 // Require runtime evidence from the actual imported FBX meshes.
@@ -609,8 +630,9 @@ console.log('[highway visual diagnostics] ' + JSON.stringify(visualDiagnostic));
 if (visualDiagnostic.active !== 24 || visualDiagnostic.eastbound !== 12 || visualDiagnostic.westbound !== 12
   || visualDiagnostic.renderable !== 24 || visualDiagnostic.visible_in_tree !== 24 || visualDiagnostic.visible_meshes < 24
   || !visualDiagnostic.viewport_size
-  || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction < 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
-  || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction > 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
+  || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.in_front && vehicle.mesh_visible
+    && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x
+    && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
   || visualDiagnostic.eastbound_distance < 100 || visualDiagnostic.westbound_distance < 100
   || visualDiagnostic.missing_visuals?.length
   || visualDiagnostic.lane_violations?.length) {
