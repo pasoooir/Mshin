@@ -15,6 +15,8 @@ var pointer_last_position: Dictionary = {}
 var placement_rotate_pointer: Dictionary = {}
 var move_pointer_id: int = -999
 const LONG_PRESS_SECONDS: float = 0.55
+var _placement_snap_rects: Array[Rect2] = []
+var _placement_snap_cache_dirty := true
 var multi_touch_gesture: bool = false
 var road_stroke_active: Dictionary = {}
 var road_stroke_last_cell: Dictionary = {}
@@ -36,6 +38,10 @@ var road_confirmation_panel: PanelContainer
 
 func _ready() -> void:
 	_refresh_camera_reference()
+	if not BuildManager.building_placed.is_connected(_on_placement_snap_cache_invalidated):
+		BuildManager.building_placed.connect(_on_placement_snap_cache_invalidated)
+	if not BuildManager.building_removed.is_connected(_on_placement_snap_cache_invalidated):
+		BuildManager.building_removed.connect(_on_placement_snap_cache_invalidated)
 	var road_system = _road_system()
 	if road_system != null and not road_system.road_mode_changed.is_connected(_on_road_mode_changed):
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
@@ -1026,9 +1032,14 @@ func _smart_snapped_placement_origin(world_position: Vector3, footprint: Vector2
 	var snap_data := _smart_snap_data(raw_origin, footprint)
 	return snap_data.get("origin", raw_origin)
 
+func _on_placement_snap_cache_invalidated(_unused = null) -> void:
+	_placement_snap_cache_dirty = true
+
 func _smart_snap_data(origin: Vector2, footprint: Vector2i) -> Dictionary:
-	var nearby_rects := PlacementSnapping.rects_for_buildings(BuildManager.buildings)
-	return PlacementSnapping.snap_origin_to_rects(origin, footprint, nearby_rects, 0.65)
+	if _placement_snap_cache_dirty:
+		_placement_snap_rects = PlacementSnapping.rects_for_buildings(BuildManager.buildings)
+		_placement_snap_cache_dirty = false
+	return PlacementSnapping.snap_origin_to_rects(origin, footprint, _placement_snap_rects, 0.65)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
 	_refresh_camera_reference()
