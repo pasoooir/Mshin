@@ -608,6 +608,11 @@ await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoi
 // Allow the independent motorway scheduler to populate the full
 // full-density highway fleet before capturing this acceptance frame.
 // The capture must show live traffic, not merely empty road geometry.
+// Reset the CI motorway camera after the preceding pan/pinch acceptance
+// gestures; otherwise the westbound lanes can remain outside the viewport.
+await mobileCanvas.evaluate(canvas => canvas.focus());
+await page.keyboard.press('F8');
+await page.waitForTimeout(1400);
 await page.waitForTimeout(25000);
 console.log('[highway camera zoom diagnostics] ' + JSON.stringify(cameraZoomDiagnostics.slice(-8)));
 // Require runtime evidence from the actual imported FBX meshes.
