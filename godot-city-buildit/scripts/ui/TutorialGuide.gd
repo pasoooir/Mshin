@@ -304,10 +304,16 @@ func _connect_gameplay_events() -> void:
 	if road_system != null and not road_system.road_placed.is_connected(_on_tutorial_road_placed):
 		road_system.road_placed.connect(_on_tutorial_road_placed)
 
-func _on_tutorial_road_placed(_grid_position: Vector2i) -> void:
+func _on_tutorial_road_placed(grid_position: Vector2i) -> void:
 	if current_step != 1 or bool(milestones.get("road", false)):
 		return
-	if not _has_confirmed_player_road():
+	var scene := get_tree().current_scene
+	var road_system = scene.get_node_or_null("World/RoadSystem") if scene else null
+	if road_system == null or not road_system.has_method("is_road_connected_to_gateway"):
+		return
+	if road_system.has_method("is_starter_access_cell") and road_system.is_starter_access_cell(grid_position):
+		return
+	if not road_system.is_road_connected_to_gateway(grid_position):
 		return
 	milestones["road"] = true
 	_advance_completed_steps()
@@ -337,7 +343,7 @@ func is_initial_road_required() -> bool:
 		return false
 	# Placement can be attempted after the road has already been committed but
 	# before its tutorial event was observed. Reconcile here before blocking it.
-	if _has_confirmed_player_road():
+	if road_system != null and road_system.has_method("has_player_built_roads") and road_system.has_player_built_roads() and _has_confirmed_player_road():
 		milestones["road"] = true
 		_advance_completed_steps(false)
 		return false
