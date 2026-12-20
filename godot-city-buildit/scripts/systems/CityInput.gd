@@ -1012,8 +1012,10 @@ func _update_ghost(screen_position: Vector2) -> void:
 	if ghost == null or world_position == null or not BuildManager.is_placing:
 		return
 	var footprint := BuildManager.get_selected_size()
-	var origin := _smart_snapped_placement_origin(world_position, footprint)
-	var snap_data := _smart_snap_data(origin, footprint)
+	var raw_origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
+	raw_origin = Vector2(snappedf(raw_origin.x, 0.1), snappedf(raw_origin.y, 0.1))
+	var snap_data := _smart_snap_data(raw_origin, footprint)
+	var origin: Vector2 = snap_data.get("origin", raw_origin)
 	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
 	if ghost.has_method("set_smart_guides"):
 		ghost.call("set_smart_guides", snap_data)
