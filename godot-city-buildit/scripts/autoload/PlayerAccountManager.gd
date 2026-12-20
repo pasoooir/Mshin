@@ -17,6 +17,10 @@ var _save_in_flight: bool = false
 var _last_profile_save_ok: bool = true
 var _google_pending_nonces: Dictionary = {}
 var _google_callback: Variant
+var _google_nonce_callback: Variant
+var _pending_google_nonce_request_id: String = ""
+var _pending_google_client_id: String = ""
+var _pending_google_auto_select: bool = false
 var _last_login_rewards: Dictionary = {}
 var _remote_profile_has_game_state: bool = false
 var _last_auth_error: String = ""
@@ -504,18 +508,56 @@ func begin_google_sign_in(auto_select: bool = false) -> bool:
 	return true
 
 func _request_google_nonce_and_launch(client_id: String, auto_select: bool = false) -> void:
-	var nonce_response := await _request_json(_auth_url() + "/v1/auth/nonce", HTTPClient.METHOD_GET)
-	if not nonce_response.ok:
-		_notify_web_login_unavailable()
-		if not auto_select:
+	if _auth_url().is_empty():
+		_notify_web_login_unavailable("auth_endpoint_not_configured")
+		return
+	# Fetch the one-time challenge in the top-level launcher, which also owns
+	# Google Identity Services. This avoids WebView-specific failures in
+	# Godot's cross-origin HTTPRequest bridge.
+	_pending_google_nonce_request_id = "%d_%d" % [Time.get_ticks_usec(), randi()]
+	_pending_google_client_id = client_id
+	_pending_google_auto_select = auto_select
+	_google_nonce_callback = JavaScriptBridge.create_callback(_on_google_nonce_response)
+	var window := JavaScriptBridge.get_interface("window")
+	window.set("mshinGoogleNonceCallback", _google_nonce_callback)
+	var request_id_js := JSON.stringify(_pending_google_nonce_request_id)
+	var script := """
+	(function () {
+		const requestId = %s;
+		const receiveNonce = function (event) {
+			if (event.source !== window.parent || event.origin !== window.location.origin) return;
+			const data = event.data;
+			if (!data || data.type !== "mshin-google-nonce-response" || data.requestId !== requestId) return;
+			window.removeEventListener("message", receiveNonce);
+			window.mshinGoogleNonceCallback(data.nonce || null, data.error || null, requestId);
+		};
+		window.addEventListener("message", receiveNonce);
+		window.parent.postMessage({ type: "mshin-google-nonce-request", requestId: requestId }, window.location.origin);
+	})();
+	""" % request_id_js
+	JavaScriptBridge.eval(script)
+
+
+func _on_google_nonce_response(args: Array) -> void:
+	var nonce := str(args[0]) if args.size() > 0 and args[0] != null else ""
+	var error := str(args[1]) if args.size() > 1 and args[1] != null else "nonce_response_empty"
+	var request_id := str(args[2]) if args.size() > 2 else ""
+	if request_id.is_empty() or request_id != _pending_google_nonce_request_id:
+		return
+	_pending_google_nonce_request_id = ""
+	if nonce.length() < 32 or nonce.length() > 128:
+		push_warning("Secure Google sign-in challenge failed: " + error)
+		_notify_web_login_unavailable(error)
+		if not _pending_google_auto_select:
 			authentication_feedback.emit("Could not start secure Google sign-in. Please retry.", false)
 		return
-	var request_nonce := str(nonce_response.body.get("nonce", ""))
-	if request_nonce.length() < 32:
-		_notify_web_login_unavailable()
-		if not auto_select:
-			authentication_feedback.emit("Secure sign-in challenge was invalid. Please retry.", false)
-		return
+	var request_nonce := nonce
+	var client_id := _pending_google_client_id
+	var auto_select := _pending_google_auto_select
+	_launch_google_sign_in_with_nonce(client_id, request_nonce, auto_select)
+
+
+func _launch_google_sign_in_with_nonce(client_id: String, request_nonce: String, auto_select: bool) -> void:
 	_google_pending_nonces[request_nonce] = auto_select
 	_google_callback = JavaScriptBridge.create_callback(_on_google_credential)
 	var window := JavaScriptBridge.get_interface("window")
@@ -728,10 +770,11 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
 			authentication_feedback.emit(failure_message, false)
 
-func _notify_web_login_unavailable() -> void:
+func _notify_web_login_unavailable(reason: String = "nonce_unavailable") -> void:
 	if not OS.has_feature("web"):
 		return
-	JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-google-auth-unavailable'}, window.location.origin);")
+	var reason_js := JSON.stringify(reason)
+	JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-google-auth-unavailable', reason:%s}, window.location.origin);" % reason_js)
 
 
 func _notify_web_login_gate(authenticated: bool) -> void:

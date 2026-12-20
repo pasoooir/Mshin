@@ -119,6 +119,9 @@ let markNonceRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
+  if (route.request().frame() !== page.mainFrame()) {
+    throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
+  }
   nonceRequestSeen = true;
   markNonceRequestSeen();
   await nonceResponseGate;
