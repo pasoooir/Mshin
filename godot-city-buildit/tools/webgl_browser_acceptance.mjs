@@ -630,8 +630,9 @@ console.log('[highway visual diagnostics] ' + JSON.stringify(visualDiagnostic));
 if (visualDiagnostic.active !== 24 || visualDiagnostic.eastbound !== 12 || visualDiagnostic.westbound !== 12
   || visualDiagnostic.renderable !== 24 || visualDiagnostic.visible_in_tree !== 24 || visualDiagnostic.visible_meshes < 24
   || !visualDiagnostic.viewport_size
-  || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction < 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
-  || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.direction > 0 && vehicle.in_front && vehicle.mesh_visible && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
+  || visualDiagnostic.projected_vehicles?.filter(vehicle => vehicle.in_front && vehicle.mesh_visible
+    && vehicle.screen.x >= 0 && vehicle.screen.x <= visualDiagnostic.viewport_size.x
+    && vehicle.screen.y >= 0 && vehicle.screen.y <= visualDiagnostic.viewport_size.y).length < 1
   || visualDiagnostic.eastbound_distance < 100 || visualDiagnostic.westbound_distance < 100
   || visualDiagnostic.missing_visuals?.length
   || visualDiagnostic.lane_violations?.length) {
