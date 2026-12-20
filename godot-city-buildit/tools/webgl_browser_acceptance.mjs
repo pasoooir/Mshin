@@ -179,9 +179,8 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   });
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
-    const track = frame?.contentDocument?.getElementById('progress-track');
     return frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
-      && track?.getAttribute('aria-valuenow') === '100';
+      && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 30000, polling: 100 });
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
