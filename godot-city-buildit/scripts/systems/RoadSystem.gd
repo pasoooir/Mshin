@@ -497,6 +497,14 @@ func does_world_rect_overlap_road_surface(footprint: Rect2) -> bool:
 	return false
 
 
+## Exact world-space road/sidewalk envelopes for placement alignment.
+## Rebuild lazily and return a copy so callers cannot mutate the collision cache.
+func get_road_surface_rects_for_placement() -> Array[Rect2]:
+	if _road_surface_occupancy_dirty:
+		_rebuild_road_surface_occupancy()
+	return _road_surface_rects.duplicate()
+
+
 ## Walkable paving only; asphalt remains reserved but is not a pedestrian path.
 func is_cell_covered_by_pedestrian_surface(grid_pos: Vector2i) -> bool:
 	if _road_surface_occupancy_dirty:
