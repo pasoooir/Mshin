@@ -198,6 +198,7 @@
         progressTrack.classList.remove('indeterminate');
         progressTrack.setAttribute('aria-valuenow', '100');
         progressFill.style.width = '100%';
+        window.__mshinAuthenticatedLoadingComplete = true;
         window.__mshinLoadingHistory.push({
           label: 'Authenticated city ready',
           progress: 100,
