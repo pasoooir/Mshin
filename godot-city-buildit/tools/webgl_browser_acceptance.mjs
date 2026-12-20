@@ -310,8 +310,8 @@ const bridgeSurface = await page.evaluate(() => {
     iframeOpacity: frame?.style.opacity
   };
 });
-if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '0') {
-  throw new Error('Google sign-in control was not ready while the city remained hidden: ' + JSON.stringify(bridgeSurface));
+if (!bridgeSurface.overlay || bridgeSurface.role !== 'dialog' || !bridgeSurface.button || bridgeSurface.ariaBusy !== 'false' || bridgeSurface.iframeOpacity !== '1') {
+  throw new Error('Google sign-in control was not ready above the visible intro splash: ' + JSON.stringify(bridgeSurface));
 }
 // Playwright performs a real pointer hit-test for this click; it fails if the
 // Google control is covered or outside the tappable launcher viewport.
