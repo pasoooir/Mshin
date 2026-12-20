@@ -29,7 +29,7 @@ export class GitHubJsonStore {
     this.base = "https://api.github.com/repos/" + repository;
   }
   async request(path, options = {}) {
-    const response = await this.fetchImpl(this.base + path, {
+    const response = await Reflect.apply(this.fetchImpl, globalThis, [this.base + path, {
       ...options,
       headers: {
         accept: "application/vnd.github+json",
@@ -38,7 +38,7 @@ export class GitHubJsonStore {
         ...(options.body ? { "content-type": "application/json" } : {}),
         ...options.headers
       }
-    });
+    }]);
     const raw = await response.text();
     let body = {};
     try { body = raw ? JSON.parse(raw) : {}; } catch { body = { message: raw.slice(0, 200) }; }
