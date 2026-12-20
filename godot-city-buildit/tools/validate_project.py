@@ -1762,6 +1762,8 @@ for contract in [
     "showGoogleChooser()",
     "mshin-authenticated",
     "mshin-auth-failed",
+    "playStarted = false",
+    "location.reload()",
     "frame.style.opacity = '0'",
     "frame.style.pointerEvents = 'none'",
     "if (landing) landing.remove()",
