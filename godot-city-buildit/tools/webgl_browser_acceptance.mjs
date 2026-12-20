@@ -137,6 +137,95 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/non
     body: JSON.stringify({ nonce: 'B'.repeat(43) })
   });
 });
+const syntheticApiOrigin = 'http://127.0.0.1:4173';
+const syntheticCorsHeaders = {
+  'Access-Control-Allow-Origin': syntheticApiOrigin,
+  'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match',
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin'
+};
+const syntheticJson = (body, status = 200) => ({
+  status,
+  contentType: 'application/json',
+  headers: syntheticCorsHeaders,
+  body: JSON.stringify(body)
+});
+// Keep the real Worker out of this local-origin browser test. Production
+// correctly rejects localhost; the synthetic Google credential must therefore
+// be paired with a synthetic auth/profile API, not sent to production.
+let syntheticProfile = {
+  user_id: 990001,
+  revision: 0,
+  created_at: null,
+  updated_at: null,
+  market_account: null,
+  game_state: null
+};
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
+  if (route.request().method() === 'OPTIONS') {
+    await route.fulfill({ status: 204, headers: syntheticCorsHeaders });
+    return;
+  }
+  if (route.request().method() !== 'POST') {
+    await route.fulfill(syntheticJson({ error: 'method_not_allowed' }, 405));
+    return;
+  }
+  const requestBody = route.request().postDataJSON();
+  if (requestBody?.id_token !== 'synthetic-google-id-token' || requestBody?.nonce !== 'B'.repeat(43)) {
+    await route.fulfill(syntheticJson({ error: 'invalid_synthetic_credentials' }, 401));
+    return;
+  }
+  await route.fulfill(syntheticJson({
+    user_id: syntheticProfile.user_id,
+    access_token: 'synthetic-ci-session-token',
+    token_type: 'Bearer',
+    expires_in: 86400
+  }));
+});
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/profile', async route => {
+  const method = route.request().method();
+  if (method === 'OPTIONS') {
+    await route.fulfill({ status: 204, headers: syntheticCorsHeaders });
+    return;
+  }
+  if (method === 'GET') {
+    await route.fulfill(syntheticJson(syntheticProfile));
+    return;
+  }
+  if (method === 'PUT') {
+    const body = route.request().postDataJSON();
+    if (body?.expected_revision !== syntheticProfile.revision || !body?.game_state || typeof body.game_state !== 'object') {
+      await route.fulfill(syntheticJson({ error: 'profile_revision_conflict' }, 409));
+      return;
+    }
+    syntheticProfile = {
+      ...syntheticProfile,
+      revision: syntheticProfile.revision + 1,
+      created_at: syntheticProfile.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      game_state: body.game_state
+    };
+    await route.fulfill(syntheticJson(syntheticProfile));
+    return;
+  }
+  await route.fulfill(syntheticJson({ error: 'method_not_allowed' }, 405));
+});
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/rewards/claim', async route => {
+  if (route.request().method() === 'OPTIONS') {
+    await route.fulfill({ status: 204, headers: syntheticCorsHeaders });
+    return;
+  }
+  await route.fulfill(syntheticJson({
+    ok: true,
+    welcome: { granted: true, simoleons: 5000, sim_cash: 10 },
+    daily: { granted: true, simoleons: 100, sim_cash: 0 },
+    balances: { simoleons: 5100, sim_cash: 10 },
+    revision: syntheticProfile.revision,
+    game_state: syntheticProfile.game_state,
+    claimed_day_utc: new Date().toISOString().slice(0, 10)
+  }));
+});
 await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'domcontentloaded', timeout: 10000 });
 stageLog('launcher DOM ready');
 stageLog('waiting for automatic game resource loading');
