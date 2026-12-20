@@ -138,6 +138,51 @@ await page.goto('http://127.0.0.1:4173/?highway_acceptance=1', { waitUntil: 'dom
 stageLog('launcher DOM ready');
 stageLog('waiting for automatic game resource loading');
 const gameFrame = page.locator('#game-frame');
+
+// Each visual acceptance view is a fresh iframe document. Production correctly
+// requires Google authentication for every fresh game session, so CI replays its
+// synthetic authenticated completion after proving the initial real launcher
+// and credential bridge. The 70% authentication gate remains mandatory.
+const reloadGameFrameWithSyntheticAuth = async url => {
+  await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
+  await page.waitForFunction(expectedUrl => {
+    const frame = document.getElementById('game-frame');
+    const childWindow = frame?.contentWindow;
+    const track = frame?.contentDocument?.getElementById('progress-track');
+    const history = childWindow?.__mshinLoadingHistory || [];
+    return typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function'
+      && track?.getAttribute('aria-valuenow') === '70';
+  }, url, { timeout: 90000, polling: 100 });
+
+  const gate = await page.evaluate(() => {
+    const frame = document.getElementById('game-frame');
+    const childWindow = frame?.contentWindow;
+    return {
+      progress: frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') ?? null,
+      completionCallbackReady: typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function',
+      alreadyCompleted: childWindow?.__mshinAuthenticatedLoadingComplete === true
+    };
+  });
+  if (gate.progress !== '70' || !gate.completionCallbackReady || gate.alreadyCompleted) {
+    throw new Error('Reloaded WebGL view did not stop at the required unauthenticated 70% gate: ' + JSON.stringify(gate));
+  }
+
+  await page.evaluate(() => {
+    const frame = document.getElementById('game-frame');
+    frame.contentWindow.mshinCompleteAuthenticatedLoading();
+    document.getElementById('mshin-google-signin-overlay')?.remove();
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'mshin-authenticated' },
+      origin: location.origin,
+      source: frame.contentWindow
+    }));
+  });
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    return frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
+      && !frame?.contentDocument?.getElementById('status');
+  }, null, { timeout: 30000, polling: 100 });
+};
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The launcher starts Godot automatically and forwards the CI query flags.
 // Sign-in must not be requested until the complete city loading sequence ends.
@@ -909,7 +954,7 @@ const loadTunnelView = async side => {
   // deterministic tunnel camera in the same WebGL scene.
   tunnelUrl.searchParams.delete('highway_acceptance');
   tunnelUrl.searchParams.set('tunnel_' + side + '_acceptance', '1');
-  await gameFrame.evaluate((frame, src) => { frame.src = src; }, tunnelUrl.toString());
+  await reloadGameFrameWithSyntheticAuth(tunnelUrl.toString());
   await waitForTunnelGameReady(side);
 };
 const northDiagnosticStart = highwayVisualDiagnostics.length;
@@ -975,7 +1020,7 @@ for (const skyCase of skyTimeCases) {
   timedGameUrl.searchParams.delete('tunnel_south_acceptance');
   timedGameUrl.searchParams.set('mshin_time', String(skyCase.hours));
   timedGameUrl.searchParams.set('mshin_sky_acceptance', '1');
-  await gameFrame.evaluate((frame, src) => { frame.src = src; }, timedGameUrl.toString());
+  await reloadGameFrameWithSyntheticAuth(timedGameUrl.toString());
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction((hours) => {
     const frame = document.getElementById('game-frame');
@@ -1052,7 +1097,7 @@ for (const weatherCase of weatherCases) {
   weatherGameUrl.searchParams.delete('mshin_precipitation_intensity');
   if (weatherCase.snowCover !== undefined) weatherGameUrl.searchParams.set('mshin_snow_cover', String(weatherCase.snowCover));
   if (weatherCase.intensity !== undefined) weatherGameUrl.searchParams.set('mshin_precipitation_intensity', String(weatherCase.intensity));
-  await gameFrame.evaluate((frame, src) => { frame.src = src; }, weatherGameUrl.toString());
+  await reloadGameFrameWithSyntheticAuth(weatherGameUrl.toString());
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction((weather) => {
     const frame = document.getElementById('game-frame');
@@ -1112,7 +1157,7 @@ for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_int
   'mshin_snow_melt_acceptance', 'highway_acceptance']) snowAccumulationUrl.searchParams.delete(key);
 snowAccumulationUrl.searchParams.set('mshin_time', '12');
 snowAccumulationUrl.searchParams.set('mshin_snow_accumulation_acceptance', '1');
-await gameFrame.evaluate((frame, src) => { frame.src = src; }, snowAccumulationUrl.toString());
+await reloadGameFrameWithSyntheticAuth(snowAccumulationUrl.toString());
 await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
@@ -1137,7 +1182,7 @@ for (const key of ['mshin_weather', 'mshin_snow_cover', 'mshin_precipitation_int
   'mshin_snow_accumulation_acceptance', 'highway_acceptance']) snowMeltUrl.searchParams.delete(key);
 snowMeltUrl.searchParams.set('mshin_time', '12');
 snowMeltUrl.searchParams.set('mshin_snow_melt_acceptance', '1');
-await gameFrame.evaluate((frame, src) => { frame.src = src; }, snowMeltUrl.toString());
+await reloadGameFrameWithSyntheticAuth(snowMeltUrl.toString());
 await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
@@ -1166,7 +1211,7 @@ for (const lightingCase of highwayLightingCases) {
   lightingGameUrl.searchParams.delete('mshin_weather');
   lightingGameUrl.searchParams.set('highway_acceptance', '1');
   lightingGameUrl.searchParams.set('mshin_time', String(lightingCase.hours));
-  await gameFrame.evaluate((frame, src) => { frame.src = src; }, lightingGameUrl.toString());
+  await reloadGameFrameWithSyntheticAuth(lightingGameUrl.toString());
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction((hours) => {
     const frame = document.getElementById('game-frame');
@@ -1243,7 +1288,7 @@ for (const key of ['mshin_time', 'mshin_weather', 'highway_acceptance',
 }
 foliageGameUrl.searchParams.set('foliage_acceptance', '1');
 foliageGameUrl.searchParams.set('foliage_zoom', '110');
-await gameFrame.evaluate((frame, src) => { frame.src = src; }, foliageGameUrl.toString());
+await reloadGameFrameWithSyntheticAuth(foliageGameUrl.toString());
 await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
@@ -1281,7 +1326,7 @@ for (const foliageView of [
   const viewUrl = new URL(await gameFrame.getAttribute('src'), page.url());
   viewUrl.searchParams.set('foliage_acceptance', '1');
   viewUrl.searchParams.set('foliage_zoom', String(foliageView.zoom));
-  await gameFrame.evaluate((frame, src) => { frame.src = src; }, viewUrl.toString());
+  await reloadGameFrameWithSyntheticAuth(viewUrl.toString());
   await mobileCanvas.waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForFunction((zoom) => {
     const frame = document.getElementById('game-frame');

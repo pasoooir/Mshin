@@ -14,10 +14,40 @@ const median = values => {
   return sorted[Math.floor(sorted.length / 2)] ?? null;
 };
 try {
+const completeSyntheticAuthGate = async page => {
+  await page.waitForFunction(() => {
+    const track = document.getElementById('progress-track');
+    return typeof window.mshinCompleteAuthenticatedLoading === 'function'
+      && track?.getAttribute('aria-valuenow') === '70';
+  }, null, { timeout: 120000, polling: 100 });
+  const gate = await page.evaluate(() => ({
+    progress: document.getElementById('progress-track')?.getAttribute('aria-valuenow') ?? null,
+    callbackReady: typeof window.mshinCompleteAuthenticatedLoading === 'function',
+    alreadyCompleted: window.__mshinAuthenticatedLoadingComplete === true
+  }));
+  if (gate.progress !== '70' || !gate.callbackReady || gate.alreadyCompleted) {
+    throw new Error('Startup benchmark did not observe the mandatory unauthenticated 70% gate: ' + JSON.stringify(gate));
+  }
+  await page.evaluate(() => window.mshinCompleteAuthenticatedLoading());
+  await page.waitForFunction(() => window.__mshinAuthenticatedLoadingComplete === true
+    && !document.getElementById('status')
+    && window.__mshinStartupProfile?.ready === true, null, { timeout: 30000, polling: 100 });
+};
   for (let run = 1; run <= 3; run++) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
     const attachDiagnostics = page => {
       const cacheResponses = [];
+      page.route('**/v1/auth/nonce**', route => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'Access-Control-Allow-Origin': new URL(target).origin,
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Vary': 'Origin'
+        },
+        body: JSON.stringify({ nonce: 'B'.repeat(43) })
+      }));
       page.on('console', message => {
         const line = message.text();
         if (line.includes('[StartupProfiler]')) console.log(line);
@@ -71,6 +101,7 @@ try {
         // forces revalidation and is not a valid warm-cache measurement.
         await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 });
       }
+      await completeSyntheticAuthGate(page);
       await page.waitForFunction(() => window.__mshinStartupProfile?.ready === true, null, { timeout: 120000 });
       const snapshot = await page.evaluate(() => ({
         ...window.__mshinStartupProfile.snapshot(),
@@ -185,6 +216,17 @@ try {
   if (liveTarget) {
     const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true });
     const attachLiveReadyProbe = async page => {
+      page.route('**/v1/auth/nonce**', route => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'Access-Control-Allow-Origin': new URL(liveTarget).origin,
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Vary': 'Origin'
+        },
+        body: JSON.stringify({ nonce: 'B'.repeat(43) })
+      }));
       await page.addInitScript(() => {
         window.__mshinLiveStartAt = performance.now();
         window.__mshinLiveReady = false;
@@ -236,6 +278,7 @@ try {
       const url = new URL(liveTarget);
       if (kind === 'cold') url.searchParams.set('startup_profile_live_run', 'cold');
       await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await completeSyntheticAuthGate(page);
       await page.waitForFunction(() => window.__mshinLiveReady === true, null, { timeout: 120000 });
       const snapshot = await page.evaluate(() => {
         const readyAt = window.__mshinLiveReadyAt;
