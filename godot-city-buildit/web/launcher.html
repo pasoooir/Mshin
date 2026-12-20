@@ -135,7 +135,8 @@
       const startGame = () => {
         if (playStarted || !frame) return;
         playStarted = true;
-        document.getElementById('landing')?.remove();
+        const landing = document.getElementById('landing');
+        if (landing) landing.style.display = 'none';
         frame.style.opacity = '1';
         frame.style.pointerEvents = 'auto';
         if (pendingAuthUnavailable) {
@@ -203,6 +204,11 @@
           return;
         }
         if (request.type === 'mshin-auth-failed') {
+          playStarted = false;
+          frame.style.opacity = '0';
+          frame.style.pointerEvents = 'none';
+          const landing = document.getElementById('landing');
+          if (landing) landing.style.display = 'grid';
           play.disabled = false;
           play.textContent = 'RELOAD TO TRY AGAIN';
           hint.textContent = 'Sign-in was not completed. Reload to retry; the city remains locked.';
@@ -241,7 +247,13 @@
         }
       });
 
-      play.addEventListener('click', startGame);
+      play.addEventListener('click', () => {
+        if (play.textContent === 'RELOAD TO TRY AGAIN') {
+          location.reload();
+          return;
+        }
+        startGame();
+      });
 
       // Start loading immediately. The game remains invisible and non-interactive
       // while Godot imports/restores the city; Google sign-in is requested by
