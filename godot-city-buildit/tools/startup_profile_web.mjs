@@ -17,10 +17,8 @@ try {
 const completeSyntheticAuthGate = async page => {
   await page.waitForFunction(() => {
     const track = document.getElementById('progress-track');
-    const history = window.__mshinLoadingHistory || [];
     return typeof window.mshinCompleteAuthenticatedLoading === 'function'
-      && track?.getAttribute('aria-valuenow') === '70'
-      && history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100);
+      && track?.getAttribute('aria-valuenow') === '70';
   }, null, { timeout: 120000, polling: 100 });
   const gate = await page.evaluate(() => ({
     progress: document.getElementById('progress-track')?.getAttribute('aria-valuenow') ?? null,
@@ -32,7 +30,7 @@ const completeSyntheticAuthGate = async page => {
   }
   await page.evaluate(() => window.mshinCompleteAuthenticatedLoading());
   await page.waitForFunction(() => window.__mshinAuthenticatedLoadingComplete === true
-    && !document.getElementById('status')
+    && document.getElementById('progress-track')?.getAttribute('aria-valuenow') === '100'
     && window.__mshinStartupProfile?.ready === true, null, { timeout: 30000, polling: 100 });
 };
   for (let run = 1; run <= 3; run++) {
