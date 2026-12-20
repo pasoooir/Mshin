@@ -43,6 +43,11 @@ func _ready() -> void:
 	if not BuildManager.building_removed.is_connected(_on_placement_snap_cache_invalidated):
 		BuildManager.building_removed.connect(_on_placement_snap_cache_invalidated)
 	var road_system = _road_system()
+	if road_system != null:
+		if not road_system.road_placed.is_connected(_on_placement_snap_cache_invalidated):
+			road_system.road_placed.connect(_on_placement_snap_cache_invalidated)
+		if not road_system.road_removed.is_connected(_on_placement_snap_cache_invalidated):
+			road_system.road_removed.connect(_on_placement_snap_cache_invalidated)
 	if road_system != null and not road_system.road_mode_changed.is_connected(_on_road_mode_changed):
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
 		if road_system.is_road_mode:
@@ -1038,6 +1043,9 @@ func _on_placement_snap_cache_invalidated(_unused = null) -> void:
 func _smart_snap_data(origin: Vector2, footprint: Vector2i) -> Dictionary:
 	if _placement_snap_cache_dirty:
 		_placement_snap_rects = PlacementSnapping.rects_for_buildings(BuildManager.buildings)
+		var road_system = _road_system()
+		if road_system != null and road_system.has_method("get_road_surface_rects_for_placement"):
+			_placement_snap_rects.append_array(road_system.call("get_road_surface_rects_for_placement"))
 		_placement_snap_cache_dirty = false
 	return PlacementSnapping.snap_origin_to_rects(origin, footprint, _placement_snap_rects, 0.65)
 
