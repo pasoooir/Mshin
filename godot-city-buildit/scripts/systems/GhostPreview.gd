@@ -8,6 +8,8 @@ var coverage_disc: MeshInstance3D
 var coverage_ring: MeshInstance3D
 var is_valid := false
 var current_coverage_radius := -1.0
+var smart_guide_x: MeshInstance3D
+var smart_guide_z: MeshInstance3D
 
 func _ready() -> void:
 	visible = false
@@ -20,7 +22,41 @@ func _ready() -> void:
 	ghost_mesh.mesh = box
 	add_child(ghost_mesh)
 	_set_color(false)
+	_build_smart_guides()
 	_build_coverage_preview()
+
+func _build_smart_guides() -> void:
+	var guide_material := StandardMaterial3D.new()
+	guide_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	guide_material.albedo_color = Color(0.10, 0.88, 1.0, 0.92)
+	guide_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	guide_material.no_depth_test = true
+	smart_guide_x = MeshInstance3D.new()
+	smart_guide_x.name = "SmartGuideX"
+	var x_mesh := BoxMesh.new()
+	x_mesh.size = Vector3(0.035, 0.018, 40.0)
+	smart_guide_x.mesh = x_mesh
+	smart_guide_x.material_override = guide_material
+	smart_guide_x.visible = false
+	add_child(smart_guide_x)
+	smart_guide_z = MeshInstance3D.new()
+	smart_guide_z.name = "SmartGuideZ"
+	var z_mesh := BoxMesh.new()
+	z_mesh.size = Vector3(40.0, 0.018, 0.035)
+	smart_guide_z.mesh = z_mesh
+	smart_guide_z.material_override = guide_material
+	smart_guide_z.visible = false
+	add_child(smart_guide_z)
+
+func set_smart_guides(data: Dictionary) -> void:
+	if not is_instance_valid(smart_guide_x) or not is_instance_valid(smart_guide_z):
+		return
+	smart_guide_x.visible = bool(data.get("guide_x", false))
+	smart_guide_z.visible = bool(data.get("guide_z", false))
+	if smart_guide_x.visible:
+		smart_guide_x.position = Vector3(-(ghost_mesh.mesh as BoxMesh).size.x * 0.5, -0.82, 0.0)
+	if smart_guide_z.visible:
+		smart_guide_z.position = Vector3(0.0, -0.82, -(ghost_mesh.mesh as BoxMesh).size.z * 0.5)
 
 func _build_coverage_preview() -> void:
 	coverage_preview_root = Node3D.new()
@@ -83,7 +119,8 @@ func show_at_world_origin(origin: Vector2, size: Vector2i, valid: bool = true, d
 	global_position = Vector3(origin.x + float(size.x) * BuildManager.GRID_SIZE * 0.5, 0.95, origin.y + float(size.y) * BuildManager.GRID_SIZE * 0.5)
 	rotation.y = rotation_y
 	var box := ghost_mesh.mesh as BoxMesh
-	box.size = Vector3(size.x * BuildManager.GRID_SIZE, 1.8, size.y * BuildManager.GRID_SIZE)
+	var unrotated_size := Vector2i(size.y, size.x) if posmod(roundi(rotation_y / (PI * 0.5)), 2) == 1 else size
+	box.size = Vector3(unrotated_size.x * BuildManager.GRID_SIZE, 1.8, unrotated_size.y * BuildManager.GRID_SIZE)
 	is_valid = valid
 	_set_color(valid)
 	_update_coverage_preview(definition)
@@ -127,6 +164,10 @@ func _update_coverage_preview(definition: Dictionary) -> void:
 
 func hide_ghost() -> void:
 	visible = false
+	if is_instance_valid(smart_guide_x):
+		smart_guide_x.visible = false
+	if is_instance_valid(smart_guide_z):
+		smart_guide_z.visible = false
 
 func _set_color(valid: bool) -> void:
 	var material := StandardMaterial3D.new()
