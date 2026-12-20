@@ -104,7 +104,15 @@ export class MshinApiCoordinator {
         token: this.env.GITHUB_JSON_TOKEN
       });
     }
-    if (!this.ready) this.ready = this.store.verifyPrivateRepository().catch(error => { this.ready = null; throw error; });
+    if (!this.ready) this.ready = this.store.verifyPrivateRepository().catch(error => {
+      this.ready = null;
+      console.error("[Mshin storage] private repository verification failed", {
+        code: String(error?.message || "unknown_storage_error").slice(0, 120),
+        status: Number.isInteger(error?.status) ? error.status : null,
+        github_message: String(error?.githubMessage || "").slice(0, 180)
+      });
+      throw error;
+    });
     await this.ready;
     return this.store;
   }
