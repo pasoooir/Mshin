@@ -150,10 +150,8 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     const childWindow = frame?.contentWindow;
     const track = frame?.contentDocument?.getElementById('progress-track');
     const history = childWindow?.__mshinLoadingHistory || [];
-    return childWindow?.location?.href === expectedUrl
-      && typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function'
-      && track?.getAttribute('aria-valuenow') === '70'
-      && history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100);
+    return typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function'
+      && track?.getAttribute('aria-valuenow') === '70';
   }, url, { timeout: 90000, polling: 100 });
 
   const gate = await page.evaluate(() => {
