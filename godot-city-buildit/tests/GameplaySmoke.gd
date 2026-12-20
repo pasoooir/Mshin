@@ -8424,7 +8424,8 @@ func _test_smart_building_alignment_contract() -> void:
 	_check(not bool(distant.get("snapped", true)), "Smart placement must preserve player intent when no neighboring alignment is within the snap threshold.")
 	var rotated_rects: Array[Rect2] = [Rect2(Vector2(0.0, 0.0), Vector2(6.0, 2.0))]
 	var rotated: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(6.2, 0.1), Vector2i(1, 3), rotated_rects, 0.65)
-	_check(Vector2(rotated.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(6.0, 0.0)), "Smart placement must align non-square rotated footprints using their actual world dimensions.")
+	var rotated_origin: Vector2 = rotated.get("origin", Vector2.ZERO)
+	_check(rotated_origin.is_equal_approx(Vector2(6.0, 0.0)), "Smart placement must align non-square rotated footprints using their actual world dimensions.")
 
 func _finish(exit_code: int = 0) -> void:
 	get_tree().quit(exit_code)
