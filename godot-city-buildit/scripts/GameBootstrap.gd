@@ -56,7 +56,7 @@ func _restore_city() -> void:
 			await world_presentation.world_geometry_ready
 		StartupProfiler.end_stage("game.wait_world_geometry", {"ready": bool(world_presentation.get("is_world_geometry_ready"))})
 		if OS.has_feature("web"):
-			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Verifying restored roads, buildings and land',83.3333);")
+			JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Preparing your city and account sign-in',100);")
 		StartupProfiler.begin_stage("game.authored_nature")
 		if world_presentation.has_method("build_authored_nature_after_restore"):
 			await world_presentation.build_authored_nature_after_restore()
@@ -67,22 +67,17 @@ func _restore_city() -> void:
 		StartupProfiler.end_stage("game.wait_presentation", {"ready": bool(world_presentation.get("is_presentation_ready"))})
 	StartupProfiler.end_stage("game.bootstrap", {"roads": get_node("World/RoadSystem").roads.size(), "buildings": BuildManager.buildings.size()})
 	StartupProfiler.mark_ready()
-	# Show Google's account chooser only after the complete city is loaded and
-	# restored. The launcher still hides the city until authentication succeeds.
+	# Hold the startup bar at 70% and keep the city hidden until Google login
+	# and the account-specific cloud profile have both been restored.
 	if OS.has_feature("web"):
 		# Reveal the login surface immediately at the ready boundary. The secure
 		# nonce request and Google Identity Services initialization continue after
 		# this message, without holding the login UI behind network latency.
 		JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-login-ready'}, window.location.origin);")
 		PlayerAccountManager.begin_google_sign_in(false)
-	_notify_web_startup_ready()
-	# Start the cinematic fly-in only after account/save restoration and the
-	# procedural world are ready. The browser loading overlay is released first.
+	# The authenticated callback completes the remaining 30% and reveals the city.
+	# Start the cinematic fly-in only after account/save restoration.
 	var camera_controller := get_node_or_null("CameraRig")
 	if is_instance_valid(camera_controller) and camera_controller.has_method("play_startup_intro"):
 		camera_controller.play_startup_intro()
 
-func _notify_web_startup_ready() -> void:
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('City ready',100);")
-		JavaScriptBridge.eval("if (typeof window.mshinGameReady === 'function') window.mshinGameReady();")
