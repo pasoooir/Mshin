@@ -699,6 +699,10 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	if success:
+		# Complete the final 30% only after Google verification and this player's
+		# private profile/city snapshot have been restored successfully.
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
 		_notify_web_login_gate(true)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
