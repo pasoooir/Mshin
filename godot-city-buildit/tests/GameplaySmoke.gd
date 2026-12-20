@@ -8429,6 +8429,8 @@ func _test_smart_building_alignment_contract() -> void:
 	var road_envelopes: Array[Rect2] = [Rect2(Vector2(10.0, -4.0), Vector2(7.4, 8.0))]
 	var road_edge_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(17.2, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
 	_check(Vector2(road_edge_snap.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(17.4, -1.0)), "Building placement must snap flush to the outside edge of the real road/sidewalk envelope.")
+	var road_center_no_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(11.7, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
+	_check(not bool(road_center_no_snap.get("snapped", true)), "Building placement must never snap toward the center of a road surface, where the footprint would overlap asphalt.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	_check(road_source.contains("func get_road_surface_rects_for_placement()") and road_source.contains("return _road_surface_rects.duplicate()"), "Road alignment must use the authoritative rendered road-surface rectangles rather than guessed grid widths.")
