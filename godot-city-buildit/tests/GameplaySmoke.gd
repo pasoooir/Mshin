@@ -8426,6 +8426,14 @@ func _test_smart_building_alignment_contract() -> void:
 	var rotated: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(6.2, 0.1), Vector2i(1, 3), rotated_rects, 0.65)
 	var rotated_origin: Vector2 = rotated.get("origin", Vector2.ZERO)
 	_check(rotated_origin.is_equal_approx(Vector2(6.0, 0.0)), "Smart placement must align non-square rotated footprints using their actual world dimensions.")
+	var road_envelopes: Array[Rect2] = [Rect2(Vector2(10.0, -4.0), Vector2(7.4, 8.0))]
+	var road_edge_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(17.2, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
+	_check(Vector2(road_edge_snap.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(17.4, -1.0)), "Building placement must snap flush to the outside edge of the real road/sidewalk envelope.")
+	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
+	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
+	_check(road_source.contains("func get_road_surface_rects_for_placement()") and road_source.contains("return _road_surface_rects.duplicate()"), "Road alignment must use the authoritative rendered road-surface rectangles rather than guessed grid widths.")
+	_check(input_source.contains("get_road_surface_rects_for_placement") and input_source.contains("road_placed.connect(_on_placement_snap_cache_invalidated)") and input_source.contains("road_removed.connect(_on_placement_snap_cache_invalidated)"), "The placement snap cache must include road envelopes and refresh after road edits.")
+
 
 func _finish(exit_code: int = 0) -> void:
 	get_tree().quit(exit_code)
