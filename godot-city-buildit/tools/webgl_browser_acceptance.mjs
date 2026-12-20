@@ -184,6 +184,20 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   }, null, { timeout: 30000, polling: 100 });
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
+// The player must explicitly press Play before the game iframe is revealed.
+// The real Intro.jpg splash must then be visible while Godot loads the city.
+await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
+if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
+await page.locator('#play').click();
+await page.waitForFunction(() => {
+  const frame = document.getElementById('game-frame');
+  const splash = frame?.contentDocument?.getElementById('status-splash');
+  return !document.getElementById('landing')
+    && frame?.style.opacity === '1'
+    && splash?.getAttribute('src') === 'Intro.jpg'
+    && splash.complete && splash.naturalWidth > 0;
+}, null, { timeout: 30000, polling: 100 });
+stageLog('Play button reveals the original Intro.jpg splash before authenticated city loading');
 // The launcher starts Godot automatically and forwards the CI query flags.
 // Sign-in must not be requested until the complete city loading sequence ends.
 try {
@@ -194,7 +208,7 @@ try {
     return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
       && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
       && !!overlay && overlay.getAttribute('role') === 'dialog'
-      && frame?.style.opacity === '0';
+      && frame?.style.opacity === '1';
   }, null, { timeout: 30000, polling: 100 });
 } catch (error) {
   const diagnostic = await page.evaluate(() => {
@@ -208,6 +222,7 @@ try {
       history: history.slice(-8),
       progress: track?.getAttribute('aria-valuenow') ?? null,
       iframeOpacity: frame?.style.opacity ?? null,
+      landingVisible: !!document.getElementById('landing'),
       overlay: !!overlay,
       overlayRole: overlay?.getAttribute('role') ?? null,
       subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
@@ -242,10 +257,10 @@ const initialLoginTiming = await page.evaluate(() => {
 });
 if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
-    || initialLoginTiming.iframeOpacity !== '0' || initialLoginTiming.allowFullscreen !== false
+    || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
     || initialLoginTiming.fullscreenElement === 'game-frame' || !nonceRequestSeen) {
-  throw new Error('Login surface was not revealed immediately at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
+  throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
 releaseNonceResponse();
