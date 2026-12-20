@@ -13,6 +13,8 @@ static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: 
 	var best_x := threshold
 	var best_z := threshold
 	for rect in nearby_rects:
+		var z_nearby := rect.end.y >= origin.y - threshold and rect.position.y <= origin.y + depth + threshold
+		var x_nearby := rect.end.x >= origin.x - threshold and rect.position.x <= origin.x + width + threshold
 		var x_candidates: Array[float] = [
 			rect.position.x,
 			rect.end.x,
@@ -27,18 +29,20 @@ static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: 
 			rect.end.y - depth,
 			rect.position.y + (rect.size.y - depth) * 0.5
 		]
-		for candidate in x_candidates:
-			var delta := absf(candidate - origin.x)
-			if delta + ALIGNMENT_EPSILON < best_x:
-				best_x = delta
-				result.x = candidate
-				guide_x = true
-		for candidate in z_candidates:
-			var delta := absf(candidate - origin.y)
-			if delta + ALIGNMENT_EPSILON < best_z:
-				best_z = delta
-				result.y = candidate
-				guide_z = true
+		if z_nearby:
+			for candidate in x_candidates:
+				var delta := absf(candidate - origin.x)
+				if delta + ALIGNMENT_EPSILON < best_x:
+					best_x = delta
+					result.x = candidate
+					guide_x = true
+		if x_nearby:
+			for candidate in z_candidates:
+				var delta := absf(candidate - origin.y)
+				if delta + ALIGNMENT_EPSILON < best_z:
+					best_z = delta
+					result.y = candidate
+					guide_z = true
 	return {"origin": result, "guide_x": guide_x, "guide_z": guide_z, "snapped": guide_x or guide_z}
 
 static func rects_for_buildings(buildings: Dictionary, ignored: Node = null) -> Array[Rect2]:
