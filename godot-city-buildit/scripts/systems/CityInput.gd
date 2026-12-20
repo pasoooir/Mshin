@@ -1,6 +1,7 @@
 extends Node3D
 
 const PlacementGeometry = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const PlacementSnapping = preload("res://scripts/systems/BuildingPlacementSnapping.gd")
 
 const TAP_SLOP: float = 14.0
 const LONG_PRESS_MOVE_SLOP: float = 36.0
@@ -956,12 +957,11 @@ func _handle_tap(screen_position: Vector2) -> void:
 		return
 	if BuildManager.is_placing:
 		var footprint := BuildManager.get_selected_size()
-		var origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
-		origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+		var origin := _smart_snapped_placement_origin(world_position, footprint)
 		var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 		if ghost:
 			ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
-		if BuildManager.place_building_at_world(world_position):
+		if BuildManager.place_building_at_world_origin(origin):
 			HapticsManager.pulse_for("place")
 			_set_status("Construction started. Tap another green plot to build again.")
 			if ghost:
@@ -1012,9 +1012,21 @@ func _update_ghost(screen_position: Vector2) -> void:
 	if ghost == null or world_position == null or not BuildManager.is_placing:
 		return
 	var footprint := BuildManager.get_selected_size()
-	var origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
-	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	var origin := _smart_snapped_placement_origin(world_position, footprint)
+	var snap_data := _smart_snap_data(origin, footprint)
 	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
+	if ghost.has_method("set_smart_guides"):
+		ghost.call("set_smart_guides", snap_data)
+
+func _smart_snapped_placement_origin(world_position: Vector3, footprint: Vector2i) -> Vector2:
+	var raw_origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
+	raw_origin = Vector2(snappedf(raw_origin.x, 0.1), snappedf(raw_origin.y, 0.1))
+	var snap_data := _smart_snap_data(raw_origin, footprint)
+	return snap_data.get("origin", raw_origin)
+
+func _smart_snap_data(origin: Vector2, footprint: Vector2i) -> Dictionary:
+	var nearby_rects := PlacementSnapping.rects_for_buildings(BuildManager.buildings)
+	return PlacementSnapping.snap_origin_to_rects(origin, footprint, nearby_rects, 0.65)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
 	_refresh_camera_reference()
