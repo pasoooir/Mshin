@@ -48,6 +48,8 @@ func _ready() -> void:
 			road_system.road_placed.connect(_on_placement_snap_cache_invalidated)
 		if not road_system.road_removed.is_connected(_on_placement_snap_cache_invalidated):
 			road_system.road_removed.connect(_on_placement_snap_cache_invalidated)
+		if not road_system.road_network_reset.is_connected(_on_placement_snap_cache_invalidated):
+			road_system.road_network_reset.connect(_on_placement_snap_cache_invalidated)
 	if road_system != null and not road_system.road_mode_changed.is_connected(_on_road_mode_changed):
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
 		if road_system.is_road_mode:
