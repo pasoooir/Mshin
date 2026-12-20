@@ -343,7 +343,7 @@ func is_initial_road_required() -> bool:
 		return false
 	# Placement can be attempted after the road has already been committed but
 	# before its tutorial event was observed. Reconcile here before blocking it.
-	if road_system != null and road_system.has_method("has_player_built_roads") and road_system.has_player_built_roads() and _has_confirmed_player_road():
+	if _has_confirmed_player_road():
 		milestones["road"] = true
 		_advance_completed_steps(false)
 		return false
@@ -391,7 +391,7 @@ func _sync_existing_city_state() -> void:
 	# Recognize both the new short starter connector and legacy saves that still
 	# contain the former 50-cell Gateway corridor. Only roads outside either
 	# permanent corridor count as player-built progress.
-	if _has_confirmed_player_road():
+	if road_system != null and road_system.has_method("has_player_built_roads") and road_system.has_player_built_roads() and _has_confirmed_player_road():
 		milestones["road"] = true
 	_advance_completed_steps()
 
