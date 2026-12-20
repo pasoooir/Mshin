@@ -2,6 +2,7 @@ extends Node3D
 
 const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const BuildingPlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
+const BuildingPlacementSnappingScript = preload("res://scripts/systems/BuildingPlacementSnapping.gd")
 
 const IconAtlas = preload("res://scripts/ui/IconAtlas.gd")
 const Icons = preload("res://scripts/ui/Icons.gd")
@@ -74,6 +75,7 @@ func _on_test_traffic_fleet_changed(_public_count: int, _emergency_count: int) -
 func _ready() -> void:
 	print("[GameplaySmokeTrace] ENTER _ready")
 	_test_building_placement_geometry_profile()
+	_test_smart_building_alignment_contract()
 	_test_building_placement_transform_contract()
 	_test_straight_road_stroke_lock()
 	_test_straight_road_bulldoze_run()
@@ -8411,6 +8413,18 @@ func _test_level_first_unlock_advisor_contract() -> void:
 	_check(hud_source.contains("buy.disabled = bool(offer.get(\"sold\", false))") and hud_source.contains("load_button.disabled = delivered"), "Global market and cargo actions must not be disabled by missing currency, storage or inventory; taps must reveal the blocker.")
 	_check(hud_source.contains("Cargo manifest requires %d units") and hud_source.contains("All %d Trade Depot market slots are occupied"), "Cargo and Trade Depot notifications must report exact missing quantity and market-slot limits.")
 
+
+func _test_smart_building_alignment_contract() -> void:
+	var neighbors: Array[Rect2] = [Rect2(Vector2.ZERO, Vector2(4.0, 4.0))]
+	var aligned: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(4.3, 0.2), Vector2i(2, 2), neighbors, 0.65)
+	var aligned_origin: Vector2 = aligned.get("origin", Vector2(-999.0, -999.0))
+	_check(aligned_origin.is_equal_approx(Vector2(4.0, 0.0)), "Smart placement must snap a nearby footprint to neighboring building edges on both world axes.")
+	_check(bool(aligned.get("guide_x", false)) and bool(aligned.get("guide_z", false)), "Smart placement must expose contextual alignment guide state for both snapped axes.")
+	var distant: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(9.0, 9.0), Vector2i(2, 2), neighbors, 0.65)
+	_check(not bool(distant.get("snapped", true)), "Smart placement must preserve player intent when no neighboring alignment is within the snap threshold.")
+	var rotated_rects: Array[Rect2] = [Rect2(Vector2(0.0, 0.0), Vector2(6.0, 2.0))]
+	var rotated: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(6.2, 0.1), Vector2i(1, 3), rotated_rects, 0.65)
+	_check(Vector2(rotated.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(6.0, 0.0)), "Smart placement must align non-square rotated footprints using their actual world dimensions.")
 
 func _finish(exit_code: int = 0) -> void:
 	get_tree().quit(exit_code)
