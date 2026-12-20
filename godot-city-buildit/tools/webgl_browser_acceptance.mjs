@@ -141,16 +141,41 @@ const gameFrame = page.locator('#game-frame');
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The launcher starts Godot automatically and forwards the CI query flags.
 // Sign-in must not be requested until the complete city loading sequence ends.
-await page.waitForFunction(() => {
-  const frame = document.getElementById('game-frame');
-  const history = frame?.contentWindow?.__mshinLoadingHistory || [];
-  const overlay = document.getElementById('mshin-google-signin-overlay');
-  const subtitle = overlay?.querySelector('#mshin-google-signin-subtitle');
-  return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
-    && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
-    && !!overlay && subtitle?.textContent === 'Preparing secure Google sign-in…'
-    && frame?.style.opacity === '0';
-}, null, { timeout: 180000, polling: 100 });
+try {
+  await page.waitForFunction(() => {
+    const frame = document.getElementById('game-frame');
+    const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+    const overlay = document.getElementById('mshin-google-signin-overlay');
+    return history.some(entry => entry.label === 'Preparing your city and account sign-in' && entry.progress === 100)
+      && frame?.contentDocument?.getElementById('progress-track')?.getAttribute('aria-valuenow') === '70'
+      && !!overlay && overlay.getAttribute('role') === 'dialog'
+      && frame?.style.opacity === '0';
+  }, null, { timeout: 30000, polling: 100 });
+} catch (error) {
+  const diagnostic = await page.evaluate(() => {
+    const frame = document.getElementById('game-frame');
+    const history = frame?.contentWindow?.__mshinLoadingHistory || [];
+    const track = frame?.contentDocument?.getElementById('progress-track');
+    const overlay = document.getElementById('mshin-google-signin-overlay');
+    return {
+      loginReadyMessageReceived: window.__mshinLoginReadyMessageReceived === true,
+      authUnavailableMessageReceived: window.__mshinAuthUnavailableMessageReceived === true,
+      history: history.slice(-8),
+      progress: track?.getAttribute('aria-valuenow') ?? null,
+      iframeOpacity: frame?.style.opacity ?? null,
+      overlay: !!overlay,
+      overlayRole: overlay?.getAttribute('role') ?? null,
+      subtitle: overlay?.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
+    };
+  });
+  throw new Error('Authenticated 70 percent gate was not observable: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+}
+const initialOverlayState = await page.evaluate(() => ({
+  subtitle: document.querySelector('#mshin-google-signin-subtitle')?.textContent ?? null
+}));
+if (initialOverlayState.subtitle !== 'Preparing secure Google sign-in…') {
+  throw new Error('Login placeholder changed before the nonce response was released: ' + JSON.stringify(initialOverlayState));
+}
 await Promise.race([
   nonceRequestObserved,
   new Promise((_, reject) => setTimeout(() => reject(new Error('Secure nonce request did not start after city readiness')), 15000))
