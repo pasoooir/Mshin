@@ -821,10 +821,17 @@ func can_move_to(grid_pos: Vector2i) -> bool:
 ## Move validation uses the same continuous world-space footprint as normal placement.
 ## Exact sidewalk-edge contact is valid; positive-area overlap with asphalt/curb,
 ## another building, locked land or an occupied plot remains invalid.
+func get_building_footprint_size(building: Building) -> Vector2i:
+	if not is_instance_valid(building):
+		return Vector2i(2, 2)
+	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
+	var quarter_turns := posmod(roundi(building.rotation.y / (PI * 0.5)), 4)
+	return Vector2i(size.y, size.x) if quarter_turns % 2 == 1 else size
+
 func can_move_to_world(origin: Vector2) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
-	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
+	var size: Vector2i = get_building_footprint_size(moving_building)
 	if not is_world_footprint_clear(origin, size, false, true, moving_building):
 		return false
 	return has_road_access_at_world(origin, size)
@@ -862,10 +869,10 @@ func preview_move_at(grid_pos: Vector2i) -> bool:
 func preview_move_at_world(origin: Vector2) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
-	# Touch noise is filtered to 10 cm, not rounded to the 2 m plot grid.
-	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	# Preserve 1 mm world-space placement precision; never quantize to the 2 m plot grid.
+	origin = PlacementGeometry.quantize_world_origin(origin)
 	moving_preview_valid = can_move_to_world(origin)
-	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
+	var size: Vector2i = get_building_footprint_size(moving_building)
 	moving_building.global_position = Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.55, origin.y + float(size.y) * GRID_SIZE * 0.5)
 	if moving_building.has_method("set_move_preview"):
 		moving_building.set_move_preview(true, moving_preview_valid)
@@ -883,9 +890,8 @@ func finish_move() -> bool:
 		cancel_move()
 		return false
 	var building := moving_building
-	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
-	var origin := PlacementGeometry.world_to_footprint_origin(building.global_position, size)
-	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	var size: Vector2i = get_building_footprint_size(building)
+	var origin := PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(building.global_position, size))
 	if not moving_preview_valid or not can_move_to_world(origin):
 		cancel_move()
 		return false
@@ -944,6 +950,7 @@ func place_building_at_world(world_pos: Vector3) -> bool:
 
 
 func place_building_at_world_origin(origin: Vector2, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+	origin = PlacementGeometry.quantize_world_origin(origin)
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	var applied_rotation := posmod(placement_rotation_quarters if saved_rotation_quarters < 0 else saved_rotation_quarters, 4)
 	if not can_place_at_world(origin, chosen, applied_rotation, allow_reserved_restore):

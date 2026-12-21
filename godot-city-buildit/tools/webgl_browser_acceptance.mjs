@@ -805,7 +805,9 @@ const dispatchMixedTouch = async (type, points) => {
   stageLog('mixed-touch #' + operation + ' ' + type + ' (' + points.length + ' pointers) begin');
   await touchSession.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   stageLog('mixed-touch #' + operation + ' ' + type + ' CDP response');
-  await page.waitForTimeout(90);
+  // SwiftShader may defer HUD input/render delivery after a CDP touch event.
+  // Allow the GUI event and its visible state to settle before the next pointer transition.
+  await page.waitForTimeout(250);
   stageLog('mixed-touch #' + operation + ' ' + type + ' settled');
 };
 const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = false) => {
@@ -834,7 +836,8 @@ const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = f
     await dispatchMixedTouch('touchEnd', [hudPointer]);
     await dispatchMixedTouch('touchEnd', []);
   }
-  await page.waitForTimeout(320);
+  // Let the HUD menu finish its animation before comparing framebuffer regions.
+  await page.waitForTimeout(800);
   const diff = await refreshMixedTouchPixels(false);
   if (!diff) throw new Error('Mixed HUD/world touch pixel baseline was not available');
   if (diff.hudMenuChangedRatio < 0.01) {
