@@ -472,29 +472,6 @@ func _apply_responsive_layout() -> void:
 		status_label.offset_bottom = -122.0 * scale_factor
 		status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var toolbar := get_node_or_null("RightToolbar") as Control
-	if toolbar:
-		# Keep the transparent PNG shortcuts on the right at every viewport size.
-		# They sit below the three compact resource rows and never use a hard-hat toggle.
-		var width := 116.0 * scale_factor
-		toolbar.anchor_left = 1.0
-		toolbar.anchor_right = 1.0
-		toolbar.anchor_top = 0.30
-		toolbar.anchor_bottom = 1.0
-		toolbar.offset_left = -width - 8.0 * scale_factor
-		toolbar.offset_right = -6.0 * scale_factor
-		toolbar.offset_top = 0.0
-		# BottomActions starts at -112 * scale_factor. Keep a fixed visual
-		# gutter above it and let CategoryScroll own all remaining height.
-		toolbar.offset_bottom = -120.0 * scale_factor
-	var left_stats := get_node_or_null("TopHUD/TopLeftStats") as Control
-	if left_stats:
-		# Keep the complete HUD stack aligned to a consistent inset from the left screen edge.
-		left_stats.position.x = 14.0 * scale_factor
-	if is_instance_valid(service_warning_panel):
-		var warning_width := minf(680.0, maxf(240.0, viewport_size.x - 24.0 * scale_factor))
-		service_warning_panel.offset_left = -warning_width * 0.5
-		service_warning_panel.offset_right = warning_width * 0.5
 	var submenu_control := get_node_or_null("ToolSubmenuScroll") as Control
 	if submenu_control:
 		submenu_control.anchor_left = 0.15
@@ -505,6 +482,30 @@ func _apply_responsive_layout() -> void:
 		submenu_control.offset_right = 0.0
 		submenu_control.offset_top = -202.0 * scale_factor
 		submenu_control.offset_bottom = -8.0 * scale_factor
+	var toolbar := get_node_or_null("RightToolbar") as Control
+	if toolbar:
+		# Keep the right rail above the horizontally scrolling building catalog
+		# whenever it is open; otherwise reserve the bottom action dock.
+		var width := 116.0 * scale_factor
+		var bottom_offset := -120.0 * scale_factor
+		if is_instance_valid(submenu_control) and submenu_control.visible:
+			bottom_offset = submenu_control.offset_top - 8.0 * scale_factor
+		toolbar.anchor_left = 1.0
+		toolbar.anchor_right = 1.0
+		toolbar.anchor_top = 0.30
+		toolbar.anchor_bottom = 1.0
+		toolbar.offset_left = -width - 8.0 * scale_factor
+		toolbar.offset_right = -6.0 * scale_factor
+		toolbar.offset_top = 0.0
+		toolbar.offset_bottom = bottom_offset
+	var left_stats := get_node_or_null("TopHUD/TopLeftStats") as Control
+	if left_stats:
+		# Keep the complete HUD stack aligned to a consistent inset from the left screen edge.
+		left_stats.position.x = 14.0 * scale_factor
+	if is_instance_valid(service_warning_panel):
+		var warning_width := minf(680.0, maxf(240.0, viewport_size.x - 24.0 * scale_factor))
+		service_warning_panel.offset_left = -warning_width * 0.5
+		service_warning_panel.offset_right = warning_width * 0.5
 	if catalog_base_bar:
 		catalog_base_bar.anchor_left = 0.15
 		catalog_base_bar.anchor_right = 0.95
