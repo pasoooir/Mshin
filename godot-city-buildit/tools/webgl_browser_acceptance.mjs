@@ -740,14 +740,12 @@ if (highwayMotion.totalChanges < 8) {
 }
 console.log('[acceptance stage] highway detail with verified two-way traffic complete');
 
-// Stage 5: exercise the real first Residential HUD button at its
-// measured responsive position while a second pointer moves on the
-// city. The city finger must never leak into camera navigation.
-// The starter tutorial can hide the right-side category toolbar.
-// Use the always-visible MoreActionsButton in the bottom HUD instead.
-let hudActionsExpanded = false;
-const hudButtonX = () => canvasBounds.x + canvasBounds.width * (hudActionsExpanded ? 0.711 : 0.526);
-const hudButtonY = canvasBounds.y + canvasBounds.height * 0.91;
+// Stage 5: exercise the visible Residential shortcut in the right-side
+// vertical menu while a second pointer moves on the city. In the starter
+// tutorial the other categories are hidden, but Residential remains visible.
+// Tap the responsive center of the first right-rail touch target.
+const hudButtonX = () => canvasBounds.x + canvasBounds.width * 0.93;
+const hudButtonY = canvasBounds.y + canvasBounds.height * 0.42;
 const worldTouchX = canvasBounds.x + canvasBounds.width * 0.46;
 const worldTouchY = canvasBounds.y + canvasBounds.height * 0.30;
 const mixedTouchResults = [];
@@ -761,7 +759,7 @@ const refreshMixedTouchPixels = async (initialize = false) => {
     const sampleScale = 8;
     const regions = {
       world: [0.20, 0.12, 0.75, 0.46],
-      hud: [0.38, 0.78, 0.84, 0.99]
+      hud: [0.10, 0.50, 0.98, 0.99]
     };
     const scratch = document.createElement('canvas');
     const context = scratch.getContext('2d', { willReadFrequently: true });
@@ -855,9 +853,8 @@ const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = f
   if (diff.worldChangedRatio > 0.18) {
     throw new Error(label + ' leaked the city pointer into camera navigation; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
   }
-  mixedTouchResults.push({ label, hudFirst, hudReleaseFirst, hudActionsExpandedBefore: hudActionsExpanded, ...diff });
+  mixedTouchResults.push({ label, hudFirst, hudReleaseFirst, hudControl: 'RightToolbar/Tool_Residential', ...diff });
   console.log('[acceptance stage] mixed touch complete: ' + label);
-  hudActionsExpanded = !hudActionsExpanded;
   if (firstCase) await capture('artifacts/visual-acceptance/05-mixed-hud-world-touch.png');
 };
 
@@ -1432,7 +1429,7 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
   captures,
   interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
-  mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
+  mixedHudWorldTouch: { hudControl: 'RightToolbar/Tool_Residential', normalizedPosition: { x: 0.93, y: 0.42 }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
