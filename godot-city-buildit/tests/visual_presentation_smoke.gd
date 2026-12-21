@@ -313,7 +313,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var world_source := FileAccess.get_file_as_string("res://scripts/world/WorldPresentation.gd")
-	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 1200)
+	var ground_material_source := world_source.substr(world_source.find("func _create_natural_ground_material()"), 3200)
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
