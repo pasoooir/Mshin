@@ -317,8 +317,8 @@ func _ready() -> void:
 	var terrain_vertex_start := world_source.find("func _add_terrain_vertex(")
 	var terrain_vertex_end := world_source.find("\n\nfunc _owned_plot_edge_distance(", terrain_vertex_start)
 	var terrain_vertex_source := world_source.substr(terrain_vertex_start, terrain_vertex_end - terrain_vertex_start)
-	if not ground_material_source.contains('material.albedo_color = Color("#4A7C59")') or not ground_material_source.contains("BaseMaterial3D.SHADING_MODE_UNSHADED") or ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("albedo_texture"):
-		push_error("[VisualPresentationSmoke] City terrain must use a flat, untextured emerald material")
+	if not ground_material_source.contains("shader_type spatial;") or not ground_material_source.contains("uniform float snow_coverage") or not ground_material_source.contains("uniform float wetness") or not ground_material_source.contains("meadow_noise") or not ground_material_source.contains("ALBEDO = grass") or ground_material_source.contains("NoiseTexture2D.new()") or ground_material_source.contains("ImageTexture.create_from_image"):
+		push_error("[VisualPresentationSmoke] City terrain must use the lightweight world-space procedural meadow shader with weather support")
 		presentation.free()
 		get_tree().quit(1)
 		return
