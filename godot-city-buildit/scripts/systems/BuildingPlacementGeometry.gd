@@ -5,6 +5,7 @@ extends RefCounted
 const RoadProfiles = preload("res://scripts/systems/RoadProfileCatalog.gd")
 
 const GRID_SIZE: float = 2.0
+const WORLD_POSITION_PRECISION: float = 0.001 # 1 mm; placement remains continuous in world space.
 const GRID_SNAP_EPSILON: float = 0.001
 const PLACEMENT_CONTACT_EPSILON: float = 0.0001
 # Keep the live city envelope stable until road occupancy, building clearance and
@@ -16,6 +17,9 @@ const SIDEWALK_WIDTH: float = RoadProfiles.LEGACY_SIDEWALK_WIDTH
 const VEHICLE_CARRIAGEWAY_WIDTH: float = RoadProfiles.LEGACY_CARRIAGEWAY_WIDTH
 const VEHICLE_HALF_WIDTH: float = VEHICLE_CARRIAGEWAY_WIDTH * 0.5
 const ASPHALT_HALF_WIDTH: float = ASPHALT_WIDTH * 0.5
+
+static func quantize_world_origin(origin: Vector2) -> Vector2:
+	return Vector2(snappedf(origin.x, WORLD_POSITION_PRECISION), snappedf(origin.y, WORLD_POSITION_PRECISION))
 
 static func asphalt_width_for_road_level(_road_level: int) -> float:
 	# Road upgrade level is not a road classification; it never changes physical width.
