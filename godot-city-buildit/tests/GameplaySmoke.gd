@@ -3926,20 +3926,21 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 	_check(projected_grid == target_grid, "Touch projection mismatch for %s: expected=%s actual=%s." % [type_id, target_grid, projected_grid])
 	print("[RoadPlacementDiag] type=%s grid=%s free=%s access=%s unlocked=%s buildable=%s affordable=%s bom_lock=%s" % [type_id, target_grid, BuildManager.is_cell_free(target_grid, fixture_size, false, true), BuildManager.has_road_access(target_grid, fixture_size), LandExpansionManager.is_cell_unlocked(target_grid), LandExpansionManager.is_cell_buildable(target_grid), EconomyManager.can_afford(int(BuildManager.building_types.get(type_id, {}).get("cost", 0))), BuildManager.get_construction_bom_lock_reason(type_id)])
 	_check(BuildManager.can_place_at(target_grid, type_id), "Placement fixture is invalid for %s at %s." % [type_id, target_grid])
+	var lifted_target_screen := target_screen + Vector2(0.0, 112.0)
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
-	down.position = target_screen + Vector2(-48, 0)
+	down.position = lifted_target_screen + Vector2(-48, 0)
 	input_node._unhandled_input(down)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 0
-	drag.position = target_screen
+	drag.position = lifted_target_screen
 	drag.relative = Vector2(48, 0)
 	input_node._unhandled_input(drag)
 	var up := InputEventScreenTouch.new()
 	up.index = 0
 	up.pressed = false
-	up.position = target_screen
+	up.position = target_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(up)
 	var placed = BuildManager.building_at_cell(target_grid)
 	if DisplayServer.get_name() == "headless" and is_instance_valid(placed):
@@ -7351,13 +7352,13 @@ func _run_gameplay_test() -> void:
 	var moved_screen: Vector2 = active_move_camera.unproject_position(moved_center_world)
 	var touch_drag := InputEventScreenDrag.new()
 	touch_drag.index = 0
-	touch_drag.position = moved_screen
+	touch_drag.position = moved_screen + Vector2(0.0, 112.0)
 	touch_drag.relative = moved_screen - move_input_screen
 	input_node._unhandled_input(touch_drag)
 	var touch_up := InputEventScreenTouch.new()
 	touch_up.index = 0
 	touch_up.pressed = false
-	touch_up.position = moved_screen
+	touch_up.position = moved_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(touch_up)
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Touch release did not commit the valid building move.")
 	_check(BuildManager.building_at_cell(Vector2i(-4, 2)) == null, "Old building footprint remained occupied after moving.")
@@ -7391,18 +7392,18 @@ func _run_gameplay_test() -> void:
 	var mouse_down := InputEventMouseButton.new()
 	mouse_down.button_index = MOUSE_BUTTON_LEFT
 	mouse_down.pressed = true
-	mouse_down.position = moved_screen
+	mouse_down.position = moved_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(mouse_down)
 	input_node._process(input_node.LONG_PRESS_SECONDS + 0.01)
 	var mouse_motion := InputEventMouseMotion.new()
 	var home_center_screen: Vector2 = active_move_camera.unproject_position(home_center_world)
-	mouse_motion.position = home_center_screen
+	mouse_motion.position = home_center_screen + Vector2(0.0, 112.0)
 	mouse_motion.relative = home_center_screen - moved_screen
 	input_node._unhandled_input(mouse_motion)
 	var mouse_up := InputEventMouseButton.new()
 	mouse_up.button_index = MOUSE_BUTTON_LEFT
 	mouse_up.pressed = false
-	mouse_up.position = home_center_screen
+	mouse_up.position = home_center_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(mouse_up)
 	_check(home.grid_pos == Vector2i(-4, 2), "Mouse release did not commit the valid building move.")
 	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == BuildManager.building_types.size(), "Move whitelist must include every supported building type in the live catalog.")
