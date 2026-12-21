@@ -1305,7 +1305,7 @@ if "MountainMassifScene" in world_source or "DistantMountainBackdrop" in world_s
 if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_meadow_biome_overlays()" in world_source:
     errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
-    "func _create_natural_ground_material() -> StandardMaterial3D:",
+    "func _create_natural_ground_material() -> ShaderMaterial:",
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
