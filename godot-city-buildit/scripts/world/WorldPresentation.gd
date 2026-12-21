@@ -2,7 +2,7 @@ extends Node3D
 
 var _road_system_cache: Node
 var _highway_asphalt_material: StandardMaterial3D
-var _terrain_material: StandardMaterial3D
+var _terrain_material: ShaderMaterial
 var _water_material: ShaderMaterial
 var _snow_cover_tween: Tween
 
@@ -930,15 +930,62 @@ func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:
 	return true
 
 
-func _create_natural_ground_material() -> StandardMaterial3D:
-	# The city ground is intentionally flat and untextured. Avoid generating
-	# a 512x512 NoiseTexture2D at startup; terrain remains texture-free.
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#4A7C59")
-	material.roughness = 1.0
-	material.metallic = 0.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+func _create_natural_ground_material() -> ShaderMaterial:
+	# A single world-space shader gives the entire terrain a natural meadow
+	# surface without grass meshes, runtime texture generation or extra draw calls.
+	# World-space sampling prevents visible seams as terrain chunks/regions rebuild.
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float snow_coverage : hint_range(0.0, 1.0) = 0.0;
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+varying vec3 meadow_world_position;
+float meadow_hash(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float meadow_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = meadow_hash(i);
+	float b = meadow_hash(i + vec2(1.0, 0.0));
+	float c = meadow_hash(i + vec2(0.0, 1.0));
+	float d = meadow_hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() {
+	meadow_world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = meadow_world_position.xz;
+	float broad = meadow_noise(p * 0.035);
+	float medium = meadow_noise(p * 0.21 + 17.0);
+	float fine = meadow_noise(p * 1.85 + 43.0);
+	float blades = sin(p.x * 2.7 + sin(p.y * 1.3)) * 0.5 + 0.5;
+	float variation = (broad - 0.5) * 0.22 + (medium - 0.5) * 0.13
+		+ (fine - 0.5) * 0.055 + (blades - 0.5) * 0.025;
+	vec3 deep_grass = vec3(0.105, 0.245, 0.145);
+	vec3 fresh_grass = vec3(0.245, 0.405, 0.205);
+	vec3 olive_grass = vec3(0.285, 0.345, 0.155);
+	vec3 grass = mix(deep_grass, fresh_grass, smoothstep(0.22, 0.78, medium));
+	grass = mix(grass, olive_grass, smoothstep(0.70, 0.91, broad) * 0.36);
+	grass += vec3(variation * 0.72, variation, variation * 0.48);
+	float exposed_soil = smoothstep(0.82, 0.96, broad) * smoothstep(0.64, 0.90, 1.0 - fine) * 0.12;
+	vec3 soil = vec3(0.235, 0.185, 0.115);
+	grass = mix(grass, soil, exposed_soil);
+	grass = mix(grass, grass * vec3(0.73, 0.82, 0.90), wetness * 0.34);
+	grass = mix(grass, vec3(0.79, 0.85, 0.88), snow_coverage);
+	ALBEDO = grass;
+	ROUGHNESS = mix(0.98, 0.86, wetness);
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("snow_coverage", 0.0)
+	material.set_shader_parameter("wetness", 0.0)
 	return material
 
 
@@ -972,31 +1019,24 @@ func _get_weather_manager() -> Node:
 func set_snow_coverage(amount: float) -> void:
 	if not is_instance_valid(_terrain_material):
 		return
-	var coverage := clampf(amount, 0.0, 1.0)
-	_terrain_material.albedo_color = Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
+	_terrain_material.set_shader_parameter("snow_coverage", clampf(amount, 0.0, 1.0))
 
 
 func set_weather_surface_state(weather: String, snow_amount: float = -1.0) -> void:
 	if is_instance_valid(_terrain_material):
-		# Snow settles gradually over the natural ground; clearing weather melts
-		# the cover back to the original meadow palette.
+		# Preserve gradual snow accumulation/melt and darken the meadow during rain.
 		var coverage := clampf(snow_amount, 0.0, 1.0) if snow_amount >= 0.0 else (1.0 if weather == "snow" else 0.0)
-		var target_ground_color := Color("#4A7C59").lerp(Color("#DDE8ED"), coverage)
-		if weather == "rain":
-			# Wet natural ground darkens slightly, making rainfall readable on
-			# the city surface instead of limiting its impact to the sky.
-			target_ground_color = target_ground_color.darkened(0.12)
-		if snow_amount >= 0.0:
+		var current_coverage := float(_terrain_material.get_shader_parameter("snow_coverage"))
+		_terrain_material.set_shader_parameter("wetness", 0.22 if weather == "rain" else 0.0)
+		if snow_amount >= 0.0 or not is_inside_tree():
 			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
 				_snow_cover_tween.kill()
-			_terrain_material.albedo_color = target_ground_color
-		elif is_inside_tree():
+			_terrain_material.set_shader_parameter("snow_coverage", coverage)
+		else:
 			if is_instance_valid(_snow_cover_tween) and _snow_cover_tween.is_running():
 				_snow_cover_tween.kill()
 			_snow_cover_tween = create_tween()
-			_snow_cover_tween.tween_property(_terrain_material, "albedo_color", target_ground_color, 5.0 if coverage > _terrain_material.albedo_color.r else 18.0)
-		else:
-			_terrain_material.albedo_color = target_ground_color
+			_snow_cover_tween.tween_property(_terrain_material, "shader_parameter/snow_coverage", coverage, 5.0 if coverage > current_coverage else 18.0)
 	if is_instance_valid(_water_material):
 		var water_tint := Vector3.ONE
 		var water_roughness := 0.0
