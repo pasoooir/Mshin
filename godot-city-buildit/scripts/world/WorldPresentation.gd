@@ -961,12 +961,25 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = meadow_world_position.xz;
+	// Keep broad biome colour variation, but move visible grass detail to
+	// finer world-space scales. Derivative filtering fades sub-pixel grain at
+	// distance instead of letting the hash noise alias into square patches.
 	float broad = meadow_noise(p * 0.024);
-	float medium = meadow_noise(p * 0.16 + vec2(17.0));
-	float fine = meadow_noise(p * 2.8 + vec2(43.0));
-	float blades = sin(p.x * 5.2 + sin(p.y * 2.1)) * 0.5 + 0.5;
-	float variation = (broad - 0.5) * 0.11 + (medium - 0.5) * 0.09
-		+ (fine - 0.5) * 0.045 + (blades - 0.5) * 0.018;
+	float medium = meadow_noise(p * 0.42 + vec2(17.0));
+	float fine = meadow_noise(p * 3.8 + vec2(43.0));
+	float micro = meadow_noise(p * 10.5 + vec2(71.0));
+	float grain = meadow_noise(p * 24.0 + vec2(113.0));
+	float pixel_footprint = max(fwidth(p.x), fwidth(p.y));
+	float fine_visibility = 1.0 - smoothstep(0.10, 0.42, pixel_footprint * 3.8);
+	float micro_visibility = 1.0 - smoothstep(0.035, 0.16, pixel_footprint * 10.5);
+	float grain_visibility = 1.0 - smoothstep(0.012, 0.055, pixel_footprint * 24.0);
+	float blade_phase = p.x * 13.0 + sin(p.y * 3.7 + p.x * 1.9) * 2.0;
+	float blades = sin(blade_phase) * 0.5 + 0.5;
+	float variation = (broad - 0.5) * 0.075 + (medium - 0.5) * 0.060
+		+ (fine - 0.5) * 0.050 * fine_visibility
+		+ (micro - 0.5) * 0.028 * micro_visibility
+		+ (grain - 0.5) * 0.016 * grain_visibility
+		+ (blades - 0.5) * 0.012 * fine_visibility;
 	vec3 deep_grass = vec3(0.16, 0.29, 0.12);
 	vec3 fresh_grass = vec3(0.26, 0.43, 0.18);
 	vec3 olive_grass = vec3(0.32, 0.39, 0.14);
