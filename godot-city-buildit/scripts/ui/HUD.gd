@@ -376,7 +376,7 @@ func _apply_calm_first_entry_presentation() -> void:
 		for child in toolbar_items.get_children():
 			if child is Control:
 				child.visible = child.name == "Tool_Residential"
-	var land_button := get_node_or_null("Tool_LandExpansion") as Control
+	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.hide()
 	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
@@ -406,7 +406,7 @@ func _reveal_starter_build_categories() -> void:
 	for child in toolbar_items.get_children():
 		if child is Control:
 			child.show()
-	var land_button := get_node_or_null("Tool_LandExpansion") as Control
+	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.show()
 
@@ -480,11 +480,13 @@ func _apply_responsive_layout() -> void:
 		toolbar.anchor_left = 1.0
 		toolbar.anchor_right = 1.0
 		toolbar.anchor_top = 0.30
-		toolbar.anchor_bottom = 0.985
+		toolbar.anchor_bottom = 1.0
 		toolbar.offset_left = -width - 8.0 * scale_factor
 		toolbar.offset_right = -6.0 * scale_factor
 		toolbar.offset_top = 0.0
-		toolbar.offset_bottom = 0.0
+		# BottomActions starts at -112 * scale_factor. Keep a fixed visual
+		# gutter above it and let CategoryScroll own all remaining height.
+		toolbar.offset_bottom = -120.0 * scale_factor
 	var left_stats := get_node_or_null("TopHUD/TopLeftStats") as Control
 	if left_stats:
 		# Keep the complete HUD stack aligned to a consistent inset from the left screen edge.
@@ -983,19 +985,13 @@ func _build_toolbars() -> void:
 	toolbar.show()
 	var land_button := Button.new()
 	land_button.name = "Tool_LandExpansion"
-	land_button.anchor_left = 1.0
-	land_button.anchor_right = 1.0
-	land_button.anchor_top = 0.835
-	land_button.anchor_bottom = 0.985
-	land_button.offset_left = -toolbar_width - 8.0 * _ui_scale
-	land_button.offset_right = -6.0 * _ui_scale
-	land_button.offset_top = 0.0
-	land_button.offset_bottom = 0.0
+	# Keep land expansion inside the same vertical scroll area as the other
+	# category buttons so it can never occupy the bottom action dock's space.
+	land_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	land_button.custom_minimum_size = Vector2(toolbar_width, 104.0 * _ui_scale)
 	land_button.tooltip_text = "Expand city land with Dozer Wheel, Dozer Blade and Dozer Exhaust."
 	land_button.focus_mode = Control.FOCUS_NONE
 	land_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	land_button.z_index = 61
 	land_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	land_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	land_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
@@ -1008,7 +1004,7 @@ func _build_toolbars() -> void:
 	land_icon.offset_right = -4.0 * _ui_scale
 	land_icon.offset_bottom = -3.0 * _ui_scale
 	land_button.add_child(land_icon)
-	add_child(land_button)
+	toolbar_items.add_child(land_button)
 	land_button.pressed.connect(_on_land_expansion_pressed)
 	bottom_actions = HBoxContainer.new()
 	bottom_actions.name = "BottomActions"
