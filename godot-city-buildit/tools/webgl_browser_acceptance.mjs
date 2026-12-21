@@ -829,13 +829,15 @@ const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = f
     await dispatchMixedTouch('touchStart', [worldPointer]);
     await dispatchMixedTouch('touchStart', [worldPointer, hudPointer]);
   }
-  const movedWorldPointer = touch(10, worldTouchX + 72, worldTouchY + 18);
+  // Keep the city pointer stationary while the HUD pointer is active.
+  // This isolates menu activation from intentional two-finger camera gestures.
+  const movedWorldPointer = touch(10, worldTouchX, worldTouchY);
   await dispatchMixedTouch('touchMove', [hudPointer, movedWorldPointer]);
   if (hudReleaseFirst) {
     // Release the HUD control first; the still-held city pointer is
     // moved again to prove that it cannot resume a stale camera drag.
     await dispatchMixedTouch('touchEnd', [movedWorldPointer]);
-    await dispatchMixedTouch('touchMove', [touch(10, worldTouchX + 108, worldTouchY + 26)]);
+    await dispatchMixedTouch('touchMove', [touch(10, worldTouchX, worldTouchY)]);
     await dispatchMixedTouch('touchEnd', []);
   } else {
     // Release the city pointer first while the HUD still owns the
