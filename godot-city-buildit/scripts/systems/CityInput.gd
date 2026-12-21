@@ -271,18 +271,21 @@ func is_building_press_pending(pointer_id: int) -> bool:
 	return building != null and is_instance_valid(building)
 
 func _update_move_from_screen(screen_position: Vector2) -> void:
-	if not BuildManager.is_moving:
+	if not BuildManager.is_moving or not is_instance_valid(BuildManager.moving_building):
 		return
-	var world_position: Variant = _raycast_ground(screen_position)
+	# Lift the placement cursor above the finger so the building remains visible
+	# throughout a drag. The same offset is used by new-building placement.
+	var target_screen := _placement_target_screen_position(screen_position)
+	var world_position: Variant = _raycast_ground(target_screen)
 	if world_position == null:
 		BuildManager.invalidate_move_preview()
 		_set_status("Invalid location — move back onto the map or press X to cancel.")
 		return
-	# Track the building centre with 10 cm precision rather than forcing its
-	# footprint origin onto the coarse 2 m plot grid.
 	var size: Vector2i = BuildManager.moving_building.definition.get("size", Vector2i(2, 2))
-	var target_origin := Vector2(world_position.x - float(size.x) * BuildManager.GRID_SIZE * 0.5, world_position.z - float(size.y) * BuildManager.GRID_SIZE * 0.5)
-	target_origin = Vector2(snappedf(target_origin.x, 0.1), snappedf(target_origin.y, 0.1))
+	var target_origin := PlacementGeometry.world_to_footprint_origin(world_position, size)
+	target_origin = _quantize_placement_origin(target_origin)
+	var snap_data := _smart_snap_data(target_origin, size, BuildManager.moving_building)
+	target_origin = snap_data.get("origin", target_origin)
 	var valid := BuildManager.preview_move_at_world(target_origin)
 	_set_status("Valid location — release to move." if valid else "Invalid location — move to a green plot or press X to cancel.")
 
@@ -938,7 +941,8 @@ func _cancel_all_road_strokes() -> void:
 func _handle_tap(screen_position: Vector2) -> void:
 	if not pending_road_confirmation.is_empty():
 		return
-	var world_position: Variant = _raycast_ground(screen_position)
+	var target_screen := _placement_target_screen_position(screen_position) if BuildManager.is_placing else screen_position
+	var world_position: Variant = _raycast_ground(target_screen)
 	# Normal city inspection must test the visible building volume first.
 	# Projecting a facade tap onto the ground can land behind the building,
 	# selecting an adjacent plot or nothing at all in the oblique camera view.
@@ -1019,14 +1023,28 @@ func _show_action_advisor(item_title: String, reason: String, next_step: String)
 	if is_instance_valid(hud) and hud.has_method("_show_unlock_advisor"):
 		hud.call("_show_unlock_advisor", item_title, reason, next_step)
 
+const PLACEMENT_POINTER_LIFT_PX: float = 112.0
+const PLACEMENT_WORLD_PRECISION: float = 0.001
+const PLACEMENT_SNAP_CAPTURE_DISTANCE: float = 0.18
+
+func _placement_target_screen_position(screen_position: Vector2) -> Vector2:
+	var viewport_rect := get_viewport().get_visible_rect()
+	# Keep the preview 112 px above the active pointer, clamped to the viewport.
+	return Vector2(
+		clampf(screen_position.x, 1.0, viewport_rect.size.x - 1.0),
+		clampf(screen_position.y - PLACEMENT_POINTER_LIFT_PX, 1.0, viewport_rect.size.y - 1.0)
+	)
+
+func _quantize_placement_origin(origin: Vector2) -> Vector2:
+	return Vector2(snappedf(origin.x, PLACEMENT_WORLD_PRECISION), snappedf(origin.y, PLACEMENT_WORLD_PRECISION))
+
 func _update_ghost(screen_position: Vector2) -> void:
-	var world_position: Variant = _raycast_ground(screen_position)
+	var world_position: Variant = _raycast_ground(_placement_target_screen_position(screen_position))
 	var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
 	if ghost == null or world_position == null or not BuildManager.is_placing:
 		return
 	var footprint := BuildManager.get_selected_size()
-	var raw_origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
-	raw_origin = Vector2(snappedf(raw_origin.x, 0.1), snappedf(raw_origin.y, 0.1))
+	var raw_origin := _quantize_placement_origin(PlacementGeometry.world_to_footprint_origin(world_position, footprint))
 	var snap_data := _smart_snap_data(raw_origin, footprint)
 	var origin: Vector2 = snap_data.get("origin", raw_origin)
 	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
@@ -1034,22 +1052,30 @@ func _update_ghost(screen_position: Vector2) -> void:
 		ghost.call("set_smart_guides", snap_data)
 
 func _smart_snapped_placement_origin(world_position: Vector3, footprint: Vector2i) -> Vector2:
-	var raw_origin := PlacementGeometry.world_to_footprint_origin(world_position, footprint)
-	raw_origin = Vector2(snappedf(raw_origin.x, 0.1), snappedf(raw_origin.y, 0.1))
+	var raw_origin := _quantize_placement_origin(PlacementGeometry.world_to_footprint_origin(world_position, footprint))
 	var snap_data := _smart_snap_data(raw_origin, footprint)
 	return snap_data.get("origin", raw_origin)
 
 func _on_placement_snap_cache_invalidated(_unused = null) -> void:
 	_placement_snap_cache_dirty = true
 
-func _smart_snap_data(origin: Vector2, footprint: Vector2i) -> Dictionary:
-	if _placement_snap_cache_dirty:
-		_placement_snap_rects = PlacementSnapping.rects_for_buildings(BuildManager.buildings)
-		var road_system = _road_system()
-		if road_system != null and road_system.has_method("get_road_surface_rects_for_placement"):
-			_placement_snap_rects.append_array(road_system.call("get_road_surface_rects_for_placement"))
-		_placement_snap_cache_dirty = false
-	return PlacementSnapping.snap_origin_to_rects(origin, footprint, _placement_snap_rects, 0.65)
+func _smart_snap_data(origin: Vector2, footprint: Vector2i, ignored_building: Node = null) -> Dictionary:
+	var snap_rects: Array[Rect2] = []
+	if ignored_building != null:
+		# A moving building must never snap to its own original footprint.
+		snap_rects = PlacementSnapping.rects_for_buildings(BuildManager.buildings, ignored_building)
+		var moving_roads = _road_system()
+		if moving_roads != null and moving_roads.has_method("get_road_surface_rects_for_placement"):
+			snap_rects.append_array(moving_roads.call("get_road_surface_rects_for_placement"))
+	else:
+		if _placement_snap_cache_dirty:
+			_placement_snap_rects = PlacementSnapping.rects_for_buildings(BuildManager.buildings)
+			var road_system = _road_system()
+			if road_system != null and road_system.has_method("get_road_surface_rects_for_placement"):
+				_placement_snap_rects.append_array(road_system.call("get_road_surface_rects_for_placement"))
+			_placement_snap_cache_dirty = false
+		snap_rects = _placement_snap_rects
+	return PlacementSnapping.snap_origin_to_rects(origin, footprint, snap_rects, PLACEMENT_SNAP_CAPTURE_DISTANCE)
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
 	_refresh_camera_reference()

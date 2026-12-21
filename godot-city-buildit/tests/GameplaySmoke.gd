@@ -3926,20 +3926,21 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 	_check(projected_grid == target_grid, "Touch projection mismatch for %s: expected=%s actual=%s." % [type_id, target_grid, projected_grid])
 	print("[RoadPlacementDiag] type=%s grid=%s free=%s access=%s unlocked=%s buildable=%s affordable=%s bom_lock=%s" % [type_id, target_grid, BuildManager.is_cell_free(target_grid, fixture_size, false, true), BuildManager.has_road_access(target_grid, fixture_size), LandExpansionManager.is_cell_unlocked(target_grid), LandExpansionManager.is_cell_buildable(target_grid), EconomyManager.can_afford(int(BuildManager.building_types.get(type_id, {}).get("cost", 0))), BuildManager.get_construction_bom_lock_reason(type_id)])
 	_check(BuildManager.can_place_at(target_grid, type_id), "Placement fixture is invalid for %s at %s." % [type_id, target_grid])
+	var lifted_target_screen := target_screen + Vector2(0.0, 112.0)
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
-	down.position = target_screen + Vector2(-48, 0)
+	down.position = lifted_target_screen + Vector2(-48, 0)
 	input_node._unhandled_input(down)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 0
-	drag.position = target_screen
+	drag.position = lifted_target_screen
 	drag.relative = Vector2(48, 0)
 	input_node._unhandled_input(drag)
 	var up := InputEventScreenTouch.new()
 	up.index = 0
 	up.pressed = false
-	up.position = target_screen
+	up.position = target_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(up)
 	var placed = BuildManager.building_at_cell(target_grid)
 	if DisplayServer.get_name() == "headless" and is_instance_valid(placed):
@@ -7351,13 +7352,13 @@ func _run_gameplay_test() -> void:
 	var moved_screen: Vector2 = active_move_camera.unproject_position(moved_center_world)
 	var touch_drag := InputEventScreenDrag.new()
 	touch_drag.index = 0
-	touch_drag.position = moved_screen
+	touch_drag.position = moved_screen + Vector2(0.0, 112.0)
 	touch_drag.relative = moved_screen - move_input_screen
 	input_node._unhandled_input(touch_drag)
 	var touch_up := InputEventScreenTouch.new()
 	touch_up.index = 0
 	touch_up.pressed = false
-	touch_up.position = moved_screen
+	touch_up.position = moved_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(touch_up)
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Touch release did not commit the valid building move.")
 	_check(BuildManager.building_at_cell(Vector2i(-4, 2)) == null, "Old building footprint remained occupied after moving.")
@@ -7396,13 +7397,13 @@ func _run_gameplay_test() -> void:
 	input_node._process(input_node.LONG_PRESS_SECONDS + 0.01)
 	var mouse_motion := InputEventMouseMotion.new()
 	var home_center_screen: Vector2 = active_move_camera.unproject_position(home_center_world)
-	mouse_motion.position = home_center_screen
+	mouse_motion.position = home_center_screen + Vector2(0.0, 112.0)
 	mouse_motion.relative = home_center_screen - moved_screen
 	input_node._unhandled_input(mouse_motion)
 	var mouse_up := InputEventMouseButton.new()
 	mouse_up.button_index = MOUSE_BUTTON_LEFT
 	mouse_up.pressed = false
-	mouse_up.position = home_center_screen
+	mouse_up.position = home_center_screen + Vector2(0.0, 112.0)
 	input_node._unhandled_input(mouse_up)
 	_check(home.grid_pos == Vector2i(-4, 2), "Mouse release did not commit the valid building move.")
 	_check(BuildManager.MOVABLE_BUILDING_TYPES.size() == BuildManager.building_types.size(), "Move whitelist must include every supported building type in the live catalog.")
@@ -8431,10 +8432,17 @@ func _test_smart_building_alignment_contract() -> void:
 	_check(Vector2(road_edge_snap.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(17.4, -1.0)), "Building placement must snap flush to the outside edge of the real road/sidewalk envelope.")
 	var road_center_no_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(11.7, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
 	_check(not bool(road_center_no_snap.get("snapped", true)), "Building placement must never snap toward the center of a road surface, where the footprint would overlap asphalt.")
+	var precision_origin := Vector2(4.1234, 0.8766)
+	var precision_result: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(precision_origin, Vector2i(2, 2), neighbors, 0.18)
+	_check(Vector2(precision_result.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(4.0, 0.877)), "Smart snap must preserve free placement beyond its narrow 18 cm capture range while quantizing world positions to millimetres.")
+	var near_edge: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(4.12, 0.12), Vector2i(2, 2), neighbors, 0.18)
+	_check(Vector2(near_edge.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(4.0, 0.0)), "Smart snap must capture a nearby edge precisely without imposing a coarse plot-grid step.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	_check(road_source.contains("func get_road_surface_rects_for_placement()") and road_source.contains("return _road_surface_rects.duplicate()"), "Road alignment must use the authoritative rendered road-surface rectangles rather than guessed grid widths.")
 	_check(input_source.contains("get_road_surface_rects_for_placement") and input_source.contains("road_placed.connect(_on_placement_snap_cache_invalidated)") and input_source.contains("road_removed.connect(_on_placement_snap_cache_invalidated)"), "The placement snap cache must include road envelopes and refresh after road edits.")
+	_check(input_source.contains("PLACEMENT_POINTER_LIFT_PX: float = 112.0") and input_source.contains("_placement_target_screen_position(screen_position)"), "New placement and building-move previews must be lifted above the active pointer so the user's finger cannot hide the target.")
+	_check(input_source.contains("PLACEMENT_WORLD_PRECISION: float = 0.001") and input_source.contains("PLACEMENT_SNAP_CAPTURE_DISTANCE: float = 0.18"), "Placement must retain millimetre world precision with a narrow, non-forcing snap capture distance.")
 
 
 func _finish(exit_code: int = 0) -> void:
