@@ -513,7 +513,7 @@ func _test_building_placement_transform_contract() -> void:
 	# for existing buildings, while the placement preview uses the exact origin.
 	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world_origin(origin)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
 	_check(input_source.contains("_placement_screen_position(screen_position, touch_input)") and input_source.contains("_update_move_from_screen(event.position, true)"), "Touch placement and existing-building moves must share the same finger-offset world mapping.")
-	_check(input_source.contains("_smart_snap_data(target_origin, size, BuildManager.moving_building)") and input_source.contains("WORLD_POSITION_PRECISION: float = 0.001"), "Existing-building moves must use the millimeter-precision smart alignment system while excluding self-snapping.")
+	_check(input_source.contains("_smart_snap_data(target_origin, size, BuildManager.moving_building)") and input_source.contains("WORLD_POSITION_PRECISION: float = 0.001") and input_source.contains("BuildManager.get_building_footprint_size(BuildManager.moving_building)"), "Existing-building moves must use millimeter-precision smart alignment, exclude self-snapping and retain rotated footprints.")
 	_check(input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)") and ghost_source.contains("PlacementGeometry.footprint_center_world") and ghost_source.contains("func show_at_world_origin("), "Rotation of existing buildings and continuous placement previews must retain their matching footprint transforms.")
 
 
@@ -8435,6 +8435,8 @@ func _test_smart_building_alignment_contract() -> void:
 	_check(rotated_origin.is_equal_approx(Vector2(6.0, 0.0)), "Smart placement must align non-square rotated footprints using their actual world dimensions.")
 	var road_envelopes: Array[Rect2] = [Rect2(Vector2(10.0, -4.0), Vector2(7.4, 8.0))]
 	var road_edge_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(17.2, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
+	var millimeter_edge: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(4.3, 0.2), Vector2i(2, 2), [Rect2(Vector2(0.0, 0.0), Vector2(4.1234, 4.0))], 0.65)
+	_check(Vector2(millimeter_edge.get("origin", Vector2.ZERO)).distance_to(Vector2(4.123, 0.0)) < 0.000001, "Smart snap targets must be quantized to one millimeter after edge alignment.")
 	_check(Vector2(road_edge_snap.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(17.4, -1.0)), "Building placement must snap flush to the outside edge of the real road/sidewalk envelope.")
 	var road_center_no_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(11.7, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
 	_check(not bool(road_center_no_snap.get("snapped", true)), "Building placement must never snap toward the center of a road surface, where the footprint would overlap asphalt.")
