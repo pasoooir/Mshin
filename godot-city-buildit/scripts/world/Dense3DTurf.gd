@@ -4,8 +4,8 @@ extends Node3D
 
 const TILE_SIZE := 4.0
 const CITY_TURF_HALF_EXTENT := 80.0
-const LOW_TUFTS_PER_TILE := 88
-const BALANCED_TUFTS_PER_TILE := 144
+const LOW_TUFTS_PER_TILE := 48
+const BALANCED_TUFTS_PER_TILE := 80
 const TURF_Y := 0.018
 
 var _world: Node3D
@@ -67,8 +67,7 @@ func _refresh_placements() -> void:
 	for index in range(placements.size()):
 		var origin := placements[index]
 		var yaw := rng.randf_range(0.0, TAU)
-		var scale := rng.randf_range(0.88, 1.12)
-		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale))
+		var basis := Basis(Vector3.UP, yaw)
 		multimesh.set_instance_transform(index, Transform3D(basis, origin))
 		var green := rng.randf_range(0.88, 1.12)
 		multimesh.set_instance_color(index, Color(green, rng.randf_range(0.94, 1.08), rng.randf_range(0.82, 1.0), 1.0))
@@ -102,8 +101,8 @@ func _create_tuft_mesh(tuft_count: int) -> ArrayMesh:
 	for tuft_index in range(tuft_count):
 		var px := rng.randf_range(-TILE_SIZE * 0.49, TILE_SIZE * 0.49)
 		var pz := rng.randf_range(-TILE_SIZE * 0.49, TILE_SIZE * 0.49)
-		var height := rng.randf_range(0.075, 0.145)
-		var width := rng.randf_range(0.025, 0.050)
+		var height := rng.randf_range(0.065, 0.125)
+		var width := rng.randf_range(0.035, 0.060)
 		var tint: Color = colors[rng.randi_range(0, colors.size() - 1)]
 		for blade_index in range(3):
 			var angle := float(blade_index) * TAU / 3.0 + rng.randf_range(-0.34, 0.34)
