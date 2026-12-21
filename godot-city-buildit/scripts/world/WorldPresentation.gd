@@ -385,7 +385,8 @@ func _on_land_expansion_changed() -> void:
 
 
 func build_authored_nature_after_restore() -> void:
-	# Build only after saved ownership, roads and buildings have been restored.
+	# Re-evaluate turf after saved roads and ownership have been restored.
+	_rebuild_dense_3d_turf()
 	_rebuild_locked_land_foliage()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
