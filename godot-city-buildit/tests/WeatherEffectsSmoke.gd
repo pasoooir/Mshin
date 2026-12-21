@@ -60,6 +60,19 @@ func _run() -> void:
 	effects.call("_update_emitter_geometry")
 	var rain_particles := effects.get_node("RainParticles") as CPUParticles3D
 	var snow_particles := effects.get_node("SnowParticles") as CPUParticles3D
+	var snow_quad := snow_particles.mesh as QuadMesh
+	var snow_material := snow_quad.material as StandardMaterial3D if is_instance_valid(snow_quad) else null
+	if not is_instance_valid(snow_material) or not (snow_material.albedo_texture is Texture2D):
+		push_error("[WeatherEffectsSmoke] Snowflakes must use a textured circular alpha mask, not a bare square quad")
+		quit(1)
+		return
+	var snowflake_image := (snow_material.albedo_texture as Texture2D).get_image()
+	var center_alpha := snowflake_image.get_pixel(16, 16).a
+	var corner_alpha := snowflake_image.get_pixel(0, 0).a
+	if center_alpha < 0.95 or corner_alpha > 0.05:
+		push_error("[WeatherEffectsSmoke] Snowflake alpha mask must be opaque in the center and transparent at its corners")
+		quit(1)
+		return
 	if float(effects.global_position.y) < 98.0 or rain_particles.lifetime < 3.5 or snow_particles.lifetime < 16.0:
 		push_error("[WeatherEffectsSmoke] Precipitation must spawn above the camera and have enough lifetime to reach city/ocean elevation")
 		quit(1)
