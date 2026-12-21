@@ -152,6 +152,11 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	material.no_depth_test = false
+	if is_snow:
+		# Keep the lightweight billboard quad, but mask its corners with a
+		# smooth radial alpha texture so each flake renders as a soft circle.
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		material.albedo_texture = _create_round_snowflake_texture()
 	quad.material = material
 	if is_snow:
 		_snow_material = material
@@ -159,3 +164,17 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 		_rain_material = material
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return particles
+
+
+
+func _create_round_snowflake_texture() -> ImageTexture:
+	const TEXTURE_SIZE := 32
+	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
+	var center := Vector2((TEXTURE_SIZE - 1) * 0.5, (TEXTURE_SIZE - 1) * 0.5)
+	var radius := float(TEXTURE_SIZE) * 0.5 - 1.0
+	for y in range(TEXTURE_SIZE):
+		for x in range(TEXTURE_SIZE):
+			var normalized_distance := Vector2(x, y).distance_to(center) / radius
+			var alpha := 1.0 - smoothstep(0.82, 1.0, normalized_distance)
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+	return ImageTexture.create_from_image(image)
