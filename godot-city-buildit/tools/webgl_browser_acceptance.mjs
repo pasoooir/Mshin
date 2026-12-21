@@ -192,6 +192,9 @@ await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 await page.locator('#play').waitFor({ state: 'visible', timeout: 10000 });
 if (await page.locator('#play').isDisabled()) throw new Error('Play must be available before city startup');
 await page.locator('#play').click();
+await page.waitForFunction(() => document.fullscreenElement === document.documentElement
+  && window.matchMedia('(orientation: landscape)').matches, null, { timeout: 10000, polling: 50 });
+stageLog('Play gesture entered top-level fullscreen with landscape viewport');
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
   const splash = frame?.contentDocument?.getElementById('status-splash');
@@ -256,14 +259,15 @@ const initialLoginTiming = await page.evaluate(() => {
     iframeOpacity: frame?.style.opacity,
     allowFullscreen: frame?.allowFullscreen,
     allow: frame?.getAttribute('allow') || '',
-    fullscreenElement: document.fullscreenElement?.id || null
+    fullscreenElement: document.fullscreenElement?.id || (document.fullscreenElement === document.documentElement ? 'html' : null),
+    landscape: window.matchMedia('(orientation: landscape)').matches
   };
 });
 if (!initialLoginTiming.cityReady || initialLoginTiming.progress !== '70' || !initialLoginTiming.overlay
     || initialLoginTiming.placeholder !== 'Preparing secure Google sign-in…'
     || initialLoginTiming.iframeOpacity !== '1' || initialLoginTiming.allowFullscreen !== false
     || !initialLoginTiming.allow.split(';').map(value => value.trim()).includes("fullscreen 'none'")
-    || initialLoginTiming.fullscreenElement === 'game-frame' || !nonceRequestSeen) {
+    || initialLoginTiming.fullscreenElement !== 'html' || !initialLoginTiming.landscape || !nonceRequestSeen) {
   throw new Error('Login surface was not revealed over the visible intro splash at city readiness, before nonce completion: ' + JSON.stringify(initialLoginTiming));
 }
 stageLog('login surface displayed immediately after city resources completed; nonce response is deliberately held');
