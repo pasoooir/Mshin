@@ -961,19 +961,19 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = meadow_world_position.xz;
-	float broad = meadow_noise(p * 0.035);
-	float medium = meadow_noise(p * 0.21 + vec2(17.0));
-	float fine = meadow_noise(p * 1.85 + vec2(43.0));
-	float blades = sin(p.x * 2.7 + sin(p.y * 1.3)) * 0.5 + 0.5;
-	float variation = (broad - 0.5) * 0.22 + (medium - 0.5) * 0.13
-		+ (fine - 0.5) * 0.055 + (blades - 0.5) * 0.025;
-	vec3 deep_grass = vec3(0.105, 0.245, 0.145);
-	vec3 fresh_grass = vec3(0.245, 0.405, 0.205);
-	vec3 olive_grass = vec3(0.285, 0.345, 0.155);
-	vec3 grass = mix(deep_grass, fresh_grass, smoothstep(0.22, 0.78, medium));
-	grass = mix(grass, olive_grass, smoothstep(0.70, 0.91, broad) * 0.36);
+	float broad = meadow_noise(p * 0.024);
+	float medium = meadow_noise(p * 0.16 + vec2(17.0));
+	float fine = meadow_noise(p * 2.8 + vec2(43.0));
+	float blades = sin(p.x * 5.2 + sin(p.y * 2.1)) * 0.5 + 0.5;
+	float variation = (broad - 0.5) * 0.11 + (medium - 0.5) * 0.09
+		+ (fine - 0.5) * 0.045 + (blades - 0.5) * 0.018;
+	vec3 deep_grass = vec3(0.16, 0.29, 0.12);
+	vec3 fresh_grass = vec3(0.26, 0.43, 0.18);
+	vec3 olive_grass = vec3(0.32, 0.39, 0.14);
+	vec3 grass = mix(deep_grass, fresh_grass, smoothstep(0.20, 0.80, medium));
+	grass = mix(grass, olive_grass, smoothstep(0.72, 0.94, broad) * 0.25);
 	grass += vec3(variation * 0.72, variation, variation * 0.48);
-	float exposed_soil = smoothstep(0.82, 0.96, broad) * smoothstep(0.64, 0.90, 1.0 - fine) * 0.12;
+	float exposed_soil = smoothstep(0.84, 0.98, broad) * smoothstep(0.64, 0.90, 1.0 - fine) * 0.07;
 	vec3 soil = vec3(0.235, 0.185, 0.115);
 	grass = mix(grass, soil, exposed_soil);
 	grass = mix(grass, grass * vec3(0.73, 0.82, 0.90), wetness * 0.34);
