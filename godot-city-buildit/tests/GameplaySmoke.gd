@@ -4185,6 +4185,11 @@ func _test_build_menu_visibility() -> void:
 
 	var toolbar_items := toolbar.find_child("RightToolbarItems", true, false) as VBoxContainer
 	_check(toolbar_items != null and toolbar_items.get_child_count() == 7, "Right rail must show seven categories in a vertical list.")
+	var toolbar_content := toolbar.find_child("RightToolbarContent", true, false) as VBoxContainer
+	var land_expansion_action := toolbar_content.get_node_or_null("Tool_LandExpansion") as Button if toolbar_content != null else null
+	_check(toolbar_content != null and toolbar_items != null and toolbar_items.get_parent() == toolbar_content, "Right-side actions must share one vertically scrollable content container.")
+	_check(land_expansion_action != null, "Land expansion shortcut must remain reachable inside the right-side scroll content.")
+	_check(not toolbar.get_global_rect().intersects(bottom_actions_for_status.get_global_rect()), "Right vertical menu must stop above the bottom horizontal menu without overlap.")
 	var expected_names := ["Tool_Residential", "Tool_Commercial", "Tool_Industrial", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"]
 	for i in range(expected_names.size()):
 		var button := toolbar.find_child(expected_names[i], true, false) as Button
