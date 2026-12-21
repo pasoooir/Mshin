@@ -8431,10 +8431,17 @@ func _test_smart_building_alignment_contract() -> void:
 	_check(Vector2(road_edge_snap.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(17.4, -1.0)), "Building placement must snap flush to the outside edge of the real road/sidewalk envelope.")
 	var road_center_no_snap: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(11.7, -1.0), Vector2i(2, 2), road_envelopes, 0.65)
 	_check(not bool(road_center_no_snap.get("snapped", true)), "Building placement must never snap toward the center of a road surface, where the footprint would overlap asphalt.")
+	var precision_origin := Vector2(4.1234, 0.8766)
+	var precision_result: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(precision_origin, Vector2i(2, 2), neighbors, 0.18)
+	_check(Vector2(precision_result.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(4.0, 0.876)), "Smart snap must preserve free placement beyond its narrow 18 cm capture range while quantizing world positions to millimetres.")
+	var near_edge: Dictionary = BuildingPlacementSnappingScript.snap_origin_to_rects(Vector2(4.12, 0.2), Vector2i(2, 2), neighbors, 0.18)
+	_check(Vector2(near_edge.get("origin", Vector2.ZERO)).is_equal_approx(Vector2(4.0, 0.0)), "Smart snap must capture a nearby edge precisely without imposing a coarse plot-grid step.")
 	var road_source := FileAccess.get_file_as_string("res://scripts/systems/RoadSystem.gd")
 	var input_source := FileAccess.get_file_as_string("res://scripts/systems/CityInput.gd")
 	_check(road_source.contains("func get_road_surface_rects_for_placement()") and road_source.contains("return _road_surface_rects.duplicate()"), "Road alignment must use the authoritative rendered road-surface rectangles rather than guessed grid widths.")
 	_check(input_source.contains("get_road_surface_rects_for_placement") and input_source.contains("road_placed.connect(_on_placement_snap_cache_invalidated)") and input_source.contains("road_removed.connect(_on_placement_snap_cache_invalidated)"), "The placement snap cache must include road envelopes and refresh after road edits.")
+	_check(input_source.contains("PLACEMENT_POINTER_LIFT_PX: float = 112.0") and input_source.contains("_placement_target_screen_position(screen_position)"), "New placement and building-move previews must be lifted above the active pointer so the user's finger cannot hide the target.")
+	_check(input_source.contains("PLACEMENT_WORLD_PRECISION: float = 0.001") and input_source.contains("PLACEMENT_SNAP_CAPTURE_DISTANCE: float = 0.18"), "Placement must retain millimetre world precision with a narrow, non-forcing snap capture distance.")
 
 
 func _finish(exit_code: int = 0) -> void:
