@@ -965,7 +965,7 @@ for contract in [
     'submenu_scroll.scroll_deadzone = 4',
     'submenu_scroll.mouse_filter = Control.MOUSE_FILTER_PASS',
     'button.mouse_filter = Control.MOUSE_FILTER_PASS',
-    'land_button.mouse_filter = Control.MOUSE_FILTER_STOP',
+    'land_button.mouse_filter = Control.MOUSE_FILTER_PASS',
     'back.mouse_filter = Control.MOUSE_FILTER_PASS',
     'button.add_theme_stylebox_override(state, StyleBoxEmpty.new())'
 ]:

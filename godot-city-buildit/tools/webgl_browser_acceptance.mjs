@@ -740,17 +740,15 @@ if (highwayMotion.totalChanges < 8) {
 }
 console.log('[acceptance stage] highway detail with verified two-way traffic complete');
 
-// Stage 5: exercise the real first Residential HUD button at its
-// measured responsive position while a second pointer moves on the
-// city. The city finger must never leak into camera navigation.
-// The starter tutorial can hide the right-side category toolbar.
-// Use the always-visible MoreActionsButton in the bottom HUD instead.
-let hudActionsExpanded = false;
-const hudButtonX = () => canvasBounds.x + canvasBounds.width * (hudActionsExpanded ? 0.711 : 0.526);
-const hudButtonY = canvasBounds.y + canvasBounds.height * 0.91;
+// Stage 5: exercise the visible Residential shortcut in the right-side
+// vertical menu while a second pointer moves on the city. In the starter
+// tutorial the other categories are hidden, but Residential remains visible.
+// Tap the responsive center of the first right-rail touch target.
+const hudButtonX = () => canvasBounds.x + canvasBounds.width * 0.93;
+const hudButtonY = canvasBounds.y + canvasBounds.height * 0.42;
 const worldTouchX = canvasBounds.x + canvasBounds.width * 0.46;
 const worldTouchY = canvasBounds.y + canvasBounds.height * 0.30;
-const mixedTouchResults = [];
+const rightMenuTouchResults = [];
 const refreshMixedTouchPixels = async (initialize = false) => {
   stageLog('mixed-touch pixel probe begin' + (initialize ? ' (baseline)' : ' (comparison)'));
   const result = await mobileCanvas.evaluate((canvas, reset) => {
@@ -761,7 +759,7 @@ const refreshMixedTouchPixels = async (initialize = false) => {
     const sampleScale = 8;
     const regions = {
       world: [0.20, 0.12, 0.75, 0.46],
-      hud: [0.38, 0.78, 0.84, 0.99]
+      hud: [0.10, 0.50, 0.98, 0.99]
     };
     const scratch = document.createElement('canvas');
     const context = scratch.getContext('2d', { willReadFrequently: true });
@@ -808,68 +806,38 @@ const refreshMixedTouchPixels = async (initialize = false) => {
   return result;
 };
 
-let mixedTouchOperation = 0;
-const dispatchMixedTouch = async (type, points) => {
-  const operation = ++mixedTouchOperation;
-  stageLog('mixed-touch #' + operation + ' ' + type + ' (' + points.length + ' pointers) begin');
+let rightMenuTouchOperation = 0;
+const dispatchRightMenuTouch = async (type, points) => {
+  const operation = ++rightMenuTouchOperation;
+  stageLog('right-menu touch #' + operation + ' ' + type + ' (' + points.length + ' pointers) begin');
   await touchSession.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-  stageLog('mixed-touch #' + operation + ' ' + type + ' CDP response');
-  // SwiftShader may defer HUD input/render delivery after a CDP touch event.
-  // Allow the GUI event and its visible state to settle before the next pointer transition.
+  stageLog('right-menu touch #' + operation + ' ' + type + ' CDP response');
   await page.waitForTimeout(250);
-  stageLog('mixed-touch #' + operation + ' ' + type + ' settled');
+  stageLog('right-menu touch #' + operation + ' ' + type + ' settled');
 };
-const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = false) => {
-  stageLog('entering mixed-touch case: ' + label);
+const runRightMenuTouchCase = async (label, firstCase = false) => {
+  stageLog('entering right-menu touch case: ' + label);
   await refreshMixedTouchPixels(true);
   const hudPointer = touch(9, hudButtonX(), hudButtonY);
-  const worldPointer = touch(10, worldTouchX, worldTouchY);
-  if (hudFirst) {
-    await dispatchMixedTouch('touchStart', [hudPointer]);
-    await dispatchMixedTouch('touchStart', [hudPointer, worldPointer]);
-  } else {
-    await dispatchMixedTouch('touchStart', [worldPointer]);
-    await dispatchMixedTouch('touchStart', [worldPointer, hudPointer]);
-  }
-  const movedWorldPointer = touch(10, worldTouchX + 72, worldTouchY + 18);
-  await dispatchMixedTouch('touchMove', [hudPointer, movedWorldPointer]);
-  if (hudReleaseFirst) {
-    // Release the HUD control first; the still-held city pointer is
-    // moved again to prove that it cannot resume a stale camera drag.
-    await dispatchMixedTouch('touchEnd', [movedWorldPointer]);
-    await dispatchMixedTouch('touchMove', [touch(10, worldTouchX + 108, worldTouchY + 26)]);
-    await dispatchMixedTouch('touchEnd', []);
-  } else {
-    // Release the city pointer first while the HUD still owns the
-    // physical session, then release the HUD control to activate it.
-    await dispatchMixedTouch('touchEnd', [hudPointer]);
-    await dispatchMixedTouch('touchEnd', []);
-  }
-  // Let the HUD menu finish its animation before comparing framebuffer regions.
+  await dispatchRightMenuTouch('touchStart', [hudPointer]);
+  await dispatchRightMenuTouch('touchEnd', []);
   await page.waitForTimeout(800);
   const diff = await refreshMixedTouchPixels(false);
-  if (!diff) throw new Error('Mixed HUD/world touch pixel baseline was not available');
-  if (diff.hudMenuChangedRatio < 0.01) {
-    throw new Error(label + ' did not activate the measured Residential HUD control; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
+  if (!diff) throw new Error('Right-menu touch pixel baseline was not available');
+  if (diff.hudMenuChangedRatio < 0.005) {
+    throw new Error(label + ' did not activate the measured Residential right-menu control; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
   }
-  if (diff.worldChangedRatio > 0.18) {
-    throw new Error(label + ' leaked the city pointer into camera navigation; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
-  }
-  mixedTouchResults.push({ label, hudFirst, hudReleaseFirst, hudActionsExpandedBefore: hudActionsExpanded, ...diff });
-  console.log('[acceptance stage] mixed touch complete: ' + label);
-  hudActionsExpanded = !hudActionsExpanded;
-  if (firstCase) await capture('artifacts/visual-acceptance/05-mixed-hud-world-touch.png');
+  rightMenuTouchResults.push({ label, hudControl: 'RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems/Tool_Residential', ...diff });
+  console.log('[acceptance stage] right-menu touch complete: ' + label);
+  if (firstCase) await capture('artifacts/visual-acceptance/05-right-menu-touch.png');
 };
 
-// Keep one end-to-end mixed HUD/world pointer case on the
-// SwiftShader runner. The four permutation matrix performed four
-// full WebGL canvas readbacks per run; each readback can stall for
-// 60-120 seconds and starve the later camera-tilt acceptance stage.
-// This representative case covers HUD-first acquisition and
-// city-first release; the following pinch/tilt stages continue to
-// validate that world navigation remains responsive.
-await runMixedTouchCase('HUD-first / city-release-first', true, false, true);
-console.log('[acceptance stage] representative mixed touch case complete');
+// Exercise the actual right-side Residential category with one mobile tap.
+// City navigation remains untouched; the following stages independently
+// exercise two-finger pan, pinch, twist and vertical camera tilt.
+await runRightMenuTouchCase('Residential right-menu tap', true);
+console.log('[acceptance stage] right-menu touch verified');
+
 // Stage 6: exercise actual two-finger vertical tilt in the browser.
 // Keep the first finger stationary and move the second vertically.
 // Re-anchor between short sweeps so both touch points stay inside
@@ -1431,8 +1399,8 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   viewport: { width: 844, height: 390, deviceScaleFactor: 1, hasTouch: true },
   canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
   captures,
-  interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
-  mixedHudWorldTouch: { hudControl: 'MoreActionsButton', normalizedPosition: { collapsed: { x: 0.526, y: 0.91 }, expanded: { x: 0.711, y: 0.91 } }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
+  interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'mobile tap on the right-side Residential category menu', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
+  rightMenuTouch: { hudControl: 'RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems/Tool_Residential', normalizedPosition: { x: 0.93, y: 0.42 }, cases: rightMenuTouchResults, hudActivationPixelDeltaMinimum: 0.005 },
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),

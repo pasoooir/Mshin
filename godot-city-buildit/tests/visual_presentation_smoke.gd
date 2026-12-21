@@ -66,7 +66,23 @@ func _ready() -> void:
 		"var width := 116.0 * scale_factor",
 		"var toolbar_width := 116.0 * _ui_scale",
 		"var icon_size := 100.0 * _ui_scale",
-		"Vector2(toolbar_width, 104.0 * _ui_scale)"
+		"Vector2(toolbar_width, 104.0 * _ui_scale)",
+		"toolbar.anchor_bottom = 1.0",
+		"var bottom_offset := -120.0 * scale_factor",
+		"bottom_offset = submenu_control.offset_top - 8.0 * scale_factor",
+		"submenu_control.visible",
+		"submenu_scroll.show()\n\t_apply_responsive_layout()",
+		"func _finish_catalog_exit() -> void:",
+		"catalog_exit.tween_callback(_finish_catalog_exit)",
+		"toolbar_content.add_child(land_button)",
+		"land_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL",
+		"category_scroll.add_child(toolbar_content)",
+		"toolbar_content.add_child(toolbar_items)",
+		"toolbar_content.mouse_filter = Control.MOUSE_FILTER_PASS",
+		"land_button.mouse_filter = Control.MOUSE_FILTER_PASS",
+		"category_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO",
+		"actions.offset_top = -112.0 * scale_factor",
+		"RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion"
 	]:
 		if not hud_source.contains(toolbar_contract):
 			push_error("[VisualPresentationSmoke] Right-side menu sizing contract is missing: " + toolbar_contract)

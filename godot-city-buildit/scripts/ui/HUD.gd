@@ -371,15 +371,15 @@ func _apply_calm_first_entry_presentation() -> void:
 	var left_stack := get_node_or_null("TopHUD/TopLeftStats") as Control
 	if is_instance_valid(left_stack):
 		left_stack.custom_minimum_size = Vector2(300.0, 94.0) * _ui_scale
-	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems") as VBoxContainer
+	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems") as VBoxContainer
 	if is_instance_valid(toolbar_items):
 		for child in toolbar_items.get_children():
 			if child is Control:
 				child.visible = child.name == "Tool_Residential"
-	var land_button := get_node_or_null("Tool_LandExpansion") as Control
+	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.hide()
-	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
+	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems/Tool_Residential") as Button
 	if is_instance_valid(residential_button):
 		residential_button.tooltip_text = "Build your first home"
 		if not residential_button.pressed.is_connected(_reveal_starter_build_categories):
@@ -400,13 +400,13 @@ func _apply_calm_first_entry_presentation() -> void:
 		more_button.visible = true
 
 func _reveal_starter_build_categories() -> void:
-	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems") as VBoxContainer
+	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems") as VBoxContainer
 	if not is_instance_valid(toolbar_items):
 		return
 	for child in toolbar_items.get_children():
 		if child is Control:
 			child.show()
-	var land_button := get_node_or_null("Tool_LandExpansion") as Control
+	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.show()
 
@@ -472,27 +472,6 @@ func _apply_responsive_layout() -> void:
 		status_label.offset_bottom = -122.0 * scale_factor
 		status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var toolbar := get_node_or_null("RightToolbar") as Control
-	if toolbar:
-		# Keep the transparent PNG shortcuts on the right at every viewport size.
-		# They sit below the three compact resource rows and never use a hard-hat toggle.
-		var width := 116.0 * scale_factor
-		toolbar.anchor_left = 1.0
-		toolbar.anchor_right = 1.0
-		toolbar.anchor_top = 0.30
-		toolbar.anchor_bottom = 0.985
-		toolbar.offset_left = -width - 8.0 * scale_factor
-		toolbar.offset_right = -6.0 * scale_factor
-		toolbar.offset_top = 0.0
-		toolbar.offset_bottom = 0.0
-	var left_stats := get_node_or_null("TopHUD/TopLeftStats") as Control
-	if left_stats:
-		# Keep the complete HUD stack aligned to a consistent inset from the left screen edge.
-		left_stats.position.x = 14.0 * scale_factor
-	if is_instance_valid(service_warning_panel):
-		var warning_width := minf(680.0, maxf(240.0, viewport_size.x - 24.0 * scale_factor))
-		service_warning_panel.offset_left = -warning_width * 0.5
-		service_warning_panel.offset_right = warning_width * 0.5
 	var submenu_control := get_node_or_null("ToolSubmenuScroll") as Control
 	if submenu_control:
 		submenu_control.anchor_left = 0.15
@@ -503,6 +482,30 @@ func _apply_responsive_layout() -> void:
 		submenu_control.offset_right = 0.0
 		submenu_control.offset_top = -202.0 * scale_factor
 		submenu_control.offset_bottom = -8.0 * scale_factor
+	var toolbar := get_node_or_null("RightToolbar") as Control
+	if toolbar:
+		# Keep the right rail above the horizontally scrolling building catalog
+		# whenever it is open; otherwise reserve the bottom action dock.
+		var width := 116.0 * scale_factor
+		var bottom_offset := -120.0 * scale_factor
+		if is_instance_valid(submenu_control) and submenu_control.visible:
+			bottom_offset = submenu_control.offset_top - 8.0 * scale_factor
+		toolbar.anchor_left = 1.0
+		toolbar.anchor_right = 1.0
+		toolbar.anchor_top = 0.30
+		toolbar.anchor_bottom = 1.0
+		toolbar.offset_left = -width - 8.0 * scale_factor
+		toolbar.offset_right = -6.0 * scale_factor
+		toolbar.offset_top = 0.0
+		toolbar.offset_bottom = bottom_offset
+	var left_stats := get_node_or_null("TopHUD/TopLeftStats") as Control
+	if left_stats:
+		# Keep the complete HUD stack aligned to a consistent inset from the left screen edge.
+		left_stats.position.x = 14.0 * scale_factor
+	if is_instance_valid(service_warning_panel):
+		var warning_width := minf(680.0, maxf(240.0, viewport_size.x - 24.0 * scale_factor))
+		service_warning_panel.offset_left = -warning_width * 0.5
+		service_warning_panel.offset_right = warning_width * 0.5
 	if catalog_base_bar:
 		catalog_base_bar.anchor_left = 0.15
 		catalog_base_bar.anchor_right = 0.95
@@ -940,12 +943,18 @@ func _build_toolbars() -> void:
 	category_scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	category_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	toolbar.add_child(category_scroll)
+	var toolbar_content := VBoxContainer.new()
+	toolbar_content.name = "RightToolbarContent"
+	toolbar_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar_content.add_theme_constant_override("separation", 10 * _ui_scale)
+	toolbar_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	category_scroll.add_child(toolbar_content)
 	var toolbar_items := VBoxContainer.new()
 	toolbar_items.name = "RightToolbarItems"
 	toolbar_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar_items.add_theme_constant_override("separation", 10 * _ui_scale)
 	toolbar_items.mouse_filter = Control.MOUSE_FILTER_PASS
-	category_scroll.add_child(toolbar_items)
+	toolbar_content.add_child(toolbar_items)
 	var tools := [
 		["residential", "Residential", "residential"],
 		["commercial", "Commercial", "commercial"],
@@ -983,19 +992,13 @@ func _build_toolbars() -> void:
 	toolbar.show()
 	var land_button := Button.new()
 	land_button.name = "Tool_LandExpansion"
-	land_button.anchor_left = 1.0
-	land_button.anchor_right = 1.0
-	land_button.anchor_top = 0.835
-	land_button.anchor_bottom = 0.985
-	land_button.offset_left = -toolbar_width - 8.0 * _ui_scale
-	land_button.offset_right = -6.0 * _ui_scale
-	land_button.offset_top = 0.0
-	land_button.offset_bottom = 0.0
+	# Keep land expansion inside the same vertical scroll area as the other
+	# category buttons so it can never occupy the bottom action dock's space.
+	land_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	land_button.custom_minimum_size = Vector2(toolbar_width, 104.0 * _ui_scale)
 	land_button.tooltip_text = "Expand city land with Dozer Wheel, Dozer Blade and Dozer Exhaust."
 	land_button.focus_mode = Control.FOCUS_NONE
-	land_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	land_button.z_index = 61
+	land_button.mouse_filter = Control.MOUSE_FILTER_PASS
 	land_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	land_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	land_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
@@ -1008,7 +1011,7 @@ func _build_toolbars() -> void:
 	land_icon.offset_right = -4.0 * _ui_scale
 	land_icon.offset_bottom = -3.0 * _ui_scale
 	land_button.add_child(land_icon)
-	add_child(land_button)
+	toolbar_content.add_child(land_button)
 	land_button.pressed.connect(_on_land_expansion_pressed)
 	bottom_actions = HBoxContainer.new()
 	bottom_actions.name = "BottomActions"
@@ -1186,6 +1189,12 @@ func _toggle_category_menu() -> void:
 		toolbar.show()
 
 
+func _finish_catalog_exit() -> void:
+	if is_instance_valid(submenu_scroll):
+		submenu_scroll.hide()
+	_apply_responsive_layout()
+
+
 func _close_build_menu() -> void:
 	_set_tool_modes_off()
 	BuildManager.cancel_placement()
@@ -1193,9 +1202,10 @@ func _close_build_menu() -> void:
 	if submenu_scroll and submenu_scroll.visible:
 		var catalog_exit := submenu_scroll.create_tween()
 		catalog_exit.tween_property(submenu_scroll, "modulate:a", 0.0, 0.14)
-		catalog_exit.tween_callback(submenu_scroll.hide)
+		catalog_exit.tween_callback(_finish_catalog_exit)
 	elif submenu_scroll:
 		submenu_scroll.hide()
+		_apply_responsive_layout()
 	if submenu:
 		submenu.hide()
 	var catalog_close := get_node_or_null("CatalogCloseButton") as Control
@@ -1221,7 +1231,7 @@ func _close_build_menu() -> void:
 
 
 func _set_active_category_visuals(category: String) -> void:
-	var items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems")
+	var items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems")
 	if items == null:
 		return
 	for child in items.get_children():
@@ -1631,6 +1641,7 @@ func _finish_submenu_row(show_back: bool = false) -> void:
 		submenu.add_child(back)
 	submenu.show()
 	submenu_scroll.show()
+	_apply_responsive_layout()
 	if catalog_base_bar:
 		catalog_base_bar.show()
 	if catalog_advisor:
