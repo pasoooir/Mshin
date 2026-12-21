@@ -371,7 +371,7 @@ func _apply_calm_first_entry_presentation() -> void:
 	var left_stack := get_node_or_null("TopHUD/TopLeftStats") as Control
 	if is_instance_valid(left_stack):
 		left_stack.custom_minimum_size = Vector2(300.0, 94.0) * _ui_scale
-	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems") as VBoxContainer
+	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems") as VBoxContainer
 	if is_instance_valid(toolbar_items):
 		for child in toolbar_items.get_children():
 			if child is Control:
@@ -379,7 +379,7 @@ func _apply_calm_first_entry_presentation() -> void:
 	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.hide()
-	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
+	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems/Tool_Residential") as Button
 	if is_instance_valid(residential_button):
 		residential_button.tooltip_text = "Build your first home"
 		if not residential_button.pressed.is_connected(_reveal_starter_build_categories):
@@ -400,7 +400,7 @@ func _apply_calm_first_entry_presentation() -> void:
 		more_button.visible = true
 
 func _reveal_starter_build_categories() -> void:
-	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems") as VBoxContainer
+	var toolbar_items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems") as VBoxContainer
 	if not is_instance_valid(toolbar_items):
 		return
 	for child in toolbar_items.get_children():
@@ -1222,7 +1222,7 @@ func _close_build_menu() -> void:
 
 
 func _set_active_category_visuals(category: String) -> void:
-	var items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems")
+	var items := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/RightToolbarItems")
 	if items == null:
 		return
 	for child in items.get_children():
