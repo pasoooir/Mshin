@@ -69,11 +69,13 @@ func _ready() -> void:
 		"Vector2(toolbar_width, 104.0 * _ui_scale)",
 		"toolbar.anchor_bottom = 1.0",
 		"toolbar.offset_bottom = -120.0 * scale_factor",
-		"toolbar_items.add_child(land_button)",
+		"toolbar_content.add_child(land_button)",
 		"land_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL",
+		"category_scroll.add_child(toolbar_content)",
+		"toolbar_content.add_child(toolbar_items)",
 		"category_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO",
 		"actions.offset_top = -112.0 * scale_factor",
-		"RightToolbar/CategoryScroll/RightToolbarItems/Tool_LandExpansion"
+		"RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion"
 	]:
 		if not hud_source.contains(toolbar_contract):
 			push_error("[VisualPresentationSmoke] Right-side menu sizing contract is missing: " + toolbar_contract)
