@@ -279,7 +279,7 @@ func _update_move_from_screen(screen_position: Vector2, touch_input: bool = fals
 		BuildManager.invalidate_move_preview()
 		_set_status("Invalid location — move back onto the map or press X to cancel.")
 		return
-	var size: Vector2i = BuildManager.moving_building.definition.get("size", Vector2i(2, 2))
+	var size: Vector2i = BuildManager.get_building_footprint_size(BuildManager.moving_building)
 	var target_origin := PlacementGeometry.world_to_footprint_origin(world_position, size)
 	target_origin = PlacementGeometry.quantize_world_origin(target_origin)
 	# Rebuild only for move previews so the selected building never snaps to its own footprint.
@@ -291,7 +291,7 @@ func _update_move_from_screen(screen_position: Vector2, touch_input: bool = fals
 func _move_anchor_from_world(world_position: Vector3) -> Vector2i:
 	if not BuildManager.is_moving or not is_instance_valid(BuildManager.moving_building):
 		return BuildManager.world_to_grid(world_position)
-	var footprint: Vector2i = BuildManager.moving_building.definition.get("size", Vector2i(2, 2))
+	var footprint: Vector2i = BuildManager.get_building_footprint_size(BuildManager.moving_building)
 	return BuildManager.world_to_footprint_anchor(world_position, footprint)
 
 func _has_building_detail_modal_open() -> bool:
