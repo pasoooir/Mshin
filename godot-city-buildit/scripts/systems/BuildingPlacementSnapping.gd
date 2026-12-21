@@ -2,9 +2,10 @@ extends RefCounted
 ## Deterministic, world-space alignment helpers for building placement.
 ## These helpers only adjust the preview; BuildManager remains authoritative for validity.
 
-const ALIGNMENT_EPSILON: float = 0.0001
+const ALIGNMENT_EPSILON: float = 0.000001
+const WORLD_POINT_PRECISION: float = 0.001
 
-static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: Array[Rect2], threshold: float = 0.65) -> Dictionary:
+static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: Array[Rect2], threshold: float = 0.18) -> Dictionary:
 	var width := float(size.x) * 2.0
 	var depth := float(size.y) * 2.0
 	var result := origin
@@ -41,6 +42,7 @@ static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: 
 					best_z = delta
 					result.y = candidate
 					guide_z = true
+	result = Vector2(snappedf(result.x, WORLD_POINT_PRECISION), snappedf(result.y, WORLD_POINT_PRECISION))
 	return {"origin": result, "guide_x": guide_x, "guide_z": guide_z, "snapped": guide_x or guide_z}
 
 static func rects_for_buildings(buildings: Dictionary, ignored: Node = null) -> Array[Rect2]:
