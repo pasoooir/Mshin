@@ -16,7 +16,9 @@ var _material: StandardMaterial3D
 func build(world: Node3D) -> void:
 	_world = world
 	_material = _create_material()
-	var blade_mesh := _create_tuft_mesh()
+	var low := GraphicsSettingsManager.quality == "low"
+	var tuft_count := LOW_TUFTS_PER_TILE if low else BALANCED_TUFTS_PER_TILE
+	var blade_mesh := _create_tuft_mesh(tuft_count)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -34,8 +36,6 @@ func build(world: Node3D) -> void:
 	multimesh.instance_count = placements.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 48151623
-	var low := GraphicsSettingsManager.quality == "low"
-	var tufts_per_tile := LOW_TUFTS_PER_TILE if low else BALANCED_TUFTS_PER_TILE
 	for index in range(placements.size()):
 		var origin := placements[index]
 		var yaw := rng.randf_range(0.0, TAU)
@@ -44,10 +44,6 @@ func build(world: Node3D) -> void:
 		multimesh.set_instance_transform(index, Transform3D(basis, origin))
 		var green := rng.randf_range(0.88, 1.12)
 		multimesh.set_instance_color(index, Color(green, rng.randf_range(0.94, 1.08), rng.randf_range(0.82, 1.0), 1.0))
-		# Keep per-tile density deterministic while allowing low graphics to use
-		# a smaller shared mesh rather than multiplying draw calls.
-		if tufts_per_tile < BALANCED_TUFTS_PER_TILE:
-			pass
 	_turf_batch = MultiMeshInstance3D.new()
 	_turf_batch.name = "Dense3DTurf"
 	_turf_batch.multimesh = multimesh
@@ -69,7 +65,7 @@ func _create_material() -> StandardMaterial3D:
 	return material
 
 
-func _create_tuft_mesh() -> ArrayMesh:
+func _create_tuft_mesh(tuft_count: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -82,7 +78,7 @@ func _create_tuft_mesh() -> ArrayMesh:
 	# Each tuft has three fine, tapered blades in different directions.
 	# Triangle silhouettes are intentionally low-poly; the dense overlap
 	# creates a continuous golf-green surface without a large texture.
-	for tuft_index in range(BALANCED_TUFTS_PER_TILE):
+	for tuft_index in range(tuft_count):
 		var px := rng.randf_range(-TILE_SIZE * 0.49, TILE_SIZE * 0.49)
 		var pz := rng.randf_range(-TILE_SIZE * 0.49, TILE_SIZE * 0.49)
 		var height := rng.randf_range(0.075, 0.145)
