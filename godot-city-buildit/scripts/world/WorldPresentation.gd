@@ -26,6 +26,7 @@ const MeadowLivestockScript = preload("res://scripts/world/MeadowLivestock.gd")
 const HighwayLandmarkDistrictScript = preload("res://scripts/world/HighwayLandmarkDistrict.gd")
 const CoastalBiomeScript = preload("res://scripts/world/CoastalBiome.gd")
 const LockedLandFoliageScript = preload("res://scripts/world/LockedLandFoliage.gd")
+const Dense3DTurfScript = preload("res://scripts/world/Dense3DTurf.gd")
 
 # Cover the complete mobile pan/zoom envelope with continuous terrain.
 # The old 238 x 288 m patch was narrower than the 844x390 overview frustum,
@@ -86,6 +87,7 @@ func _ready() -> void:
 	await _yield_startup_frame("environment")
 	StartupProfiler.begin_stage("world.terrain_meshes")
 	_build_terrain()
+	_rebuild_dense_3d_turf()
 	StartupProfiler.end_stage("world.terrain_meshes")
 	var coastal_biome := CoastalBiomeScript.new()
 	coastal_biome.name = "CoastalBiome"
@@ -361,6 +363,7 @@ func refresh_region_appearance() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain()
+	_rebuild_dense_3d_turf()
 	_build_city_grid()
 
 
@@ -373,6 +376,7 @@ func _on_land_expansion_changed() -> void:
 		if is_instance_valid(old_node):
 			old_node.free()
 	_build_terrain(false)
+	_rebuild_dense_3d_turf()
 	_build_city_grid()
 	# Save loading emits land_changed before roads/buildings are fully restored.
 	# The post-restore bootstrap performs the first authoritative foliage build.
@@ -381,12 +385,25 @@ func _on_land_expansion_changed() -> void:
 
 
 func build_authored_nature_after_restore() -> void:
-	# Build only after saved ownership, roads and buildings have been restored.
+	# Re-evaluate turf after saved roads and ownership have been restored.
+	_rebuild_dense_3d_turf()
 	_rebuild_locked_land_foliage()
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (typeof window.mshinUpdateLoadingPhase === 'function') window.mshinUpdateLoadingPhase('Finalizing your city',91.6667);")
 	_mark_presentation_ready()
 
+
+
+func _rebuild_dense_3d_turf() -> void:
+	var previous := get_node_or_null("Dense3DTurfLayer")
+	if is_instance_valid(previous):
+		previous.free()
+	if DisplayServer.get_name() == "headless":
+		return
+	var turf := Dense3DTurfScript.new()
+	turf.name = "Dense3DTurfLayer"
+	add_child(turf)
+	turf.build(self)
 
 func _rebuild_locked_land_foliage() -> void:
 	var previous := get_node_or_null("LockedLandFoliage")
