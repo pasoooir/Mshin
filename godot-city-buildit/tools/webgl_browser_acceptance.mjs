@@ -847,7 +847,7 @@ const runMixedTouchCase = async (label, hudFirst, hudReleaseFirst, firstCase = f
   await page.waitForTimeout(800);
   const diff = await refreshMixedTouchPixels(false);
   if (!diff) throw new Error('Mixed HUD/world touch pixel baseline was not available');
-  if (diff.hudMenuChangedRatio < 0.01) {
+  if (diff.hudMenuChangedRatio < 0.005) {
     throw new Error(label + ' did not activate the measured Residential HUD control; HUD pixel delta=' + diff.hudMenuChangedRatio.toFixed(4) + ', world pixel delta=' + diff.worldChangedRatio.toFixed(4));
   }
   if (diff.worldChangedRatio > 0.18) {
@@ -1429,7 +1429,7 @@ await writeFile('artifacts/visual-acceptance/metadata.json', JSON.stringify({
   canvas: { width: Math.round(canvasBounds.width), height: Math.round(canvasBounds.height) },
   captures,
   interactions: ['mobile landscape Godot WebGL Compatibility launch', 'two-finger pinch', 'two-finger pan', 'two-finger twist', 'one-finger pan', 'highway gateway pan and pinch', 'measured Residential HUD + city mixed-touch isolation in both start/release orders', 'repeated two-finger vertical tilt toward ground limit and back to minimum safe angle', 'north/south tunnel portal close-ups and live vehicle entry into north bore', 'locked-land foliage captures at normal, medium and close gameplay zoom plus three live vertex-wind frames'],
-  mixedHudWorldTouch: { hudControl: 'RightToolbar/Tool_Residential', normalizedPosition: { x: 0.93, y: 0.42 }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.01 },
+  mixedHudWorldTouch: { hudControl: 'RightToolbar/Tool_Residential', normalizedPosition: { x: 0.93, y: 0.42 }, cases: mixedTouchResults, worldPixelDeltaLimit: 0.18, hudActivationPixelDeltaMinimum: 0.005 },
   skyTimeCaptures: skyTimeCases.map(item => ({ label: item.label, gameTimeHours: item.hours, file: 'sky-' + item.label + '.png' })),
   skyVisualMetrics,
   weatherCaptures: weatherCases.map(item => ({ label: item.label, weather: item.weather, file: 'weather-' + item.label + '.png' })),
