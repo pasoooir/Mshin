@@ -863,7 +863,7 @@ func preview_move_at_world(origin: Vector2) -> bool:
 	if not is_moving or not is_instance_valid(moving_building):
 		return false
 	# Touch noise is filtered to 10 cm, not rounded to the 2 m plot grid.
-	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	origin = PlacementGeometry.quantize_world_origin(origin)
 	moving_preview_valid = can_move_to_world(origin)
 	var size: Vector2i = moving_building.definition.get("size", Vector2i(2, 2))
 	moving_building.global_position = Vector3(origin.x + float(size.x) * GRID_SIZE * 0.5, 0.55, origin.y + float(size.y) * GRID_SIZE * 0.5)
