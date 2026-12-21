@@ -458,6 +458,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_end_road_stroke(event.index)
 			elif pointer_start.has(event.index):
 				if BuildManager.is_moving and move_pointer_id == event.index:
+					_update_move_from_screen(event.position, true)
 					var moved_ok := BuildManager.finish_move()
 					_set_status("Building moved successfully." if moved_ok else "Invalid location. Building returned to its original location.")
 					_restore_camera_focus()
