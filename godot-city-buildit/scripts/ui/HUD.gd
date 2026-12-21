@@ -946,6 +946,7 @@ func _build_toolbars() -> void:
 	toolbar_content.name = "RightToolbarContent"
 	toolbar_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar_content.add_theme_constant_override("separation", 10 * _ui_scale)
+	toolbar_content.mouse_filter = Control.MOUSE_FILTER_PASS
 	category_scroll.add_child(toolbar_content)
 	var toolbar_items := VBoxContainer.new()
 	toolbar_items.name = "RightToolbarItems"
@@ -996,7 +997,7 @@ func _build_toolbars() -> void:
 	land_button.custom_minimum_size = Vector2(toolbar_width, 104.0 * _ui_scale)
 	land_button.tooltip_text = "Expand city land with Dozer Wheel, Dozer Blade and Dozer Exhaust."
 	land_button.focus_mode = Control.FOCUS_NONE
-	land_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	land_button.mouse_filter = Control.MOUSE_FILTER_PASS
 	land_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	land_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	land_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
