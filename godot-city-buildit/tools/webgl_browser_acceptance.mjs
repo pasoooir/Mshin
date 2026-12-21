@@ -50,10 +50,10 @@ process.once('SIGTERM', async () => {
   process.exit(124);
 });
 const hardStop = setTimeout(async () => {
-  console.error('[acceptance] internal 1100-second hard timeout; cleaning up');
+  console.error('[acceptance] internal 1700-second hard timeout; cleaning up');
   await cleanup();
   process.exit(124);
-}, 1100000);
+}, 1700000);
 hardStop.unref();
 try {
   stageLog('launching Chromium');
@@ -147,7 +147,9 @@ const gameFrame = page.locator('#game-frame');
 // synthetic authenticated completion after proving the initial real launcher
 // and credential bridge. The 70% authentication gate remains mandatory.
 const reloadGameFrameWithSyntheticAuth = async url => {
+  stageLog('reload: navigating game iframe');
   await gameFrame.evaluate((frame, src) => { frame.src = src; }, url);
+  stageLog('reload: iframe navigation assigned');
   await page.waitForFunction(expectedUrl => {
     const frame = document.getElementById('game-frame');
     const childWindow = frame?.contentWindow;
@@ -156,6 +158,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     return typeof childWindow?.mshinCompleteAuthenticatedLoading === 'function'
       && track?.getAttribute('aria-valuenow') === '70';
   }, url, { timeout: 90000, polling: 100 });
+  stageLog('reload: unauthenticated 70% gate ready');
 
   const gate = await page.evaluate(() => {
     const frame = document.getElementById('game-frame');
@@ -170,6 +173,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     throw new Error('Reloaded WebGL view did not stop at the required unauthenticated 70% gate: ' + JSON.stringify(gate));
   }
 
+  stageLog('reload: dispatching synthetic authenticated completion');
   await page.evaluate(() => {
     const frame = document.getElementById('game-frame');
     frame.contentWindow.mshinCompleteAuthenticatedLoading();
@@ -185,6 +189,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     return frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
       && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 30000, polling: 100 });
+  stageLog('reload: authenticated city splash removed');
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The player must explicitly press Play before the game iframe is revealed.

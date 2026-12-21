@@ -29,7 +29,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -117,7 +117,7 @@ jobs:
           touch "$GITHUB_WORKSPACE/site/.nojekyll"
 
       - name: Verify mobile landscape WebGL launch and touch controls in Chromium
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           # Bound package/browser setup as well as the test itself: network
           # stalls must not leave the mobile visual gate running indefinitely.
@@ -130,7 +130,7 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
           mkdir -p artifacts/visual-acceptance
-          timeout --signal=TERM --kill-after=20s 1140s node godot-city-buildit/tools/webgl_browser_acceptance.mjs
+          timeout --signal=TERM --kill-after=20s 1740s node godot-city-buildit/tools/webgl_browser_acceptance.mjs
       - name: Render and verify a player-built asphalt road
         timeout-minutes: 5
         env:

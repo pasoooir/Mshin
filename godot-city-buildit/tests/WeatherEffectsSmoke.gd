@@ -60,17 +60,18 @@ func _run() -> void:
 	effects.call("_update_emitter_geometry")
 	var rain_particles := effects.get_node("RainParticles") as CPUParticles3D
 	var snow_particles := effects.get_node("SnowParticles") as CPUParticles3D
-	var snow_quad := snow_particles.mesh as QuadMesh
-	var snow_material := snow_quad.material as StandardMaterial3D if is_instance_valid(snow_quad) else null
-	if not is_instance_valid(snow_material) or not (snow_material.albedo_texture is Texture2D):
-		push_error("[WeatherEffectsSmoke] Snowflakes must use a textured circular alpha mask, not a bare square quad")
+	var snow_sphere := snow_particles.mesh as SphereMesh
+	var snow_material := snow_sphere.material as StandardMaterial3D if is_instance_valid(snow_sphere) else null
+	if not is_instance_valid(snow_sphere) or not is_instance_valid(snow_material):
+		push_error("[WeatherEffectsSmoke] Snowflakes must use actual round SphereMesh geometry, not square billboards")
 		quit(1)
 		return
-	var snowflake_image := (snow_material.albedo_texture as Texture2D).get_image()
-	var center_alpha := snowflake_image.get_pixel(16, 16).a
-	var corner_alpha := snowflake_image.get_pixel(0, 0).a
-	if center_alpha < 0.95 or corner_alpha > 0.05:
-		push_error("[WeatherEffectsSmoke] Snowflake alpha mask must be opaque in the center and transparent at its corners")
+	if snow_sphere.radial_segments < 12 or snow_sphere.rings < 6 or not is_equal_approx(snow_sphere.height, snow_sphere.radius * 2.0):
+		push_error("[WeatherEffectsSmoke] Snowflake geometry must be a smoothly tessellated sphere with a circular silhouette")
+		quit(1)
+		return
+	if snow_material.billboard_mode != BaseMaterial3D.BILLBOARD_ENABLED:
+		push_error("[WeatherEffectsSmoke] Snowflake round geometry must remain camera-facing")
 		quit(1)
 		return
 	if float(effects.global_position.y) < 98.0 or rain_particles.lifetime < 3.5 or snow_particles.lifetime < 16.0:

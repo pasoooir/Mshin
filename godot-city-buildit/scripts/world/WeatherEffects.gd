@@ -141,9 +141,19 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	particles.scale_amount_min = 0.9 if is_snow else 0.85
 	particles.scale_amount_max = 1.45 if is_snow else 1.25
 
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.44, 0.44) if is_snow else Vector2(0.105, 1.65)
-	particles.mesh = quad
+	if is_snow:
+		# Use actual round geometry: no square billboard corners can appear,
+		# even if a renderer ignores texture alpha on particle materials.
+		var snow_sphere := SphereMesh.new()
+		snow_sphere.radius = 0.22
+		snow_sphere.height = 0.44
+		snow_sphere.radial_segments = 16
+		snow_sphere.rings = 8
+		particles.mesh = snow_sphere
+	else:
+		var rain_quad := QuadMesh.new()
+		rain_quad.size = Vector2(0.105, 1.65)
+		particles.mesh = rain_quad
 
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -153,11 +163,10 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	material.no_depth_test = false
 	if is_snow:
-		# Keep the lightweight billboard quad, but mask its corners with a
-		# smooth radial alpha texture so each flake renders as a soft circle.
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-		material.albedo_texture = _create_round_snowflake_texture()
-	quad.material = material
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		material.roughness = 1.0
+	if particles.mesh is PrimitiveMesh:
+		(particles.mesh as PrimitiveMesh).material = material
 	if is_snow:
 		_snow_material = material
 	else:
@@ -165,16 +174,3 @@ func _create_precipitation_emitter(node_name: String, particle_count: int, is_sn
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return particles
 
-
-
-func _create_round_snowflake_texture() -> ImageTexture:
-	const TEXTURE_SIZE := 32
-	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
-	var center := Vector2((TEXTURE_SIZE - 1) * 0.5, (TEXTURE_SIZE - 1) * 0.5)
-	var radius := float(TEXTURE_SIZE) * 0.5 - 1.0
-	for y in range(TEXTURE_SIZE):
-		for x in range(TEXTURE_SIZE):
-			var normalized_distance := Vector2(x, y).distance_to(center) / radius
-			var alpha := 1.0 - smoothstep(0.82, 1.0, normalized_distance)
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
-	return ImageTexture.create_from_image(image)
