@@ -943,7 +943,7 @@ uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 varying vec3 meadow_world_position;
 float meadow_hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
+	p += vec2(dot(p, p + vec2(45.32)));
 	return fract(p.x * p.y);
 }
 float meadow_noise(vec2 p) {
@@ -962,8 +962,8 @@ void vertex() {
 void fragment() {
 	vec2 p = meadow_world_position.xz;
 	float broad = meadow_noise(p * 0.035);
-	float medium = meadow_noise(p * 0.21 + 17.0);
-	float fine = meadow_noise(p * 1.85 + 43.0);
+	float medium = meadow_noise(p * 0.21 + vec2(17.0));
+	float fine = meadow_noise(p * 1.85 + vec2(43.0));
 	float blades = sin(p.x * 2.7 + sin(p.y * 1.3)) * 0.5 + 0.5;
 	float variation = (broad - 0.5) * 0.22 + (medium - 0.5) * 0.13
 		+ (fine - 0.5) * 0.055 + (blades - 0.5) * 0.025;
