@@ -18,21 +18,49 @@ func build(world: Node3D) -> void:
 	_material = _create_material()
 	var low := GraphicsSettingsManager.quality == "low"
 	var tuft_count := LOW_TUFTS_PER_TILE if low else BALANCED_TUFTS_PER_TILE
-	var blade_mesh := _create_tuft_mesh(tuft_count)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = blade_mesh
+	multimesh.mesh = _create_tuft_mesh(tuft_count)
+	_turf_batch = MultiMeshInstance3D.new()
+	_turf_batch.name = "Dense3DTurf"
+	_turf_batch.multimesh = multimesh
+	_turf_batch.material_override = _material
+	_turf_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_turf_batch.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(_turf_batch)
+	_refresh_placements()
+	var roads := _world.get_parent().get_node_or_null("RoadSystem") if is_instance_valid(_world.get_parent()) else null
+	if is_instance_valid(roads):
+		if roads.has_signal("road_placed"):
+			roads.road_placed.connect(_on_road_changed)
+		if roads.has_signal("road_removed"):
+			roads.road_removed.connect(_on_road_changed)
+		if roads.has_signal("road_network_reset"):
+			roads.road_network_reset.connect(_on_road_network_reset)
+
+
+func _on_road_changed(_grid_pos: Vector2i) -> void:
+	_refresh_placements()
+
+
+func _on_road_network_reset() -> void:
+	_refresh_placements()
+
+
+func _refresh_placements() -> void:
+	if not is_instance_valid(_world) or not is_instance_valid(_turf_batch):
+		return
 	var placements: Array[Vector3] = []
 	var x := -CITY_TURF_HALF_EXTENT + TILE_SIZE * 0.5
 	while x < CITY_TURF_HALF_EXTENT:
 		var z := -CITY_TURF_HALF_EXTENT + TILE_SIZE * 0.5
 		while z < CITY_TURF_HALF_EXTENT:
-			# The world validator excludes water/beach, highway and road surfaces.
 			if _world.has_method("_is_lawn_ground_position_allowed") and bool(_world.call("_is_lawn_ground_position_allowed", x, z)):
 				placements.append(Vector3(x, TURF_Y, z))
 			z += TILE_SIZE
 		x += TILE_SIZE
+	var multimesh := _turf_batch.multimesh
 	multimesh.instance_count = placements.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 48151623
@@ -44,13 +72,6 @@ func build(world: Node3D) -> void:
 		multimesh.set_instance_transform(index, Transform3D(basis, origin))
 		var green := rng.randf_range(0.88, 1.12)
 		multimesh.set_instance_color(index, Color(green, rng.randf_range(0.94, 1.08), rng.randf_range(0.82, 1.0), 1.0))
-	_turf_batch = MultiMeshInstance3D.new()
-	_turf_batch.name = "Dense3DTurf"
-	_turf_batch.multimesh = multimesh
-	_turf_batch.material_override = _material
-	_turf_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_turf_batch.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(_turf_batch)
 	print("[Dense3DTurf] tiles=%d tile_size=%.1fm quality=%s" % [placements.size(), TILE_SIZE, GraphicsSettingsManager.quality])
 
 
