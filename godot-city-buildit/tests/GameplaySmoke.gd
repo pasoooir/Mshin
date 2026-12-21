@@ -7359,26 +7359,29 @@ func _run_gameplay_test() -> void:
 	var moved_center_world: Vector3 = BuildManager.grid_to_world(moved_to) + moved_center_offset
 	_check(input_node._move_anchor_from_world(moved_center_world) == moved_to, "Move drag did not map the building centre to the footprint anchor.")
 	var moved_screen: Vector2 = active_move_camera.unproject_position(moved_center_world)
+	var move_touch_offset := clampf(get_viewport().get_visible_rect().size.y * 0.12, 64.0, 112.0)
+	var moved_finger_screen := moved_screen + Vector2(0.0, move_touch_offset)
+	_check(input_node._placement_screen_position(moved_finger_screen, true).distance_to(moved_screen) < 0.001, "Moving an existing building must use the same finger-offset mapping as new placement.")
 	var touch_drag := InputEventScreenDrag.new()
 	touch_drag.index = 0
-	touch_drag.position = moved_screen
-	touch_drag.relative = moved_screen - move_input_screen
+	touch_drag.position = moved_finger_screen
+	touch_drag.relative = moved_finger_screen - move_input_screen
 	input_node._unhandled_input(touch_drag)
 	var touch_up := InputEventScreenTouch.new()
 	touch_up.index = 0
 	touch_up.pressed = false
-	touch_up.position = moved_screen
+	touch_up.position = moved_finger_screen
 	input_node._unhandled_input(touch_up)
 	_check(home.grid_pos == moved_to and BuildManager.building_at_cell(moved_to) == home, "Touch release did not commit the valid building move.")
 	_check(BuildManager.building_at_cell(Vector2i(-4, 2)) == null, "Old building footprint remained occupied after moving.")
 	_check(ServiceManager.is_building_served(home), "Moving a house failed to recalculate nearby power/water coverage.")
 	# Moving must retain the same sub-grid placement precision as new placement.
-	# A 2 m grid snap would erase these offsets and reject otherwise-valid edge-aligned plots.
-	var precise_move_origin := Vector2(float(moved_to.x) * BuildManager.GRID_SIZE + 0.1, float(moved_to.y) * BuildManager.GRID_SIZE + 0.1)
+	# Any 2 m or decimeter snap would erase this 1 mm offset and reject exact edge-aligned plots.
+	var precise_move_origin := Vector2(float(moved_to.x) * BuildManager.GRID_SIZE + 0.001, float(moved_to.y) * BuildManager.GRID_SIZE + 0.001)
 	_check(BuildManager.begin_move(home), "Could not begin the sub-grid precision move regression test.")
 	_check(BuildManager.preview_move_at_world(precise_move_origin), "A valid sub-grid building footprint was rejected during Move preview.")
 	_check(BuildManager.finish_move(), "A valid sub-grid building move could not be committed.")
-	_check(home.world_footprint_origin.is_equal_approx(precise_move_origin), "Building move discarded the exact 10 cm world-space footprint origin.")
+	_check(home.world_footprint_origin.is_equal_approx(precise_move_origin), "Building move discarded the exact 1 mm world-space footprint origin.")
 	_check(BuildManager.building_at_cell(Vector2i(-4, 2)) == null, "Sub-grid move left stale occupancy at the original building plot.")
 	# Occupied destination is red/invalid and release must restore the original footprint.
 	_check(BuildManager.begin_move(home), "Could not re-enter Move mode for invalid-placement test.")
