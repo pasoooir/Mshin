@@ -73,6 +73,8 @@ func _ready() -> void:
 		"land_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL",
 		"category_scroll.add_child(toolbar_content)",
 		"toolbar_content.add_child(toolbar_items)",
+		"toolbar_content.mouse_filter = Control.MOUSE_FILTER_PASS",
+		"land_button.mouse_filter = Control.MOUSE_FILTER_PASS",
 		"category_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO",
 		"actions.offset_top = -112.0 * scale_factor",
 		"RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion"
