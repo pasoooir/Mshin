@@ -961,32 +961,33 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = meadow_world_position.xz;
-	// Keep broad biome colour variation, but move visible grass detail to
-	// finer world-space scales. Derivative filtering fades sub-pixel grain at
-	// distance instead of letting the hash noise alias into square patches.
-	float broad = meadow_noise(p * 0.024);
-	float medium = meadow_noise(p * 0.42 + vec2(17.0));
-	float fine = meadow_noise(p * 3.8 + vec2(43.0));
-	float micro = meadow_noise(p * 10.5 + vec2(71.0));
-	float grain = meadow_noise(p * 24.0 + vec2(113.0));
-	float pixel_footprint = max(fwidth(p.x), fwidth(p.y));
-	float fine_visibility = 1.0 - smoothstep(0.10, 0.42, pixel_footprint * 3.8);
-	float micro_visibility = 1.0 - smoothstep(0.035, 0.16, pixel_footprint * 10.5);
-	float grain_visibility = 1.0 - smoothstep(0.012, 0.055, pixel_footprint * 24.0);
-	float blade_phase = p.x * 13.0 + sin(p.y * 3.7 + p.x * 1.9) * 2.0;
-	float blades = sin(blade_phase) * 0.5 + 0.5;
-	float variation = (broad - 0.5) * 0.075 + (medium - 0.5) * 0.060
-		+ (fine - 0.5) * 0.050 * fine_visibility
-		+ (micro - 0.5) * 0.028 * micro_visibility
-		+ (grain - 0.5) * 0.016 * grain_visibility
-		+ (blades - 0.5) * 0.012 * fine_visibility;
+	// Dense, small-scale grass detail: avoid large interpolated noise patches.
+	// The broad layer only gently shifts the biome tint; most visible variation
+	// comes from many fine world-space marks, like a dense field of grass blades.
+	float broad = meadow_noise(p * 0.006);
+	float mid = meadow_noise(p * 0.11 + vec2(17.0));
+	float fine = meadow_noise(p * 1.8 + vec2(43.0));
+	float micro = meadow_noise(p * 5.5 + vec2(71.0));
+	float grain = meadow_noise(p * 13.0 + vec2(113.0));
+	float footprint = max(length(dFdx(p)), length(dFdy(p)));
+	float fine_visibility = 1.0 - smoothstep(0.35, 1.4, footprint * 1.8);
+	float micro_visibility = 1.0 - smoothstep(0.12, 0.55, footprint * 5.5);
+	float grain_visibility = 1.0 - smoothstep(0.045, 0.20, footprint * 13.0);
+	float blade_line_a = sin(p.x * 17.0 + sin(p.y * 6.3) * 1.7);
+	float blade_line_b = sin(p.y * 21.0 + sin(p.x * 5.1) * 1.4);
+	float blade_marks = (blade_line_a * 0.5 + blade_line_b * 0.5);
+	float detail = (fine - 0.5) * 0.060 * fine_visibility
+		+ (micro - 0.5) * 0.050 * micro_visibility
+		+ (grain - 0.5) * 0.032 * grain_visibility
+		+ blade_marks * 0.018 * fine_visibility;
+	float variation = (broad - 0.5) * 0.025 + (mid - 0.5) * 0.025 + detail;
 	vec3 deep_grass = vec3(0.16, 0.29, 0.12);
 	vec3 fresh_grass = vec3(0.26, 0.43, 0.18);
 	vec3 olive_grass = vec3(0.32, 0.39, 0.14);
-	vec3 grass = mix(deep_grass, fresh_grass, smoothstep(0.20, 0.80, medium));
-	grass = mix(grass, olive_grass, smoothstep(0.72, 0.94, broad) * 0.25);
-	grass += vec3(variation * 0.72, variation, variation * 0.48);
-	float exposed_soil = smoothstep(0.84, 0.98, broad) * smoothstep(0.64, 0.90, 1.0 - fine) * 0.07;
+	vec3 grass = mix(deep_grass, fresh_grass, 0.48 + (mid - 0.5) * 0.16);
+	grass = mix(grass, olive_grass, smoothstep(0.72, 0.94, broad) * 0.12);
+	grass += vec3(variation * 0.62, variation, variation * 0.42);
+	float exposed_soil = smoothstep(0.91, 0.99, broad) * smoothstep(0.68, 0.92, 1.0 - fine) * 0.025;
 	vec3 soil = vec3(0.235, 0.185, 0.115);
 	grass = mix(grass, soil, exposed_soil);
 	grass = mix(grass, grass * vec3(0.73, 0.82, 0.90), wetness * 0.34);
