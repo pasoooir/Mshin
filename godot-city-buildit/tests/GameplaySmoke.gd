@@ -490,6 +490,11 @@ func _test_building_placement_geometry_profile() -> void:
 func _test_building_placement_transform_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_building_placement_transform_contract")
 	var geometry = BuildingPlacementGeometryScript
+	var millimeter_probe: Vector2 = geometry.quantize_world_origin(Vector2(1.23456, -2.34567))
+	_check(millimeter_probe.distance_to(Vector2(1.235, -2.346)) < 0.000001, "World-space building placement must retain millimeter precision instead of rounding to decimeters or grid cells.")
+	var touch_offset := CityInputScript.touch_preview_vertical_offset(800.0, 400.0)
+	_check(touch_offset >= 64.0 and touch_offset <= 112.0 and touch_offset < 400.0, "Touch previews must stay visibly above the finger with a viewport-scaled, edge-safe offset.")
+	_check(is_zero_approx(CityInputScript.touch_preview_vertical_offset(800.0, 4.0)), "Touch preview offset must not push the preview outside the viewport near the top edge.")
 	var anchor := Vector2i(-6, 3)
 	var footprint_sizes := [Vector2i.ONE, Vector2i(2, 2), Vector2i(3, 3), Vector2i(2, 3), Vector2i(4, 2)]
 	for size: Vector2i in footprint_sizes:
@@ -507,6 +512,8 @@ func _test_building_placement_transform_contract() -> void:
 	# footprint origin. Rotation still uses the legacy grid-centre transform
 	# for existing buildings, while the placement preview uses the exact origin.
 	_check(input_source.contains("world_to_footprint_origin(world_position, footprint)") and input_source.contains("show_at_world_origin(origin, footprint") and input_source.contains("BuildManager.place_building_at_world_origin(origin)"), "Touch placement and ghost updates must use the same continuous world-space footprint origin.")
+	_check(input_source.contains("_placement_screen_position(screen_position, touch_input)") and input_source.contains("_update_move_from_screen(event.position, true)"), "Touch placement and existing-building moves must share the same finger-offset world mapping.")
+	_check(input_source.contains("_smart_snap_data(target_origin, size, BuildManager.moving_building)") and input_source.contains("WORLD_POSITION_PRECISION: float = 0.001"), "Existing-building moves must use the millimeter-precision smart alignment system while excluding self-snapping.")
 	_check(input_source.contains("world_to_footprint_anchor(ghost.global_position, previous_size)") and ghost_source.contains("PlacementGeometry.footprint_center_world") and ghost_source.contains("func show_at_world_origin("), "Rotation of existing buildings and continuous placement previews must retain their matching footprint transforms.")
 
 
