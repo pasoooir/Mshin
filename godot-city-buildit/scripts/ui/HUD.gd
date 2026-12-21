@@ -1189,6 +1189,12 @@ func _toggle_category_menu() -> void:
 		toolbar.show()
 
 
+func _finish_catalog_exit() -> void:
+	if is_instance_valid(submenu_scroll):
+		submenu_scroll.hide()
+	_apply_responsive_layout()
+
+
 func _close_build_menu() -> void:
 	_set_tool_modes_off()
 	BuildManager.cancel_placement()
@@ -1196,9 +1202,10 @@ func _close_build_menu() -> void:
 	if submenu_scroll and submenu_scroll.visible:
 		var catalog_exit := submenu_scroll.create_tween()
 		catalog_exit.tween_property(submenu_scroll, "modulate:a", 0.0, 0.14)
-		catalog_exit.tween_callback(submenu_scroll.hide)
+		catalog_exit.tween_callback(_finish_catalog_exit)
 	elif submenu_scroll:
 		submenu_scroll.hide()
+		_apply_responsive_layout()
 	if submenu:
 		submenu.hide()
 	var catalog_close := get_node_or_null("CatalogCloseButton") as Control
@@ -1634,6 +1641,7 @@ func _finish_submenu_row(show_back: bool = false) -> void:
 		submenu.add_child(back)
 	submenu.show()
 	submenu_scroll.show()
+	_apply_responsive_layout()
 	if catalog_base_bar:
 		catalog_base_bar.show()
 	if catalog_advisor:
