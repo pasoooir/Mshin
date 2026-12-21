@@ -61,6 +61,17 @@ func _release_main_instance(instance: Node) -> void:
 
 
 func _ready() -> void:
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	for toolbar_contract in [
+		"var width := 116.0 * scale_factor",
+		"var toolbar_width := 116.0 * _ui_scale",
+		"var icon_size := 100.0 * _ui_scale",
+		"Vector2(toolbar_width, 104.0 * _ui_scale)"
+	]:
+		if not hud_source.contains(toolbar_contract):
+			push_error("[VisualPresentationSmoke] Right-side menu sizing contract is missing: " + toolbar_contract)
+			get_tree().quit(1)
+			return
 	var presentation := WorldPresentationScript.new()
 	add_child(presentation)
 	var tower_model_source := FileAccess.get_file_as_string("res://scripts/buildings/BuildingAssetModel.gd")
