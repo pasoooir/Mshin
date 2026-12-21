@@ -425,7 +425,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif BuildManager.is_moving and move_pointer_id == -1:
 			_update_move_from_screen(event.position)
 		elif BuildManager.is_placing:
-			_update_ghost(event.position, true)
+			_update_ghost(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed:
 			# If emulation produced a mouse-down first, discard that duplicate
@@ -498,7 +498,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif BuildManager.is_placing and pointer_start.size() == 1:
 			# Touch indices are pointer identities, not a guarantee that the
 			# active finger is always index 0 after a prior multi-touch session.
-			_update_ghost(event.position)
+			_update_ghost(event.position, true)
 
 static func should_consume_blocked_world_input(event: InputEvent) -> bool:
 	return not (event is InputEventScreenTouch or event is InputEventScreenDrag)
@@ -940,7 +940,8 @@ func _cancel_all_road_strokes() -> void:
 func _handle_tap(screen_position: Vector2, touch_input: bool = false) -> void:
 	if not pending_road_confirmation.is_empty():
 		return
-	var world_position: Variant = _raycast_ground(_placement_screen_position(screen_position, touch_input))
+	var placement_screen_position := _placement_screen_position(screen_position, touch_input) if touch_input and BuildManager.is_placing else screen_position
+	var world_position: Variant = _raycast_ground(placement_screen_position)
 	# Normal city inspection must test the visible building volume first.
 	# Projecting a facade tap onto the ground can land behind the building,
 	# selecting an adjacent plot or nothing at all in the oblique camera view.
@@ -1067,7 +1068,7 @@ static func touch_preview_vertical_offset(viewport_height: float, pointer_y: flo
 func _placement_screen_position(screen_position: Vector2, touch_input: bool) -> Vector2:
 	if not touch_input:
 		return screen_position
-	var offset := touch_preview_vertical_offset(get_viewport_rect().size.y, screen_position.y)
+	var offset := touch_preview_vertical_offset(get_viewport().get_visible_rect().size.y, screen_position.y)
 	return Vector2(screen_position.x, maxf(0.0, screen_position.y - offset))
 
 func _raycast_ground(screen_position: Vector2) -> Variant:
