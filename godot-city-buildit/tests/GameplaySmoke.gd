@@ -3933,20 +3933,23 @@ func _simulate_building_drag(input_node, active_camera: Camera3D, type_id: Strin
 	_check(projected_grid == target_grid, "Touch projection mismatch for %s: expected=%s actual=%s." % [type_id, target_grid, projected_grid])
 	print("[RoadPlacementDiag] type=%s grid=%s free=%s access=%s unlocked=%s buildable=%s affordable=%s bom_lock=%s" % [type_id, target_grid, BuildManager.is_cell_free(target_grid, fixture_size, false, true), BuildManager.has_road_access(target_grid, fixture_size), LandExpansionManager.is_cell_unlocked(target_grid), LandExpansionManager.is_cell_buildable(target_grid), EconomyManager.can_afford(int(BuildManager.building_types.get(type_id, {}).get("cost", 0))), BuildManager.get_construction_bom_lock_reason(type_id)])
 	_check(BuildManager.can_place_at(target_grid, type_id), "Placement fixture is invalid for %s at %s." % [type_id, target_grid])
+	var touch_offset := clampf(get_viewport().get_visible_rect().size.y * 0.12, 64.0, 112.0)
+	var finger_screen := target_screen + Vector2(0.0, touch_offset)
+	_check(input_node._placement_screen_position(finger_screen, true).distance_to(target_screen) < 0.001, "Touch preview mapping must place the preview above the finger while preserving the intended world target.")
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
-	down.position = target_screen + Vector2(-48, 0)
+	down.position = finger_screen + Vector2(-48, 0)
 	input_node._unhandled_input(down)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 0
-	drag.position = target_screen
+	drag.position = finger_screen
 	drag.relative = Vector2(48, 0)
 	input_node._unhandled_input(drag)
 	var up := InputEventScreenTouch.new()
 	up.index = 0
 	up.pressed = false
-	up.position = target_screen
+	up.position = finger_screen
 	input_node._unhandled_input(up)
 	var placed = BuildManager.building_at_cell(target_grid)
 	if DisplayServer.get_name() == "headless" and is_instance_valid(placed):
