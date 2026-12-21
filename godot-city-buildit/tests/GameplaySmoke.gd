@@ -6979,7 +6979,11 @@ func _run_gameplay_test() -> void:
 		var toolbar_items = right_toolbar.find_child("RightToolbarItems", true, false) if right_toolbar else null
 		_check(toolbar_items is VBoxContainer and toolbar_items.get_child_count() == 7, "Right rail must retain all seven direct category shortcuts.")
 		hud._on_category_pressed("residential")
+		await get_tree().process_frame
 		_check(hud.submenu_scroll.visible and hud.submenu.get_node_or_null("residential_villa") != null, "Residential submenu must show available house choices.")
+		var right_menu_for_catalog := hud.get_node_or_null("RightToolbar") as Control
+		var horizontal_catalog_menu := hud.get_node_or_null("ToolSubmenuScroll") as Control
+		_check(right_menu_for_catalog != null and horizontal_catalog_menu != null and not right_menu_for_catalog.get_global_rect().intersects(horizontal_catalog_menu.get_global_rect()), "Right vertical menu must stop above the horizontal building catalog whenever it is open.")
 		var catalog_base = hud.get_node_or_null("CatalogBaseBar") as PanelContainer
 		var advisor_slot = hud.get_node_or_null("CatalogAdvisor") as Control
 		var catalog_close = hud.get_node_or_null("CatalogCloseButton") as Control
