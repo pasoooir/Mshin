@@ -19,8 +19,11 @@ def main() -> int:
     else:
         end = world.find("\nfunc ", start + 1)
         block = world[start:end if end >= 0 else len(world)]
-        if "NoiseTexture2D.new()" in block or "albedo_texture" in block:
-            errors.append("WorldPresentation.gd:_create_natural_ground_material must remain untextured.")
+        for required in ("shader_type spatial;", "uniform float snow_coverage", "uniform float wetness", "meadow_noise", "ALBEDO = grass"):
+            if required not in block:
+                errors.append(f"WorldPresentation.gd:_create_natural_ground_material is missing meadow shader contract: {required}")
+        if "NoiseTexture2D.new()" in block or "ImageTexture.create_from_image" in block:
+            errors.append("WorldPresentation.gd must keep meadow detail in the shader, without generated runtime textures.")
 
     # The coastal biome now owns only perimeter terrain geometry and sky setup.
     # It must not recreate the deleted vegetation material or ground texture.
@@ -39,7 +42,7 @@ def main() -> int:
         for error in errors:
             print(f"[StartupResourceAudit] ERROR: {error}")
         return 1
-    print("[StartupResourceAudit] PASS: city ground is untextured and coastal terrain contains no vegetation or runtime ground textures.")
+    print("[StartupResourceAudit] PASS: city meadow uses a lightweight procedural shader; coastal terrain contains no vegetation or runtime ground textures.")
     return 0
 
 

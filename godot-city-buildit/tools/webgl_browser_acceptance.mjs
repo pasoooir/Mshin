@@ -752,7 +752,7 @@ const refreshMixedTouchPixels = async (initialize = false) => {
     const sampleScale = 8;
     const regions = {
       world: [0.20, 0.12, 0.75, 0.46],
-      hud: [0.15, 0.52, 0.95, 0.94]
+      hud: [0.38, 0.78, 0.84, 0.99]
     };
     const scratch = document.createElement('canvas');
     const context = scratch.getContext('2d', { willReadFrequently: true });

@@ -1305,7 +1305,7 @@ if "MountainMassifScene" in world_source or "DistantMountainBackdrop" in world_s
 if "func _build_meadow_biome_overlays() -> void:" in world_source or "_build_meadow_biome_overlays()" in world_source:
     errors.append("Legacy meadow ground-overlay generator or call must be removed from the city world")
 for visual_contract in [
-    "func _create_natural_ground_material() -> StandardMaterial3D:",
+    "func _create_natural_ground_material() -> ShaderMaterial:",
     "func _add_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:",
     "surface.add_vertex(terrain_point)",
     "func _is_lawn_ground_boundary_position_allowed(x: float, z: float) -> bool:",
@@ -2474,10 +2474,13 @@ for contract in [
 ground_material_start = world_presentation_source.find("func _create_natural_ground_material()")
 ground_material_end = world_presentation_source.find("\nfunc ", ground_material_start + 1)
 ground_material_block = world_presentation_source[ground_material_start:ground_material_end if ground_material_end >= 0 else len(world_presentation_source)]
-if "NoiseTexture2D.new()" in ground_material_block or "albedo_texture" in ground_material_block:
-    errors.append("Natural city ground must remain flat and untextured; runtime noise texture generation is not allowed.")
+for meadow_contract in ("shader_type spatial;", "uniform float snow_coverage", "uniform float wetness", "meadow_noise", "ALBEDO = grass"):
+    if meadow_contract not in ground_material_block:
+        errors.append(f"Natural city meadow shader contract is missing: {meadow_contract}")
+if "NoiseTexture2D.new()" in ground_material_block or "ImageTexture.create_from_image" in ground_material_block:
+    errors.append("Natural city ground must keep procedural detail in the shader, not generate runtime textures.")
 if "NoiseTexture2D.new()" in biome_source or "albedo_texture" in biome_source:
-    errors.append("Coastal perimeter ground must remain flat and untextured; runtime noise texture generation is not allowed.")
+    errors.append("Coastal perimeter ground must remain free of generated runtime textures.")
 
 if errors:
     print("VALIDATION FAILED")
