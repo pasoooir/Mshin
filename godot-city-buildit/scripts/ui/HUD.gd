@@ -376,7 +376,7 @@ func _apply_calm_first_entry_presentation() -> void:
 		for child in toolbar_items.get_children():
 			if child is Control:
 				child.visible = child.name == "Tool_Residential"
-	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_LandExpansion") as Control
+	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.hide()
 	var residential_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_Residential") as Button
@@ -406,7 +406,7 @@ func _reveal_starter_build_categories() -> void:
 	for child in toolbar_items.get_children():
 		if child is Control:
 			child.show()
-	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarItems/Tool_LandExpansion") as Control
+	var land_button := get_node_or_null("RightToolbar/CategoryScroll/RightToolbarContent/Tool_LandExpansion") as Control
 	if is_instance_valid(land_button):
 		land_button.show()
 
@@ -942,12 +942,17 @@ func _build_toolbars() -> void:
 	category_scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	category_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	toolbar.add_child(category_scroll)
+	var toolbar_content := VBoxContainer.new()
+	toolbar_content.name = "RightToolbarContent"
+	toolbar_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar_content.add_theme_constant_override("separation", 10 * _ui_scale)
+	category_scroll.add_child(toolbar_content)
 	var toolbar_items := VBoxContainer.new()
 	toolbar_items.name = "RightToolbarItems"
 	toolbar_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar_items.add_theme_constant_override("separation", 10 * _ui_scale)
 	toolbar_items.mouse_filter = Control.MOUSE_FILTER_PASS
-	category_scroll.add_child(toolbar_items)
+	toolbar_content.add_child(toolbar_items)
 	var tools := [
 		["residential", "Residential", "residential"],
 		["commercial", "Commercial", "commercial"],
@@ -1004,7 +1009,7 @@ func _build_toolbars() -> void:
 	land_icon.offset_right = -4.0 * _ui_scale
 	land_icon.offset_bottom = -3.0 * _ui_scale
 	land_button.add_child(land_icon)
-	toolbar_items.add_child(land_button)
+	toolbar_content.add_child(land_button)
 	land_button.pressed.connect(_on_land_expansion_pressed)
 	bottom_actions = HBoxContainer.new()
 	bottom_actions.name = "BottomActions"
