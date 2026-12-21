@@ -363,6 +363,7 @@
         try {
           const landscapeReady = await enterRequiredDisplayMode();
           if (!landscapeReady) {
+            playPending = !playStarted;
             showImmersiveGate('Landscape required', 'Rotate your device to landscape. The game will start automatically when the screen is horizontal.', 'WAITING FOR LANDSCAPE');
             return;
           }
