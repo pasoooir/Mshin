@@ -4188,7 +4188,8 @@ func _test_build_menu_visibility() -> void:
 	var toolbar_content := toolbar.find_child("RightToolbarContent", true, false) as VBoxContainer
 	var land_expansion_action := toolbar_content.get_node_or_null("Tool_LandExpansion") as Button if toolbar_content != null else null
 	_check(toolbar_content != null and toolbar_items != null and toolbar_items.get_parent() == toolbar_content, "Right-side actions must share one vertically scrollable content container.")
-	_check(land_expansion_action != null, "Land expansion shortcut must remain reachable inside the right-side scroll content.")
+	_check(toolbar_content != null and toolbar_content.mouse_filter == Control.MOUSE_FILTER_PASS, "Right-side scroll content must pass touch drags to its ScrollContainer.")
+	_check(land_expansion_action != null and land_expansion_action.mouse_filter == Control.MOUSE_FILTER_PASS, "Land expansion shortcut must remain reachable and allow vertical touch scrolling.")
 	_check(not toolbar.get_global_rect().intersects(bottom_actions_for_status.get_global_rect()), "Right vertical menu must stop above the bottom horizontal menu without overlap.")
 	var expected_names := ["Tool_Residential", "Tool_Commercial", "Tool_Industrial", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"]
 	for i in range(expected_names.size()):
