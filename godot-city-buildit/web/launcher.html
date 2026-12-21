@@ -25,6 +25,16 @@
       box-shadow: 0 10px 34px #28d6a744; }
     button:disabled { opacity: .7; cursor: wait; }
     .hint { display: block; margin-top: 18px; color: #8eafbf; font-size: 12px; }
+    .immersive-gate { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
+      padding: 24px; text-align: center; background: #061521f5; color: #f4fbff; }
+    .immersive-gate[hidden] { display: none; }
+    .immersive-card { width: min(520px, 100%); padding: 30px; border: 1px solid #ffffff35;
+      border-radius: 22px; background: #102b40; box-shadow: 0 20px 70px #0009; }
+    .immersive-card h2 { margin: 0 0 12px; font-size: clamp(24px, 5vw, 36px); }
+    .immersive-card p { margin: 0 auto 22px; }
+    .immersive-card button { padding: 14px 24px; }
+    @media (orientation: portrait) { .immersive-card .rotate-mark { display: block; } }
+    .rotate-mark { display: none; margin: 0 auto 16px; font-size: 48px; }
     @media (orientation: portrait) { .hint::after { content: " Rotate your phone to landscape for the best experience."; } }
   </style>
 </head>
@@ -38,6 +48,14 @@
       <span class="hint" id="hint">Press Play to view the SimCity BuildIt intro and start your city.</span>
     </section>
   </main>
+  <section class="immersive-gate" id="immersive-gate" role="alertdialog" aria-modal="true" aria-live="assertive" hidden>
+    <div class="immersive-card">
+      <div class="rotate-mark" aria-hidden="true">↻</div>
+      <h2 id="immersive-title">Fullscreen required</h2>
+      <p id="immersive-message">Mshin must run fullscreen in landscape orientation. Tap below to enable it.</p>
+      <button id="immersive-retry" type="button">ENABLE FULLSCREEN</button>
+    </div>
+  </section>
   <script>
     (() => {
       const gameUrl = './game/__GAME_BUILD__/';
@@ -54,6 +72,39 @@
       let pendingGoogleChooser = false;
       let pendingAuthUnavailable = false;
       let frame = null;
+      let playPending = false;
+      const immersiveGate = document.getElementById('immersive-gate');
+      const immersiveTitle = document.getElementById('immersive-title');
+      const immersiveMessage = document.getElementById('immersive-message');
+      const immersiveRetry = document.getElementById('immersive-retry');
+      const hasFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const isLandscape = () => window.matchMedia('(orientation: landscape)').matches;
+      const showImmersiveGate = (title, message, actionLabel = 'RETRY FULLSCREEN') => {
+        immersiveTitle.textContent = title;
+        immersiveMessage.textContent = message;
+        immersiveRetry.textContent = actionLabel;
+        immersiveGate.hidden = false;
+      };
+      const hideImmersiveGate = () => { immersiveGate.hidden = true; };
+
+      // Fullscreen is requested directly from the Play gesture in the top-level
+      // document. Keeping the launcher as the fullscreen element also keeps the
+      // Google sign-in surface visible above the game iframe.
+      const enterRequiredDisplayMode = async () => {
+        if (!hasFullscreen()) {
+          const root = document.documentElement;
+          const request = root.requestFullscreen || root.webkitRequestFullscreen;
+          if (!request) throw new Error('This browser does not support fullscreen. Open the game in a supported browser.');
+          const result = request.call(root, { navigationUI: 'hide' });
+          if (result && typeof result.then === 'function') await result;
+        }
+        if (!hasFullscreen()) throw new Error('Fullscreen permission was not granted. Tap Play and allow fullscreen.');
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          try { await screen.orientation.lock('landscape'); }
+          catch (_) { /* A physical rotation is the fallback where orientation locking is restricted. */ }
+        }
+        return isLandscape();
+      };
       const loadGoogleIdentity = () => {
         if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
         if (googleIdentityPromise) return googleIdentityPromise;
@@ -280,13 +331,68 @@
         }
       });
 
+      const beginPlay = async () => {
+        play.disabled = true;
+        hint.textContent = 'Entering fullscreen landscape mode…';
+        try {
+          const landscapeReady = await enterRequiredDisplayMode();
+          if (!landscapeReady) {
+            playPending = true;
+            showImmersiveGate('Landscape required', 'Rotate your device to landscape. The game will start automatically when the screen is horizontal.', 'WAITING FOR LANDSCAPE');
+            play.disabled = false;
+            return;
+          }
+          playPending = false;
+          hideImmersiveGate();
+          startGame();
+        } catch (error) {
+          play.disabled = false;
+          hint.textContent = 'Fullscreen is required before the game can start.';
+          showImmersiveGate('Fullscreen required', error && error.message ? error.message : 'Allow fullscreen to continue.', 'RETRY FULLSCREEN');
+        }
+      };
+
       play.addEventListener('click', () => {
         if (play.textContent === 'RELOAD TO TRY AGAIN') {
           location.reload();
           return;
         }
-        startGame();
+        beginPlay();
       });
+      immersiveRetry.addEventListener('click', async () => {
+        try {
+          const landscapeReady = await enterRequiredDisplayMode();
+          if (!landscapeReady) {
+            showImmersiveGate('Landscape required', 'Rotate your device to landscape. The game will start automatically when the screen is horizontal.', 'WAITING FOR LANDSCAPE');
+            return;
+          }
+          playPending = false;
+          hideImmersiveGate();
+          if (!playStarted) startGame();
+        } catch (error) {
+          showImmersiveGate('Fullscreen required', error && error.message ? error.message : 'Allow fullscreen to continue.', 'RETRY FULLSCREEN');
+        }
+      });
+      const refreshImmersiveState = () => {
+        if (playPending && hasFullscreen() && isLandscape()) {
+          playPending = false;
+          hideImmersiveGate();
+          startGame();
+          return;
+        }
+        if (!playStarted) return;
+        if (!hasFullscreen()) {
+          showImmersiveGate('Fullscreen required', 'The game left fullscreen. Tap below to return to fullscreen mode.', 'RESUME FULLSCREEN');
+        } else if (!isLandscape()) {
+          showImmersiveGate('Landscape required', 'Rotate your device to landscape to continue playing.', 'RETRY LANDSCAPE');
+        } else {
+          hideImmersiveGate();
+        }
+      };
+      document.addEventListener('fullscreenchange', refreshImmersiveState);
+      document.addEventListener('webkitfullscreenchange', refreshImmersiveState);
+      window.addEventListener('orientationchange', refreshImmersiveState);
+      window.addEventListener('resize', refreshImmersiveState);
 
       // Start loading immediately. The game remains invisible and non-interactive
       // while Godot imports/restores the city; Google sign-in is requested by
