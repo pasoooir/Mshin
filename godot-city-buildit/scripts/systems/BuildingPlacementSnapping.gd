@@ -48,7 +48,7 @@ static func snap_origin_to_rects(origin: Vector2, size: Vector2i, nearby_rects: 
 static func rects_for_buildings(buildings: Dictionary, ignored: Node = null) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for value in buildings.values():
-		var building := value as Node
+		var building := value as Node3D
 		if not is_instance_valid(building) or building == ignored:
 			continue
 		var definition: Dictionary = building.get("definition") if building.get("definition") is Dictionary else {}
