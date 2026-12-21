@@ -7392,7 +7392,7 @@ func _run_gameplay_test() -> void:
 	var mouse_down := InputEventMouseButton.new()
 	mouse_down.button_index = MOUSE_BUTTON_LEFT
 	mouse_down.pressed = true
-	mouse_down.position = moved_screen + Vector2(0.0, 112.0)
+	mouse_down.position = moved_screen
 	input_node._unhandled_input(mouse_down)
 	input_node._process(input_node.LONG_PRESS_SECONDS + 0.01)
 	var mouse_motion := InputEventMouseMotion.new()
