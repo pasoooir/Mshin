@@ -884,8 +884,7 @@ func finish_move() -> bool:
 		return false
 	var building := moving_building
 	var size: Vector2i = building.definition.get("size", Vector2i(2, 2))
-	var origin := PlacementGeometry.world_to_footprint_origin(building.global_position, size)
-	origin = Vector2(snappedf(origin.x, 0.1), snappedf(origin.y, 0.1))
+	var origin := PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(building.global_position, size))
 	if not moving_preview_valid or not can_move_to_world(origin):
 		cancel_move()
 		return false
@@ -944,6 +943,7 @@ func place_building_at_world(world_pos: Vector3) -> bool:
 
 
 func place_building_at_world_origin(origin: Vector2, type_id: String = "", saved_stage: int = 1, saved_status: String = "constructing", saved_rotation_quarters: int = -1, allow_reserved_restore: bool = false) -> bool:
+	origin = PlacementGeometry.quantize_world_origin(origin)
 	var chosen: String = type_id if type_id != "" else selected_building_type
 	var applied_rotation := posmod(placement_rotation_quarters if saved_rotation_quarters < 0 else saved_rotation_quarters, 4)
 	if not can_place_at_world(origin, chosen, applied_rotation, allow_reserved_restore):
