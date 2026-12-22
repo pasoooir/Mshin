@@ -117,8 +117,6 @@ func _show_city_name_dialog() -> void:
 	if not PlayerAccountManager.should_show_city_name_onboarding():
 		return
 	if is_instance_valid(_city_overlay):
-		if is_instance_valid(_city_input):
-			call_deferred("_focus_city_name_input")
 		return
 
 	_suspend_world_feedback_for_city_entry()
@@ -278,7 +276,6 @@ func _show_city_name_dialog() -> void:
 	_city_submit.pressed.connect(_submit_city_name)
 	actions.add_child(_city_submit)
 
-	call_deferred("_focus_city_name_input")
 
 func _sign_out_from_city_name_modal() -> void:
 	if _city_submission_started:
@@ -301,18 +298,11 @@ func _sign_out_from_city_name_modal() -> void:
 			_city_error.add_theme_color_override("font_color", Color("#B43D36"))
 
 func _on_city_name_input_gui_input(event: InputEvent) -> void:
-	# Reassert focus after the pointer/touch event reaches the actual LineEdit.
-	# This avoids the world HUD or a stale focus owner leaving the WebGL field
-	# visually active but unable to accept keyboard input.
-	if event is InputEventMouseButton and event.pressed:
-		call_deferred("_focus_city_name_input")
-	elif event is InputEventScreenTouch and event.pressed:
-		call_deferred("_focus_city_name_input")
-
-func _focus_city_name_input() -> void:
-	if not is_instance_valid(_city_input) or not is_instance_valid(_city_overlay):
-		return
-	if not _city_input.is_visible_in_tree() or not _city_overlay.is_visible_in_tree():
+	# Do not grab focus when the modal opens: mobile browsers only show the
+	# virtual keyboard in response to a real user gesture. Focus synchronously
+	# while the pointer/touch gesture is still active.
+	var user_pressed_field := (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed)
+	if not user_pressed_field or not is_instance_valid(_city_input) or not _city_input.is_visible_in_tree():
 		return
 	_city_input.editable = true
 	_city_input.focus_mode = Control.FOCUS_ALL
