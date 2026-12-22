@@ -30,6 +30,11 @@ func _run_validation() -> void:
 		push_error("City-name onboarding must appear only for a first-time account without a registered name.")
 		quit(1)
 		return
+	var web_export_source := FileAccess.get_file_as_string("res://export_presets.cfg")
+	if not web_export_source.contains("html/experimental_virtual_keyboard=true"):
+		push_error("Web export must enable the browser virtual keyboard for Android city-name entry.")
+		quit(1)
+		return
 	var account_panel_source := FileAccess.get_file_as_string("res://scripts/ui/PlayerAccountPanel.gd")
 	var account_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
 	if not account_manager_source.contains("GameManager.set_city_name(city_name)"):
