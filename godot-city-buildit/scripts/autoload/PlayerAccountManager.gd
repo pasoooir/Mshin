@@ -827,8 +827,12 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	if success:
+		# Keep the city label in the gameplay save aligned with the authoritative
+		# account profile for returning players from older builds.
+		if not city_name.strip_edges().is_empty() and GameManager.city_name.strip_edges().is_empty():
+			GameManager.set_city_name(city_name)
 		# Reveal the authenticated game surface, then require a unique city name
-		# before the player can continue. Returning accounts already have a name.
+		# only for a first-time account without a registered name.
 		_notify_web_login_gate(true)
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
