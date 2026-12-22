@@ -78,6 +78,7 @@ function validateStoredProfile(profile, playerId) {
       profile.schema_version !== 1 ||
       profile.user_id !== playerId ||
       !Number.isSafeInteger(profile.revision) || profile.revision < 0 ||
+      (profile.city_name !== undefined && typeof profile.city_name !== "string") ||
       (profile.created_at !== null && typeof profile.created_at !== "string") ||
       (profile.updated_at !== null && typeof profile.updated_at !== "string") ||
       (profile.market_account !== null &&
@@ -230,7 +231,7 @@ export class MshinApiCoordinator {
           const next = {
             schema_version: 1, user_id: playerId, revision: current.revision + (changed ? 1 : 0),
             created_at: current.created_at || now.toISOString(), updated_at: changed ? now.toISOString() : current.updated_at,
-            market_account: account, game_state: gameState
+            market_account: account, game_state: gameState, city_name: current.city_name || ""
           };
           if (changed) {
             await storage.writeMany([
@@ -303,7 +304,7 @@ export class MshinApiCoordinator {
           const next = {
             schema_version: 1, user_id: playerId, revision: current.revision + 1,
             created_at: current.created_at || now, updated_at: now,
-            market_account: marketAccount, game_state: gameState
+            market_account: marketAccount, game_state: gameState, city_name: current.city_name || ""
           };
           await writeProfile(playerId, next);
           return jsonResponse(200, next, { etag: '"' + next.revision + '"' });
