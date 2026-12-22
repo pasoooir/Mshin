@@ -23,5 +23,25 @@ func _run_validation() -> void:
 			push_error("Expected invalid city name: '%s'" % city_name)
 			quit(1)
 			return
-	print("CITY_NAME_VALIDATION_OK: Unicode letters, digits, length and allowed characters")
+	var first_entry := manager.should_prompt_for_city_name("", false)
+	var returning_named_player := manager.should_prompt_for_city_name("Mshin 2040", false)
+	var returning_marked_player := manager.should_prompt_for_city_name("", true)
+	if not first_entry or returning_named_player or returning_marked_player:
+		push_error("City-name onboarding must appear only for a first-time account without a registered name.")
+		quit(1)
+		return
+	var account_panel_source := FileAccess.get_file_as_string("res://scripts/ui/PlayerAccountPanel.gd")
+	for ui_contract in [
+		"layer = 100",
+		"_suspend_world_feedback_for_city_entry()",
+		"_restore_world_feedback_after_city_entry()",
+		"_city_input.focus_mode = Control.FOCUS_ALL",
+		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
+		"PlayerAccountManager.mark_city_name_onboarding_completed()"
+	]:
+		if not account_panel_source.contains(ui_contract):
+			push_error("City-name modal interaction contract is missing: " + ui_contract)
+			quit(1)
+			return
+	print("CITY_NAME_VALIDATION_OK: Unicode letters, digits, one-time onboarding and modal input isolation")
 	quit(0)
