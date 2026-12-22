@@ -117,7 +117,7 @@ func _show_city_name_dialog() -> void:
 		return
 	if is_instance_valid(_city_overlay):
 		if is_instance_valid(_city_input):
-			_city_input.grab_focus()
+			call_deferred("_focus_city_name_input")
 		return
 	_suspend_world_feedback_for_city_entry()
 	_city_overlay = Control.new()
@@ -185,6 +185,8 @@ func _show_city_name_dialog() -> void:
 	_city_input.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_input.custom_minimum_size = Vector2(0, 52 * ui_scale)
 	_city_input.clear_button_enabled = true
+	_city_input.virtual_keyboard_show_on_focus = true
+	_city_input.gui_input.connect(_on_city_name_input_gui_input)
 	_city_input.add_theme_font_size_override("font_size", int(18 * ui_scale))
 	_city_input.add_theme_stylebox_override("normal", _city_input_style())
 	_city_input.add_theme_stylebox_override("focus", _city_input_style(true))
@@ -219,7 +221,26 @@ func _show_city_name_dialog() -> void:
 	_city_submit.pressed.connect(_submit_city_name)
 	content.add_child(_city_submit)
 
+	call_deferred("_focus_city_name_input")
+
+func _on_city_name_input_gui_input(event: InputEvent) -> void:
+	# Reassert focus after the pointer/touch event reaches the actual LineEdit.
+	# This avoids the world HUD or a stale focus owner leaving the WebGL field
+	# visually active but unable to accept keyboard input.
+	if event is InputEventMouseButton and event.pressed:
+		call_deferred("_focus_city_name_input")
+	elif event is InputEventScreenTouch and event.pressed:
+		call_deferred("_focus_city_name_input")
+
+func _focus_city_name_input() -> void:
+	if not is_instance_valid(_city_input) or not is_instance_valid(_city_overlay):
+		return
+	if not _city_input.is_visible_in_tree() or not _city_overlay.is_visible_in_tree():
+		return
+	_city_input.editable = true
+	_city_input.focus_mode = Control.FOCUS_ALL
 	_city_input.grab_focus()
+	_city_input.set_caret_column(_city_input.text.length())
 
 func _city_card_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
