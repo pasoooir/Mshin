@@ -70,7 +70,7 @@ func has_completed_city_name_onboarding() -> bool:
 		return false
 	return bool(preferences.get_value("onboarding", "city_name_completed", false))
 
-static func should_prompt_for_city_name(profile_city_name: String, onboarding_completed: bool) -> bool:
+func should_prompt_for_city_name(profile_city_name: String, onboarding_completed: bool) -> bool:
 	return profile_city_name.strip_edges().is_empty() and not onboarding_completed
 
 func should_show_city_name_onboarding() -> bool:
@@ -80,9 +80,14 @@ func mark_city_name_onboarding_completed() -> bool:
 	if not is_authenticated():
 		return false
 	var preferences := ConfigFile.new()
-	preferences.load(get_player_file_path("account_ui.cfg"))
+	var preferences_path := get_player_file_path("account_ui.cfg")
+	var preferences_directory := ProjectSettings.globalize_path(preferences_path.get_base_dir())
+	if DirAccess.make_dir_recursive_absolute(preferences_directory) != OK and not DirAccess.dir_exists_absolute(preferences_directory):
+		push_warning("Could not create the account UI preferences directory.")
+		return false
+	preferences.load(preferences_path)
 	preferences.set_value("onboarding", "city_name_completed", true)
-	var error := preferences.save(get_player_file_path("account_ui.cfg"))
+	var error := preferences.save(preferences_path)
 	if error != OK:
 		push_warning("Could not persist the one-time city-name onboarding marker: %s" % error)
 		return false
