@@ -224,7 +224,6 @@ static func validate_city_name(value: String) -> String:
 	var normalized := value.strip_edges().replace("\t", " ")
 	while normalized.contains("  "):
 		normalized = normalized.replace("  ", " ")
-	normalized = normalized.nfc_normalize()
 	var length := normalized.length()
 	if length < 3 or length > 24:
 		return "City name must be between 3 and 24 characters."
