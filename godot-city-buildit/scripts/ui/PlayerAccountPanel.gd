@@ -277,6 +277,14 @@ func _on_city_name_registration_feedback(message: String, success: bool) -> void
 	_city_error.text = message
 	_city_error.add_theme_color_override("font_color", Color("#A8F0C5") if success else Color("#FFB7A8"))
 	if success:
+		if not GameManager.set_city_name(PlayerAccountManager.city_name):
+			_city_error.text = "The city name was registered, but could not be applied to this city. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+			return
+		if SaveManager.persistence_ready and not SaveManager.save_game():
+			_city_error.text = "Your city name is registered, but the local city save failed. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+			return
 		PlayerAccountManager.mark_city_name_onboarding_completed()
 		_refresh()
 		_close_city_name_dialog()
