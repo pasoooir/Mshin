@@ -5,6 +5,8 @@ signal profile_loaded(player_id: int, revision: int)
 signal profile_save_failed(reason: String)
 signal authentication_feedback(message: String, success: bool)
 signal profile_identity_changed
+signal city_name_onboarding_required
+signal city_name_registration_feedback(message: String, success: bool)
 
 var player_id: int = 0
 var access_token: String = ""
@@ -12,6 +14,8 @@ var profile_revision: int = 0
 var identity_label: String = ""
 var google_avatar_url: String = ""
 var google_display_name: String = ""
+var city_name: String = ""
+var city_name_registration_in_flight: bool = false
 var _pending_game_state: Dictionary = {}
 var _save_in_flight: bool = false
 var _last_profile_save_ok: bool = true
@@ -216,6 +220,55 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 		_last_login_reward_error = str(reward_result.get("error", "reward_sync_unavailable"))
 	return true
 
+static func validate_city_name(value: String) -> String:
+	var normalized := value.strip_edges().replace("\t", " ")
+	while normalized.contains("  "):
+		normalized = normalized.replace("  ", " ")
+	normalized = normalized.nfc_normalize()
+	var length := normalized.length()
+	if length < 3 or length > 24:
+		return "City name must be between 3 and 24 characters."
+	var allowed := RegEx.new()
+	if allowed.compile("^[\p{L}\p{N} _'-]+$") != OK or not allowed.search(normalized):
+		return "Use letters, numbers, spaces, hyphens or apostrophes only."
+	var letters := RegEx.new()
+	var numbers := RegEx.new()
+	if letters.compile("\p{L}") != OK or numbers.compile("\p{N}") != OK:
+		return "City name validation is unavailable. Please retry."
+	if not letters.search(normalized) or not numbers.search(normalized):
+		return "Your city name must include at least one letter and one number."
+	return ""
+
+func register_city_name(value: String) -> bool:
+	if not is_authenticated() or city_name_registration_in_flight:
+		return false
+	var normalized := value.strip_edges().replace("\t", " ")
+	while normalized.contains("  "):
+		normalized = normalized.replace("  ", " ")
+	normalized = normalized.nfc_normalize()
+	var validation_error := validate_city_name(normalized)
+	if not validation_error.is_empty():
+		city_name_registration_feedback.emit(validation_error, false)
+		return false
+	city_name_registration_in_flight = true
+	var headers := PackedStringArray(["Authorization: Bearer " + access_token])
+	var response := await _request_json(_api_base() + "/v1/city/name", HTTPClient.METHOD_POST, headers, {"city_name": normalized})
+	city_name_registration_in_flight = false
+	if not response.ok:
+		var message := "Could not save your city name. Check your connection and try again."
+		match int(response.status):
+			400:
+				message = "This city name is invalid. Please use letters and numbers."
+			409:
+				message = "That city name is already taken. Choose another name."
+			_:
+				message = "City name service is temporarily unavailable. Please try again."
+		city_name_registration_feedback.emit(message, false)
+		return false
+	city_name = str(response.body.get("city_name", normalized))
+	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
+	return true
+
 func claim_login_rewards() -> Dictionary:
 	if not is_authenticated() or _api_base().is_empty():
 		return {"ok": false, "error": "sign_in_required"}
@@ -277,6 +330,7 @@ func fetch_remote_profile() -> bool:
 		push_error("Profile service returned a mismatched player id.")
 		return false
 	profile_revision = maxi(0, int(data.get("revision", 0)))
+	city_name = str(data.get("city_name", "")).strip_edges()
 	var game_state: Variant = data.get("game_state")
 	var local_state: Variant = _read_local_game_state()
 	if game_state is Dictionary:
@@ -743,11 +797,11 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	if success:
-		# Complete the final 30% only after Google verification and this player's
-		# private profile/city snapshot have been restored successfully.
+		# Reveal the authenticated game surface, then require a unique city name
+		# before the player can continue. Returning accounts already have a name.
+		_notify_web_login_gate(true)
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
-		_notify_web_login_gate(true)
 		_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
@@ -764,6 +818,8 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		authentication_feedback.emit("Signed in as Mayor #%d%s" % [player_id, reward_message], true)
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
+		if city_name.is_empty():
+			city_name_onboarding_required.emit()
 	else:
 		_notify_web_login_gate(false)
 		if not silent_attempt:
