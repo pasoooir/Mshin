@@ -42,6 +42,12 @@ func _run_validation() -> void:
 		"_restore_world_feedback_after_city_entry()",
 		"_city_input.focus_mode = Control.FOCUS_ALL",
 		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
+		"_city_input.virtual_keyboard_show_on_focus = true",
+		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
+		"call_deferred(\"_focus_city_name_input\")",
+		"func _focus_city_name_input() -> void:",
+		"_city_input.editable = true",
+		"_city_input.grab_focus()",
 		"PlayerAccountManager.mark_city_name_onboarding_completed()",
 		"GameManager.set_city_name(PlayerAccountManager.city_name)",
 		"SaveManager.save_game()"
