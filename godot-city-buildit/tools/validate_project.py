@@ -2529,14 +2529,15 @@ for fire_test in [
 citizen_feedback_source = (ROOT / "scripts/ui/CitizenFeedbackBubbles.gd").read_text(encoding="utf-8")
 player_account_panel_source = (ROOT / "scripts/ui/PlayerAccountPanel.gd").read_text(encoding="utf-8")
 main_scene_source = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
+overlay_layer_errors = []
 if "layer = 0" not in citizen_feedback_source or "layer = 90" in citizen_feedback_source:
-    errors.append("Citizen feedback hints must render below interactive HUD and modal layers")
+    overlay_layer_errors.append("Citizen feedback hints must render below interactive HUD and modal layers")
 if "layer = 45" not in player_account_panel_source:
-    errors.append("Account onboarding must retain a higher CanvasLayer priority than world hints")
+    overlay_layer_errors.append("Account onboarding must retain a higher CanvasLayer priority than world hints")
 if '[node name="HUD" type="CanvasLayer" parent="."]' not in main_scene_source:
-    errors.append("Main HUD CanvasLayer ordering contract is missing")
-if errors:
-    print("VALIDATION FAILED")
-    for error in errors:
+    overlay_layer_errors.append("Main HUD CanvasLayer ordering contract is missing")
+if overlay_layer_errors:
+    print("UI LAYER VALIDATION FAILED")
+    for error in overlay_layer_errors:
         print(error)
     sys.exit(1)
