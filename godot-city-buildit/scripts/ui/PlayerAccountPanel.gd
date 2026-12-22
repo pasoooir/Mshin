@@ -132,23 +132,25 @@ func _show_city_name_dialog() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	_city_overlay.add_child(center)
 
+	var viewport_size := get_viewport().get_visible_rect().size
+	var ui_scale := clampf(minf(viewport_size.x / 800.0, viewport_size.y / 560.0), 0.72, 1.0)
 	var card := PanelContainer.new()
 	card.name = "CityNameCard"
-	card.custom_minimum_size = Vector2(0, 280)
+	card.custom_minimum_size = Vector2(minf(520.0 * ui_scale, viewport_size.x * 0.90), 0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	card.add_theme_stylebox_override("panel", _city_card_style())
 	center.add_child(card)
 
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", int(10 * ui_scale))
 	content.add_theme_constant_override("margin_left", 8)
 	card.add_child(content)
 
 	var eyebrow := Label.new()
 	eyebrow.text = "WELCOME, MAYOR"
 	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	eyebrow.add_theme_font_size_override("font_size", 12)
+	eyebrow.add_theme_font_size_override("font_size", int(12 * ui_scale))
 	eyebrow.add_theme_color_override("font_color", Color("#78D7F5"))
 	content.add_child(eyebrow)
 
@@ -156,7 +158,7 @@ func _show_city_name_dialog() -> void:
 	heading.text = "What is your city's name?"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	heading.add_theme_font_size_override("font_size", 25)
+	heading.add_theme_font_size_override("font_size", int(25 * ui_scale))
 	heading.add_theme_color_override("font_color", Color("#F4FAFF"))
 	content.add_child(heading)
 
@@ -164,7 +166,7 @@ func _show_city_name_dialog() -> void:
 	subtitle.text = "Choose a unique name for your city. You will use it to identify your city in Mshin."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	subtitle.add_theme_font_size_override("font_size", 14)
+	subtitle.add_theme_font_size_override("font_size", int(14 * ui_scale))
 	subtitle.add_theme_color_override("font_color", Color("#C0D2E2"))
 	content.add_child(subtitle)
 
@@ -172,9 +174,9 @@ func _show_city_name_dialog() -> void:
 	_city_input.name = "CityNameInput"
 	_city_input.placeholder_text = "e.g. Mshin 2040"
 	_city_input.max_length = 24
-	_city_input.custom_minimum_size = Vector2(0, 54)
+	_city_input.custom_minimum_size = Vector2(0, 52 * ui_scale)
 	_city_input.clear_button_enabled = true
-	_city_input.add_theme_font_size_override("font_size", 18)
+	_city_input.add_theme_font_size_override("font_size", int(18 * ui_scale))
 	_city_input.add_theme_stylebox_override("normal", _city_input_style())
 	_city_input.add_theme_stylebox_override("focus", _city_input_style(true))
 	_city_input.text_submitted.connect(_on_city_name_submitted)
@@ -183,7 +185,7 @@ func _show_city_name_dialog() -> void:
 	var hint := Label.new()
 	hint.text = "3–24 characters · at least one letter and one number"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_font_size_override("font_size", int(12 * ui_scale))
 	hint.add_theme_color_override("font_color", Color("#91A9BC"))
 	content.add_child(hint)
 
@@ -192,16 +194,16 @@ func _show_city_name_dialog() -> void:
 	_city_error.text = ""
 	_city_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_city_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_city_error.add_theme_font_size_override("font_size", 13)
+	_city_error.add_theme_font_size_override("font_size", int(13 * ui_scale))
 	_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
 	content.add_child(_city_error)
 
 	_city_submit = Button.new()
 	_city_submit.name = "CityNameContinue"
 	_city_submit.text = "CREATE MY CITY"
-	_city_submit.custom_minimum_size = Vector2(0, 52)
+	_city_submit.custom_minimum_size = Vector2(0, 50 * ui_scale)
 	_city_submit.focus_mode = Control.FOCUS_NONE
-	_city_submit.add_theme_font_size_override("font_size", 16)
+	_city_submit.add_theme_font_size_override("font_size", int(16 * ui_scale))
 	_city_submit.add_theme_color_override("font_color", Color("#082338"))
 	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
 	_city_submit.add_theme_stylebox_override("hover", _city_button_style(true))
@@ -218,8 +220,8 @@ func _city_card_style() -> StyleBoxFlat:
 	style.set_corner_radius_all(22)
 	style.content_margin_left = 24
 	style.content_margin_right = 24
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
 	return style
 
 func _city_input_style(focused: bool = false) -> StyleBoxFlat:
