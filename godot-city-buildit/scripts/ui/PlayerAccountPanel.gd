@@ -8,9 +8,11 @@ var _city_overlay: Control
 var _city_input: LineEdit
 var _city_error: Label
 var _city_submit: Button
+var _city_updates_were_enabled := false
 
 func _ready() -> void:
-	layer = 45
+	# The account dialog must always be above the HUD, tutorial and world feedback.
+	layer = 100
 	_build_ui()
 	_panel.hide()
 	PlayerAccountManager.session_changed.connect(_on_session_changed)
@@ -18,7 +20,7 @@ func _ready() -> void:
 	PlayerAccountManager.city_name_onboarding_required.connect(_show_city_name_dialog)
 	PlayerAccountManager.city_name_registration_feedback.connect(_on_city_name_registration_feedback)
 	_refresh()
-	if PlayerAccountManager.is_authenticated() and PlayerAccountManager.city_name.is_empty():
+	if PlayerAccountManager.should_show_city_name_onboarding():
 		_show_city_name_dialog()
 
 func _build_ui() -> void:
@@ -111,9 +113,13 @@ func _on_authentication_feedback(message: String, success: bool) -> void:
 		_action.text = "Sign out" if success and PlayerAccountManager.is_authenticated() else "Sign in with Google"
 
 func _show_city_name_dialog() -> void:
-	if is_instance_valid(_city_overlay):
-		_city_input.grab_focus()
+	if not PlayerAccountManager.should_show_city_name_onboarding():
 		return
+	if is_instance_valid(_city_overlay):
+		if is_instance_valid(_city_input):
+			call_deferred("_focus_city_name_input")
+		return
+	_suspend_world_feedback_for_city_entry()
 	_city_overlay = Control.new()
 	_city_overlay.name = "CityNameOnboarding"
 	_city_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -174,8 +180,13 @@ func _show_city_name_dialog() -> void:
 	_city_input.name = "CityNameInput"
 	_city_input.placeholder_text = "e.g. Mshin 2040"
 	_city_input.max_length = 24
+	_city_input.editable = true
+	_city_input.focus_mode = Control.FOCUS_ALL
+	_city_input.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_input.custom_minimum_size = Vector2(0, 52 * ui_scale)
 	_city_input.clear_button_enabled = true
+	_city_input.virtual_keyboard_show_on_focus = true
+	_city_input.gui_input.connect(_on_city_name_input_gui_input)
 	_city_input.add_theme_font_size_override("font_size", int(18 * ui_scale))
 	_city_input.add_theme_stylebox_override("normal", _city_input_style())
 	_city_input.add_theme_stylebox_override("focus", _city_input_style(true))
@@ -210,7 +221,26 @@ func _show_city_name_dialog() -> void:
 	_city_submit.pressed.connect(_submit_city_name)
 	content.add_child(_city_submit)
 
+	call_deferred("_focus_city_name_input")
+
+func _on_city_name_input_gui_input(event: InputEvent) -> void:
+	# Reassert focus after the pointer/touch event reaches the actual LineEdit.
+	# This avoids the world HUD or a stale focus owner leaving the WebGL field
+	# visually active but unable to accept keyboard input.
+	if event is InputEventMouseButton and event.pressed:
+		call_deferred("_focus_city_name_input")
+	elif event is InputEventScreenTouch and event.pressed:
+		call_deferred("_focus_city_name_input")
+
+func _focus_city_name_input() -> void:
+	if not is_instance_valid(_city_input) or not is_instance_valid(_city_overlay):
+		return
+	if not _city_input.is_visible_in_tree() or not _city_overlay.is_visible_in_tree():
+		return
+	_city_input.editable = true
+	_city_input.focus_mode = Control.FOCUS_ALL
 	_city_input.grab_focus()
+	_city_input.set_caret_column(_city_input.text.length())
 
 func _city_card_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -268,8 +298,36 @@ func _on_city_name_registration_feedback(message: String, success: bool) -> void
 	_city_error.text = message
 	_city_error.add_theme_color_override("font_color", Color("#A8F0C5") if success else Color("#FFB7A8"))
 	if success:
+		if not GameManager.set_city_name(PlayerAccountManager.city_name):
+			_city_error.text = "The city name was registered, but could not be applied to this city. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+			return
+		if SaveManager.persistence_ready and not SaveManager.save_game():
+			_city_error.text = "Your city name is registered, but the local city save failed. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+			return
+		PlayerAccountManager.mark_city_name_onboarding_completed()
 		_refresh()
 		_close_city_name_dialog()
+
+func _suspend_world_feedback_for_city_entry() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var citizen_feedback := scene.get_node_or_null("CitizenFeedback")
+	if is_instance_valid(citizen_feedback) and citizen_feedback.has_method("are_city_updates_enabled"):
+		_city_updates_were_enabled = citizen_feedback.are_city_updates_enabled()
+		if _city_updates_were_enabled:
+			citizen_feedback.set_city_updates_enabled(false)
+
+func _restore_world_feedback_after_city_entry() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var citizen_feedback := scene.get_node_or_null("CitizenFeedback")
+	if _city_updates_were_enabled and is_instance_valid(citizen_feedback) and citizen_feedback.has_method("set_city_updates_enabled"):
+		citizen_feedback.set_city_updates_enabled(true)
+	_city_updates_were_enabled = false
 
 func _close_city_name_dialog() -> void:
 	if is_instance_valid(_city_overlay):
@@ -278,3 +336,4 @@ func _close_city_name_dialog() -> void:
 	_city_input = null
 	_city_error = null
 	_city_submit = null
+	_restore_world_feedback_after_city_entry()

@@ -62,6 +62,37 @@ func _mark_guest_city_migration_completed() -> void:
 func is_authenticated() -> bool:
 	return player_id > 0 and not access_token.is_empty()
 
+func has_completed_city_name_onboarding() -> bool:
+	if not is_authenticated():
+		return false
+	var preferences := ConfigFile.new()
+	if preferences.load(get_player_file_path("account_ui.cfg")) != OK:
+		return false
+	return bool(preferences.get_value("onboarding", "city_name_completed", false))
+
+func should_prompt_for_city_name(profile_city_name: String, onboarding_completed: bool) -> bool:
+	return profile_city_name.strip_edges().is_empty() and not onboarding_completed
+
+func should_show_city_name_onboarding() -> bool:
+	return is_authenticated() and should_prompt_for_city_name(city_name, has_completed_city_name_onboarding())
+
+func mark_city_name_onboarding_completed() -> bool:
+	if not is_authenticated():
+		return false
+	var preferences := ConfigFile.new()
+	var preferences_path := get_player_file_path("account_ui.cfg")
+	var preferences_directory := ProjectSettings.globalize_path(preferences_path.get_base_dir())
+	if DirAccess.make_dir_recursive_absolute(preferences_directory) != OK and not DirAccess.dir_exists_absolute(preferences_directory):
+		push_warning("Could not create the account UI preferences directory.")
+		return false
+	preferences.load(preferences_path)
+	preferences.set_value("onboarding", "city_name_completed", true)
+	var error := preferences.save(preferences_path)
+	if error != OK:
+		push_warning("Could not persist the one-time city-name onboarding marker: %s" % error)
+		return false
+	return true
+
 func get_local_save_path() -> String:
 	if not is_authenticated():
 		return "user://pasoo_city_buildit_save.json"
@@ -796,8 +827,12 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		return
 	var success := await sign_in_with_google_id_token(id_token, nonce)
 	if success:
+		# Keep the city label in the gameplay save aligned with the authoritative
+		# account profile for returning players from older builds.
+		if not city_name.strip_edges().is_empty() and GameManager.city_name.strip_edges().is_empty():
+			GameManager.set_city_name(city_name)
 		# Reveal the authenticated game surface, then require a unique city name
-		# before the player can continue. Returning accounts already have a name.
+		# only for a first-time account without a registered name.
 		_notify_web_login_gate(true)
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
@@ -817,7 +852,7 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		authentication_feedback.emit("Signed in as Mayor #%d%s" % [player_id, reward_message], true)
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
-		if city_name.is_empty():
+		if should_show_city_name_onboarding():
 			_show_city_name_onboarding_panel()
 			city_name_onboarding_required.emit()
 	else:

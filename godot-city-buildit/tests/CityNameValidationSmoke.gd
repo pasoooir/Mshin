@@ -23,5 +23,38 @@ func _run_validation() -> void:
 			push_error("Expected invalid city name: '%s'" % city_name)
 			quit(1)
 			return
-	print("CITY_NAME_VALIDATION_OK: Unicode letters, digits, length and allowed characters")
+	var first_entry: bool = manager.should_prompt_for_city_name("", false)
+	var returning_named_player: bool = manager.should_prompt_for_city_name("Mshin 2040", false)
+	var returning_marked_player: bool = manager.should_prompt_for_city_name("", true)
+	if not first_entry or returning_named_player or returning_marked_player:
+		push_error("City-name onboarding must appear only for a first-time account without a registered name.")
+		quit(1)
+		return
+	var account_panel_source := FileAccess.get_file_as_string("res://scripts/ui/PlayerAccountPanel.gd")
+	var account_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
+	if not account_manager_source.contains("GameManager.set_city_name(city_name)"):
+		push_error("Returning accounts must restore their registered city name into the gameplay state.")
+		quit(1)
+		return
+	for ui_contract in [
+		"layer = 100",
+		"_suspend_world_feedback_for_city_entry()",
+		"_restore_world_feedback_after_city_entry()",
+		"_city_input.focus_mode = Control.FOCUS_ALL",
+		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
+		"_city_input.virtual_keyboard_show_on_focus = true",
+		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
+		"call_deferred(\"_focus_city_name_input\")",
+		"func _focus_city_name_input() -> void:",
+		"_city_input.editable = true",
+		"_city_input.grab_focus()",
+		"PlayerAccountManager.mark_city_name_onboarding_completed()",
+		"GameManager.set_city_name(PlayerAccountManager.city_name)",
+		"SaveManager.save_game()"
+	]:
+		if not account_panel_source.contains(ui_contract):
+			push_error("City-name modal interaction contract is missing: " + ui_contract)
+			quit(1)
+			return
+	print("CITY_NAME_VALIDATION_OK: Unicode letters, digits, one-time onboarding and modal input isolation")
 	quit(0)

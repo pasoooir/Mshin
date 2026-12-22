@@ -2532,10 +2532,14 @@ main_scene_source = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
 overlay_layer_errors = []
 if "layer = 0" not in citizen_feedback_source or "layer = 90" in citizen_feedback_source:
     overlay_layer_errors.append("Citizen feedback hints must render below interactive HUD and modal layers")
-if "layer = 45" not in player_account_panel_source:
+if "layer = 100" not in player_account_panel_source:
     overlay_layer_errors.append("Account onboarding must retain a higher CanvasLayer priority than world hints")
 if '[node name="HUD" type="CanvasLayer" parent="."]' not in main_scene_source:
     overlay_layer_errors.append("Main HUD CanvasLayer ordering contract is missing")
+if "should_prompt_for_city_name" not in (ROOT / "scripts/autoload/PlayerAccountManager.gd").read_text(encoding="utf-8"):
+    overlay_layer_errors.append("First-entry city-name onboarding gate is missing")
+if "set_city_updates_enabled(false)" not in player_account_panel_source:
+    overlay_layer_errors.append("World citizen hints must be suspended while the city-name modal is active")
 if overlay_layer_errors:
     print("UI LAYER VALIDATION FAILED")
     for error in overlay_layer_errors:
