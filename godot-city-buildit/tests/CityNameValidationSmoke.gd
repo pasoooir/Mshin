@@ -23,9 +23,9 @@ func _run_validation() -> void:
 			push_error("Expected invalid city name: '%s'" % city_name)
 			quit(1)
 			return
-	var first_entry := manager.should_prompt_for_city_name("", false)
-	var returning_named_player := manager.should_prompt_for_city_name("Mshin 2040", false)
-	var returning_marked_player := manager.should_prompt_for_city_name("", true)
+	var first_entry: bool = manager.should_prompt_for_city_name("", false)
+	var returning_named_player: bool = manager.should_prompt_for_city_name("Mshin 2040", false)
+	var returning_marked_player: bool = manager.should_prompt_for_city_name("", true)
 	if not first_entry or returning_named_player or returning_marked_player:
 		push_error("City-name onboarding must appear only for a first-time account without a registered name.")
 		quit(1)
