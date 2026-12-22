@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3 uid="uid://c8mainscene001"]
+[gd_scene load_steps=11 format=3 uid="uid://c8mainscene001"]
 
 [ext_resource type="Script" path="res://scripts/systems/CameraController.gd" id="1_camera"]
 [ext_resource type="Script" path="res://scripts/ui/HUD.gd" id="2_hud"]
@@ -10,7 +10,6 @@
 [ext_resource type="Script" path="res://scripts/ui/CitizenFeedbackBubbles.gd" id="8_citizen_feedback"]
 [ext_resource type="Script" path="res://scripts/ui/TutorialGuide.gd" id="9_tutorial"]
 [ext_resource type="Script" path="res://scripts/ui/CameraTouchControls.gd" id="10_camera_controls"]
-[ext_resource type="Script" path="res://scripts/ui/PlayerAccountPanel.gd" id="11_account_panel"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("6_bootstrap")
@@ -69,9 +68,6 @@ script = ExtResource("10_camera_controls")
 
 [node name="CitizenFeedback" type="CanvasLayer" parent="."]
 script = ExtResource("8_citizen_feedback")
-
-[node name="PlayerAccountPanel" type="CanvasLayer" parent="."]
-script = ExtResource("11_account_panel")
 
 [node name="TopLeft" type="HBoxContainer" parent="HUD"]
 offset_left = 14.0
