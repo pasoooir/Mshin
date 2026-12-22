@@ -70,11 +70,13 @@ func has_completed_city_name_onboarding() -> bool:
 		return false
 	return bool(preferences.get_value("onboarding", "city_name_completed", false))
 
-func should_prompt_for_city_name(profile_city_name: String, onboarding_completed: bool) -> bool:
-	return profile_city_name.strip_edges().is_empty() and not onboarding_completed
+func should_prompt_for_city_name(profile_city_name: String, _onboarding_completed: bool = false) -> bool:
+	# The server profile is the source of truth. A local UI marker must never
+	# suppress registration when the authenticated profile has no city name.
+	return profile_city_name.strip_edges().is_empty()
 
 func should_show_city_name_onboarding() -> bool:
-	return is_authenticated() and should_prompt_for_city_name(city_name, has_completed_city_name_onboarding())
+	return is_authenticated() and should_prompt_for_city_name(city_name)
 
 func mark_city_name_onboarding_completed() -> bool:
 	if not is_authenticated():

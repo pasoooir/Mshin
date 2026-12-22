@@ -25,9 +25,10 @@ func _run_validation() -> void:
 			return
 	var first_entry: bool = manager.should_prompt_for_city_name("", false)
 	var returning_named_player: bool = manager.should_prompt_for_city_name("Mshin 2040", false)
-	var returning_marked_player: bool = manager.should_prompt_for_city_name("", true)
-	if not first_entry or returning_named_player or returning_marked_player:
-		push_error("City-name onboarding must appear only for a first-time account without a registered name.")
+	var returning_unmarked_player: bool = manager.should_prompt_for_city_name("Mshin 2040", false)
+	var empty_profile_with_stale_local_marker: bool = manager.should_prompt_for_city_name("", true)
+	if not first_entry or returning_named_player or returning_unmarked_player or not empty_profile_with_stale_local_marker:
+		push_error("City-name onboarding must follow the server profile name and ignore stale local UI markers.")
 		quit(1)
 		return
 	var web_export_source := FileAccess.get_file_as_string("res://export_presets.cfg")
