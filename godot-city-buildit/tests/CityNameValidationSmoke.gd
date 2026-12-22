@@ -53,6 +53,9 @@ func _run_validation() -> void:
 		"func _focus_city_name_input() -> void:",
 		"_city_input.editable = true",
 		"_city_input.grab_focus()",
+		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
+		"_city_submit.button_down.connect(_submit_city_name)",
+		"if _city_submission_started or not is_instance_valid(_city_input)",
 		"PlayerAccountManager.mark_city_name_onboarding_completed()",
 		"GameManager.set_city_name(PlayerAccountManager.city_name)",
 		"SaveManager.save_game()"

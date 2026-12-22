@@ -8,6 +8,7 @@ var _city_overlay: Control
 var _city_input: LineEdit
 var _city_error: Label
 var _city_submit: Button
+var _city_submission_started := false
 var _city_updates_were_enabled := false
 
 func _ready() -> void:
@@ -213,7 +214,9 @@ func _show_city_name_dialog() -> void:
 	_city_submit.name = "CityNameContinue"
 	_city_submit.text = "CREATE MY CITY"
 	_city_submit.custom_minimum_size = Vector2(0, 50 * ui_scale)
-	_city_submit.focus_mode = Control.FOCUS_NONE
+	_city_submit.focus_mode = Control.FOCUS_ALL
+	_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP
+	_city_submit.button_down.connect(_submit_city_name)
 	_city_submit.add_theme_font_size_override("font_size", int(16 * ui_scale))
 	_city_submit.add_theme_color_override("font_color", Color("#082338"))
 	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
@@ -276,21 +279,26 @@ func _on_city_name_submitted(_value: String) -> void:
 	_submit_city_name()
 
 func _submit_city_name() -> void:
-	if not is_instance_valid(_city_input) or not is_instance_valid(_city_submit):
+	if _city_submission_started or not is_instance_valid(_city_input) or not is_instance_valid(_city_submit):
 		return
 	var validation_error := PlayerAccountManager.validate_city_name(_city_input.text)
 	if not validation_error.is_empty():
 		_city_error.text = validation_error
 		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
 		return
+	_city_submission_started = true
 	_city_submit.disabled = true
 	_city_submit.text = "CHECKING AVAILABILITY…"
 	_city_error.text = "Checking that this name is available…"
 	_city_error.add_theme_color_override("font_color", Color("#9BE6FA"))
-	await PlayerAccountManager.register_city_name(_city_input.text)
+	var registered: bool = await PlayerAccountManager.register_city_name(_city_input.text)
 	if is_instance_valid(_city_submit):
+		_city_submission_started = false
 		_city_submit.disabled = false
 		_city_submit.text = "CREATE MY CITY"
+	if not registered and is_instance_valid(_city_error) and _city_error.text.is_empty():
+		_city_error.text = "Could not submit the city name. Please try again."
+		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
 
 func _on_city_name_registration_feedback(message: String, success: bool) -> void:
 	if not is_instance_valid(_city_error):
