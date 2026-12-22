@@ -3,19 +3,28 @@ extends CanvasLayer
 var _panel: PanelContainer
 var _status: Label
 var _action: Button
+var _root: Control
+var _city_overlay: Control
+var _city_input: LineEdit
+var _city_error: Label
+var _city_submit: Button
 
 func _ready() -> void:
 	layer = 45
 	_build_ui()
 	PlayerAccountManager.session_changed.connect(_on_session_changed)
 	PlayerAccountManager.authentication_feedback.connect(_on_authentication_feedback)
+	PlayerAccountManager.city_name_onboarding_required.connect(_show_city_name_dialog)
+	PlayerAccountManager.city_name_registration_feedback.connect(_on_city_name_registration_feedback)
 	_refresh()
+	if PlayerAccountManager.is_authenticated() and PlayerAccountManager.city_name.is_empty():
+		_show_city_name_dialog()
 
 func _build_ui() -> void:
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
 
 	_panel = PanelContainer.new()
 	_panel.name = "PlayerAccountPanel"
@@ -39,7 +48,7 @@ func _build_ui() -> void:
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
 	_panel.add_theme_stylebox_override("panel", style)
-	root.add_child(_panel)
+	_root.add_child(_panel)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -67,7 +76,7 @@ func _refresh() -> void:
 	if not is_instance_valid(_status) or not is_instance_valid(_action):
 		return
 	if PlayerAccountManager.is_authenticated():
-		_status.text = "Connected · Mayor #%d" % PlayerAccountManager.player_id
+		_status.text = PlayerAccountManager.city_name if not PlayerAccountManager.city_name.is_empty() else "Connected · Mayor #%d" % PlayerAccountManager.player_id
 		_action.text = "Sign out"
 	else:
 		_status.text = "Player account · Guest"
@@ -90,6 +99,10 @@ func _on_action_pressed() -> void:
 
 func _on_session_changed(_player_id: int, _authenticated: bool) -> void:
 	_refresh()
+	if PlayerAccountManager.is_authenticated() and PlayerAccountManager.city_name.is_empty():
+		_show_city_name_dialog()
+	elif not PlayerAccountManager.is_authenticated():
+		_close_city_name_dialog()
 
 func _on_authentication_feedback(message: String, success: bool) -> void:
 	if is_instance_valid(_status):
@@ -97,3 +110,170 @@ func _on_authentication_feedback(message: String, success: bool) -> void:
 	if is_instance_valid(_action):
 		_action.disabled = false
 		_action.text = "Sign out" if success and PlayerAccountManager.is_authenticated() else "Sign in with Google"
+
+func _show_city_name_dialog() -> void:
+	if is_instance_valid(_city_overlay):
+		_city_input.grab_focus()
+		return
+	_city_overlay = Control.new()
+	_city_overlay.name = "CityNameOnboarding"
+	_city_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_city_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_city_overlay.z_index = 200
+	_root.add_child(_city_overlay)
+
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.008, 0.018, 0.035, 0.78)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_city_overlay.add_child(shade)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	_city_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.name = "CityNameCard"
+	card.custom_minimum_size = Vector2(0, 280)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override("panel", _city_card_style())
+	center.add_child(card)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("margin_left", 8)
+	card.add_child(content)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "WELCOME, MAYOR"
+	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eyebrow.add_theme_font_size_override("font_size", 12)
+	eyebrow.add_theme_color_override("font_color", Color("#78D7F5"))
+	content.add_child(eyebrow)
+
+	var heading := Label.new()
+	heading.text = "What is your city's name?"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_font_size_override("font_size", 25)
+	heading.add_theme_color_override("font_color", Color("#F4FAFF"))
+	content.add_child(heading)
+
+	var subtitle := Label.new()
+	subtitle.text = "Choose a unique name for your city. You will use it to identify your city in Mshin."
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.add_theme_font_size_override("font_size", 14)
+	subtitle.add_theme_color_override("font_color", Color("#C0D2E2"))
+	content.add_child(subtitle)
+
+	_city_input = LineEdit.new()
+	_city_input.name = "CityNameInput"
+	_city_input.placeholder_text = "e.g. Mshin 2040"
+	_city_input.max_length = 24
+	_city_input.custom_minimum_size = Vector2(0, 54)
+	_city_input.clear_button_enabled = true
+	_city_input.add_theme_font_size_override("font_size", 18)
+	_city_input.add_theme_stylebox_override("normal", _city_input_style())
+	_city_input.add_theme_stylebox_override("focus", _city_input_style(true))
+	_city_input.text_submitted.connect(_on_city_name_submitted)
+	content.add_child(_city_input)
+
+	var hint := Label.new()
+	hint.text = "3–24 characters · at least one letter and one number"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color("#91A9BC"))
+	content.add_child(hint)
+
+	_city_error = Label.new()
+	_city_error.name = "CityNameFeedback"
+	_city_error.text = ""
+	_city_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_city_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_city_error.add_theme_font_size_override("font_size", 13)
+	_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+	content.add_child(_city_error)
+
+	_city_submit = Button.new()
+	_city_submit.name = "CityNameContinue"
+	_city_submit.text = "CREATE MY CITY"
+	_city_submit.custom_minimum_size = Vector2(0, 52)
+	_city_submit.focus_mode = Control.FOCUS_NONE
+	_city_submit.add_theme_font_size_override("font_size", 16)
+	_city_submit.add_theme_color_override("font_color", Color("#082338"))
+	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
+	_city_submit.add_theme_stylebox_override("hover", _city_button_style(true))
+	_city_submit.pressed.connect(_submit_city_name)
+	content.add_child(_city_submit)
+
+	_city_input.grab_focus()
+
+func _city_card_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#122B43")
+	style.border_color = Color("#55C8ED")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(22)
+	style.content_margin_left = 24
+	style.content_margin_right = 24
+	style.content_margin_top = 22
+	style.content_margin_bottom = 22
+	return style
+
+func _city_input_style(focused: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#F2F8FC")
+	style.border_color = Color("#56C8ED") if focused else Color("#6F8EA6")
+	style.set_border_width_all(2 if focused else 1)
+	style.set_corner_radius_all(11)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+func _city_button_style(hovered: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#9BE6FA") if hovered else Color("#65D2F2")
+	style.set_corner_radius_all(12)
+	return style
+
+func _on_city_name_submitted(_value: String) -> void:
+	_submit_city_name()
+
+func _submit_city_name() -> void:
+	if not is_instance_valid(_city_input) or not is_instance_valid(_city_submit):
+		return
+	var validation_error := PlayerAccountManager.validate_city_name(_city_input.text)
+	if not validation_error.is_empty():
+		_city_error.text = validation_error
+		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+		return
+	_city_submit.disabled = true
+	_city_submit.text = "CHECKING AVAILABILITY…"
+	_city_error.text = "Checking that this name is available…"
+	_city_error.add_theme_color_override("font_color", Color("#9BE6FA"))
+	await PlayerAccountManager.register_city_name(_city_input.text)
+	if is_instance_valid(_city_submit):
+		_city_submit.disabled = false
+		_city_submit.text = "CREATE MY CITY"
+
+func _on_city_name_registration_feedback(message: String, success: bool) -> void:
+	if not is_instance_valid(_city_error):
+		return
+	_city_error.text = message
+	_city_error.add_theme_color_override("font_color", Color("#A8F0C5") if success else Color("#FFB7A8"))
+	if success:
+		_refresh()
+		_close_city_name_dialog()
+
+func _close_city_name_dialog() -> void:
+	if is_instance_valid(_city_overlay):
+		_city_overlay.queue_free()
+	_city_overlay = null
+	_city_input = null
+	_city_error = null
+	_city_submit = null
