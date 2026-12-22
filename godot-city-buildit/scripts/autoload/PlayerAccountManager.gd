@@ -244,7 +244,6 @@ func register_city_name(value: String) -> bool:
 	var normalized := value.strip_edges().replace("\t", " ")
 	while normalized.contains("  "):
 		normalized = normalized.replace("  ", " ")
-	normalized = normalized.nfc_normalize()
 	var validation_error := validate_city_name(normalized)
 	if not validation_error.is_empty():
 		city_name_registration_feedback.emit(validation_error, false)
