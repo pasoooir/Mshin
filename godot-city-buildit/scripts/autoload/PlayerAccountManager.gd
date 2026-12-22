@@ -264,6 +264,7 @@ func register_city_name(value: String) -> bool:
 		city_name_registration_feedback.emit(message, false)
 		return false
 	city_name = str(response.body.get("city_name", normalized))
+	profile_revision = maxi(profile_revision, int(response.body.get("revision", profile_revision)))
 	city_name_registration_feedback.emit("Your city, %s, is ready." % city_name, true)
 	return true
 
