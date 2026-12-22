@@ -818,12 +818,26 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		if has_node("/root/SaveManager") and SaveManager.persistence_ready:
 			SaveManager.save_game()
 		if city_name.is_empty():
+			_show_city_name_onboarding_panel()
 			city_name_onboarding_required.emit()
 	else:
 		_notify_web_login_gate(false)
 		if not silent_attempt:
 			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
 			authentication_feedback.emit(failure_message, false)
+
+func _show_city_name_onboarding_panel() -> void:
+	var tree_root := get_tree().root if get_tree() else null
+	if tree_root == null or tree_root.get_node_or_null("CityNameOnboardingHost") != null:
+		return
+	var panel_script := load("res://scripts/ui/PlayerAccountPanel.gd")
+	if panel_script == null:
+		push_error("Could not load the city-name onboarding UI.")
+		return
+	var panel := CanvasLayer.new()
+	panel.name = "CityNameOnboardingHost"
+	panel.set_script(panel_script)
+	tree_root.add_child(panel)
 
 func _notify_web_login_unavailable(reason: String = "nonce_unavailable") -> void:
 	if not OS.has_feature("web"):
