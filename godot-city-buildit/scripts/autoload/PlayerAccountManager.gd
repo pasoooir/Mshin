@@ -229,11 +229,11 @@ static func validate_city_name(value: String) -> String:
 	if length < 3 or length > 24:
 		return "City name must be between 3 and 24 characters."
 	var allowed := RegEx.new()
-	if allowed.compile("^[\p{L}\p{N} _'-]+$") != OK or not allowed.search(normalized):
+	if allowed.compile("^[\\p{L}\\p{N} _'-]+$") != OK or not allowed.search(normalized):
 		return "Use letters, numbers, spaces, hyphens or apostrophes only."
 	var letters := RegEx.new()
 	var numbers := RegEx.new()
-	if letters.compile("\p{L}") != OK or numbers.compile("\p{N}") != OK:
+	if letters.compile("\\p{L}") != OK or numbers.compile("\\p{N}") != OK:
 		return "City name validation is unavailable. Please retry."
 	if not letters.search(normalized) or not numbers.search(normalized):
 		return "Your city name must include at least one letter and one number."
