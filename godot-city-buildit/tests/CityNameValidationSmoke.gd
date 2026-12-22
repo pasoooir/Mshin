@@ -51,7 +51,7 @@ func _run_validation() -> void:
 		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
 		"func _on_city_name_input_gui_input(event: InputEvent) -> void:",
 		"Focus synchronously",
-		"var user_pressed_field :="
+		"var user_pressed_field :=",
 		"_city_input.grab_focus()",
 		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
 		"_city_submit.button_down.connect(_submit_city_name)",
