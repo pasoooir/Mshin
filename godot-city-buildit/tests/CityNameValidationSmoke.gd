@@ -37,7 +37,9 @@ func _run_validation() -> void:
 		"_restore_world_feedback_after_city_entry()",
 		"_city_input.focus_mode = Control.FOCUS_ALL",
 		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
-		"PlayerAccountManager.mark_city_name_onboarding_completed()"
+		"PlayerAccountManager.mark_city_name_onboarding_completed()",
+		"GameManager.set_city_name(PlayerAccountManager.city_name)",
+		"SaveManager.save_game()"
 	]:
 		if not account_panel_source.contains(ui_contract):
 			push_error("City-name modal interaction contract is missing: " + ui_contract)
