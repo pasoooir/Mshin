@@ -57,7 +57,16 @@ async function readBody(request) {
   }
 }
 function profileDefault(playerId) {
-  return { schema_version: 1, user_id: playerId, revision: 0, created_at: null, updated_at: null, market_account: null, game_state: null };
+  return { schema_version: 1, user_id: playerId, revision: 0, created_at: null, updated_at: null, market_account: null, game_state: null, city_name: "" };
+}
+
+function normalizeCityName(value) {
+  if (typeof value !== "string") return null;
+  const name = value.normalize("NFC").trim().replace(/\s+/gu, " ");
+  const length = Array.from(name).length;
+  if (length < 3 || length > 24 || !/^[\p{L}\p{N} _'-]+$/u.test(name) ||
+      !/\p{L}/u.test(name) || !/\p{N}/u.test(name)) return null;
+  return { name, key: name.toLocaleLowerCase("en-US") };
 }
 
 function invalidProfile() {
@@ -69,6 +78,7 @@ function validateStoredProfile(profile, playerId) {
       profile.schema_version !== 1 ||
       profile.user_id !== playerId ||
       !Number.isSafeInteger(profile.revision) || profile.revision < 0 ||
+      (profile.city_name !== undefined && typeof profile.city_name !== "string") ||
       (profile.created_at !== null && typeof profile.created_at !== "string") ||
       (profile.updated_at !== null && typeof profile.updated_at !== "string") ||
       (profile.market_account !== null &&
@@ -136,6 +146,50 @@ export class MshinApiCoordinator {
         return jsonResponse(200, { ok: true, service: "mshin-cloudflare-json-api", storage: "github-private-json" });
       }
 
+      if (request.method === "POST" && url.pathname === "/v1/city/name") {
+        try {
+          const body = await readBody(request);
+          const normalized = normalizeCityName(body.city_name);
+          if (!normalized) return jsonResponse(400, {
+            error: "invalid_city_name",
+            message: "City name must be 3–24 characters and include at least one letter and one number."
+          });
+          const current = await readProfile(playerId);
+          const currentName = typeof current.city_name === "string" ? current.city_name : "";
+          if (currentName) {
+            if (currentName.normalize("NFC").toLocaleLowerCase("en-US") === normalized.key) {
+              return jsonResponse(200, { ok: true, city_name: currentName, revision: current.revision });
+            }
+            return jsonResponse(409, { error: "city_name_already_set" });
+          }
+          const indexPath = "city-names/index.json";
+          const index = await storage.readJson(indexPath) || { schema_version: 1, names: {} };
+          if (index.schema_version !== 1 || !index.names || typeof index.names !== "object" || Array.isArray(index.names)) {
+            throw new Error("city_name_index_invalid");
+          }
+          const owner = index.names[normalized.key];
+          if (owner && Number(owner.player_id) !== playerId) {
+            return jsonResponse(409, { error: "city_name_taken" });
+          }
+          const now = new Date().toISOString();
+          const nextProfile = {
+            ...current,
+            city_name: normalized.name,
+            revision: current.revision + 1,
+            created_at: current.created_at || now,
+            updated_at: now
+          };
+          index.names[normalized.key] = { player_id: playerId, city_name: normalized.name, created_at: now };
+          await storage.writeMany([
+            { path: "players/" + playerId + ".json", value: nextProfile },
+            { path: indexPath, value: index }
+          ]);
+          return jsonResponse(200, { ok: true, city_name: normalized.name, revision: nextProfile.revision });
+        } catch (error) {
+          return jsonResponse(error.status || 500, { error: error.status ? error.message : "city_name_registration_failed" });
+        }
+      }
+
       if (url.pathname === "/v1/rewards/claim" && request.method === "POST") {
         try {
           const current = await readProfile(playerId);
@@ -177,7 +231,7 @@ export class MshinApiCoordinator {
           const next = {
             schema_version: 1, user_id: playerId, revision: current.revision + (changed ? 1 : 0),
             created_at: current.created_at || now.toISOString(), updated_at: changed ? now.toISOString() : current.updated_at,
-            market_account: account, game_state: gameState
+            market_account: account, game_state: gameState, city_name: current.city_name || ""
           };
           if (changed) {
             await storage.writeMany([
@@ -250,7 +304,7 @@ export class MshinApiCoordinator {
           const next = {
             schema_version: 1, user_id: playerId, revision: current.revision + 1,
             created_at: current.created_at || now, updated_at: now,
-            market_account: marketAccount, game_state: gameState
+            market_account: marketAccount, game_state: gameState, city_name: current.city_name || ""
           };
           await writeProfile(playerId, next);
           return jsonResponse(200, next, { etag: '"' + next.revision + '"' });
