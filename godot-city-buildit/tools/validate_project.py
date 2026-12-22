@@ -2522,3 +2522,21 @@ for fire_test in [
 ]:
     if fire_test not in gameplay_smoke:
         errors.append(f"Fire hazard gameplay regression test is missing: {fire_test}")
+
+
+# Citizen feedback bubbles are world-anchored hints, not modal UI. They must
+# render below the default HUD CanvasLayer and the account onboarding layer.
+citizen_feedback_source = (ROOT / "scripts/ui/CitizenFeedbackBubbles.gd").read_text(encoding="utf-8")
+player_account_panel_source = (ROOT / "scripts/ui/PlayerAccountPanel.gd").read_text(encoding="utf-8")
+main_scene_source = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
+if "layer = 0" not in citizen_feedback_source or "layer = 90" in citizen_feedback_source:
+    errors.append("Citizen feedback hints must render below interactive HUD and modal layers")
+if "layer = 45" not in player_account_panel_source:
+    errors.append("Account onboarding must retain a higher CanvasLayer priority than world hints")
+if '[node name="HUD" type="CanvasLayer" parent="."]' not in main_scene_source:
+    errors.append("Main HUD CanvasLayer ordering contract is missing")
+if errors:
+    print("VALIDATION FAILED")
+    for error in errors:
+        print(error)
+    sys.exit(1)
