@@ -12,6 +12,7 @@ var _city_submit: Button
 func _ready() -> void:
 	layer = 45
 	_build_ui()
+	_panel.hide()
 	PlayerAccountManager.session_changed.connect(_on_session_changed)
 	PlayerAccountManager.authentication_feedback.connect(_on_authentication_feedback)
 	PlayerAccountManager.city_name_onboarding_required.connect(_show_city_name_dialog)
@@ -99,9 +100,7 @@ func _on_action_pressed() -> void:
 
 func _on_session_changed(_player_id: int, _authenticated: bool) -> void:
 	_refresh()
-	if PlayerAccountManager.is_authenticated() and PlayerAccountManager.city_name.is_empty():
-		_show_city_name_dialog()
-	elif not PlayerAccountManager.is_authenticated():
+	if not PlayerAccountManager.is_authenticated():
 		_close_city_name_dialog()
 
 func _on_authentication_feedback(message: String, success: bool) -> void:
