@@ -120,62 +120,90 @@ func _show_city_name_dialog() -> void:
 		if is_instance_valid(_city_input):
 			call_deferred("_focus_city_name_input")
 		return
+
 	_suspend_world_feedback_for_city_entry()
+	_city_submission_started = false
 	_city_overlay = Control.new()
-	_city_overlay.name = "CityNameOnboarding"
+	_city_overlay.name = "CityNameOnboardingModal"
 	_city_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_city_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_overlay.z_index = 200
 	_root.add_child(_city_overlay)
 
+	# Full-screen dimmer blocks every gameplay control behind this true modal.
 	var shade := ColorRect.new()
+	shade.name = "ModalBackdrop"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.008, 0.018, 0.035, 0.78)
+	shade.color = Color(0.012, 0.025, 0.043, 0.82)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_overlay.add_child(shade)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	_city_overlay.add_child(center)
-
 	var viewport_size := get_viewport().get_visible_rect().size
-	var ui_scale := clampf(minf(viewport_size.x / 800.0, viewport_size.y / 560.0), 0.72, 1.0)
+	var ui_scale := clampf(minf(viewport_size.x / 720.0, viewport_size.y / 600.0), 0.68, 1.0)
+	var safe_margin := int(16.0 * ui_scale)
+
+	# Scroll support keeps the whole dialog reachable when the mobile keyboard
+	# reduces the usable viewport height or the device is in landscape.
+	var scroll := ScrollContainer.new()
+	scroll.name = "ModalScroll"
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = safe_margin
+	scroll.offset_right = -safe_margin
+	scroll.offset_top = safe_margin
+	scroll.offset_bottom = -safe_margin
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_city_overlay.add_child(scroll)
+
+	var center := CenterContainer.new()
+	center.name = "ModalCenter"
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.custom_minimum_size = Vector2(0, viewport_size.y - safe_margin * 2)
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(center)
+
 	var card := PanelContainer.new()
-	card.name = "CityNameCard"
-	card.custom_minimum_size = Vector2(minf(520.0 * ui_scale, viewport_size.x * 0.90), 0)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.name = "CityNameModalWindow"
+	card.custom_minimum_size = Vector2(minf(560.0 * ui_scale, viewport_size.x - safe_margin * 2), 0)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.add_theme_stylebox_override("panel", _city_card_style())
 	center.add_child(card)
 
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", int(10 * ui_scale))
-	content.add_theme_constant_override("margin_left", 8)
+	content.name = "ModalContent"
+	content.add_theme_constant_override("separation", int(13 * ui_scale))
 	card.add_child(content)
 
 	var eyebrow := Label.new()
-	eyebrow.text = "WELCOME, MAYOR"
+	eyebrow.text = "M S H I N   /   MAYOR REGISTRATION"
 	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eyebrow.add_theme_font_size_override("font_size", int(12 * ui_scale))
-	eyebrow.add_theme_color_override("font_color", Color("#78D7F5"))
+	eyebrow.add_theme_color_override("font_color", Color("#45A9D5"))
 	content.add_child(eyebrow)
 
 	var heading := Label.new()
-	heading.text = "What is your city's name?"
+	heading.text = "Name your city"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	heading.add_theme_font_size_override("font_size", int(25 * ui_scale))
-	heading.add_theme_color_override("font_color", Color("#F4FAFF"))
+	heading.add_theme_font_size_override("font_size", int(29 * ui_scale))
+	heading.add_theme_color_override("font_color", Color("#172B3D"))
 	content.add_child(heading)
 
 	var subtitle := Label.new()
-	subtitle.text = "Choose a unique name for your city. You will use it to identify your city in Mshin."
+	subtitle.text = "Choose a unique name. It will be saved to your personal player profile."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", int(14 * ui_scale))
-	subtitle.add_theme_color_override("font_color", Color("#C0D2E2"))
+	subtitle.add_theme_color_override("font_color", Color("#586D7E"))
 	content.add_child(subtitle)
+
+	var field_label := Label.new()
+	field_label.text = "CITY NAME"
+	field_label.add_theme_font_size_override("font_size", int(12 * ui_scale))
+	field_label.add_theme_color_override("font_color", Color("#344C60"))
+	content.add_child(field_label)
 
 	_city_input = LineEdit.new()
 	_city_input.name = "CityNameInput"
@@ -184,47 +212,93 @@ func _show_city_name_dialog() -> void:
 	_city_input.editable = true
 	_city_input.focus_mode = Control.FOCUS_ALL
 	_city_input.mouse_filter = Control.MOUSE_FILTER_STOP
-	_city_input.custom_minimum_size = Vector2(0, 52 * ui_scale)
+	_city_input.custom_minimum_size = Vector2(0, 56.0 * ui_scale)
+	_city_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_city_input.clear_button_enabled = true
 	_city_input.virtual_keyboard_show_on_focus = true
 	_city_input.gui_input.connect(_on_city_name_input_gui_input)
-	_city_input.add_theme_font_size_override("font_size", int(18 * ui_scale))
+	_city_input.add_theme_font_size_override("font_size", int(19 * ui_scale))
+	_city_input.add_theme_color_override("font_color", Color("#172536"))
+	_city_input.add_theme_color_override("font_placeholder_color", Color("#8797A5"))
+	_city_input.add_theme_color_override("caret_color", Color("#147EA8"))
 	_city_input.add_theme_stylebox_override("normal", _city_input_style())
 	_city_input.add_theme_stylebox_override("focus", _city_input_style(true))
 	_city_input.text_submitted.connect(_on_city_name_submitted)
 	content.add_child(_city_input)
 
 	var hint := Label.new()
-	hint.text = "3–24 characters · at least one letter and one number"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.text = "3–24 characters  ·  at least one letter and one number"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", int(12 * ui_scale))
-	hint.add_theme_color_override("font_color", Color("#91A9BC"))
+	hint.add_theme_color_override("font_color", Color("#687D8E"))
 	content.add_child(hint)
 
 	_city_error = Label.new()
 	_city_error.name = "CityNameFeedback"
 	_city_error.text = ""
+	_city_error.custom_minimum_size = Vector2(0, 22 * ui_scale)
 	_city_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_city_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_city_error.add_theme_font_size_override("font_size", int(13 * ui_scale))
-	_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+	_city_error.add_theme_color_override("font_color", Color("#B43D36"))
 	content.add_child(_city_error)
+
+	var actions := HBoxContainer.new()
+	actions.name = "ModalActions"
+	actions.add_theme_constant_override("separation", int(10 * ui_scale))
+	content.add_child(actions)
+
+	var cancel := Button.new()
+	cancel.name = "CityNameSignOut"
+	cancel.text = "SIGN OUT"
+	cancel.custom_minimum_size = Vector2(116 * ui_scale, 52 * ui_scale)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cancel.focus_mode = Control.FOCUS_ALL
+	cancel.mouse_filter = Control.MOUSE_FILTER_STOP
+	cancel.add_theme_font_size_override("font_size", int(13 * ui_scale))
+	cancel.add_theme_color_override("font_color", Color("#42586B"))
+	cancel.add_theme_stylebox_override("normal", _city_secondary_button_style())
+	cancel.add_theme_stylebox_override("hover", _city_secondary_button_style(true))
+	cancel.pressed.connect(_sign_out_from_city_name_modal)
+	actions.add_child(cancel)
 
 	_city_submit = Button.new()
 	_city_submit.name = "CityNameContinue"
 	_city_submit.text = "CREATE MY CITY"
-	_city_submit.custom_minimum_size = Vector2(0, 50 * ui_scale)
+	_city_submit.custom_minimum_size = Vector2(0, 52 * ui_scale)
+	_city_submit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_city_submit.focus_mode = Control.FOCUS_ALL
 	_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_submit.button_down.connect(_submit_city_name)
-	_city_submit.add_theme_font_size_override("font_size", int(16 * ui_scale))
-	_city_submit.add_theme_color_override("font_color", Color("#082338"))
+	_city_submit.add_theme_font_size_override("font_size", int(15 * ui_scale))
+	_city_submit.add_theme_color_override("font_color", Color("#FFFFFF"))
 	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
 	_city_submit.add_theme_stylebox_override("hover", _city_button_style(true))
+	_city_submit.add_theme_stylebox_override("pressed", _city_button_style(true))
 	_city_submit.pressed.connect(_submit_city_name)
-	content.add_child(_city_submit)
+	actions.add_child(_city_submit)
 
 	call_deferred("_focus_city_name_input")
+
+func _sign_out_from_city_name_modal() -> void:
+	if _city_submission_started:
+		return
+	var sign_out_button := _city_overlay.find_child("CityNameSignOut", true, false) as Button
+	if is_instance_valid(sign_out_button):
+		sign_out_button.disabled = true
+		sign_out_button.text = "SIGNING OUT…"
+	if is_instance_valid(_city_submit):
+		_city_submit.disabled = true
+	var signed_out: bool = await PlayerAccountManager.logout()
+	if not signed_out:
+		if is_instance_valid(sign_out_button):
+			sign_out_button.disabled = false
+			sign_out_button.text = "SIGN OUT"
+		if is_instance_valid(_city_submit):
+			_city_submit.disabled = false
+		if is_instance_valid(_city_error):
+			_city_error.text = "Sign out failed. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#B43D36"))
 
 func _on_city_name_input_gui_input(event: InputEvent) -> void:
 	# Reassert focus after the pointer/touch event reaches the actual LineEdit.
@@ -247,32 +321,43 @@ func _focus_city_name_input() -> void:
 
 func _city_card_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#122B43")
-	style.border_color = Color("#55C8ED")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(22)
-	style.content_margin_left = 24
-	style.content_margin_right = 24
-	style.content_margin_top = 18
-	style.content_margin_bottom = 18
+	style.bg_color = Color("#F7FAFC")
+	style.border_color = Color("#D5E1E9")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(20)
+	style.shadow_color = Color(0.0, 0.08, 0.16, 0.24)
+	style.shadow_size = 18
+	style.shadow_offset = Vector2(0, 7)
+	style.content_margin_left = 26
+	style.content_margin_right = 26
+	style.content_margin_top = 24
+	style.content_margin_bottom = 24
 	return style
 
 func _city_input_style(focused: bool = false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#F2F8FC")
-	style.border_color = Color("#56C8ED") if focused else Color("#6F8EA6")
+	style.bg_color = Color("#FFFFFF")
+	style.border_color = Color("#1687B5") if focused else Color("#B9C9D5")
 	style.set_border_width_all(2 if focused else 1)
-	style.set_corner_radius_all(11)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
 	return style
 
 func _city_button_style(hovered: bool = false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#9BE6FA") if hovered else Color("#65D2F2")
 	style.set_corner_radius_all(12)
+	return style
+
+func _city_secondary_button_style(hovered: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#E8EEF3") if hovered else Color("#F0F4F7")
+	style.border_color = Color("#D4DEE6")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
 	return style
 
 func _on_city_name_submitted(_value: String) -> void:
