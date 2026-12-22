@@ -49,9 +49,9 @@ func _run_validation() -> void:
 		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
 		"_city_input.virtual_keyboard_show_on_focus = true",
 		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
-		"call_deferred(\"_focus_city_name_input\")",
-		"func _focus_city_name_input() -> void:",
-		"_city_input.editable = true",
+		"func _on_city_name_input_gui_input(event: InputEvent) -> void:",
+		"Focus synchronously",
+		"var user_pressed_field :="
 		"_city_input.grab_focus()",
 		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
 		"_city_submit.button_down.connect(_submit_city_name)",
