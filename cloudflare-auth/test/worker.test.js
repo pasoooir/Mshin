@@ -274,6 +274,7 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
       headers: { origin, cookie: "__Host-mshin_refresh=" + initialRefreshSecret }
     }), env);
     assert.equal(replayRefresh.status, 401, "a rotated refresh secret cannot be replayed");
+    assert.equal(replayRefresh.headers.get("set-cookie"), null, "a stale concurrent tab must not clear a newer rotated cookie");
 
     const replayResponse = await worker.fetch(new Request("https://api.example/v1/auth/google", {
       method: "POST",
