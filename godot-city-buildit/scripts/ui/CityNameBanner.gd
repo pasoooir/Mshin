@@ -97,7 +97,7 @@ func _draw() -> void:
 	var gold := Color("#E7CB91")
 	var cy := size.y * 0.57
 	for side in [-1.0, 1.0]:
-		var cx := size.x * (0.5 + side * 0.43)
+		var cx: float = size.x * (0.5 + float(side) * 0.43)
 		var diamond := PackedVector2Array([
 			Vector2(cx, cy - 4.0), Vector2(cx + 4.0 * side, cy),
 			Vector2(cx, cy + 4.0), Vector2(cx - 4.0 * side, cy)
