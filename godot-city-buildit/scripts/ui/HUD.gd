@@ -7502,7 +7502,6 @@ func _show_change_city_name() -> void:
 	input.focus_mode = Control.FOCUS_ALL
 	input.mouse_filter = Control.MOUSE_FILTER_STOP
 	input.virtual_keyboard_enabled = true
-	input.virtual_keyboard_show_on_focus = true
 	input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 	input.select_all_on_focus = false
 	input.caret_blink = true
