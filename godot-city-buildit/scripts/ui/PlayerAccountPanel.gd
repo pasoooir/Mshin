@@ -8,7 +8,9 @@ var _city_overlay: Control
 var _city_input: LineEdit
 var _city_error: Label
 var _city_submit: Button
+var _city_skip_button: Button
 var _city_submission_started := false
+var _city_name_skipped_for_session := false
 var _city_updates_were_enabled := false
 
 func _ready() -> void:
@@ -106,6 +108,7 @@ func _on_action_pressed() -> void:
 func _on_session_changed(_player_id: int, _authenticated: bool) -> void:
 	_refresh()
 	if not PlayerAccountManager.is_authenticated():
+		_city_name_skipped_for_session = false
 		_close_city_name_dialog()
 
 func _on_authentication_feedback(message: String, success: bool) -> void:
@@ -116,7 +119,7 @@ func _on_authentication_feedback(message: String, success: bool) -> void:
 		_action.text = "Sign out" if success and PlayerAccountManager.is_authenticated() else "Sign in with Google"
 
 func _show_city_name_dialog() -> void:
-	if not PlayerAccountManager.should_show_city_name_onboarding():
+	if _city_name_skipped_for_session or not PlayerAccountManager.should_show_city_name_onboarding():
 		return
 	if is_instance_valid(_city_overlay):
 		return
@@ -187,19 +190,22 @@ func _show_city_name_dialog() -> void:
 	modal_header.alignment = BoxContainer.ALIGNMENT_END
 	content.add_child(modal_header)
 
-	var close_button := Button.new()
-	close_button.name = "CityNameSkip"
-	close_button.text = "×"
-	close_button.tooltip_text = "Skip city name and enter the city"
-	close_button.custom_minimum_size = Vector2(42.0, 42.0) * ui_scale
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	close_button.add_theme_font_size_override("font_size", int(28 * ui_scale))
-	close_button.add_theme_color_override("font_color", Color("#344C60"))
-	close_button.add_theme_stylebox_override("normal", _city_secondary_button_style())
-	close_button.add_theme_stylebox_override("hover", _city_secondary_button_style(true))
-	close_button.pressed.connect(_skip_city_name_registration)
-	modal_header.add_child(close_button)
+	_city_skip_button = Button.new()
+	_city_skip_button.name = "CityNameSkip"
+	_city_skip_button.text = "×"
+	_city_skip_button.tooltip_text = "Skip city name and enter the city"
+	_city_skip_button.custom_minimum_size = Vector2(48.0, 48.0) * ui_scale
+	_city_skip_button.focus_mode = Control.FOCUS_NONE
+	_city_skip_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_city_skip_button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	_city_skip_button.disabled = false
+	_city_skip_button.add_theme_font_size_override("font_size", int(28 * ui_scale))
+	_city_skip_button.add_theme_color_override("font_color", Color("#344C60"))
+	_city_skip_button.add_theme_stylebox_override("normal", _city_secondary_button_style())
+	_city_skip_button.add_theme_stylebox_override("hover", _city_secondary_button_style(true))
+	_city_skip_button.add_theme_stylebox_override("pressed", _city_secondary_button_style(true))
+	_city_skip_button.pressed.connect(_skip_city_name_registration)
+	modal_header.add_child(_city_skip_button)
 
 	var eyebrow := Label.new()
 	eyebrow.text = "M S H I N   /   MAYOR REGISTRATION"
@@ -292,9 +298,10 @@ func _show_city_name_dialog() -> void:
 	_city_submit.text = "CREATE MY CITY"
 	_city_submit.custom_minimum_size = Vector2(0, 52 * ui_scale)
 	_city_submit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_city_submit.focus_mode = Control.FOCUS_ALL
+	_city_submit.focus_mode = Control.FOCUS_NONE
 	_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP
-	_city_submit.button_down.connect(_submit_city_name)
+	_city_submit.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	_city_submit.disabled = false
 	_city_submit.add_theme_font_size_override("font_size", int(15 * ui_scale))
 	_city_submit.add_theme_color_override("font_color", Color("#FFFFFF"))
 	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
@@ -305,21 +312,15 @@ func _show_city_name_dialog() -> void:
 
 
 func _skip_city_name_registration() -> void:
-	if _city_submission_started or not is_instance_valid(_city_overlay):
+	if not is_instance_valid(_city_overlay):
 		return
-	# Preserve the current city without inventing a city name. The per-player
-	# onboarding marker makes this an explicit one-time skip on this device.
-	if SaveManager.persistence_ready and not SaveManager.save_game():
-		if is_instance_valid(_city_error):
-			_city_error.text = "The city could not be saved. Please retry."
-			_city_error.add_theme_color_override("font_color", Color("#B43D36"))
-		return
-	if not PlayerAccountManager.mark_city_name_onboarding_completed():
-		if is_instance_valid(_city_error):
-			_city_error.text = "Could not save your choice. Please retry."
-			_city_error.add_theme_color_override("font_color", Color("#B43D36"))
-		return
+	# Skipping does not modify city data, so it must not depend on the gameplay
+	# save pipeline. Close immediately; persist the per-player choice best-effort.
+	_city_name_skipped_for_session = true
 	DisplayServer.virtual_keyboard_hide()
+	var marker_saved := PlayerAccountManager.mark_city_name_onboarding_completed()
+	if not marker_saved:
+		push_warning("City-name skip was applied for this session, but its persistent marker could not be saved.")
 	_refresh()
 	_close_city_name_dialog()
 
@@ -434,22 +435,29 @@ func _submit_city_name() -> void:
 		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
 
 func _on_city_name_registration_feedback(message: String, success: bool) -> void:
-	if not is_instance_valid(_city_error):
+	if not success:
+		if is_instance_valid(_city_error):
+			_city_error.text = message
+			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
 		return
-	_city_error.text = message
-	_city_error.add_theme_color_override("font_color", Color("#A8F0C5") if success else Color("#FFB7A8"))
-	if success:
-		if not GameManager.set_city_name(PlayerAccountManager.city_name):
+	# Registration can finish after the player has dismissed the modal. Apply
+	# the authoritative server name independently of whether the dialog exists.
+	if not GameManager.set_city_name(PlayerAccountManager.city_name):
+		push_error("The city name was registered remotely but could not be applied to the active city.")
+		if is_instance_valid(_city_error):
 			_city_error.text = "The city name was registered, but could not be applied to this city. Please retry."
 			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
-			return
-		if SaveManager.persistence_ready and not SaveManager.save_game():
+		return
+	if SaveManager.persistence_ready and not SaveManager.save_game():
+		push_error("The city name was registered remotely, but the local city save failed.")
+		if is_instance_valid(_city_error):
 			_city_error.text = "Your city name is registered, but the local city save failed. Please retry."
 			_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
-			return
-		PlayerAccountManager.mark_city_name_onboarding_completed()
-		_refresh()
-		_close_city_name_dialog()
+		return
+	PlayerAccountManager.mark_city_name_onboarding_completed()
+	_city_name_skipped_for_session = false
+	_refresh()
+	_close_city_name_dialog()
 
 func _suspend_world_feedback_for_city_entry() -> void:
 	var scene := get_tree().current_scene
@@ -477,4 +485,5 @@ func _close_city_name_dialog() -> void:
 	_city_input = null
 	_city_error = null
 	_city_submit = null
+	_city_skip_button = null
 	_restore_world_feedback_after_city_entry()
