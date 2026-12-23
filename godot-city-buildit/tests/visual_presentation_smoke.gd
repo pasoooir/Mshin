@@ -1,6 +1,7 @@
 extends Node
 
 const WorldPresentationScript = preload("res://scripts/world/WorldPresentation.gd")
+const HUDScript = preload("res://scripts/ui/HUD.gd")
 const RoadSystemScript = preload("res://scripts/systems/RoadSystem.gd")
 const PlacementGeometryScript = preload("res://scripts/systems/BuildingPlacementGeometry.gd")
 const HighwaySystemScript = preload("res://scripts/world/roads/HighwaySystem.gd")
@@ -61,6 +62,18 @@ func _release_main_instance(instance: Node) -> void:
 
 
 func _ready() -> void:
+	var compact_landscape_scale := HUDScript.responsive_scale_for_viewport(Vector2(800.0, 360.0))
+	var standard_landscape_scale := HUDScript.responsive_scale_for_viewport(Vector2(854.0, 480.0))
+	var desktop_scale := HUDScript.responsive_scale_for_viewport(Vector2(1280.0, 720.0))
+	if not is_equal_approx(compact_landscape_scale, 0.62) or not is_equal_approx(standard_landscape_scale, 2.0 / 3.0) or not is_equal_approx(desktop_scale, 1.0):
+		push_error("[VisualPresentationSmoke] Landscape HUD scaling must use the available viewport height instead of forcing oversized 0.90 controls")
+		get_tree().quit(1)
+		return
+	var project_settings := FileAccess.get_file_as_string("res://project.godot")
+	if not project_settings.contains("window/handheld/orientation=0"):
+		push_error("[VisualPresentationSmoke] Mobile project orientation must be SCREEN_LANDSCAPE (0)")
+		get_tree().quit(1)
+		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	for toolbar_contract in [
 		"var width := 116.0 * scale_factor",
@@ -69,6 +82,8 @@ func _ready() -> void:
 		"Vector2(toolbar_width, 104.0 * _ui_scale)",
 		"toolbar.anchor_bottom = 1.0",
 		"var bottom_offset := -120.0 * scale_factor",
+		"static func responsive_scale_for_viewport(viewport_size: Vector2) -> float:",
+		"return clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.62, 1.20)",
 		"bottom_offset = submenu_control.offset_top - 8.0 * scale_factor",
 		"submenu_control.visible",
 		"submenu_scroll.show()\n\t_apply_responsive_layout()",
