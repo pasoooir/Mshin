@@ -121,13 +121,14 @@ const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = res
 let partitionedRefreshCookieObserved = false;
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/refresh', async route => {
   const cookie = route.request().headers()['cookie'] || '';
+  const requestOrigin = route.request().headers()['origin'] || 'https://pasoooir.github.io';
   if (cookie.includes('synthetic-refresh-cookie')) {
     partitionedRefreshCookieObserved = true;
     await route.fulfill({
       status: 200,
       headers: {
         'content-type': 'application/json',
-        'access-control-allow-origin': 'https://pasoooir.github.io',
+        'access-control-allow-origin': requestOrigin,
         'access-control-allow-credentials': 'true',
         'set-cookie': '__Host-mshin_refresh=synthetic-refresh-cookie-rotated; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=None; Partitioned'
       },
@@ -139,11 +140,12 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/ref
 });
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
   const request = route.request();
+  const requestOrigin = request.headers()['origin'] || 'https://pasoooir.github.io';
   if (request.method() === 'OPTIONS') {
     await route.fulfill({
       status: 204,
       headers: {
-        'access-control-allow-origin': 'https://pasoooir.github.io',
+        'access-control-allow-origin': requestOrigin,
         'access-control-allow-credentials': 'true',
         'access-control-allow-methods': 'POST',
         'access-control-allow-headers': 'content-type, accept'
