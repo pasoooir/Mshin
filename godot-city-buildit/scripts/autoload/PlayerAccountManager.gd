@@ -713,8 +713,8 @@ func _launch_google_sign_in_with_nonce(client_id: String, request_nonce: String,
 		const clientId = %s;
 		const nonce = %s;
 		const shouldAutoSelect = %s;
-		const callback = function (credential) {
-			try { window.mshinGoogleCredentialCallback(credential || null, nonce, null, 0); }
+		const callback = function (credential, accessToken, userId) {
+			try { window.mshinGoogleCredentialCallback(credential || null, nonce, accessToken || null, userId || 0); }
 			finally {
 				const overlay = document.getElementById("mshin-google-signin-overlay");
 				if (overlay) overlay.remove();
