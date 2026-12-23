@@ -354,7 +354,7 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 	_city_input.focus_mode = Control.FOCUS_ALL
 	# Keep the launcher/game fullscreen state untouched. The HTML export has
 	# experimental_virtual_keyboard enabled; request the mobile keyboard directly
-	# from this user gesture instead of calling document.exitFullscreen().
+	# from this user gesture without changing the fullscreen state.
 	_city_input.grab_focus()
 	_city_input.set_caret_column(_city_input.text.length())
 	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
