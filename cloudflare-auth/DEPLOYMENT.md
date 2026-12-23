@@ -1,13 +1,13 @@
 # Mshin Cloudflare API deployment
 
-The game remains hosted on GitHub Pages. Cloudflare Workers now runs the authenticated profile and player-market API; the private GitHub repository remains the only store for player and market JSON. D1 stores a SHA-256 hash of Google's stable subject mapped to a numeric player ID, plus short-lived hashes of one-time login nonces. It never stores Google email addresses.
+The game remains hosted on GitHub Pages. Cloudflare Workers now runs the authenticated profile and player-market API; the private GitHub repository remains the only store for player and market JSON. D1 stores a SHA-256 hash of Google's stable subject mapped to a numeric player ID, short-lived hashes of one-time login nonces, and hashes of rotating refresh-session secrets. It never stores Google email addresses or raw refresh secrets.
 
 ## Provisioned resources
 
 - Worker name: `mshin-player-auth`
 - D1 database: `mshin-player-identities`
 - D1 location: EU jurisdiction (created in EEUR)
-- D1 schema: `player_identities(player_id, google_subject_hash, created_at)` and one-time `auth_nonces(nonce_hash, expires_at)`
+- D1 schema: `player_identities(player_id, google_subject_hash, created_at)`, one-time `auth_nonces(nonce_hash, expires_at)`, and `refresh_sessions(token_hash, player_id, expires_at, created_at)`
 - Worker URL: `https://mshin-player-auth.pasoooir-erp.workers.dev`
 - Initial D1 sequence is set to `100000`; first and second distinct Google identities receive player IDs `100001` and `100002` respectively.
 - JSON repository: `pasoooir/mshin-player-data` (private, branch `main`)
@@ -41,14 +41,16 @@ npx wrangler deploy
 
 - `GET /healthz` — Worker process health.
 - `GET /v1/auth/nonce` — issues a cryptographically random, single-use five-minute nonce stored only as a SHA-256 hash in D1.
-- `POST /v1/auth/google` — validates Google ID token, nonce, issuer, audience, signature and expiry; consumes the nonce exactly once; maps the SHA-256 Google subject hash to a numeric player ID in D1; returns a short-lived Mshin bearer token.
+- `POST /v1/auth/google` — validates Google ID token, nonce, issuer, audience, signature and expiry; consumes the nonce exactly once; maps the SHA-256 Google subject hash to a numeric player ID in D1; returns a short-lived Mshin bearer token and sets a rotating `HttpOnly; Secure; SameSite=None; Partitioned` refresh cookie.
+- `POST /v1/auth/refresh` — rotates the hashed refresh session and returns a fresh 24-hour bearer token. The cookie uses a 365-day sliding inactivity window, renewed on each successful restore; it is not an immortal credential.
+- `POST /v1/auth/logout` — revokes the current refresh session and expires the cookie.
 - `GET /v1/profile` and `PUT /v1/profile` — read/write only the authenticated player's JSON.
 - `GET /v1/market` and `GET /v1/market/mine` — list active offers and the current player's offers.
 - `POST /v1/market/list` — reserve seller inventory and create an offer.
 - `POST /v1/market/:listing_id/buy` — transfer goods and Simoleons once.
 - `POST /v1/market/:listing_id/cancel` — cancel an active offer and release reserved inventory.
 
-The API derives the player ID from a verified bearer token. It never accepts a client-supplied player ID for data selection. Player profiles reject email fields recursively. The GitHub token stays server-side in Worker Secrets. The Godot web build now has a Google sign-in panel and obtains a one-time nonce before opening Google Identity Services; the Google Web Client ID must be the same in `wrangler.toml` and `godot-city-buildit/project.godot` (`mshin/account/google_client_id`). The game API/Auth URLs are preconfigured to the Worker URL above.
+The browser launcher sends auth and refresh requests with \`credentials: include\`; the cookie is host-only, HttpOnly, Secure, partitioned for the GitHub Pages top-level site, and never exposed to Godot JavaScript. The refresh secret is stored only as a SHA-256 hash in D1 and rotated atomically on every use. A 365-day inactivity expiry slides forward after each successful refresh; browser cookie policies, explicit logout, or clearing site data can still end the session. If the browser does not support partitioned cookies or blocks them, Google sign-in remains the fallback. The API derives the player ID from a verified bearer token. It never accepts a client-supplied player ID for data selection. Player profiles reject email fields recursively. The GitHub token stays server-side in Worker Secrets. The Godot web build now has a Google sign-in panel and obtains a one-time nonce before opening Google Identity Services; the Google Web Client ID must be the same in `wrangler.toml` and `godot-city-buildit/project.godot` (`mshin/account/google_client_id`). The game API/Auth URLs are preconfigured to the Worker URL above.
 
 ## Consistency and operating limits
 
