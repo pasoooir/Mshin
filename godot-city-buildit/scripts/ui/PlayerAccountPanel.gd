@@ -325,6 +325,15 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 		""")
 	_city_input.grab_focus()
 	_city_input.set_caret_column(_city_input.text.length())
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		DisplayServer.virtual_keyboard_show(
+			_city_input.text,
+			_city_input.get_global_rect(),
+			DisplayServer.KEYBOARD_TYPE_DEFAULT,
+			15,
+			_city_input.caret_column,
+			_city_input.caret_column
+		)
 
 func _city_card_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
