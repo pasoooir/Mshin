@@ -64,8 +64,7 @@ function normalizeCityName(value) {
   if (typeof value !== "string") return null;
   const name = value.normalize("NFC").trim().replace(/\s+/gu, " ");
   const length = Array.from(name).length;
-  if (length < 3 || length > 24 || !/^[\p{L}\p{N} _'-]+$/u.test(name) ||
-      !/\p{L}/u.test(name) || !/\p{N}/u.test(name)) return null;
+  if (length < 1 || length > 15) return null;
   return { name, key: name.toLocaleLowerCase("en-US") };
 }
 
@@ -152,7 +151,7 @@ export class MshinApiCoordinator {
           const normalized = normalizeCityName(body.city_name);
           if (!normalized) return jsonResponse(400, {
             error: "invalid_city_name",
-            message: "City name must be 3–24 characters and include at least one letter and one number."
+            message: "City name must contain 1–15 characters."
           });
           const current = await readProfile(playerId);
           const currentName = typeof current.city_name === "string" ? current.city_name : "";
