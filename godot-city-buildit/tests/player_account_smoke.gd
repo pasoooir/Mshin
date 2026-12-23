@@ -13,6 +13,15 @@ func _run() -> void:
 		push_error("[PlayerAccountSmoke] Required autoload is missing.")
 		quit(1)
 		return
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	if not hud_source.contains("call_deferred(\"_restart_after_account_sign_out\")") or not hud_source.contains("func _restart_after_account_sign_out()") or not hud_source.contains("get_tree().reload_current_scene()"):
+		push_error("[PlayerAccountSmoke] Successful settings sign-out does not restart the game scene.")
+		quit(1)
+		return
+	if not hud_source.contains("var logout_ok: bool = await PlayerAccountManager.logout()") or not hud_source.contains("if not logout_ok:"):
+		push_error("[PlayerAccountSmoke] Sign-out must preserve the authenticated session when cloud save fails.")
+		quit(1)
+		return
 	account._activate_session({"user_id": 990001, "access_token": "test-token-a"}, "admin")
 	var path_a: String = save_manager.get_active_save_path()
 	if str(audio.get("settings_path")) != "user://players/990001/audio_settings.cfg" or str(haptics.get("settings_path")) != "user://players/990001/haptics_settings.cfg" or str(graphics.get("settings_path")) != "user://players/990001/graphics_settings.cfg":
