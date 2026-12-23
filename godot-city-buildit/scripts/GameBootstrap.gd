@@ -77,7 +77,7 @@ func _restore_city() -> void:
 		# nonce request and Google Identity Services initialization continue after
 		# this message, without holding the login UI behind network latency.
 		JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-login-ready'}, window.location.origin);")
-		PlayerAccountManager.begin_google_sign_in(false)
+		PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())
 	# The authenticated callback completes the remaining 30% and reveals the city.
 	# Start the cinematic fly-in only after account/save restoration.
 	var camera_controller := get_node_or_null("CameraRig")

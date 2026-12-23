@@ -44,6 +44,14 @@ func _set_google_auto_sign_in(enabled: bool) -> void:
 	if error != OK:
 		push_warning("Could not save Google sign-in preference: %s" % error)
 
+func should_auto_sign_in() -> bool:
+	# Remember only the user's opt-in to Google's own silent account selection.
+	# Never persist Google ID tokens or Mshin bearer credentials in browser storage.
+	var preferences := ConfigFile.new()
+	if preferences.load("user://account_session.cfg") != OK:
+		return false
+	return bool(preferences.get_value("account", "google_auto_sign_in", false))
+
 func _has_completed_guest_city_migration() -> bool:
 	var preferences := ConfigFile.new()
 	if preferences.load("user://account_session.cfg") != OK:
