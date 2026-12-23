@@ -914,7 +914,7 @@ func _test_startup_loading_contract() -> void:
 	var graphics_source := FileAccess.get_file_as_string("res://scripts/autoload/GraphicsSettingsManager.gd")
 	_check(world_source.contains("signal presentation_ready") and world_source.contains("await _yield_startup_frame(") and world_source.contains("_mark_presentation_ready()"), "Procedural world construction must yield between startup batches and expose a completion signal.")
 	var account_source := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
-	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("mshin-login-ready") and bootstrap_source.contains("PlayerAccountManager.begin_google_sign_in(false)"), "Web loading must finish world preparation before opening the Google login gate.")
+	_check(bootstrap_source.contains("await world_presentation.presentation_ready") and bootstrap_source.contains("JavaScriptBridge.eval") and bootstrap_source.contains("mshin-login-ready") and bootstrap_source.contains("PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())"), "Web loading must finish world preparation before opening the Google login gate.")
 	var camera_source := FileAccess.get_file_as_string("res://scripts/systems/CameraController.gd")
 	var login_ready_index := bootstrap_source.find("mshin-login-ready")
 	var startup_intro_index := bootstrap_source.find("camera_controller.play_startup_intro()")

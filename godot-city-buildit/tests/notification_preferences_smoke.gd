@@ -372,6 +372,14 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City registration must scroll vertically without horizontal overflow.")
 		quit(1)
 		return
+	if not city_name_input.editable or city_name_input.focus_mode != Control.FOCUS_ALL or city_name_input.mouse_filter != Control.MOUSE_FILTER_STOP or not city_name_input.caret_blink:
+		push_error("[NotificationPreferencesSmoke] City name input must be editable, touch-focusable, show a blinking caret and open the mobile keyboard on focus.")
+		quit(1)
+		return
+	if city_name_input.get_theme_color("caret_color").a <= 0.0 or city_name_input.get_theme_color("font_color").a <= 0.0 or city_name_input.get_theme_stylebox("focus").get_border_width(SIDE_LEFT) < 2:
+		push_error("[NotificationPreferencesSmoke] City name input must expose a visible caret, readable text and a strong focus border.")
+		quit(1)
+		return
 	if city_name_input.max_length != 28:
 		push_error("[NotificationPreferencesSmoke] City name must enforce its 28-character limit.")
 		quit(1)

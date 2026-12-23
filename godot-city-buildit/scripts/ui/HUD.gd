@@ -7486,19 +7486,38 @@ func _show_change_city_name() -> void:
 	description.add_theme_color_override("font_color", Color("#C4DDED"))
 	content.add_child(description)
 
+	var field_label := Label.new()
+	field_label.name = "CityNameFieldLabel"
+	field_label.text = "CITY NAME"
+	field_label.add_theme_font_size_override("font_size", _settings_font_size(13))
+	field_label.add_theme_color_override("font_color", Color("#B9D7E8"))
+	content.add_child(field_label)
+
 	var input := LineEdit.new()
 	input.name = "CityNameInput"
 	input.text = GameManager.city_name
 	input.max_length = 28
-	input.placeholder_text = "Enter your city name"
-	input.custom_minimum_size = Vector2(0, 54)
-	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	input.add_theme_font_size_override("font_size", _settings_font_size(20))
-	input.add_theme_color_override("font_color", Color("#142B45"))
-	input.add_theme_stylebox_override("normal", _settings_action_style(Color("#F0FAFF")))
-	input.add_theme_stylebox_override("focus", _settings_action_style(Color("#FFFFFF")))
+	input.placeholder_text = "Tap here to enter your city name"
+	input.editable = true
+	input.focus_mode = Control.FOCUS_ALL
+	input.mouse_filter = Control.MOUSE_FILTER_STOP
+	input.virtual_keyboard_enabled = true
 	input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
+	input.select_all_on_focus = false
+	input.caret_blink = true
+	input.caret_blink_interval = 0.55
+	input.custom_minimum_size = Vector2(0, 64)
+	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	input.add_theme_font_size_override("font_size", _settings_font_size(21))
+	input.add_theme_color_override("font_color", Color("#142B45"))
+	input.add_theme_color_override("font_placeholder_color", Color("#758A9A"))
+	input.add_theme_color_override("caret_color", Color("#007FAE"))
+	input.add_theme_color_override("selection_color", Color("#B9E9FF"))
+	input.add_theme_color_override("font_selected_color", Color("#102B40"))
+	input.add_theme_stylebox_override("normal", _city_name_input_style(false))
+	input.add_theme_stylebox_override("focus", _city_name_input_style(true))
 	content.add_child(input)
+	input.gui_input.connect(_on_city_name_input_gui_input.bind(input, form_scroll))
 	input.focus_entered.connect(func() -> void:
 		form_scroll.call_deferred("ensure_control_visible", input)
 	)
@@ -7558,10 +7577,36 @@ func _show_change_city_name() -> void:
 	modal_layer.modulate.a = 0.0
 	var entrance := modal_layer.create_tween()
 	entrance.tween_property(modal_layer, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	# Focus synchronously inside the button's user-gesture event. Deferring
-	# focus can lose the browser's mobile virtual-keyboard activation context.
+	# Leave the field visibly idle until the player taps it. This avoids
+	# opening a mobile keyboard behind the modal animation and lets the first
+	# tap place the caret exactly where the player touched.
+
+
+func _on_city_name_input_gui_input(event: InputEvent, input: LineEdit, form_scroll: ScrollContainer) -> void:
+	var pressed := false
+	if event is InputEventMouseButton:
+		pressed = event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	elif event is InputEventScreenTouch:
+		pressed = event.pressed
+	if not pressed or not is_instance_valid(input):
+		return
+	input.editable = true
 	input.grab_focus()
-	input.select_all()
+	if is_instance_valid(form_scroll):
+		form_scroll.call_deferred("ensure_control_visible", input)
+
+
+func _city_name_input_style(focused: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#FFFFFF")
+	style.border_color = Color("#0789B8") if focused else Color("#AFC4D2")
+	style.set_border_width_all(3 if focused else 1)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	return style
 
 
 func _close_city_registration_modal(modal_layer: Control) -> void:

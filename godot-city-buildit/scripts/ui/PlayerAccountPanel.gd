@@ -213,7 +213,7 @@ func _show_city_name_dialog() -> void:
 	_city_input.custom_minimum_size = Vector2(0, 56.0 * ui_scale)
 	_city_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_city_input.clear_button_enabled = true
-	_city_input.virtual_keyboard_show_on_focus = true
+	_city_input.virtual_keyboard_enabled = true
 	_city_input.gui_input.connect(_on_city_name_input_gui_input)
 	_city_input.add_theme_font_size_override("font_size", int(19 * ui_scale))
 	_city_input.add_theme_color_override("font_color", Color("#172536"))
@@ -301,7 +301,7 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 	# Do not grab focus when the modal opens: mobile browsers only show the
 	# virtual keyboard in response to a real user gesture. Focus synchronously
 	# while the pointer/touch gesture is still active.
-	var user_pressed_field := (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed)
+	var user_pressed_field: bool = (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed)
 	if not user_pressed_field or not is_instance_valid(_city_input) or not _city_input.is_visible_in_tree():
 		return
 	_city_input.editable = true

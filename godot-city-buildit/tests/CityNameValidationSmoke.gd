@@ -48,7 +48,7 @@ func _run_validation() -> void:
 		"_restore_world_feedback_after_city_entry()",
 		"_city_input.focus_mode = Control.FOCUS_ALL",
 		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
-		"_city_input.virtual_keyboard_show_on_focus = true",
+		"_city_input.virtual_keyboard_enabled = true",
 		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
 		"func _on_city_name_input_gui_input(event: InputEvent) -> void:",
 		"user_pressed_field",
