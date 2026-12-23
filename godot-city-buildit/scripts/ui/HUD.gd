@@ -6470,10 +6470,19 @@ func _on_settings_account_action_pressed() -> void:
 		if is_instance_valid(_settings_account_status):
 			_settings_account_status.text = "Saving your city before sign-out…"
 		var logout_ok: bool = await PlayerAccountManager.logout()
-		_refresh_settings_account_section()
-		_settings_account_action.disabled = false
-		if not logout_ok and is_instance_valid(_settings_account_status):
-			_settings_account_status.text = "Cloud sync failed. You are still signed in; retry when online."
+		if not logout_ok:
+			_refresh_settings_account_section()
+			_settings_account_action.disabled = false
+			if is_instance_valid(_settings_account_status):
+				_settings_account_status.text = "Cloud sync failed. You are still signed in; retry when online."
+			return
+		# logout() has saved the authenticated city, disabled Google auto-select,
+		# cleared the Mshin bearer session, and switched SaveManager to the guest
+		# save. Reload the scene so no authenticated HUD/city state survives.
+		if is_instance_valid(_settings_account_status):
+			_settings_account_status.text = "Signed out. Restarting Mshin…"
+		_close_settings_panel()
+		call_deferred("_restart_after_account_sign_out")
 		return
 	_settings_account_action.disabled = true
 	var sign_in_started := PlayerAccountManager.begin_google_sign_in()
@@ -6485,6 +6494,12 @@ func _on_settings_account_action_pressed() -> void:
 		return
 	if is_instance_valid(_settings_account_status):
 		_settings_account_status.text = "Connecting to Google securely…"
+
+
+func _restart_after_account_sign_out() -> void:
+	if get_tree().current_scene == null:
+		return
+	get_tree().reload_current_scene()
 
 func _on_settings_account_session_changed(_player_id: int, authenticated: bool) -> void:
 	_update_settings_login_indicator()
