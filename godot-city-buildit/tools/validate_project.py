@@ -1696,6 +1696,15 @@ for contract in ["func should_auto_sign_in() -> bool:", '"google_auto_sign_in"']
     if contract not in player_account_manager_source:
         errors.append(f"Persistent Google sign-in preference is missing: {contract}")
 for contract in [
+    "call_deferred(\"_request_persistent_session_restore\", client_id)",
+    "func _request_persistent_session_restore(client_id: String) -> void:",
+    "func _on_session_restore_response(args: Array) -> void:",
+    "mshin-session-resume-response",
+    "session_access_token: String =",
+]:
+    if contract not in player_account_manager_source:
+        errors.append(f"Persistent refresh-cookie session restore is missing: {contract}")
+for contract in [
     "const loadIdentity = function () {",
     'loader.dataset.mshinLoadState = "loading";',
     'loader.dataset.mshinLoadState = "failed";',
@@ -1735,6 +1744,12 @@ for contract in [
 launcher_source = (ROOT / "web/launcher.html").read_text(encoding="utf-8")
 for contract in [
     "identity-credentials-get",
+    "mshin-session-resume-request",
+    "mshin-session-resume-response",
+    "mshin-session-logout",
+    "'/v1/auth/refresh'",
+    "'/v1/auth/google'",
+    "credentials: 'include'",
     "frame.allowFullscreen = false",
     "frame.allowFullscreen = true",
     "fullscreen 'none'",
@@ -1777,6 +1792,16 @@ for contract in [
 if 'id="direct-link"' in launcher_source or "OPEN GAME DIRECTLY" in launcher_source:
     errors.append("The launcher must not expose a guest/direct-play bypass around mandatory Google sign-in.")
 bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
+worker_source = (ROOT.parent / "cloudflare-auth/src/worker.js").read_text(encoding="utf-8")
+for contract in [
+    "HttpOnly; SameSite=None; Partitioned",
+    "REFRESH_TTL_SECONDS = 60 * 60 * 24 * 365",
+    "UPDATE refresh_sessions SET token_hash",
+    'url.pathname === "/v1/auth/refresh"',
+    'url.pathname === "/v1/auth/logout"',
+]:
+    if contract not in worker_source:
+        errors.append(f"Secure sliding refresh-cookie Worker contract is missing: {contract}")
 for contract in [
     "PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())",
     "StartupProfiler.mark_ready()",

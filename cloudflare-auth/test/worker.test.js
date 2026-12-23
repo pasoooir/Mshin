@@ -144,6 +144,7 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
 
   const nonces = new Map();
   const identities = new Map();
+  const refreshSessions = new Map();
   let nextPlayerId = 100001;
   const database = {
     prepare(sql) {
@@ -174,12 +175,27 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
                 if (!identities.has(values[0])) identities.set(values[0], nextPlayerId++);
                 return { meta: { changes: 1 } };
               }
+              if (sql.startsWith("INSERT INTO refresh_sessions")) {
+                refreshSessions.set(values[0], { player_id: values[1], expires_at: values[2], created_at: values[3] });
+                return { meta: { changes: 1 } };
+              }
+              if (sql.startsWith("DELETE FROM refresh_sessions")) {
+                const existed = refreshSessions.delete(values[0]);
+                return { meta: { changes: existed ? 1 : 0 } };
+              }
               throw new Error("unexpected_sql: " + sql);
             },
             async first() {
               if (sql.startsWith("SELECT player_id FROM player_identities")) {
                 const playerId = identities.get(values[0]);
                 return playerId ? { player_id: playerId } : null;
+              }
+              if (sql.startsWith("UPDATE refresh_sessions SET token_hash")) {
+                const previous = refreshSessions.get(values[2]);
+                if (!previous || previous.expires_at <= values[3]) return null;
+                refreshSessions.delete(values[2]);
+                refreshSessions.set(values[0], { player_id: previous.player_id, expires_at: values[1], created_at: previous.created_at });
+                return { player_id: previous.player_id };
               }
               throw new Error("unexpected_sql: " + sql);
             }
@@ -232,6 +248,33 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
     assert.equal(login.token_type, "Bearer");
     assert.equal(login.expires_in, 86400);
     assert.equal(typeof login.access_token, "string");
+    const initialCookie = loginResponse.headers.get("set-cookie") || "";
+    assert.match(initialCookie, /^__Host-mshin_refresh=[A-Za-z0-9_-]{40,60};/);
+    assert.match(initialCookie, /HttpOnly/);
+    assert.match(initialCookie, /Secure/);
+    assert.match(initialCookie, /SameSite=None/);
+    assert.match(initialCookie, /Partitioned/);
+    assert.match(loginResponse.headers.get("access-control-allow-credentials") || "", /true/);
+    const initialRefreshSecret = initialCookie.split(";")[0].split("=")[1];
+
+    const refreshResponse = await worker.fetch(new Request("https://api.example/v1/auth/refresh", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-mshin_refresh=" + initialRefreshSecret }
+    }), env);
+    assert.equal(refreshResponse.status, 200);
+    const refreshed = await refreshResponse.json();
+    assert.equal(refreshed.user_id, 100001);
+    const rotatedCookie = refreshResponse.headers.get("set-cookie") || "";
+    assert.match(rotatedCookie, /Partitioned/);
+    const rotatedSecret = rotatedCookie.split(";")[0].split("=")[1];
+    assert.notEqual(rotatedSecret, initialRefreshSecret);
+
+    const replayRefresh = await worker.fetch(new Request("https://api.example/v1/auth/refresh", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-mshin_refresh=" + initialRefreshSecret }
+    }), env);
+    assert.equal(replayRefresh.status, 401, "a rotated refresh secret cannot be replayed");
+    assert.equal(replayRefresh.headers.get("set-cookie"), null, "a stale concurrent tab must not clear a newer rotated cookie");
 
     const replayResponse = await worker.fetch(new Request("https://api.example/v1/auth/google", {
       method: "POST",
@@ -241,6 +284,18 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
     assert.equal(replayResponse.status, 401);
     assert.equal((await replayResponse.json()).error, "invalid_nonce");
     assert.equal(identities.size, 1);
+
+    const logoutResponse = await worker.fetch(new Request("https://api.example/v1/auth/logout", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-mshin_refresh=" + rotatedSecret }
+    }), env);
+    assert.equal(logoutResponse.status, 200);
+    assert.match(logoutResponse.headers.get("set-cookie") || "", /Max-Age=0/);
+    const afterLogoutRefresh = await worker.fetch(new Request("https://api.example/v1/auth/refresh", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-mshin_refresh=" + rotatedSecret }
+    }), env);
+    assert.equal(afterLogoutRefresh.status, 401);
 
     let routedPlayerId = null;
     const profileResponse = await worker.fetch(new Request("https://api.example/v1/profile", {

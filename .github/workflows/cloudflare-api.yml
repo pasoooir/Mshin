@@ -99,6 +99,21 @@ jobs:
             throw new Error('Google auth route did not reject a malformed ID token safely: HTTP ' + invalidLogin.status);
           }
 
+          const refreshPreflight = await fetch(base + '/v1/auth/refresh', {
+            method: 'OPTIONS',
+            headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' }
+          });
+          if (refreshPreflight.status !== 204 ||
+              refreshPreflight.headers.get('access-control-allow-credentials') !== 'true') {
+            throw new Error('Refresh-cookie credentialed CORS preflight failed: HTTP ' + refreshPreflight.status + ', ACAO=' + refreshPreflight.headers.get('access-control-allow-origin') + ', ACAC=' + refreshPreflight.headers.get('access-control-allow-credentials'));
+          }
+          const missingRefresh = await fetch(base + '/v1/auth/refresh', {
+            method: 'POST', headers: { Origin: origin }
+          });
+          if (missingRefresh.status !== 401) {
+            throw new Error('Refresh endpoint must reject requests without a refresh cookie');
+          }
+
           const unauthorizedProfile = await fetch(base + '/v1/profile', { headers: { Origin: origin } });
           const unauthorizedProfileBody = await unauthorizedProfile.json();
           if (unauthorizedProfile.status !== 401 || unauthorizedProfileBody.error !== 'unauthorized') {

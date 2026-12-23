@@ -88,7 +88,7 @@ await page.addInitScript(() => {
         button.textContent = 'Continue with Google (CI)';
         button.addEventListener('click', () => {
           window.__mshinGoogleBridgeDiagnostics.mockButtonClicked = true;
-          authConfig?.callback?.({ credential: 'synthetic-google-id-token' });
+          authConfig?.callback?.({ credential: 'synthetic-google-id-token-' + 'x'.repeat(160) });
           window.__mshinGoogleBridgeDiagnostics.mockCallbackReturned = true;
         });
         target.appendChild(button);
@@ -118,6 +118,56 @@ let nonceRequestSeen = false;
 let markNonceRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
+let partitionedRefreshCookieObserved = false;
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/refresh', async route => {
+  const cookie = route.request().headers()['cookie'] || '';
+  const requestOrigin = route.request().headers()['origin'] || 'https://pasoooir.github.io';
+  if (cookie.includes('synthetic-refresh-cookie')) {
+    partitionedRefreshCookieObserved = true;
+    await route.fulfill({
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+        'access-control-allow-origin': requestOrigin,
+        'access-control-allow-credentials': 'true',
+        'set-cookie': '__Host-mshin_refresh=synthetic-refresh-cookie-rotated; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=None; Partitioned'
+      },
+      body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-refreshed-access-token', token_type: 'Bearer', expires_in: 86400 })
+    });
+    return;
+  }
+  await route.fulfill({ status: 401, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'session_expired' }) });
+});
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
+  const request = route.request();
+  const requestOrigin = request.headers()['origin'] || 'https://pasoooir.github.io';
+  console.log('[CI auth mock]', request.method(), request.url(), requestOrigin);
+  if (request.method() === 'OPTIONS') {
+    await route.fulfill({
+      status: 204,
+      headers: {
+        'access-control-allow-origin': requestOrigin,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-methods': 'POST',
+        'access-control-allow-headers': 'content-type, accept'
+      }
+    });
+    return;
+  }
+  if (request.method() !== 'POST' || !request.headers()['content-type']?.includes('application/json')) {
+    throw new Error('Google exchange must be a JSON POST from the launcher');
+  }
+  await route.fulfill({
+    status: 200,
+    headers: {
+      'content-type': 'application/json',
+      'access-control-allow-origin': requestOrigin,
+      'access-control-allow-credentials': 'true',
+      'set-cookie': '__Host-mshin_refresh=synthetic-refresh-cookie; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=None; Partitioned'
+    },
+    body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-access-token-for-browser-acceptance', token_type: 'Bearer', expires_in: 86400 })
+  });
+});
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
   if (route.request().frame() !== page.mainFrame()) {
     throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
@@ -177,7 +227,6 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   await page.evaluate(() => {
     const frame = document.getElementById('game-frame');
     frame.contentWindow.mshinCompleteAuthenticatedLoading();
-    document.getElementById('mshin-google-signin-overlay')?.remove();
     window.dispatchEvent(new MessageEvent('message', {
       data: { type: 'mshin-authenticated' },
       origin: location.origin,
@@ -189,7 +238,9 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     return frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
       && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 30000, polling: 100 });
-  stageLog('reload: authenticated city splash removed');
+  const overlayStillVisible = await page.locator('#mshin-google-signin-overlay').count();
+  if (overlayStillVisible !== 0) throw new Error('Authenticated session restore left the Google sign-in overlay visible');
+  stageLog('reload: authenticated city splash and sign-in overlay removed');
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The player must explicitly press Play before the game iframe is revealed.
@@ -332,12 +383,47 @@ await page.locator('#mshin-google-render-button button').click({ timeout: 10000 
 await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockButtonClicked === true, null, { timeout: 5000, polling: 50 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
-  return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
+  const credential = frame?.contentWindow?.__mshinGoogleBridgeResult?.credential || '';
+  return credential.startsWith('synthetic-google-id-token-') && credential.length > 100;
 }, null, { timeout: 15000, polling: 100 });
 const bridgeResponse = await page.evaluate(() => document.getElementById('game-frame')?.contentWindow?.__mshinGoogleBridgeResult);
-if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
-  throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
+if (!bridgeResponse || !String(bridgeResponse.credential || '').startsWith('synthetic-google-id-token-') || String(bridgeResponse.credential || '').length <= 100 ||
+    String(bridgeResponse.nonce || '').length !== 43 ||
+    bridgeResponse.accessToken !== 'synthetic-mshin-access-token-for-browser-acceptance' ||
+    bridgeResponse.userId !== 100001) {
+  throw new Error('Top-level Google chooser did not exchange the credential and return a player session to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
+const refreshCookieProbe = await page.evaluate(async () => {
+  const frame = document.getElementById('game-frame');
+  return await new Promise(resolve => {
+    const requestId = '123456789_987654321';
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      frame.contentWindow.removeEventListener('message', receiveSession);
+      resolve(result);
+    };
+    const receiveSession = event => {
+      if (event.source !== window.parent || event.origin !== location.origin) return;
+      const data = event.data;
+      if (!data || data.type !== 'mshin-session-resume-response' || data.requestId !== requestId) return;
+      finish({
+        status: data.accessToken === 'synthetic-refreshed-access-token' ? 200 : 401,
+        userId: Number(data.userId || 0),
+        accessToken: data.accessToken || null
+      });
+    };
+    frame.contentWindow.addEventListener('message', receiveSession);
+    frame.contentWindow.eval('window.parent.postMessage(' + JSON.stringify({ type: 'mshin-session-resume-request', requestId }) + ', window.location.origin);');
+    setTimeout(() => finish({ status: 0, userId: 0, timeout: true }), 5000);
+  });
+});
+if (refreshCookieProbe.status !== 200 || refreshCookieProbe.userId !== 100001 ||
+    refreshCookieProbe.accessToken !== 'synthetic-refreshed-access-token' || !partitionedRefreshCookieObserved) {
+  throw new Error('Launcher did not restore the player through its iframe session bridge and HttpOnly partitioned cookie: ' + JSON.stringify({ refreshCookieProbe, partitionedRefreshCookieObserved }));
+}
+stageLog('HttpOnly partitioned refresh cookie persisted, rotated and returned through the iframe session-resume bridge');
 stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
 // CI continues with a synthetic authenticated event after proving the real
 // launcher gate and the same-origin Google credential message boundary.

@@ -25,6 +25,8 @@ var _google_nonce_callback: Variant
 var _pending_google_nonce_request_id: String = ""
 var _pending_google_client_id: String = ""
 var _pending_google_auto_select: bool = false
+var _pending_session_restore_request_id: String = ""
+var _session_restore_callback: Variant
 var _last_login_rewards: Dictionary = {}
 var _remote_profile_has_game_state: bool = false
 var _last_auth_error: String = ""
@@ -193,12 +195,12 @@ func bootstrap() -> bool:
 	await fetch_remote_profile()
 	return true
 
-func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
+func sign_in_with_google_id_token(id_token: String, nonce: String, session_access_token: String = "", session_player_id: int = 0) -> bool:
 	_last_auth_error = ""
 	_last_login_reward_error = ""
 	_last_login_rewards.clear()
-	if id_token.is_empty() or nonce.is_empty() or _auth_url().is_empty():
-		_last_auth_error = "Google sign-in is not configured. Please retry from Settings."
+	if session_access_token.is_empty() or session_player_id < 1 or nonce.is_empty() or _auth_url().is_empty():
+		_last_auth_error = "The secure browser session could not be created. Check your connection and retry Google sign-in."
 		return false
 	if not await _wait_for_save_manager_ready():
 		_last_auth_error = "The city save system is still starting. Please retry Google sign-in."
@@ -225,16 +227,7 @@ func sign_in_with_google_id_token(id_token: String, nonce: String) -> bool:
 	if not guest_snapshot is Dictionary:
 		_last_auth_error = "Your guest city snapshot could not be read safely. Google sign-in was cancelled to protect your city."
 		return false
-	var response := await _request_json(
-		_auth_url() + "/v1/auth/google",
-		HTTPClient.METHOD_POST,
-		PackedStringArray(),
-		{"id_token": id_token, "nonce": nonce}
-	)
-	if not response.ok:
-		_last_auth_error = "Google authentication failed: " + response.error
-		push_warning(_last_auth_error)
-		return false
+	var response: Dictionary = {"ok": true, "body": {"user_id": session_player_id, "access_token": session_access_token}}
 	_activate_session(response.body, "Google player")
 	if not is_authenticated():
 		_last_auth_error = "Mshin could not create a player session from the Google response."
@@ -520,6 +513,8 @@ func logout() -> bool:
 		authentication_feedback.emit("Cloud sync failed. You are still signed in and your local account save is safe; retry sign-out when the connection is restored.", false)
 		return false
 	_set_google_auto_sign_in(false)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-session-logout'}, window.location.origin);")
 	_google_pending_nonces.clear()
 	_clear_session_state()
 	if has_node("/root/SaveManager") and SaveManager.persistence_ready and get_tree().current_scene != null:
@@ -598,8 +593,50 @@ func begin_google_sign_in(auto_select: bool = false) -> bool:
 		if not auto_select:
 			authentication_feedback.emit("Google sign-in is not configured yet.", false)
 		return false
-	call_deferred("_request_google_nonce_and_launch", client_id, auto_select)
+	if auto_select:
+		call_deferred("_request_persistent_session_restore", client_id)
+	else:
+		call_deferred("_request_google_nonce_and_launch", client_id, false)
 	return true
+
+
+func _request_persistent_session_restore(client_id: String) -> void:
+	_pending_session_restore_request_id = "%d_%d" % [Time.get_ticks_usec(), randi()]
+	_session_restore_callback = JavaScriptBridge.create_callback(_on_session_restore_response)
+	var window := JavaScriptBridge.get_interface("window")
+	window.set("mshinSessionRestoreCallback", _session_restore_callback)
+	var request_id_js := JSON.stringify(_pending_session_restore_request_id)
+	var script := """
+	(function () {
+		const requestId = %s;
+		const receiveSession = function (event) {
+			if (event.source !== window.parent || event.origin !== window.location.origin) return;
+			const data = event.data;
+			if (!data || data.type !== "mshin-session-resume-response" || data.requestId !== requestId) return;
+			window.removeEventListener("message", receiveSession);
+			window.mshinSessionRestoreCallback(data.accessToken || null, data.userId || 0, requestId, data.error || null);
+		};
+		window.addEventListener("message", receiveSession);
+		window.parent.postMessage({ type: "mshin-session-resume-request", requestId: requestId }, window.location.origin);
+	})();
+	""" % request_id_js
+	JavaScriptBridge.eval(script)
+
+
+func _on_session_restore_response(args: Array) -> void:
+	var token := str(args[0]) if args.size() > 0 and args[0] != null else ""
+	var restored_player_id := int(args[1]) if args.size() > 1 else 0
+	var request_id := str(args[2]) if args.size() > 2 else ""
+	if request_id.is_empty() or request_id != _pending_session_restore_request_id:
+		return
+	_pending_session_restore_request_id = ""
+	if token.length() > 40 and restored_player_id > 0:
+		var nonce := "restore_" + request_id
+		_google_pending_nonces[nonce] = true
+		call_deferred("_complete_google_sign_in", "", nonce, token, restored_player_id)
+		return
+	var client_id := str(ProjectSettings.get_setting("mshin/account/google_client_id", "")).strip_edges()
+	call_deferred("_request_google_nonce_and_launch", client_id, true)
 
 func _request_google_nonce_and_launch(client_id: String, auto_select: bool = false) -> void:
 	if _auth_url().is_empty():
@@ -663,8 +700,8 @@ func _launch_google_sign_in_with_nonce(client_id: String, request_nonce: String,
 		const clientId = %s;
 		const nonce = %s;
 		const shouldAutoSelect = %s;
-		const callback = function (credential) {
-			try { window.mshinGoogleCredentialCallback(credential || null, nonce); }
+		const callback = function (credential, accessToken, userId) {
+			try { window.mshinGoogleCredentialCallback(credential || null, nonce, accessToken || null, userId || 0); }
 			finally {
 				const overlay = document.getElementById("mshin-google-signin-overlay");
 				if (overlay) overlay.remove();
@@ -679,7 +716,7 @@ func _launch_google_sign_in_with_nonce(client_id: String, request_nonce: String,
 				const data = event.data;
 				if (!data || data.type !== "mshin-google-auth-response" || data.nonce !== nonce) return;
 				window.removeEventListener("message", receiveGoogleCredential);
-				callback(typeof data.credential === "string" ? data.credential : null);
+				callback(typeof data.credential === "string" ? data.credential : null, data.accessToken || null, data.userId || 0);
 			};
 			window.addEventListener("message", receiveGoogleCredential);
 			window.parent.postMessage({
@@ -823,19 +860,21 @@ func _update_google_identity_from_token(id_token: String) -> void:
 func _on_google_credential(args: Array) -> void:
 	var credential := str(args[0]) if args.size() > 0 and args[0] != null else ""
 	var returned_nonce := str(args[1]) if args.size() > 1 else ""
-	call_deferred("_complete_google_sign_in", credential, returned_nonce)
+	var session_token := str(args[2]) if args.size() > 2 and args[2] != null else ""
+	var session_player_id := int(args[3]) if args.size() > 3 else 0
+	call_deferred("_complete_google_sign_in", credential, returned_nonce, session_token, session_player_id)
 
-func _complete_google_sign_in(id_token: String, nonce: String) -> void:
+func _complete_google_sign_in(id_token: String, nonce: String, session_token: String = "", session_player_id: int = 0) -> void:
 	if nonce.is_empty() or not _google_pending_nonces.has(nonce):
 		return
 	var silent_attempt := bool(_google_pending_nonces[nonce])
 	_google_pending_nonces.erase(nonce)
-	if id_token.is_empty():
+	if id_token.is_empty() and session_token.is_empty():
 		_notify_web_login_gate(false)
 		if not silent_attempt:
 			authentication_feedback.emit("Google sign-in was cancelled. Reload the page to try again.", false)
 		return
-	var success := await sign_in_with_google_id_token(id_token, nonce)
+	var success := await sign_in_with_google_id_token(id_token, nonce, session_token, session_player_id)
 	if success:
 		# Keep the city label in the gameplay save aligned with the authoritative
 		# account profile for returning players from older builds.
@@ -846,7 +885,8 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 		_notify_web_login_gate(true)
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("if (typeof window.mshinCompleteAuthenticatedLoading === 'function') window.mshinCompleteAuthenticatedLoading();")
-		_update_google_identity_from_token(id_token)
+		if not id_token.is_empty():
+			_update_google_identity_from_token(id_token)
 		_set_google_auto_sign_in(true)
 		var reward_parts: PackedStringArray = []
 		var welcome: Dictionary = _last_login_rewards.get("welcome", {})
@@ -867,7 +907,7 @@ func _complete_google_sign_in(id_token: String, nonce: String) -> void:
 			city_name_onboarding_required.emit()
 	else:
 		_notify_web_login_gate(false)
-		if not silent_attempt:
+		if not silent_attempt or not id_token.is_empty():
 			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
 			authentication_feedback.emit(failure_message, false)
 

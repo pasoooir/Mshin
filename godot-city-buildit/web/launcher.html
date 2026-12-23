@@ -203,16 +203,38 @@
         }
       };
 
-      const finishGoogleSignIn = (frame, nonce, credential) => {
+      const finishGoogleSignIn = async (frame, nonce, credential) => {
         if (activeGoogleNonce !== nonce) return;
         activeGoogleNonce = '';
         const overlay = document.getElementById('mshin-google-signin-overlay');
         if (overlay) overlay.remove();
+        let session = null;
+        let sessionError = null;
+        if (typeof credential === 'string' && credential.length > 100) {
+          try {
+            const response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/google', {
+              method: 'POST', mode: 'cors', credentials: 'include', cache: 'no-store',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({ id_token: credential, nonce })
+            });
+            session = await response.json().catch(() => null);
+            if (!response.ok || !session || typeof session.access_token !== 'string' || !Number.isSafeInteger(Number(session.user_id))) {
+              throw new Error(session && session.error ? session.error : 'google_exchange_failed');
+            }
+          } catch (error) {
+            console.error('[Mshin session exchange]', error);
+            sessionError = String(error && error.message || 'google_exchange_failed').slice(0, 180);
+            session = null;
+          }
+        }
         if (frame && frame.contentWindow) {
           frame.contentWindow.postMessage({
             type: 'mshin-google-auth-response',
             nonce,
-            credential: typeof credential === 'string' ? credential : null
+            credential: typeof credential === 'string' ? credential : null,
+            accessToken: session ? session.access_token : null,
+            userId: session ? Number(session.user_id) : 0,
+            sessionError
           }, location.origin);
         }
       };
@@ -222,6 +244,49 @@
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         const request = event.data;
         if (!request || typeof request.type !== 'string') return;
+        if (request.type === 'mshin-session-resume-request') {
+          const requestId = typeof request.requestId === 'string' ? request.requestId : '';
+          if (!/^[0-9]+_[0-9]+$/.test(requestId)) return;
+          const controller = new AbortController();
+          const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+          try {
+            let response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/refresh', {
+              method: 'POST', mode: 'cors', credentials: 'include', cache: 'no-store',
+              headers: { Accept: 'application/json' }, signal: controller.signal
+            });
+            // Another open tab may have rotated the cookie at the same time.
+            // Retry once so this tab can use the newly stored browser cookie.
+            if (response.status === 401) {
+              await new Promise(resolve => window.setTimeout(resolve, 180));
+              response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/refresh', {
+                method: 'POST', mode: 'cors', credentials: 'include', cache: 'no-store',
+                headers: { Accept: 'application/json' }, signal: controller.signal
+              });
+            }
+            const payload = await response.json().catch(() => ({}));
+            frame.contentWindow.postMessage({
+              type: 'mshin-session-resume-response', requestId,
+              accessToken: response.ok && typeof payload.access_token === 'string' ? payload.access_token : null,
+              userId: response.ok ? Number(payload.user_id || 0) : 0,
+              error: response.ok ? null : String(payload.error || 'session_not_found')
+            }, location.origin);
+          } catch (error) {
+            frame.contentWindow.postMessage({
+              type: 'mshin-session-resume-response', requestId,
+              accessToken: null, userId: 0,
+              error: String(error && error.message || 'session_refresh_failed').slice(0, 120)
+            }, location.origin);
+          } finally {
+            window.clearTimeout(timeoutId);
+          }
+          return;
+        }
+        if (request.type === 'mshin-session-logout') {
+          fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/logout', {
+            method: 'POST', mode: 'cors', credentials: 'include', cache: 'no-store'
+          }).catch(() => {});
+          return;
+        }
         if (request.type === 'mshin-google-nonce-request') {
           const requestId = typeof request.requestId === 'string' ? request.requestId : '';
           if (!/^[0-9]+_[0-9]+$/.test(requestId)) return;
@@ -281,6 +346,7 @@
           // the parent-owned Google chooser has completed authentication.
           frame.allow = "fullscreen 'src'; autoplay; gamepad; identity-credentials-get";
           frame.allowFullscreen = true;
+          document.getElementById('mshin-google-signin-overlay')?.remove();
           const landing = document.getElementById('landing');
           if (landing) landing.remove();
           frame.style.opacity = '1';
