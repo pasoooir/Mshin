@@ -38,6 +38,10 @@ func _run_validation() -> void:
 		return
 	var account_panel_source := FileAccess.get_file_as_string("res://scripts/ui/PlayerAccountPanel.gd")
 	var account_manager_source := FileAccess.get_file_as_string("res://scripts/autoload/PlayerAccountManager.gd")
+	if account_panel_source.contains("exitFullscreen"):
+		push_error("City-name input must never exit the browser fullscreen session.")
+		quit(1)
+		return
 	if not account_manager_source.contains("GameManager.set_city_name(city_name)"):
 		push_error("Returning accounts must restore their registered city name into the gameplay state.")
 		quit(1)
