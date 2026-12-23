@@ -160,7 +160,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/goo
     status: 200,
     headers: {
       'content-type': 'application/json',
-      'access-control-allow-origin': 'https://pasoooir.github.io',
+      'access-control-allow-origin': requestOrigin,
       'access-control-allow-credentials': 'true',
       'set-cookie': '__Host-mshin_refresh=synthetic-refresh-cookie; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=None; Partitioned'
     },
