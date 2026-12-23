@@ -7,14 +7,15 @@ const encoder = new TextEncoder();
 let jwksCache = null;
 let jwksExpiresAt = 0;
 
-function json(data, status = 200, origin = "") {
+function json(data, status = 200, origin = "", extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
-      ...(origin ? { "access-control-allow-origin": origin, "vary": "Origin" } : {})
+      ...(origin ? { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "vary": "Origin" } : {}),
+      ...extraHeaders
     }
   });
 }
@@ -81,6 +82,43 @@ async function consumeLoginNonce(database, nonce) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+const REFRESH_COOKIE = "__Host-mshin_refresh";
+const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 365;
+function getCookie(request, name) {
+  const raw = request.headers.get("Cookie") || "";
+  for (const part of raw.split(";")) {
+    const index = part.indexOf("=");
+    if (index >= 0 && part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
+  }
+  return "";
+}
+function refreshCookie(value, maxAge = REFRESH_TTL_SECONDS) {
+  return REFRESH_COOKIE + "=" + value + "; Max-Age=" + maxAge + "; Path=/; Secure; HttpOnly; SameSite=None; Partitioned";
+}
+function newRefreshSecret() {
+  return base64UrlBytes(crypto.getRandomValues(new Uint8Array(32)));
+}
+async function createRefreshSession(database, playerId) {
+  const secret = newRefreshSecret();
+  const now = Math.floor(Date.now() / 1000);
+  await database.prepare("INSERT INTO refresh_sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+    .bind(await hashHex(secret), playerId, now + REFRESH_TTL_SECONDS, now).run();
+  return secret;
+}
+async function rotateRefreshSession(database, currentSecret) {
+  if (typeof currentSecret !== "string" || currentSecret.length < 40 || currentSecret.length > 128) return null;
+  const nextSecret = newRefreshSecret();
+  const now = Math.floor(Date.now() / 1000);
+  const row = await database.prepare("UPDATE refresh_sessions SET token_hash = ?, expires_at = ? WHERE token_hash = ? AND expires_at > ? RETURNING player_id")
+    .bind(await hashHex(nextSecret), now + REFRESH_TTL_SECONDS, await hashHex(currentSecret), now).first();
+  return row && Number.isSafeInteger(Number(row.player_id)) && Number(row.player_id) > 0
+    ? { playerId: Number(row.player_id), secret: nextSecret } : null;
+}
+async function revokeRefreshSession(database, secret) {
+  if (typeof secret !== "string" || secret.length < 40 || secret.length > 128) return;
+  await database.prepare("DELETE FROM refresh_sessions WHERE token_hash = ?").bind(await hashHex(secret)).run();
+}
+
 async function issueGameToken(playerId, secret) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64UrlBytes(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
@@ -119,6 +157,7 @@ export default {
       "access-control-allow-origin": allowedOrigin,
       "access-control-allow-methods": "GET, PUT, POST, OPTIONS",
       "access-control-allow-headers": "authorization, content-type, if-match",
+      "access-control-allow-credentials": "true",
       "access-control-max-age": "86400",
       "vary": "Origin"
     }});
@@ -126,7 +165,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/healthz") {
       return json({ ok: true, service: "mshin-cloudflare-json-api" }, 200, allowedOrigin);
     }
-    if (url.pathname.startsWith("/v1/") && url.pathname !== "/v1/auth/google" && url.pathname !== "/v1/auth/nonce") {
+    if (url.pathname.startsWith("/v1/") && url.pathname !== "/v1/auth/google" && url.pathname !== "/v1/auth/nonce" && url.pathname !== "/v1/auth/refresh" && url.pathname !== "/v1/auth/logout") {
       if (!env.AUTH_TOKEN_SECRET || env.AUTH_TOKEN_SECRET.length < 32 || !env.API_COORDINATOR) {
         return json({ error: "api_service_not_configured" }, 503, allowedOrigin);
       }
@@ -145,6 +184,21 @@ export default {
       responseHeaders.set("access-control-allow-origin", allowedOrigin);
       responseHeaders.set("vary", "Origin");
       return new Response(result.body, { status: result.status, headers: responseHeaders });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/auth/refresh") {
+      if (!env.IDENTITIES || !env.AUTH_TOKEN_SECRET || env.AUTH_TOKEN_SECRET.length < 32) return json({ error: "auth_service_not_configured" }, 503, allowedOrigin);
+      try {
+        const rotated = await rotateRefreshSession(env.IDENTITIES, getCookie(request, REFRESH_COOKIE));
+        if (!rotated) return json({ error: "session_expired" }, 401, allowedOrigin, { "set-cookie": refreshCookie("", 0) });
+        const accessToken = await issueGameToken(rotated.playerId, env.AUTH_TOKEN_SECRET);
+        return json({ user_id: rotated.playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, allowedOrigin, { "set-cookie": refreshCookie(rotated.secret) });
+      } catch {
+        return json({ error: "session_refresh_unavailable" }, 503, allowedOrigin);
+      }
+    }
+    if (request.method === "POST" && url.pathname === "/v1/auth/logout") {
+      try { await revokeRefreshSession(env.IDENTITIES, getCookie(request, REFRESH_COOKIE)); } catch {}
+      return json({ ok: true }, 200, allowedOrigin, { "set-cookie": refreshCookie("", 0) });
     }
     if (request.method === "GET" && url.pathname === "/v1/auth/nonce") {
       if (!env.IDENTITIES) return json({ error: "auth_service_not_configured" }, 503, allowedOrigin);
@@ -168,7 +222,8 @@ export default {
       const playerId = Number(identity?.player_id);
       if (!Number.isSafeInteger(playerId) || playerId < 1) throw new Error("identity_allocation_failed");
       const accessToken = await issueGameToken(playerId, env.AUTH_TOKEN_SECRET);
-      return json({ user_id: playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, allowedOrigin);
+      const refreshSecret = await createRefreshSession(env.IDENTITIES, playerId);
+      return json({ user_id: playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, allowedOrigin, { "set-cookie": refreshCookie(refreshSecret) });
     } catch (error) {
       const reason = String(error?.message || "authentication_failed");
       const status = reason === "invalid_nonce" || reason.startsWith("invalid_") || reason.startsWith("expired_") ? 401 : 503;
