@@ -1703,8 +1703,6 @@ for contract in [
 ]:
     if contract not in player_account_manager_source:
         errors.append(f"Persistent refresh-cookie session restore is missing: {contract}")
-    if contract not in player_account_manager_source:
-        errors.append(f"Persistent Google sign-in preference is missing: {contract}")
 for contract in [
     "const loadIdentity = function () {",
     'loader.dataset.mshinLoadState = "loading";',
