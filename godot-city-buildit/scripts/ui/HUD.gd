@@ -453,7 +453,7 @@ func _on_viewport_size_changed() -> void:
 		var form_scroll := city_modal.find_child("CityNameFormScroll", true, false) as ScrollContainer
 		if is_instance_valid(form_scroll):
 			var viewport_height := get_viewport().get_visible_rect().size.y
-			form_scroll.custom_minimum_size.y = minf(420.0, maxf(100.0, viewport_height * 0.72))
+			form_scroll.custom_minimum_size.y = minf(300.0, maxf(180.0, viewport_height * 0.56))
 	if is_instance_valid(storage_panel):
 		_show_storage_panel()
 	if is_instance_valid(production_panel) and is_instance_valid(_production_building):
@@ -7461,7 +7461,7 @@ func _show_change_city_name() -> void:
 	form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	form_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	form_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	form_scroll.custom_minimum_size = Vector2(0, minf(420.0, maxf(100.0, viewport_size.y * 0.72)))
+	form_scroll.custom_minimum_size = Vector2(0, minf(300.0, maxf(180.0, viewport_size.y * 0.56)))
 	panel.add_child(form_scroll)
 
 	var content := VBoxContainer.new()
@@ -7574,12 +7574,19 @@ func _show_change_city_name() -> void:
 		if not save_button.disabled:
 			_save_city_name_from_form(input, validation, save_button, modal_layer)
 	)
+	# Put the insertion point at the end of the current name and focus only
+	# after the entrance animation. This makes the caret visible immediately,
+	# gives keyboard and desktop users a clear starting point, and avoids the
+	# focus being lost while the modal is entering.
+	input.caret_column = input.text.length()
 	modal_layer.modulate.a = 0.0
 	var entrance := modal_layer.create_tween()
 	entrance.tween_property(modal_layer, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	# Leave the field visibly idle until the player taps it. This avoids
-	# opening a mobile keyboard behind the modal animation and lets the first
-	# tap place the caret exactly where the player touched.
+	entrance.finished.connect(func() -> void:
+		if is_instance_valid(input) and input.is_visible_in_tree():
+			input.grab_focus()
+			input.caret_column = input.text.length()
+	)
 
 
 func _on_city_name_input_gui_input(event: InputEvent, input: LineEdit, form_scroll: ScrollContainer) -> void:
