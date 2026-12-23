@@ -42,16 +42,25 @@ func _run_validation() -> void:
 		push_error("City-name input must never exit the browser fullscreen session.")
 		quit(1)
 		return
-	if account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
-		push_error("Create must not wait for a pointer-up/pressed event on mobile.")
+	if account_panel_source.contains("_city_submit.button_down.connect(_on_city_submit_button_down)"):
+		push_error("Create must use the modal native-touch router, not mouse-emulated button_down.")
 		quit(1)
 		return
-	if not account_panel_source.contains("_city_submit.button_down.connect(_on_city_submit_button_down)"):
-		push_error("Create must submit immediately from the single button_down signal.")
+	if not account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
+		push_error("Create must retain one pressed action for desktop mouse and native-touch dispatch.")
 		quit(1)
 		return
-	if not account_panel_source.contains("func _on_city_submit_button_down() -> void:") or not account_panel_source.contains("CREATE button_down received"):
-		push_error("Create touch-down diagnostics are missing.")
+	if not account_panel_source.contains("func handle_native_modal_touch(event: InputEvent) -> bool:"):
+		push_error("Root-hosted city modal is missing its native touch entry point.")
+		quit(1)
+		return
+	if not account_panel_source.contains("button.emit_signal(\"pressed\")") or not account_panel_source.contains("_find_modal_native_touch_target(event.position)"):
+		push_error("Modal native touch must hit-test its own controls and dispatch button presses.")
+		quit(1)
+		return
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	if not hud_source.contains('account_modal.call("handle_native_modal_touch", event)'):
+		push_error("HUD must route native touch to the root-hosted modal before searching current_scene.")
 		quit(1)
 		return
 	var skip_start := account_panel_source.find("func _skip_city_name_registration() -> void:")
@@ -90,7 +99,12 @@ func _run_validation() -> void:
 		"user_pressed_field",
 		"_city_input.grab_focus()",
 		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
-		"_city_submit.button_down.connect(_on_city_submit_button_down)",
+		"_city_submit.pressed.connect(_submit_city_name)",
+		"func handle_native_modal_touch(event: InputEvent) -> bool:",
+		"func _find_modal_native_touch_target(viewport_position: Vector2) -> Control:",
+		"func _native_modal_control_has_point(control: Control, viewport_position: Vector2) -> bool:",
+		"func _focus_city_name_input_from_native_touch(input: LineEdit) -> void:",
+		"_native_modal_touch_targets.clear()",
 		"_city_overlay.name = \"CityNameOnboardingModal\"",
 		"shade.name = \"ModalBackdrop\"",
 		"scroll.name = \"ModalScroll\"",
