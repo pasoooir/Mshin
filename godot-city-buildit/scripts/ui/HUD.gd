@@ -7506,7 +7506,6 @@ func _show_change_city_name() -> void:
 	input.select_all_on_focus = false
 	input.caret_blink = true
 	input.caret_blink_interval = 0.55
-	input.caret_force_display = true
 	input.custom_minimum_size = Vector2(0, 64)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.add_theme_font_size_override("font_size", _settings_font_size(21))
