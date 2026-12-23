@@ -51,13 +51,18 @@ test("allows an idempotent retry by the same player but prevents renaming", asyn
   assert.equal((await rename.json()).error, "city_name_already_set");
 });
 
-test("requires both letters and numbers and accepts Unicode city names", async () => {
-  const { coordinator } = createCoordinator();
-  for (const invalid of ["Harbor", "2040", "AB", "City 2040 !!!", ""]) {
-    const response = await register(coordinator, 100001, invalid);
+test("accepts any non-empty city name up to 15 Unicode characters", async () => {
+  for (const validName of ["Harbor", "2040", "AB", "City 2040 !!!", "🏙️", "A#@! 123"]) {
+    const { coordinator } = createCoordinator();
+    const response = await register(coordinator, 100001, validName);
+    assert.equal(response.status, 200, validName);
+  }
+  const { coordinator: secondCoordinator } = createCoordinator();
+  for (const invalid of ["", "                 ", "1234567890123456"]) {
+    const response = await register(secondCoordinator, 100001, invalid);
     assert.equal(response.status, 400, invalid);
   }
-  const valid = await register(coordinator, 100001, "تهران ۱۴۰۵");
-  assert.equal(valid.status, 200);
-  assert.equal((await valid.json()).city_name, "تهران ۱۴۰۵");
+  const unicode = await register(secondCoordinator, 100001, "تهران۱۴۰۵");
+  assert.equal(unicode.status, 200);
+  assert.equal((await unicode.json()).city_name, "تهران۱۴۰۵");
 });

@@ -211,7 +211,7 @@ func _show_city_name_dialog() -> void:
 	_city_input = LineEdit.new()
 	_city_input.name = "CityNameInput"
 	_city_input.placeholder_text = "e.g. Mshin 2040"
-	_city_input.max_length = 24
+	_city_input.max_length = 15
 	_city_input.editable = true
 	_city_input.focus_mode = Control.FOCUS_ALL
 	_city_input.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -230,7 +230,7 @@ func _show_city_name_dialog() -> void:
 	content.add_child(_city_input)
 
 	var hint := Label.new()
-	hint.text = "3–24 characters  ·  at least one letter and one number"
+	hint.text = "Up to 15 characters · any letters, numbers or symbols"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", int(12 * ui_scale))
 	hint.add_theme_color_override("font_color", Color("#687D8E"))
@@ -311,8 +311,29 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 		return
 	_city_input.editable = true
 	_city_input.focus_mode = Control.FOCUS_ALL
+	# Android browsers commonly suppress the software keyboard while the game
+	# canvas is in fullscreen. Exit fullscreen synchronously within this tap,
+	# then focus the LineEdit while the user activation is still valid.
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("""
+			(function () {
+				const host = window.parent || window;
+				if (host.document && host.document.fullscreenElement && host.document.exitFullscreen) {
+					host.document.exitFullscreen().catch(function () {});
+				}
+			})();
+		""")
 	_city_input.grab_focus()
 	_city_input.set_caret_column(_city_input.text.length())
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		DisplayServer.virtual_keyboard_show(
+			_city_input.text,
+			_city_input.get_global_rect(),
+			DisplayServer.KEYBOARD_TYPE_DEFAULT,
+			15,
+			_city_input.caret_column,
+			_city_input.caret_column
+		)
 
 func _city_card_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
