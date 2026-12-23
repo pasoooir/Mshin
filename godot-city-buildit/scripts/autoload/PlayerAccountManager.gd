@@ -200,7 +200,7 @@ func sign_in_with_google_id_token(id_token: String, nonce: String, session_acces
 	_last_login_reward_error = ""
 	_last_login_rewards.clear()
 	if session_access_token.is_empty() or session_player_id < 1 or nonce.is_empty() or _auth_url().is_empty():
-		_last_auth_error = "Google sign-in is not configured. Please retry from Settings."
+		_last_auth_error = "The secure browser session could not be created. Check your connection and retry Google sign-in."
 		return false
 	if not await _wait_for_save_manager_ready():
 		_last_auth_error = "The city save system is still starting. Please retry Google sign-in."
@@ -907,7 +907,7 @@ func _complete_google_sign_in(id_token: String, nonce: String, session_token: St
 			city_name_onboarding_required.emit()
 	else:
 		_notify_web_login_gate(false)
-		if not silent_attempt:
+		if not silent_attempt or not id_token.is_empty():
 			var failure_message := _last_auth_error if not _last_auth_error.is_empty() else "Google sign-in failed. Please reload and try again."
 			authentication_feedback.emit(failure_message, false)
 
