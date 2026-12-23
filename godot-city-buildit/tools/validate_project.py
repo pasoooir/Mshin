@@ -1749,7 +1749,6 @@ for contract in [
     "'/v1/auth/refresh'",
     "'/v1/auth/google'",
     "credentials: 'include'",
-    "Partitioned",
     "frame.allowFullscreen = false",
     "frame.allowFullscreen = true",
     "fullscreen 'none'",
@@ -1792,6 +1791,16 @@ for contract in [
 if 'id="direct-link"' in launcher_source or "OPEN GAME DIRECTLY" in launcher_source:
     errors.append("The launcher must not expose a guest/direct-play bypass around mandatory Google sign-in.")
 bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
+worker_source = (ROOT.parent / "cloudflare-auth/src/worker.js").read_text(encoding="utf-8")
+for contract in [
+    "HttpOnly; SameSite=None; Partitioned",
+    "REFRESH_TTL_SECONDS = 60 * 60 * 24 * 365",
+    "UPDATE refresh_sessions SET token_hash",
+    'url.pathname === "/v1/auth/refresh"',
+    'url.pathname === "/v1/auth/logout"',
+]:
+    if contract not in worker_source:
+        errors.append(f"Secure sliding refresh-cookie Worker contract is missing: {contract}")
 for contract in [
     "PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())",
     "StartupProfiler.mark_ready()",
