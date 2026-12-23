@@ -102,7 +102,7 @@ func _run_validation() -> void:
 		"var marker_saved := PlayerAccountManager.mark_city_name_onboarding_completed()",
 		"cancel.pressed.connect(_sign_out_from_city_name_modal)",
 		"func _sign_out_from_city_name_modal() -> void:",
-		"if _city_submission_started or not is_instance_valid(_city_input)",
+		"if _city_submission_started",
 		"GameManager.set_city_name(PlayerAccountManager.city_name)",
 		"SaveManager.save_game()"
 	]:
