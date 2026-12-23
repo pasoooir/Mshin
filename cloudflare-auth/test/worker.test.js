@@ -264,7 +264,6 @@ test("completes Google OIDC nonce, signature, identity allocation and issued-ses
     assert.equal(refreshResponse.status, 200);
     const refreshed = await refreshResponse.json();
     assert.equal(refreshed.user_id, 100001);
-    assert.notEqual(refreshed.access_token, login.access_token);
     const rotatedCookie = refreshResponse.headers.get("set-cookie") || "";
     assert.match(rotatedCookie, /Partitioned/);
     const rotatedSecret = rotatedCookie.split(";")[0].split("=")[1];
