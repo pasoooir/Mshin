@@ -176,6 +176,14 @@ jobs:
             exit 1
           fi
 
+      - name: City name calligraphy banner smoke test
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/CityNameBannerSmoke.gd 2>&1 | tee /tmp/godot-city-banner.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-city-banner.log; then exit 1; fi
+          grep -F "[CityNameBannerSmoke] PASS" /tmp/godot-city-banner.log
+
       - name: Notification settings persistence and live behavior smoke test
         run: |
           set -o pipefail

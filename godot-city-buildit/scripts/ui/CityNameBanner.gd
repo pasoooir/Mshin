@@ -1,5 +1,9 @@
 extends Control
 
+# Noto Naskh Arabic is a calligraphic serif with Persian/Arabic shaping and
+# Latin coverage, so city names remain styled and readable in either script.
+const CITY_CALLIGRAPHY_FONT = preload("res://assets/fonts/NotoNaskhArabic[wght].ttf")
+
 var _city_label: Label
 var _eyebrow_label: Label
 var _frame_style: StyleBoxFlat
@@ -38,7 +42,9 @@ func _ready() -> void:
 	_city_label.name = "CityNameValue"
 	_city_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_city_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_city_label.text_direction = Control.TEXT_DIRECTION_AUTO
 	_city_label.clip_text = true
+	_city_label.add_theme_font_override("font", CITY_CALLIGRAPHY_FONT)
 	_city_label.add_theme_color_override("font_color", Color("#FFF4D8"))
 	_city_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.65))
 	_city_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -55,13 +61,13 @@ func set_city_name(value: String) -> void:
 	if not is_instance_valid(_city_label):
 		return
 	_city_label.text = clean_name
-	var base_size := 25
+	var base_size := 27
 	if clean_name.length() > 19:
-		base_size = 17
+		base_size = 18
 	elif clean_name.length() > 14:
-		base_size = 20
+		base_size = 21
 	elif clean_name.length() > 10:
-		base_size = 22
+		base_size = 24
 	_city_label.add_theme_font_size_override("font_size", base_size)
 	queue_redraw()
 
