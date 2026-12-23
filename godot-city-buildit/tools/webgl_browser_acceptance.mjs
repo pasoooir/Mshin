@@ -141,6 +141,7 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/ref
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
   const request = route.request();
   const requestOrigin = request.headers()['origin'] || 'https://pasoooir.github.io';
+  console.log('[CI auth mock]', request.method(), request.url(), requestOrigin);
   if (request.method() === 'OPTIONS') {
     await route.fulfill({
       status: 204,
