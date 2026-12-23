@@ -118,6 +118,25 @@ let nonceRequestSeen = false;
 let markNonceRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/refresh', async route => {
+  await route.fulfill({ status: 401, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'session_expired' }) });
+});
+await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
+  const request = route.request();
+  if (request.method() !== 'POST' || !request.headers()['content-type']?.includes('application/json')) {
+    throw new Error('Google exchange must be a JSON POST from the launcher');
+  }
+  await route.fulfill({
+    status: 200,
+    headers: {
+      'content-type': 'application/json',
+      'access-control-allow-origin': 'https://pasoooir.github.io',
+      'access-control-allow-credentials': 'true',
+      'set-cookie': '__Host-mshin_refresh=synthetic-refresh-cookie; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=None; Partitioned'
+    },
+    body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-mshin-access-token-for-browser-acceptance', token_type: 'Bearer', expires_in: 86400 })
+  });
+});
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/nonce', async route => {
   if (route.request().frame() !== page.mainFrame()) {
     throw new Error('Secure nonce must be fetched by the top-level launcher, not Godot HTTPRequest');
@@ -335,8 +354,11 @@ await page.waitForFunction(() => {
   return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
 }, null, { timeout: 15000, polling: 100 });
 const bridgeResponse = await page.evaluate(() => document.getElementById('game-frame')?.contentWindow?.__mshinGoogleBridgeResult);
-if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' || String(bridgeResponse.nonce || '').length !== 43) {
-  throw new Error('Top-level Google chooser did not return its nonce-bound credential to the game iframe: ' + JSON.stringify(bridgeResponse));
+if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' ||
+    String(bridgeResponse.nonce || '').length !== 43 ||
+    bridgeResponse.accessToken !== 'synthetic-mshin-access-token-for-browser-acceptance' ||
+    bridgeResponse.userId !== 100001) {
+  throw new Error('Top-level Google chooser did not exchange the credential and return a player session to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
 stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
 // CI continues with a synthetic authenticated event after proving the real
