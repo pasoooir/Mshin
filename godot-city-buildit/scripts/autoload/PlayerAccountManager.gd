@@ -266,17 +266,10 @@ static func validate_city_name(value: String) -> String:
 	while normalized.contains("  "):
 		normalized = normalized.replace("  ", " ")
 	var length := normalized.length()
-	if length < 3 or length > 24:
-		return "City name must be between 3 and 24 characters."
-	var allowed := RegEx.new()
-	if allowed.compile("^[\\p{L}\\p{N} _'-]+$") != OK or not allowed.search(normalized):
-		return "Use letters, numbers, spaces, hyphens or apostrophes only."
-	var letters := RegEx.new()
-	var numbers := RegEx.new()
-	if letters.compile("\\p{L}") != OK or numbers.compile("\\p{N}") != OK:
-		return "City name validation is unavailable. Please retry."
-	if not letters.search(normalized) or not numbers.search(normalized):
-		return "Your city name must include at least one letter and one number."
+	if length < 1:
+		return "Enter a city name."
+	if length > 15:
+		return "City name can contain up to 15 characters."
 	return ""
 
 func register_city_name(value: String) -> bool:
@@ -297,7 +290,7 @@ func register_city_name(value: String) -> bool:
 		var message := "Could not save your city name. Check your connection and try again."
 		match int(response.status):
 			400:
-				message = "This city name is invalid. Please use letters and numbers."
+				message = "City name must contain 1–15 characters."
 			409:
 				message = "That city name is already taken. Choose another name."
 			_:
