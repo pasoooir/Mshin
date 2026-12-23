@@ -209,6 +209,7 @@
         const overlay = document.getElementById('mshin-google-signin-overlay');
         if (overlay) overlay.remove();
         let session = null;
+        let sessionError = null;
         if (typeof credential === 'string' && credential.length > 100) {
           try {
             const response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/google', {
@@ -222,6 +223,7 @@
             }
           } catch (error) {
             console.error('[Mshin session exchange]', error);
+            sessionError = String(error && error.message || 'google_exchange_failed').slice(0, 180);
             session = null;
           }
         }
@@ -231,7 +233,8 @@
             nonce,
             credential: typeof credential === 'string' ? credential : null,
             accessToken: session ? session.access_token : null,
-            userId: session ? Number(session.user_id) : 0
+            userId: session ? Number(session.user_id) : 0,
+            sessionError
           }, location.origin);
         }
       };
