@@ -18,7 +18,7 @@ static func activate_target(target: Control, viewport_position: Vector2, dragged
 		var local_position: Vector2 = tab_bar.get_global_transform_with_canvas().affine_inverse() * viewport_position
 		var tab_index := tab_bar.get_tab_idx_at_point(local_position)
 		var tabs := tab_bar.get_parent() as TabContainer
-		if tab_index < 0 or not is_instance_valid(tabs) or tab_index >= tabs.get_tab_count() or tabs.get_tab_disabled(tab_index):
+		if tab_index < 0 or not is_instance_valid(tabs) or tab_index >= tabs.get_tab_count() or tab_bar.is_tab_disabled(tab_index):
 			return false
 		tabs.current_tab = tab_index
 		return true
