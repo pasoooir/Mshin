@@ -179,6 +179,28 @@ func _show_city_name_dialog() -> void:
 	content.add_theme_constant_override("separation", int(13 * ui_scale))
 	card.add_child(content)
 
+	# The close control is deliberately part of the modal card, not the
+	# fullscreen backdrop. It skips naming and lets the player enter the city.
+	var modal_header := HBoxContainer.new()
+	modal_header.name = "ModalHeader"
+	modal_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_header.alignment = BoxContainer.ALIGNMENT_END
+	content.add_child(modal_header)
+
+	var close_button := Button.new()
+	close_button.name = "CityNameSkip"
+	close_button.text = "×"
+	close_button.tooltip_text = "Skip city name and enter the city"
+	close_button.custom_minimum_size = Vector2(42.0, 42.0) * ui_scale
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	close_button.add_theme_font_size_override("font_size", int(28 * ui_scale))
+	close_button.add_theme_color_override("font_color", Color("#344C60"))
+	close_button.add_theme_stylebox_override("normal", _city_secondary_button_style())
+	close_button.add_theme_stylebox_override("hover", _city_secondary_button_style(true))
+	close_button.pressed.connect(_skip_city_name_registration)
+	modal_header.add_child(close_button)
+
 	var eyebrow := Label.new()
 	eyebrow.text = "M S H I N   /   MAYOR REGISTRATION"
 	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -282,6 +304,25 @@ func _show_city_name_dialog() -> void:
 	actions.add_child(_city_submit)
 
 
+func _skip_city_name_registration() -> void:
+	if _city_submission_started or not is_instance_valid(_city_overlay):
+		return
+	# Preserve the current city without inventing a city name. The per-player
+	# onboarding marker makes this an explicit one-time skip on this device.
+	if SaveManager.persistence_ready and not SaveManager.save_game():
+		if is_instance_valid(_city_error):
+			_city_error.text = "The city could not be saved. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#B43D36"))
+		return
+	if not PlayerAccountManager.mark_city_name_onboarding_completed():
+		if is_instance_valid(_city_error):
+			_city_error.text = "Could not save your choice. Please retry."
+			_city_error.add_theme_color_override("font_color", Color("#B43D36"))
+		return
+	DisplayServer.virtual_keyboard_hide()
+	_refresh()
+	_close_city_name_dialog()
+
 func _sign_out_from_city_name_modal() -> void:
 	if _city_submission_started:
 		return
@@ -311,18 +352,9 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 		return
 	_city_input.editable = true
 	_city_input.focus_mode = Control.FOCUS_ALL
-	# Android browsers commonly suppress the software keyboard while the game
-	# canvas is in fullscreen. Exit fullscreen synchronously within this tap,
-	# then focus the LineEdit while the user activation is still valid.
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("""
-			(function () {
-				const host = window.parent || window;
-				if (host.document && host.document.fullscreenElement && host.document.exitFullscreen) {
-					host.document.exitFullscreen().catch(function () {});
-				}
-			})();
-		""")
+	# Keep the launcher/game fullscreen state untouched. The HTML export has
+	# experimental_virtual_keyboard enabled; request the mobile keyboard directly
+	# from this user gesture without changing the fullscreen state.
 	_city_input.grab_focus()
 	_city_input.set_caret_column(_city_input.text.length())
 	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
