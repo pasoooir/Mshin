@@ -153,6 +153,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const allowedOrigin = env.GAME_ORIGIN || "https://pasoooir.github.io";
     if (origin && origin !== allowedOrigin) return json({ error: "origin_not_allowed" }, 403);
+    if ((new URL(request.url).pathname === "/v1/auth/refresh" || new URL(request.url).pathname === "/v1/auth/logout") && origin !== allowedOrigin) return json({ error: "origin_not_allowed" }, 403);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
       "access-control-allow-origin": allowedOrigin,
       "access-control-allow-methods": "GET, PUT, POST, OPTIONS",
