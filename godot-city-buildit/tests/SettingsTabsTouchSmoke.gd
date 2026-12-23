@@ -1,6 +1,6 @@
 extends SceneTree
 
-const HUDScript = preload("res://scripts/ui/HUD.gd")
+const NativeUITouchRouter = preload("res://scripts/ui/NativeUITouchRouter.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -30,7 +30,7 @@ func _run() -> void:
 			return
 		var viewport_position: Vector2 = tab_bar.get_global_transform_with_canvas() * tab_rect.get_center()
 		tabs.current_tab = (index + 1) % 4
-		var activated := HUDScript.activate_native_ui_touch_target(tab_bar, viewport_position, false)
+		var activated := NativeUITouchRouter.activate_target(tab_bar, viewport_position, false)
 		if not activated or tabs.current_tab != index:
 			_fail("Native touch did not activate Settings tab %d (selected %d)." % [index, tabs.current_tab])
 			return
