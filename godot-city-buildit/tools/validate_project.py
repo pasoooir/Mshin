@@ -2535,8 +2535,10 @@ main_scene_source = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
 overlay_layer_errors = []
 if "layer = 0" not in citizen_feedback_source or "layer = 90" in citizen_feedback_source:
     overlay_layer_errors.append("Citizen feedback hints must render below interactive HUD and modal layers")
-if "layer = 100" not in player_account_panel_source:
-    overlay_layer_errors.append("Account onboarding must retain a higher CanvasLayer priority than world hints")
+if "layer = 127" not in player_account_panel_source or "process_mode = Node.PROCESS_MODE_ALWAYS" not in player_account_panel_source:
+    overlay_layer_errors.append("Account onboarding must own the highest CanvasLayer and remain active during scene pauses")
+if "scroll.mouse_filter = Control.MOUSE_FILTER_STOP" not in player_account_panel_source:
+    overlay_layer_errors.append("The full-screen account modal must stop pointer events outside its card")
 if '[node name="HUD" type="CanvasLayer" parent="."]' not in main_scene_source:
     overlay_layer_errors.append("Main HUD CanvasLayer ordering contract is missing")
 if "should_prompt_for_city_name" not in (ROOT / "scripts/autoload/PlayerAccountManager.gd").read_text(encoding="utf-8"):
