@@ -213,6 +213,7 @@ func _show_city_name_dialog() -> void:
 	_city_input.custom_minimum_size = Vector2(0, 56.0 * ui_scale)
 	_city_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_city_input.clear_button_enabled = true
+	_city_input.virtual_keyboard_enabled = true
 	_city_input.gui_input.connect(_on_city_name_input_gui_input)
 	_city_input.add_theme_font_size_override("font_size", int(19 * ui_scale))
 	_city_input.add_theme_color_override("font_color", Color("#172536"))
