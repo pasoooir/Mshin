@@ -320,9 +320,10 @@
                 // Silent Google selection is best-effort. If browser privacy
                 // settings or Google policy block it, keep the same nonce alive
                 // and expose the normal chooser instead of failing the login.
+                pendingGoogleChooser = true;
                 const ui = ensureGoogleSignInOverlay();
                 if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in is unavailable. Choose your Google account to continue.';
-                showGoogleChooser();
+                if (playStarted) showGoogleChooser();
               }
             });
             return;
