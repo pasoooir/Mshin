@@ -12,6 +12,11 @@ var _city_skip_button: Button
 var _city_submission_started := false
 var _city_name_skipped_for_session := false
 var _city_updates_were_enabled := false
+var _native_modal_touch_targets: Dictionary = {}
+var _native_modal_touch_origins: Dictionary = {}
+var _native_modal_touch_last_positions: Dictionary = {}
+var _native_modal_touch_dragged: Dictionary = {}
+const NATIVE_MODAL_TOUCH_DRAG_THRESHOLD := 12.0
 
 func _ready() -> void:
 	# Reserve the highest CanvasLayer for account onboarding so newly spawned HUD,
@@ -307,7 +312,7 @@ func _show_city_name_dialog() -> void:
 	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
 	_city_submit.add_theme_stylebox_override("hover", _city_button_style(true))
 	_city_submit.add_theme_stylebox_override("pressed", _city_button_style(true))
-	_city_submit.button_down.connect(_on_city_submit_button_down)
+	_city_submit.pressed.connect(_submit_city_name)
 	actions.add_child(_city_submit)
 
 
@@ -412,11 +417,120 @@ func _city_secondary_button_style(hovered: bool = false) -> StyleBoxFlat:
 func _on_city_name_submitted(_value: String) -> void:
 	_submit_city_name()
 
-func _on_city_submit_button_down() -> void:
-	# Start on pointer/touch DOWN instead of waiting for UP. Mobile WebViews can
-	# lose the release event when the browser virtual keyboard is active.
-	print("[CityNameModal] CREATE button_down received")
-	_submit_city_name()
+# The game intentionally disables touch-to-mouse emulation. Native mobile
+# touches are routed by HUD._input(), but this account panel lives beside (not
+# inside) current_scene, so HUD must delegate modal touches here explicitly.
+func handle_native_modal_touch(event: InputEvent) -> bool:
+	if not is_instance_valid(_city_overlay) or not _city_overlay.is_visible_in_tree():
+		return false
+	if event is InputEventScreenTouch:
+		var touch_index: int = event.index
+		if event.pressed:
+			var target := _find_modal_native_touch_target(event.position)
+			_native_modal_touch_targets[touch_index] = target
+			_native_modal_touch_origins[touch_index] = event.position
+			_native_modal_touch_last_positions[touch_index] = event.position
+			_native_modal_touch_dragged[touch_index] = false
+			if target is LineEdit:
+				_focus_city_name_input_from_native_touch(target as LineEdit)
+			print("[CityNameModal] Native touch DOWN target: %s" % (target.name if is_instance_valid(target) else "modal backdrop"))
+			return true
+
+		if _native_modal_touch_targets.has(touch_index):
+			var target := _native_modal_touch_targets[touch_index] as Control
+			var dragged := bool(_native_modal_touch_dragged.get(touch_index, false))
+			if not event.canceled and not dragged and is_instance_valid(target) and target is BaseButton and target.is_visible_in_tree() and _native_modal_control_has_point(target, event.position):
+				var button := target as BaseButton
+				if not button.disabled:
+					if button.toggle_mode:
+						button.button_pressed = not button.button_pressed
+					print("[CityNameModal] Activating native touch button: %s" % button.name)
+					button.emit_signal("pressed")
+			_clear_native_modal_touch(touch_index)
+		return true
+
+	if event is InputEventScreenDrag:
+		var drag_index: int = event.index
+		if not _native_modal_touch_targets.has(drag_index):
+			return true
+		var target := _native_modal_touch_targets[drag_index] as Control
+		var origin: Vector2 = _native_modal_touch_origins.get(drag_index, event.position)
+		var last_position: Vector2 = _native_modal_touch_last_positions.get(drag_index, event.position)
+		if not bool(_native_modal_touch_dragged.get(drag_index, false)) and origin.distance_to(event.position) >= NATIVE_MODAL_TOUCH_DRAG_THRESHOLD:
+			_native_modal_touch_dragged[drag_index] = true
+		if bool(_native_modal_touch_dragged.get(drag_index, false)):
+			var scroll := target as ScrollContainer if target is ScrollContainer else _find_modal_scroll_ancestor(target)
+			if is_instance_valid(scroll):
+				var vertical := scroll.get_v_scroll_bar()
+				vertical.value = clampf(vertical.value + last_position.y - event.position.y, vertical.min_value, maxf(vertical.min_value, vertical.max_value - vertical.page))
+		_native_modal_touch_last_positions[drag_index] = event.position
+		return true
+	return false
+
+
+func _find_modal_native_touch_target(viewport_position: Vector2) -> Control:
+	if not is_instance_valid(_city_overlay):
+		return null
+	var controls := _city_overlay.find_children("*", "Control", true, false)
+	for index in range(controls.size() - 1, -1, -1):
+		var control := controls[index] as Control
+		if not is_instance_valid(control) or not control.is_visible_in_tree() or not _native_modal_control_has_point(control, viewport_position):
+			continue
+		var ancestor: Node = control
+		var scroll_ancestor: ScrollContainer = null
+		while ancestor != null and ancestor != _city_overlay:
+			if ancestor is BaseButton or ancestor is LineEdit:
+				return ancestor as Control
+			if ancestor is ScrollContainer and not is_instance_valid(scroll_ancestor):
+				scroll_ancestor = ancestor as ScrollContainer
+			ancestor = ancestor.get_parent()
+		if is_instance_valid(scroll_ancestor):
+			return scroll_ancestor
+		if control.mouse_filter == Control.MOUSE_FILTER_STOP:
+			return control
+	return null
+
+
+func _native_modal_control_has_point(control: Control, viewport_position: Vector2) -> bool:
+	if not is_instance_valid(control) or not control.is_visible_in_tree():
+		return false
+	var local_position := control.get_global_transform_with_canvas().affine_inverse() * viewport_position
+	return Rect2(Vector2.ZERO, control.size).has_point(local_position)
+
+
+func _find_modal_scroll_ancestor(control: Control) -> ScrollContainer:
+	var ancestor := control.get_parent() if is_instance_valid(control) else null
+	while ancestor != null and ancestor != _city_overlay:
+		if ancestor is ScrollContainer:
+			return ancestor as ScrollContainer
+		ancestor = ancestor.get_parent()
+	return null
+
+
+func _focus_city_name_input_from_native_touch(input: LineEdit) -> void:
+	if not is_instance_valid(input) or not input.is_visible_in_tree():
+		return
+	input.editable = true
+	input.focus_mode = Control.FOCUS_ALL
+	input.grab_focus()
+	input.set_caret_column(input.text.length())
+	if OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios"):
+		DisplayServer.virtual_keyboard_show(
+			input.text,
+			input.get_global_rect(),
+			DisplayServer.KEYBOARD_TYPE_DEFAULT,
+			15,
+			input.caret_column,
+			input.caret_column
+		)
+
+
+func _clear_native_modal_touch(touch_index: int) -> void:
+	_native_modal_touch_targets.erase(touch_index)
+	_native_modal_touch_origins.erase(touch_index)
+	_native_modal_touch_last_positions.erase(touch_index)
+	_native_modal_touch_dragged.erase(touch_index)
+
 
 func _submit_city_name() -> void:
 	if not is_instance_valid(_city_input) or not is_instance_valid(_city_submit):
@@ -498,6 +612,11 @@ func _restore_world_feedback_after_city_entry() -> void:
 	_city_updates_were_enabled = false
 
 func _close_city_name_dialog() -> void:
+	_native_modal_touch_targets.clear()
+	_native_modal_touch_origins.clear()
+	_native_modal_touch_last_positions.clear()
+	_native_modal_touch_dragged.clear()
+	DisplayServer.virtual_keyboard_hide()
 	if is_instance_valid(_city_overlay):
 		_city_overlay.queue_free()
 	_city_overlay = null

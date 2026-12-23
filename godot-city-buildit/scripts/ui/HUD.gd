@@ -3636,6 +3636,16 @@ func _on_production_item_gui_input(event: InputEvent, building: Building, item_i
 # essential: once the finger leaves the hexagon, its GUI control no longer owns
 # the pointer, but the drag must continue all the way to the bottom queue dock.
 func _input(event: InputEvent) -> void:
+	# City-name onboarding is hosted under the SceneTree root, outside
+	# current_scene. Delegate native touch before the scene-only UI hit-test,
+	# otherwise taps pass through to world-anchored citizen hints underneath.
+	var tree_root := get_tree().root if get_tree() else null
+	var account_modal := tree_root.get_node_or_null("CityNameOnboardingHost") if is_instance_valid(tree_root) else null
+	if is_instance_valid(account_modal) and account_modal.has_method("handle_native_modal_touch"):
+		if account_modal.call("handle_native_modal_touch", event):
+			get_viewport().set_input_as_handled()
+			return
+
 	# The redesigned factory grid is a screen-space UI, not a world-space orbit.
 	# Resolve its native touch directly on touch-down so a tap starts the batch
 	# immediately; do not wait for a drag/release gesture or the legacy orbit list.

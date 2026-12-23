@@ -42,16 +42,25 @@ func _run_validation() -> void:
 		push_error("City-name input must never exit the browser fullscreen session.")
 		quit(1)
 		return
-	if account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
-		push_error("Create must not wait for a pointer-up/pressed event on mobile.")
+	if account_panel_source.contains("_city_submit.button_down.connect(_on_city_submit_button_down)"):
+		push_error("Create must use the modal native-touch router, not mouse-emulated button_down.")
 		quit(1)
 		return
-	if not account_panel_source.contains("_city_submit.button_down.connect(_on_city_submit_button_down)"):
-		push_error("Create must submit immediately from the single button_down signal.")
+	if not account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
+		push_error("Create must retain one pressed action for desktop mouse and native-touch dispatch.")
 		quit(1)
 		return
-	if not account_panel_source.contains("func _on_city_submit_button_down() -> void:") or not account_panel_source.contains("CREATE button_down received"):
-		push_error("Create touch-down diagnostics are missing.")
+	if not account_panel_source.contains("func handle_native_modal_touch(event: InputEvent) -> bool:"):
+		push_error("Root-hosted city modal is missing its native touch entry point.")
+		quit(1)
+		return
+	if not account_panel_source.contains("button.emit_signal(\"pressed\")") or not account_panel_source.contains("_find_modal_native_touch_target(event.position)"):
+		push_error("Modal native touch must hit-test its own controls and dispatch button presses.")
+		quit(1)
+		return
+	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	if not hud_source.contains('account_modal.call("handle_native_modal_touch", event)'):
+		push_error("HUD must route native touch to the root-hosted modal before searching current_scene.")
 		quit(1)
 		return
 	var skip_start := account_panel_source.find("func _skip_city_name_registration() -> void:")
@@ -90,7 +99,12 @@ func _run_validation() -> void:
 		"user_pressed_field",
 		"_city_input.grab_focus()",
 		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
-		"_city_submit.button_down.connect(_on_city_submit_button_down)",
+		"_city_submit.pressed.connect(_submit_city_name)",
+		"func handle_native_modal_touch(event: InputEvent) -> bool:",
+		"func _find_modal_native_touch_target(viewport_position: Vector2) -> Control:",
+		"func _native_modal_control_has_point(control: Control, viewport_position: Vector2) -> bool:",
+		"func _focus_city_name_input_from_native_touch(input: LineEdit) -> void:",
+		"_native_modal_touch_targets.clear()",
 		"_city_overlay.name = \"CityNameOnboardingModal\"",
 		"shade.name = \"ModalBackdrop\"",
 		"scroll.name = \"ModalScroll\"",
@@ -110,5 +124,98 @@ func _run_validation() -> void:
 			push_error("City-name modal interaction contract is missing: " + ui_contract)
 			quit(1)
 			return
-	print("CITY_NAME_VALIDATION_OK: immediate mobile button-down submission, runtime diagnostics, free-form 1–15 character names, one-time onboarding and modal input isolation")
+	# Exercise the real native-touch hit-test, not only source-string contracts.
+	var panel_script = load("res://scripts/ui/PlayerAccountPanel.gd")
+	var modal_host := CanvasLayer.new()
+	modal_host.set_script(panel_script)
+	root.add_child(modal_host)
+	await process_frame
+	var modal_root := modal_host.get("_root") as Control
+	var overlay := Control.new()
+	overlay.name = "CityNameModalTouchSmokeOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_root.add_child(overlay)
+	modal_host.set("_city_overlay", overlay)
+
+	var create_button := Button.new()
+	create_button.name = "SmokeCreateButton"
+	create_button.position = Vector2(100, 100)
+	create_button.size = Vector2(180, 64)
+	overlay.add_child(create_button)
+	var close_button := Button.new()
+	close_button.name = "SmokeCloseButton"
+	close_button.position = Vector2(300, 100)
+	close_button.size = Vector2(64, 64)
+	overlay.add_child(close_button)
+	var press_counts := {"create": 0, "close": 0}
+	create_button.pressed.connect(func() -> void: press_counts["create"] += 1)
+	close_button.pressed.connect(func() -> void: press_counts["close"] += 1)
+	await process_frame
+
+	var create_position := create_button.get_global_transform_with_canvas() * (create_button.size * 0.5)
+	var create_down := InputEventScreenTouch.new()
+	create_down.index = 71
+	create_down.pressed = true
+	create_down.position = create_position
+	var create_up := InputEventScreenTouch.new()
+	create_up.index = 71
+	create_up.pressed = false
+	create_up.position = create_position
+	if not modal_host.call("handle_native_modal_touch", create_down) or not modal_host.call("handle_native_modal_touch", create_up) or press_counts["create"] != 1:
+		push_error("A native mobile tap on CREATE must activate exactly one modal button press.")
+		quit(1)
+		return
+
+	var close_position := close_button.get_global_transform_with_canvas() * (close_button.size * 0.5)
+	var close_down := InputEventScreenTouch.new()
+	close_down.index = 72
+	close_down.pressed = true
+	close_down.position = close_position
+	var close_up := InputEventScreenTouch.new()
+	close_up.index = 72
+	close_up.pressed = false
+	close_up.position = close_position
+	if not modal_host.call("handle_native_modal_touch", close_down) or not modal_host.call("handle_native_modal_touch", close_up) or press_counts["close"] != 1:
+		push_error("A native mobile tap on the modal X must activate exactly one close-button press.")
+		quit(1)
+		return
+
+	# A touch on the modal backdrop is still consumed; it must not fall through
+	# to the hint or world control behind the modal.
+	var backdrop_down := InputEventScreenTouch.new()
+	backdrop_down.index = 73
+	backdrop_down.pressed = true
+	backdrop_down.position = Vector2(500, 500)
+	var backdrop_up := InputEventScreenTouch.new()
+	backdrop_up.index = 73
+	backdrop_up.pressed = false
+	backdrop_up.position = Vector2(500, 500)
+	if not modal_host.call("handle_native_modal_touch", backdrop_down) or not modal_host.call("handle_native_modal_touch", backdrop_up) or press_counts["create"] != 1 or press_counts["close"] != 1:
+		push_error("Touches on the modal backdrop must be consumed without activating controls behind it.")
+		quit(1)
+		return
+
+	# A scroll/drag gesture that starts on a button must never submit it.
+	var drag_down := InputEventScreenTouch.new()
+	drag_down.index = 74
+	drag_down.pressed = true
+	drag_down.position = create_position
+	modal_host.call("handle_native_modal_touch", drag_down)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 74
+	drag.position = create_position + Vector2(35, 0)
+	modal_host.call("handle_native_modal_touch", drag)
+	var drag_up := InputEventScreenTouch.new()
+	drag_up.index = 74
+	drag_up.pressed = false
+	drag_up.position = create_position
+	modal_host.call("handle_native_modal_touch", drag_up)
+	if press_counts["create"] != 1:
+		push_error("Dragging from the Create button must not trigger a registration.")
+		quit(1)
+		return
+	modal_host.queue_free()
+
+	print("CITY_NAME_VALIDATION_OK: native modal Create/X touch routing, click-through blocking, drag suppression, free-form 1–15 character names and one-time onboarding")
 	quit(0)
