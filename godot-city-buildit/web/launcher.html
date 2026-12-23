@@ -245,10 +245,19 @@
           const requestId = typeof request.requestId === 'string' ? request.requestId : '';
           if (!/^[0-9]+_[0-9]+$/.test(requestId)) return;
           try {
-            const response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/refresh', {
+            let response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/refresh', {
               method: 'POST', mode: 'cors', credentials: 'include', cache: 'no-store',
               headers: { Accept: 'application/json' }
             });
+            // Another open tab may have rotated the cookie at the same time.
+            // Retry once so this tab can use the newly stored browser cookie.
+            if (response.status === 401) {
+              await new Promise(resolve => window.setTimeout(resolve, 180));
+              response = await fetch(GOOGLE_AUTH_BASE_URL + '/v1/auth/refresh', {
+                method: 'POST', mode: 'cors', credentials: 'include', cache: 'no-store',
+                headers: { Accept: 'application/json' }
+              });
+            }
             const payload = await response.json().catch(() => ({}));
             frame.contentWindow.postMessage({
               type: 'mshin-session-resume-response', requestId,
