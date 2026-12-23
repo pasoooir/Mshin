@@ -9,14 +9,14 @@ func _run_validation() -> void:
 		push_error("PlayerAccountManager autoload is unavailable.")
 		quit(1)
 		return
-	var valid_names := ["Mshin 2040", "Harbor-7", "تهران ۱۴۰۵", "New_City 2035"]
+	var valid_names := ["Mshin 2040", "Harbor-7", "تهران ۱۴۰۵", "AB", "2040", "City 20!", "🏙️", "A#@! 123"]
 	for city_name in valid_names:
 		var reason: String = manager.validate_city_name(city_name)
 		if not reason.is_empty():
 			push_error("Expected valid city name '%s': %s" % [city_name, reason])
 			quit(1)
 			return
-	var invalid_names := ["", "AB", "Harbor", "2040", "City 20!", "   "]
+	var invalid_names := ["", "   ", "1234567890123456"]
 	for city_name in invalid_names:
 		var reason: String = manager.validate_city_name(city_name)
 		if reason.is_empty():
@@ -52,6 +52,8 @@ func _run_validation() -> void:
 		"_city_input.focus_mode = Control.FOCUS_ALL",
 		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
 		"_city_input.virtual_keyboard_enabled = true",
+		"_city_input.max_length = 15",
+		"host.document.exitFullscreen()",
 		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
 		"func _on_city_name_input_gui_input(event: InputEvent) -> void:",
 		"user_pressed_field",
@@ -75,5 +77,5 @@ func _run_validation() -> void:
 			push_error("City-name modal interaction contract is missing: " + ui_contract)
 			quit(1)
 			return
-	print("CITY_NAME_VALIDATION_OK: Unicode letters, digits, one-time onboarding and modal input isolation")
+	print("CITY_NAME_VALIDATION_OK: free-form 1–15 character names, mobile keyboard focus, one-time onboarding and modal input isolation")
 	quit(0)
