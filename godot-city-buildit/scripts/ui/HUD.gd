@@ -203,6 +203,17 @@ var _unlock_advisor_message: Label
 var _unlock_advisor_action: Label
 var _starter_more_actions_open := false
 
+
+static func responsive_scale_for_viewport(viewport_size: Vector2) -> float:
+	# Compact landscape phones often expose only 360–480 logical vertical pixels.
+	# A 0.90 floor makes the bottom catalog and action dock consume too much of
+	# that height, leaving the right category rail almost unusable. Scale all
+	# controls from the available logical viewport while preserving a readable
+	# minimum touch size and the existing desktop upper bound.
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return 0.62
+	return clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.62, 1.20)
+
 func _ready() -> void:
 	# The saved city is restored asynchronously by GameBootstrap. Do not decide
 	# whether this is a first-entry city until SaveManager has finished loading.
@@ -253,7 +264,7 @@ func _ready() -> void:
 	PerformanceMonitor.benchmark_finished.connect(_on_performance_benchmark_finished)
 
 	var viewport_size := get_viewport().get_visible_rect().size
-	_ui_scale = clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.90, 1.20)
+	_ui_scale = responsive_scale_for_viewport(viewport_size)
 	_build_top_hud()
 	_build_city_name_banner()
 	_build_toolbars()
@@ -463,7 +474,7 @@ func _apply_responsive_layout() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
-	var scale_factor := clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.90, 1.20)
+	var scale_factor := responsive_scale_for_viewport(viewport_size)
 	if is_instance_valid(_city_name_banner):
 		var banner_width := minf(360.0 * scale_factor, viewport_size.x - 28.0 * scale_factor)
 		_city_name_banner.offset_left = -banner_width * 0.5
