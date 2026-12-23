@@ -393,16 +393,36 @@ if (!bridgeResponse || !String(bridgeResponse.credential || '').startsWith('synt
   throw new Error('Top-level Google chooser did not exchange the credential and return a player session to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
 const refreshCookieProbe = await page.evaluate(async () => {
-  const response = await fetch('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/refresh', {
-    method: 'POST', credentials: 'include', cache: 'no-store'
+  const frame = document.getElementById('game-frame');
+  return await new Promise(resolve => {
+    const requestId = '123456789_987654321';
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      frame.contentWindow.removeEventListener('message', receiveSession);
+      resolve(result);
+    };
+    const receiveSession = event => {
+      if (event.source !== window.parent || event.origin !== location.origin) return;
+      const data = event.data;
+      if (!data || data.type !== 'mshin-session-resume-response' || data.requestId !== requestId) return;
+      finish({
+        status: typeof data.accessToken === 'string' && data.accessToken.length > 40 ? 200 : 401,
+        userId: Number(data.userId || 0),
+        accessToken: data.accessToken || null
+      });
+    };
+    frame.contentWindow.addEventListener('message', receiveSession);
+    frame.contentWindow.postMessage({ type: 'mshin-session-resume-request', requestId }, location.origin);
+    setTimeout(() => finish({ status: 0, userId: 0, timeout: true }), 5000);
   });
-  const payload = await response.json();
-  return { status: response.status, userId: payload.user_id };
 });
-if (refreshCookieProbe.status !== 200 || refreshCookieProbe.userId !== 100001 || !partitionedRefreshCookieObserved) {
-  throw new Error('Browser did not persist and return the HttpOnly partitioned refresh cookie: ' + JSON.stringify({ refreshCookieProbe, partitionedRefreshCookieObserved }));
+if (refreshCookieProbe.status !== 200 || refreshCookieProbe.userId !== 100001 ||
+    refreshCookieProbe.accessToken !== 'synthetic-refreshed-access-token' || !partitionedRefreshCookieObserved) {
+  throw new Error('Launcher did not restore the player through its iframe session bridge and HttpOnly partitioned cookie: ' + JSON.stringify({ refreshCookieProbe, partitionedRefreshCookieObserved }));
 }
-stageLog('HttpOnly partitioned refresh cookie persisted and rotated by the browser');
+stageLog('HttpOnly partitioned refresh cookie persisted, rotated and returned through the iframe session-resume bridge');
 stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
 // CI continues with a synthetic authenticated event after proving the real
 // launcher gate and the same-origin Google credential message boundary.
