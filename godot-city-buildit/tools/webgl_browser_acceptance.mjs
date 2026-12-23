@@ -409,7 +409,7 @@ const refreshCookieProbe = await page.evaluate(async () => {
       const data = event.data;
       if (!data || data.type !== 'mshin-session-resume-response' || data.requestId !== requestId) return;
       finish({
-        status: typeof data.accessToken === 'string' && data.accessToken.length > 40 ? 200 : 401,
+        status: data.accessToken === 'synthetic-refreshed-access-token' ? 200 : 401,
         userId: Number(data.userId || 0),
         accessToken: data.accessToken || null
       });
