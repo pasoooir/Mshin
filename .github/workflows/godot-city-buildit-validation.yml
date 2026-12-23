@@ -166,6 +166,13 @@ jobs:
           if grep -q "SCRIPT ERROR" /tmp/godot-player-account.log; then exit 1; fi
           grep -F "[PlayerAccountSmoke] PASS" /tmp/godot-player-account.log
 
+      - name: Settings tabs native mobile touch smoke test
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path godot-city-buildit --script res://tests/SettingsTabsTouchSmoke.gd 2>&1 | tee /tmp/godot-settings-tabs-touch.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-settings-tabs-touch.log; then exit 1; fi
+          grep -F "[SettingsTabsTouchSmoke] PASS" /tmp/godot-settings-tabs-touch.log
+
       - name: City name validation smoke test
         shell: bash
         run: |
