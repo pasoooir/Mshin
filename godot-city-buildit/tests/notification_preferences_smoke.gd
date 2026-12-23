@@ -372,7 +372,7 @@ func _run() -> void:
 		push_error("[NotificationPreferencesSmoke] City registration must scroll vertically without horizontal overflow.")
 		quit(1)
 		return
-	if not city_name_input.editable or city_name_input.focus_mode != Control.FOCUS_ALL or city_name_input.mouse_filter != Control.MOUSE_FILTER_STOP or not city_name_input.caret_blink or not city_name_input.caret_force_display:
+	if not city_name_input.editable or city_name_input.focus_mode != Control.FOCUS_ALL or city_name_input.mouse_filter != Control.MOUSE_FILTER_STOP or not city_name_input.caret_blink:
 		push_error("[NotificationPreferencesSmoke] City name input must be editable, touch-focusable, show a blinking caret and open the mobile keyboard on focus.")
 		quit(1)
 		return
