@@ -5,6 +5,7 @@ const LevelUpEffectScript = preload("res://scripts/ui/LevelUpEffect.gd")
 const LandExpansionPanelScript = preload("res://scripts/ui/LandExpansionPanel.gd")
 const CurrencyPanelsScript = preload("res://scripts/ui/CurrencyPanels.gd")
 const BuildingNotificationLayerScript = preload("res://scripts/ui/BuildingNotificationLayer.gd")
+const CityNameBannerScript = preload("res://scripts/ui/CityNameBanner.gd")
 
 const STORAGE_CAPACITY_UPGRADE_GAIN := 5
 
@@ -102,6 +103,7 @@ class ProductionBuildingDropTarget extends Control:
 
 @onready var status_label: Label = $StatusLabel
 
+var _city_name_banner: Control
 var submenu: HBoxContainer
 var submenu_scroll: ScrollContainer
 var bottom_actions: HBoxContainer
@@ -212,6 +214,8 @@ func _ready() -> void:
 	SaveManager.save_failed.connect(_on_local_save_failed)
 	PlayerAccountManager.authentication_feedback.connect(_on_settings_account_feedback)
 	PlayerAccountManager.profile_identity_changed.connect(_refresh_settings_account_section)
+	PlayerAccountManager.profile_loaded.connect(_on_city_banner_profile_loaded)
+	PlayerAccountManager.city_name_registration_feedback.connect(_on_city_name_registration_feedback)
 	_settings_login_blink_timer = Timer.new()
 	_settings_login_blink_timer.wait_time = 0.55
 	_settings_login_blink_timer.one_shot = false
@@ -251,6 +255,7 @@ func _ready() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	_ui_scale = clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.90, 1.20)
 	_build_top_hud()
+	_build_city_name_banner()
 	_build_toolbars()
 	_build_weather_controls()
 	_building_notification_layer = BuildingNotificationLayerScript.new()
@@ -459,6 +464,13 @@ func _apply_responsive_layout() -> void:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
 	var scale_factor := clampf(minf(viewport_size.x / 1280.0, viewport_size.y / 720.0), 0.90, 1.20)
+	if is_instance_valid(_city_name_banner):
+		var banner_width := minf(360.0 * scale_factor, viewport_size.x - 28.0 * scale_factor)
+		_city_name_banner.offset_left = -banner_width * 0.5
+		_city_name_banner.offset_right = banner_width * 0.5
+		_city_name_banner.offset_top = 10.0 * scale_factor
+		_city_name_banner.offset_bottom = 78.0 * scale_factor
+		_city_name_banner.custom_minimum_size = Vector2(banner_width, 68.0 * scale_factor)
 	if is_instance_valid(status_label):
 		# Status feedback belongs above the bottom action dock, never underneath it.
 		var status_width := minf(730.0 * scale_factor, viewport_size.x - 24.0 * scale_factor)
@@ -6456,9 +6468,42 @@ func _on_settings_account_action_pressed() -> void:
 func _on_settings_account_session_changed(_player_id: int, authenticated: bool) -> void:
 	_update_settings_login_indicator()
 	_refresh_settings_account_section()
+	_update_city_name_banner()
 	if not authenticated:
 		SaveManager.load_preferences_from_active_save()
 
+
+func _on_city_banner_profile_loaded(_player_id: int, _revision: int) -> void:
+	_update_city_name_banner()
+
+func _on_city_name_registration_feedback(_message: String, success: bool) -> void:
+	if success:
+		_update_city_name_banner()
+
+func _build_city_name_banner() -> void:
+	var top_hud := get_node_or_null("TopHUD") as Control
+	if not is_instance_valid(top_hud):
+		return
+	var banner := CityNameBannerScript.new()
+	banner.name = "CityNameBanner"
+	banner.anchor_left = 0.5
+	banner.anchor_right = 0.5
+	banner.anchor_top = 0.0
+	banner.anchor_bottom = 0.0
+	banner.offset_left = -180.0 * _ui_scale
+	banner.offset_right = 180.0 * _ui_scale
+	banner.offset_top = 10.0 * _ui_scale
+	banner.offset_bottom = 78.0 * _ui_scale
+	banner.custom_minimum_size = Vector2(330.0, 68.0) * _ui_scale
+	top_hud.add_child(banner)
+	_city_name_banner = banner
+	_update_city_name_banner()
+
+func _update_city_name_banner() -> void:
+	if not is_instance_valid(_city_name_banner):
+		return
+	var registered_city := PlayerAccountManager.city_name if PlayerAccountManager.is_authenticated() else ""
+	_city_name_banner.set_city_name(registered_city)
 
 func _on_settings_profile_loaded(_player_id: int, _revision: int) -> void:
 	SaveManager.load_preferences_from_active_save()
