@@ -342,6 +342,7 @@
           // the parent-owned Google chooser has completed authentication.
           frame.allow = "fullscreen 'src'; autoplay; gamepad; identity-credentials-get";
           frame.allowFullscreen = true;
+          document.getElementById('mshin-google-signin-overlay')?.remove();
           const landing = document.getElementById('landing');
           if (landing) landing.remove();
           frame.style.opacity = '1';
