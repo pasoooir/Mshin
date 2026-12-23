@@ -1702,6 +1702,8 @@ for contract in [
     "loader.remove();",
     "window.google.accounts.id.renderButton",
     "func logout() -> bool:",
+    "mshin-signout-complete",
+    "get_tree().reload_current_scene()",
     "func _wait_for_save_manager_ready() -> bool:",
     "func _restore_authenticated_profile_game_state() -> bool:",
     "static func should_prefer_local_profile_state(local_state: Variant, remote_state: Variant) -> bool:",
@@ -1721,6 +1723,8 @@ for contract in [
     "func _save_city_name_from_form(",
     "SaveManager.save_game(false)",
     "var logout_ok: bool = await PlayerAccountManager.logout()",
+    "Saving and syncing your city before restarting…",
+    "Sign-out failed. Your city is safe and you are still signed in;",
 ]:
     if contract not in hud_settings_source:
         errors.append(f"Google-authenticated city registration contract is missing: {contract}")
@@ -1745,6 +1749,8 @@ for contract in [
     "mshin-google-auth-response",
     "mshin-login-ready",
     "mshin-google-auth-unavailable",
+    "mshin-signout-complete",
+    "disableAutoSelect()",
     "event.source !== frame.contentWindow",
     "event.origin !== location.origin",
     "437590540762-utd1hbi5pcgvhl7p5u36ivmj9il7q9sm.apps.googleusercontent.com",

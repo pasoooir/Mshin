@@ -517,8 +517,16 @@ func logout() -> bool:
 	_google_pending_nonces.clear()
 	_clear_session_state()
 	if has_node("/root/SaveManager") and SaveManager.persistence_ready and get_tree().current_scene != null:
-		# Return to the guest save instead of leaving another Mayor's city in memory.
+		# Return to the guest save before restarting the launcher.
 		SaveManager.load_game()
+	if OS.has_feature("web"):
+		# The top-level launcher owns Google Identity Services and the game iframe.
+		# It disables silent Google selection, then reloads the full game from its
+		# landing/intro screen so the next Mayor must explicitly choose an account.
+		JavaScriptBridge.eval("window.parent.postMessage({type:'mshin-signout-complete'}, window.location.origin);")
+	else:
+		# Native builds restart the current scene after the account-scoped save is safe.
+		get_tree().reload_current_scene()
 	return true
 
 

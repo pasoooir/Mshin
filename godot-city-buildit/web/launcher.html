@@ -254,6 +254,16 @@
           }
           return;
         }
+        if (request.type === 'mshin-signout-complete') {
+          // Signing out of Mshin does not sign the person out of Gmail itself.
+          // Disable Google's remembered account selection so the next game
+          // launch presents the account chooser instead of silently reconnecting.
+          if (window.google?.accounts?.id?.disableAutoSelect) {
+            window.google.accounts.id.disableAutoSelect();
+          }
+          location.reload();
+          return;
+        }
         if (request.type === 'mshin-login-ready') {
           // A same-origin iframe can inherit the default fullscreen allowlist.
           // Explicitly exit any early fullscreen request and keep the feature
