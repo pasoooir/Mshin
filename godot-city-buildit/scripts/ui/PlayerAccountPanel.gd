@@ -301,7 +301,7 @@ func _on_city_name_input_gui_input(event: InputEvent) -> void:
 	# Do not grab focus when the modal opens: mobile browsers only show the
 	# virtual keyboard in response to a real user gesture. Focus synchronously
 	# while the pointer/touch gesture is still active.
-	var user_pressed_field := (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed)
+	var user_pressed_field: bool = (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed)
 	if not user_pressed_field or not is_instance_valid(_city_input) or not _city_input.is_visible_in_tree():
 		return
 	_city_input.editable = true
