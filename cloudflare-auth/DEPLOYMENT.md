@@ -34,6 +34,8 @@ Deploy:
 ```sh
 npm install
 npm test
+# Apply the additive D1 refresh-session migration before deploying the Worker.
+npx wrangler d1 migrations apply mshin-player-identities --remote
 npx wrangler deploy
 ```
 
