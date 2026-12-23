@@ -2545,6 +2545,11 @@ if "should_prompt_for_city_name" not in (ROOT / "scripts/autoload/PlayerAccountM
     overlay_layer_errors.append("First-entry city-name onboarding gate is missing")
 if "set_city_updates_enabled(false)" not in player_account_panel_source:
     overlay_layer_errors.append("World citizen hints must be suspended while the city-name modal is active")
+hud_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
+if 'account_modal.call("handle_native_modal_touch", event)' not in hud_source:
+    overlay_layer_errors.append("HUD must route native mobile touches to the root-hosted city-name modal before scene UI hit-testing")
+if "func handle_native_modal_touch(event: InputEvent) -> bool:" not in player_account_panel_source:
+    overlay_layer_errors.append("City-name onboarding must own an explicit native touch router because it is outside current_scene")
 if overlay_layer_errors:
     print("UI LAYER VALIDATION FAILED")
     for error in overlay_layer_errors:
