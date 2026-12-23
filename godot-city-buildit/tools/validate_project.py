@@ -1696,6 +1696,16 @@ for contract in ["func should_auto_sign_in() -> bool:", '"google_auto_sign_in"']
     if contract not in player_account_manager_source:
         errors.append(f"Persistent Google sign-in preference is missing: {contract}")
 for contract in [
+    "func _request_persistent_session_restore(client_id: String) -> void:",
+    "func _on_session_restore_response(args: Array) -> void:",
+    "mshin-session-resume-response",
+    "session_access_token: String =",
+]:
+    if contract not in player_account_manager_source:
+        errors.append(f"Persistent refresh-cookie session restore is missing: {contract}")
+    if contract not in player_account_manager_source:
+        errors.append(f"Persistent Google sign-in preference is missing: {contract}")
+for contract in [
     "const loadIdentity = function () {",
     'loader.dataset.mshinLoadState = "loading";',
     'loader.dataset.mshinLoadState = "failed";',
@@ -1735,6 +1745,13 @@ for contract in [
 launcher_source = (ROOT / "web/launcher.html").read_text(encoding="utf-8")
 for contract in [
     "identity-credentials-get",
+    "mshin-session-resume-request",
+    "mshin-session-resume-response",
+    "mshin-session-logout",
+    "'/v1/auth/refresh'",
+    "'/v1/auth/google'",
+    "credentials: 'include'",
+    "Partitioned",
     "frame.allowFullscreen = false",
     "frame.allowFullscreen = true",
     "fullscreen 'none'",
