@@ -415,7 +415,7 @@ const refreshCookieProbe = await page.evaluate(async () => {
       });
     };
     frame.contentWindow.addEventListener('message', receiveSession);
-    frame.contentWindow.postMessage({ type: 'mshin-session-resume-request', requestId }, location.origin);
+    frame.contentWindow.eval('window.parent.postMessage(' + JSON.stringify({ type: 'mshin-session-resume-request', requestId }) + ', window.location.origin);');
     setTimeout(() => finish({ status: 0, userId: 0, timeout: true }), 5000);
   });
 });
