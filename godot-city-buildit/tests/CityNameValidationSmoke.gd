@@ -42,12 +42,16 @@ func _run_validation() -> void:
 		push_error("City-name input must never exit the browser fullscreen session.")
 		quit(1)
 		return
-	if account_panel_source.contains("_city_submit.button_down.connect(_submit_city_name)"):
-		push_error("Create must not be connected to both button_down and pressed.")
+	if account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
+		push_error("Create must not wait for a pointer-up/pressed event on mobile.")
 		quit(1)
 		return
-	if not account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
-		push_error("Create must submit from exactly one pressed signal.")
+	if not account_panel_source.contains("_city_submit.button_down.connect(_on_city_submit_button_down)"):
+		push_error("Create must submit immediately from the single button_down signal.")
+		quit(1)
+		return
+	if not account_panel_source.contains("func _on_city_submit_button_down() -> void:") or not account_panel_source.contains("CREATE button_down received"):
+		push_error("Create touch-down diagnostics are missing.")
 		quit(1)
 		return
 	var skip_start := account_panel_source.find("func _skip_city_name_registration() -> void:")
@@ -86,7 +90,7 @@ func _run_validation() -> void:
 		"user_pressed_field",
 		"_city_input.grab_focus()",
 		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
-		"_city_submit.pressed.connect(_submit_city_name)",
+		"_city_submit.button_down.connect(_on_city_submit_button_down)",
 		"_city_overlay.name = \"CityNameOnboardingModal\"",
 		"shade.name = \"ModalBackdrop\"",
 		"scroll.name = \"ModalScroll\"",
@@ -106,5 +110,5 @@ func _run_validation() -> void:
 			push_error("City-name modal interaction contract is missing: " + ui_contract)
 			quit(1)
 			return
-	print("CITY_NAME_VALIDATION_OK: free-form 1–15 character names, mobile keyboard focus, one-time onboarding and modal input isolation")
+	print("CITY_NAME_VALIDATION_OK: immediate mobile button-down submission, runtime diagnostics, free-form 1–15 character names, one-time onboarding and modal input isolation")
 	quit(0)
