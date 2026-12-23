@@ -88,7 +88,7 @@ await page.addInitScript(() => {
         button.textContent = 'Continue with Google (CI)';
         button.addEventListener('click', () => {
           window.__mshinGoogleBridgeDiagnostics.mockButtonClicked = true;
-          authConfig?.callback?.({ credential: 'synthetic-google-id-token' });
+          authConfig?.callback?.({ credential: 'synthetic-google-id-token-' + 'x'.repeat(160) });
           window.__mshinGoogleBridgeDiagnostics.mockCallbackReturned = true;
         });
         target.appendChild(button);
@@ -382,10 +382,11 @@ await page.locator('#mshin-google-render-button button').click({ timeout: 10000 
 await page.waitForFunction(() => window.__mshinGoogleBridgeDiagnostics?.mockButtonClicked === true, null, { timeout: 5000, polling: 50 });
 await page.waitForFunction(() => {
   const frame = document.getElementById('game-frame');
-  return frame?.contentWindow?.__mshinGoogleBridgeResult?.credential === 'synthetic-google-id-token';
+  const credential = frame?.contentWindow?.__mshinGoogleBridgeResult?.credential || '';
+  return credential.startsWith('synthetic-google-id-token-') && credential.length > 100;
 }, null, { timeout: 15000, polling: 100 });
 const bridgeResponse = await page.evaluate(() => document.getElementById('game-frame')?.contentWindow?.__mshinGoogleBridgeResult);
-if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token' ||
+if (!bridgeResponse || !String(bridgeResponse.credential || '').startsWith('synthetic-google-id-token-') || String(bridgeResponse.credential || '').length <= 100 ||
     String(bridgeResponse.nonce || '').length !== 43 ||
     bridgeResponse.accessToken !== 'synthetic-mshin-access-token-for-browser-acceptance' ||
     bridgeResponse.userId !== 100001) {
