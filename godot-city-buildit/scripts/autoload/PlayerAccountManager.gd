@@ -729,7 +729,7 @@ func _launch_google_sign_in_with_nonce(client_id: String, request_nonce: String,
 				const data = event.data;
 				if (!data || data.type !== "mshin-google-auth-response" || data.nonce !== nonce) return;
 				window.removeEventListener("message", receiveGoogleCredential);
-				callback(typeof data.credential === "string" ? data.credential : null);
+				callback(typeof data.credential === "string" ? data.credential : null, data.accessToken || null, data.userId || 0);
 			};
 			window.addEventListener("message", receiveGoogleCredential);
 			window.parent.postMessage({
