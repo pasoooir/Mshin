@@ -1696,6 +1696,7 @@ for contract in ["func should_auto_sign_in() -> bool:", '"google_auto_sign_in"']
     if contract not in player_account_manager_source:
         errors.append(f"Persistent Google sign-in preference is missing: {contract}")
 for contract in [
+    "call_deferred(\"_request_persistent_session_restore\", client_id)",
     "func _request_persistent_session_restore(client_id: String) -> void:",
     "func _on_session_restore_response(args: Array) -> void:",
     "mshin-session-resume-response",
