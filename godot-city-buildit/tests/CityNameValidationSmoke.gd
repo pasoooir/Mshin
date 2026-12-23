@@ -54,6 +54,7 @@ func _run_validation() -> void:
 		"_city_input.virtual_keyboard_enabled = true",
 		"_city_input.max_length = 15",
 		"host.document.exitFullscreen()",
+		"DisplayServer.virtual_keyboard_show(",
 		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
 		"func _on_city_name_input_gui_input(event: InputEvent) -> void:",
 		"user_pressed_field",
