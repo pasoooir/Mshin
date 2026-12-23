@@ -118,7 +118,23 @@ let nonceRequestSeen = false;
 let markNonceRequestSeen;
 const nonceResponseGate = new Promise(resolve => { releaseNonceResponse = resolve; });
 const nonceRequestObserved = new Promise(resolve => { markNonceRequestSeen = resolve; });
+let partitionedRefreshCookieObserved = false;
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/refresh', async route => {
+  const cookie = route.request().headers()['cookie'] || '';
+  if (cookie.includes('synthetic-refresh-cookie')) {
+    partitionedRefreshCookieObserved = true;
+    await route.fulfill({
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+        'access-control-allow-origin': 'https://pasoooir.github.io',
+        'access-control-allow-credentials': 'true',
+        'set-cookie': '__Host-mshin_refresh=synthetic-refresh-cookie-rotated; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=None; Partitioned'
+      },
+      body: JSON.stringify({ user_id: 100001, access_token: 'synthetic-refreshed-access-token', token_type: 'Bearer', expires_in: 86400 })
+    });
+    return;
+  }
   await route.fulfill({ status: 401, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'session_expired' }) });
 });
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
@@ -360,6 +376,17 @@ if (!bridgeResponse || bridgeResponse.credential !== 'synthetic-google-id-token'
     bridgeResponse.userId !== 100001) {
   throw new Error('Top-level Google chooser did not exchange the credential and return a player session to the game iframe: ' + JSON.stringify(bridgeResponse));
 }
+const refreshCookieProbe = await page.evaluate(async () => {
+  const response = await fetch('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/refresh', {
+    method: 'POST', credentials: 'include', cache: 'no-store'
+  });
+  const payload = await response.json();
+  return { status: response.status, userId: payload.user_id };
+});
+if (refreshCookieProbe.status !== 200 || refreshCookieProbe.userId !== 100001 || !partitionedRefreshCookieObserved) {
+  throw new Error('Browser did not persist and return the HttpOnly partitioned refresh cookie: ' + JSON.stringify({ refreshCookieProbe, partitionedRefreshCookieObserved }));
+}
+stageLog('HttpOnly partitioned refresh cookie persisted and rotated by the browser');
 stageLog('Google button tap and nonce-bound iframe credential bridge verified before city reveal');
 // CI continues with a synthetic authenticated event after proving the real
 // launcher gate and the same-origin Google credential message boundary.
