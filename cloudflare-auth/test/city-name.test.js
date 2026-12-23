@@ -52,8 +52,8 @@ test("allows an idempotent retry by the same player but prevents renaming", asyn
 });
 
 test("accepts any non-empty city name up to 15 Unicode characters", async () => {
-  const { coordinator } = createCoordinator();
   for (const validName of ["Harbor", "2040", "AB", "City 2040 !!!", "🏙️", "A#@! 123"]) {
+    const { coordinator } = createCoordinator();
     const response = await register(coordinator, 100001, validName);
     assert.equal(response.status, 200, validName);
   }
