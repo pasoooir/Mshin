@@ -39,7 +39,7 @@ func _run() -> void:
 	tabs.current_tab = 0
 	var drag_rect := tab_bar.get_tab_rect(3)
 	var drag_position: Vector2 = tab_bar.get_global_transform_with_canvas() * drag_rect.get_center()
-	if HUDScript.activate_native_ui_touch_target(tab_bar, drag_position, true) or tabs.current_tab != 0:
+	if NativeUITouchRouter.activate_target(tab_bar, drag_position, true) or tabs.current_tab != 0:
 		_fail("Dragging across the tab bar unexpectedly changed the selected tab.")
 		return
 
@@ -47,7 +47,7 @@ func _run() -> void:
 	tabs.set_tab_disabled(2, true)
 	var disabled_rect := tab_bar.get_tab_rect(2)
 	var disabled_position: Vector2 = tab_bar.get_global_transform_with_canvas() * disabled_rect.get_center()
-	if HUDScript.activate_native_ui_touch_target(tab_bar, disabled_position, false) or tabs.current_tab != 0:
+	if NativeUITouchRouter.activate_target(tab_bar, disabled_position, false) or tabs.current_tab != 0:
 		_fail("Native touch activated a disabled Settings tab.")
 		return
 
