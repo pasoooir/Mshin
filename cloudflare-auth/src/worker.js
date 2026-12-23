@@ -223,6 +223,7 @@ export default {
       const playerId = Number(identity?.player_id);
       if (!Number.isSafeInteger(playerId) || playerId < 1) throw new Error("identity_allocation_failed");
       const accessToken = await issueGameToken(playerId, env.AUTH_TOKEN_SECRET);
+      await revokeRefreshSession(env.IDENTITIES, getCookie(request, REFRESH_COOKIE));
       const refreshSecret = await createRefreshSession(env.IDENTITIES, playerId);
       return json({ user_id: playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, allowedOrigin, { "set-cookie": refreshCookie(refreshSecret) });
     } catch (error) {
