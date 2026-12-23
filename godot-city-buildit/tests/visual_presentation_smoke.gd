@@ -69,6 +69,11 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Landscape HUD scaling must use the available viewport height instead of forcing oversized 0.90 controls")
 		get_tree().quit(1)
 		return
+	var project_settings := FileAccess.get_file_as_string("res://project.godot")
+	if not project_settings.contains("window/handheld/orientation=0"):
+		push_error("[VisualPresentationSmoke] Mobile project orientation must be SCREEN_LANDSCAPE (0)")
+		get_tree().quit(1)
+		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	for toolbar_contract in [
 		"var width := 116.0 * scale_factor",
