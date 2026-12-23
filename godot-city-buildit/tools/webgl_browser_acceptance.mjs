@@ -139,6 +139,18 @@ await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/ref
 });
 await page.route('https://mshin-player-auth.pasoooir-erp.workers.dev/v1/auth/google', async route => {
   const request = route.request();
+  if (request.method() === 'OPTIONS') {
+    await route.fulfill({
+      status: 204,
+      headers: {
+        'access-control-allow-origin': 'https://pasoooir.github.io',
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-methods': 'POST',
+        'access-control-allow-headers': 'content-type, accept'
+      }
+    });
+    return;
+  }
   if (request.method() !== 'POST' || !request.headers()['content-type']?.includes('application/json')) {
     throw new Error('Google exchange must be a JSON POST from the launcher');
   }
