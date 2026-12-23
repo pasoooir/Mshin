@@ -6442,6 +6442,7 @@ func _refresh_settings_account_section() -> void:
 		if is_instance_valid(avatar_frame):
 			avatar_frame.visible = true
 		_settings_account_action.text = "Sign out"
+		_settings_account_action.tooltip_text = "Save your city, disconnect this Google account, and restart the game."
 		if is_instance_valid(_settings_account_action.get_node_or_null("GmailButtonContent")):
 			_settings_account_action.get_node("GmailButtonContent").hide()
 	else:
@@ -6467,13 +6468,15 @@ func _refresh_settings_account_section() -> void:
 func _on_settings_account_action_pressed() -> void:
 	if PlayerAccountManager.is_authenticated():
 		_settings_account_action.disabled = true
+		_settings_account_action.text = "Signing out…"
 		if is_instance_valid(_settings_account_status):
-			_settings_account_status.text = "Saving your city before sign-out…"
+			_settings_account_status.text = "Saving and syncing your city before restarting…"
 		var logout_ok: bool = await PlayerAccountManager.logout()
-		_refresh_settings_account_section()
-		_settings_account_action.disabled = false
-		if not logout_ok and is_instance_valid(_settings_account_status):
-			_settings_account_status.text = "Cloud sync failed. You are still signed in; retry when online."
+		if not logout_ok:
+			_refresh_settings_account_section()
+			_settings_account_action.disabled = false
+			if is_instance_valid(_settings_account_status):
+				_settings_account_status.text = "Sign-out failed. Your city is safe and you are still signed in; retry when online."
 		return
 	_settings_account_action.disabled = true
 	var sign_in_started := PlayerAccountManager.begin_google_sign_in()
