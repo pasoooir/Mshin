@@ -101,6 +101,7 @@ function newRefreshSecret() {
 async function createRefreshSession(database, playerId) {
   const secret = newRefreshSecret();
   const now = Math.floor(Date.now() / 1000);
+  await database.prepare("DELETE FROM refresh_sessions WHERE expires_at <= ?").bind(now).run();
   await database.prepare("INSERT INTO refresh_sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
     .bind(await hashHex(secret), playerId, now + REFRESH_TTL_SECONDS, now).run();
   return secret;
@@ -190,7 +191,7 @@ export default {
       if (!env.IDENTITIES || !env.AUTH_TOKEN_SECRET || env.AUTH_TOKEN_SECRET.length < 32) return json({ error: "auth_service_not_configured" }, 503, allowedOrigin);
       try {
         const rotated = await rotateRefreshSession(env.IDENTITIES, getCookie(request, REFRESH_COOKIE));
-        if (!rotated) return json({ error: "session_expired" }, 401, allowedOrigin, { "set-cookie": refreshCookie("", 0) });
+        if (!rotated) return json({ error: "session_expired" }, 401, allowedOrigin);
         const accessToken = await issueGameToken(rotated.playerId, env.AUTH_TOKEN_SECRET);
         return json({ user_id: rotated.playerId, access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, allowedOrigin, { "set-cookie": refreshCookie(rotated.secret) });
       } catch {
