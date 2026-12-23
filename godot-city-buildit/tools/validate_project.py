@@ -1692,6 +1692,9 @@ for contract in [
     if contract not in camera_controller_source:
         errors.append(f"Camera inertia implementation contract is missing: {contract}")
 player_account_manager_source = (ROOT / "scripts/autoload/PlayerAccountManager.gd").read_text(encoding="utf-8")
+for contract in ["func should_auto_sign_in() -> bool:", '"google_auto_sign_in"']:
+    if contract not in player_account_manager_source:
+        errors.append(f"Persistent Google sign-in preference is missing: {contract}")
 for contract in [
     "const loadIdentity = function () {",
     'loader.dataset.mshinLoadState = "loading";',
@@ -1775,14 +1778,14 @@ if 'id="direct-link"' in launcher_source or "OPEN GAME DIRECTLY" in launcher_sou
     errors.append("The launcher must not expose a guest/direct-play bypass around mandatory Google sign-in.")
 bootstrap_source = (ROOT / "scripts/GameBootstrap.gd").read_text(encoding="utf-8")
 for contract in [
-    "PlayerAccountManager.begin_google_sign_in(false)",
+    "PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())",
     "StartupProfiler.mark_ready()",
     "mshin-login-ready",
     "Preparing your city and account sign-in",
 ]:
     if contract not in bootstrap_source:
         errors.append(f"Deferred Google sign-in after city readiness is missing: {contract}")
-if bootstrap_source.find("mshin-login-ready") < bootstrap_source.find("StartupProfiler.mark_ready()") or bootstrap_source.find("PlayerAccountManager.begin_google_sign_in(false)") < bootstrap_source.find("mshin-login-ready"):
+if bootstrap_source.find("mshin-login-ready") < bootstrap_source.find("StartupProfiler.mark_ready()") or bootstrap_source.find("PlayerAccountManager.begin_google_sign_in(PlayerAccountManager.should_auto_sign_in())") < bootstrap_source.find("mshin-login-ready"):
     errors.append("Google sign-in must begin only after city startup is marked ready.")
 for contract in [
     'func _notify_web_login_gate(authenticated: bool) -> void:',
