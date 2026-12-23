@@ -3750,12 +3750,8 @@ func _route_native_ui_touch(event: InputEvent) -> bool:
 			return false
 		var target := _native_ui_touch_targets[touch_index] as Control
 		var dragged := bool(_native_ui_touch_dragged.get(touch_index, false))
-		if should_activate_native_ui_touch(event, dragged) and is_instance_valid(target) and target.is_visible_in_tree() and _native_ui_control_has_point(target, event.position) and target is BaseButton:
-			var button := target as BaseButton
-			if not button.disabled:
-				if button.toggle_mode:
-					button.button_pressed = not button.button_pressed
-				button.emit_signal("pressed")
+		if should_activate_native_ui_touch(event, dragged) and is_instance_valid(target) and target.is_visible_in_tree() and _native_ui_control_has_point(target, event.position):
+			activate_native_ui_touch_target(target, event.position, dragged)
 		_clear_native_ui_touch(touch_index)
 		return true
 
@@ -3796,7 +3792,9 @@ func _find_native_ui_touch_target(screen_position: Vector2) -> Control:
 			continue
 		var ancestor: Node = control
 		while ancestor != null:
-			if ancestor is BaseButton or ancestor is LineEdit or ancestor is ScrollContainer:
+			# TabBar is not a BaseButton. Without a dedicated native-touch
+			# activation path, mobile taps are consumed here but never select a tab.
+			if ancestor is TabBar or ancestor is BaseButton or ancestor is LineEdit or ancestor is ScrollContainer:
 				return ancestor as Control
 			ancestor = ancestor.get_parent()
 		if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:
@@ -3963,6 +3961,29 @@ func _finish_production_touch_drag(screen_position: Vector2) -> void:
 
 static func should_activate_native_ui_touch(event: InputEvent, dragged: bool) -> bool:
 	return event is InputEventScreenTouch and not event.pressed and not event.canceled and not dragged
+
+static func activate_native_ui_touch_target(target: Control, viewport_position: Vector2, dragged: bool) -> bool:
+	if dragged or not is_instance_valid(target) or not target.is_visible_in_tree():
+		return false
+	if target is BaseButton:
+		var button := target as BaseButton
+		if button.disabled:
+			return false
+		if button.toggle_mode:
+			button.button_pressed = not button.button_pressed
+		button.emit_signal("pressed")
+		return true
+	if target is TabBar:
+		var tab_bar := target as TabBar
+		var local_position: Vector2 = tab_bar.get_global_transform_with_canvas().affine_inverse() * viewport_position
+		var tab_index := tab_bar.get_tab_idx_at_point(local_position)
+		var tabs := tab_bar.get_parent() as TabContainer
+		if tab_index < 0 or not is_instance_valid(tabs) or tab_index >= tabs.get_tab_count() or tabs.get_tab_disabled(tab_index):
+			return false
+		tabs.current_tab = tab_index
+		return true
+	return false
+
 
 func _clear_production_touch_drag(clear_selection: bool = true) -> void:
 	_production_touch_drag_active = false
