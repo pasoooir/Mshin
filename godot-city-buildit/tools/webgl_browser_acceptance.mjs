@@ -227,7 +227,6 @@ const reloadGameFrameWithSyntheticAuth = async url => {
   await page.evaluate(() => {
     const frame = document.getElementById('game-frame');
     frame.contentWindow.mshinCompleteAuthenticatedLoading();
-    document.getElementById('mshin-google-signin-overlay')?.remove();
     window.dispatchEvent(new MessageEvent('message', {
       data: { type: 'mshin-authenticated' },
       origin: location.origin,
@@ -239,7 +238,9 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     return frame?.contentWindow?.__mshinAuthenticatedLoadingComplete === true
       && !frame?.contentDocument?.getElementById('status');
   }, null, { timeout: 30000, polling: 100 });
-  stageLog('reload: authenticated city splash removed');
+  const overlayStillVisible = await page.locator('#mshin-google-signin-overlay').count();
+  if (overlayStillVisible !== 0) throw new Error('Authenticated session restore left the Google sign-in overlay visible');
+  stageLog('reload: authenticated city splash and sign-in overlay removed');
 };
 await gameFrame.waitFor({ state: 'attached', timeout: 10000 });
 // The player must explicitly press Play before the game iframe is revealed.
