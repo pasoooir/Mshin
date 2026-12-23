@@ -105,7 +105,7 @@ jobs:
           });
           if (refreshPreflight.status !== 204 ||
               refreshPreflight.headers.get('access-control-allow-credentials') !== 'true') {
-            throw new Error('Refresh-cookie credentialed CORS preflight failed');
+            throw new Error('Refresh-cookie credentialed CORS preflight failed: HTTP ' + refreshPreflight.status + ', ACAO=' + refreshPreflight.headers.get('access-control-allow-origin') + ', ACAC=' + refreshPreflight.headers.get('access-control-allow-credentials'));
           }
           const missingRefresh = await fetch(base + '/v1/auth/refresh', {
             method: 'POST', headers: { Origin: origin }
