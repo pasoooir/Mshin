@@ -199,7 +199,7 @@ func sign_in_with_google_id_token(id_token: String, nonce: String, session_acces
 	_last_auth_error = ""
 	_last_login_reward_error = ""
 	_last_login_rewards.clear()
-	if (id_token.is_empty() and session_access_token.is_empty()) or nonce.is_empty() or _auth_url().is_empty():
+	if session_access_token.is_empty() or session_player_id < 1 or nonce.is_empty() or _auth_url().is_empty():
 		_last_auth_error = "Google sign-in is not configured. Please retry from Settings."
 		return false
 	if not await _wait_for_save_manager_ready():
@@ -227,20 +227,7 @@ func sign_in_with_google_id_token(id_token: String, nonce: String, session_acces
 	if not guest_snapshot is Dictionary:
 		_last_auth_error = "Your guest city snapshot could not be read safely. Google sign-in was cancelled to protect your city."
 		return false
-	var response: Dictionary
-	if not session_access_token.is_empty() and session_player_id > 0:
-		response = {"ok": true, "body": {"user_id": session_player_id, "access_token": session_access_token}}
-	else:
-		response = await _request_json(
-			_auth_url() + "/v1/auth/google",
-			HTTPClient.METHOD_POST,
-			PackedStringArray(),
-			{"id_token": id_token, "nonce": nonce}
-		)
-		if not response.ok:
-			_last_auth_error = "Google authentication failed: " + response.error
-			push_warning(_last_auth_error)
-			return false
+	var response: Dictionary = {"ok": true, "body": {"user_id": session_player_id, "access_token": session_access_token}}
 	_activate_session(response.body, "Google player")
 	if not is_authenticated():
 		_last_auth_error = "Mshin could not create a player session from the Google response."
