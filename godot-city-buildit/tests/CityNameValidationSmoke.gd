@@ -42,6 +42,29 @@ func _run_validation() -> void:
 		push_error("City-name input must never exit the browser fullscreen session.")
 		quit(1)
 		return
+	if account_panel_source.contains("_city_submit.button_down.connect(_submit_city_name)"):
+		push_error("Create must not be connected to both button_down and pressed.")
+		quit(1)
+		return
+	if not account_panel_source.contains("_city_submit.pressed.connect(_submit_city_name)"):
+		push_error("Create must submit from exactly one pressed signal.")
+		quit(1)
+		return
+	var skip_start := account_panel_source.find("func _skip_city_name_registration() -> void:")
+	var skip_end := account_panel_source.find("func _sign_out_from_city_name_modal() -> void:", skip_start)
+	if skip_start < 0 or skip_end <= skip_start:
+		push_error("The city-name skip handler is missing or malformed.")
+		quit(1)
+		return
+	var skip_handler := account_panel_source.substr(skip_start, skip_end - skip_start)
+	if skip_handler.contains("SaveManager.save_game()"):
+		push_error("Skipping city naming must not be blocked by the gameplay save pipeline.")
+		quit(1)
+		return
+	if not skip_handler.contains("_close_city_name_dialog()"):
+		push_error("The X action must close the city-name modal.")
+		quit(1)
+		return
 	if not account_manager_source.contains("GameManager.set_city_name(city_name)"):
 		push_error("Returning accounts must restore their registered city name into the gameplay state.")
 		quit(1)
@@ -63,16 +86,16 @@ func _run_validation() -> void:
 		"user_pressed_field",
 		"_city_input.grab_focus()",
 		"_city_submit.mouse_filter = Control.MOUSE_FILTER_STOP",
-		"_city_submit.button_down.connect(_submit_city_name)",
+		"_city_submit.pressed.connect(_submit_city_name)",
 		"_city_overlay.name = \"CityNameOnboardingModal\"",
 		"shade.name = \"ModalBackdrop\"",
 		"scroll.name = \"ModalScroll\"",
 		"card.name = \"CityNameModalWindow\"",
 		"_city_input.add_theme_color_override(\"font_color\", Color(\"#172536\"))",
-		"close_button.name = \"CityNameSkip\"",
-		"close_button.pressed.connect(_skip_city_name_registration)",
+		"_city_skip_button.name = \"CityNameSkip\"",
+		"_city_skip_button.pressed.connect(_skip_city_name_registration)",
 		"func _skip_city_name_registration() -> void:",
-		"PlayerAccountManager.mark_city_name_onboarding_completed()",
+		"var marker_saved := PlayerAccountManager.mark_city_name_onboarding_completed()",
 		"cancel.pressed.connect(_sign_out_from_city_name_modal)",
 		"func _sign_out_from_city_name_modal() -> void:",
 		"if _city_submission_started or not is_instance_valid(_city_input)",
