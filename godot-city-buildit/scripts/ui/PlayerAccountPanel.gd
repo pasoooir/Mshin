@@ -307,7 +307,7 @@ func _show_city_name_dialog() -> void:
 	_city_submit.add_theme_stylebox_override("normal", _city_button_style())
 	_city_submit.add_theme_stylebox_override("hover", _city_button_style(true))
 	_city_submit.add_theme_stylebox_override("pressed", _city_button_style(true))
-	_city_submit.pressed.connect(_submit_city_name)
+	_city_submit.button_down.connect(_on_city_submit_button_down)
 	actions.add_child(_city_submit)
 
 
@@ -412,8 +412,23 @@ func _city_secondary_button_style(hovered: bool = false) -> StyleBoxFlat:
 func _on_city_name_submitted(_value: String) -> void:
 	_submit_city_name()
 
+func _on_city_submit_button_down() -> void:
+	# Start on pointer/touch DOWN instead of waiting for UP. Mobile WebViews can
+	# lose the release event when the browser virtual keyboard is active.
+	print("[CityNameModal] CREATE button_down received")
+	_submit_city_name()
+
 func _submit_city_name() -> void:
-	if _city_submission_started or not is_instance_valid(_city_input) or not is_instance_valid(_city_submit):
+	if not is_instance_valid(_city_input) or not is_instance_valid(_city_submit):
+		push_warning("[CityNameModal] Submit ignored: modal controls are no longer valid.")
+		return
+	if _city_submission_started:
+		print("[CityNameModal] Submit ignored: request already in flight.")
+		return
+	if not PlayerAccountManager.is_authenticated():
+		_city_error.text = "Your sign-in session expired. Sign in again and retry."
+		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+		push_warning("[CityNameModal] Submit blocked: player is not authenticated.")
 		return
 	var validation_error := PlayerAccountManager.validate_city_name(_city_input.text)
 	if not validation_error.is_empty():
@@ -421,6 +436,7 @@ func _submit_city_name() -> void:
 		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
 		return
 	_city_submission_started = true
+	print("[CityNameModal] Starting city-name registration request.")
 	_city_submit.disabled = true
 	_city_submit.text = "CHECKING AVAILABILITY…"
 	_city_error.text = "Checking that this name is available…"
@@ -430,9 +446,12 @@ func _submit_city_name() -> void:
 		_city_submission_started = false
 		_city_submit.disabled = false
 		_city_submit.text = "CREATE MY CITY"
-	if not registered and is_instance_valid(_city_error) and _city_error.text.is_empty():
-		_city_error.text = "Could not submit the city name. Please try again."
+	if not registered and is_instance_valid(_city_error) and _city_error.text == "Checking that this name is available…":
+		_city_error.text = "The request did not start. Check your connection and sign-in, then retry."
 		_city_error.add_theme_color_override("font_color", Color("#FFB7A8"))
+		push_warning("[CityNameModal] Registration returned false without a service feedback message.")
+	elif registered:
+		print("[CityNameModal] Registration request completed successfully.")
 
 func _on_city_name_registration_feedback(message: String, success: bool) -> void:
 	if not success:
