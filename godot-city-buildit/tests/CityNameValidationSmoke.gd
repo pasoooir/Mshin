@@ -26,9 +26,9 @@ func _run_validation() -> void:
 	var first_entry: bool = manager.should_prompt_for_city_name("", false)
 	var returning_named_player: bool = manager.should_prompt_for_city_name("Mshin 2040", false)
 	var returning_unmarked_player: bool = manager.should_prompt_for_city_name("Mshin 2040", false)
-	var empty_profile_with_stale_local_marker: bool = manager.should_prompt_for_city_name("", true)
-	if not first_entry or returning_named_player or returning_unmarked_player or not empty_profile_with_stale_local_marker:
-		push_error("City-name onboarding must follow the server profile name and ignore stale local UI markers.")
+	var empty_profile_with_completed_skip: bool = manager.should_prompt_for_city_name("", true)
+	if not first_entry or returning_named_player or returning_unmarked_player or empty_profile_with_completed_skip:
+		push_error("City-name onboarding must honor an explicit per-player skip while preserving the server profile name when present.")
 		quit(1)
 		return
 	var web_export_source := FileAccess.get_file_as_string("res://export_presets.cfg")
@@ -53,7 +53,6 @@ func _run_validation() -> void:
 		"_city_input.mouse_filter = Control.MOUSE_FILTER_STOP",
 		"_city_input.virtual_keyboard_enabled = true",
 		"_city_input.max_length = 15",
-		"host.document.exitFullscreen()",
 		"DisplayServer.virtual_keyboard_show(",
 		"_city_input.gui_input.connect(_on_city_name_input_gui_input)",
 		"func _on_city_name_input_gui_input(event: InputEvent) -> void:",
@@ -66,11 +65,13 @@ func _run_validation() -> void:
 		"scroll.name = \"ModalScroll\"",
 		"card.name = \"CityNameModalWindow\"",
 		"_city_input.add_theme_color_override(\"font_color\", Color(\"#172536\"))",
-		"cancel.name = \"CityNameSignOut\"",
+		"close_button.name = \"CityNameSkip\"",
+		"close_button.pressed.connect(_skip_city_name_registration)",
+		"func _skip_city_name_registration() -> void:",
+		"PlayerAccountManager.mark_city_name_onboarding_completed()",
 		"cancel.pressed.connect(_sign_out_from_city_name_modal)",
 		"func _sign_out_from_city_name_modal() -> void:",
 		"if _city_submission_started or not is_instance_valid(_city_input)",
-		"PlayerAccountManager.mark_city_name_onboarding_completed()",
 		"GameManager.set_city_name(PlayerAccountManager.city_name)",
 		"SaveManager.save_game()"
 	]:
