@@ -43,7 +43,10 @@ func _run_validation() -> void:
 		quit(1)
 		return
 	for ui_contract in [
-		"layer = 100",
+		"layer = 127",
+		"process_mode = Node.PROCESS_MODE_ALWAYS",
+		"scroll.mouse_filter = Control.MOUSE_FILTER_STOP",
+		"center.mouse_filter = Control.MOUSE_FILTER_STOP",
 		"_suspend_world_feedback_for_city_entry()",
 		"_restore_world_feedback_after_city_entry()",
 		"_city_input.focus_mode = Control.FOCUS_ALL",

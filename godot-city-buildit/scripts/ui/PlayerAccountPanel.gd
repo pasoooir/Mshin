@@ -12,8 +12,10 @@ var _city_submission_started := false
 var _city_updates_were_enabled := false
 
 func _ready() -> void:
-	# The account dialog must always be above the HUD, tutorial and world feedback.
-	layer = 100
+	# Reserve the highest CanvasLayer for account onboarding so newly spawned HUD,
+	# tutorial and notification layers cannot cover it or receive pointer events.
+	layer = 127
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	_panel.hide()
 	PlayerAccountManager.session_changed.connect(_on_session_changed)
@@ -125,6 +127,7 @@ func _show_city_name_dialog() -> void:
 	_city_overlay.name = "CityNameOnboardingModal"
 	_city_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_city_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_city_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
 	_city_overlay.z_index = 200
 	_root.add_child(_city_overlay)
 
@@ -151,7 +154,9 @@ func _show_city_name_dialog() -> void:
 	scroll.offset_bottom = -safe_margin
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	# The full-screen scroll surface must STOP input outside the card too.
+	# PASS lets taps fall through to newly spawned HUD/notification controls.
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	_city_overlay.add_child(scroll)
 
 	var center := CenterContainer.new()
@@ -159,7 +164,7 @@ func _show_city_name_dialog() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size = Vector2(0, viewport_size.y - safe_margin * 2)
-	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	center.mouse_filter = Control.MOUSE_FILTER_STOP
 	scroll.add_child(center)
 
 	var card := PanelContainer.new()

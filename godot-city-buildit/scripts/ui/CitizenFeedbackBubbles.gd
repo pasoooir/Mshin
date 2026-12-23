@@ -33,7 +33,7 @@ func _ready() -> void:
 	if preferences.load("user://notification_preferences.cfg") == OK:
 		_city_updates_enabled = bool(preferences.get_value("notifications", "city_updates", true))
 	# World-anchored citizen hints must remain below interactive HUD/modal CanvasLayers.
-	# HUD uses the default layer (1); account onboarding is layer 45.
+	# HUD uses the default layer (1); account onboarding owns the highest layer (127).
 	layer = 0
 	if DisplayServer.get_name() == "headless":
 		return
