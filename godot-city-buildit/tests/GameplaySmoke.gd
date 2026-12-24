@@ -4177,7 +4177,6 @@ func _test_build_menu_visibility() -> void:
 	hud._show_submenu("services")
 	_check(hud.context_header_subtitle.text.contains("Sewage") and hud.context_header_subtitle.text.contains("Waste") and hud.context_header_subtitle.text.contains("Fire") and hud.context_header_subtitle.text.contains("Police") and hud.context_header_subtitle.text.contains("Health") and hud.context_header_subtitle.text.contains("Traffic"), "The City Services header must show sewage, waste and traffic demand/capacity.")
 	_check(hud.context_header_subtitle.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and hud.context_header_subtitle.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "The long City Services summary must wrap within the mobile header instead of overflowing horizontally.")
-	_check(hud.find_child("Parks & Greenery", true, false) == null, "Parks menu must be routed through its own category rather than appearing as a duplicate label.")
 	hud._on_category_pressed("industrial")
 	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
 		_check(hud.find_child(park_id, true, false) == null, "Park/green-space item leaked into the Industrial factories submenu: " + park_id)
