@@ -2384,13 +2384,13 @@ func _test_storage_and_production_chain() -> void:
 	_check(int(ProductionManager.raw_materials.wood.time_sec) == 180, "Wood production must take 180 seconds.")
 	_check(int(ProductionManager.raw_materials.chemicals.time_sec) == 7200, "Chemicals production must take 2 hours.")
 	_check(int(ProductionManager.raw_materials.electrical.time_sec) == 25200, "Electrical Components production must take 7 hours.")
-	_check(ProductionManager.raw_materials.size() == 16, "The complete 16-item SCBI plus regional raw-material catalog is required.")
+	_check(ProductionManager.raw_materials.size() == 18, "The catalog must contain eleven core, five regional and two Mshin nano-tech raw materials.")
 	var expected_raw_levels := {"metal":1,"wood":2,"plastic":5,"seeds":7,"minerals":11,"chemicals":13,"textiles":15,"sugar_spices":17,"glass":19,"animal_feed":23,"electrical":29}
 	var expected_raw_times := {"metal":60,"wood":180,"plastic":540,"seeds":1200,"minerals":1800,"chemicals":7200,"textiles":10800,"sugar_spices":14400,"glass":18000,"animal_feed":21600,"electrical":25200}
 	for raw_id in expected_raw_levels:
 		_check(int(ProductionManager.raw_materials[raw_id].get("level", 0)) == int(expected_raw_levels[raw_id]), "%s must unlock at its SCBI Mayor Level." % raw_id)
 		_check(int(ProductionManager.raw_materials[raw_id].get("time_sec", 0)) == int(expected_raw_times[raw_id]), "%s must retain its SCBI production time." % raw_id)
-	_check(ProductionManager.get_factory_material_ids("factory_small").has("electrical") and not ProductionManager.get_factory_material_ids("industrial_1").has("electrical"), "Factory tier restrictions must come from the central catalog.")
+	_check(ProductionManager.get_factory_material_ids("factory_small").has("metal") and not ProductionManager.get_factory_material_ids("factory_small").has("electrical") and ProductionManager.get_factory_material_ids("factory_hightech").has("electrical") and ProductionManager.get_factory_material_ids("factory_nano").has("microchips") and not ProductionManager.get_factory_material_ids("industrial_1").has("electrical"), "Factory tier restrictions must keep basic, high-tech and nano-tech materials in their dedicated catalogs.")
 	_check(int(ProductionManager.get_recipe("hammer").get("time_sec", 0)) == 840, "Hammer must use the documented 14-minute reference time.")
 	_check(int(ProductionManager.get_recipe("measuring_tape").get("time_sec", 0)) == 1200, "Measuring Tape must use the documented 20-minute reference time.")
 	_check(int(ProductionManager.get_recipe("shovel").get("time_sec", 0)) == 1800, "Shovel must use the documented 30-minute reference time.")
