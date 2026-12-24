@@ -1349,8 +1349,8 @@ func _build_residential_upgrade_plan_catalog() -> void:
 	for item in pool:
 		var eligible: Array[Dictionary] = []
 		for home_id in RESIDENTIAL_HOME_LEVELS:
-			for from_stage in range(1, 6):
-				var progression_ceiling := int(RESIDENTIAL_HOME_LEVELS[home_id]) + from_stage * 10
+			for from_stage in range(3, 6):
+				var progression_ceiling := int(RESIDENTIAL_HOME_LEVELS[home_id]) + from_stage * 15
 				if progression_ceiling < int(item.level):
 					continue
 				var key := "%s:%d" % [str(home_id), from_stage]
