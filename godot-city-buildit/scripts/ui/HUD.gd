@@ -3395,6 +3395,9 @@ func _show_production_item_details(building: Building, item_id: String, slot_ind
 	var host := production_panel.find_child("ProductionDetailsHost", true, false) as Control
 	if not is_instance_valid(host):
 		return
+	var detail_scroll := host.get_parent() as ScrollContainer
+	if is_instance_valid(detail_scroll):
+		detail_scroll.visible = true
 	for child in host.get_children():
 		child.queue_free()
 
