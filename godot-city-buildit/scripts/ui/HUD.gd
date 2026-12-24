@@ -3102,11 +3102,11 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 	products_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	products_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	products_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	products_scroll.custom_minimum_size.y = (92.0 if compact else 205.0) * _ui_scale
+	products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 300.0 * _ui_scale)
 	root.add_child(products_scroll)
 	var products_grid := GridContainer.new()
 	products_grid.name = "StoreProductsGrid"
-	products_grid.columns = 2 if viewport_size.x < 700.0 else (3 if viewport_size.x < 1100.0 else 4)
+	products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact else (3 if viewport_size.x < 1100.0 else 4))
 	products_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	products_grid.add_theme_constant_override("h_separation", 10)
 	products_grid.add_theme_constant_override("v_separation", 10)
@@ -3136,7 +3136,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		var can_make := missing_count == 0 and lock_reason.is_empty() and inputs_unlocked and free_slot >= 0
 		var card := Button.new()
 		card.name = "Slot%d_%s" % [free_slot, item_id]
-		card.custom_minimum_size = Vector2(145, 174 if not compact else 166) * _ui_scale
+		card.custom_minimum_size = Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
 		card.disabled = lock_reason.begins_with("Unlocks at Level")
@@ -3157,7 +3157,8 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		card_content.add_theme_constant_override("separation", 3)
 		card_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_margin.add_child(card_content)
-		var product_icon := Icons.make_item_icon("crafted", item_id, Vector2(44, 44) * _ui_scale)
+		var product_icon_size := maxf(144.0, (160.0 if compact else 144.0) * _ui_scale)
+		var product_icon := Icons.make_item_icon("crafted", item_id, Vector2(product_icon_size, product_icon_size))
 		product_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_content.add_child(product_icon)
 		var product_name := Label.new()
