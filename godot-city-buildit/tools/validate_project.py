@@ -1138,9 +1138,15 @@ for public_type, expected_category, expected_subtype in [
     if not definition_line or f'"category":"{expected_category}"' not in definition_line or f'"subtype":"{expected_subtype}"' not in definition_line:
         errors.append(f"Public architecture catalog metadata is missing or incorrect: {public_type}")
 hud_catalog_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
-park_group_contract = '"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]'
-if park_group_contract not in hud_catalog_source:
-    errors.append(f"Dedicated Parks & Greenery menu contract is missing: {park_group_contract}")
+park_group_contracts = [
+    '"id":"parks", "label":"Parks & Greenery", "icon":"parks", "buildings":["park_small", "public_plaza", "botanical_garden"]',
+    '"id":"regional_farms", "label":"Regional Farms & Groves", "icon":"parks", "buildings":["coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove"]',
+]
+for park_group_contract in park_group_contracts:
+    if park_group_contract not in hud_catalog_source:
+        errors.append(f"Dedicated Parks & Greenery menu contract is missing: {park_group_contract}")
+if 'definition_category == "industrial" and bool(definition.get("regional_factory", false))' not in hud_catalog_source:
+    errors.append("Regional agriculture factories must be excluded from the standard Industrial submenu.")
 if "elif category == \"parks\":" not in hud_catalog_source or "PARK_GROUPS if parent_category == \"parks\"" not in hud_catalog_source:
     errors.append("Dedicated Parks & Greenery category routing is incomplete")
 for cultural_group_contract in [
