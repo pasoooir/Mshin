@@ -707,7 +707,7 @@ func get_available_raw() -> Array:
 func get_available_crafted() -> Array:
 	var result: Array = []
 	for item_id in crafted_items:
-		if bool(crafted_items[item_id].get("unlock_level_verified", true)) and int(crafted_items[item_id].level) <= GameManager.level:
+		if is_item_unlock_available(str(item_id)):
 			result.append(item_id)
 	return result
 
@@ -1402,9 +1402,14 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		if not bool(recipe.get("unlock_level_verified", true)):
 			unverified_products.append(str(item_id))
 			continue
+		var product_unlock_level := get_item_unlock_level(str(item_id))
+		var supplier_definition: Dictionary = BuildManager.building_types.get(str(recipe.get("store", "")), {})
+		product_unlock_level = maxi(product_unlock_level, int(supplier_definition.get("level", 1)))
+		for input_variant in recipe.get("requires", {}).keys():
+			product_unlock_level = maxi(product_unlock_level, get_item_unlock_level(str(input_variant)))
 		pool.append({
 			"id": str(item_id),
-			"level": int(recipe.get("level", 1)),
+			"level": product_unlock_level,
 			"kind": "crafted",
 			"affinity": store_affinity.get(str(recipe.get("store", "")), [])
 		})
@@ -1518,24 +1523,29 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 				var item_id := str(requirement.get("item", ""))
 				used[item_id] = int(used.get(item_id, 0)) + 1
 				reference_count += 1
-				var item_level := 0
+				var item_level := get_item_unlock_level(item_id)
 				var unresolved_gate := false
 				if raw_materials.has(item_id):
-					item_level = int(raw_materials[item_id].get("level", 1))
+					pass
 				elif crafted_items.has(item_id):
-					item_level = int(crafted_items[item_id].get("level", 1))
-					unresolved_gate = not bool(crafted_items[item_id].get("unlock_level_verified", true))
+					var recipe: Dictionary = crafted_items[item_id]
+					unresolved_gate = not bool(recipe.get("unlock_level_verified", true))
+					var supplier_definition: Dictionary = BuildManager.building_types.get(str(recipe.get("store", "")), {})
+					item_level = maxi(item_level, int(supplier_definition.get("level", 1)))
+					for input_variant in recipe.get("requires", {}).keys():
+						item_level = maxi(item_level, get_item_unlock_level(str(input_variant)))
 				else:
 					unlock_gate_violations.append("%s:%d references unknown item %s" % [str(home_id), from_stage, item_id])
 				if unresolved_gate:
 					if from_stage != 5 or not ["cliffside_villa", "valley_eco_home", "la_dome_tower"].has(str(home_id)):
 						unlock_gate_violations.append("%s:%d uses unresolved product %s outside an approved final-tier bill" % [str(home_id), from_stage, item_id])
-					if int(crafted_items[item_id].get("mshin_unlock_level", 0)) <= 0:
+					if get_item_unlock_level(item_id) <= 0:
 						unlock_gate_violations.append("%s has no Mshin fallback production unlock level" % item_id)
-				else:
-					var allowed_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
-					if item_level > allowed_level:
-						unlock_gate_violations.append("%s:%d requires level-%d item %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
+				var allowed_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
+				if item_level <= 0:
+					unlock_gate_violations.append("%s:%d has no usable item/supplier/input unlock gate" % [str(home_id), from_stage, item_id])
+				elif item_level > allowed_level:
+					unlock_gate_violations.append("%s:%d requires level-%d item/supplier/input %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
