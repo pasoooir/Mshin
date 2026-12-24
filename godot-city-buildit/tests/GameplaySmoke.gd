@@ -689,7 +689,7 @@ func _test_store_building_identity_contract() -> void:
 		"building_supplies", "hardware_store", "farmers_market", "furniture_store",
 		"fast_food", "donut_shop", "home_appliances", "gardening_supplies",
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
-		"farmers_store", "dessert_shop", "restaurant_traditional"
+		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
@@ -710,8 +710,14 @@ func _test_store_building_identity_contract() -> void:
 			var recipe := ProductionManager.get_recipe(product_id)
 			if not recipe.is_empty():
 				_check(str(recipe.get("store", "")) == store_id, "%s must never leak into another store panel." % product_id)
+			var product_icon_path := Icons.path("crafted", product_id)
+			_check(ResourceLoader.exists(product_icon_path), "%s must resolve to a real product icon instead of the generic fallback." % product_id)
+			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
 		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else identity_block.contains("\"" + store_id + "\"")
 		_check(has_visual_identity, "%s must have an explicit trade-specific visual identity implementation." % store_id)
+	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(store_hud_source.contains("product_icon_size := maxf(144.0, (160.0 if compact else 144.0) * _ui_scale)") and store_hud_source.contains("Vector2(product_icon_size, product_icon_size)") and store_hud_source.contains("Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))"), "Store product cards must use large fixed-size artwork and readable touch targets.")
+	_check(store_hud_source.contains("products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 300.0 * _ui_scale)") and store_hud_source.contains("products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact"), "Store product grid must expose a useful mobile viewing area with responsive columns.")
 
 
 func _test_commercial_level_unlock_contract() -> void:
