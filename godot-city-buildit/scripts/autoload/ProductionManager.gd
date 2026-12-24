@@ -1304,12 +1304,14 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		{"item": "metal", "amount": 1}
 	]
 	var pool: Array[Dictionary] = []
+	var unverified_products: Array[String] = []
 	for item_id in raw_materials:
 		var raw: Dictionary = raw_materials[item_id]
 		pool.append({"id": str(item_id), "level": int(raw.get("level", 1)), "kind": "raw"})
 	for item_id in crafted_items:
 		var recipe: Dictionary = crafted_items[item_id]
 		if not bool(recipe.get("unlock_level_verified", true)):
+			unverified_products.append(str(item_id))
 			continue
 		pool.append({"id": str(item_id), "level": int(recipe.get("level", 1)), "kind": "crafted"})
 	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1373,6 +1375,18 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		var amount := clampi(1 + int(floor(float(maxi(item_level, int(target.stage) * 8)) / 30.0)), 1, 3)
 		plans[target.home][target.stage].append({"item": str(item.id), "amount": amount})
 		loads[target.key] = int(loads[target.key]) + 1
+	# Products whose Mayor Level gate is unresolved still participate in demand.
+	# Their unlock level is not guessed: they are assigned only to late-game,
+	# stage-6 upgrade bills of the highest-tier home archetypes.
+	var late_game_targets := [
+		{"home": "cliffside_villa", "stage": 5},
+		{"home": "valley_eco_home", "stage": 5},
+		{"home": "la_dome_tower", "stage": 5}
+	]
+	unverified_products.sort()
+	for index in range(unverified_products.size()):
+		var target: Dictionary = late_game_targets[index % late_game_targets.size()]
+		plans[target.home][target.stage].append({"item": unverified_products[index], "amount": 1})
 	# No upgrade transition is allowed to be free. Empty buckets receive a
 	# low-level material so every home retains a complete five-step progression.
 	for home_id in RESIDENTIAL_HOME_LEVELS:
@@ -1405,8 +1419,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
 	for item_id in crafted_items:
-		if bool(crafted_items[item_id].get("unlock_level_verified", true)):
-			expected[str(item_id)] = true
+		expected[str(item_id)] = true
 	var missing: Array[String] = []
 	for item_id in expected:
 		if not used.has(item_id):
@@ -1415,8 +1428,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 	var expected_stores: Dictionary = {}
 	var used_stores: Dictionary = {}
 	for recipe in crafted_items.values():
-		if bool(recipe.get("unlock_level_verified", true)):
-			expected_stores[str(recipe.get("store", ""))] = true
+		expected_stores[str(recipe.get("store", ""))] = true
 	for item_id in used:
 		if crafted_items.has(item_id):
 			used_stores[str(crafted_items[item_id].get("store", ""))] = true
@@ -1434,12 +1446,12 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		"used_store_count": used_stores.size(),
 		"missing_items": missing,
 		"missing_stores": missing_stores,
-		"unverified_items_excluded": ["soccer_shoes", "kite", "teddy_bear"]
+		"unverified_items_included_late_game": ["soccer_shoes", "kite", "teddy_bear"]
 	}
 
 func get_upgrade_plan_note(from_stage: int, building_type: String = "residential_villa") -> String:
 	var home_id := str(RESIDENTIAL_HOME_ALIASES.get(building_type, building_type))
-	return "MSHIN %s MATERIAL PLAN — stage %d to %d. Requirements are drawn from the verified factory/store catalog; this is a project-specific progression plan, not a claim of exact SCBI contractor rolls." % [home_id.replace("_", " ").to_upper(), from_stage, from_stage + 1]
+	return "MSHIN %s MATERIAL PLAN — stage %d to %d. Requirements draw from all factory/store products; items with unresolved unlock levels are reserved for late-game bills. This is a project-specific progression plan, not a claim of exact SCBI contractor rolls." % [home_id.replace("_", " ").to_upper(), from_stage, from_stage + 1]
 
 func get_population_for_stage(stage: int) -> int:
 	return residential_population.get(clampi(stage,1,6),15)

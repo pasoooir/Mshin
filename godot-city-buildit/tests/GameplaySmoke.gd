@@ -617,7 +617,7 @@ func _test_residential_reward_contract() -> void:
 	_check(ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must become ready when every required product quantity is physically stored.")
 	var residential_catalog_audit := ProductionManager.get_residential_upgrade_catalog_audit()
 	_check(int(residential_catalog_audit.get("home_types", 0)) == 12 and int(residential_catalog_audit.get("upgrade_transitions", 0)) == 60, "Residential demand must define five upgrade transitions for all twelve distinct home types.")
-	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 98 and int(residential_catalog_audit.get("used_item_count", 0)) == 98 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every verified factory raw material and crafted product.")
+	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 101 and int(residential_catalog_audit.get("used_item_count", 0)) == 101 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every factory raw material and all 83 store products, including the three products with unresolved unlock gates.")
 	_check(int(residential_catalog_audit.get("expected_store_count", 0)) == 16 and int(residential_catalog_audit.get("used_store_count", 0)) == 16 and residential_catalog_audit.get("missing_stores", []).is_empty(), "Residential demand must draw products from all sixteen commercial stores.")
 	StorageManager.items = previous_inventory
 
