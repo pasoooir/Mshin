@@ -632,14 +632,18 @@ func _test_residential_reward_contract() -> void:
 	var previous_mayor_level := GameManager.level
 	GameManager.level = 34
 	_check(not ProductionManager.get_recipe_lock_reason("soccer_shoes").is_empty(), "Football Shoes must remain locked before its Mshin Sports Shop fallback level.")
+	_check(not ProductionManager.get_available_crafted().has("soccer_shoes"), "The available crafted catalog must not expose Football Shoes before its Mshin fallback level.")
 	_check(not TradeManager.is_trade_eligible_item("soccer_shoes"), "Football Shoes must not enter trade before its Mshin fallback level.")
 	GameManager.level = 35
 	_check(ProductionManager.get_recipe_lock_reason("soccer_shoes").is_empty() and ProductionManager.are_recipe_inputs_unlocked(ProductionManager.get_recipe("soccer_shoes")), "Football Shoes must become craftable at the Sports Shop fallback level without claiming an official item unlock.")
+	_check(ProductionManager.get_available_crafted().has("soccer_shoes"), "The available crafted catalog must include Football Shoes when its Mshin fallback gate opens.")
 	_check(TradeManager.is_trade_eligible_item("soccer_shoes") and LevelProgression.is_material_unlocked("soccer_shoes"), "Football Shoes must become trade-eligible and emit as unlocked at its Mshin fallback level.")
 	GameManager.level = 39
 	_check(not ProductionManager.get_recipe_lock_reason("kite").is_empty() and not ProductionManager.get_recipe_lock_reason("teddy_bear").is_empty(), "Toy products with undocumented official unlocks must remain locked before the Toy Store fallback level.")
+	_check(not ProductionManager.get_available_crafted().has("kite") and not ProductionManager.get_available_crafted().has("teddy_bear"), "The available crafted catalog must keep both toy products locked before their Mshin fallback level.")
 	GameManager.level = 40
 	_check(ProductionManager.get_recipe_lock_reason("kite").is_empty() and ProductionManager.get_recipe_lock_reason("teddy_bear").is_empty(), "Kite and Teddy Bear must become craftable at the Toy Store fallback level.")
+	_check(ProductionManager.get_available_crafted().has("kite") and ProductionManager.get_available_crafted().has("teddy_bear"), "The available crafted catalog must include both toy products when their Mshin fallback gate opens.")
 	_check(TradeManager.is_trade_eligible_item("kite") and TradeManager.is_trade_eligible_item("teddy_bear"), "Both toy products must become trade-eligible when their Mshin fallback gate opens.")
 	GameManager.level = previous_mayor_level
 
