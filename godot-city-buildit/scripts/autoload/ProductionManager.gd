@@ -29,8 +29,8 @@ var raw_materials := {
 	"cactus_fruit": {"name":"Cactus Fruit", "time":14400.0, "time_sec":14400, "value":110, "level":35, "source":"Mshin Regional"},
 	"herbs": {"name":"Herbs", "time":18000.0, "time_sec":18000, "value":125, "level":40, "source":"Mshin Regional"},
 	"olives": {"name":"Olives", "time":21600.0, "time_sec":21600, "value":140, "level":45, "source":"Mshin Regional"},
-	"silicon_wafers": {"name":"Silicon Wafers", "time":28800.0, "time_sec":28800, "value":210, "level":50, "source":"Mshin custom design"},
-	"microchips": {"name":"Microchips", "time":36000.0, "time_sec":36000, "value":280, "level":55, "source":"Mshin custom design"}
+	"silicon_wafers": {"name":"Silicon Wafers", "time":28800.0, "time_sec":28800, "value":210, "level":36, "source":"Mshin custom design"},
+	"microchips": {"name":"Microchips", "time":36000.0, "time_sec":36000, "value":280, "level":38, "source":"Mshin custom design"}
 }
 
 # Recipes are stored as "requires" for compatibility with Building.gd and as
