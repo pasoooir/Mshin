@@ -758,7 +758,7 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 	if not is_item_unlock_available(item_id):
 		if not bool(recipe.get("unlock_level_verified", true)):
 			if recipe_unlock_level > 0:
-				return "Mshin late-game unlock at Level %d" % recipe_unlock_level
+				return "Mshin custom unlock at Level %d" % recipe_unlock_level
 			return "Mayor Level unlock not verified — production disabled"
 		return "Unlocks at Level %d" % recipe_unlock_level
 	var required_stars := int(recipe.get("required_stars", 0))
