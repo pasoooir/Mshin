@@ -676,6 +676,7 @@ func _test_production_store_catalog_integrity() -> void:
 	_check(ProductionManager.raw_materials.has("silicon_wafers") and ProductionManager.raw_materials.has("microchips"), "Nano-tech must have its own semiconductor-grade outputs.")
 	_check(ProductionManager.get_recipe("lighting_system").get("requires", {}).has("silicon_wafers"), "Lighting Systems must consume Nano-tech silicon wafers.")
 	_check(ProductionManager.get_recipe("tv").get("requires", {}).has("microchips") and ProductionManager.get_recipe("game_console").get("requires", {}).has("microchips"), "Advanced electronics must create demand for Nano-tech microchips.")
+	_check(int(ProductionManager.get_recipe("tv").get("value", 0)) == 1800 and str(ProductionManager.get_recipe("tv").get("source", "")).contains("economy rebalance"), "TV value must explicitly preserve its positive Global Trade HQ 2x margin after Nano-tech microchips are introduced.")
 	var factory_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	_check(factory_hud_source.contains("product_icon_size := 84.0 if compact else 104.0") and factory_hud_source.contains("Vector2(176, 166 if compact else 190)"), "Factory product cards must display large, readable artwork instead of tiny thumbnails.")
 	_check(factory_hud_source.contains("Icons.make_icon(str(component.factory_type)"), "Each factory panel header must display the matching factory identity icon.")
