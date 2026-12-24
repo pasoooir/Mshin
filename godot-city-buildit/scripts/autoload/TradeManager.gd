@@ -258,8 +258,7 @@ func is_trade_eligible_item(item_id: String) -> bool:
 		var raw_definition: Dictionary = ProductionManager.raw_materials[item_id]
 		return int(raw_definition.get("level", 1)) <= GameManager.level and ProductionManager.get_item_value(item_id) > 0
 	if ProductionManager.crafted_items.has(item_id):
-		var recipe: Dictionary = ProductionManager.crafted_items[item_id]
-		return bool(recipe.get("unlock_level_verified", true)) and int(recipe.get("level", 1)) <= GameManager.level and ProductionManager.get_item_value(item_id) > 0
+		return ProductionManager.is_item_unlock_available(item_id) and ProductionManager.get_item_value(item_id) > 0
 	return false
 
 func get_trade_eligible_item_ids() -> Array[String]:
