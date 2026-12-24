@@ -46,7 +46,7 @@ static func path(category: String, id: String) -> String:
 			"botanical_garden": "group_parks"
 		}.get(id, id)
 	elif category == "crafted" and CUSTOM_CRAFTED_ICON_IDS.has(id):
-		return "%scrafted/%s.svg" % [ROOT, id]
+		return "%scrafted/%s.png" % [ROOT, id]
 	if category == "raw" and id == "silicon_wafers":
 		return "%sraw/silicon_wafers.png" % ROOT
 	if category == "raw" and id == "microchips":
