@@ -2891,7 +2891,7 @@ func get_residential_upgrade_block_reason() -> String:
 		return "This home is already being upgraded."
 	if not BuildManager.is_building_operational(self):
 		return "Connect this home to a Gateway-connected road."
-	if not ProductionManager.can_afford_upgrade(upgrade_stage):
+	if not ProductionManager.can_afford_upgrade(upgrade_stage, building_type):
 		return "Required upgrade materials are missing from City Storage."
 	return ""
 
@@ -2899,7 +2899,7 @@ func has_residential_upgrade_path() -> bool:
 	return str(definition.get("category", "")) == "residential" and status == "completed" and not is_epic_building and upgrade_stage < max_stage and not upgrade_in_progress and BuildManager.is_building_operational(self)
 
 func has_residential_upgrade_materials() -> bool:
-	return has_residential_upgrade_path() and ProductionManager.can_afford_upgrade(upgrade_stage)
+	return has_residential_upgrade_path() and ProductionManager.can_afford_upgrade(upgrade_stage, building_type)
 
 func get_residential_upgrade_duration_seconds(from_stage: int = -1) -> int:
 	var stage := upgrade_stage if from_stage < 0 else from_stage
@@ -2930,10 +2930,10 @@ func try_upgrade() -> bool:
 	if category == "residential":
 		if not get_residential_upgrade_block_reason().is_empty():
 			return false
-		if not ProductionManager.can_afford_upgrade(upgrade_stage):
+		if not ProductionManager.can_afford_upgrade(upgrade_stage, building_type):
 			print("[Building] Need materials for residential upgrade to stage ", upgrade_stage + 1)
 			return false
-		for requirement in ProductionManager.get_upgrade_requirements(upgrade_stage):
+		for requirement in ProductionManager.get_upgrade_requirements(upgrade_stage, building_type):
 			var item_id := str(requirement.item)
 			consumed_bom[item_id] = int(consumed_bom.get(item_id, 0)) + int(requirement.amount)
 		if consumed_bom.is_empty():
@@ -3140,7 +3140,7 @@ func get_info() -> String:
 		info += " [Lv%d/6] Population:%d" % [upgrade_stage, current_population]
 		if upgrade_in_progress:
 			info += " — UPGRADING %ds" % get_upgrade_remaining_seconds()
-		var requirements: Array = ProductionManager.get_upgrade_requirements(upgrade_stage)
+		var requirements: Array = ProductionManager.get_upgrade_requirements(upgrade_stage, building_type)
 		if not requirements.is_empty():
 			var needed_text := " — Need: "
 			for index in range(requirements.size()):
