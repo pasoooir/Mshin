@@ -1319,6 +1319,11 @@ func _build_residential_upgrade_plan_catalog() -> void:
 			return str(a.kind) == "raw"
 		return int(a.level) < int(b.level)
 	)
+	# The starter villa's Nails/Metal bill is already reserved above; do not
+	# allocate either item a second time to another transition.
+	for pool_index in range(pool.size() - 1, -1, -1):
+		if ["nails", "metal"].has(str(pool[pool_index].id)):
+			pool.remove_at(pool_index)
 	# Give every home a real two-item bill for its first two upgrades. Select
 	# products no higher than the archetype's starting Mayor Level plus the
 	# progression allowance for that transition.
