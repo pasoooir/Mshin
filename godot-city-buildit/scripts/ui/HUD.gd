@@ -21,9 +21,6 @@ const SERVICE_GROUPS := [
 	{"id":"government", "label":"Government", "buildings":["town_hall", "epic_projects_department"]},
 	{"id":"trade", "label":"Trade", "buildings":["trade_depot", "global_trade_hq", "cargo_port"]}
 ]
-const PARK_GROUPS := [
-	{"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]}
-]
 const SPECIALIZATION_GROUPS := [
 	{"id":"education", "label":"Education", "buildings":["public_library"]},
 	{"id":"transportation", "label":"Transportation", "buildings":[]},
@@ -31,6 +28,9 @@ const SPECIALIZATION_GROUPS := [
 	{"id":"gambling", "label":"Gambling", "buildings":[]},
 	{"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]},
 	{"id":"worship", "label":"Worship", "buildings":[]}
+]
+const PARK_GROUPS := [
+	{"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]}
 ]
 
 # The atlas does not currently contain a banknote glyph, so SimCash uses this
