@@ -495,8 +495,10 @@ func _process(delta: float) -> void:
 	if production_open != _production_panel_was_open:
 		_production_panel_was_open = production_open
 		if production_open:
-			_panel.hide()
-			_bubble_tail.hide()
+			if is_instance_valid(_panel):
+				_panel.hide()
+			if is_instance_valid(_bubble_tail):
+				_bubble_tail.hide()
 			if is_instance_valid(_finger_pointer):
 				_finger_pointer.hide()
 			if is_instance_valid(_target_highlight):
@@ -505,8 +507,10 @@ func _process(delta: float) -> void:
 			if is_instance_valid(_coach_toggle_button):
 				_coach_toggle_button.show()
 			if not completed and not _dismissed:
-				_panel.show()
-				_bubble_tail.show()
+				if is_instance_valid(_panel):
+					_panel.show()
+				if is_instance_valid(_bubble_tail):
+					_bubble_tail.show()
 				_update_finger_pointer()
 	if is_instance_valid(_coach_toggle_button):
 		_coach_toggle_button.visible = not production_open
