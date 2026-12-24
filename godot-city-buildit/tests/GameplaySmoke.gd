@@ -8095,6 +8095,16 @@ func _run_gameplay_test() -> void:
 	independent_home._connect_upgrade_dependency_signals()
 	BuildManager.buildings[independent_home_id] = independent_home
 	var independent_home_key := "%s|upgrade|" % independent_home_id
+	# Clear any pre-existing stock for the independent home's own stage-2 bill;
+	# only the selected stage-1 home's materials are added below.
+	var independent_stage_two_bom: Dictionary = {}
+	for requirement in ProductionManager.get_upgrade_requirements(2, independent_home.building_type):
+		var required_id := str(requirement.get("item", ""))
+		independent_stage_two_bom[required_id] = int(requirement.get("amount", 0))
+	for required_id in independent_stage_two_bom:
+		var existing_count := StorageManager.get_count(str(required_id))
+		if existing_count > 0:
+			StorageManager.remove_item(str(required_id), existing_count)
 	marker_layer._sync_notifications()
 	var marker_entry: Dictionary = marker_layer._entries.get(home_upgrade_key, {})
 	var marker_button: BaseButton = marker_entry.get("button") as BaseButton
@@ -8291,8 +8301,9 @@ func _run_gameplay_test() -> void:
 	GameManager.level = 1
 	# Save a second material-only upgrade while its scaffold timer is active;
 	# service gates are asserted above, independently from this save-path test.
-	StorageManager.add_item("planks",1)
-	StorageManager.add_item("wood",1)
+	var second_upgrade_bom: Array = ProductionManager.get_upgrade_requirements(home.upgrade_stage, home.building_type) if home != null else []
+	for requirement in second_upgrade_bom:
+		StorageManager.add_item(str(requirement.get("item", "")), int(requirement.get("amount", 0)))
 	var second_upgrade_block_reason: String = home.get_residential_upgrade_block_reason() if home != null else "missing home"
 	var second_upgrade_started: bool = home != null and home.try_upgrade()
 	_check(second_upgrade_started, "Second residential upgrade could not start with Planks and Wood. Block reason: %s" % second_upgrade_block_reason)
