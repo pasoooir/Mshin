@@ -697,6 +697,13 @@ func _test_store_building_identity_contract() -> void:
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
 		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
+	var visible_residential_types: Array[String] = []
+	for type_id in BuildManager.building_types:
+		var definition: Dictionary = BuildManager.building_types[type_id]
+		if str(definition.get("category", "")) == "residential" and not bool(definition.get("legacy_only", false)):
+			visible_residential_types.append(str(type_id))
+	_check(visible_residential_types.size() == 12, "The player-facing residential submenu must show twelve distinct home types.")
+	_check(bool(BuildManager.building_types.get("residential_1", {}).get("legacy_only", false)) and bool(BuildManager.building_types.get("residential_2", {}).get("legacy_only", false)), "Legacy residential save IDs must remain load-compatible but stay hidden from the player-facing menu.")
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
