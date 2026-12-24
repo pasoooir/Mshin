@@ -4785,7 +4785,7 @@ func _upgrade_home_from_dashboard(building_id: String) -> void:
 		return
 	var reason: String = str(building.get_residential_upgrade_block_reason())
 	var missing: Array[String] = []
-	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage), building.building_type):
 		var item_id := str(requirement.get("item", ""))
 		var required := int(requirement.get("amount", 0))
 		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
@@ -5125,7 +5125,7 @@ func _upgrade_residential_from_panel(building: Building) -> void:
 		return
 	var reason := building.get_residential_upgrade_block_reason()
 	var missing: Array[String] = []
-	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage), building.building_type):
 		var item_id := str(requirement.get("item", ""))
 		var required := int(requirement.get("amount", 0))
 		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
