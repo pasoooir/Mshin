@@ -620,6 +620,7 @@ func _test_residential_reward_contract() -> void:
 	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 101 and int(residential_catalog_audit.get("used_item_count", 0)) == 101 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every factory raw material and all 83 store products, including the three products with unresolved unlock gates.")
 	_check(int(residential_catalog_audit.get("expected_store_count", 0)) == 16 and int(residential_catalog_audit.get("used_store_count", 0)) == 16 and residential_catalog_audit.get("missing_stores", []).is_empty(), "Residential demand must draw products from all sixteen commercial stores.")
 	_check(residential_catalog_audit.get("empty_upgrade_transitions", []).is_empty(), "Every home must have a non-empty bill for all five upgrade transitions.")
+	_check(residential_catalog_audit.get("unlock_gate_violations", []).is_empty(), "No home upgrade bill may demand a product before its Mayor Level unlock gate; unresolved products must remain in approved final-tier bills.")
 	_check(int(residential_catalog_audit.get("duplicate_item_references", -1)) == 0 and int(residential_catalog_audit.get("item_reference_count", 0)) == 101, "Each of the 101 raw and crafted products must be allocated exactly once across the 60 home-stage bills.")
 	var home_transition_counts: Dictionary = residential_catalog_audit.get("per_home_transition_counts", {})
 	for home_id_variant in ProductionManager.RESIDENTIAL_HOME_LEVELS:
