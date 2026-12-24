@@ -8107,10 +8107,10 @@ func _run_gameplay_test() -> void:
 	for requirement in ProductionManager.get_upgrade_requirements(2, independent_home.building_type):
 		var required_id := str(requirement.get("item", ""))
 		independent_stage_two_bom[required_id] = int(requirement.get("amount", 0))
-	for required_id in independent_stage_two_bom:
-		var existing_count := StorageManager.get_count(str(required_id))
-		if existing_count > 0:
-			StorageManager.remove_item(str(required_id), existing_count)
+	# Start from an empty physical warehouse so no unrelated saved stock can
+	# accidentally satisfy this second home's independent stage-2 bill.
+	StorageManager.items = {}
+	StorageManager.storage_changed.emit()
 	marker_layer._sync_notifications()
 	var marker_entry: Dictionary = marker_layer._entries.get(home_upgrade_key, {})
 	var marker_button: BaseButton = marker_entry.get("button") as BaseButton
