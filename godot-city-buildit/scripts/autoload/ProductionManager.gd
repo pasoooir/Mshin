@@ -251,11 +251,11 @@ func get_recipe_validation_report() -> Dictionary:
 				var supplier_unlock_level := int(fallback_supplier.get("level", 1))
 				if mshin_unlock_level < supplier_unlock_level:
 					item_errors.append("Mshin fallback unlock is earlier than its supplier building unlock")
-				for input_variant in inputs.keys():
-					var input_id := str(input_variant)
-					var input_unlock_level := get_item_unlock_level(input_id)
-					if input_unlock_level > mshin_unlock_level:
-						item_errors.append("Mshin fallback unlock is earlier than input %s" % input_id)
+				for fallback_input_variant in inputs.keys():
+					var fallback_input_id := str(fallback_input_variant)
+					var fallback_input_unlock_level := get_item_unlock_level(fallback_input_id)
+					if fallback_input_unlock_level > mshin_unlock_level:
+						item_errors.append("Mshin fallback unlock is earlier than input %s" % fallback_input_id)
 		if not item_errors.is_empty():
 			invalid_recipe_ids.append(item_id)
 			for detail in item_errors:
