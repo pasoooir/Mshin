@@ -1510,6 +1510,8 @@ func _build_residential_upgrade_plan_catalog() -> void:
 			var best_donor_load := -1
 			for candidate_home in RESIDENTIAL_HOME_LEVELS:
 				for candidate_stage in range(1, 6):
+					if str(candidate_home) == "residential_villa" and candidate_stage == 1:
+						continue
 					var donor_bill: Array = plans[candidate_home][candidate_stage]
 					if donor_bill.size() <= 1:
 						continue
@@ -1601,7 +1603,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 					var supplier_definition: Dictionary = BuildManager.building_types.get(str(recipe.get("store", "")), {})
 					item_level = maxi(item_level, int(supplier_definition.get("level", 1)))
 					for input_variant in recipe.get("requires", {}).keys():
-						item_level = maxi(item_level, get_item_unlock_level(str(input_variant)))
+						item_level = maxi(item_level, get_item_effective_unlock_level(str(input_variant)))
 				else:
 					unlock_gate_violations.append("%s:%d references unknown item %s" % [str(home_id), from_stage, item_id])
 				if unresolved_gate:
