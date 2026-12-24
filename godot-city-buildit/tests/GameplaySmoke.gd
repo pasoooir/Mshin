@@ -691,6 +691,12 @@ func _test_store_building_identity_contract() -> void:
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
 		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
+	var expected_store_product_counts := {
+		"building_supplies": 6, "hardware_store": 6, "farmers_market": 7, "furniture_store": 5,
+		"fast_food": 6, "donut_shop": 6, "home_appliances": 5, "gardening_supplies": 6,
+		"fashion_store": 5, "sports_shop": 5, "toy_store": 4, "restoration_office": 5,
+		"farmers_store": 3, "dessert_shop": 5, "art_supplies": 5, "restaurant_traditional": 4
+	}
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
@@ -704,20 +710,48 @@ func _test_store_building_identity_contract() -> void:
 		_check(str(definition.get("category", "")) == "commercial", "%s must be a commercial building." % store_id)
 		_check(str(definition.get("shop_id", store_id)) == store_id, "%s must resolve to its exact production shop ID." % store_id)
 		var product_ids: Array = ProductionManager.get_store_catalog_ids(store_id)
+		_check(product_ids.size() == int(expected_store_product_counts.get(store_id, -1)), "%s must expose its audited product count of %d, found %d." % [store_id, int(expected_store_product_counts.get(store_id, -1)), product_ids.size()])
 		_check(not product_ids.is_empty(), "%s must expose its own product catalog." % store_id)
 		for product_variant in product_ids:
 			var product_id := str(product_variant)
 			var recipe := ProductionManager.get_recipe(product_id)
 			if not recipe.is_empty():
 				_check(str(recipe.get("store", "")) == store_id, "%s must never leak into another store panel." % product_id)
+				_check(bool(recipe.get("unlock_level_verified", true)) and int(recipe.get("level", 0)) > 0, "%s must have an explicit, playable unlock level; no store product may remain permanently unresolved." % product_id)
 			var product_icon_path := Icons.path("crafted", product_id)
 			_check(ResourceLoader.exists(product_icon_path), "%s must resolve to a real product icon instead of the generic fallback." % product_id)
 			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
 		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else (visual_source.contains("func _build_art_supplies_showcase(") if store_id == "art_supplies" else identity_block.contains("\"" + store_id + "\""))
 		_check(has_visual_identity, "%s must have an explicit trade-specific visual identity implementation." % store_id)
+	var all_store_product_ids: Array[String] = []
+	for store_id_variant in store_ids:
+		var store_id := str(store_id_variant)
+		for product_variant in ProductionManager.get_store_catalog_ids(store_id):
+			var product_id := str(product_variant)
+			_check(not all_store_product_ids.has(product_id), "%s must belong to exactly one of the 16 stores; duplicate cross-store production is forbidden." % product_id)
+			all_store_product_ids.append(product_id)
+	_check(all_store_product_ids.size() == 83, "The 16 stores must expose exactly 83 distinct products with no cross-store duplication.")
+	var product_names_seen: Dictionary = {}
+	var product_icon_paths_seen: Dictionary = {}
+	for product_id in all_store_product_ids:
+		var product_definition := ProductionManager.get_item_definition(product_id)
+		var product_name := str(product_definition.get("name", "")).strip_edges().to_lower()
+		var icon_path := Icons.path("crafted", product_id)
+		_check(not product_name.is_empty() and not product_names_seen.has(product_name), "%s must have a unique, non-empty product name across all 16 stores." % product_id)
+		_check(not product_icon_paths_seen.has(icon_path), "%s must not reuse another store product's icon asset path." % product_id)
+		product_names_seen[product_name] = product_id
+		product_icon_paths_seen[icon_path] = product_id
+	_check(product_names_seen.size() == 83 and product_icon_paths_seen.size() == 83, "All 83 products must have distinct names and distinct artwork paths.")
+	for custom_product_id in Icons.CUSTOM_CRAFTED_IDS:
+		var custom_icon_path := Icons.path("crafted", custom_product_id)
+		_check(custom_icon_path.ends_with("/crafted_custom/%s.png" % custom_product_id) and ResourceLoader.exists(custom_icon_path), "%s must have its own dedicated custom product artwork." % custom_product_id)
 	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	var store_panel_start := store_hud_source.find("func _open_store_production_panel(")
+	var store_panel_end := store_hud_source.find("\nfunc ", store_panel_start + 1)
+	var store_panel_source := store_hud_source.substr(store_panel_start, store_panel_end - store_panel_start) if store_panel_start >= 0 and store_panel_end > store_panel_start else ""
+	_check(store_panel_source.contains("_hide_unlock_advisor()"), "Opening a store must dismiss the floating advisor so it cannot overlap the store modal.")
 	_check(store_hud_source.contains("product_icon_size := maxf(144.0, (160.0 if compact else 144.0) * _ui_scale)") and store_hud_source.contains("Vector2(product_icon_size, product_icon_size)") and store_hud_source.contains("Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))"), "Store product cards must use large fixed-size artwork and readable touch targets.")
-	_check(store_hud_source.contains("products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 300.0 * _ui_scale)") and store_hud_source.contains("products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact"), "Store product grid must expose a useful mobile viewing area with responsive columns.")
+	_check(store_hud_source.contains("products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 380.0)") and store_hud_source.contains("products_grid.columns = 1 if window_size.x < 560.0 else (2 if compact") and store_hud_source.contains("var window_size := Vector2(get_window().size)"), "Store product grid must expose a useful mobile viewing area with responsive columns.")
 
 
 func _test_commercial_level_unlock_contract() -> void:
@@ -823,7 +857,7 @@ func _test_each_store_direct_production() -> void:
 			component.queue_free()
 			await get_tree().process_frame
 	_check(tested_recipe_ids.size() >= 60, "The runtime audit must cover the verified majority of the 83-product catalog; tested %d." % tested_recipe_ids.size())
-	_check(not tested_recipe_ids.has("soccer_shoes") and not tested_recipe_ids.has("kite") and not tested_recipe_ids.has("teddy_bear"), "Products with unresolved Mayor Level gates must remain excluded from direct production.")
+	_check(tested_recipe_ids.has("soccer_shoes") and tested_recipe_ids.has("kite") and tested_recipe_ids.has("teddy_bear"), "All three formerly unresolved store products must now pass the real production lifecycle at Mayor Level 60.")
 	StorageManager.from_save_dict(previous_storage)
 	GameManager.level = previous_level
 	GameManager.experience = previous_experience
@@ -2307,6 +2341,7 @@ func _test_recipe_dependency_graph_validation() -> void:
 func _test_storage_and_production_chain() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_storage_and_production_chain")
 	var saved_simoleons := EconomyManager.simoleons
+	var saved_mayor_level := GameManager.level
 	# Regression coverage for newly enabled recipes. Values use the current
 	# 2024 commercial-store variant where the reference documents a variant.
 	var backpack_recipe := ProductionManager.get_recipe("backpack")
@@ -2336,30 +2371,40 @@ func _test_storage_and_production_chain() -> void:
 	_check(ProductionManager.get_store_recipe_ids("restoration_office").has("cut_stone") and ProductionManager.get_store_recipe_ids("restoration_office").has("stained_glass"), "Bureau of Restoration must expose the verified Chiseled Stone and Stained Glass recipes.")
 	var football_shoes := ProductionManager.get_recipe("soccer_shoes")
 	_check(football_shoes.get("inputs", {}) == {"shoes":1,"chemicals":3} and int(football_shoes.get("time_sec", 0)) == 2100 and int(football_shoes.get("value", 0)) == 920, "Football Shoes must use the documented 2024 recipe, 35-minute base time and 920 reference value.")
-	_check(not bool(football_shoes.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("soccer_shoes").contains("Level unlock not verified"), "Football Shoes must remain locked without an invented Mayor Level gate.")
+	_check(bool(football_shoes.get("unlock_level_verified", false)) and int(football_shoes.get("level", 0)) == 42 and str(football_shoes.get("unlock_level_source", "")) == "Mshin progression balance", "Football Shoes must use the explicit Mshin level-42 progression gate without claiming it is official SCBI data.")
 	var kite_recipe := ProductionManager.get_recipe("kite")
 	_check(kite_recipe.get("inputs", {}) == {"home_textiles":2,"planks":2,"paint":2} and int(kite_recipe.get("time_sec", 0)) == 4500 and int(kite_recipe.get("value", 0)) == 1000, "Kite must retain its sourced 2024 inputs, 75-minute time and reference value.")
-	_check(not bool(kite_recipe.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("kite").contains("Level unlock not verified"), "Kite must remain locked while its exact item level is unknown.")
+	_check(bool(kite_recipe.get("unlock_level_verified", false)) and int(kite_recipe.get("level", 0)) == 42 and str(kite_recipe.get("unlock_level_source", "")) == "Mshin progression balance", "Kite must use the explicit Mshin level-42 progression gate.")
 	var teddy_recipe := ProductionManager.get_recipe("teddy_bear")
 	_check(teddy_recipe.get("inputs", {}) == {"home_textiles":4,"plastic":2} and int(teddy_recipe.get("time_sec", 0)) == 3600 and int(teddy_recipe.get("value", 0)) == 600, "Teddy Bear must use its documented 60-minute time and source-backed inputs/value.")
-	_check(not bool(teddy_recipe.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("teddy_bear").contains("Level unlock not verified"), "Teddy Bear must remain locked while its exact item level is unknown.")
+	_check(bool(teddy_recipe.get("unlock_level_verified", false)) and int(teddy_recipe.get("level", 0)) == 44 and str(teddy_recipe.get("unlock_level_source", "")) == "Mshin progression balance", "Teddy Bear must use the explicit Mshin level-44 progression gate.")
+	GameManager.level = 41
+	_check(ProductionManager.get_recipe_lock_reason("soccer_shoes").contains("Level 42") and ProductionManager.get_recipe_lock_reason("kite").contains("Level 42") and ProductionManager.get_recipe_lock_reason("teddy_bear").contains("Level 44"), "All three products must remain locked immediately before their declared progression gates.")
+	GameManager.level = 42
+	_check(ProductionManager.get_available_crafted().has("soccer_shoes") and ProductionManager.get_available_crafted().has("kite") and not ProductionManager.get_available_crafted().has("teddy_bear"), "Football Shoes and Kite must unlock at level 42 while Teddy Bear remains locked until 44.")
+	GameManager.level = 44
+	_check(ProductionManager.get_available_crafted().has("soccer_shoes") and ProductionManager.get_available_crafted().has("kite") and ProductionManager.get_available_crafted().has("teddy_bear"), "All formerly unresolved products must become available by level 44.")
 	var tapestry_definition := ProductionManager.get_item_definition("tapestries")
 	_check(tapestry_definition.get("requires", {}) == {"textiles":4,"paint":2,"glue":2} and int(tapestry_definition.get("time_sec", 0)) == 12600 and int(tapestry_definition.get("value", 0)) == 2560, "Tapestry must expose its complete selectable product specification.")
 	_check(str(tapestry_definition.get("source", "")).contains("Mshin custom design"), "Tapestry must disclose that its conflicting material quantity was resolved as a project-specific recipe.")
-	_check(not ProductionManager.get_available_crafted().has("soccer_shoes") and not ProductionManager.get_available_crafted().has("kite") and not ProductionManager.get_available_crafted().has("teddy_bear"), "Products with unresolved Mayor Level gates must not be treated as unlocked inventory offers.")
-	_check(not TradeManager.get_trade_eligible_item_ids().has("soccer_shoes") and not TradeManager.get_trade_eligible_item_ids().has("kite") and not TradeManager.get_trade_eligible_item_ids().has("teddy_bear"), "The shared trade-eligibility policy must exclude products with unverified unlock levels.")
+	_check(TradeManager.get_trade_eligible_item_ids().has("soccer_shoes") and TradeManager.get_trade_eligible_item_ids().has("kite") and TradeManager.get_trade_eligible_item_ids().has("teddy_bear"), "All three products must enter shared trade eligibility after their explicit unlock levels are reached.")
 	var previous_market_offers: Array = TradeManager.market_offers.duplicate(true)
 	var previous_ship_crates: Array = TradeManager.ship_crates.duplicate(true)
 	TradeManager._generate_market_offers()
 	TradeManager._generate_ship_manifest()
 	for offer in TradeManager.market_offers:
-		_check(not ["soccer_shoes", "kite", "teddy_bear"].has(str(offer.get("item_id", ""))), "Global Trade must not offer products with unverified Mayor Level gates.")
+		var offer_id := str(offer.get("item_id", ""))
+		if ["soccer_shoes", "kite", "teddy_bear"].has(offer_id):
+			_check(ProductionManager.get_recipe_lock_reason(offer_id).is_empty(), "Global Trade may only offer these products after their declared Mayor Level gates are met.")
 	for crate in TradeManager.ship_crates:
-		_check(not ["soccer_shoes", "kite", "teddy_bear"].has(str(crate.get("item_id", ""))), "Cargo Ship must not request products with unverified Mayor Level gates.")
+		var crate_id := str(crate.get("item_id", ""))
+		if ["soccer_shoes", "kite", "teddy_bear"].has(crate_id):
+			_check(ProductionManager.get_recipe_lock_reason(crate_id).is_empty(), "Cargo Ship may only request these products after their declared Mayor Level gates are met.")
 	TradeManager.market_offers = previous_market_offers
 	TradeManager.ship_crates = previous_ship_crates
 	TradeManager.trade_state_changed.emit()
-	_check(is_equal_approx(ProductionManager.get_estimated_chain_seconds("soccer_shoes"), -1.0), "A product with an unknown unlock gate must not receive an availability estimate.")
+	_check(ProductionManager.get_estimated_chain_seconds("soccer_shoes") >= 0.0, "Football Shoes must receive a valid production-chain estimate once its explicit Mayor Level gate is met.")
+	GameManager.level = saved_mayor_level
 	_check(ProductionManager.get_item_value("missing_product") == 0 and is_zero_approx(ProductionManager.get_production_time("missing_product")), "Unknown item IDs must not receive fabricated fallback prices or production times.")
 	var economy_audit := ProductionManager.get_economy_catalog_audit()
 	_check(economy_audit.get("errors", []).is_empty(), "Economy catalog audit found invalid source values, times, stores or ingredient references: %s" % str(economy_audit.get("errors", [])))
@@ -7532,7 +7577,11 @@ func _run_gameplay_test() -> void:
 			return
 		get_window().size = Vector2i(844, 390)
 		await get_tree().process_frame
+		production_hud._show_unlock_advisor("Store overlap regression", "This advisor must be dismissed when a store opens.", "The store modal owns the screen.")
 		production_hud.open_production_panel(store_building)
+		_check(is_instance_valid(production_hud._unlock_advisor_root) and not production_hud._unlock_advisor_root.visible, "The City Advisor must not remain visible above a store production modal.")
+		var captured_store_grid := production_hud.production_overlay.find_child("StoreProductsGrid", true, false) as GridContainer
+		_check(captured_store_grid != null and captured_store_grid.columns == 2, "An 844x390 mobile landscape store panel must use two readable product columns.")
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var store_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")

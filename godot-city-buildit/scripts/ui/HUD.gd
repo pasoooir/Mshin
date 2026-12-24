@@ -2965,12 +2965,18 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 
 
 func _open_store_production_panel(building: Building, component: ProductionComponent) -> void:
+	# The advisor is a separate high-z notification. Dismiss it before opening
+	# the modal so it can never cover product cards or production controls.
+	_hide_unlock_advisor()
 	# Commercial stores use the same focused, touch-first workspace as factories.
 	# Ingredient quantities and live City Storage counts are visible on every card.
 	var viewport_size := get_viewport().get_visible_rect().size
-	var compact := viewport_size.y <= 600.0 or viewport_size.x <= 900.0
-	var panel_width := minf(viewport_size.x * 0.96, 1080.0 * _ui_scale)
-	var panel_height := minf(viewport_size.y * 0.94, 760.0 * _ui_scale)
+	# Godot's stretched logical viewport can remain desktop-sized on a small
+	# phone. Use the actual window dimensions for responsive breakpoints.
+	var window_size := Vector2(get_window().size)
+	var compact := window_size.y <= 600.0 or window_size.x <= 900.0
+	var panel_width := minf(viewport_size.x * 0.96, 1080.0)
+	var panel_height := minf(viewport_size.y * 0.94, 760.0)
 
 	production_overlay = Control.new()
 	production_overlay.name = "ProductionOverlay"
@@ -3102,11 +3108,11 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 	products_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	products_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	products_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 300.0 * _ui_scale)
+	products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 380.0)
 	root.add_child(products_scroll)
 	var products_grid := GridContainer.new()
 	products_grid.name = "StoreProductsGrid"
-	products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact else (3 if viewport_size.x < 1100.0 else 4))
+	products_grid.columns = 1 if window_size.x < 560.0 else (2 if compact else (3 if window_size.x < 1100.0 else 4))
 	products_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	products_grid.add_theme_constant_override("h_separation", 10)
 	products_grid.add_theme_constant_override("v_separation", 10)
