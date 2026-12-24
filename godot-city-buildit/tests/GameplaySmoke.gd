@@ -715,7 +715,22 @@ func _test_store_building_identity_contract() -> void:
 			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
 		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else (visual_source.contains("func _build_art_supplies_showcase(") if store_id == "art_supplies" else identity_block.contains("\"" + store_id + "\""))
 		_check(has_visual_identity, "%s must have an explicit trade-specific visual identity implementation." % store_id)
+	var all_store_product_ids: Array[String] = []
+	for store_id_variant in store_ids:
+		var store_id := str(store_id_variant)
+		for product_variant in ProductionManager.get_store_catalog_ids(store_id):
+			var product_id := str(product_variant)
+			_check(not all_store_product_ids.has(product_id), "%s must belong to exactly one of the 16 stores; duplicate cross-store production is forbidden." % product_id)
+			all_store_product_ids.append(product_id)
+	_check(all_store_product_ids.size() == 83, "The 16 stores must expose exactly 83 distinct products with no cross-store duplication.")
+	for custom_product_id in Icons.CUSTOM_CRAFTED_IDS:
+		var custom_icon_path := Icons.path("crafted", custom_product_id)
+		_check(custom_icon_path.ends_with("/crafted_custom/%s.svg" % custom_product_id) and ResourceLoader.exists(custom_icon_path), "%s must have its own dedicated custom product artwork." % custom_product_id)
 	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	var store_panel_start := store_hud_source.find("func _open_store_production_panel(")
+	var store_panel_end := store_hud_source.find("\nfunc ", store_panel_start + 1)
+	var store_panel_source := store_hud_source.substr(store_panel_start, store_panel_end - store_panel_start) if store_panel_start >= 0 and store_panel_end > store_panel_start else ""
+	_check(store_panel_source.contains("_hide_unlock_advisor()"), "Opening a store must dismiss the floating advisor so it cannot overlap the store modal.")
 	_check(store_hud_source.contains("product_icon_size := maxf(144.0, (160.0 if compact else 144.0) * _ui_scale)") and store_hud_source.contains("Vector2(product_icon_size, product_icon_size)") and store_hud_source.contains("Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))"), "Store product cards must use large fixed-size artwork and readable touch targets.")
 	_check(store_hud_source.contains("products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 300.0 * _ui_scale)") and store_hud_source.contains("products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact"), "Store product grid must expose a useful mobile viewing area with responsive columns.")
 
