@@ -696,6 +696,8 @@ func _test_store_building_identity_contract() -> void:
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
 	var identity_block := visual_source.substr(identity_start, identity_end - identity_start) if identity_start >= 0 and identity_end > identity_start else ""
 	_check(visual_source.contains("func _build_art_supplies_showcase("), "Art Supplies must keep its dedicated gallery-style building identity.")
+	var seen_store_icon_paths: Dictionary = {}
+	var custom_store_product_ids := ["art_canvas", "paint_brush_set", "ceramic_vase", "framed_artwork", "stone_sculpture", "vegetable_soup", "grilled_beef_plate", "cheese_pasta", "berry_pie"]
 	for store_id in store_ids:
 		_check(BuildManager.building_types.has(store_id), "%s must have a placeable city building definition." % store_id)
 		if not BuildManager.building_types.has(store_id):
@@ -711,8 +713,12 @@ func _test_store_building_identity_contract() -> void:
 			if not recipe.is_empty():
 				_check(str(recipe.get("store", "")) == store_id, "%s must never leak into another store panel." % product_id)
 			var product_icon_path := Icons.path("crafted", product_id)
+			_check(not seen_store_icon_paths.has(product_icon_path), "%s must not reuse another store product's artwork (%s)." % [product_id, str(seen_store_icon_paths.get(product_icon_path, ""))])
+			seen_store_icon_paths[product_icon_path] = product_id
 			_check(ResourceLoader.exists(product_icon_path), "%s must resolve to a real product icon instead of the generic fallback." % product_id)
 			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
+			if custom_store_product_ids.has(product_id):
+				_check(product_icon_path.ends_with(".svg"), "%s must use its dedicated Mshin product artwork, not a reused PNG alias." % product_id)
 		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else (visual_source.contains("func _build_art_supplies_showcase(") if store_id == "art_supplies" else identity_block.contains("\"" + store_id + "\""))
 		_check(has_visual_identity, "%s must have an explicit trade-specific visual identity implementation." % store_id)
 	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
