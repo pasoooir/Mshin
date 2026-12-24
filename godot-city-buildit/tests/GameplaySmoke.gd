@@ -649,6 +649,37 @@ func _test_production_store_catalog_integrity() -> void:
 			var custom_recipe: Dictionary = ProductionManager.get_recipe(product_id)
 			_check(str(custom_recipe.get("source", "")) == "Mshin custom design", "%s must disclose that its recipe is Mshin-designed rather than official SCBI data." % product_id)
 
+
+	# The five industrial factories must have intentionally different catalogs.
+	var expected_factory_catalogs := {
+		"factory_small": ["metal", "wood", "plastic"],
+		"factory_basic": ["seeds", "minerals", "animal_feed"],
+		"factory_mass": ["chemicals", "textiles", "sugar_spices"],
+		"factory_hightech": ["glass", "electrical"],
+		"factory_nano": ["silicon_wafers", "microchips"]
+	}
+	var assigned_factory_materials: Array[String] = []
+	for factory_id_variant in expected_factory_catalogs.keys():
+		var factory_id := str(factory_id_variant)
+		var expected_items: Array = expected_factory_catalogs[factory_id]
+		var actual_items: Array = ProductionManager.get_factory_material_ids(factory_id)
+		_check(actual_items == expected_items, "%s must expose only its own purpose-built production catalog." % factory_id)
+		for item_variant in actual_items:
+			var item_id := str(item_variant)
+			_check(not assigned_factory_materials.has(item_id), "%s must not be produced by more than one standard factory." % item_id)
+			assigned_factory_materials.append(item_id)
+			_check(ProductionManager.raw_materials.has(item_id), "%s must have a complete raw-material definition." % item_id)
+			var icon_path := Icons.path("raw", item_id)
+			_check(ResourceLoader.exists(icon_path), "%s must have a dedicated product image at %s." % [item_id, icon_path])
+			_check(Icons.get_tex("raw", item_id) != null, "%s product artwork must load as a Texture2D." % item_id)
+	_check(assigned_factory_materials.size() == 13, "The five factory catalogs must contain thirteen distinct products with no overlap.")
+	_check(ProductionManager.raw_materials.has("silicon_wafers") and ProductionManager.raw_materials.has("microchips"), "Nano-tech must have its own semiconductor-grade outputs.")
+	_check(ProductionManager.get_recipe("lighting_system").get("requires", {}).has("silicon_wafers"), "Lighting Systems must consume Nano-tech silicon wafers.")
+	_check(ProductionManager.get_recipe("tv").get("requires", {}).has("microchips") and ProductionManager.get_recipe("game_console").get("requires", {}).has("microchips"), "Advanced electronics must create demand for Nano-tech microchips.")
+	var factory_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(factory_hud_source.contains("product_icon_size := 84.0 if compact else 104.0") and factory_hud_source.contains("Vector2(176, 166 if compact else 190)"), "Factory product cards must display large, readable artwork instead of tiny thumbnails.")
+	_check(factory_hud_source.contains("Icons.make_icon(str(component.factory_type)"), "Each factory panel header must display the matching factory identity icon.")
+
 func _test_store_building_identity_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_store_building_identity_contract")
 	# Verify exact city building/shop ownership and source-level visual identity
