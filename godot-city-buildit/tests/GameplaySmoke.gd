@@ -4177,6 +4177,18 @@ func _test_build_menu_visibility() -> void:
 	hud._show_submenu("services")
 	_check(hud.context_header_subtitle.text.contains("Sewage") and hud.context_header_subtitle.text.contains("Waste") and hud.context_header_subtitle.text.contains("Fire") and hud.context_header_subtitle.text.contains("Police") and hud.context_header_subtitle.text.contains("Health") and hud.context_header_subtitle.text.contains("Traffic"), "The City Services header must show sewage, waste and traffic demand/capacity.")
 	_check(hud.context_header_subtitle.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and hud.context_header_subtitle.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "The long City Services summary must wrap within the mobile header instead of overflowing horizontally.")
+	_check(hud.find_child("Parks & Greenery", true, false) == null, "Parks menu must be routed through its own category rather than appearing as a duplicate label.")
+	hud._on_category_pressed("industrial")
+	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
+		_check(hud.find_child(park_id, true, false) == null, "Park/green-space item leaked into the Industrial factories submenu: " + park_id)
+	hud._on_category_pressed("parks")
+	_check(hud.context_header_title.text == "PARKS", "Dedicated Parks category must have its own header.")
+	var parks_group := hud.find_child("group_parks", true, false) as Button
+	_check(parks_group != null, "Parks & Greenery group is missing from its dedicated category.")
+	if parks_group:
+		parks_group.pressed.emit()
+	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
+		_check(hud.find_child(park_id, true, false) != null, "Dedicated Parks submenu is missing: " + park_id)
 	hud._on_cancel_pressed()
 	var category_scroll := toolbar.get_node_or_null("CategoryScroll") as ScrollContainer
 	_check(category_scroll != null and category_scroll.scroll_deadzone <= 4, "Right category rail must use a minimal vertical swipe deadzone.")
@@ -4184,14 +4196,14 @@ func _test_build_menu_visibility() -> void:
 	_check(category_scroll != null and category_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "Right category rail must enable vertical scrolling when its content exceeds the viewport.")
 
 	var toolbar_items := toolbar.find_child("RightToolbarItems", true, false) as VBoxContainer
-	_check(toolbar_items != null and toolbar_items.get_child_count() == 7, "Right rail must show seven categories in a vertical list.")
+	_check(toolbar_items != null and toolbar_items.get_child_count() == 8, "Right rail must show seven categories in a vertical list.")
 	var toolbar_content := toolbar.find_child("RightToolbarContent", true, false) as VBoxContainer
 	var land_expansion_action := toolbar_content.get_node_or_null("Tool_LandExpansion") as Button if toolbar_content != null else null
 	_check(toolbar_content != null and toolbar_items != null and toolbar_items.get_parent() == toolbar_content, "Right-side actions must share one vertically scrollable content container.")
 	_check(toolbar_content != null and toolbar_content.mouse_filter == Control.MOUSE_FILTER_PASS, "Right-side scroll content must pass touch drags to its ScrollContainer.")
 	_check(land_expansion_action != null and land_expansion_action.mouse_filter == Control.MOUSE_FILTER_PASS, "Land expansion shortcut must remain reachable and allow vertical touch scrolling.")
 	_check(not toolbar.get_global_rect().intersects(bottom_actions_for_status.get_global_rect()), "Right vertical menu must stop above the bottom horizontal menu without overlap.")
-	var expected_names := ["Tool_Residential", "Tool_Commercial", "Tool_Industrial", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"]
+	var expected_names := ["Tool_Residential", "Tool_Commercial", "Tool_Industrial", "Tool_Parks", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"]
 	for i in range(expected_names.size()):
 		var button := toolbar.find_child(expected_names[i], true, false) as Button
 		_check(button != null, "Missing ordered category button: " + expected_names[i])
