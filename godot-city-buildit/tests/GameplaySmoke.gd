@@ -617,7 +617,7 @@ func _test_residential_reward_contract() -> void:
 	_check(ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must become ready when every required product quantity is physically stored.")
 	var residential_catalog_audit := ProductionManager.get_residential_upgrade_catalog_audit()
 	_check(int(residential_catalog_audit.get("home_types", 0)) == 12 and int(residential_catalog_audit.get("upgrade_transitions", 0)) == 60, "Residential demand must define five upgrade transitions for all twelve distinct home types.")
-	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 101 and int(residential_catalog_audit.get("used_item_count", 0)) == 101 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every factory raw material and all 83 store products, including the three products with unresolved unlock gates.")
+	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 101 and int(residential_catalog_audit.get("used_item_count", 0)) == 101 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every factory raw material and all 83 store products, including products with custom Mshin fallback gates where official unlock levels remain unresolved.")
 	_check(int(residential_catalog_audit.get("expected_store_count", 0)) == 16 and int(residential_catalog_audit.get("used_store_count", 0)) == 16 and residential_catalog_audit.get("missing_stores", []).is_empty(), "Residential demand must draw products from all sixteen commercial stores.")
 	_check(residential_catalog_audit.get("empty_upgrade_transitions", []).is_empty(), "Every home must have a non-empty bill for all five upgrade transitions.")
 	_check(residential_catalog_audit.get("unlock_gate_violations", []).is_empty(), "No home upgrade bill may demand a product before its Mayor Level unlock gate; unresolved products must remain in approved final-tier bills.")
@@ -626,6 +626,22 @@ func _test_residential_reward_contract() -> void:
 	for home_id_variant in ProductionManager.RESIDENTIAL_HOME_LEVELS:
 		var home_id := str(home_id_variant)
 		_check(int(home_transition_counts.get(home_id, 0)) == 5, "%s must have five populated upgrade bills." % home_id)
+
+	# Products whose official Mayor Level is undocumented must still be
+	# fulfillable through explicit Mshin fallback gates at their supplier unlock.
+	var previous_mayor_level := GameManager.level
+	GameManager.level = 34
+	_check(not ProductionManager.get_recipe_lock_reason("soccer_shoes").is_empty(), "Football Shoes must remain locked before its Mshin Sports Shop fallback level.")
+	_check(not TradeManager.is_trade_eligible_item("soccer_shoes"), "Football Shoes must not enter trade before its Mshin fallback level.")
+	GameManager.level = 35
+	_check(ProductionManager.get_recipe_lock_reason("soccer_shoes").is_empty() and ProductionManager.are_recipe_inputs_unlocked(ProductionManager.get_recipe("soccer_shoes")), "Football Shoes must become craftable at the Sports Shop fallback level without claiming an official item unlock.")
+	_check(TradeManager.is_trade_eligible_item("soccer_shoes") and LevelProgression.is_material_unlocked("soccer_shoes"), "Football Shoes must become trade-eligible and emit as unlocked at its Mshin fallback level.")
+	GameManager.level = 39
+	_check(not ProductionManager.get_recipe_lock_reason("kite").is_empty() and not ProductionManager.get_recipe_lock_reason("teddy_bear").is_empty(), "Toy products with undocumented official unlocks must remain locked before the Toy Store fallback level.")
+	GameManager.level = 40
+	_check(ProductionManager.get_recipe_lock_reason("kite").is_empty() and ProductionManager.get_recipe_lock_reason("teddy_bear").is_empty(), "Kite and Teddy Bear must become craftable at the Toy Store fallback level.")
+	_check(TradeManager.is_trade_eligible_item("kite") and TradeManager.is_trade_eligible_item("teddy_bear"), "Both toy products must become trade-eligible when their Mshin fallback gate opens.")
+	GameManager.level = previous_mayor_level
 
 	StorageManager.items = previous_inventory
 
