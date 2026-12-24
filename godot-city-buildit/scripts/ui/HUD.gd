@@ -30,7 +30,8 @@ const SPECIALIZATION_GROUPS := [
 	{"id":"worship", "label":"Worship", "buildings":[]}
 ]
 const PARK_GROUPS := [
-	{"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]}
+	{"id":"parks", "label":"Parks & Greenery", "icon":"parks", "buildings":["park_small", "public_plaza", "botanical_garden"]},
+	{"id":"regional_farms", "label":"Regional Farms & Groves", "icon":"parks", "buildings":["coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove"]}
 ]
 
 # The atlas does not currently contain a banknote glyph, so SimCash uses this
@@ -1305,7 +1306,7 @@ func _show_submenu(category: String) -> void:
 		var definition_category := "park" if category == "parks" else category
 		for type_id in BuildManager.building_types:
 			var definition: Dictionary = BuildManager.building_types[type_id]
-			if str(definition.get("category", "")) != definition_category or bool(definition.get("legacy_only", false)):
+			if str(definition.get("category", "")) != definition_category or bool(definition.get("legacy_only", false)) or (definition_category == "industrial" and bool(definition.get("regional_factory", false))):
 				continue
 			var title := str(definition.get("name", type_id))
 			var detail := "%d coins · Lv %d" % [int(definition.get("cost", 0)), int(definition.get("level", 1))]
@@ -1346,7 +1347,8 @@ func _show_group_options(groups: Array, parent_category: String) -> void:
 		var group_detail := "Choose category" if not buildings.is_empty() else "This category is not implemented yet. Tap to view details."
 		if not group_unlocked:
 			group_detail = "Unlocks at Mayor Level %d" % required_level
-		_add_submenu_button("group_" + group_id, group_label, group_id, group_detail, false, parent_category, required_level if required_level > 0 else 1, false)
+		var group_icon := str(group.get("icon", group_id))
+		_add_submenu_button("group_" + group_id, group_label, group_icon, group_detail, false, parent_category, required_level if required_level > 0 else 1, false)
 
 func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	active_service_group = group_id if parent_category == "services" else ""

@@ -4178,16 +4178,27 @@ func _test_build_menu_visibility() -> void:
 	_check(hud.context_header_subtitle.text.contains("Sewage") and hud.context_header_subtitle.text.contains("Waste") and hud.context_header_subtitle.text.contains("Fire") and hud.context_header_subtitle.text.contains("Police") and hud.context_header_subtitle.text.contains("Health") and hud.context_header_subtitle.text.contains("Traffic"), "The City Services header must show sewage, waste and traffic demand/capacity.")
 	_check(hud.context_header_subtitle.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and hud.context_header_subtitle.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "The long City Services summary must wrap within the mobile header instead of overflowing horizontally.")
 	hud._on_category_pressed("industrial")
-	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
-		_check(hud.find_child(park_id, true, false) == null, "Park/green-space item leaked into the Industrial factories submenu: " + park_id)
+	for green_id in ["park_small", "public_plaza", "botanical_garden", "coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove"]:
+		_check(hud.find_child(green_id, true, false) == null, "Park/agriculture item leaked into the Industrial factories submenu: " + green_id)
+	for factory_id in ["factory_small", "factory_basic", "factory_mass", "factory_hightech", "factory_nano"]:
+		_check(hud.find_child(factory_id, true, false) != null, "Real factory is missing from the Industrial submenu: " + factory_id)
 	hud._on_category_pressed("parks")
 	_check(hud.context_header_title.text == "PARKS", "Dedicated Parks category must have its own header.")
 	var parks_group := hud.find_child("group_parks", true, false) as Button
+	var regional_farms_group := hud.find_child("group_regional_farms", true, false) as Button
 	_check(parks_group != null, "Parks & Greenery group is missing from its dedicated category.")
+	_check(regional_farms_group != null, "Regional Farms & Groves group is missing from Parks & Greenery.")
 	if parks_group:
 		parks_group.pressed.emit()
 	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
 		_check(hud.find_child(park_id, true, false) != null, "Dedicated Parks submenu is missing: " + park_id)
+	hud._on_submenu_option("parks", "back")
+	regional_farms_group = hud.find_child("group_regional_farms", true, false) as Button
+	_check(regional_farms_group != null, "Regional Farms & Groves group must remain available after returning from the parks submenu.")
+	if regional_farms_group:
+		regional_farms_group.pressed.emit()
+	for farm_id in ["coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove"]:
+		_check(hud.find_child(farm_id, true, false) != null, "Regional Farms & Groves submenu is missing: " + farm_id)
 	hud._on_cancel_pressed()
 	var category_scroll := toolbar.get_node_or_null("CategoryScroll") as ScrollContainer
 	_check(category_scroll != null and category_scroll.scroll_deadzone <= 4, "Right category rail must use a minimal vertical swipe deadzone.")
@@ -5501,7 +5512,7 @@ func _test_public_object_catalog_and_architecture() -> void:
 			_check(not BuildManager.get_non_residential_upgrade_bom(type_id, stage).is_empty(), "Public architecture must retain a real upgrade BOM: %s stage %d" % [type_id, stage])
 			_check(BuildManager.get_non_residential_upgrade_cost(type_id, stage) > 0 and BuildManager.get_non_residential_upgrade_duration_seconds(type_id, stage) > 0, "Public architecture upgrade cost and duration must be valid: %s stage %d" % [type_id, stage])
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
-	_check(hud_source.contains('"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Dedicated Parks & Greenery group must expose the civic plaza and botanical garden.")
+	_check(hud_source.contains('"id":"parks", "label":"Parks & Greenery", "icon":"parks", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Dedicated Parks & Greenery group must expose the civic plaza and botanical garden.")
 	_check(hud_source.contains('"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]'), "Entertainment group must expose the performing arts hall.")
 	var icon_source := FileAccess.get_file_as_string("res://scripts/ui/Icons.gd")
 	for icon_id in ["performing_arts_hall", "public_plaza", "botanical_garden"]:
