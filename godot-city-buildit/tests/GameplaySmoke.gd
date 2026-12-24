@@ -8136,13 +8136,6 @@ func _run_gameplay_test() -> void:
 	_check(marker_button != null and marker_button.find_child("UpgradeStockCheck", true, false) == null, "Adding the complete BOM must not add a background, border, green check or other overlay to the hard-hat-only marker.")
 	var independent_entry: Dictionary = marker_layer._entries.get(independent_home_key, {})
 	var independent_button: BaseButton = independent_entry.get("button") as BaseButton
-	print("[ResidentialPlanSmoke] selected_type=%s stage1=%s independent_type=%s stage2=%s stock=%s" % [
-		home.building_type,
-		str(ProductionManager.get_upgrade_requirements(1, home.building_type)),
-		independent_home.building_type,
-		str(ProductionManager.get_upgrade_requirements(2, independent_home.building_type)),
-		str(StorageManager.items)
-	])
 	_check(not independent_home.has_residential_upgrade_materials() and not independent_home.upgrade_ready, "Stocking stage 1 ingredients must not mark a separate stage 2 home as ready.")
 	_check(independent_button != null and independent_button.find_child("UpgradeStockCheck", true, false) == null, "A second home must not inherit another home’s green stock check when its own BOM is absent.")
 	_check(StorageManager.remove_item("nails", 1), "Could not remove one required item to test live check-icon invalidation.")
