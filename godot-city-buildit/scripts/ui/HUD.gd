@@ -2965,6 +2965,9 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 
 
 func _open_store_production_panel(building: Building, component: ProductionComponent) -> void:
+	# The advisor is a separate high-z notification. Dismiss it before opening
+	# the modal so it can never cover product cards or production controls.
+	_hide_unlock_advisor()
 	# Commercial stores use the same focused, touch-first workspace as factories.
 	# Ingredient quantities and live City Storage counts are visible on every card.
 	var viewport_size := get_viewport().get_visible_rect().size
