@@ -751,7 +751,7 @@ func _test_store_building_identity_contract() -> void:
 	var store_panel_source := store_hud_source.substr(store_panel_start, store_panel_end - store_panel_start) if store_panel_start >= 0 and store_panel_end > store_panel_start else ""
 	_check(store_panel_source.contains("_hide_unlock_advisor()"), "Opening a store must dismiss the floating advisor so it cannot overlap the store modal.")
 	_check(store_hud_source.contains("product_icon_size := maxf(144.0, (160.0 if compact else 144.0) * _ui_scale)") and store_hud_source.contains("Vector2(product_icon_size, product_icon_size)") and store_hud_source.contains("Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))"), "Store product cards must use large fixed-size artwork and readable touch targets.")
-	_check(store_hud_source.contains("products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 300.0 * _ui_scale)") and store_hud_source.contains("products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact"), "Store product grid must expose a useful mobile viewing area with responsive columns.")
+	_check(store_hud_source.contains("products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.48 if compact else 0.34), 380.0)") and store_hud_source.contains("products_grid.columns = 1 if window_size.x < 560.0 else (2 if compact") and store_hud_source.contains("var window_size := Vector2(get_window().size)"), "Store product grid must expose a useful mobile viewing area with responsive columns.")
 
 
 func _test_commercial_level_unlock_contract() -> void:
@@ -7580,6 +7580,8 @@ func _run_gameplay_test() -> void:
 		production_hud._show_unlock_advisor("Store overlap regression", "This advisor must be dismissed when a store opens.", "The store modal owns the screen.")
 		production_hud.open_production_panel(store_building)
 		_check(is_instance_valid(production_hud._unlock_advisor_root) and not production_hud._unlock_advisor_root.visible, "The City Advisor must not remain visible above a store production modal.")
+		var captured_store_grid := production_hud.production_overlay.find_child("StoreProductsGrid", true, false) as GridContainer
+		_check(captured_store_grid != null and captured_store_grid.columns == 2, "An 844x390 mobile landscape store panel must use two readable product columns.")
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var store_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
