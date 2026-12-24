@@ -928,6 +928,12 @@ func _test_all_store_production_panels(hud: Node) -> void:
 					_check(duration_label != null and duration_label.text.begins_with("PRODUCTION"), "%s product %s must show its production duration." % [store_id, rendered_id])
 					var ingredients_label := child.find_child("Ingredients_%s" % rendered_id, true, false) as Label
 					_check(ingredients_label != null and not ingredients_label.text.is_empty(), "%s product %s must show ingredient requirements or an explicit unverified notice." % [store_id, rendered_id])
+					if ["soccer_shoes", "kite", "teddy_bear"].has(rendered_id):
+						var custom_gate_open := ProductionManager.is_item_unlock_available(rendered_id)
+						_check(child.disabled == not custom_gate_open, "%s must disable its store product card only while its Mshin fallback unlock is closed." % rendered_id)
+						var product_state := child.find_child("StoreProductState_%s" % rendered_id, true, false) as Label
+						if not custom_gate_open:
+							_check(product_state != null and product_state.text.contains("Mshin custom unlock at Level"), "%s must explain its custom progression gate in the store panel." % rendered_id)
 					if store_id == "restoration_office" and rendered_id == "tapestries":
 						_check(child.get_meta("production_item_id", "") == "tapestries", "Tapestry must be selectable from the Restoration Office product grid.")
 						_check(not child.disabled or GameManager.level < 12, "Tapestry may only be disabled by its explicit Mayor Level 12 gate.")
