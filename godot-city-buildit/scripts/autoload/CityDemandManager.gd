@@ -205,7 +205,8 @@ func get_city_snapshot() -> Dictionary:
 		# registered. Treat optional Building-only upgrade state defensively.
 		var stage := int(building.get("upgrade_stage")) if _has_object_property(building, "upgrade_stage") else 1
 		var is_upgrading := bool(building.get("upgrade_in_progress")) if _has_object_property(building, "upgrade_in_progress") else false
-		var requirements: Array = [] if is_upgrading else ProductionManager.get_upgrade_requirements(stage)
+		var home_type := str(building.get("building_type")) if _has_object_property(building, "building_type") else "residential_villa"
+		var requirements: Array = [] if is_upgrading else ProductionManager.get_upgrade_requirements(stage, home_type)
 		var home_needs: Array = []
 		var all_stored := true
 		for requirement in requirements:

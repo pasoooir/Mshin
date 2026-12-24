@@ -4785,7 +4785,7 @@ func _upgrade_home_from_dashboard(building_id: String) -> void:
 		return
 	var reason: String = str(building.get_residential_upgrade_block_reason())
 	var missing: Array[String] = []
-	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage), building.building_type):
 		var item_id := str(requirement.get("item", ""))
 		var required := int(requirement.get("amount", 0))
 		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
@@ -4875,7 +4875,7 @@ func open_residential_panel(building: Building) -> void:
 	details_content.add_child(plan_icon)
 	var stage := int(building.upgrade_stage)
 	var is_upgrading := bool(building.upgrade_in_progress)
-	var requirements: Array = [] if is_upgrading else ProductionManager.get_upgrade_requirements(stage)
+	var requirements: Array = [] if is_upgrading else ProductionManager.get_upgrade_requirements(stage, building.building_type)
 	# Home upgrade materials are shown as the same raised 3D hex tokens around
 	# the selected house. Tapping a shortage token opens its actual supplier and
 	# submits the corresponding production order when that supplier can accept it.
@@ -4968,7 +4968,7 @@ func open_residential_panel(building: Building) -> void:
 	details_content.add_child(utility_load_summary)
 	var plan_note := Label.new()
 	plan_note.name = "ResidentialPlanDataNote"
-	plan_note.text = ProductionManager.get_upgrade_plan_note(stage)
+	plan_note.text = ProductionManager.get_upgrade_plan_note(stage, building.building_type)
 	plan_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	plan_note.add_theme_font_size_override("font_size", _popup_font_size(13))
 	plan_note.add_theme_color_override("font_color", Color("#8A672B"))
@@ -5125,7 +5125,7 @@ func _upgrade_residential_from_panel(building: Building) -> void:
 		return
 	var reason := building.get_residential_upgrade_block_reason()
 	var missing: Array[String] = []
-	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage)):
+	for requirement in ProductionManager.get_upgrade_requirements(int(building.upgrade_stage), building.building_type):
 		var item_id := str(requirement.get("item", ""))
 		var required := int(requirement.get("amount", 0))
 		var shortfall := maxi(0, required - StorageManager.get_count(item_id))
