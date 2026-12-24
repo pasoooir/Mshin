@@ -293,6 +293,12 @@ func get_recipe_validation_report() -> Dictionary:
 		errors.append("Residential upgrade plans do not cover every home archetype.")
 	if not residential_audit.get("missing_stores", []).is_empty():
 		errors.append("Residential upgrade plans omit commercial suppliers: %s" % ", ".join(residential_audit.missing_stores))
+	if not residential_audit.get("empty_upgrade_transitions", []).is_empty():
+		errors.append("Residential upgrade plans contain empty transitions: %s" % ", ".join(residential_audit.empty_upgrade_transitions))
+	if int(residential_audit.get("duplicate_item_references", -1)) != 0:
+		errors.append("Residential upgrade plans must allocate each production item exactly once.")
+	if int(residential_audit.get("item_reference_count", 0)) != int(residential_audit.get("expected_item_count", -1)):
+		errors.append("Residential upgrade plan references do not match the complete production catalog.")
 	var cycle_state: Dictionary = {}
 	var cycle_stack: Array[String] = []
 	var cycle_nodes: Dictionary = {}
@@ -1292,107 +1298,158 @@ func _build_residential_upgrade_plan_catalog() -> void:
 	if not _residential_upgrade_plan_cache.is_empty():
 		return
 	var plans: Dictionary = {}
+	var loads: Dictionary = {}
 	for home_id in RESIDENTIAL_HOME_LEVELS:
 		plans[home_id] = {}
 		for from_stage in range(1, 6):
 			plans[home_id][from_stage] = []
-	# Keep the first upgrade accessible and familiar: the starter villa consumes
-	# one Nails and one Metal. Every other verified raw/crafted output is then
-	# assigned exactly once across the remaining home/stage plans.
+			loads["%s:%d" % [str(home_id), from_stage]] = 0
+
+	# Preserve the familiar first starter-villa bill.
 	plans["residential_villa"][1] = [
 		{"item": "nails", "amount": 1},
 		{"item": "metal", "amount": 1}
 	]
+	loads["residential_villa:1"] = 2
+
+	# Supplier-to-home affinities make bills thematically coherent. These are
+	# progression design choices, not claims about EA's randomized contractor rolls.
+	var store_affinity := {
+		"building_supplies": ["residential_villa", "residential_apartment", "la_modern_apartment", "la_glass_tower"],
+		"hardware_store": ["residential_villa", "residential_apartment", "fjord_chalet", "cliffside_villa"],
+		"furniture_store": ["residential_villa", "residential_apartment", "la_modern_apartment", "la_roof_garden_villa"],
+		"farmers_market": ["residential_farm", "valley_eco_home", "desert_hacienda", "island_cottage"],
+		"donut_shop": ["residential_farm", "valley_eco_home", "island_cottage", "desert_hacienda"],
+		"fast_food": ["residential_apartment", "residential_farm", "valley_eco_home", "la_dome_tower"],
+		"gardening_supplies": ["la_roof_garden_villa", "valley_eco_home", "island_cottage", "cliffside_villa"],
+		"home_appliances": ["la_modern_apartment", "la_glass_tower", "la_dome_tower"],
+		"fashion_store": ["residential_apartment", "la_modern_apartment", "island_cottage", "fjord_chalet"],
+		"sports_shop": ["island_cottage", "fjord_chalet", "cliffside_villa", "la_modern_apartment"],
+		"toy_store": ["residential_villa", "island_cottage", "fjord_chalet", "valley_eco_home"],
+		"restoration_office": ["cliffside_villa", "la_dome_tower", "la_roof_garden_villa", "la_glass_tower"],
+		"farmers_store": ["residential_farm", "valley_eco_home", "desert_hacienda", "island_cottage"],
+		"dessert_shop": ["residential_farm", "valley_eco_home", "island_cottage", "la_dome_tower"],
+		"art_supplies": ["la_roof_garden_villa", "cliffside_villa", "la_dome_tower", "residential_villa"],
+		"restaurant_traditional": ["residential_farm", "valley_eco_home", "desert_hacienda", "island_cottage"]
+	}
+	var raw_affinity := {
+		"metal": ["residential_villa", "residential_apartment", "la_glass_tower"],
+		"wood": ["residential_villa", "fjord_chalet", "island_cottage"],
+		"plastic": ["residential_apartment", "la_modern_apartment", "la_dome_tower"],
+		"seeds": ["residential_farm", "valley_eco_home", "desert_hacienda"],
+		"minerals": ["desert_hacienda", "cliffside_villa", "fjord_chalet"],
+		"chemicals": ["la_glass_tower", "la_dome_tower", "la_modern_apartment"],
+		"textiles": ["residential_villa", "fjord_chalet", "island_cottage"],
+		"sugar_spices": ["residential_farm", "desert_hacienda", "valley_eco_home"],
+		"glass": ["la_glass_tower", "la_dome_tower", "la_modern_apartment"],
+		"animal_feed": ["residential_farm", "valley_eco_home"],
+		"electrical": ["la_modern_apartment", "la_glass_tower", "la_dome_tower"],
+		"coconut": ["island_cottage", "desert_hacienda"],
+		"snowberry": ["fjord_chalet", "cliffside_villa"],
+		"cactus_fruit": ["desert_hacienda", "valley_eco_home"],
+		"herbs": ["residential_farm", "valley_eco_home", "la_roof_garden_villa"],
+		"olives": ["desert_hacienda", "island_cottage", "valley_eco_home"],
+		"silicon_wafers": ["la_glass_tower", "la_dome_tower"],
+		"microchips": ["la_dome_tower", "la_glass_tower", "la_modern_apartment"]
+	}
+
 	var pool: Array[Dictionary] = []
 	var unverified_products: Array[String] = []
 	for item_id in raw_materials:
 		var raw: Dictionary = raw_materials[item_id]
-		pool.append({"id": str(item_id), "level": int(raw.get("level", 1)), "kind": "raw"})
+		pool.append({
+			"id": str(item_id),
+			"level": int(raw.get("level", 1)),
+			"kind": "raw",
+			"affinity": raw_affinity.get(str(item_id), [])
+		})
 	for item_id in crafted_items:
 		var recipe: Dictionary = crafted_items[item_id]
 		if not bool(recipe.get("unlock_level_verified", true)):
 			unverified_products.append(str(item_id))
 			continue
-		pool.append({"id": str(item_id), "level": int(recipe.get("level", 1)), "kind": "crafted"})
-	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if int(a.level) == int(b.level):
-			if str(a.kind) == str(b.kind):
-				return str(a.id) < str(b.id)
-			return str(a.kind) == "raw"
-		return int(a.level) < int(b.level)
-	)
-	# The starter villa's Nails/Metal bill is already reserved above; do not
-	# allocate either item a second time to another transition.
+		pool.append({
+			"id": str(item_id),
+			"level": int(recipe.get("level", 1)),
+			"kind": "crafted",
+			"affinity": store_affinity.get(str(recipe.get("store", "")), [])
+		})
+
+	# Nails and Metal are already reserved in the starter bill.
 	for pool_index in range(pool.size() - 1, -1, -1):
 		if ["nails", "metal"].has(str(pool[pool_index].id)):
 			pool.remove_at(pool_index)
-	# Give every home a real two-item bill for its first two upgrades. Select
-	# products no higher than the archetype's starting Mayor Level plus the
-	# progression allowance for that transition.
-	for home_id in RESIDENTIAL_HOME_LEVELS:
-		for from_stage in [1, 2]:
-			if str(home_id) == "residential_villa" and from_stage == 1:
-				continue
-			var progression_ceiling := int(RESIDENTIAL_HOME_LEVELS[home_id]) + int(from_stage) * 10
-			for _slot_index in range(2):
-				var selected_index := -1
-				for pool_index in range(pool.size()):
-					if int(pool[pool_index].level) <= progression_ceiling:
-						selected_index = pool_index
-						break
-				if selected_index < 0:
-					push_error("Residential upgrade catalog has insufficient unlocked products for %s stage %d." % [str(home_id), int(from_stage)])
-					continue
-				var selected_item: Dictionary = pool[selected_index]
-				pool.remove_at(selected_index)
-				var item_level := int(selected_item.level)
-				var amount := clampi(1 + int(floor(float(maxi(item_level, int(from_stage) * 8)) / 30.0)), 1, 3)
-				plans[home_id][from_stage].append({"item": str(selected_item.id), "amount": amount})
-	var loads: Dictionary = {}
-	for home_id in RESIDENTIAL_HOME_LEVELS:
-		for from_stage in range(1, 6):
-			var key := "%s:%d" % [str(home_id), from_stage]
-			loads[key] = plans[home_id][from_stage].size()
+
+	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a.level) == int(b.level):
+			return str(a.id) < str(b.id)
+		return int(a.level) < int(b.level)
+	)
+
+	# Allocate each verified item exactly once. Eligibility follows the home's
+	# Mayor-level band; load balancing prevents empty or overloaded transitions,
+	# while supplier affinity breaks ties toward a fitting home archetype.
 	for item in pool:
 		var eligible: Array[Dictionary] = []
+		var item_level := int(item.level)
 		for home_id in RESIDENTIAL_HOME_LEVELS:
-			for from_stage in range(3, 6):
-				var progression_ceiling := int(RESIDENTIAL_HOME_LEVELS[home_id]) + from_stage * 15
-				if progression_ceiling < int(item.level):
+			var home_level := int(RESIDENTIAL_HOME_LEVELS[home_id])
+			for from_stage in range(1, 6):
+				var progression_ceiling := home_level + from_stage * 15
+				if item_level > progression_ceiling:
 					continue
 				var key := "%s:%d" % [str(home_id), from_stage]
-				eligible.append({"home": str(home_id), "stage": from_stage, "key": key, "load": int(loads[key])})
+				var affinity_rank := item.affinity.find(str(home_id))
+				if affinity_rank < 0:
+					affinity_rank = item.affinity.size() + 2
+				var preferred_stage := clampi(1 + int(floor(float(maxi(item_level - home_level, 0)) / 15.0)), 1, 5)
+				eligible.append({
+					"home": str(home_id),
+					"stage": from_stage,
+					"key": key,
+					"load": int(loads[key]),
+					"affinity_rank": affinity_rank,
+					"stage_distance": absi(from_stage - preferred_stage)
+				})
 		if eligible.is_empty():
 			push_error("Residential upgrade catalog has no eligible home tier for %s." % str(item.id))
 			continue
+		var preferred_eligible: Array[Dictionary] = []
+		for candidate in eligible:
+			if int(candidate.affinity_rank) < item.affinity.size():
+				preferred_eligible.append(candidate)
+		if not preferred_eligible.is_empty():
+			eligible = preferred_eligible
 		eligible.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			if int(a.load) == int(b.load):
-				return str(a.key) < str(b.key)
-			return int(a.load) < int(b.load)
+			if int(a.load) != int(b.load):
+				return int(a.load) < int(b.load)
+			if int(a.stage_distance) != int(b.stage_distance):
+				return int(a.stage_distance) < int(b.stage_distance)
+			return str(a.key) < str(b.key)
 		)
 		var target: Dictionary = eligible[0]
-		var item_level := int(item.level)
 		var amount := clampi(1 + int(floor(float(maxi(item_level, int(target.stage) * 8)) / 30.0)), 1, 3)
 		plans[target.home][target.stage].append({"item": str(item.id), "amount": amount})
 		loads[target.key] = int(loads[target.key]) + 1
-	# Products whose Mayor Level gate is unresolved still participate in demand.
-	# Their unlock level is not guessed: they are assigned only to late-game,
-	# stage-6 upgrade bills of the highest-tier home archetypes.
+
+	# These three products have unresolved Mayor Level gates. Keep them in demand
+	# only at the final transition of high-tier homes; never guess their unlocks.
+	unverified_products.sort()
 	var late_game_targets := [
 		{"home": "cliffside_villa", "stage": 5},
 		{"home": "valley_eco_home", "stage": 5},
 		{"home": "la_dome_tower", "stage": 5}
 	]
-	unverified_products.sort()
 	for index in range(unverified_products.size()):
 		var target: Dictionary = late_game_targets[index % late_game_targets.size()]
 		plans[target.home][target.stage].append({"item": unverified_products[index], "amount": 1})
-	# No upgrade transition is allowed to be free. Empty buckets receive a
-	# low-level material so every home retains a complete five-step progression.
+		loads["%s:%d" % [str(target.home), int(target.stage)]] += 1
+
+	# Guard against an empty transition if the catalog changes in the future.
 	for home_id in RESIDENTIAL_HOME_LEVELS:
 		for from_stage in range(1, 6):
 			if plans[home_id][from_stage].is_empty():
-				var fallback_id := "nails" if int(RESIDENTIAL_HOME_LEVELS[home_id]) + from_stage * 10 >= 1 else "metal"
+				var fallback_id := "nails" if from_stage <= 2 else "metal"
 				plans[home_id][from_stage].append({"item": fallback_id, "amount": clampi(from_stage, 1, 3)})
 	_residential_upgrade_plan_cache = plans
 
@@ -1409,12 +1466,23 @@ func get_upgrade_requirements(from_stage: int, building_type: String = "resident
 func get_residential_upgrade_catalog_audit() -> Dictionary:
 	_build_residential_upgrade_plan_catalog()
 	var used: Dictionary = {}
+	var reference_count := 0
 	var plan_count := 0
+	var empty_transitions: Array[String] = []
+	var per_home_transition_counts: Dictionary = {}
 	for home_id in RESIDENTIAL_HOME_LEVELS:
+		per_home_transition_counts[str(home_id)] = 0
 		for from_stage in range(1, 6):
 			plan_count += 1
-			for requirement in _residential_upgrade_plan_cache[home_id][from_stage]:
-				used[str(requirement.get("item", ""))] = true
+			var bill: Array = _residential_upgrade_plan_cache[home_id][from_stage]
+			if bill.is_empty():
+				empty_transitions.append("%s:%d" % [str(home_id), from_stage])
+			else:
+				per_home_transition_counts[str(home_id)] += 1
+			for requirement in bill:
+				var item_id := str(requirement.get("item", ""))
+				used[item_id] = int(used.get(item_id, 0)) + 1
+				reference_count += 1
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
@@ -1425,6 +1493,9 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		if not used.has(item_id):
 			missing.append(str(item_id))
 	missing.sort()
+	var duplicate_item_references := 0
+	for item_id in used:
+		duplicate_item_references += maxi(0, int(used[item_id]) - 1)
 	var expected_stores: Dictionary = {}
 	var used_stores: Dictionary = {}
 	for recipe in crafted_items.values():
@@ -1442,6 +1513,10 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		"upgrade_transitions": plan_count,
 		"expected_item_count": expected.size(),
 		"used_item_count": used.size(),
+		"item_reference_count": reference_count,
+		"duplicate_item_references": duplicate_item_references,
+		"empty_upgrade_transitions": empty_transitions,
+		"per_home_transition_counts": per_home_transition_counts,
 		"expected_store_count": expected_stores.size(),
 		"used_store_count": used_stores.size(),
 		"missing_items": missing,
