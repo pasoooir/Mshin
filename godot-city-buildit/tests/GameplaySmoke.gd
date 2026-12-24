@@ -6281,7 +6281,7 @@ func _test_settings_panel_contract() -> void:
 	if panel != null:
 		panel_surface = panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_check(panel_surface != null and panel_surface.bg_color.is_equal_approx(Color("#10243A")) and panel_surface.border_color.is_equal_approx(Color("#3B91B5")), "Settings panel must use the premium navy surface and cyan accent border.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1":
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
 		_check(panel != null and panel.scale.x < 1.0 and panel.modulate.a < 1.0, "Settings panel must enter with a subtle scale-and-fade transition.")
 	var gmail_content := hud.find_child("GmailButtonContent", true, false) as HBoxContainer
 	_check(gmail_content != null and google_action.text.is_empty() and gmail_content.visible, "Guest sign-in must show the custom Gmail-branded content without duplicate Button text.")
@@ -6664,7 +6664,7 @@ func _test_tutorial_guide_contract() -> void:
 						await get_tree().process_frame
 						await get_tree().process_frame
 						guide._update_finger_pointer()
-						if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1":
+						if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
 							_check(_finger_points_to_control(finger, small_house_button), "After opening Residential, the finger must move to the actual Small House catalog card.")
 						await _tap_native_control(small_house_button)
 						_check(hud.catalog_info_panel.visible, "A real touch on the Small House catalog item must open its information card.")
@@ -6902,7 +6902,7 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/MeadowLivestock") == null, "Rural livestock must not appear in the Los Angeles-inspired starter scene.")
 	_check(WorldPresentationScript.HIGHWAY_LAMP_COUNT == 0, "The motorway must not generate light poles.")
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1":
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
 		_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
@@ -7523,6 +7523,33 @@ func _run_gameplay_test() -> void:
 	production_hud.open_production_panel(home)
 	_check(production_hud._production_building == factory and is_instance_valid(production_hud.production_overlay), "A residential building must never replace or masquerade as a production building.")
 	production_hud.open_production_panel(factory)
+	if OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") == "1":
+		# Capture a real commercial product panel at the same mobile landscape size as the factory acceptance shot.
+		var store_building = _find_building("building_supplies")
+		if not is_instance_valid(store_building) or not is_instance_valid(store_building.production_component):
+			push_error("[StoreVisualAcceptance] Building Supplies fixture is missing.")
+			get_tree().quit(1)
+			return
+		get_window().size = Vector2i(844, 390)
+		await get_tree().process_frame
+		production_hud.open_production_panel(store_building)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var store_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
+		DirAccess.make_dir_recursive_absolute(store_capture_root)
+		var store_capture_image := get_viewport().get_texture().get_image()
+		if store_capture_image == null or store_capture_image.is_empty():
+			push_error("[StoreVisualAcceptance] Could not read the rendered store panel viewport.")
+			get_tree().quit(1)
+			return
+		var store_capture_error := store_capture_image.save_png(store_capture_root.path_join("store-production-panel.png"))
+		if store_capture_error != OK:
+			push_error("[StoreVisualAcceptance] Could not save the store panel screenshot: %s" % error_string(store_capture_error))
+			get_tree().quit(1)
+			return
+		print("[StoreVisualAcceptance] PASS: saved store-production-panel.png at 844x390")
+		get_tree().quit(0)
+		return
 	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
 		# Render the actual factory modal at the mobile landscape acceptance size.
 		get_window().size = Vector2i(844, 390)
