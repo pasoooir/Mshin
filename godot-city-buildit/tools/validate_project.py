@@ -942,7 +942,7 @@ for contract in ["draw_circle(center", "draw_arc(center", "level_badge_visual.se
         errors.append(f"Procedural Mayor Level badge visual contract is missing: {contract}")
 
 toolbar_order = [
-    "residential", "commercial", "industrial", "services",
+    "residential", "commercial", "industrial", "parks", "services",
     "specializations", "road", "bulldoze"
 ]
 toolbar_match = re.search(r"var tools := \[(.*?)\n\t\]", hud, re.S)
@@ -951,7 +951,7 @@ if toolbar_ids != toolbar_order:
     errors.append("Right toolbar categories are missing or not in the required order")
 smoke_order = [
     "Tool_Residential", "Tool_Commercial", "Tool_Industrial",
-    "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"
+    "Tool_Parks", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"
 ]
 toolbar_smoke = (ROOT / "tests/GameplaySmoke.gd").read_text(encoding="utf-8")
 if not all(f'"{name}"' in toolbar_smoke for name in smoke_order):
@@ -1138,11 +1138,15 @@ for public_type, expected_category, expected_subtype in [
     if not definition_line or f'"category":"{expected_category}"' not in definition_line or f'"subtype":"{expected_subtype}"' not in definition_line:
         errors.append(f"Public architecture catalog metadata is missing or incorrect: {public_type}")
 hud_catalog_source = (ROOT / "scripts/ui/HUD.gd").read_text(encoding="utf-8")
+park_group_contract = '"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]'
+if park_group_contract not in hud_catalog_source:
+    errors.append(f"Dedicated Parks & Greenery menu contract is missing: {park_group_contract}")
+if "elif category == \"parks\":" not in hud_catalog_source or "PARK_GROUPS if parent_category == \"parks\"" not in hud_catalog_source:
+    errors.append("Dedicated Parks & Greenery category routing is incomplete")
 for cultural_group_contract in [
     '"id":"education", "label":"Education", "buildings":["public_library"]',
     '"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]',
     '"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]',
-    '"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]',
 ]:
     if cultural_group_contract not in hud_catalog_source:
         errors.append(f"Historic/cultural specialization menu contract is missing: {cultural_group_contract}")
