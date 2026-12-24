@@ -1460,12 +1460,23 @@ func get_upgrade_requirements(from_stage: int, building_type: String = "resident
 func get_residential_upgrade_catalog_audit() -> Dictionary:
 	_build_residential_upgrade_plan_catalog()
 	var used: Dictionary = {}
+	var reference_count := 0
 	var plan_count := 0
+	var empty_transitions: Array[String] = []
+	var per_home_transition_counts: Dictionary = {}
 	for home_id in RESIDENTIAL_HOME_LEVELS:
+		per_home_transition_counts[str(home_id)] = 0
 		for from_stage in range(1, 6):
 			plan_count += 1
-			for requirement in _residential_upgrade_plan_cache[home_id][from_stage]:
-				used[str(requirement.get("item", ""))] = true
+			var bill: Array = _residential_upgrade_plan_cache[home_id][from_stage]
+			if bill.is_empty():
+				empty_transitions.append("%s:%d" % [str(home_id), from_stage])
+			else:
+				per_home_transition_counts[str(home_id)] += 1
+			for requirement in bill:
+				var item_id := str(requirement.get("item", ""))
+				used[item_id] = int(used.get(item_id, 0)) + 1
+				reference_count += 1
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
@@ -1476,6 +1487,9 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		if not used.has(item_id):
 			missing.append(str(item_id))
 	missing.sort()
+	var duplicate_item_references := 0
+	for item_id in used:
+		duplicate_item_references += maxi(0, int(used[item_id]) - 1)
 	var expected_stores: Dictionary = {}
 	var used_stores: Dictionary = {}
 	for recipe in crafted_items.values():
@@ -1493,6 +1507,10 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		"upgrade_transitions": plan_count,
 		"expected_item_count": expected.size(),
 		"used_item_count": used.size(),
+		"item_reference_count": reference_count,
+		"duplicate_item_references": duplicate_item_references,
+		"empty_upgrade_transitions": empty_transitions,
+		"per_home_transition_counts": per_home_transition_counts,
 		"expected_store_count": expected_stores.size(),
 		"used_store_count": used_stores.size(),
 		"missing_items": missing,
