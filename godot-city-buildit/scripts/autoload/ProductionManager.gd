@@ -1319,6 +1319,28 @@ func _build_residential_upgrade_plan_catalog() -> void:
 			return str(a.kind) == "raw"
 		return int(a.level) < int(b.level)
 	)
+	# Give every home a real two-item bill for its first two upgrades. Select
+	# products no higher than the archetype's starting Mayor Level plus the
+	# progression allowance for that transition.
+	for home_id in RESIDENTIAL_HOME_LEVELS:
+		for from_stage in [1, 2]:
+			if str(home_id) == "residential_villa" and from_stage == 1:
+				continue
+			var progression_ceiling := int(RESIDENTIAL_HOME_LEVELS[home_id]) + int(from_stage) * 10
+			for _slot_index in range(2):
+				var selected_index := -1
+				for pool_index in range(pool.size()):
+					if int(pool[pool_index].level) <= progression_ceiling:
+						selected_index = pool_index
+						break
+				if selected_index < 0:
+					push_error("Residential upgrade catalog has insufficient unlocked products for %s stage %d." % [str(home_id), int(from_stage)])
+					continue
+				var selected_item: Dictionary = pool[selected_index]
+				pool.remove_at(selected_index)
+				var item_level := int(selected_item.level)
+				var amount := clampi(1 + int(floor(float(maxi(item_level, int(from_stage) * 8)) / 30.0)), 1, 3)
+				plans[home_id][from_stage].append({"item": str(selected_item.id), "amount": amount})
 	var loads: Dictionary = {}
 	for home_id in RESIDENTIAL_HOME_LEVELS:
 		for from_stage in range(1, 6):
