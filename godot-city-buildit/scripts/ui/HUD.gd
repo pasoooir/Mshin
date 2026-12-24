@@ -22,13 +22,15 @@ const SERVICE_GROUPS := [
 	{"id":"trade", "label":"Trade", "buildings":["trade_depot", "global_trade_hq", "cargo_port"]}
 ]
 const SPECIALIZATION_GROUPS := [
-	{"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]},
 	{"id":"education", "label":"Education", "buildings":["public_library"]},
 	{"id":"transportation", "label":"Transportation", "buildings":[]},
 	{"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]},
 	{"id":"gambling", "label":"Gambling", "buildings":[]},
 	{"id":"landmarks", "label":"Landmarks", "buildings":["city_museum", "historic_landmark"]},
 	{"id":"worship", "label":"Worship", "buildings":[]}
+]
+const PARK_GROUPS := [
+	{"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]}
 ]
 
 # The atlas does not currently contain a banknote glyph, so SimCash uses this
@@ -983,8 +985,9 @@ func _build_toolbars() -> void:
 		["residential", "Residential", "residential"],
 		["commercial", "Commercial", "commercial"],
 		["industrial", "Industrial", "industrial"],
+		["parks", "Parks & Greenery", "parks"],
 		["services", "Services", "services"],
-		["specializations", "Specializations", "parks"],
+		["specializations", "Specializations", "landmark"],
 		["road", "Roads", "road"],
 		["bulldoze", "Bulldoze", "bulldoze"]
 	]
@@ -1294,6 +1297,8 @@ func _show_submenu(category: String) -> void:
 		_add_submenu_button("bulldoze_road", "Bulldoze Road", "road_bulldoze", "Remove road", false, "road")
 	elif category == "services":
 		_show_group_options(SERVICE_GROUPS, "services")
+	elif category == "parks":
+		_show_group_options(PARK_GROUPS, "parks")
 	elif category == "specializations":
 		_show_group_options(SPECIALIZATION_GROUPS, "specializations")
 	else:
@@ -1345,13 +1350,13 @@ func _show_group_options(groups: Array, parent_category: String) -> void:
 
 func _show_group_buildings(group_id: String, parent_category: String) -> void:
 	active_service_group = group_id if parent_category == "services" else ""
-	active_specialization_group = group_id if parent_category == "specializations" else ""
+	active_specialization_group = group_id if parent_category in ["specializations", "parks"] else ""
 	submenu_level = 2
 	for child in submenu.get_children():
 		submenu.remove_child(child)
 		child.queue_free()
 	_update_context_header(parent_category, group_id.replace("_", " ").capitalize() + " · Choose a building")
-	var groups: Array = SERVICE_GROUPS if parent_category == "services" else SPECIALIZATION_GROUPS
+	var groups: Array = SERVICE_GROUPS if parent_category == "services" else (PARK_GROUPS if parent_category == "parks" else SPECIALIZATION_GROUPS)
 	var selected_group: Dictionary = {}
 	for group in groups:
 		if str(group.get("id", "")) == group_id:
@@ -1933,7 +1938,7 @@ func _on_submenu_option(category: String, option_id: String) -> void:
 		return
 	if option_id.begins_with("group_"):
 		var group_id := option_id.trim_prefix("group_")
-		var groups: Array = SERVICE_GROUPS if category == "services" else SPECIALIZATION_GROUPS
+		var groups: Array = SERVICE_GROUPS if category == "services" else (PARK_GROUPS if category == "parks" else SPECIALIZATION_GROUPS)
 		for group in groups:
 			if str(group.get("id", "")) == group_id:
 				# Every group opens level two, including groups whose content is
@@ -2088,7 +2093,7 @@ func _on_level_changed(level: int) -> void:
 		if not active_service_group.is_empty():
 			_show_group_buildings(active_service_group, "services")
 		elif not active_specialization_group.is_empty():
-			_show_group_buildings(active_specialization_group, "specializations")
+			_show_group_buildings(active_specialization_group, active_category)
 		else:
 			_show_submenu(active_category)
 

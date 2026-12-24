@@ -4177,6 +4177,17 @@ func _test_build_menu_visibility() -> void:
 	hud._show_submenu("services")
 	_check(hud.context_header_subtitle.text.contains("Sewage") and hud.context_header_subtitle.text.contains("Waste") and hud.context_header_subtitle.text.contains("Fire") and hud.context_header_subtitle.text.contains("Police") and hud.context_header_subtitle.text.contains("Health") and hud.context_header_subtitle.text.contains("Traffic"), "The City Services header must show sewage, waste and traffic demand/capacity.")
 	_check(hud.context_header_subtitle.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and hud.context_header_subtitle.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "The long City Services summary must wrap within the mobile header instead of overflowing horizontally.")
+	hud._on_category_pressed("industrial")
+	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
+		_check(hud.find_child(park_id, true, false) == null, "Park/green-space item leaked into the Industrial factories submenu: " + park_id)
+	hud._on_category_pressed("parks")
+	_check(hud.context_header_title.text == "PARKS", "Dedicated Parks category must have its own header.")
+	var parks_group := hud.find_child("group_parks", true, false) as Button
+	_check(parks_group != null, "Parks & Greenery group is missing from its dedicated category.")
+	if parks_group:
+		parks_group.pressed.emit()
+	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
+		_check(hud.find_child(park_id, true, false) != null, "Dedicated Parks submenu is missing: " + park_id)
 	hud._on_cancel_pressed()
 	var category_scroll := toolbar.get_node_or_null("CategoryScroll") as ScrollContainer
 	_check(category_scroll != null and category_scroll.scroll_deadzone <= 4, "Right category rail must use a minimal vertical swipe deadzone.")
@@ -4184,14 +4195,14 @@ func _test_build_menu_visibility() -> void:
 	_check(category_scroll != null and category_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "Right category rail must enable vertical scrolling when its content exceeds the viewport.")
 
 	var toolbar_items := toolbar.find_child("RightToolbarItems", true, false) as VBoxContainer
-	_check(toolbar_items != null and toolbar_items.get_child_count() == 7, "Right rail must show seven categories in a vertical list.")
+	_check(toolbar_items != null and toolbar_items.get_child_count() == 8, "Right rail must show eight categories in a vertical list.")
 	var toolbar_content := toolbar.find_child("RightToolbarContent", true, false) as VBoxContainer
 	var land_expansion_action := toolbar_content.get_node_or_null("Tool_LandExpansion") as Button if toolbar_content != null else null
 	_check(toolbar_content != null and toolbar_items != null and toolbar_items.get_parent() == toolbar_content, "Right-side actions must share one vertically scrollable content container.")
 	_check(toolbar_content != null and toolbar_content.mouse_filter == Control.MOUSE_FILTER_PASS, "Right-side scroll content must pass touch drags to its ScrollContainer.")
 	_check(land_expansion_action != null and land_expansion_action.mouse_filter == Control.MOUSE_FILTER_PASS, "Land expansion shortcut must remain reachable and allow vertical touch scrolling.")
 	_check(not toolbar.get_global_rect().intersects(bottom_actions_for_status.get_global_rect()), "Right vertical menu must stop above the bottom horizontal menu without overlap.")
-	var expected_names := ["Tool_Residential", "Tool_Commercial", "Tool_Industrial", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"]
+	var expected_names := ["Tool_Residential", "Tool_Commercial", "Tool_Industrial", "Tool_Parks", "Tool_Services", "Tool_Specializations", "Tool_Road", "Tool_Bulldoze"]
 	for i in range(expected_names.size()):
 		var button := toolbar.find_child(expected_names[i], true, false) as Button
 		_check(button != null, "Missing ordered category button: " + expected_names[i])
@@ -5490,7 +5501,7 @@ func _test_public_object_catalog_and_architecture() -> void:
 			_check(not BuildManager.get_non_residential_upgrade_bom(type_id, stage).is_empty(), "Public architecture must retain a real upgrade BOM: %s stage %d" % [type_id, stage])
 			_check(BuildManager.get_non_residential_upgrade_cost(type_id, stage) > 0 and BuildManager.get_non_residential_upgrade_duration_seconds(type_id, stage) > 0, "Public architecture upgrade cost and duration must be valid: %s stage %d" % [type_id, stage])
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
-	_check(hud_source.contains('"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Parks group must expose the civic plaza and botanical garden.")
+	_check(hud_source.contains('"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Dedicated Parks & Greenery group must expose the civic plaza and botanical garden.")
 	_check(hud_source.contains('"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]'), "Entertainment group must expose the performing arts hall.")
 	var icon_source := FileAccess.get_file_as_string("res://scripts/ui/Icons.gd")
 	for icon_id in ["performing_arts_hall", "public_plaza", "botanical_garden"]:
@@ -6977,7 +6988,7 @@ func _run_gameplay_test() -> void:
 		_check(right_toolbar is PanelContainer and right_toolbar.visible, "Transparent category PNG rail must remain visible without a Build button.")
 		_check(hud.get_node_or_null("BuildMenuButton") == null, "Hard-hat Build button must not be present.")
 		var toolbar_items = right_toolbar.find_child("RightToolbarItems", true, false) if right_toolbar else null
-		_check(toolbar_items is VBoxContainer and toolbar_items.get_child_count() == 7, "Right rail must retain all seven direct category shortcuts.")
+		_check(toolbar_items is VBoxContainer and toolbar_items.get_child_count() == 8, "Right rail must retain all eight direct category shortcuts.")
 		hud._on_category_pressed("residential")
 		await get_tree().process_frame
 		_check(hud.submenu_scroll.visible and hud.submenu.get_node_or_null("residential_villa") != null, "Residential submenu must show available house choices.")
@@ -7051,11 +7062,11 @@ func _run_gameplay_test() -> void:
 		hud._on_submenu_option("services", "fire_station")
 		_check(not BuildManager.is_placing and hud.status_label.text.find("Level 5") >= 0, "Locked fire station did not explain its unlock level.")
 		GameManager.level = menu_test_level
-		hud._on_category_pressed("specializations")
-		_check(hud.submenu.get_node_or_null("group_parks") != null, "Specializations must show Parks as a subgroup.")
-		hud._on_submenu_option("specializations", "group_parks")
-		_check(hud.submenu.get_node_or_null("park_small") != null, "Parks subgroup must contain Small Park.")
-		hud._on_submenu_option("specializations", "park_small")
+		hud._on_category_pressed("parks")
+		_check(hud.submenu.get_node_or_null("group_parks") != null, "Dedicated Parks category must show the Parks & Greenery group.")
+		hud._on_submenu_option("parks", "group_parks")
+		_check(hud.submenu.get_node_or_null("park_small") != null, "Parks & Greenery group must contain Small Park.")
+		hud._on_submenu_option("parks", "park_small")
 		_confirm_catalog_build(hud)
 		_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level-unlocked Small Park must explain its missing construction materials instead of entering placement.")
 		_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Park advisor must identify its actual construction-material blocker.")
