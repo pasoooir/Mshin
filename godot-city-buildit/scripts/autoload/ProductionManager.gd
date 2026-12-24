@@ -1399,7 +1399,7 @@ func _build_residential_upgrade_plan_catalog() -> void:
 				if item_level > progression_ceiling:
 					continue
 				var key := "%s:%d" % [str(home_id), from_stage]
-				var affinity_rank := item.affinity.find(str(home_id))
+				var affinity_rank: int = int(item.affinity.find(str(home_id)))
 				if affinity_rank < 0:
 					affinity_rank = item.affinity.size() + 2
 				var preferred_stage := clampi(1 + int(floor(float(maxi(item_level - home_level, 0)) / 15.0)), 1, 5)
