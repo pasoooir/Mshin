@@ -3139,7 +3139,7 @@ func _open_store_production_panel(building: Building, component: ProductionCompo
 		card.custom_minimum_size = Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
-		card.disabled = lock_reason.begins_with("Unlocks at Level")
+		card.disabled = lock_reason.begins_with("Unlocks at Level") or lock_reason.begins_with("Mshin custom unlock at Level")
 		card.add_theme_stylebox_override("normal", _toolbar_style(Color("#FFFFFF"), Color("#D1E0E8")))
 		card.add_theme_stylebox_override("hover", _toolbar_style(Color("#EAF7FC"), Color("#55A4C6")))
 		card.add_theme_stylebox_override("pressed", _toolbar_style(Color("#D9EFF8"), Color("#287DA2")))
