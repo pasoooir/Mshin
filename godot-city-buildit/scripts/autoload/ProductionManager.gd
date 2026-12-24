@@ -242,8 +242,20 @@ func get_recipe_validation_report() -> Dictionary:
 				item_errors.append("input %s has non-positive quantity" % input_id)
 			elif not raw_materials.has(input_id) and not crafted_items.has(input_id):
 				item_errors.append("input %s has no raw or crafted definition" % input_id)
-		if not bool(recipe.get("unlock_level_verified", true)) and int(recipe.get("mshin_unlock_level", 0)) <= 0:
-			item_errors.append("official unlock level is unresolved and no Mshin fallback unlock is configured")
+		if not bool(recipe.get("unlock_level_verified", true)):
+			var mshin_unlock_level := int(recipe.get("mshin_unlock_level", 0))
+			if mshin_unlock_level <= 0:
+				item_errors.append("official unlock level is unresolved and no Mshin fallback unlock is configured")
+			else:
+				var fallback_supplier: Dictionary = BuildManager.building_types.get(store_id, {})
+				var supplier_unlock_level := int(fallback_supplier.get("level", 1))
+				if mshin_unlock_level < supplier_unlock_level:
+					item_errors.append("Mshin fallback unlock is earlier than its supplier building unlock")
+				for input_variant in inputs.keys():
+					var input_id := str(input_variant)
+					var input_unlock_level := get_item_unlock_level(input_id)
+					if input_unlock_level > mshin_unlock_level:
+						item_errors.append("Mshin fallback unlock is earlier than input %s" % input_id)
 		if not item_errors.is_empty():
 			invalid_recipe_ids.append(item_id)
 			for detail in item_errors:
