@@ -296,7 +296,10 @@ static func _can_resolve_auto_chain_item(item_id: String, required_amount: int, 
 	if not recipes.has(item_id):
 		return false
 	var recipe: Dictionary = recipes[item_id]
-	if not bool(recipe.get("unlock_level_verified", true)) or int(recipe.get("level", 1)) > int(config.get("mayor_level", 1)):
+	var recipe_unlock_level := int(recipe.get("level", 1))
+	if not bool(recipe.get("unlock_level_verified", true)):
+		recipe_unlock_level = int(recipe.get("mshin_unlock_level", 0))
+	if recipe_unlock_level <= 0 or recipe_unlock_level > int(config.get("mayor_level", 1)):
 		return false
 	var source_text := str(recipe.get("source", "")).to_lower()
 	if source_text.contains("conflict") or source_text.contains("variant") or source_text.contains("verify"):
@@ -468,7 +471,10 @@ static func _recipe_unlocked(item_id: String, recipe: Dictionary, facility: Dict
 	var mayor_level := int(config.get("mayor_level", 1))
 	if item_id in config.get("invalid_recipe_ids", []):
 		return false
-	if not bool(recipe.get("unlock_level_verified", true)) or int(recipe.get("level", 1)) > mayor_level:
+	var recipe_unlock_level := int(recipe.get("level", 1))
+	if not bool(recipe.get("unlock_level_verified", true)):
+		recipe_unlock_level = int(recipe.get("mshin_unlock_level", 0))
+	if recipe_unlock_level <= 0 or recipe_unlock_level > mayor_level:
 		return false
 	if int(recipe.get("required_stars", 0)) > int(facility.get("store_star_level", 0)):
 		return false
@@ -481,7 +487,10 @@ static func _recipe_unlocked(item_id: String, recipe: Dictionary, facility: Dict
 			return false
 		if recipes.has(input_id):
 			var input_recipe: Dictionary = recipes[input_id]
-			if not bool(input_recipe.get("unlock_level_verified", true)) or int(input_recipe.get("level", 1)) > mayor_level:
+			var input_unlock_level := int(input_recipe.get("level", 1))
+			if not bool(input_recipe.get("unlock_level_verified", true)):
+				input_unlock_level = int(input_recipe.get("mshin_unlock_level", 0))
+			if input_unlock_level <= 0 or input_unlock_level > mayor_level:
 				return false
 	return true
 

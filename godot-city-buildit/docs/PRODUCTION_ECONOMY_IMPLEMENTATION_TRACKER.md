@@ -7,6 +7,14 @@
 **Branch:** main  
 **Status:** PR #438 is merged. Recipe data, economy audit, trade eligibility, offline/queue stress coverage and mobile catalog layout are implemented and CI-verified. Physical Android visual/touch acceptance remains open, so the domain is not falsely marked fully closed.
 
+## Current residential-demand and product-unlock update (2026-12-24)
+
+- Residential demand now covers 12 distinct home archetypes, each with six levels and five upgrade transitions (60 bills total).
+- All 18 factory raw materials and all 83 store products are allocated exactly once across those 60 bills; all 16 commercial stores are represented. Every transition has a non-empty bill and the catalog audit rejects duplicate or missing product references.
+- Football Shoes, Kite and Teddy Bear retain `unlock_level_verified=false`: their official SimCity BuildIt item-level unlocks remain unverified. Mshin does not claim those custom values are official.
+- To keep the final-tier residential bills fulfillable, Mshin applies explicit fallback gates matching the verified supplier-building unlocks: Sports Shop / Football Shoes at Mayor Level 35; Toy Store / Kite and Teddy Bear at Mayor Level 40. Production, input checks, Trade Depot eligibility, progression notifications and the capacity simulator all use these gates. Store cards remain disabled until the custom gate opens.
+- These three products appear only in the final transition bills of Cliffside Villa, Valley Eco Home and Dome Tower. The older 2026-11-13 snapshot below is historical and its pre-fallback lock statements are superseded by this update.
+
 **Baseline:** PR #394 — `06c3e2bd87435ddc3dce5df0d2c73ff37bff8fa8`.  
 **Previous expansion:** PR #437 — `c9ea5e7b6ed61a2b3afa2a92e33406522da528ff`.  
 **Completion PR:** [#438](https://github.com/pasoooir/Mshin/pull/438) — merge commit `4e886a01b6d4f05d4d2d36235373113f3e415d93`.
@@ -65,9 +73,9 @@
 
 ### Source-backed product records added in PR #438
 
-- Football Shoes: Shoes ×1 + Chemicals ×3; 35-minute base production; reference value 920. Exact item Mayor Level is unknown, so it cannot be produced or selected for generated Global Trade/Cargo Ship offers.
-- Kite: Home Textiles ×2 + Planks ×2 + Paint ×2; 75-minute base time; reference value 1,000. Exact item Mayor Level remains unknown and is not guessed.
-- Teddy Bear: Home Textiles ×4 + Plastic ×2; 60-minute base time; reference value 600. Exact item Mayor Level remains unknown and is not guessed.
+- Football Shoes: Shoes ×1 + Chemicals ×3; 35-minute base production; reference value 920. Official item Mayor Level remains unknown; Mshin enables it at the Sports Shop building unlock (Level 35), explicitly as a project-specific fallback.
+- Kite: Home Textiles ×2 + Planks ×2 + Paint ×2; 75-minute base time; reference value 1,000. Official item Mayor Level remains unknown; Mshin enables it at the Toy Store building unlock (Level 40), explicitly as a project-specific fallback.
+- Teddy Bear: Home Textiles ×4 + Plastic ×2; 60-minute base time; reference value 600. Official item Mayor Level remains unknown; Mshin enables it at the Toy Store building unlock (Level 40), explicitly as a project-specific fallback.
 - Tapestry: reference time 210 minutes and reference value 2,560 are recorded. Current Bureau of Restoration 2024 table reports Textiles ×4 + Paint ×2 + Glue ×2; its product page reports Textiles ×3 + Paint ×2 + Glue ×2. Both candidate ingredient sets are exposed in the detail panel; production remains disabled.
 - Sources are community-reference pages, not official EA documentation. A missing Mayor Level is represented as unverified metadata, not replaced with a guessed level.
 
@@ -98,8 +106,8 @@ PR #437 added Backpack, Tennis Racket, Sports Drink, Protein Bar, Chiseled Stone
 9. Production and construction use persisted Unix finish timestamps.
 10. Restoring a queue does not charge reserved inputs again.
 11. Offline elapsed timers restore to ready and advance the next sequential commercial order without skipping a batch.
-12. A recipe with unresolved source conflicts or an unverified unlock level cannot start.
-13. Trade generation does not offer products whose item unlock level is unverified.
+12. A recipe with unresolved source conflicts cannot start. An unverified official item-level gate remains locked unless a positive Mshin fallback gate is explicitly declared and validated against both the supplier-building unlock and all ingredient unlocks.
+13. Trade generation does not offer products before their verified official unlock or validated Mshin fallback gate opens.
 
 ## Mobile production panel
 

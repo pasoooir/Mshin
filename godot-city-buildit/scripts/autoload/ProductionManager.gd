@@ -123,10 +123,12 @@ var crafted_items := {
 	"protein_bar": {"name":"Protein Bar", "time":2700.0, "time_sec":2700, "value":1045, "requires":{"cherry_cheesecake":1,"sugar_spices":2}, "level":35, "store":"sports_shop", "source":"Fandom 2024"},
 	"cut_stone": {"name":"Chiseled Stone", "time":9000.0, "time_sec":9000, "value":2300, "requires":{"hammer":2,"minerals":6,"drill":2}, "level":59, "store":"restoration_office", "source":"Fandom 2024"},
 	"stained_glass": {"name":"Stained Glass", "time":14400.0, "time_sec":14400, "value":2300, "requires":{"metal":5,"glass":6,"glue":2}, "level":76, "required_stars":1, "store":"restoration_office", "source":"Fandom 2024"},
-	# Inputs, base time and reference value are documented; Mayor Level gate is still unknown.
-	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":0, "unlock_level_verified":false, "store":"sports_shop", "source":"Fandom 2024; unlock level unresolved"},
-	"kite": {"name":"Kite", "time":4500.0, "time_sec":4500, "value":1000, "requires":{"home_textiles":2,"planks":2,"paint":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
-	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
+	# Official product unlock levels remain unresolved. Mshin uses the supplier's
+	# verified building unlock as a clearly-labelled fallback; these are not
+	# represented as official SimCity BuildIt item levels.
+	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":0, "unlock_level_verified":false, "mshin_unlock_level":35, "store":"sports_shop", "source":"Fandom 2024; official item unlock unresolved; Mshin fallback follows Sports Shop unlock"},
+	"kite": {"name":"Kite", "time":4500.0, "time_sec":4500, "value":1000, "requires":{"home_textiles":2,"planks":2,"paint":2}, "level":0, "unlock_level_verified":false, "mshin_unlock_level":40, "store":"toy_store", "source":"Fandom 2024; official item unlock unresolved; Mshin fallback follows Toy Store unlock"},
+	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "mshin_unlock_level":40, "store":"toy_store", "source":"Fandom 2024; official item unlock unresolved; Mshin fallback follows Toy Store unlock"},
 	# Mshin-designed Art Supplies recipes. These are intentionally labelled as
 	# custom game-balance data, not presented as official SimCity BuildIt recipes.
 	"art_canvas": {"name":"Artist Canvas", "time":2400.0, "time_sec":2400, "value":1100, "requires":{"textiles":2,"planks":1,"glue":1}, "level":5, "store":"art_supplies", "source":"Mshin custom design"},
@@ -241,8 +243,19 @@ func get_recipe_validation_report() -> Dictionary:
 			elif not raw_materials.has(input_id) and not crafted_items.has(input_id):
 				item_errors.append("input %s has no raw or crafted definition" % input_id)
 		if not bool(recipe.get("unlock_level_verified", true)):
-			# An unknown unlock is a deliberate gameplay lock, not a malformed recipe.
-			pass
+			var mshin_unlock_level := int(recipe.get("mshin_unlock_level", 0))
+			if mshin_unlock_level <= 0:
+				item_errors.append("official unlock level is unresolved and no Mshin fallback unlock is configured")
+			else:
+				var fallback_supplier: Dictionary = BuildManager.building_types.get(store_id, {})
+				var supplier_unlock_level := int(fallback_supplier.get("level", 1))
+				if mshin_unlock_level < supplier_unlock_level:
+					item_errors.append("Mshin fallback unlock is earlier than its supplier building unlock")
+				for fallback_input_variant in inputs.keys():
+					var fallback_input_id := str(fallback_input_variant)
+					var fallback_input_unlock_level := get_item_effective_unlock_level(fallback_input_id)
+					if fallback_input_unlock_level > mshin_unlock_level:
+						item_errors.append("Mshin fallback unlock is earlier than input %s" % fallback_input_id)
 		if not item_errors.is_empty():
 			invalid_recipe_ids.append(item_id)
 			for detail in item_errors:
@@ -694,18 +707,59 @@ func get_available_raw() -> Array:
 func get_available_crafted() -> Array:
 	var result: Array = []
 	for item_id in crafted_items:
-		if bool(crafted_items[item_id].get("unlock_level_verified", true)) and int(crafted_items[item_id].level) <= GameManager.level:
+		if is_item_unlock_available(str(item_id)):
 			result.append(item_id)
 	return result
+
+func get_item_unlock_level(item_id: String) -> int:
+	if raw_materials.has(item_id):
+		return int(raw_materials[item_id].get("level", 1))
+	if not crafted_items.has(item_id):
+		return 0
+	var recipe: Dictionary = crafted_items[item_id]
+	if bool(recipe.get("unlock_level_verified", true)):
+		return int(recipe.get("level", 1))
+	return int(recipe.get("mshin_unlock_level", 0))
+
+
+func get_item_effective_unlock_level(item_id: String) -> int:
+	return _get_item_effective_unlock_level(item_id, {})
+
+
+func _get_item_effective_unlock_level(item_id: String, ancestry: Dictionary) -> int:
+	if raw_materials.has(item_id):
+		return int(raw_materials[item_id].get("level", 1))
+	if not crafted_items.has(item_id):
+		return 0
+	if ancestry.has(item_id):
+		return 2147483647
+	var recipe: Dictionary = crafted_items[item_id]
+	var effective_level := get_item_unlock_level(item_id)
+	if effective_level <= 0:
+		return 0
+	var supplier_definition: Dictionary = BuildManager.building_types.get(str(recipe.get("store", "")), {})
+	effective_level = maxi(effective_level, int(supplier_definition.get("level", 1)))
+	var next_ancestry := ancestry.duplicate()
+	next_ancestry[item_id] = true
+	for input_variant in recipe.get("requires", {}).keys():
+		var input_level := _get_item_effective_unlock_level(str(input_variant), next_ancestry)
+		if input_level <= 0:
+			return 0
+		effective_level = maxi(effective_level, input_level)
+	return effective_level
+
+
+func is_item_unlock_available(item_id: String, level_override: int = -1) -> bool:
+	var required_level := get_item_effective_unlock_level(item_id)
+	var effective_level := GameManager.level if level_override < 0 else level_override
+	return required_level > 0 and required_level < 2147483647 and effective_level >= required_level
+
 
 func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
 	for input_id in recipe.get("inputs", {}):
 		var id := str(input_id)
-		if raw_materials.has(id) and int(raw_materials[id].get("level", 1)) > GameManager.level:
+		if (raw_materials.has(id) or crafted_items.has(id)) and not is_item_unlock_available(id):
 			return false
-		if crafted_items.has(id):
-			if not bool(crafted_items[id].get("unlock_level_verified", true)) or int(crafted_items[id].get("level", 1)) > GameManager.level:
-				return false
 	return true
 
 func can_craft(item_id: String) -> bool:
@@ -727,10 +781,13 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 	var source_text := str(recipe.get("source", "")).to_lower()
 	if source_text.contains("conflict") or source_text.contains("variant") or source_text.contains("verify"):
 		return "Recipe data unresolved — production disabled until verified"
-	if not bool(recipe.get("unlock_level_verified", true)):
-		return "Mayor Level unlock not verified — production disabled"
-	if int(recipe.get("level", 1)) > GameManager.level:
-		return "Unlocks at Level %d" % int(recipe.level)
+	var recipe_unlock_level := get_item_effective_unlock_level(item_id)
+	if not is_item_unlock_available(item_id):
+		if not bool(recipe.get("unlock_level_verified", true)):
+			if recipe_unlock_level > 0:
+				return "Mshin custom unlock at Level %d" % recipe_unlock_level
+			return "Mayor Level unlock not verified — production disabled"
+		return "Unlocks at Level %d" % recipe_unlock_level
 	var required_stars := int(recipe.get("required_stars", 0))
 	if store_star_level < required_stars:
 		return "Requires %d Store Star%s" % [required_stars, "" if required_stars == 1 else "s"]
@@ -738,11 +795,13 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 		var id := str(input_id)
 		if raw_materials.has(id) and int(raw_materials[id].get("level", 1)) > GameManager.level:
 			return "%s unlocks at Level %d" % [str(raw_materials[id].name), int(raw_materials[id].level)]
-		if crafted_items.has(id):
+		if crafted_items.has(id) and not is_item_unlock_available(id):
+			var input_unlock_level := get_item_effective_unlock_level(id)
 			if not bool(crafted_items[id].get("unlock_level_verified", true)):
+				if input_unlock_level > 0:
+					return "%s unlocks in Mshin at Level %d" % [str(crafted_items[id].name), input_unlock_level]
 				return "%s unlock level is not verified" % str(crafted_items[id].name)
-			if int(crafted_items[id].get("level", 1)) > GameManager.level:
-				return "%s unlocks at Level %d" % [str(crafted_items[id].name), int(crafted_items[id].level)]
+			return "%s unlocks at Level %d" % [str(crafted_items[id].name), input_unlock_level]
 	return ""
 
 func consume_inputs(item_id: String) -> bool:
@@ -1370,9 +1429,10 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		if not bool(recipe.get("unlock_level_verified", true)):
 			unverified_products.append(str(item_id))
 			continue
+		var product_unlock_level := get_item_effective_unlock_level(str(item_id))
 		pool.append({
 			"id": str(item_id),
-			"level": int(recipe.get("level", 1)),
+			"level": product_unlock_level,
 			"kind": "crafted",
 			"affinity": store_affinity.get(str(recipe.get("store", "")), [])
 		})
@@ -1427,12 +1487,61 @@ func _build_residential_upgrade_plan_catalog() -> void:
 				return int(a.load) < int(b.load)
 			if int(a.stage_distance) != int(b.stage_distance):
 				return int(a.stage_distance) < int(b.stage_distance)
+			if int(a.affinity_rank) != int(b.affinity_rank):
+				return int(a.affinity_rank) < int(b.affinity_rank)
 			return str(a.key) < str(b.key)
 		)
 		var target: Dictionary = eligible[0]
 		var amount := clampi(1 + int(floor(float(maxi(item_level, int(target.stage) * 8)) / 30.0)), 1, 3)
 		plans[target.home][target.stage].append({"item": str(item.id), "amount": amount})
 		loads[target.key] = int(loads[target.key]) + 1
+
+	# Every one of the 60 transitions must have a bill. Move an already-allocated
+	# item from a multi-item bill when a progression band would otherwise be empty;
+	# this preserves one-to-one catalog coverage and never duplicates inventory.
+	for home_id in RESIDENTIAL_HOME_LEVELS:
+		for from_stage in range(1, 6):
+			if not plans[home_id][from_stage].is_empty():
+				continue
+			var target_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
+			var donor_home := ""
+			var donor_stage := 0
+			var donor_index := -1
+			var best_affinity_rank := 2147483647
+			var best_item_level := 2147483647
+			var best_donor_load := -1
+			for candidate_home in RESIDENTIAL_HOME_LEVELS:
+				for candidate_stage in range(1, 6):
+					if str(candidate_home) == "residential_villa" and candidate_stage == 1:
+						continue
+					var donor_bill: Array = plans[candidate_home][candidate_stage]
+					if donor_bill.size() <= 1:
+						continue
+					for candidate_index in range(donor_bill.size()):
+						var candidate_id := str(donor_bill[candidate_index].get("item", ""))
+						var candidate_level := get_item_effective_unlock_level(candidate_id)
+						if candidate_level <= 0 or candidate_level > target_level:
+							continue
+						var candidate_affinity: Array = []
+						if crafted_items.has(candidate_id):
+							candidate_affinity = store_affinity.get(str(crafted_items[candidate_id].get("store", "")), [])
+						else:
+							candidate_affinity = raw_affinity.get(candidate_id, [])
+						var affinity_rank: int = candidate_affinity.find(str(home_id))
+						if affinity_rank < 0:
+							affinity_rank = candidate_affinity.size() + 2
+						if affinity_rank < best_affinity_rank or (affinity_rank == best_affinity_rank and candidate_level < best_item_level) or (affinity_rank == best_affinity_rank and candidate_level == best_item_level and donor_bill.size() > best_donor_load):
+							best_affinity_rank = affinity_rank
+							best_item_level = candidate_level
+							best_donor_load = donor_bill.size()
+							donor_home = str(candidate_home)
+							donor_stage = candidate_stage
+							donor_index = candidate_index
+			if donor_index >= 0:
+				var moved_requirement: Dictionary = plans[donor_home][donor_stage].pop_at(donor_index)
+				plans[home_id][from_stage].append(moved_requirement)
+			else:
+				push_error("Residential upgrade catalog cannot populate %s stage %d without violating unlock gates." % [str(home_id), from_stage])
 
 	# These three products have unresolved Mayor Level gates. Keep them in demand
 	# only at the final transition of high-tier homes; never guess their unlocks.
@@ -1447,12 +1556,12 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		plans[target.home][target.stage].append({"item": unverified_products[index], "amount": 1})
 		loads["%s:%d" % [str(target.home), int(target.stage)]] += 1
 
-	# Guard against an empty transition if the catalog changes in the future.
+	# Fail loudly if a future catalog change leaves a transition without a
+	# unique eligible product. Never hide a gap by duplicating Nails or Metal.
 	for home_id in RESIDENTIAL_HOME_LEVELS:
 		for from_stage in range(1, 6):
 			if plans[home_id][from_stage].is_empty():
-				var fallback_id := "nails" if from_stage <= 2 else "metal"
-				plans[home_id][from_stage].append({"item": fallback_id, "amount": clampi(from_stage, 1, 3)})
+				push_error("Residential upgrade catalog has no unique eligible product for %s:%d." % [str(home_id), from_stage])
 	_residential_upgrade_plan_cache = plans
 
 func get_upgrade_requirements(from_stage: int, building_type: String = "residential_villa") -> Array:
@@ -1486,22 +1595,29 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 				var item_id := str(requirement.get("item", ""))
 				used[item_id] = int(used.get(item_id, 0)) + 1
 				reference_count += 1
-				var item_level := 0
+				var item_level := get_item_effective_unlock_level(item_id)
 				var unresolved_gate := false
 				if raw_materials.has(item_id):
-					item_level = int(raw_materials[item_id].get("level", 1))
+					pass
 				elif crafted_items.has(item_id):
-					item_level = int(crafted_items[item_id].get("level", 1))
-					unresolved_gate = not bool(crafted_items[item_id].get("unlock_level_verified", true))
+					var recipe: Dictionary = crafted_items[item_id]
+					unresolved_gate = not bool(recipe.get("unlock_level_verified", true))
+					var supplier_definition: Dictionary = BuildManager.building_types.get(str(recipe.get("store", "")), {})
+					item_level = maxi(item_level, int(supplier_definition.get("level", 1)))
+					for input_variant in recipe.get("requires", {}).keys():
+						item_level = maxi(item_level, get_item_effective_unlock_level(str(input_variant)))
 				else:
 					unlock_gate_violations.append("%s:%d references unknown item %s" % [str(home_id), from_stage, item_id])
 				if unresolved_gate:
 					if from_stage != 5 or not ["cliffside_villa", "valley_eco_home", "la_dome_tower"].has(str(home_id)):
 						unlock_gate_violations.append("%s:%d uses unresolved product %s outside an approved final-tier bill" % [str(home_id), from_stage, item_id])
-				else:
-					var allowed_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
-					if item_level > allowed_level:
-						unlock_gate_violations.append("%s:%d requires level-%d item %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
+					if get_item_unlock_level(item_id) <= 0:
+						unlock_gate_violations.append("%s has no Mshin fallback production unlock level" % item_id)
+				var allowed_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
+				if item_level <= 0:
+					unlock_gate_violations.append("%s:%d has no usable item/supplier/input unlock gate" % [str(home_id), from_stage, item_id])
+				elif item_level > allowed_level:
+					unlock_gate_violations.append("%s:%d requires level-%d item/supplier/input %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true

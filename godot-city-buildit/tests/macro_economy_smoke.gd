@@ -83,6 +83,7 @@ func _initialize() -> void:
 		return
 
 	_test_production_capacity_and_cashflow()
+	_test_custom_late_game_unlock_gate()
 	_test_delivery_order_inventory_and_costs()
 	_test_automatic_chain_dependency_replay()
 	if failed:
@@ -141,6 +142,29 @@ func _test_delivery_order_inventory_and_costs() -> void:
 	if unknown_sales.size() != 1 or unknown_sales[0].get("gross_margin", 0) != null:
 		_fail("Delivery order with unknown COGS must report null margin rather than fabricate a cost.")
 		return
+
+func _test_custom_late_game_unlock_gate() -> void:
+	var recipe := {
+		"name": "Kite",
+		"time_sec": 4500,
+		"store": "toy_store",
+		"level": 0,
+		"unlock_level_verified": false,
+		"mshin_unlock_level": 40,
+		"source": "official unlock unresolved; Mshin fallback follows Toy Store unlock",
+		"requires": {}
+	}
+	var facility := {"store_star_level": 0}
+	var recipes := {"kite": recipe}
+	var config := {"mayor_level": 39, "invalid_recipe_ids": []}
+	if ProductionSimulator._recipe_unlocked("kite", recipe, facility, {}, recipes, config):
+		_fail("Custom late-game product must remain locked before its Mshin fallback level.")
+		return
+	config["mayor_level"] = 40
+	if not ProductionSimulator._recipe_unlocked("kite", recipe, facility, {}, recipes, config):
+		_fail("Production-capacity simulation must honor the Mshin fallback unlock without claiming an official item level.")
+		return
+
 
 func _fail(message: String) -> void:
 	failed = true
