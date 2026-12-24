@@ -5501,7 +5501,7 @@ func _test_public_object_catalog_and_architecture() -> void:
 			_check(not BuildManager.get_non_residential_upgrade_bom(type_id, stage).is_empty(), "Public architecture must retain a real upgrade BOM: %s stage %d" % [type_id, stage])
 			_check(BuildManager.get_non_residential_upgrade_cost(type_id, stage) > 0 and BuildManager.get_non_residential_upgrade_duration_seconds(type_id, stage) > 0, "Public architecture upgrade cost and duration must be valid: %s stage %d" % [type_id, stage])
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
-	_check(hud_source.contains('"id":"parks", "label":"Parks", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Parks group must expose the civic plaza and botanical garden.")
+	_check(hud_source.contains('"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Dedicated Parks & Greenery group must expose the civic plaza and botanical garden.")
 	_check(hud_source.contains('"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]'), "Entertainment group must expose the performing arts hall.")
 	var icon_source := FileAccess.get_file_as_string("res://scripts/ui/Icons.gd")
 	for icon_id in ["performing_arts_hall", "public_plaza", "botanical_garden"]:
@@ -6988,7 +6988,7 @@ func _run_gameplay_test() -> void:
 		_check(right_toolbar is PanelContainer and right_toolbar.visible, "Transparent category PNG rail must remain visible without a Build button.")
 		_check(hud.get_node_or_null("BuildMenuButton") == null, "Hard-hat Build button must not be present.")
 		var toolbar_items = right_toolbar.find_child("RightToolbarItems", true, false) if right_toolbar else null
-		_check(toolbar_items is VBoxContainer and toolbar_items.get_child_count() == 7, "Right rail must retain all seven direct category shortcuts.")
+		_check(toolbar_items is VBoxContainer and toolbar_items.get_child_count() == 8, "Right rail must retain all eight direct category shortcuts.")
 		hud._on_category_pressed("residential")
 		await get_tree().process_frame
 		_check(hud.submenu_scroll.visible and hud.submenu.get_node_or_null("residential_villa") != null, "Residential submenu must show available house choices.")
@@ -7062,11 +7062,11 @@ func _run_gameplay_test() -> void:
 		hud._on_submenu_option("services", "fire_station")
 		_check(not BuildManager.is_placing and hud.status_label.text.find("Level 5") >= 0, "Locked fire station did not explain its unlock level.")
 		GameManager.level = menu_test_level
-		hud._on_category_pressed("specializations")
-		_check(hud.submenu.get_node_or_null("group_parks") != null, "Specializations must show Parks as a subgroup.")
-		hud._on_submenu_option("specializations", "group_parks")
-		_check(hud.submenu.get_node_or_null("park_small") != null, "Parks subgroup must contain Small Park.")
-		hud._on_submenu_option("specializations", "park_small")
+		hud._on_category_pressed("parks")
+		_check(hud.submenu.get_node_or_null("group_parks") != null, "Dedicated Parks category must show the Parks & Greenery group.")
+		hud._on_submenu_option("parks", "group_parks")
+		_check(hud.submenu.get_node_or_null("park_small") != null, "Parks & Greenery group must contain Small Park.")
+		hud._on_submenu_option("parks", "park_small")
 		_confirm_catalog_build(hud)
 		_check(not BuildManager.is_placing and is_instance_valid(hud._unlock_advisor_root) and hud._unlock_advisor_root.visible, "Level-unlocked Small Park must explain its missing construction materials instead of entering placement.")
 		_check(hud._unlock_advisor_message.text.contains("Missing construction materials"), "Small Park advisor must identify its actual construction-material blocker.")
