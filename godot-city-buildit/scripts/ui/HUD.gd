@@ -2723,11 +2723,11 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	products_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	products_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	products_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	products_scroll.custom_minimum_size.y = (142.0 if compact else 220.0) * _ui_scale
+	products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.54 if compact else 0.34), 300.0)
 	root.add_child(products_scroll)
 	var products_grid := GridContainer.new()
 	products_grid.name = "FactoryProductsGrid"
-	products_grid.columns = 2 if viewport_size.x < 560.0 else (3 if viewport_size.x < 1000.0 else 4)
+	products_grid.columns = 1 if viewport_size.x < 560.0 else (2 if compact else (3 if viewport_size.x < 1000.0 else 4))
 	products_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	products_grid.add_theme_constant_override("h_separation", 9)
 	products_grid.add_theme_constant_override("v_separation", 9)
@@ -2746,7 +2746,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 		var affordable := cost > 0 and EconomyManager.simoleons >= cost
 		var product_card := Button.new()
 		product_card.name = "Slot%d_%s" % [free_slot, item_id]
-		product_card.custom_minimum_size = Vector2(176, 166 if compact else 190) * _ui_scale
+		product_card.custom_minimum_size = Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(260.0, 360.0 * _ui_scale))
 		product_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		product_card.focus_mode = Control.FOCUS_NONE
 		product_card.disabled = locked
@@ -2761,7 +2761,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 		card_content.add_theme_constant_override("separation", 2)
 		card_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		product_card.add_child(card_content)
-		var product_icon_size := 84.0 if compact else 104.0
+		var product_icon_size := maxf(160.0, (176.0 if compact else 160.0) * _ui_scale)
 		var product_icon := Icons.make_item_icon("raw", item_id, Vector2(product_icon_size, product_icon_size) * _ui_scale)
 		product_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_content.add_child(product_icon)
