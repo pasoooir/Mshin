@@ -1487,6 +1487,8 @@ func _build_residential_upgrade_plan_catalog() -> void:
 				return int(a.load) < int(b.load)
 			if int(a.stage_distance) != int(b.stage_distance):
 				return int(a.stage_distance) < int(b.stage_distance)
+			if int(a.affinity_rank) != int(b.affinity_rank):
+				return int(a.affinity_rank) < int(b.affinity_rank)
 			return str(a.key) < str(b.key)
 		)
 		var target: Dictionary = eligible[0]
@@ -1554,12 +1556,12 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		plans[target.home][target.stage].append({"item": unverified_products[index], "amount": 1})
 		loads["%s:%d" % [str(target.home), int(target.stage)]] += 1
 
-	# Guard against an empty transition if the catalog changes in the future.
+	# Fail loudly if a future catalog change leaves a transition without a
+	# unique eligible product. Never hide a gap by duplicating Nails or Metal.
 	for home_id in RESIDENTIAL_HOME_LEVELS:
 		for from_stage in range(1, 6):
 			if plans[home_id][from_stage].is_empty():
-				var fallback_id := "nails" if from_stage <= 2 else "metal"
-				plans[home_id][from_stage].append({"item": fallback_id, "amount": clampi(from_stage, 1, 3)})
+				push_error("Residential upgrade catalog has no unique eligible product for %s:%d." % [str(home_id), from_stage])
 	_residential_upgrade_plan_cache = plans
 
 func get_upgrade_requirements(from_stage: int, building_type: String = "residential_villa") -> Array:
