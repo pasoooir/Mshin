@@ -609,10 +609,10 @@ func _test_residential_reward_contract() -> void:
 	for requirement in coverage_probe_plan:
 		var item_id := str(requirement.get("item", ""))
 		coverage_probe_bom[item_id] = int(coverage_probe_bom.get(item_id, 0)) + int(requirement.get("amount", 0))
-	StorageManager.items = {}
-	for item_id in coverage_probe_bom:
-		StorageManager.items[item_id] = maxi(0, int(coverage_probe_bom[item_id]) - 1) if coverage_probe_bom.size() == 1 else int(coverage_probe_bom[item_id])
-	_check(not ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must remain unready when its complete material quantities are not physically stored.")
+	StorageManager.items = coverage_probe_bom.duplicate(true)
+	var first_probe_item := str(coverage_probe_bom.keys()[0])
+	StorageManager.items[first_probe_item] = maxi(0, int(StorageManager.items[first_probe_item]) - 1)
+	_check(not ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must remain unready when even one required product is short.")
 	StorageManager.items = coverage_probe_bom.duplicate(true)
 	_check(ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must become ready when every required product quantity is physically stored.")
 	var residential_catalog_audit := ProductionManager.get_residential_upgrade_catalog_audit()
