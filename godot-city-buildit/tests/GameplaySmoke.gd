@@ -620,7 +620,7 @@ func _test_residential_reward_contract() -> void:
 	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 101 and int(residential_catalog_audit.get("used_item_count", 0)) == 101 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every factory raw material and all 83 store products, including products with custom Mshin fallback gates where official unlock levels remain unresolved.")
 	_check(int(residential_catalog_audit.get("expected_store_count", 0)) == 16 and int(residential_catalog_audit.get("used_store_count", 0)) == 16 and residential_catalog_audit.get("missing_stores", []).is_empty(), "Residential demand must draw products from all sixteen commercial stores.")
 	_check(residential_catalog_audit.get("empty_upgrade_transitions", []).is_empty(), "Every home must have a non-empty bill for all five upgrade transitions.")
-	_check(residential_catalog_audit.get("unlock_gate_violations", []).is_empty(), "No home upgrade bill may demand a product before its Mayor Level unlock gate; unresolved products must remain in approved final-tier bills.")
+	_check(residential_catalog_audit.get("unlock_gate_violations", []).is_empty(), "No home upgrade bill may demand a product before its effective production gate, including supplier buildings and transitive recipe inputs; unresolved products must remain in approved final-tier bills.")
 	_check(int(residential_catalog_audit.get("duplicate_item_references", -1)) == 0 and int(residential_catalog_audit.get("item_reference_count", 0)) == 101, "Each of the 101 raw and crafted products must be allocated exactly once across the 60 home-stage bills.")
 	var home_transition_counts: Dictionary = residential_catalog_audit.get("per_home_transition_counts", {})
 	for home_id_variant in ProductionManager.RESIDENTIAL_HOME_LEVELS:
@@ -640,9 +640,12 @@ func _test_residential_reward_contract() -> void:
 	_check(TradeManager.is_trade_eligible_item("soccer_shoes") and LevelProgression.is_material_unlocked("soccer_shoes"), "Football Shoes must become trade-eligible and emit as unlocked at its Mshin fallback level.")
 	GameManager.level = 39
 	_check(not ProductionManager.get_recipe_lock_reason("kite").is_empty() and not ProductionManager.get_recipe_lock_reason("teddy_bear").is_empty(), "Toy products with undocumented official unlocks must remain locked before the Toy Store fallback level.")
+	_check(ProductionManager.get_item_effective_unlock_level("vegetable_soup") == 40 and not ProductionManager.is_item_unlock_available("vegetable_soup", 39), "A crafted product must inherit the latest unlock gate from every transitive ingredient, not only its own catalog level.")
+	_check(ProductionManager.get_item_effective_unlock_level("tapestries") == 45 and not ProductionManager.is_item_unlock_available("tapestries", 44), "A crafted product must not become available before its supplier building unlocks.")
 	_check(not ProductionManager.get_available_crafted().has("kite") and not ProductionManager.get_available_crafted().has("teddy_bear"), "The available crafted catalog must keep both toy products locked before their Mshin fallback level.")
 	GameManager.level = 40
 	_check(ProductionManager.get_recipe_lock_reason("kite").is_empty() and ProductionManager.get_recipe_lock_reason("teddy_bear").is_empty(), "Kite and Teddy Bear must become craftable at the Toy Store fallback level.")
+	_check(ProductionManager.is_item_unlock_available("vegetable_soup", 40), "A recipe must become progression-available only when its latest transitive input unlocks.")
 	_check(ProductionManager.get_available_crafted().has("kite") and ProductionManager.get_available_crafted().has("teddy_bear"), "The available crafted catalog must include both toy products when their Mshin fallback gate opens.")
 	_check(TradeManager.is_trade_eligible_item("kite") and TradeManager.is_trade_eligible_item("teddy_bear"), "Both toy products must become trade-eligible when their Mshin fallback gate opens.")
 	GameManager.level = previous_mayor_level
