@@ -286,6 +286,11 @@ func get_recipe_validation_report() -> Dictionary:
 			if not invalid_recipe_ids.has(enabled_item_id):
 				invalid_recipe_ids.append(enabled_item_id)
 
+	var residential_audit := get_residential_upgrade_catalog_audit()
+	if not residential_audit.get("missing_items", []).is_empty():
+		errors.append("Residential upgrade plans omit production items: %s" % ", ".join(residential_audit.missing_items))
+	if int(residential_audit.get("home_types", 0)) != RESIDENTIAL_HOME_LEVELS.size():
+		errors.append("Residential upgrade plans do not cover every home archetype.")
 	var cycle_state: Dictionary = {}
 	var cycle_stack: Array[String] = []
 	var cycle_nodes: Dictionary = {}
@@ -1386,10 +1391,9 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		"unverified_items_excluded": ["soccer_shoes", "kite", "teddy_bear"]
 	}
 
-func get_upgrade_plan_note(from_stage: int) -> String:
-	if from_stage == 1:
-		return "MSHIN STARTER TEMPLATE — Nails + Metal; exact SCBI material quantities, population, XP, and Simoleon rewards are not independently verified."
-	return "MSHIN FALLBACK TEMPLATE — SCBI plan slots, material quantities, population tiers, and reward ranges vary; exact values are not verified."
+func get_upgrade_plan_note(from_stage: int, building_type: String = "residential_villa") -> String:
+	var home_id := str(RESIDENTIAL_HOME_ALIASES.get(building_type, building_type))
+	return "MSHIN %s MATERIAL PLAN — stage %d to %d. Requirements are drawn from the verified factory/store catalog; this is a project-specific progression plan, not a claim of exact SCBI contractor rolls." % [home_id.replace("_", " ").to_upper(), from_stage, from_stage + 1]
 
 func get_population_for_stage(stage: int) -> int:
 	return residential_population.get(clampi(stage,1,6),15)
@@ -1429,7 +1433,7 @@ func can_afford_upgrade(from_stage: int, building_type: String = "residential_vi
 
 func consume_upgrade_materials(from_stage: int, building_type: String = "residential_villa") -> bool:
 	var requirements := get_upgrade_requirements(from_stage, building_type)
-	if requirements.is_empty() or not can_afford_upgrade(from_stage):
+	if requirements.is_empty() or not can_afford_upgrade(from_stage, building_type):
 		return false
 	var aggregate: Dictionary = {}
 	for requirement in requirements:
