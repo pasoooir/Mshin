@@ -1182,7 +1182,7 @@ for upgrade_contract in [
         errors.append(f"Residential upgrade/service contract is missing: {upgrade_contract}")
 if "get_residential_upgrade_service_status()" in upgrade_block or "missing_services" in upgrade_block:
     errors.append("Residential service coverage must not block home upgrades.")
-if "BuildManager.is_building_operational(self)" not in upgrade_block or "ProductionManager.can_afford_upgrade(upgrade_stage)" not in upgrade_block:
+if "BuildManager.is_building_operational(self)" not in upgrade_block or "ProductionManager.can_afford_upgrade(upgrade_stage, building_type)" not in upgrade_block:
     errors.append("Residential upgrades must retain Gateway road access and required-material checks.")
 if '_check_upgrade_ready()' in re.search(r'func _process\(delta: float\) -> void:(.*?)(?=\nfunc )', building_source, re.S).group(1):
     errors.append("Residential upgrade readiness must not be polled every rendered frame.")
