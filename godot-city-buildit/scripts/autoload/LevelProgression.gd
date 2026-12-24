@@ -44,7 +44,7 @@ func _emit_catalog_material_unlocks(level: int) -> void:
 	# material-level table in CityRules.
 	for catalog in [ProductionManager.raw_materials, ProductionManager.crafted_items]:
 		for item_id in catalog:
-			var required_level := ProductionManager.get_item_unlock_level(str(item_id))
+			var required_level := ProductionManager.get_item_effective_unlock_level(str(item_id))
 			if required_level != level:
 				continue
 			unlocked.emit("material:" + str(item_id), level)
