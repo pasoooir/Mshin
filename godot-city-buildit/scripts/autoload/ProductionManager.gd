@@ -1360,7 +1360,8 @@ func get_upgrade_requirements(from_stage: int, building_type: String = "resident
 	var home_id := str(RESIDENTIAL_HOME_ALIASES.get(building_type, building_type))
 	if not _residential_upgrade_plan_cache.has(home_id):
 		home_id = "residential_villa"
-	return (_residential_upgrade_plan_cache[home_id].get(from_stage, []) as Array).duplicate(true)
+	var result: Array = _residential_upgrade_plan_cache[home_id].get(from_stage, [])
+	return result.duplicate(true)
 
 func get_residential_upgrade_catalog_audit() -> Dictionary:
 	_build_residential_upgrade_plan_catalog()
