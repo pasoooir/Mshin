@@ -182,7 +182,7 @@ func _test_home_tutorial_contract() -> void:
 	_check(hud_source.contains("star_button.disabled = false") and hud_source.contains("add_slot.disabled = component.get_slot_count() >= ProductionComponent.MAX_STORE_QUEUE_SLOTS"), "Store Star and queue-slot actions must remain tappable when their only blocker is currency or Level.")
 	_check(hud_source.contains("The next queue slot costs %d SimCash") and hud_source.contains("This Store Star upgrade costs §%s"), "Store Star and queue-slot purchases must explain exact currency shortages through the advisor.")
 	_check(tutorial_source.contains('var option_id := "residential_villa"') and tutorial_source.contains("choose Small House"), "The home tutorial must target the exact Level 1 Small House catalog ID and describe its real label.")
-	_check(not tutorial_source.contains('var option_id := "residential_1"'), "The home tutorial must not target the nonexistent residential_villa catalog entry.")
+	_check(not tutorial_source.contains('var option_id := "residential_1"'), "The home tutorial must not target the legacy-only residential_1 save ID.")
 	_check(hud_source.contains('definition_category := "park" if category == "parks" else category') and hud_source.contains("str(type_id), title"), "The residential submenu must be populated from actual BuildManager type IDs rather than tutorial-invented IDs.")
 	_check(build_source.contains("signal building_placed(building_data: Dictionary)") and build_source.contains("building_placed.emit(data)"), "The first-home milestone must consume BuildManager's real successful-placement signal.")
 	var placement_start := build_source.find("func place_building(")
