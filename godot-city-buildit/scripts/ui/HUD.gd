@@ -2616,7 +2616,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	var viewport_size := get_viewport().get_visible_rect().size
 	var compact := viewport_size.y <= 600.0 or viewport_size.x <= 900.0
 	var panel_width := minf(viewport_size.x * 0.96, 1080.0 * _ui_scale)
-	var panel_height := minf(viewport_size.y * 0.94, 760.0 * _ui_scale)
+	var panel_height := minf(viewport_size.y * (0.98 if compact else 0.94), 760.0 * _ui_scale)
 
 	production_overlay = Control.new()
 	production_overlay.name = "ProductionOverlay"
@@ -2650,17 +2650,17 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
 	panel_style.shadow_size = 18
 	panel_style.shadow_offset = Vector2(0, 5)
-	panel_style.content_margin_left = 18
-	panel_style.content_margin_right = 18
-	panel_style.content_margin_top = 14
-	panel_style.content_margin_bottom = 14
+	panel_style.content_margin_left = 12 if compact else 18
+	panel_style.content_margin_right = 12 if compact else 18
+	panel_style.content_margin_top = 8 if compact else 14
+	panel_style.content_margin_bottom = 8 if compact else 14
 	production_panel.add_theme_stylebox_override("panel", panel_style)
 	production_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	production_overlay.add_child(production_panel)
 
 	var root := VBoxContainer.new()
 	root.name = "FactoryProductionLayout"
-	root.add_theme_constant_override("separation", 10)
+	root.add_theme_constant_override("separation", 7 if compact else 10)
 	production_panel.add_child(root)
 
 	var header := PanelContainer.new()
@@ -2723,7 +2723,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	products_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	products_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	products_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.54 if compact else 0.34), 300.0)
+	products_scroll.custom_minimum_size.y = minf(viewport_size.y * (0.62 if compact else 0.34), 300.0)
 	root.add_child(products_scroll)
 	var products_grid := GridContainer.new()
 	products_grid.name = "FactoryProductsGrid"
@@ -2746,7 +2746,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 		var affordable := cost > 0 and EconomyManager.simoleons >= cost
 		var product_card := Button.new()
 		product_card.name = "Slot%d_%s" % [free_slot, item_id]
-		product_card.custom_minimum_size = Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(260.0, 360.0 * _ui_scale))
+		product_card.custom_minimum_size = Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 320.0 * _ui_scale))
 		product_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		product_card.focus_mode = Control.FOCUS_NONE
 		product_card.disabled = locked
@@ -2803,6 +2803,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	detail_scroll.custom_minimum_size.y = 48.0 * _ui_scale
+	detail_scroll.visible = not compact
 	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(detail_scroll)
 	var detail_host := Control.new()
@@ -2955,6 +2956,10 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 	footer.add_theme_font_size_override("font_size", _popup_font_size(10))
 	footer.add_theme_color_override("font_color", Color("#607987"))
 	root.add_child(footer)
+	if compact and visible_orders == 0:
+		basket_header.visible = false
+		orders_scroll.visible = false
+		footer.visible = false
 
 
 
