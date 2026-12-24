@@ -1957,6 +1957,7 @@ func _test_automatic_production_chain() -> void:
 	StorageManager.from_save_dict({"capacity": 50, "items": {"metal": 4}})
 	_check(fifo_store.start_craft("nails", 0), "FIFO probe must start its first manual order.")
 	_check(fifo_store.start_craft("nails", 1), "FIFO probe must queue its second manual order.")
+	_check(int(fifo_store.slots[0].get("finish_unix", 0)) > 0 and int(fifo_store.slots[1].get("finish_unix", 0)) == 0, "A store must run exactly one active production order while later queue slots wait; store upgrades must never create parallel production lanes.")
 	_check(ProductionManager.request_automatic_chain(fifo_store, "nails", 2), "FIFO probe must accept a later automatic order.")
 	var first_fifo_slot: Dictionary = fifo_store.slots[0]
 	first_fifo_slot["finish_unix"] = int(Time.get_unix_time_from_system()) - 1
