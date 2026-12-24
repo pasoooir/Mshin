@@ -859,7 +859,7 @@ func _test_each_store_direct_production() -> void:
 			component.queue_free()
 			await get_tree().process_frame
 	_check(tested_recipe_ids.size() >= 60, "The runtime audit must cover the verified majority of the 83-product catalog; tested %d." % tested_recipe_ids.size())
-	_check(not tested_recipe_ids.has("soccer_shoes") and not tested_recipe_ids.has("kite") and not tested_recipe_ids.has("teddy_bear"), "Products with unresolved Mayor Level gates must remain excluded from direct production.")
+	_check(tested_recipe_ids.has("soccer_shoes") and tested_recipe_ids.has("kite") and tested_recipe_ids.has("teddy_bear"), "Products with unresolved official item levels must be directly producible at their explicit Mshin supplier-unlock fallback gates.")
 	StorageManager.from_save_dict(previous_storage)
 	GameManager.level = previous_level
 	GameManager.experience = previous_experience
@@ -2371,15 +2371,17 @@ func _test_storage_and_production_chain() -> void:
 	for item_id in ["tennis_racket","sports_drink","protein_bar"]:
 		_check(ProductionManager.get_store_recipe_ids("sports_shop").has(item_id), "Sports Shop must expose verified 2024 recipe %s." % item_id)
 	_check(ProductionManager.get_store_recipe_ids("restoration_office").has("cut_stone") and ProductionManager.get_store_recipe_ids("restoration_office").has("stained_glass"), "Bureau of Restoration must expose the verified Chiseled Stone and Stained Glass recipes.")
+	var previous_unlock_gate_level := GameManager.level
+	GameManager.level = 1
 	var football_shoes := ProductionManager.get_recipe("soccer_shoes")
 	_check(football_shoes.get("inputs", {}) == {"shoes":1,"chemicals":3} and int(football_shoes.get("time_sec", 0)) == 2100 and int(football_shoes.get("value", 0)) == 920, "Football Shoes must use the documented 2024 recipe, 35-minute base time and 920 reference value.")
-	_check(not bool(football_shoes.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("soccer_shoes").contains("Level unlock not verified"), "Football Shoes must remain locked without an invented Mayor Level gate.")
+	_check(not bool(football_shoes.get("unlock_level_verified", true)) and int(football_shoes.get("mshin_unlock_level", 0)) == 35 and ProductionManager.get_recipe_lock_reason("soccer_shoes").contains("Mshin late-game unlock at Level 35"), "Football Shoes must retain its unresolved official item level and use the explicitly-labelled Sports Shop fallback gate.")
 	var kite_recipe := ProductionManager.get_recipe("kite")
 	_check(kite_recipe.get("inputs", {}) == {"home_textiles":2,"planks":2,"paint":2} and int(kite_recipe.get("time_sec", 0)) == 4500 and int(kite_recipe.get("value", 0)) == 1000, "Kite must retain its sourced 2024 inputs, 75-minute time and reference value.")
-	_check(not bool(kite_recipe.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("kite").contains("Level unlock not verified"), "Kite must remain locked while its exact item level is unknown.")
+	_check(not bool(kite_recipe.get("unlock_level_verified", true)) and int(kite_recipe.get("mshin_unlock_level", 0)) == 40 and ProductionManager.get_recipe_lock_reason("kite").contains("Mshin late-game unlock at Level 40"), "Kite must retain its unresolved official item level and use the explicitly-labelled Toy Store fallback gate.")
 	var teddy_recipe := ProductionManager.get_recipe("teddy_bear")
 	_check(teddy_recipe.get("inputs", {}) == {"home_textiles":4,"plastic":2} and int(teddy_recipe.get("time_sec", 0)) == 3600 and int(teddy_recipe.get("value", 0)) == 600, "Teddy Bear must use its documented 60-minute time and source-backed inputs/value.")
-	_check(not bool(teddy_recipe.get("unlock_level_verified", true)) and ProductionManager.get_recipe_lock_reason("teddy_bear").contains("Level unlock not verified"), "Teddy Bear must remain locked while its exact item level is unknown.")
+	_check(not bool(teddy_recipe.get("unlock_level_verified", true)) and int(teddy_recipe.get("mshin_unlock_level", 0)) == 40 and ProductionManager.get_recipe_lock_reason("teddy_bear").contains("Mshin late-game unlock at Level 40"), "Teddy Bear must retain its unresolved official item level and use the explicitly-labelled Toy Store fallback gate.")
 	var tapestry_definition := ProductionManager.get_item_definition("tapestries")
 	_check(tapestry_definition.get("requires", {}) == {"textiles":4,"paint":2,"glue":2} and int(tapestry_definition.get("time_sec", 0)) == 12600 and int(tapestry_definition.get("value", 0)) == 2560, "Tapestry must expose its complete selectable product specification.")
 	_check(str(tapestry_definition.get("source", "")).contains("Mshin custom design"), "Tapestry must disclose that its conflicting material quantity was resolved as a project-specific recipe.")
@@ -2396,7 +2398,8 @@ func _test_storage_and_production_chain() -> void:
 	TradeManager.market_offers = previous_market_offers
 	TradeManager.ship_crates = previous_ship_crates
 	TradeManager.trade_state_changed.emit()
-	_check(is_equal_approx(ProductionManager.get_estimated_chain_seconds("soccer_shoes"), -1.0), "A product with an unknown unlock gate must not receive an availability estimate.")
+	_check(is_equal_approx(ProductionManager.get_estimated_chain_seconds("soccer_shoes"), -1.0), "A product with a future Mshin fallback gate must not receive an availability estimate before that gate opens.")
+	GameManager.level = previous_unlock_gate_level
 	_check(ProductionManager.get_item_value("missing_product") == 0 and is_zero_approx(ProductionManager.get_production_time("missing_product")), "Unknown item IDs must not receive fabricated fallback prices or production times.")
 	var economy_audit := ProductionManager.get_economy_catalog_audit()
 	_check(economy_audit.get("errors", []).is_empty(), "Economy catalog audit found invalid source values, times, stores or ingredient references: %s" % str(economy_audit.get("errors", [])))
