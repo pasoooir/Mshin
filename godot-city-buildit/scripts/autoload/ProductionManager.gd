@@ -293,6 +293,12 @@ func get_recipe_validation_report() -> Dictionary:
 		errors.append("Residential upgrade plans do not cover every home archetype.")
 	if not residential_audit.get("missing_stores", []).is_empty():
 		errors.append("Residential upgrade plans omit commercial suppliers: %s" % ", ".join(residential_audit.missing_stores))
+	if not residential_audit.get("empty_upgrade_transitions", []).is_empty():
+		errors.append("Residential upgrade plans contain empty transitions: %s" % ", ".join(residential_audit.empty_upgrade_transitions))
+	if int(residential_audit.get("duplicate_item_references", -1)) != 0:
+		errors.append("Residential upgrade plans must allocate each production item exactly once.")
+	if int(residential_audit.get("item_reference_count", 0)) != int(residential_audit.get("expected_item_count", -1)):
+		errors.append("Residential upgrade plan references do not match the complete production catalog.")
 	var cycle_state: Dictionary = {}
 	var cycle_stack: Array[String] = []
 	var cycle_nodes: Dictionary = {}
