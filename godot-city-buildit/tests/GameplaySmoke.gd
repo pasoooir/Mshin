@@ -713,7 +713,7 @@ func _test_store_building_identity_contract() -> void:
 			var product_icon_path := Icons.path("crafted", product_id)
 			_check(ResourceLoader.exists(product_icon_path), "%s must resolve to a real product icon instead of the generic fallback." % product_id)
 			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
-		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else identity_block.contains("\"" + store_id + "\"")
+		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else (visual_source.contains("func _build_art_supplies_showcase(") if store_id == "art_supplies" else identity_block.contains("\"" + store_id + "\""))
 		_check(has_visual_identity, "%s must have an explicit trade-specific visual identity implementation." % store_id)
 	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	_check(store_hud_source.contains("product_icon_size := maxf(144.0, (160.0 if compact else 144.0) * _ui_scale)") and store_hud_source.contains("Vector2(product_icon_size, product_icon_size)") and store_hud_source.contains("Vector2(maxf(190.0, 240.0 * _ui_scale), maxf(240.0, 300.0 * _ui_scale))"), "Store product cards must use large fixed-size artwork and readable touch targets.")
