@@ -4195,7 +4195,7 @@ func _test_build_menu_visibility() -> void:
 	_check(category_scroll != null and category_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "Right category rail must enable vertical scrolling when its content exceeds the viewport.")
 
 	var toolbar_items := toolbar.find_child("RightToolbarItems", true, false) as VBoxContainer
-	_check(toolbar_items != null and toolbar_items.get_child_count() == 8, "Right rail must show seven categories in a vertical list.")
+	_check(toolbar_items != null and toolbar_items.get_child_count() == 8, "Right rail must show eight categories in a vertical list.")
 	var toolbar_content := toolbar.find_child("RightToolbarContent", true, false) as VBoxContainer
 	var land_expansion_action := toolbar_content.get_node_or_null("Tool_LandExpansion") as Button if toolbar_content != null else null
 	_check(toolbar_content != null and toolbar_items != null and toolbar_items.get_parent() == toolbar_content, "Right-side actions must share one vertically scrollable content container.")
