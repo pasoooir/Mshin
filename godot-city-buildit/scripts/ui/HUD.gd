@@ -2762,7 +2762,7 @@ func _open_factory_production_panel(building: Building, component: ProductionCom
 		card_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		product_card.add_child(card_content)
 		var product_icon_size := maxf(160.0, (176.0 if compact else 160.0) * _ui_scale)
-		var product_icon := Icons.make_item_icon("raw", item_id, Vector2(product_icon_size, product_icon_size) * _ui_scale)
+		var product_icon := Icons.make_item_icon("raw", item_id, Vector2(product_icon_size, product_icon_size))
 		product_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_content.add_child(product_icon)
 		var product_name := Label.new()
