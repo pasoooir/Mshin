@@ -166,6 +166,8 @@ var _advisor_portrait: TextureRect
 var _target_highlight: Control
 var _bubble_tail: Control
 var _panel_tween: Tween
+var _coach_toggle_button: Button
+var _production_panel_was_open := false
 var _finger_elapsed := 0.0
 var _road_tutorial_phase := ""
 var _state_poll_elapsed := 0.0
@@ -212,6 +214,7 @@ func _initialize_after_city_restore() -> void:
 
 func _build_coach_toggle_button() -> void:
 	var coach_button := Button.new()
+	_coach_toggle_button = coach_button
 	coach_button.name = "CityCoachToggle"
 	coach_button.text = "?"
 	coach_button.tooltip_text = "Open City Coach"
@@ -487,7 +490,31 @@ func _on_item_collected(item_id: String, _amount: int, supplier_id: String) -> v
 	_advance_completed_steps()
 
 func _process(delta: float) -> void:
-	if completed or _dismissed:
+	var production_overlay := get_tree().root.find_child("ProductionOverlay", true, false) as Control
+	var production_open := is_instance_valid(production_overlay) and production_overlay.visible
+	if production_open != _production_panel_was_open:
+		_production_panel_was_open = production_open
+		if production_open:
+			if is_instance_valid(_panel):
+				_panel.hide()
+			if is_instance_valid(_bubble_tail):
+				_bubble_tail.hide()
+			if is_instance_valid(_finger_pointer):
+				_finger_pointer.hide()
+			if is_instance_valid(_target_highlight):
+				_target_highlight.hide()
+		else:
+			if is_instance_valid(_coach_toggle_button):
+				_coach_toggle_button.show()
+			if not completed and not _dismissed:
+				if is_instance_valid(_panel):
+					_panel.show()
+				if is_instance_valid(_bubble_tail):
+					_bubble_tail.show()
+				_update_finger_pointer()
+	if is_instance_valid(_coach_toggle_button):
+		_coach_toggle_button.visible = not production_open
+	if production_open or completed or _dismissed:
 		return
 	_state_poll_elapsed += delta
 	if _state_poll_elapsed >= 1.0:
