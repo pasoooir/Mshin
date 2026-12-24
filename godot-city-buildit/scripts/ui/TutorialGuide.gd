@@ -497,8 +497,10 @@ func _process(delta: float) -> void:
 		if production_open:
 			_panel.hide()
 			_bubble_tail.hide()
-			_finger_pointer.hide()
-			_target_highlight.hide()
+			if is_instance_valid(_finger_pointer):
+				_finger_pointer.hide()
+			if is_instance_valid(_target_highlight):
+				_target_highlight.hide()
 		else:
 			if is_instance_valid(_coach_toggle_button):
 				_coach_toggle_button.show()
