@@ -601,19 +601,25 @@ func _test_residential_reward_contract() -> void:
 	duration_probe.free()
 	var building_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	_check(building_source.contains("func _create_residential_tower_crane") and building_source.contains("ResidentialTowerCrane"), "Residential construction must include a dedicated tower-crane visual assembly.")
-	var previous_duplicate_fixture: Variant = ProductionManager.upgrade_requirements.get(99, null)
-	var had_duplicate_fixture := ProductionManager.upgrade_requirements.has(99)
 	var previous_inventory := StorageManager.items.duplicate(true)
-	ProductionManager.upgrade_requirements[99] = [{"item":"nails", "amount":1}, {"item":"nails", "amount":1}]
-	StorageManager.items = {"nails":1}
-	_check(not ProductionManager.can_afford_upgrade(99), "Upgrade readiness must aggregate repeated BOM rows for the same product instead of checking each row independently.")
-	StorageManager.items = {"nails":2}
-	_check(ProductionManager.can_afford_upgrade(99), "Aggregated upgrade BOM must become ready when the full repeated-product quantity is physically stored.")
+	var coverage_probe_home := "cliffside_villa"
+	var coverage_probe_stage := 5
+	var coverage_probe_plan: Array = ProductionManager.get_upgrade_requirements(coverage_probe_stage, coverage_probe_home)
+	var coverage_probe_bom: Dictionary = {}
+	for requirement in coverage_probe_plan:
+		var item_id := str(requirement.get("item", ""))
+		coverage_probe_bom[item_id] = int(coverage_probe_bom.get(item_id, 0)) + int(requirement.get("amount", 0))
+	StorageManager.items = {}
+	for item_id in coverage_probe_bom:
+		StorageManager.items[item_id] = maxi(0, int(coverage_probe_bom[item_id]) - 1) if coverage_probe_bom.size() == 1 else int(coverage_probe_bom[item_id])
+	_check(not ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must remain unready when its complete material quantities are not physically stored.")
+	StorageManager.items = coverage_probe_bom.duplicate(true)
+	_check(ProductionManager.can_afford_upgrade(coverage_probe_stage, coverage_probe_home), "A home-specific upgrade bill must become ready when every required product quantity is physically stored.")
+	var residential_catalog_audit := ProductionManager.get_residential_upgrade_catalog_audit()
+	_check(int(residential_catalog_audit.get("home_types", 0)) == 12 and int(residential_catalog_audit.get("upgrade_transitions", 0)) == 60, "Residential demand must define five upgrade transitions for all twelve distinct home types.")
+	_check(int(residential_catalog_audit.get("expected_item_count", 0)) == 98 and int(residential_catalog_audit.get("used_item_count", 0)) == 98 and residential_catalog_audit.get("missing_items", []).is_empty(), "Residential demand must consume every verified factory raw material and crafted product.")
+	_check(int(residential_catalog_audit.get("expected_store_count", 0)) == 16 and int(residential_catalog_audit.get("used_store_count", 0)) == 16 and residential_catalog_audit.get("missing_stores", []).is_empty(), "Residential demand must draw products from all sixteen commercial stores.")
 	StorageManager.items = previous_inventory
-	if had_duplicate_fixture:
-		ProductionManager.upgrade_requirements[99] = previous_duplicate_fixture
-	else:
-		ProductionManager.upgrade_requirements.erase(99)
 
 
 func _test_production_store_catalog_integrity() -> void:
