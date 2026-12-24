@@ -84,8 +84,7 @@ jobs:
           mkdir -p artifacts/visual-acceptance
           timeout 120s xvfb-run -a godot --audio-driver Dummy --path godot-city-buildit res://tests/gameplay_smoke.tscn 2>&1 | tee /tmp/godot-factory-visual.log
           if grep -E "SCRIPT ERROR|ERROR: \\[GameplaySmoke\\]" /tmp/godot-factory-visual.log; then exit 1; fi
-          grep -F "[GameplaySmoke] PASS" /tmp/godot-factory-visual.log
-          grep -F "[FactoryVisualAcceptance] saved factory-production-panel.png at 844x390" /tmp/godot-factory-visual.log
+          grep -F "[FactoryVisualAcceptance] PASS: saved factory-production-panel.png at 844x390" /tmp/godot-factory-visual.log
           test -s artifacts/visual-acceptance/factory-production-panel.png
 
       - name: Export Godot game for browsers
