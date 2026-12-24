@@ -4192,7 +4192,11 @@ func _test_build_menu_visibility() -> void:
 		parks_group.pressed.emit()
 	for park_id in ["park_small", "public_plaza", "botanical_garden"]:
 		_check(hud.find_child(park_id, true, false) != null, "Dedicated Parks submenu is missing: " + park_id)
-	hud._show_group_buildings("regional_farms", "parks")
+	hud._on_submenu_option("parks", "back")
+	regional_farms_group = hud.find_child("group_regional_farms", true, false) as Button
+	_check(regional_farms_group != null, "Regional Farms & Groves group must remain available after returning from the parks submenu.")
+	if regional_farms_group:
+		regional_farms_group.pressed.emit()
 	for farm_id in ["coconut_grove", "snowberry_farm", "cactus_farm", "herb_garden", "olive_grove"]:
 		_check(hud.find_child(farm_id, true, false) != null, "Regional Farms & Groves submenu is missing: " + farm_id)
 	hud._on_cancel_pressed()
@@ -5508,7 +5512,7 @@ func _test_public_object_catalog_and_architecture() -> void:
 			_check(not BuildManager.get_non_residential_upgrade_bom(type_id, stage).is_empty(), "Public architecture must retain a real upgrade BOM: %s stage %d" % [type_id, stage])
 			_check(BuildManager.get_non_residential_upgrade_cost(type_id, stage) > 0 and BuildManager.get_non_residential_upgrade_duration_seconds(type_id, stage) > 0, "Public architecture upgrade cost and duration must be valid: %s stage %d" % [type_id, stage])
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
-	_check(hud_source.contains('"id":"parks", "label":"Parks & Greenery", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Dedicated Parks & Greenery group must expose the civic plaza and botanical garden.")
+	_check(hud_source.contains('"id":"parks", "label":"Parks & Greenery", "icon":"parks", "buildings":["park_small", "public_plaza", "botanical_garden"]'), "Dedicated Parks & Greenery group must expose the civic plaza and botanical garden.")
 	_check(hud_source.contains('"id":"entertainment", "label":"Entertainment", "buildings":["arts_center", "performing_arts_hall"]'), "Entertainment group must expose the performing arts hall.")
 	var icon_source := FileAccess.get_file_as_string("res://scripts/ui/Icons.gd")
 	for icon_id in ["performing_arts_hall", "public_plaza", "botanical_garden"]:
