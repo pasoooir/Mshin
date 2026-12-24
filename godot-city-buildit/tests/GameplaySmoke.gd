@@ -710,6 +710,7 @@ func _test_store_building_identity_contract() -> void:
 			var recipe := ProductionManager.get_recipe(product_id)
 			if not recipe.is_empty():
 				_check(str(recipe.get("store", "")) == store_id, "%s must never leak into another store panel." % product_id)
+				_check(bool(recipe.get("unlock_level_verified", true)) and int(recipe.get("level", 0)) > 0, "%s must have an explicit, playable unlock level; no store product may remain permanently unresolved." % product_id)
 			var product_icon_path := Icons.path("crafted", product_id)
 			_check(ResourceLoader.exists(product_icon_path), "%s must resolve to a real product icon instead of the generic fallback." % product_id)
 			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
@@ -7547,7 +7548,9 @@ func _run_gameplay_test() -> void:
 			return
 		get_window().size = Vector2i(844, 390)
 		await get_tree().process_frame
+		production_hud._show_unlock_advisor("Store overlap regression", "This advisor must be dismissed when a store opens.", "The store modal owns the screen.")
 		production_hud.open_production_panel(store_building)
+		_check(is_instance_valid(production_hud._unlock_advisor_root) and not production_hud._unlock_advisor_root.visible, "The City Advisor must not remain visible above a store production modal.")
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var store_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
