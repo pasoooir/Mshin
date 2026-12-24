@@ -726,7 +726,7 @@ func _test_store_building_identity_contract() -> void:
 	_check(all_store_product_ids.size() == 83, "The 16 stores must expose exactly 83 distinct products with no cross-store duplication.")
 	for custom_product_id in Icons.CUSTOM_CRAFTED_IDS:
 		var custom_icon_path := Icons.path("crafted", custom_product_id)
-		_check(custom_icon_path.ends_with("/crafted_custom/%s.svg" % custom_product_id) and ResourceLoader.exists(custom_icon_path), "%s must have its own dedicated custom product artwork." % custom_product_id)
+		_check(custom_icon_path.ends_with("/crafted_custom/%s.png" % custom_product_id) and ResourceLoader.exists(custom_icon_path), "%s must have its own dedicated custom product artwork." % custom_product_id)
 	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	var store_panel_start := store_hud_source.find("func _open_store_production_panel(")
 	var store_panel_end := store_hud_source.find("\nfunc ", store_panel_start + 1)
