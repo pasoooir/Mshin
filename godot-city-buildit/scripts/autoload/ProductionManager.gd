@@ -295,6 +295,8 @@ func get_recipe_validation_report() -> Dictionary:
 		errors.append("Residential upgrade plans omit commercial suppliers: %s" % ", ".join(residential_audit.missing_stores))
 	if not residential_audit.get("empty_upgrade_transitions", []).is_empty():
 		errors.append("Residential upgrade plans contain empty transitions: %s" % ", ".join(residential_audit.empty_upgrade_transitions))
+	if not residential_audit.get("unlock_gate_violations", []).is_empty():
+		errors.append("Residential upgrade plans violate product unlock gates: %s" % ", ".join(residential_audit.unlock_gate_violations))
 	if int(residential_audit.get("duplicate_item_references", -1)) != 0:
 		errors.append("Residential upgrade plans must allocate each production item exactly once.")
 	if int(residential_audit.get("item_reference_count", 0)) != int(residential_audit.get("expected_item_count", -1)):
@@ -1469,6 +1471,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 	var reference_count := 0
 	var plan_count := 0
 	var empty_transitions: Array[String] = []
+	var unlock_gate_violations: Array[String] = []
 	var per_home_transition_counts: Dictionary = {}
 	for home_id in RESIDENTIAL_HOME_LEVELS:
 		per_home_transition_counts[str(home_id)] = 0
@@ -1483,6 +1486,22 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 				var item_id := str(requirement.get("item", ""))
 				used[item_id] = int(used.get(item_id, 0)) + 1
 				reference_count += 1
+				var item_level := 0
+				var unresolved_gate := false
+				if raw_materials.has(item_id):
+					item_level = int(raw_materials[item_id].get("level", 1))
+				elif crafted_items.has(item_id):
+					item_level = int(crafted_items[item_id].get("level", 1))
+					unresolved_gate = not bool(crafted_items[item_id].get("unlock_level_verified", true))
+				else:
+					unlock_gate_violations.append("%s:%d references unknown item %s" % [str(home_id), from_stage, item_id])
+				if unresolved_gate:
+					if from_stage != 5 or not ["cliffside_villa", "valley_eco_home", "la_dome_tower"].has(str(home_id)):
+						unlock_gate_violations.append("%s:%d uses unresolved product %s outside an approved final-tier bill" % [str(home_id), from_stage, item_id])
+				else:
+					var allowed_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
+					if item_level > allowed_level:
+						unlock_gate_violations.append("%s:%d requires level-%d item %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
@@ -1516,6 +1535,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		"item_reference_count": reference_count,
 		"duplicate_item_references": duplicate_item_references,
 		"empty_upgrade_transitions": empty_transitions,
+		"unlock_gate_violations": unlock_gate_violations,
 		"per_home_transition_counts": per_home_transition_counts,
 		"expected_store_count": expected_stores.size(),
 		"used_store_count": used_stores.size(),
