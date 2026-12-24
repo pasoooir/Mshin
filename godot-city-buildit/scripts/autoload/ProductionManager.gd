@@ -123,10 +123,12 @@ var crafted_items := {
 	"protein_bar": {"name":"Protein Bar", "time":2700.0, "time_sec":2700, "value":1045, "requires":{"cherry_cheesecake":1,"sugar_spices":2}, "level":35, "store":"sports_shop", "source":"Fandom 2024"},
 	"cut_stone": {"name":"Chiseled Stone", "time":9000.0, "time_sec":9000, "value":2300, "requires":{"hammer":2,"minerals":6,"drill":2}, "level":59, "store":"restoration_office", "source":"Fandom 2024"},
 	"stained_glass": {"name":"Stained Glass", "time":14400.0, "time_sec":14400, "value":2300, "requires":{"metal":5,"glass":6,"glue":2}, "level":76, "required_stars":1, "store":"restoration_office", "source":"Fandom 2024"},
-	# Inputs, base time and reference value are documented; Mayor Level gate is still unknown.
-	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":0, "unlock_level_verified":false, "store":"sports_shop", "source":"Fandom 2024; unlock level unresolved"},
-	"kite": {"name":"Kite", "time":4500.0, "time_sec":4500, "value":1000, "requires":{"home_textiles":2,"planks":2,"paint":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
-	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
+	# Official product unlock levels remain unresolved. Mshin uses the supplier's
+	# verified building unlock as a clearly-labelled fallback; these are not
+	# represented as official SimCity BuildIt item levels.
+	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":0, "unlock_level_verified":false, "mshin_unlock_level":35, "store":"sports_shop", "source":"Fandom 2024; official item unlock unresolved; Mshin fallback follows Sports Shop unlock"},
+	"kite": {"name":"Kite", "time":4500.0, "time_sec":4500, "value":1000, "requires":{"home_textiles":2,"planks":2,"paint":2}, "level":0, "unlock_level_verified":false, "mshin_unlock_level":40, "store":"toy_store", "source":"Fandom 2024; official item unlock unresolved; Mshin fallback follows Toy Store unlock"},
+	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "mshin_unlock_level":40, "store":"toy_store", "source":"Fandom 2024; official item unlock unresolved; Mshin fallback follows Toy Store unlock"},
 	# Mshin-designed Art Supplies recipes. These are intentionally labelled as
 	# custom game-balance data, not presented as official SimCity BuildIt recipes.
 	"art_canvas": {"name":"Artist Canvas", "time":2400.0, "time_sec":2400, "value":1100, "requires":{"textiles":2,"planks":1,"glue":1}, "level":5, "store":"art_supplies", "source":"Mshin custom design"},
@@ -240,9 +242,8 @@ func get_recipe_validation_report() -> Dictionary:
 				item_errors.append("input %s has non-positive quantity" % input_id)
 			elif not raw_materials.has(input_id) and not crafted_items.has(input_id):
 				item_errors.append("input %s has no raw or crafted definition" % input_id)
-		if not bool(recipe.get("unlock_level_verified", true)):
-			# An unknown unlock is a deliberate gameplay lock, not a malformed recipe.
-			pass
+		if not bool(recipe.get("unlock_level_verified", true)) and int(recipe.get("mshin_unlock_level", 0)) <= 0:
+			item_errors.append("official unlock level is unresolved and no Mshin fallback unlock is configured")
 		if not item_errors.is_empty():
 			invalid_recipe_ids.append(item_id)
 			for detail in item_errors:
@@ -698,14 +699,28 @@ func get_available_crafted() -> Array:
 			result.append(item_id)
 	return result
 
+func get_item_unlock_level(item_id: String) -> int:
+	if raw_materials.has(item_id):
+		return int(raw_materials[item_id].get("level", 1))
+	if not crafted_items.has(item_id):
+		return 0
+	var recipe: Dictionary = crafted_items[item_id]
+	if bool(recipe.get("unlock_level_verified", true)):
+		return int(recipe.get("level", 1))
+	return int(recipe.get("mshin_unlock_level", 0))
+
+
+func is_item_unlock_available(item_id: String, level_override: int = -1) -> bool:
+	var required_level := get_item_unlock_level(item_id)
+	var effective_level := GameManager.level if level_override < 0 else level_override
+	return required_level > 0 and effective_level >= required_level
+
+
 func are_recipe_inputs_unlocked(recipe: Dictionary) -> bool:
 	for input_id in recipe.get("inputs", {}):
 		var id := str(input_id)
-		if raw_materials.has(id) and int(raw_materials[id].get("level", 1)) > GameManager.level:
+		if (raw_materials.has(id) or crafted_items.has(id)) and not is_item_unlock_available(id):
 			return false
-		if crafted_items.has(id):
-			if not bool(crafted_items[id].get("unlock_level_verified", true)) or int(crafted_items[id].get("level", 1)) > GameManager.level:
-				return false
 	return true
 
 func can_craft(item_id: String) -> bool:
@@ -727,10 +742,13 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 	var source_text := str(recipe.get("source", "")).to_lower()
 	if source_text.contains("conflict") or source_text.contains("variant") or source_text.contains("verify"):
 		return "Recipe data unresolved — production disabled until verified"
-	if not bool(recipe.get("unlock_level_verified", true)):
-		return "Mayor Level unlock not verified — production disabled"
-	if int(recipe.get("level", 1)) > GameManager.level:
-		return "Unlocks at Level %d" % int(recipe.level)
+	var recipe_unlock_level := get_item_unlock_level(item_id)
+	if not is_item_unlock_available(item_id):
+		if not bool(recipe.get("unlock_level_verified", true)):
+			if recipe_unlock_level > 0:
+				return "Mshin late-game unlock at Level %d" % recipe_unlock_level
+			return "Mayor Level unlock not verified — production disabled"
+		return "Unlocks at Level %d" % recipe_unlock_level
 	var required_stars := int(recipe.get("required_stars", 0))
 	if store_star_level < required_stars:
 		return "Requires %d Store Star%s" % [required_stars, "" if required_stars == 1 else "s"]
@@ -738,11 +756,13 @@ func get_recipe_lock_reason(item_id: String, store_star_level: int = 0) -> Strin
 		var id := str(input_id)
 		if raw_materials.has(id) and int(raw_materials[id].get("level", 1)) > GameManager.level:
 			return "%s unlocks at Level %d" % [str(raw_materials[id].name), int(raw_materials[id].level)]
-		if crafted_items.has(id):
+		if crafted_items.has(id) and not is_item_unlock_available(id):
+			var input_unlock_level := get_item_unlock_level(id)
 			if not bool(crafted_items[id].get("unlock_level_verified", true)):
+				if input_unlock_level > 0:
+					return "%s unlocks in Mshin at Level %d" % [str(crafted_items[id].name), input_unlock_level]
 				return "%s unlock level is not verified" % str(crafted_items[id].name)
-			if int(crafted_items[id].get("level", 1)) > GameManager.level:
-				return "%s unlocks at Level %d" % [str(crafted_items[id].name), int(crafted_items[id].level)]
+			return "%s unlocks at Level %d" % [str(crafted_items[id].name), input_unlock_level]
 	return ""
 
 func consume_inputs(item_id: String) -> bool:
@@ -1498,6 +1518,8 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 				if unresolved_gate:
 					if from_stage != 5 or not ["cliffside_villa", "valley_eco_home", "la_dome_tower"].has(str(home_id)):
 						unlock_gate_violations.append("%s:%d uses unresolved product %s outside an approved final-tier bill" % [str(home_id), from_stage, item_id])
+					if int(crafted_items[item_id].get("mshin_unlock_level", 0)) <= 0:
+						unlock_gate_violations.append("%s has no Mshin fallback production unlock level" % item_id)
 				else:
 					var allowed_level := int(RESIDENTIAL_HOME_LEVELS[home_id]) + 10 + (from_stage - 1) * 15
 					if item_level > allowed_level:
