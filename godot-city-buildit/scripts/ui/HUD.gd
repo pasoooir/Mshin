@@ -1306,7 +1306,7 @@ func _show_submenu(category: String) -> void:
 		var definition_category := "park" if category == "parks" else category
 		for type_id in BuildManager.building_types:
 			var definition: Dictionary = BuildManager.building_types[type_id]
-			if str(definition.get("category", "")) != definition_category or bool(definition.get("legacy_only", false)) or (definition_category == "industrial" and bool(definition.get("regional_factory", false)):
+			if str(definition.get("category", "")) != definition_category or bool(definition.get("legacy_only", false)) or (definition_category == "industrial" and bool(definition.get("regional_factory", false))):
 				continue
 			var title := str(definition.get("name", type_id))
 			var detail := "%d coins · Lv %d" % [int(definition.get("cost", 0)), int(definition.get("level", 1))]
