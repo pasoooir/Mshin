@@ -691,6 +691,12 @@ func _test_store_building_identity_contract() -> void:
 		"fashion_store", "sports_shop", "toy_store", "restoration_office",
 		"farmers_store", "dessert_shop", "art_supplies", "restaurant_traditional"
 	]
+	var expected_store_product_counts := {
+		"building_supplies": 6, "hardware_store": 6, "farmers_market": 7, "furniture_store": 5,
+		"fast_food": 6, "donut_shop": 6, "home_appliances": 5, "gardening_supplies": 6,
+		"fashion_store": 5, "sports_shop": 5, "toy_store": 4, "restoration_office": 5,
+		"farmers_store": 3, "dessert_shop": 5, "art_supplies": 5, "restaurant_traditional": 4
+	}
 	var visual_source := FileAccess.get_file_as_string("res://scripts/buildings/Building.gd")
 	var identity_start := visual_source.find("func _build_commercial_identity(")
 	var identity_end := visual_source.find("\nfunc ", identity_start + 1)
@@ -704,6 +710,7 @@ func _test_store_building_identity_contract() -> void:
 		_check(str(definition.get("category", "")) == "commercial", "%s must be a commercial building." % store_id)
 		_check(str(definition.get("shop_id", store_id)) == store_id, "%s must resolve to its exact production shop ID." % store_id)
 		var product_ids: Array = ProductionManager.get_store_catalog_ids(store_id)
+		_check(product_ids.size() == int(expected_store_product_counts.get(store_id, -1)), "%s must expose its audited product count of %d, found %d." % [store_id, int(expected_store_product_counts.get(store_id, -1)), product_ids.size()])
 		_check(not product_ids.is_empty(), "%s must expose its own product catalog." % store_id)
 		for product_variant in product_ids:
 			var product_id := str(product_variant)
