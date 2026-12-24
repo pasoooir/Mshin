@@ -724,6 +724,17 @@ func _test_store_building_identity_contract() -> void:
 			_check(not all_store_product_ids.has(product_id), "%s must belong to exactly one of the 16 stores; duplicate cross-store production is forbidden." % product_id)
 			all_store_product_ids.append(product_id)
 	_check(all_store_product_ids.size() == 83, "The 16 stores must expose exactly 83 distinct products with no cross-store duplication.")
+	var product_names_seen: Dictionary = {}
+	var product_icon_paths_seen: Dictionary = {}
+	for product_id in all_store_product_ids:
+		var product_definition := ProductionManager.get_item_definition(product_id)
+		var product_name := str(product_definition.get("name", "")).strip_edges().to_lower()
+		var icon_path := Icons.path("crafted", product_id)
+		_check(not product_name.is_empty() and not product_names_seen.has(product_name), "%s must have a unique, non-empty product name across all 16 stores." % product_id)
+		_check(not product_icon_paths_seen.has(icon_path), "%s must not reuse another store product's icon asset path." % product_id)
+		product_names_seen[product_name] = product_id
+		product_icon_paths_seen[icon_path] = product_id
+	_check(product_names_seen.size() == 83 and product_icon_paths_seen.size() == 83, "All 83 products must have distinct names and distinct artwork paths.")
 	for custom_product_id in Icons.CUSTOM_CRAFTED_IDS:
 		var custom_icon_path := Icons.path("crafted", custom_product_id)
 		_check(custom_icon_path.ends_with("/crafted_custom/%s.png" % custom_product_id) and ResourceLoader.exists(custom_icon_path), "%s must have its own dedicated custom product artwork." % custom_product_id)
