@@ -124,7 +124,7 @@ var crafted_items := {
 	"cut_stone": {"name":"Chiseled Stone", "time":9000.0, "time_sec":9000, "value":2300, "requires":{"hammer":2,"minerals":6,"drill":2}, "level":59, "store":"restoration_office", "source":"Fandom 2024"},
 	"stained_glass": {"name":"Stained Glass", "time":14400.0, "time_sec":14400, "value":2300, "requires":{"metal":5,"glass":6,"glue":2}, "level":76, "required_stars":1, "store":"restoration_office", "source":"Fandom 2024"},
 	# Inputs, base time and reference value are documented; Mayor Level gate is still unknown.
-	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":0, "unlock_level_verified":false, "store":"sports_shop", "source":"Fandom 2024; unlock level unresolved"},
+	"soccer_shoes": {"name":"Football Shoes", "time":2100.0, "time_sec":2100, "value":920, "requires":{"shoes":1,"chemicals":3}, "level":35, "unlock_level_verified":true, "store":"sports_shop", "source":"Japanese SimCity BuildIt wiki; 2024 Sports Shop catalog"},
 	"kite": {"name":"Kite", "time":4500.0, "time_sec":4500, "value":1000, "requires":{"home_textiles":2,"planks":2,"paint":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
 	"teddy_bear": {"name":"Teddy Bear", "time":3600.0, "time_sec":3600, "value":600, "requires":{"home_textiles":4,"plastic":2}, "level":0, "unlock_level_verified":false, "store":"toy_store", "source":"Fandom 2024; unlock level unresolved"},
 	# Mshin-designed Art Supplies recipes. These are intentionally labelled as
