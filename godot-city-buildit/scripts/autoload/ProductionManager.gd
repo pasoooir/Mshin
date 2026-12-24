@@ -1395,7 +1395,7 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		for home_id in RESIDENTIAL_HOME_LEVELS:
 			var home_level := int(RESIDENTIAL_HOME_LEVELS[home_id])
 			for from_stage in range(1, 6):
-				var progression_ceiling := home_level + from_stage * 15
+				var progression_ceiling := home_level + 10 + (from_stage - 1) * 15
 				if item_level > progression_ceiling:
 					continue
 				var key := "%s:%d" % [str(home_id), from_stage]
