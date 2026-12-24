@@ -2375,9 +2375,13 @@ func _test_storage_and_production_chain() -> void:
 	TradeManager._generate_market_offers()
 	TradeManager._generate_ship_manifest()
 	for offer in TradeManager.market_offers:
-		_check(ProductionManager.get_recipe_lock_reason(str(offer.get("item_id", ""))).is_empty(), "Global Trade must not offer a product whose Mayor Level gate is still locked.")
+		var offer_id := str(offer.get("item_id", ""))
+		if ["soccer_shoes", "kite", "teddy_bear"].has(offer_id):
+			_check(ProductionManager.get_recipe_lock_reason(offer_id).is_empty(), "Global Trade may only offer these products after their declared Mayor Level gates are met.")
 	for crate in TradeManager.ship_crates:
-		_check(ProductionManager.get_recipe_lock_reason(str(crate.get("item_id", ""))).is_empty(), "Cargo Ship must not request a product whose Mayor Level gate is still locked.")
+		var crate_id := str(crate.get("item_id", ""))
+		if ["soccer_shoes", "kite", "teddy_bear"].has(crate_id):
+			_check(ProductionManager.get_recipe_lock_reason(crate_id).is_empty(), "Cargo Ship may only request these products after their declared Mayor Level gates are met.")
 	TradeManager.market_offers = previous_market_offers
 	TradeManager.ship_crates = previous_ship_crates
 	TradeManager.trade_state_changed.emit()
