@@ -649,6 +649,38 @@ func _test_production_store_catalog_integrity() -> void:
 			var custom_recipe: Dictionary = ProductionManager.get_recipe(product_id)
 			_check(str(custom_recipe.get("source", "")) == "Mshin custom design", "%s must disclose that its recipe is Mshin-designed rather than official SCBI data." % product_id)
 
+
+	# The five industrial factories must have intentionally different catalogs.
+	var expected_factory_catalogs := {
+		"factory_small": ["metal", "wood", "plastic"],
+		"factory_basic": ["seeds", "minerals", "animal_feed"],
+		"factory_mass": ["chemicals", "textiles", "sugar_spices"],
+		"factory_hightech": ["glass", "electrical"],
+		"factory_nano": ["silicon_wafers", "microchips"]
+	}
+	var assigned_factory_materials: Array[String] = []
+	for factory_id_variant in expected_factory_catalogs.keys():
+		var factory_id := str(factory_id_variant)
+		var expected_items: Array = expected_factory_catalogs[factory_id]
+		var actual_items: Array = ProductionManager.get_factory_material_ids(factory_id)
+		_check(actual_items == expected_items, "%s must expose only its own purpose-built production catalog." % factory_id)
+		for item_variant in actual_items:
+			var item_id := str(item_variant)
+			_check(not assigned_factory_materials.has(item_id), "%s must not be produced by more than one standard factory." % item_id)
+			assigned_factory_materials.append(item_id)
+			_check(ProductionManager.raw_materials.has(item_id), "%s must have a complete raw-material definition." % item_id)
+			var icon_path := Icons.path("raw", item_id)
+			_check(ResourceLoader.exists(icon_path), "%s must have a dedicated product image at %s." % [item_id, icon_path])
+			_check(Icons.get_tex("raw", item_id) != null, "%s product artwork must load as a Texture2D." % item_id)
+	_check(assigned_factory_materials.size() == 13, "The five factory catalogs must contain thirteen distinct products with no overlap.")
+	_check(ProductionManager.raw_materials.has("silicon_wafers") and ProductionManager.raw_materials.has("microchips"), "Nano-tech must have its own semiconductor-grade outputs.")
+	_check(ProductionManager.get_recipe("lighting_system").get("requires", {}).has("silicon_wafers"), "Lighting Systems must consume Nano-tech silicon wafers.")
+	_check(ProductionManager.get_recipe("tv").get("requires", {}).has("microchips") and ProductionManager.get_recipe("game_console").get("requires", {}).has("microchips"), "Advanced electronics must create demand for Nano-tech microchips.")
+	_check(int(ProductionManager.get_recipe("tv").get("value", 0)) == 1800 and str(ProductionManager.get_recipe("tv").get("source", "")).contains("economy rebalance"), "TV value must explicitly preserve its positive Global Trade HQ 2x margin after Nano-tech microchips are introduced.")
+	var factory_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	_check(factory_hud_source.contains("product_icon_size := 84.0 if compact else 104.0") and factory_hud_source.contains("Vector2(176, 166 if compact else 190)"), "Factory product cards must display large, readable artwork instead of tiny thumbnails.")
+	_check(factory_hud_source.contains("Icons.make_icon(str(component.factory_type)"), "Each factory panel header must display the matching factory identity icon.")
+
 func _test_store_building_identity_contract() -> void:
 	print("[GameplaySmokeTrace] ENTER _test_store_building_identity_contract")
 	# Verify exact city building/shop ownership and source-level visual identity
@@ -2353,13 +2385,13 @@ func _test_storage_and_production_chain() -> void:
 	_check(int(ProductionManager.raw_materials.wood.time_sec) == 180, "Wood production must take 180 seconds.")
 	_check(int(ProductionManager.raw_materials.chemicals.time_sec) == 7200, "Chemicals production must take 2 hours.")
 	_check(int(ProductionManager.raw_materials.electrical.time_sec) == 25200, "Electrical Components production must take 7 hours.")
-	_check(ProductionManager.raw_materials.size() == 16, "The complete 16-item SCBI plus regional raw-material catalog is required.")
+	_check(ProductionManager.raw_materials.size() == 18, "The catalog must contain eleven core, five regional and two Mshin nano-tech raw materials.")
 	var expected_raw_levels := {"metal":1,"wood":2,"plastic":5,"seeds":7,"minerals":11,"chemicals":13,"textiles":15,"sugar_spices":17,"glass":19,"animal_feed":23,"electrical":29}
 	var expected_raw_times := {"metal":60,"wood":180,"plastic":540,"seeds":1200,"minerals":1800,"chemicals":7200,"textiles":10800,"sugar_spices":14400,"glass":18000,"animal_feed":21600,"electrical":25200}
 	for raw_id in expected_raw_levels:
 		_check(int(ProductionManager.raw_materials[raw_id].get("level", 0)) == int(expected_raw_levels[raw_id]), "%s must unlock at its SCBI Mayor Level." % raw_id)
 		_check(int(ProductionManager.raw_materials[raw_id].get("time_sec", 0)) == int(expected_raw_times[raw_id]), "%s must retain its SCBI production time." % raw_id)
-	_check(ProductionManager.get_factory_material_ids("factory_small").has("electrical") and not ProductionManager.get_factory_material_ids("industrial_1").has("electrical"), "Factory tier restrictions must come from the central catalog.")
+	_check(ProductionManager.get_factory_material_ids("factory_small").has("metal") and not ProductionManager.get_factory_material_ids("factory_small").has("electrical") and ProductionManager.get_factory_material_ids("factory_hightech").has("electrical") and ProductionManager.get_factory_material_ids("factory_nano").has("microchips") and not ProductionManager.get_factory_material_ids("industrial_1").has("electrical"), "Factory tier restrictions must keep basic, high-tech and nano-tech materials in their dedicated catalogs.")
 	_check(int(ProductionManager.get_recipe("hammer").get("time_sec", 0)) == 840, "Hammer must use the documented 14-minute reference time.")
 	_check(int(ProductionManager.get_recipe("measuring_tape").get("time_sec", 0)) == 1200, "Measuring Tape must use the documented 20-minute reference time.")
 	_check(int(ProductionManager.get_recipe("shovel").get("time_sec", 0)) == 1800, "Shovel must use the documented 30-minute reference time.")

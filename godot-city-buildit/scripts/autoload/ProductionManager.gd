@@ -28,17 +28,20 @@ var raw_materials := {
 	"snowberry": {"name":"Snowberry", "time":10800.0, "time_sec":10800, "value":95, "level":30, "source":"Mshin Regional"},
 	"cactus_fruit": {"name":"Cactus Fruit", "time":14400.0, "time_sec":14400, "value":110, "level":35, "source":"Mshin Regional"},
 	"herbs": {"name":"Herbs", "time":18000.0, "time_sec":18000, "value":125, "level":40, "source":"Mshin Regional"},
-	"olives": {"name":"Olives", "time":21600.0, "time_sec":21600, "value":140, "level":45, "source":"Mshin Regional"}
+	"olives": {"name":"Olives", "time":21600.0, "time_sec":21600, "value":140, "level":45, "source":"Mshin Regional"},
+	"silicon_wafers": {"name":"Silicon Wafers", "time":28800.0, "time_sec":28800, "value":210, "level":36, "source":"Mshin custom design"},
+	"microchips": {"name":"Microchips", "time":36000.0, "time_sec":36000, "value":280, "level":38, "source":"Mshin custom design"}
 }
 
 # Recipes are stored as "requires" for compatibility with Building.gd and as
 # exact SCBI time_sec/input data for the new inventory-driven craft flow.
 var factory_materials := {
-	"factory_small":["metal","wood","plastic","seeds","minerals","chemicals","textiles","sugar_spices","glass","animal_feed","electrical"],
-	"factory_basic":["metal","wood","plastic","seeds","minerals","chemicals","textiles","sugar_spices","glass","animal_feed","electrical"],
-	"factory_mass":["metal","wood","plastic","seeds","minerals","chemicals","textiles","sugar_spices","glass","animal_feed","electrical"],
-	"factory_hightech":["metal","wood","plastic","seeds","minerals","chemicals","textiles","sugar_spices","glass","animal_feed","electrical"],
-	"factory_nano":["metal","wood","plastic","seeds","minerals","chemicals","textiles","sugar_spices","glass","animal_feed","electrical"],
+	# Five distinct production identities: foundational, resource, bulk, precision and semiconductor.
+	"factory_small":["metal","wood","plastic"],
+	"factory_basic":["seeds","minerals","animal_feed"],
+	"factory_mass":["chemicals","textiles","sugar_spices"],
+	"factory_hightech":["glass","electrical"],
+	"factory_nano":["silicon_wafers","microchips"],
 	"industrial_1":["metal","wood"],
 	"industrial_2":["metal","wood"],
 	"industrial_3":["metal","wood","plastic"],
@@ -99,11 +102,11 @@ var crafted_items := {
 	"watch": {"name":"Watch", "time":5400.0, "time_sec":5400, "value":580, "requires":{"plastic":2,"glass":1,"chemicals":1}, "level":22, "store":"fashion_store", "source":"HubsInfo"},
 	"business_suit": {"name":"Business Suits", "time":12600.0, "time_sec":12600, "value":1170, "requires":{"textiles":3,"glue":1,"measuring_tape":1}, "level":32, "store":"fashion_store", "source":"HubsInfo"},
 	"refrigerator": {"name":"Refrigerator", "time":12600.0, "time_sec":12600, "value":1060, "requires":{"plastic":2,"chemicals":2,"electrical":2}, "level":35, "store":"home_appliances", "source":"HubsInfo"},
-	"lighting_system": {"name":"Lighting System", "time":6300.0, "time_sec":6300, "value":890, "requires":{"chemicals":1,"glass":1,"electrical":1}, "level":36, "store":"home_appliances", "source":"HubsInfo"},
-	"tv": {"name":"TV", "time":9000.0, "time_sec":9000, "value":1280, "requires":{"plastic":2,"glass":2,"electrical":2}, "level":38, "store":"home_appliances", "source":"HubsInfo"},
+	"lighting_system": {"name":"Lighting System", "time":6300.0, "time_sec":6300, "value":890, "requires":{"chemicals":1,"glass":1,"silicon_wafers":1}, "level":36, "store":"home_appliances", "source":"HubsInfo; Mshin nano-material integration"},
+	"tv": {"name":"TV", "time":9000.0, "time_sec":9000, "value":1800, "requires":{"plastic":2,"glass":2,"microchips":2}, "level":38, "store":"home_appliances", "source":"HubsInfo; Mshin nano-material integration and economy rebalance"},
 	"ping_pong_table": {"name":"Ping-Pong Table", "time":5400.0, "time_sec":5400, "value":1245, "requires":{"table":1,"minerals":4,"wood":4}, "level":55, "required_stars":1, "store":"sports_shop", "source":"Fandom;Japanese"},
 	"block_letters": {"name":"Letter Blocks", "time":3600.0, "time_sec":3600, "value":360, "requires":{"wood":4,"measuring_tape":1}, "level":40, "store":"toy_store", "source":"Fandom;Japanese"},
-	"game_console": {"name":"Game Console", "time":4500.0, "time_sec":4500, "value":2240, "requires":{"lighting_system":1,"glass":3,"electrical":3}, "level":58, "required_stars":1, "store":"toy_store", "source":"Fandom;Japanese"},
+	"game_console": {"name":"Game Console", "time":4500.0, "time_sec":4500, "value":2240, "requires":{"lighting_system":1,"glass":3,"microchips":3}, "level":58, "required_stars":1, "store":"toy_store", "source":"Fandom;Japanese; Mshin nano-material integration"},
 	"forged_iron": {"name":"Wrought Iron", "time":1800.0, "time_sec":1800, "value":560, "requires":{"metal":4,"hammer":2,"chemicals":2}, "level":45, "store":"restoration_office", "source":"Fandom;Japanese"},
 	"carved_wood": {"name":"Carved Wood", "time":3600.0, "time_sec":3600, "value":2800, "requires":{"planks":5,"measuring_tape":2,"drill":2}, "level":54, "store":"restoration_office", "source":"Fandom;Japanese"},
 	"wool_shirt": {"name":"Wool Shirt", "time":4500.0, "time_sec":4500, "value":1700, "requires":{"textiles":4,"measuring_tape":2,"paint":2}, "level":50, "store":"farmers_store", "source":"Fandom;Japanese"},
