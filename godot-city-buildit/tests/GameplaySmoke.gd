@@ -7514,6 +7514,21 @@ func _run_gameplay_test() -> void:
 	production_hud.open_production_panel(home)
 	_check(production_hud._production_building == factory and is_instance_valid(production_hud.production_overlay), "A residential building must never replace or masquerade as a production building.")
 	production_hud.open_production_panel(factory)
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") == "1":
+		# Render the actual factory modal at the mobile landscape acceptance size.
+		get_window().size = Vector2i(844, 390)
+		await get_tree().process_frame
+		production_hud.open_production_panel(factory)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
+		DirAccess.make_dir_recursive_absolute(capture_root)
+		var capture_image := get_viewport().get_texture().get_image()
+		_check(capture_image != null and not capture_image.is_empty(), "Factory visual acceptance must capture a rendered viewport image.")
+		if capture_image != null and not capture_image.is_empty():
+			var capture_error := capture_image.save_png(capture_root.path_join("factory-production-panel.png"))
+			_check(capture_error == OK, "Factory production panel screenshot must be written for visual inspection.")
+			print("[FactoryVisualAcceptance] saved factory-production-panel.png at 844x390")
 	_check(is_instance_valid(production_hud.production_overlay), "Opening a factory must show the dimmed city production overlay.")
 	var production_backdrop := production_hud.production_overlay.find_child("ProductionBackdrop", true, false) as ColorRect
 	_check(production_backdrop != null and is_equal_approx(production_backdrop.color.a, 0.78), "Factory workspace must dim the city enough to keep the light production sheet readable.")
