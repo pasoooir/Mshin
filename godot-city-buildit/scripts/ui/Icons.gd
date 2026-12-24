@@ -58,9 +58,9 @@ static func path(category: String, id: String) -> String:
 			"berry_pie": "cherry_cheesecake"
 		}.get(id, id)
 	if category == "raw" and id == "silicon_wafers":
-		return "%sraw/silicon_wafers.svg" % ROOT
+		return "%sraw/silicon_wafers.png" % ROOT
 	if category == "raw" and id == "microchips":
-		return "%sraw/microchips.svg" % ROOT
+		return "%sraw/microchips.png" % ROOT
 	if category == "root":
 		return "%s%s.png" % [ROOT, icon_id]
 	if category == "ui_vector":
