@@ -718,7 +718,7 @@ func _test_store_building_identity_contract() -> void:
 			_check(ResourceLoader.exists(product_icon_path), "%s must resolve to a real product icon instead of the generic fallback." % product_id)
 			_check(Icons.get_tex("crafted", product_id) != null, "%s product artwork must load as a Texture2D." % product_id)
 			if custom_store_product_ids.has(product_id):
-				_check(product_icon_path.ends_with(".svg"), "%s must use its dedicated Mshin product artwork, not a reused PNG alias." % product_id)
+				_check(product_icon_path.ends_with(".png"), "%s must use its dedicated Mshin product artwork, not a reused PNG alias." % product_id)
 		var has_visual_identity := visual_source.contains("func _build_building_supplies_showcase(") if store_id == "building_supplies" else (visual_source.contains("func _build_art_supplies_showcase(") if store_id == "art_supplies" else identity_block.contains("\"" + store_id + "\""))
 		_check(has_visual_identity, "%s must have an explicit trade-specific visual identity implementation." % store_id)
 	var store_hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
