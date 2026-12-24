@@ -291,6 +291,8 @@ func get_recipe_validation_report() -> Dictionary:
 		errors.append("Residential upgrade plans omit production items: %s" % ", ".join(residential_audit.missing_items))
 	if int(residential_audit.get("home_types", 0)) != RESIDENTIAL_HOME_LEVELS.size():
 		errors.append("Residential upgrade plans do not cover every home archetype.")
+	if not residential_audit.get("missing_stores", []).is_empty():
+		errors.append("Residential upgrade plans omit commercial suppliers: %s" % ", ".join(residential_audit.missing_stores))
 	var cycle_state: Dictionary = {}
 	var cycle_stack: Array[String] = []
 	var cycle_nodes: Dictionary = {}
@@ -1383,12 +1385,28 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		if not used.has(item_id):
 			missing.append(str(item_id))
 	missing.sort()
+	var expected_stores: Dictionary = {}
+	var used_stores: Dictionary = {}
+	for recipe in crafted_items.values():
+		if bool(recipe.get("unlock_level_verified", true)):
+			expected_stores[str(recipe.get("store", ""))] = true
+	for item_id in used:
+		if crafted_items.has(item_id):
+			used_stores[str(crafted_items[item_id].get("store", ""))] = true
+	var missing_stores: Array[String] = []
+	for store_id in expected_stores:
+		if not used_stores.has(store_id):
+			missing_stores.append(str(store_id))
+	missing_stores.sort()
 	return {
 		"home_types": RESIDENTIAL_HOME_LEVELS.size(),
 		"upgrade_transitions": plan_count,
 		"expected_item_count": expected.size(),
 		"used_item_count": used.size(),
+		"expected_store_count": expected_stores.size(),
+		"used_store_count": used_stores.size(),
 		"missing_items": missing,
+		"missing_stores": missing_stores,
 		"unverified_items_excluded": ["soccer_shoes", "kite", "teddy_bear"]
 	}
 
