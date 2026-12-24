@@ -1408,11 +1408,15 @@ func _build_residential_upgrade_plan_catalog() -> void:
 		if eligible.is_empty():
 			push_error("Residential upgrade catalog has no eligible home tier for %s." % str(item.id))
 			continue
+		var preferred_eligible: Array[Dictionary] = []
+		for candidate in eligible:
+			if int(candidate.affinity_rank) < item.affinity.size():
+				preferred_eligible.append(candidate)
+		if not preferred_eligible.is_empty():
+			eligible = preferred_eligible
 		eligible.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if int(a.load) != int(b.load):
 				return int(a.load) < int(b.load)
-			if int(a.affinity_rank) != int(b.affinity_rank):
-				return int(a.affinity_rank) < int(b.affinity_rank)
 			if int(a.stage_distance) != int(b.stage_distance):
 				return int(a.stage_distance) < int(b.stage_distance)
 			return str(a.key) < str(b.key)
