@@ -44,18 +44,13 @@ func _emit_catalog_material_unlocks(level: int) -> void:
 	# material-level table in CityRules.
 	for catalog in [ProductionManager.raw_materials, ProductionManager.crafted_items]:
 		for item_id in catalog:
-			var definition: Dictionary = catalog[item_id]
-			if int(definition.get("level", 1)) != level:
-				continue
-			if not bool(definition.get("unlock_level_verified", true)):
+			var required_level := ProductionManager.get_item_unlock_level(str(item_id))
+			if required_level != level:
 				continue
 			unlocked.emit("material:" + str(item_id), level)
 
-func _is_catalog_item_unlocked(definition: Dictionary) -> bool:
-	if not bool(definition.get("unlock_level_verified", true)):
-		return false
-	var required_level := int(definition.get("level", 1))
-	return required_level > 0 and GameManager.level >= required_level
+func _is_catalog_item_unlocked(item_id: String) -> bool:
+	return ProductionManager.is_item_unlock_available(item_id)
 
 func _sync_commercial_unlocks(level: int) -> void:
 	# BuildManager is the single source of truth for commercial unlock levels.
@@ -94,9 +89,9 @@ func get_factory_limit_for_level(level: int) -> int:
 
 func is_material_unlocked(id: String) -> bool:
 	if ProductionManager.raw_materials.has(id):
-		return _is_catalog_item_unlocked(ProductionManager.raw_materials[id])
+		return _is_catalog_item_unlocked(id)
 	if ProductionManager.crafted_items.has(id):
-		return _is_catalog_item_unlocked(ProductionManager.crafted_items[id])
+		return _is_catalog_item_unlocked(id)
 	return false
 
 func _get_service_group_ids() -> Array[String]:
