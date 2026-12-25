@@ -8259,6 +8259,10 @@ func _run_gameplay_test() -> void:
 	var marker_button: BaseButton = marker_entry.get("button") as BaseButton
 	_check(home != null and home.has_residential_upgrade_path(), "A completed non-maximum residential home must retain an upgrade path even when its BOM is absent.")
 	_check(marker_layer._entries.has(home_upgrade_key) and is_instance_valid(marker_button), "An eligible home must keep its hardhat marker visible without upgrade materials.")
+	marker_layer.set_residential_focus_mode(true)
+	_check(not marker_button.visible, "Residential material selection must hide the selected home's hardhat marker to prevent competing prompts.")
+	marker_layer.set_residential_focus_mode(false)
+	_check(marker_button.visible, "Closing residential focus mode must restore the hardhat marker.")
 	_check(marker_button is TextureButton, "Residential upgrade markers must use a texture-only TextureButton, never a styled Button card.")
 	_check(marker_button is TextureButton and marker_button.texture_normal != null and marker_button.texture_hover == marker_button.texture_normal and marker_button.texture_pressed == marker_button.texture_normal, "Every marker interaction state must render only the same transparent hard-hat PNG.")
 	_check(marker_button is TextureButton and marker_button.texture_normal.resource_path.ends_with("hard_hat_3d.png"), "The marker must use the dedicated transparent helmet-only artwork, not the legacy icon with a drop shadow.")
