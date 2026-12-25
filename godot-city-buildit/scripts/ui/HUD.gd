@@ -5979,7 +5979,7 @@ func _get_residential_utility_load_preview(building: Building) -> String:
 	return summary + "\nPer-home utility demand remains constant across residential stages in current Mshin rules."
 
 
-	func _close_residential_panel() -> void:
+func _close_residential_panel() -> void:
 	_set_residential_focus_mode(false)
 	_set_residential_spotlight_darkness(0.0)
 	_residential_spotlight = null
