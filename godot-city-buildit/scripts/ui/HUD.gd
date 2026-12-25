@@ -5424,7 +5424,7 @@ func open_residential_panel(building: Building) -> void:
 	# Keep Rewards genuinely compact: only the three reward values stay in the
 	# upper card. Move the live upgrade/progress actions into Service Demand.
 	for child in progress_column.get_children():
-		if child == rewards_heading or child == population_reward or child == coins_reward or child == xp_reward:
+		if child == rewards_heading or child == reward_values_row:
 			continue
 		if child.name == "ResidentialMaterialProgress":
 			progress_column.remove_child(child)
