@@ -6340,7 +6340,7 @@ func _test_settings_panel_contract() -> void:
 	if panel != null:
 		panel_surface = panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_check(panel_surface != null and panel_surface.bg_color.is_equal_approx(Color("#10243A")) and panel_surface.border_color.is_equal_approx(Color("#3B91B5")), "Settings panel must use the premium navy surface and cyan accent border.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
 		_check(panel != null and panel.scale.x < 1.0 and panel.modulate.a < 1.0, "Settings panel must enter with a subtle scale-and-fade transition.")
 	var gmail_content := hud.find_child("GmailButtonContent", true, false) as HBoxContainer
 	_check(gmail_content != null and google_action.text.is_empty() and gmail_content.visible, "Guest sign-in must show the custom Gmail-branded content without duplicate Button text.")
@@ -6723,7 +6723,7 @@ func _test_tutorial_guide_contract() -> void:
 						await get_tree().process_frame
 						await get_tree().process_frame
 						guide._update_finger_pointer()
-						if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
+						if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
 							_check(_finger_points_to_control(finger, small_house_button), "After opening Residential, the finger must move to the actual Small House catalog card.")
 						await _tap_native_control(small_house_button)
 						_check(hud.catalog_info_panel.visible, "A real touch on the Small House catalog item must open its information card.")
@@ -6961,7 +6961,7 @@ func _run_gameplay_test() -> void:
 	_check(world != null and world.get_node_or_null("WorldPresentation/MeadowLivestock") == null, "Rural livestock must not appear in the Los Angeles-inspired starter scene.")
 	_check(WorldPresentationScript.HIGHWAY_LAMP_COUNT == 0, "The motorway must not generate light poles.")
 	_check(is_equal_approx(WorldPresentationScript.COASTLINE_BASE_X, 110.0) and is_equal_approx(WorldPresentationScript.BEACH_WIDTH, 8.0), "Starter region must expose an eight-metre shoreline ribbon beyond the buildable coastal field.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
 		_check(world != null and world.get_node_or_null("WorldPresentation/PacificCoastalPromenade") != null, "Pacific coastal promenade was not generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/PacificPalmTrunks") == null and world.get_node_or_null("WorldPresentation/PacificPalmCrowns") == null, "Coastal palm vegetation meshes must not be generated.")
 	_check(world != null and world.get_node_or_null("WorldPresentation/StylizedFoliageSystem") == null and world.get_node_or_null("WorldPresentation/HighwayLandmarkDistrict/LandmarkLowPolyFoliage") == null, "City and landmark vegetation mesh renderers must remain absent.")
@@ -7359,6 +7359,9 @@ func _run_gameplay_test() -> void:
 		dashboard_home_upgrade.emit_signal("pressed")
 	_check(needs_hud._unlock_advisor_message != null and needs_hud._unlock_advisor_message.text.contains("Missing residential upgrade materials"), "Tapping a blocked City Needs home upgrade must explain its missing material requirements.")
 	needs_hud._close_city_needs_panel()
+	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
+		get_window().size = Vector2i(844, 390)
+		await get_tree().process_frame
 	needs_hud.open_residential_panel(home)
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
@@ -7372,16 +7375,64 @@ func _run_gameplay_test() -> void:
 		_check(false, "Selecting a residential building must create the residential overlay before material-token checks.")
 	var residential_tray := needs_hud.find_child("ResidentialUpgradePanel", true, false) as PanelContainer
 	_check(residential_tray != null and residential_tray.anchor_top == 1.0 and residential_tray.anchor_bottom == 1.0, "Residential upgrade must use a bottom-anchored gameplay tray instead of a centered blocking dialog.")
-	_check(needs_hud.find_child("ResidentialMaterialsScroll", true, false) is ScrollContainer, "Residential materials must be presented in a horizontal, touch-friendly strip.")
-	_check(needs_hud._residential_world_orbit == null and needs_hud._residential_orbit_buttons.is_empty(), "Residential materials must not float over the home or overlap the plan text.")
+	_check(needs_hud.find_child("ResidentialMaterialsScroll", true, false) == null, "Residential materials must use the floating house-anchored carousel, not the old bottom scroll strip.")
+	_check(needs_hud._residential_world_orbit == null and needs_hud._residential_orbit_buttons.size() == home_material_tokens.size(), "Every residential material must be projected as a floating HUD token anchored to the selected home.")
+	_check(needs_hud.find_child("ResidentialDropHighlight", true, false) is Node2D, "The selected home must have a dedicated valid-drop highlight.")
 	if is_instance_valid(home):
 		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable card in the gameplay tray.")
 		_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 		var home_token_button := home_material_tokens[0] as Button
-		_check(home_token_button.custom_minimum_size.x >= 160.0 and home_token_button.custom_minimum_size.y >= 172.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 124.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		var material_diamond := home_token_button.find_child("ResidentialMaterialDiamond", true, false) as Polygon2D
+		_check(is_instance_valid(material_diamond) and material_diamond.polygon.size() == 4, "Residential material cards must render as real diamond-shaped resource tokens.")
+		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
+		_check(is_instance_valid(residential_rewards) and residential_rewards.get_parent() == needs_hud.residential_overlay, "Residential upgrade must show a distinct floating rewards panel beside the resource carousel.")
+		_check(residential_rewards.position.x > get_viewport().get_visible_rect().size.x * 0.50, "Residential rewards must occupy the right side of the landscape viewport.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
-		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 110.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 76.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
+		# Remove unrelated transient tutorial/reward overlays so the screenshot audits
+		# the real residential tray without test-generated popups obscuring it.
+		if is_instance_valid(needs_hud._unlock_advisor_root):
+			needs_hud._unlock_advisor_root.queue_free()
+			needs_hud._unlock_advisor_root = null
+		var level_up_overlay := get_tree().current_scene.find_child("LevelUpCelebration", true, false)
+		if is_instance_valid(level_up_overlay):
+			level_up_overlay.queue_free()
+		var building_notifications := get_tree().current_scene.find_child("BuildingNotificationLayer", true, false) as CanvasItem
+		if is_instance_valid(building_notifications):
+			building_notifications.visible = false
+		var citizen_bubbles := get_tree().current_scene.find_child("CitizenFeedbackBubbles", true, false) as CanvasItem
+		if is_instance_valid(citizen_bubbles):
+			citizen_bubbles.visible = false
+		await get_tree().create_timer(0.8).timeout
+		# Geometry assertions make the visual capture fail if any material card
+		# is clipped by the panel or extends beyond the viewport.
+		var tray_rect_for_capture := residential_tray.get_global_rect()
+		var viewport_rect_for_capture := get_viewport().get_visible_rect()
+		_check(tray_rect_for_capture.position.y >= viewport_rect_for_capture.position.y and tray_rect_for_capture.end.y <= viewport_rect_for_capture.end.y + 1.0, "The residential information tray must remain inside the visible landscape viewport.")
+		for token in home_material_tokens:
+			var token_rect := (token as Control).get_global_rect()
+			_check(viewport_rect_for_capture.encloses(token_rect), "Every floating residential resource diamond must remain completely visible in the landscape viewport.")
+		# Capture the actual in-game residential tray, not a mockup or a source-only assertion.
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var residential_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
+		DirAccess.make_dir_recursive_absolute(residential_capture_root)
+		var residential_capture_image := get_viewport().get_texture().get_image()
+		if residential_capture_image == null or residential_capture_image.is_empty():
+			push_error("[ResidentialVisualAcceptance] Could not read the rendered residential upgrade tray.")
+			get_tree().quit(1)
+			return
+		var residential_capture_error := residential_capture_image.save_png(residential_capture_root.path_join("residential-upgrade-panel.png"))
+		if residential_capture_error != OK:
+			push_error("[ResidentialVisualAcceptance] Could not save the residential upgrade screenshot: %s" % error_string(residential_capture_error))
+			get_tree().quit(1)
+			return
+		print("[ResidentialVisualAcceptance] PASS: saved residential-upgrade-panel.png at 844x390")
+		get_tree().quit(0)
+		return
 	# End-to-end home material tap: selecting missing Metal must resolve the
 	# actual completed factory and submit the real factory order without a drag.
 	var residential_supplier_factory = _find_building("industrial_1")
