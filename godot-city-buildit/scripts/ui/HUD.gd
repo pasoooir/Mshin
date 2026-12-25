@@ -4361,7 +4361,9 @@ func _update_residential_orbit_projection() -> void:
 			spotlight_material.set_shader_parameter("focus_position", home_screen / viewport_size)
 			spotlight_material.set_shader_parameter("aspect_ratio", viewport_size.x / maxf(1.0, viewport_size.y))
 	var first_button := _residential_orbit_buttons[0] as Control
-	var button_size := first_button.size if is_instance_valid(first_button) else Vector2(82.0, 88.0) * _ui_scale
+	var button_size := Vector2(124.0, 128.0) * _ui_scale
+	if is_instance_valid(first_button):
+		button_size = first_button.size
 	var count := _residential_orbit_buttons.size()
 	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22)
 	for index in range(count):
@@ -5051,7 +5053,7 @@ func open_residential_panel(building: Building) -> void:
 
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(82.0, 88.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = true
@@ -5069,7 +5071,7 @@ func open_residential_panel(building: Building) -> void:
 		material_content.z_index = 2
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(48, 48) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(78, 78) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
@@ -5089,13 +5091,13 @@ func open_residential_panel(building: Building) -> void:
 		# Draw a true rhombus behind the upright material artwork and quantity.
 		var diamond := Polygon2D.new()
 		diamond.name = "ResidentialMaterialDiamond"
-		diamond.polygon = PackedVector2Array([Vector2(41, 0) * _ui_scale, Vector2(82, 44) * _ui_scale, Vector2(41, 88) * _ui_scale, Vector2(0, 44) * _ui_scale])
+		diamond.polygon = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale])
 		diamond.color = Color("#E7F1F7") if owned < amount else Color("#E4F4E8")
 		diamond.z_index = -1
 		material_button.add_child(diamond)
 		var diamond_outline := Line2D.new()
 		diamond_outline.name = "ResidentialMaterialDiamondGlow"
-		diamond_outline.points = PackedVector2Array([Vector2(41, 0) * _ui_scale, Vector2(82, 44) * _ui_scale, Vector2(41, 88) * _ui_scale, Vector2(0, 44) * _ui_scale, Vector2(41, 0) * _ui_scale])
+		diamond_outline.points = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale, Vector2(62, 0) * _ui_scale])
 		diamond_outline.width = 3.0 * _ui_scale
 		diamond_outline.default_color = Color("#80B9D2") if owned < amount else Color("#73C98D")
 		diamond_outline.antialiased = true
@@ -5265,7 +5267,7 @@ func open_residential_panel(building: Building) -> void:
 			_residential_orbit_buttons.append(card)
 			card.set_meta("orbit_base_position", Vector2.ZERO)
 		if is_instance_valid(card):
-			card.custom_minimum_size = Vector2(82.0, 88.0) * _ui_scale
+			card.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
 			card.size = card.custom_minimum_size
 	if is_instance_valid(materials_scroll):
 		content_row.remove_child(materials_scroll)
