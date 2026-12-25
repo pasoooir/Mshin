@@ -5355,7 +5355,7 @@ func open_residential_panel(building: Building) -> void:
 	if is_instance_valid(rewards_panel):
 		content_row.remove_child(rewards_panel)
 		residential_overlay.add_child(rewards_panel)
-		rewards_panel.custom_minimum_size = Vector2(178.0, 108.0) * _ui_scale
+		rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 108.0 * _ui_scale)
 		rewards_panel.size = rewards_panel.custom_minimum_size
 		rewards_panel.z_index = 32
 	# The old full-width tray is retained only as a hidden action host. The
