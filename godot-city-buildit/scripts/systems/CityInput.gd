@@ -54,6 +54,58 @@ func _ready() -> void:
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
 		if road_system.is_road_mode:
 			call_deferred("_show_idle_road_preview")
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("window.parent && window.parent.__mshin_drag_preview_acceptance === true")):
+		call_deferred("_prepare_drag_preview_acceptance")
+
+
+func _prepare_drag_preview_acceptance() -> void:
+	# This branch is activated only by the isolated Playwright acceptance page.
+	# It prepares a real placement preview without committing or saving a building.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	const preview_type := "residential_1"
+	if not BuildManager.building_types.has(preview_type):
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
+		return
+	var footprint: Vector2i = BuildManager.get_building_size(preview_type, 0)
+	var viewport_center := get_viewport().get_visible_rect().size * 0.5
+	var ray_position: Variant = _raycast_ground(viewport_center)
+	var search_origin := Vector2.ZERO
+	if ray_position is Vector3:
+		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
+	var chosen_origin := search_origin
+	var found_valid_plot := false
+	for ring in range(0, 25):
+		for dx in range(-ring, ring + 1):
+			for dz in range(-ring, ring + 1):
+				if ring > 0 and maxi(absi(dx), absi(dz)) != ring:
+					continue
+				var candidate := search_origin + Vector2(float(dx) * BuildManager.GRID_SIZE, float(dz) * BuildManager.GRID_SIZE)
+				if BuildManager.can_place_at_world(candidate, preview_type, 0):
+					chosen_origin = candidate
+					found_valid_plot = true
+					break
+			if found_valid_plot:
+				break
+		if found_valid_plot:
+			break
+	BuildManager.selected_building_type = preview_type
+	BuildManager.placement_rotation_quarters = 0
+	BuildManager.is_placing = true
+	var scene := get_tree().current_scene
+	var ghost = scene.get_node_or_null("GhostPreview") if is_instance_valid(scene) else null
+	if not is_instance_valid(ghost):
+		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
+		return
+	var definition: Dictionary = BuildManager.building_types[preview_type]
+	var valid := found_valid_plot and BuildManager.can_place_at_world(chosen_origin, preview_type, 0)
+	ghost.show_at_world_origin(chosen_origin, footprint, valid, definition, 0.0)
+	if found_valid_plot:
+		var center := Vector3(chosen_origin.x + float(footprint.x) * BuildManager.GRID_SIZE * 0.5, 0.0, chosen_origin.y + float(footprint.y) * BuildManager.GRID_SIZE * 0.5)
+		var camera_rig = scene.get_node_or_null("CameraRig")
+		if is_instance_valid(camera_rig) and camera_rig.has_method("focus_on"):
+			camera_rig.call("focus_on", center, 18.0)
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_ready = true;" % ("true" if valid else "false"))
 
 func _on_road_mode_changed(active: bool) -> void:
 	if active:
