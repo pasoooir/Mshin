@@ -4426,7 +4426,7 @@ func _update_residential_orbit_projection() -> void:
 	var panel_on_right := right_clearance >= 0.0 or right_clearance >= left_clearance
 	var reward_x := right_panel_x if panel_on_right else left_panel_x
 	var available_orbit_radius := right_clearance if panel_on_right else left_clearance
-	var radius_x := minf(minf(170.0 * _ui_scale, viewport_size.x * 0.22), maxf(0.0, available_orbit_radius))
+	var radius_x := minf(minf(120.0 * _ui_scale, viewport_size.x * 0.18), maxf(0.0, available_orbit_radius))
 	for index in range(count):
 		var button := _residential_orbit_buttons[index] as Control
 		if not is_instance_valid(button):
@@ -5176,7 +5176,7 @@ func open_residential_panel(building: Building) -> void:
 		materials_row.add_child(material_button)
 		_residential_material_cards.append(material_button)
 
-	var residential_panel_width := maxf(178.0 * _ui_scale, 184.0)
+	var residential_panel_width := maxf(178.0 * _ui_scale, 236.0)
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
@@ -5199,7 +5199,7 @@ func open_residential_panel(building: Building) -> void:
 	progress_column.add_child(rewards_heading)
 	var reward_values_row := HBoxContainer.new()
 	reward_values_row.name = "ResidentialRewardValues"
-	reward_values_row.add_theme_constant_override("separation", 2)
+	reward_values_row.add_theme_constant_override("separation", 8)
 	reward_values_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_column.add_child(reward_values_row)
 	var population_reward := Label.new()
