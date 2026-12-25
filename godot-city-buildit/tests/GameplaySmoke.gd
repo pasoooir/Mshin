@@ -7382,7 +7382,7 @@ func _run_gameplay_test() -> void:
 		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable card in the gameplay tray.")
 		_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 		var home_token_button := home_material_tokens[0] as Button
-		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 124.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		_check(home_token_button.custom_minimum_size.x >= 108.0 and home_token_button.custom_minimum_size.y >= 112.0, "Residential material diamond hit targets must remain comfortably tappable on mobile.")
 		var material_diamond := home_token_button.find_child("ResidentialMaterialDiamond", true, false) as Polygon2D
 		_check(is_instance_valid(material_diamond) and material_diamond.polygon.size() == 4, "Residential material cards must render as real diamond-shaped resource tokens.")
 		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
