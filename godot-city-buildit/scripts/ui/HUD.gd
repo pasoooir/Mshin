@@ -5341,7 +5341,7 @@ func open_residential_panel(building: Building) -> void:
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
 		animated_panel.modulate.a = 0.0
-		var fade := animated_panel.create_tween()
+		var fade: Tween = animated_panel.create_tween()
 		fade.tween_property(animated_panel, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_ensure_residential_drop_highlight()
 	_update_residential_orbit_projection()
