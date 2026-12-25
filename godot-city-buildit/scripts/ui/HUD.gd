@@ -160,6 +160,9 @@ var _residential_drag_start_position: Vector2 = Vector2.ZERO
 var _residential_drag_pointer: Vector2 = Vector2.ZERO
 var _residential_drag_preview: TextureRect = null
 var _residential_drag_trail: Line2D = null
+var _residential_drop_highlight: Node2D = null
+var _residential_drop_ring: Line2D = null
+var _residential_rewards_panel: PanelContainer = null
 var _residential_material_cards: Array[Control] = []
 var _residential_carousel_elapsed: float = 0.0
 var _residential_building: Building = null
@@ -4336,33 +4339,78 @@ func _update_production_orbit_projection() -> void:
 
 
 func _update_residential_orbit_projection() -> void:
-	if _residential_orbit_buttons.is_empty():
+	if _residential_orbit_buttons.is_empty() or not is_instance_valid(_residential_building):
 		return
 	var camera := get_viewport().get_camera_3d()
 	if not is_instance_valid(camera):
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
+	var home_world := _residential_building.global_position + Vector3.UP * 0.9
+	var home_screen := camera.unproject_position(home_world)
+	var behind := camera.is_position_behind(home_world)
 	var first_button := _residential_orbit_buttons[0] as Control
-	var button_size := first_button.size if is_instance_valid(first_button) else Vector2(108.0, 116.0)
-	var gap := 8.0
-	var columns := mini(_residential_orbit_buttons.size(), maxi(1, int(floor((viewport_size.x - 16.0 + gap) / (button_size.x + gap)))))
-	var total_row_width := float(columns) * button_size.x + float(columns - 1) * gap
-	var start_x := maxf(8.0, (viewport_size.x - total_row_width) * 0.5)
-	var row_y := clampf(viewport_size.y * 0.16, 66.0, maxf(66.0, viewport_size.y * 0.34 - button_size.y))
+	var button_size := first_button.size if is_instance_valid(first_button) else Vector2(124.0, 128.0) * _ui_scale
+	var gap := 8.0 * _ui_scale
+	var total_width := float(_residential_orbit_buttons.size()) * button_size.x + float(maxi(0, _residential_orbit_buttons.size() - 1)) * gap
+	var center_x := viewport_size.x * 0.5
+	var row_y := viewport_size.y * 0.46
+	if not behind and home_screen.y > viewport_size.y * 0.22 and home_screen.y < viewport_size.y * 0.82:
+		center_x = clampf(home_screen.x, total_width * 0.5 + 8.0, viewport_size.x - total_width * 0.5 - 8.0)
+		row_y = clampf(home_screen.y - button_size.y - 34.0 * _ui_scale, viewport_size.y * 0.20, viewport_size.y * 0.68)
+	var start_x := center_x - total_width * 0.5
 	for index in range(_residential_orbit_buttons.size()):
-		var button := _residential_orbit_buttons[index]
+		var button := _residential_orbit_buttons[index] as Control
 		if not is_instance_valid(button):
 			continue
-		var world_position: Vector3 = button.get_meta("orbit_world_position", Vector3.ZERO)
-		var projected := camera.unproject_position(world_position + Vector3(0.0, 0.24, 0.0))
-		var behind := camera.is_position_behind(world_position)
-		var col := index % columns
-		var row_index := int(index / columns)
-		var fallback_position := Vector2(start_x + float(col) * (button_size.x + gap), row_y + float(row_index) * (button_size.y + gap))
-		var projected_rect := Rect2(projected - button_size * 0.5, button_size)
-		var safe_rect := Rect2(Vector2(4.0, 62.0), Vector2(viewport_size.x - 8.0, viewport_size.y * 0.34))
-		button.position = fallback_position if behind or not safe_rect.encloses(projected_rect) else projected - button_size * 0.5
+		var base := Vector2(start_x + float(index) * (button_size.x + gap), row_y)
+		button.set_meta("orbit_base_position", base)
+		button.position = base
 		button.visible = true
+	if is_instance_valid(_residential_rewards_panel):
+		var reward_size := _residential_rewards_panel.size
+		_residential_rewards_panel.position = Vector2(maxf(8.0, viewport_size.x - reward_size.x - 12.0), clampf(viewport_size.y * 0.48, 72.0, viewport_size.y - reward_size.y - 72.0))
+	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
+
+
+func _ensure_residential_drop_highlight() -> void:
+	if is_instance_valid(_residential_drop_highlight) or not is_instance_valid(residential_overlay):
+		return
+	_residential_drop_highlight = Node2D.new()
+	_residential_drop_highlight.name = "ResidentialDropHighlight"
+	_residential_drop_highlight.z_index = 24
+	_residential_drop_highlight.visible = false
+	residential_overlay.add_child(_residential_drop_highlight)
+	_residential_drop_ring = Line2D.new()
+	_residential_drop_ring.name = "ResidentialDropRing"
+	var ring_points := PackedVector2Array()
+	for point_index in range(33):
+		var angle := TAU * float(point_index) / 32.0
+		ring_points.append(Vector2(cos(angle), sin(angle)) * 52.0 * _ui_scale)
+	_residential_drop_ring.points = ring_points
+	_residential_drop_ring.width = 5.0 * _ui_scale
+	_residential_drop_ring.default_color = Color(0.35, 0.95, 0.73, 0.95)
+	_residential_drop_ring.antialiased = true
+	_residential_drop_highlight.add_child(_residential_drop_ring)
+
+
+func _update_residential_drop_feedback(pointer: Vector2) -> void:
+	if not is_instance_valid(_residential_drop_highlight) or not is_instance_valid(_residential_building):
+		return
+	var camera := get_viewport().get_camera_3d()
+	if not is_instance_valid(camera):
+		_residential_drop_highlight.visible = false
+		return
+	var home_world := _residential_building.global_position + Vector3.UP * 0.9
+	if camera.is_position_behind(home_world):
+		_residential_drop_highlight.visible = false
+		return
+	var home_screen := camera.unproject_position(home_world)
+	var valid_target := _residential_dragging and pointer.distance_to(home_screen) <= 150.0 * _ui_scale
+	_residential_drop_highlight.position = home_screen
+	_residential_drop_highlight.visible = valid_target
+	if valid_target:
+		var pulse := 1.0 + 0.08 * sin(_residential_carousel_elapsed * 5.0)
+		_residential_drop_highlight.scale = Vector2.ONE * pulse
 
 
 func _on_residential_material_pressed(home: Building, item_id: String) -> void:
@@ -4824,6 +4872,9 @@ func open_residential_panel(building: Building) -> void:
 	building.set_residential_plan_selected(true)
 	_residential_orbit_buttons.clear()
 	_residential_material_cards.clear()
+	_residential_rewards_panel = null
+	_residential_orbit_buttons.clear()
+	_residential_rewards_panel = null
 	_residential_carousel_elapsed = 0.0
 	_residential_building = building
 	if is_instance_valid(_residential_world_orbit):
@@ -4963,7 +5014,7 @@ func open_residential_panel(building: Building) -> void:
 
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(176.0, 174.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = true
@@ -4981,7 +5032,7 @@ func open_residential_panel(building: Building) -> void:
 		material_content.z_index = 2
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(116, 116) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(78, 78) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
@@ -5001,13 +5052,13 @@ func open_residential_panel(building: Building) -> void:
 		# Draw a true rhombus behind the upright material artwork and quantity.
 		var diamond := Polygon2D.new()
 		diamond.name = "ResidentialMaterialDiamond"
-		diamond.polygon = PackedVector2Array([Vector2(88, 0) * _ui_scale, Vector2(176, 87) * _ui_scale, Vector2(88, 174) * _ui_scale, Vector2(0, 87) * _ui_scale])
+		diamond.polygon = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale])
 		diamond.color = Color("#E7F1F7") if owned < amount else Color("#E4F4E8")
 		diamond.z_index = -1
 		material_button.add_child(diamond)
 		var diamond_outline := Line2D.new()
 		diamond_outline.name = "ResidentialMaterialDiamondGlow"
-		diamond_outline.points = PackedVector2Array([Vector2(88, 0) * _ui_scale, Vector2(176, 87) * _ui_scale, Vector2(88, 174) * _ui_scale, Vector2(0, 87) * _ui_scale, Vector2(88, 0) * _ui_scale])
+		diamond_outline.points = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale, Vector2(62, 0) * _ui_scale])
 		diamond_outline.width = 3.0 * _ui_scale
 		diamond_outline.default_color = Color("#80B9D2") if owned < amount else Color("#73C98D")
 		diamond_outline.antialiased = true
@@ -5023,6 +5074,7 @@ func open_residential_panel(building: Building) -> void:
 
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
+	_residential_rewards_panel = rewards_panel
 	rewards_panel.custom_minimum_size.x = 214.0 * _ui_scale
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
@@ -5166,6 +5218,32 @@ func open_residential_panel(building: Building) -> void:
 		epic_action.pressed.connect(_open_epic_project_panel.bind(building))
 		progress_column.add_child(epic_action)
 
+	# Convert the resource cards into a screen-projected carousel anchored to the
+	# selected 3D home. The game remains a 3D scene; only the touch targets live
+	# in the HUD canvas so they stay crisp and reliably tappable on mobile.
+	for card in _residential_material_cards:
+		if is_instance_valid(card) and card.get_parent() == materials_row:
+			materials_row.remove_child(card)
+			residential_overlay.add_child(card)
+			_residential_orbit_buttons.append(card)
+			card.set_meta("orbit_base_position", Vector2.ZERO)
+		if is_instance_valid(card):
+			card.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
+			card.size = card.custom_minimum_size
+	if is_instance_valid(materials_scroll):
+		content_row.remove_child(materials_scroll)
+		materials_scroll.queue_free()
+	if is_instance_valid(rewards_panel):
+		content_row.remove_child(rewards_panel)
+		residential_overlay.add_child(rewards_panel)
+		rewards_panel.custom_minimum_size = Vector2(188.0, 154.0) * _ui_scale
+		rewards_panel.size = rewards_panel.custom_minimum_size
+		rewards_panel.z_index = 32
+	# Keep the plan header and upgrade action in the lower HUD tray; the material
+	# carousel and reward summary now frame the selected house in the city view.
+	content_row.visible = false
+	_ensure_residential_drop_highlight()
+
 	for service in building.get_residential_upgrade_service_status():
 		var hidden_service := Label.new()
 		hidden_service.name = "ResidentialService_" + str(service.get("group", "service"))
@@ -5184,9 +5262,10 @@ func _update_residential_material_carousel(delta: float) -> void:
 			continue
 		card.pivot_offset = card.size * 0.5
 		var phase := _residential_carousel_elapsed * 0.72 + float(index) * 0.62
-		# A restrained horizontal scale pulse reads as a slow vertical-axis turn,
-		# while a tiny vertical scale drift gives each diamond a floating feel.
-		card.scale = Vector2(0.90 + 0.10 * absf(cos(phase)), 1.0 + 0.018 * sin(phase * 2.0))
+		var base: Vector2 = card.get_meta("orbit_base_position", card.position)
+		card.position = base + Vector2(0.0, sin(phase * 1.8) * 4.0 * _ui_scale)
+		# Horizontal squash simulates a gentle turn around the vertical axis.
+		card.scale = Vector2(0.82 + 0.18 * absf(cos(phase)), 1.0 + 0.012 * sin(phase * 2.0))
 
 
 
@@ -5266,7 +5345,9 @@ func _start_residential_drag_preview(card: Button, item_id: String) -> void:
 	_residential_drag_preview.custom_minimum_size = Vector2(84, 84) * _ui_scale
 	_residential_drag_preview.size = _residential_drag_preview.custom_minimum_size
 	_residential_drag_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_residential_drag_preview.z_index = 30
+	_residential_drag_preview.z_index = 40
+	_residential_drag_preview.rotation = -0.10
+	_residential_drag_preview.scale = Vector2(1.18, 1.18)
 	residential_overlay.add_child(_residential_drag_preview)
 	_residential_drag_trail = Line2D.new()
 	_residential_drag_trail.name = "ResidentialMaterialDragTrail"
@@ -5282,6 +5363,7 @@ func _update_residential_drag_preview(pointer: Vector2) -> void:
 	if not is_instance_valid(_residential_drag_preview):
 		return
 	_residential_drag_preview.position = pointer - _residential_drag_preview.size * 0.5
+	_update_residential_drop_feedback(pointer)
 	if is_instance_valid(_residential_drag_trail):
 		if _residential_drag_trail.points.is_empty():
 			_residential_drag_trail.add_point(_residential_drag_start_position)
@@ -5296,6 +5378,8 @@ func _clear_residential_drag_preview() -> void:
 		_residential_drag_trail.queue_free()
 	_residential_drag_trail = null
 	_residential_dragging = false
+	if is_instance_valid(_residential_drop_highlight):
+		_residential_drop_highlight.visible = false
 
 
 func _complete_residential_material_drop(home: Building, item_id: String, required_amount: int, drop_point: Vector2) -> void:
@@ -5311,6 +5395,9 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 		_clear_residential_drag_preview()
 		_on_residential_material_pressed(home, item_id)
 		return
+	if is_instance_valid(_residential_drop_highlight):
+		_residential_drop_highlight.visible = true
+		_residential_drop_highlight.scale = Vector2(1.25, 1.25)
 	if is_instance_valid(status_label):
 		status_label.text = "%s ×%d delivered visually. Materials stay in storage until you confirm the upgrade." % [CityDemandManager.get_item_name(item_id), required_amount]
 	if is_instance_valid(_residential_drag_preview):
