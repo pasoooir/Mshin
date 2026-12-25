@@ -5038,6 +5038,12 @@ func open_residential_panel(building: Building) -> void:
 	layout.add_child(plan_note)
 
 	if is_upgrading:
+		var upgrade_state := Label.new()
+		upgrade_state.name = "ResidentialUpgradeInProgress"
+		upgrade_state.text = "UPGRADE IN PROGRESS  ·  %d SEC" % building.get_upgrade_remaining_seconds()
+		upgrade_state.add_theme_font_size_override("font_size", _popup_font_size(12))
+		upgrade_state.add_theme_color_override("font_color", Color("#8CCCF1"))
+		progress_column.add_child(upgrade_state)
 		var upgrade_progress := ProgressBar.new()
 		upgrade_progress.name = "ResidentialUpgradeProgress"
 		upgrade_progress.min_value = 0.0
