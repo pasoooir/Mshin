@@ -4947,7 +4947,7 @@ func open_residential_panel(building: Building) -> void:
 		if item_id.is_empty():
 			continue
 		var amount := int(requirement.get("amount", 0))
-		var owned := StorageManager.get_count(item_id)
+		var owned: int = StorageManager.get_count(item_id)
 		var shortage := maxi(0, amount - owned)
 		if shortage > 0:
 			all_available = false
@@ -5171,7 +5171,7 @@ func open_residential_panel(building: Building) -> void:
 func _on_residential_material_drag_input(event: InputEvent, home: Building, item_id: String, card: Button) -> void:
 	if not is_instance_valid(home) or not is_instance_valid(card) or not is_instance_valid(residential_overlay):
 		return
-	var pointer := Vector2.ZERO
+	var pointer: Vector2 = Vector2.ZERO
 	if event is InputEventMouse:
 		pointer = card.get_global_transform_with_canvas() * (event as InputEventMouse).position
 	elif event is InputEventScreenTouch:
@@ -5185,8 +5185,8 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 			_residential_drag_start_position = pointer
 			_residential_drag_pointer = pointer
 		elif _residential_drag_item_id == item_id:
-			var was_dragging := _residential_dragging
-			var drop_point := pointer
+			var was_dragging: bool = _residential_dragging
+			var drop_point: Vector2 = pointer
 			if was_dragging:
 				_complete_residential_material_drop(home, item_id, drop_point)
 			else:
@@ -5205,8 +5205,8 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 			_residential_drag_start_position = pointer
 			_residential_drag_pointer = pointer
 		elif _residential_drag_item_id == item_id:
-			var was_touch_dragging := _residential_dragging
-			var touch_drop_point := pointer
+			var was_touch_dragging: bool = _residential_dragging
+			var touch_drop_point: Vector2 = pointer
 			if was_touch_dragging:
 				_complete_residential_material_drop(home, item_id, touch_drop_point)
 			else:
@@ -5225,7 +5225,7 @@ func _start_residential_drag_preview(card: Button, item_id: String) -> void:
 		return
 	_residential_dragging = true
 	_residential_drag_item_id = item_id
-	var source_icon := card.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
+	var source_icon: TextureRect = card.find_child("ResidentialMaterialArtwork", true, false) as TextureRect
 	if not is_instance_valid(source_icon):
 		return
 	_residential_drag_preview = TextureRect.new()
@@ -5269,10 +5269,10 @@ func _clear_residential_drag_preview() -> void:
 
 
 func _complete_residential_material_drop(home: Building, item_id: String, drop_point: Vector2) -> void:
-	var camera := get_viewport().get_camera_3d()
+	var camera: Camera3D = get_viewport().get_camera_3d()
 	if not is_instance_valid(camera) or not is_instance_valid(home):
 		return
-	var home_point := camera.unproject_position(home.global_position + Vector3.UP * 0.8)
+	var home_point: Vector2 = camera.unproject_position(home.global_position + Vector3.UP * 0.8)
 	if camera.is_position_behind(home.global_position) or drop_point.distance_to(home_point) > 150.0 * _ui_scale:
 		_clear_residential_drag_preview()
 		return
