@@ -5011,8 +5011,8 @@ func open_residential_panel(building: Building) -> void:
 
 		material_button.disabled = false
 		material_button.tooltip_text = "Drag toward the home, or tap to open the supplier."
-		material_button.pressed.connect(_on_residential_material_pressed.bind(building, item_id))
-		material_button.gui_input.connect(_on_residential_material_drag_input.bind(building, item_id, material_button))
+		material_button.pressed.connect(_on_residential_material_card_pressed.bind(building, item_id, amount))
+		material_button.gui_input.connect(_on_residential_material_drag_input.bind(building, item_id, amount, material_button))
 		materials_row.add_child(material_button)
 
 	var rewards_panel := PanelContainer.new()
@@ -5168,7 +5168,15 @@ func open_residential_panel(building: Building) -> void:
 		layout.add_child(hidden_service)
 
 
-func _on_residential_material_drag_input(event: InputEvent, home: Building, item_id: String, card: Button) -> void:
+func _on_residential_material_card_pressed(home: Building, item_id: String, required_amount: int) -> void:
+	if StorageManager.get_count(item_id) >= required_amount:
+		if is_instance_valid(status_label):
+			status_label.text = "%s is ready. Drag it to the selected home or confirm the upgrade." % CityDemandManager.get_item_name(item_id)
+		return
+	_on_residential_material_pressed(home, item_id)
+
+
+func _on_residential_material_drag_input(event: InputEvent, home: Building, item_id: String, required_amount: int, card: Button) -> void:
 	if not is_instance_valid(home) or not is_instance_valid(card) or not is_instance_valid(residential_overlay):
 		return
 	var pointer: Vector2 = Vector2.ZERO
@@ -5188,7 +5196,7 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 			var was_dragging: bool = _residential_dragging
 			var drop_point: Vector2 = pointer
 			if was_dragging:
-				_complete_residential_material_drop(home, item_id, drop_point)
+				_complete_residential_material_drop(home, item_id, required_amount, drop_point)
 			else:
 				_clear_residential_drag_preview()
 			_residential_drag_item_id = ""
@@ -5208,7 +5216,7 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 			var was_touch_dragging: bool = _residential_dragging
 			var touch_drop_point: Vector2 = pointer
 			if was_touch_dragging:
-				_complete_residential_material_drop(home, item_id, touch_drop_point)
+				_complete_residential_material_drop(home, item_id, required_amount, touch_drop_point)
 			else:
 				_clear_residential_drag_preview()
 			_residential_drag_item_id = ""
@@ -5268,7 +5276,7 @@ func _clear_residential_drag_preview() -> void:
 	_residential_dragging = false
 
 
-func _complete_residential_material_drop(home: Building, item_id: String, drop_point: Vector2) -> void:
+func _complete_residential_material_drop(home: Building, item_id: String, required_amount: int, drop_point: Vector2) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if not is_instance_valid(camera) or not is_instance_valid(home):
 		return
@@ -5277,12 +5285,12 @@ func _complete_residential_material_drop(home: Building, item_id: String, drop_p
 		_clear_residential_drag_preview()
 		return
 	var owned := StorageManager.get_count(item_id)
-	if owned <= 0:
+	if owned < required_amount:
 		_clear_residential_drag_preview()
 		_on_residential_material_pressed(home, item_id)
 		return
 	if is_instance_valid(status_label):
-		status_label.text = "%s is ready for this home's upgrade. Materials are deducted when you confirm the upgrade." % CityDemandManager.get_item_name(item_id)
+		status_label.text = "%s ×%d delivered visually. Materials stay in storage until you confirm the upgrade." % [CityDemandManager.get_item_name(item_id), required_amount]
 	if is_instance_valid(_residential_drag_preview):
 		var tween := create_tween()
 		tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
