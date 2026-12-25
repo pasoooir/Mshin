@@ -4922,7 +4922,7 @@ func open_residential_panel(building: Building) -> void:
 		material_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(88, 88) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(128, 128) * _ui_scale)
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
 		var material_name := Label.new()
