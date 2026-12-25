@@ -4410,12 +4410,8 @@ func _update_residential_orbit_projection() -> void:
 		return
 	if is_instance_valid(_residential_spotlight):
 		_residential_spotlight.visible = true
-		if _residential_spotlight.material is ShaderMaterial:
-			var spotlight_material := _residential_spotlight.material as ShaderMaterial
-			spotlight_material.set_shader_parameter("focus_position", home_screen / viewport_size)
-			spotlight_material.set_shader_parameter("focus_radius", 0.22)
-			spotlight_material.set_shader_parameter("softness", 0.24)
-			spotlight_material.set_shader_parameter("aspect_ratio", viewport_size.x / maxf(1.0, viewport_size.y))
+		# Keep the focus layer visible while its ellipse is positioned around the
+		# complete house + materials + floating-card composition below.
 	var first_button: Control = _residential_orbit_buttons[0] as Control if not _residential_orbit_buttons.is_empty() else null
 	var button_size := Vector2(124.0, 128.0) * _ui_scale
 	if is_instance_valid(first_button):
@@ -4430,7 +4426,7 @@ func _update_residential_orbit_projection() -> void:
 	var panel_on_right := right_clearance >= 0.0 or right_clearance >= left_clearance
 	var reward_x := right_panel_x if panel_on_right else left_panel_x
 	var available_orbit_radius := right_clearance if panel_on_right else left_clearance
-	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22, maxf(28.0 * _ui_scale, available_orbit_radius))
+	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22, maxf(0.0, available_orbit_radius))
 	for index in range(count):
 		var button := _residential_orbit_buttons[index] as Control
 		if not is_instance_valid(button):
@@ -4454,6 +4450,12 @@ func _update_residential_orbit_projection() -> void:
 	var services_height := _residential_service_panel.size.y if is_instance_valid(_residential_service_panel) else 80.0 * _ui_scale
 	var stack_height := rewards_height + services_height + 7.0 * _ui_scale
 	var reward_y := clampf(home_screen.y - stack_height * 0.5, 58.0, maxf(58.0, viewport_size.y - stack_height - 10.0))
+	if is_instance_valid(_residential_spotlight) and _residential_spotlight.material is ShaderMaterial:
+		var spotlight_material := _residential_spotlight.material as ShaderMaterial
+		var focus_center := Vector2((home_screen.x + reward_x + panel_width * 0.5) * 0.5, (home_screen.y + reward_y + stack_height * 0.5) * 0.5)
+		spotlight_material.set_shader_parameter("focus_position", focus_center / viewport_size)
+		spotlight_material.set_shader_parameter("focus_radius", Vector2(0.34, 0.46))
+		spotlight_material.set_shader_parameter("softness", 0.28)
 	if is_instance_valid(_residential_rewards_panel):
 		_residential_rewards_panel.position = Vector2(reward_x, reward_y + float(_residential_rewards_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_rewards_panel.pivot_offset = _residential_rewards_panel.size * 0.5
@@ -4990,8 +4992,7 @@ func open_residential_panel(building: Building) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var spotlight_shader := Shader.new()
-	spotlight_shader.code = "shader_type canvas_item;\nuniform vec2 focus_position = vec2(0.5, 0.5);\nuniform float focus_radius = 0.17;\nuniform float softness = 0.16;\nuniform float darkness = 0.0;\nuniform float aspect_ratio = 1.777;\nvoid fragment() {\n vec2 delta = UV - focus_position;\n delta.x *= aspect_ratio;\n float d = length(delta);\n float mask = smoothstep(focus_radius, focus_radius + softness, d);\n COLOR = vec4(0.006, 0.012, 0.022, mask * darkness);\n}"
-	var spotlight_material := ShaderMaterial.new()
+	spotlight_shader.code = "shader_type canvas_item;\nuniform vec2 focus_position = vec2(0.5, 0.5);\nuniform vec2 focus_radius = vec2(0.34, 0.46);\nuniform float softness = 0.28;\nuniform float darkness = 0.0;\nvoid fragment() {\n vec2 delta = (UV - focus_position) / max(focus_radius, vec2(0.001));\n float d = length(delta);\n float mask = smoothstep(1.0, 1.0 + softness, d);\n COLOR = vec4(0.006, 0.012, 0.022, mask * darkness);\n}"	var spotlight_material := ShaderMaterial.new()
 	spotlight_material.shader = spotlight_shader
 	spotlight_material.set_shader_parameter("darkness", 0.0)
 	_residential_spotlight = shade
@@ -5947,6 +5948,12 @@ func _close_residential_panel() -> void:
 	_restore_camera_focus()
 	_residential_building = null
 	_residential_drag_item_id = ""
+	_residential_touch_drag_active = false
+	_residential_touch_drag_index = -1
+	_residential_touch_drag_card = null
+	_residential_touch_drag_home = null
+	_residential_touch_drag_item_id = ""
+	_residential_touch_drag_required_amount = 0
 	_clear_residential_drag_preview()
 	_residential_material_cards.clear()
 	_residential_orbit_buttons.clear()
