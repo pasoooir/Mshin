@@ -5597,6 +5597,7 @@ func _clear_residential_drag_preview() -> void:
 		_residential_drag_trail.queue_free()
 	_residential_drag_trail = null
 	_residential_dragging = false
+	_residential_drag_item_id = ""
 	if is_instance_valid(_residential_drop_highlight):
 		_residential_drop_highlight.visible = false
 
