@@ -160,6 +160,8 @@ var _residential_drag_start_position: Vector2 = Vector2.ZERO
 var _residential_drag_pointer: Vector2 = Vector2.ZERO
 var _residential_drag_preview: TextureRect = null
 var _residential_drag_trail: Line2D = null
+var _residential_material_cards: Array[Control] = []
+var _residential_carousel_elapsed: float = 0.0
 var _residential_building: Building = null
 var _touch_selected_production_item := ""
 var _touch_selected_production_building_id := 0
@@ -2198,6 +2200,7 @@ func _process(delta: float) -> void:
 			_update_production_timers()
 		_update_production_orbit_projection()
 	_update_residential_orbit_projection()
+	_update_residential_material_carousel(delta)
 
 	if not is_instance_valid(_level_up_effect) or not is_instance_valid(_level_up_camera):
 		return
@@ -4820,6 +4823,8 @@ func open_residential_panel(building: Building) -> void:
 	_focus_camera_on_building(building)
 	building.set_residential_plan_selected(true)
 	_residential_orbit_buttons.clear()
+	_residential_material_cards.clear()
+	_residential_carousel_elapsed = 0.0
 	_residential_building = building
 	if is_instance_valid(_residential_world_orbit):
 		_residential_world_orbit.queue_free()
@@ -5014,6 +5019,7 @@ func open_residential_panel(building: Building) -> void:
 		material_button.pressed.connect(_on_residential_material_card_pressed.bind(building, item_id, amount))
 		material_button.gui_input.connect(_on_residential_material_drag_input.bind(building, item_id, amount, material_button))
 		materials_row.add_child(material_button)
+		_residential_material_cards.append(material_button)
 
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
@@ -5166,6 +5172,22 @@ func open_residential_panel(building: Building) -> void:
 		hidden_service.text = str(service.get("label", "Service")) + ": " + ("COVERED" if bool(service.get("served", false)) else "NOT COVERED")
 		hidden_service.visible = false
 		layout.add_child(hidden_service)
+
+
+func _update_residential_material_carousel(delta: float) -> void:
+	if _residential_material_cards.is_empty() or not is_instance_valid(residential_overlay):
+		return
+	_residential_carousel_elapsed += delta
+	for index in range(_residential_material_cards.size()):
+		var card: Control = _residential_material_cards[index]
+		if not is_instance_valid(card):
+			continue
+		card.pivot_offset = card.size * 0.5
+		var phase := _residential_carousel_elapsed * 0.72 + float(index) * 0.62
+		# A restrained horizontal scale pulse reads as a slow vertical-axis turn,
+		# while a tiny vertical scale drift gives each diamond a floating feel.
+		card.scale = Vector2(0.90 + 0.10 * absf(cos(phase)), 1.0 + 0.018 * sin(phase * 2.0))
+
 
 
 func _on_residential_material_card_pressed(home: Building, item_id: String, required_amount: int) -> void:
@@ -5630,6 +5652,7 @@ func _close_residential_panel() -> void:
 	_residential_building = null
 	_residential_drag_item_id = ""
 	_clear_residential_drag_preview()
+	_residential_material_cards.clear()
 	_residential_orbit_buttons.clear()
 	if is_instance_valid(_residential_world_orbit):
 		_residential_world_orbit.queue_free()
