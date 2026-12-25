@@ -981,6 +981,8 @@ func _handle_tap(screen_position: Vector2, touch_input: bool = false) -> void:
 			HapticsManager.pulse_for("place")
 			_set_status("Construction started. Tap another green plot to build again.")
 			if ghost:
+				if ghost.has_method("play_placement_confirmation"):
+					ghost.call("play_placement_confirmation")
 				ghost.hide_ghost()
 		else:
 			_set_status("Cannot build here: use an empty plot beside a road. Red preview means blocked or not connected.")
@@ -1025,13 +1027,20 @@ func _show_action_advisor(item_title: String, reason: String, next_step: String)
 func _update_ghost(screen_position: Vector2, touch_input: bool = false) -> void:
 	var world_position: Variant = _raycast_ground(_placement_screen_position(screen_position, touch_input))
 	var ghost = get_tree().current_scene.get_node_or_null("GhostPreview")
-	if ghost == null or world_position == null or not BuildManager.is_placing:
+	if ghost == null or not BuildManager.is_placing:
+		return
+	if world_position == null:
+		# Never leave a stale green preview visible when the pointer leaves valid terrain.
+		if ghost.has_method("set_placement_valid"):
+			ghost.call("set_placement_valid", false)
 		return
 	var footprint := BuildManager.get_selected_size()
 	var raw_origin := PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(world_position, footprint))
 	var snap_data := _smart_snap_data(raw_origin, footprint)
 	var origin: Vector2 = snap_data.get("origin", raw_origin)
-	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), BuildManager.building_types.get(BuildManager.selected_building_type, {}), float(BuildManager.placement_rotation_quarters) * PI * 0.5)
+	var definition: Dictionary = BuildManager.building_types.get(BuildManager.selected_building_type, {})
+	var rotation_y := float(BuildManager.placement_rotation_quarters) * PI * 0.5
+	ghost.show_at_world_origin(origin, footprint, BuildManager.can_place_at_world(origin), definition, rotation_y)
 	if ghost.has_method("set_smart_guides"):
 		ghost.call("set_smart_guides", snap_data)
 
