@@ -14,7 +14,14 @@ const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const DISTRICT_HALF_EXTENTS := Vector2(48.0, 66.0)
 const BILLBOARD_POSITION := Vector3(-127.0, 0.0, 42.0)
 const TOWER_ASSET_TYPES := ["la_glass_tower", "la_dome_tower", "la_office_tower"]
-const TOWER_SCALES := [5.2, 4.8, 5.5]
+# These are system-generated showcase props, not player buildings. Keep their
+# silhouettes recognisable while bringing them closer to the scale of the
+# player's starter-city buildings. All three use the exact same uniform scale,
+# so their ground-plane footprint and land consumption are equal.
+const TOWER_SCALES := [2.4, 2.4, 2.4]
+# Shared builder's widest ground projection: 3.58 units across and 4.56 deep
+# (including the entrance canopy), multiplied by the common uniform scale.
+const TOWER_GROUND_FOOTPRINT := Vector2(3.58, 4.56) * 2.4
 const TOWER_Z_OFFSETS := [-28.0, 0.0, 28.0]
 
 
