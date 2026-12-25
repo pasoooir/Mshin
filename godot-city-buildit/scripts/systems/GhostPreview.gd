@@ -70,12 +70,16 @@ func set_building_definition(definition: Dictionary, rotation_y: float = 0.0) ->
 	if DisplayServer.get_name() == "headless":
 		return
 	var model_path := str(definition.get("model_path", ""))
-	var name := str(definition.get("name", "Building"))
+	var building_name := str(definition.get("name", "Building"))
 	var size: Vector2i = definition.get("size", Vector2i(2, 2))
-	var key := "%s|%s|%s|%s" % [name, model_path, str(size), str(definition.get("category", ""))]
+	var rotation_quarters := posmod(roundi(rotation_y / (PI * 0.5)), 4)
+	var key := "%s|%s|%s|%s|%d" % [building_name, model_path, str(size), str(definition.get("category", "")), rotation_quarters]
 	if key == preview_key and is_instance_valid(preview_building):
 		return
 	preview_key = key
+	var preview_definition := definition.duplicate(true)
+	if posmod(rotation_quarters, 2) == 1:
+		preview_definition["size"] = Vector2i(size.y, size.x)
 	if is_instance_valid(preview_building):
 		preview_building.queue_free()
 		preview_building = null
@@ -87,7 +91,7 @@ func set_building_definition(definition: Dictionary, rotation_y: float = 0.0) ->
 	add_child(preview_building)
 	preview_building.set_process(false)
 	preview_building.set_physics_process(false)
-	preview_building.set("definition", definition.duplicate(true))
+	preview_building.set("definition", preview_definition)
 	preview_building.set("upgrade_stage", 1)
 	if preview_building.has_method("_create_visual"):
 		preview_building.call("_create_visual")
