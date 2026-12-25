@@ -120,27 +120,6 @@ func _prepare_drag_preview_acceptance() -> void:
 		tutorial_guide.milestones["road"] = true
 	var viewport_center := get_viewport().get_visible_rect().size * 0.5
 	var ray_position: Variant = _raycast_ground(viewport_center)
-	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y) * BuildManager.GRID_SIZE)
-	if ray_position is Vector3:
-		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
-	var chosen_origin := search_origin
-	var found_valid_plot := false
-	for ring in range(0, 51):
-		for dx in range(-ring, ring + 1):
-			for dz in range(-ring, ring + 1):
-				if ring > 0 and maxi(absi(dx), absi(dz)) != ring:
-					continue
-				var candidate := search_origin + Vector2(float(dx) * BuildManager.GRID_SIZE, float(dz) * BuildManager.GRID_SIZE)
-				if BuildManager.can_place_at_world(candidate, preview_type, 0):
-					chosen_origin = candidate
-					found_valid_plot = true
-					break
-			if found_valid_plot:
-				break
-		if found_valid_plot:
-			break
-	var viewport_center := get_viewport().get_visible_rect().size * 0.5
-	var ray_position: Variant = _raycast_ground(viewport_center)
 	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE)
 	if ray_position is Vector3:
 		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
@@ -163,7 +142,7 @@ func _prepare_drag_preview_acceptance() -> void:
 	BuildManager.selected_building_type = preview_type
 	BuildManager.placement_rotation_quarters = 0
 	BuildManager.is_placing = true
-	var scene := get_tree().current_scene
+	scene = get_tree().current_scene
 	var ghost = scene.get_node_or_null("GhostPreview") if is_instance_valid(scene) else null
 	if not is_instance_valid(ghost):
 		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
