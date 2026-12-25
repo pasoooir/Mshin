@@ -7399,8 +7399,11 @@ func _run_gameplay_test() -> void:
 				reward_child_diagnostics.append("%s visible=%s min=%s" % [reward_leaf.name, reward_leaf.visible, str(reward_leaf.get_combined_minimum_size())])
 		print("[GameplaySmoke] Residential rewards rendered size=", residential_rewards.size, " minimum=", residential_rewards.get_combined_minimum_size(), " children=", reward_child_diagnostics, " scale=", needs_hud._ui_scale)
 		_check(residential_rewards.size.y <= 150.0, "The rendered rewards card must stay compact, not only declare a small minimum height.")
-		_check(residential_rewards.size.x >= 184.0, "Residential rewards must retain enough width for all three reward values and the heading.")
-		_check(residential_services.size.x >= 184.0, "Residential service demand must retain enough width for its status and action button.")
+		_check(residential_rewards.size.x >= 236.0, "Residential rewards must retain enough width for all three reward values and the heading.")
+		_check(residential_services.size.x >= 236.0, "Residential service demand must retain enough width for its status and action button.")
+		var residential_viewport_size := needs_hud.get_viewport().get_visible_rect().size
+		_check(residential_rewards.get_global_rect().end.x <= residential_viewport_size.x + 1.0, "Residential rewards must stay fully inside the right edge of the landscape viewport.")
+		_check(residential_services.get_global_rect().end.x <= residential_viewport_size.x + 1.0, "Residential service demand must stay fully inside the right edge of the landscape viewport.")
 		var residential_card_count := 0
 		for card_variant in needs_hud._residential_orbit_buttons:
 			var residential_card := card_variant as Control
@@ -7417,6 +7420,7 @@ func _run_gameplay_test() -> void:
 			touch_down.pressed = true
 			touch_down.position = drag_card.get_global_rect().get_center()
 			needs_hud._input(touch_down)
+			_check(needs_hud._residential_touch_drag_active and needs_hud._residential_touch_drag_index == 91, "Touch-down on a material diamond must reserve its pointer for the complete drag session.")
 			var touch_move := InputEventScreenDrag.new()
 			touch_move.index = 91
 			touch_move.position = touch_down.position + Vector2(32.0, 0.0)
