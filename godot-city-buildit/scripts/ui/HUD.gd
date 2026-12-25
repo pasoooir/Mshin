@@ -5310,7 +5310,7 @@ func open_residential_panel(building: Building) -> void:
 		upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
 	elif not missing_item_id.is_empty():
 		upgrade.disabled = false
-		upgrade.text = "GET MATERIALS"
+		upgrade.text = "GET ITEMS"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#78D58B"), Color("#B5F1B8")))
 		upgrade.pressed.connect(_on_residential_material_pressed.bind(building, missing_item_id))
 	else:
@@ -5434,7 +5434,7 @@ func open_residential_panel(building: Building) -> void:
 		if child.name == "ResidentialPlanStatus":
 			progress_column.remove_child(child)
 			child.autowrap_mode = TextServer.AUTOWRAP_OFF
-			child.text = "MATERIALS MISSING — tap a diamond" if not all_available else "MATERIALS READY"
+			child.text = "NEEDS MATERIALS" if not all_available else "MATERIALS READY"
 			child.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			service_column.add_child(child)
 			continue
