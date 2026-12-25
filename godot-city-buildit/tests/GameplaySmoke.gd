@@ -7393,6 +7393,16 @@ func _run_gameplay_test() -> void:
 		_check(is_instance_valid(residential_services) and residential_services.get_parent() == needs_hud.residential_overlay, "Residential service demand must appear as a separate floating card.")
 		var residential_upgrade_action := residential_services.find_child("ResidentialUpgradeButton", true, false) as Button
 		_check(is_instance_valid(residential_upgrade_action) and residential_upgrade_action.get_parent().get_parent() == residential_services, "The upgrade action must remain accessible inside the lower service card.")
+		_check(residential_rewards.size.y <= 110.0 * needs_hud._ui_scale + 1.0, "The rendered rewards card must stay compact, not only declare a small minimum height.")
+		var residential_card_count := 0
+		for card_variant in needs_hud._residential_orbit_buttons:
+			var residential_card := card_variant as Control
+			if not is_instance_valid(residential_card):
+				continue
+			residential_card_count += 1
+			_check(str(residential_card.get_meta("residential_item_id", "")).length() > 0 and int(residential_card.get_meta("residential_required_amount", 0)) > 0, "Every residential material card must expose item and quantity metadata to the native touch-drag handler.")
+			_check(not residential_card.get_global_rect().intersects(residential_rewards.get_global_rect()), "Residential rewards must not cover any required material diamond.")
+		_check(residential_card_count > 0, "Residential upgrade must expose draggable material cards.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 76.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
