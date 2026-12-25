@@ -4381,7 +4381,7 @@ func _update_residential_orbit_projection() -> void:
 		var title_size := _residential_title_panel.size
 		_residential_title_panel.position = Vector2(
 			clampf(home_screen.x - title_size.x * 0.5, 8.0, viewport_size.x - title_size.x - 8.0),
-			clampf(home_screen.y - 210.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0)
+			clampf(home_screen.y - 210.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
 		)
 		_residential_title_panel.pivot_offset = title_size * 0.5
 		_residential_title_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.7))
@@ -4396,12 +4396,12 @@ func _update_residential_orbit_projection() -> void:
 	var stack_height := rewards_height + services_height + 7.0 * _ui_scale
 	var reward_y := clampf(home_screen.y - stack_height * 0.5, 58.0, maxf(58.0, viewport_size.y - stack_height - 10.0))
 	if is_instance_valid(_residential_rewards_panel):
-		_residential_rewards_panel.position = Vector2(reward_x, reward_y)
+		_residential_rewards_panel.position = Vector2(reward_x, reward_y + float(_residential_rewards_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_rewards_panel.pivot_offset = _residential_rewards_panel.size * 0.5
 		_residential_rewards_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6))
 	if is_instance_valid(_residential_service_panel):
 		var service_y := reward_y + rewards_height + 7.0 * _ui_scale
-		_residential_service_panel.position = Vector2(reward_x, service_y)
+		_residential_service_panel.position = Vector2(reward_x, service_y + float(_residential_service_panel.get_meta("entrance_offset_y", 0.0)))
 		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
 		_residential_service_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6 + 0.8))
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
@@ -5116,7 +5116,7 @@ func open_residential_panel(building: Building) -> void:
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
-	rewards_panel.custom_minimum_size.x = 214.0 * _ui_scale
+	rewards_panel.custom_minimum_size = Vector2(178.0, 108.0) * _ui_scale
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
 	var progress_column := VBoxContainer.new()
@@ -5277,7 +5277,7 @@ func open_residential_panel(building: Building) -> void:
 	if is_instance_valid(rewards_panel):
 		content_row.remove_child(rewards_panel)
 		residential_overlay.add_child(rewards_panel)
-		rewards_panel.custom_minimum_size = Vector2(178.0, 154.0) * _ui_scale
+		rewards_panel.custom_minimum_size = Vector2(178.0, 108.0) * _ui_scale
 		rewards_panel.size = rewards_panel.custom_minimum_size
 		rewards_panel.z_index = 32
 	# The old full-width tray is retained only as a hidden action host. The
@@ -5308,6 +5308,7 @@ func open_residential_panel(building: Building) -> void:
 	close_floating.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	close_floating.pressed.connect(_close_residential_panel)
 	title_row.add_child(close_floating)
+	title_panel.size = title_panel.get_combined_minimum_size()
 	residential_overlay.add_child(title_panel)
 	_residential_title_panel = title_panel
 
@@ -5316,7 +5317,7 @@ func open_residential_panel(building: Building) -> void:
 	service_panel.custom_minimum_size = Vector2(178.0, 0.0) * _ui_scale
 	service_panel.add_theme_stylebox_override("panel", _residential_floating_style())
 	service_panel.z_index = 32
-	service_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	service_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var service_column := VBoxContainer.new()
 	service_column.add_theme_constant_override("separation", 4)
 	service_panel.add_child(service_column)
@@ -5343,15 +5344,36 @@ func open_residential_panel(building: Building) -> void:
 	residential_overlay.add_child(service_panel)
 	_residential_service_panel = service_panel
 
+	# Keep Rewards genuinely compact: only the three reward values stay in the
+	# upper card. Move the live upgrade/progress actions into Service Demand.
+	for child in progress_column.get_children():
+		if child == rewards_heading or child == population_reward or child == coins_reward or child == xp_reward:
+			continue
+		if child.name == "ResidentialMaterialProgress" or child.name == "ResidentialPlanStatus":
+			child.visible = false
+			continue
+		progress_column.remove_child(child)
+		service_column.add_child(child)
+	service_panel.custom_minimum_size.y = 0.0
+	service_panel.size = service_panel.get_combined_minimum_size()
+
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
 		animated_panel.modulate.a = 0.0
+		animated_panel.set_meta("entrance_offset_y", 10.0 * _ui_scale)
 		var fade: Tween = animated_panel.create_tween()
 		fade.tween_property(animated_panel, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var slide: Tween = animated_panel.create_tween()
+		slide.tween_method(_set_residential_panel_entrance_offset.bind(animated_panel), 10.0 * _ui_scale, 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_ensure_residential_drop_highlight()
 	_update_residential_orbit_projection()
 	if is_instance_valid(_residential_spotlight):
 		var spotlight_tween := create_tween()
 		spotlight_tween.tween_method(_set_residential_spotlight_darkness, 0.0, 0.72, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _set_residential_panel_entrance_offset(value: float, panel: Control) -> void:
+	if is_instance_valid(panel):
+		panel.set_meta("entrance_offset_y", value)
 
 
 func _update_residential_material_carousel(delta: float) -> void:
