@@ -86,7 +86,7 @@ func _prepare_drag_preview_acceptance() -> void:
 	# The first-run tutorial intentionally blocks building placement until a
 	# player road exists. Seed one temporary connected road tile in memory only
 	# so this isolated visual test can exercise a genuinely valid residential plot.
-	var road_system := _road_system()
+	var road_system: Node = _road_system()
 	if is_instance_valid(road_system) and not road_system.has_player_built_roads():
 		var candidate_road_cells: Array[Vector2i] = [
 			Vector2i(2, 0), Vector2i(2, -1), Vector2i(1, 1),
