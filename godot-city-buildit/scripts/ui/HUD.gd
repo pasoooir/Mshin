@@ -195,6 +195,7 @@ const NATIVE_UI_TOUCH_DRAG_THRESHOLD := 12.0
 var _production_tick_accum := 0.0
 var _factory_ready_scan_accum := 0.0
 var _building_notification_layer: Control
+var _residential_focus_mode := false
 var catalog_info_panel: PanelContainer
 var catalog_base_bar: PanelContainer
 var catalog_advisor: Control
@@ -2083,8 +2084,16 @@ func _update_service_warning_banner() -> void:
 		return
 	var warning_data: Dictionary = HappinessManager.get_city_service_warnings()
 	var summary := str(warning_data.get("summary", ""))
-	service_warning_panel.visible = not summary.is_empty()
+	service_warning_panel.visible = not summary.is_empty() and not _residential_focus_mode
 	service_warning_label.text = summary
+
+func _set_residential_focus_mode(enabled: bool) -> void:
+	_residential_focus_mode = enabled
+	if is_instance_valid(_building_notification_layer) and _building_notification_layer.has_method("set_residential_focus_mode"):
+		_building_notification_layer.call("set_residential_focus_mode", enabled)
+	if is_instance_valid(service_warning_panel):
+		var warning_data: Dictionary = HappinessManager.get_city_service_warnings()
+		service_warning_panel.visible = not str(warning_data.get("summary", "")).is_empty() and not enabled
 
 func _update_all() -> void:
 	_on_level_changed(GameManager.level)
@@ -4985,6 +4994,7 @@ func open_residential_panel(building: Building) -> void:
 	residential_overlay.z_index = 125
 	residential_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(residential_overlay)
+	_set_residential_focus_mode(true)
 
 	# Keep the selected home visible and make the upgrade interaction feel like
 	# a premium city-builder resource carousel rather than a paperwork dialog.
@@ -5969,7 +5979,8 @@ func _get_residential_utility_load_preview(building: Building) -> String:
 	return summary + "\nPer-home utility demand remains constant across residential stages in current Mshin rules."
 
 
-func _close_residential_panel() -> void:
+	func _close_residential_panel() -> void:
+	_set_residential_focus_mode(false)
 	_set_residential_spotlight_darkness(0.0)
 	_residential_spotlight = null
 	_residential_title_panel = null
