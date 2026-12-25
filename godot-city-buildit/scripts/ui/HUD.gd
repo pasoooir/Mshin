@@ -5176,10 +5176,11 @@ func open_residential_panel(building: Building) -> void:
 		materials_row.add_child(material_button)
 		_residential_material_cards.append(material_button)
 
+	var residential_panel_width := maxf(178.0 * _ui_scale, 184.0)
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
-	rewards_panel.custom_minimum_size = Vector2(178.0, 108.0) * _ui_scale
+	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 108.0 * _ui_scale)
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
 	var progress_column := VBoxContainer.new()
@@ -5391,7 +5392,7 @@ func open_residential_panel(building: Building) -> void:
 
 	var service_panel := PanelContainer.new()
 	service_panel.name = "ResidentialServiceDemandPanel"
-	service_panel.custom_minimum_size = Vector2(178.0, 0.0) * _ui_scale
+	service_panel.custom_minimum_size = Vector2(residential_panel_width, 0.0)
 	service_panel.add_theme_stylebox_override("panel", _residential_floating_style())
 	service_panel.z_index = 32
 	service_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -5442,11 +5443,12 @@ func open_residential_panel(building: Building) -> void:
 	service_panel.custom_minimum_size.y = 0.0
 	service_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	service_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	service_panel.size = service_panel.get_combined_minimum_size()
-	rewards_panel.custom_minimum_size = Vector2(178.0, 128.0) * _ui_scale
+	var service_minimum := service_panel.get_combined_minimum_size()
+	service_panel.size = Vector2(maxf(residential_panel_width, service_minimum.x), service_minimum.y)
+	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	rewards_panel.size = Vector2(178.0, 96.0) * _ui_scale
+	rewards_panel.size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.clip_contents = true
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
