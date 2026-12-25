@@ -7433,6 +7433,12 @@ func _run_gameplay_test() -> void:
 			touch_cancel.position = touch_move.position
 			needs_hud._input(touch_cancel)
 			_check(not needs_hud._residential_dragging and not is_instance_valid(needs_hud._residential_drag_preview), "Canceling a native residential drag must clean up its preview and state.")
+			var invalid_drop_item := str(drag_card.get_meta("residential_item_id", ""))
+			var invalid_drop_amount := int(drag_card.get_meta("residential_required_amount", 0))
+			needs_hud._start_residential_drag_preview(drag_card, invalid_drop_item)
+			_check(needs_hud._residential_dragging and is_instance_valid(needs_hud._residential_drag_preview), "Residential drag preview must be active before testing an unavailable drop target.")
+			needs_hud._complete_residential_material_drop(null, invalid_drop_item, invalid_drop_amount, Vector2.ZERO)
+			_check(not needs_hud._residential_dragging and not is_instance_valid(needs_hud._residential_drag_preview) and needs_hud._residential_drag_item_id.is_empty(), "An unavailable residential drop target must clear the preview and all drag state.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact diamond.")
