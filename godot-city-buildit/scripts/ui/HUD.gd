@@ -4904,7 +4904,7 @@ func open_residential_panel(building: Building) -> void:
 		_create_world_hex_platform(_residential_world_orbit, "ResidentialHex_%d" % requirement_index, orbit_position)
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(136.0, 148.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(168.0, 180.0) * _ui_scale
 		# Residential buttons are projected children of a plain Control as well;
 		# give them an explicit touch rectangle instead of only a minimum size.
 		material_button.size = material_button.custom_minimum_size
@@ -4922,7 +4922,7 @@ func open_residential_panel(building: Building) -> void:
 		material_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(88, 88) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(128, 128) * _ui_scale)
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
 		var material_name := Label.new()
