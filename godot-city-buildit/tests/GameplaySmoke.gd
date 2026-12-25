@@ -6340,7 +6340,7 @@ func _test_settings_panel_contract() -> void:
 	if panel != null:
 		panel_surface = panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_check(panel_surface != null and panel_surface.bg_color.is_equal_approx(Color("#10243A")) and panel_surface.border_color.is_equal_approx(Color("#3B91B5")), "Settings panel must use the premium navy surface and cyan accent border.")
-	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
+	if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
 		_check(panel != null and panel.scale.x < 1.0 and panel.modulate.a < 1.0, "Settings panel must enter with a subtle scale-and-fade transition.")
 	var gmail_content := hud.find_child("GmailButtonContent", true, false) as HBoxContainer
 	_check(gmail_content != null and google_action.text.is_empty() and gmail_content.visible, "Guest sign-in must show the custom Gmail-branded content without duplicate Button text.")
@@ -7359,6 +7359,9 @@ func _run_gameplay_test() -> void:
 		dashboard_home_upgrade.emit_signal("pressed")
 	_check(needs_hud._unlock_advisor_message != null and needs_hud._unlock_advisor_message.text.contains("Missing residential upgrade materials"), "Tapping a blocked City Needs home upgrade must explain its missing material requirements.")
 	needs_hud._close_city_needs_panel()
+	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
+		get_window().size = Vector2i(844, 390)
+		await get_tree().process_frame
 	needs_hud.open_residential_panel(home)
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
@@ -7382,6 +7385,25 @@ func _run_gameplay_test() -> void:
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 110.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
+		# Capture the actual in-game residential tray, not a mockup or a source-only assertion.
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var residential_capture_root := OS.get_environment("GITHUB_WORKSPACE").path_join("artifacts/visual-acceptance")
+		DirAccess.make_dir_recursive_absolute(residential_capture_root)
+		var residential_capture_image := get_viewport().get_texture().get_image()
+		if residential_capture_image == null or residential_capture_image.is_empty():
+			push_error("[ResidentialVisualAcceptance] Could not read the rendered residential upgrade tray.")
+			get_tree().quit(1)
+			return
+		var residential_capture_error := residential_capture_image.save_png(residential_capture_root.path_join("residential-upgrade-panel.png"))
+		if residential_capture_error != OK:
+			push_error("[ResidentialVisualAcceptance] Could not save the residential upgrade screenshot: %s" % error_string(residential_capture_error))
+			get_tree().quit(1)
+			return
+		print("[ResidentialVisualAcceptance] PASS: saved residential-upgrade-panel.png at 844x390")
+		get_tree().quit(0)
+		return
 	# End-to-end home material tap: selecting missing Metal must resolve the
 	# actual completed factory and submit the real factory order without a drag.
 	var residential_supplier_factory = _find_building("industrial_1")
