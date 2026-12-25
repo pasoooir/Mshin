@@ -38,6 +38,8 @@ var road_confirmation_panel: PanelContainer
 var _drag_preview_test_road_added := false
 var _drag_preview_test_road_cell := Vector2i(2, 0)
 var _drag_preview_test_road_system: Node
+var _drag_preview_test_tutorial: Node
+var _drag_preview_test_previous_road_milestone := false
 
 func _ready() -> void:
 	_refresh_camera_reference()
@@ -83,25 +85,60 @@ func _prepare_drag_preview_acceptance() -> void:
 		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
 		return
 	var footprint: Vector2i = BuildManager.get_building_size(preview_type, 0)
-	# The first-run tutorial intentionally blocks building placement until a
-	# player road exists. Seed one temporary connected road tile in memory only
-	# so this isolated visual test can exercise a genuinely valid residential plot.
+	var scene := get_tree().current_scene
+	var tutorial_guide = scene.get_node_or_null("TutorialGuide") if is_instance_valid(scene) else null
+	# The first-run tutorial blocks building placement until a player road is
+	# connected to the Gateway. Add one temporary, legal extension to the real
+	# Gateway graph; never seed a disconnected road that cannot satisfy frontage.
 	var road_system: Node = _road_system()
 	if is_instance_valid(road_system) and not road_system.has_player_built_roads():
-		var candidate_road_cells: Array[Vector2i] = [
-			Vector2i(2, 0), Vector2i(2, -1), Vector2i(1, 1),
-			Vector2i(1, -2), Vector2i(3, 0), Vector2i(3, -1)
-		]
-		for road_cell in candidate_road_cells:
-			if road_system.get_road_placement_error(road_cell).is_empty():
-				_drag_preview_test_road_cell = road_cell
-				_drag_preview_test_road_system = road_system
-				road_system.roads[road_cell] = null
+		var connected_roads: Dictionary = road_system.get_gateway_connected_roads()
+		for connected_variant in connected_roads.keys():
+			var connected_cell: Vector2i = connected_variant
+			for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var candidate_road: Vector2i = connected_cell + direction
+				if road_system.roads.has(candidate_road):
+					continue
+				if not road_system.get_road_placement_error(candidate_road).is_empty():
+					continue
+				road_system.roads[candidate_road] = null
 				road_system.invalidate_road_connectivity_cache()
-				road_system.call("_refresh_road_neighborhood", road_cell)
-				_drag_preview_test_road_added = true
-				_placement_snap_cache_dirty = true
+				if road_system.is_road_connected_to_gateway(candidate_road) and road_system.is_player_city_road_cell(candidate_road):
+					_drag_preview_test_road_cell = candidate_road
+					_drag_preview_test_road_system = road_system
+					_drag_preview_test_road_added = true
+					_placement_snap_cache_dirty = true
+					break
+				road_system.roads.erase(candidate_road)
+				road_system.invalidate_road_connectivity_cache()
+			if _drag_preview_test_road_added:
 				break
+	if is_instance_valid(tutorial_guide) and _drag_preview_test_road_added:
+		_drag_preview_test_tutorial = tutorial_guide
+		_drag_preview_test_previous_road_milestone = bool(tutorial_guide.milestones.get("road", false))
+		# This is an in-memory acceptance fixture only. Do not call tutorial save.
+		tutorial_guide.milestones["road"] = true
+	var viewport_center := get_viewport().get_visible_rect().size * 0.5
+	var ray_position: Variant = _raycast_ground(viewport_center)
+	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y) * BuildManager.GRID_SIZE)
+	if ray_position is Vector3:
+		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
+	var chosen_origin := search_origin
+	var found_valid_plot := false
+	for ring in range(0, 51):
+		for dx in range(-ring, ring + 1):
+			for dz in range(-ring, ring + 1):
+				if ring > 0 and maxi(absi(dx), absi(dz)) != ring:
+					continue
+				var candidate := search_origin + Vector2(float(dx) * BuildManager.GRID_SIZE, float(dz) * BuildManager.GRID_SIZE)
+				if BuildManager.can_place_at_world(candidate, preview_type, 0):
+					chosen_origin = candidate
+					found_valid_plot = true
+					break
+			if found_valid_plot:
+				break
+		if found_valid_plot:
+			break
 	var viewport_center := get_viewport().get_visible_rect().size * 0.5
 	var ray_position: Variant = _raycast_ground(viewport_center)
 	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE)
@@ -146,8 +183,11 @@ func _cleanup_drag_preview_acceptance() -> void:
 		_drag_preview_test_road_system.invalidate_road_connectivity_cache()
 		_drag_preview_test_road_system.call("_refresh_road_neighborhood", _drag_preview_test_road_cell)
 		_placement_snap_cache_dirty = true
+	if is_instance_valid(_drag_preview_test_tutorial):
+		_drag_preview_test_tutorial.milestones["road"] = _drag_preview_test_previous_road_milestone
 	_drag_preview_test_road_added = false
 	_drag_preview_test_road_system = null
+	_drag_preview_test_tutorial = null
 
 func _on_road_mode_changed(active: bool) -> void:
 	if active:
