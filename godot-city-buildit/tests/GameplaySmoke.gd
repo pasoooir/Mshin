@@ -7383,17 +7383,17 @@ func _run_gameplay_test() -> void:
 			var home_hex_face := home_hex.get_node_or_null("WhiteHexFace") as MeshInstance3D
 			_check(home_hex_face != null and home_hex_face.mesh is CylinderMesh and (home_hex_face.mesh as CylinderMesh).radial_segments == 6, "Residential material tokens must use the same raised white six-sided 3D platform as factory/store products.")
 		var home_token_button := home_material_tokens[0] as Button
-		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 130.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		_check(home_token_button.custom_minimum_size.x >= 160.0 and home_token_button.custom_minimum_size.y >= 172.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
-		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 78.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 110.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
 	# End-to-end home material tap: selecting missing Metal must resolve the
 	# actual completed factory and submit the real factory order without a drag.
 	var residential_supplier_factory = _find_building("industrial_1")
 	var home_metal_token: Button = needs_hud.residential_overlay.find_child("ResidentialNeed_metal", true, false) as Button if is_instance_valid(needs_hud.residential_overlay) else null
 	if home_metal_token:
 		needs_hud._update_residential_orbit_projection()
-		_check(home_metal_token.size.x >= 97.0 and home_metal_token.size.y >= 104.0, "Residential material tokens must remain large enough for comfortable mobile touch.")
+		_check(home_metal_token.size.x >= 104.0 and home_metal_token.size.y >= 112.0, "Residential material tokens must remain large enough for comfortable mobile touch.")
 		_check(home_metal_token.mouse_filter == Control.MOUSE_FILTER_STOP and home_metal_token.z_index >= 30, "Residential material tokens must receive touch input and render above the building/backdrop.")
 		_check(home_metal_token.get_theme_stylebox("normal") is StyleBoxFlat, "Residential material tokens must have an opaque white card surface so the building cannot visually cover their icons.")
 	var saved_home_supplier_slots: Array = residential_supplier_factory.production_component.to_save_array() if is_instance_valid(residential_supplier_factory) and is_instance_valid(residential_supplier_factory.production_component) else []
