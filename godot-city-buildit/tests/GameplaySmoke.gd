@@ -7386,6 +7386,28 @@ func _run_gameplay_test() -> void:
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 110.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
 	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
+		# Remove unrelated transient tutorial/reward overlays so the screenshot audits
+		# the real residential tray without test-generated popups obscuring it.
+		if is_instance_valid(needs_hud._unlock_advisor_root):
+			needs_hud._unlock_advisor_root.queue_free()
+			needs_hud._unlock_advisor_root = null
+		var level_up_overlay := needs_hud.find_child("LevelUpCelebration", true, false)
+		if is_instance_valid(level_up_overlay):
+			level_up_overlay.queue_free()
+		var citizen_bubbles := needs_hud.find_child("CitizenFeedbackBubbles", true, false)
+		if is_instance_valid(citizen_bubbles):
+			citizen_bubbles.visible = false
+		await get_tree().create_timer(0.8).timeout
+		# Geometry assertions make the visual capture fail if any material card
+		# is clipped by the panel or extends beyond the viewport.
+		var materials_scroll_for_capture := needs_hud.find_child("ResidentialMaterialsScroll", true, false) as ScrollContainer
+		var tray_rect_for_capture := residential_tray.get_global_rect()
+		var scroll_rect_for_capture := materials_scroll_for_capture.get_global_rect() if is_instance_valid(materials_scroll_for_capture) else Rect2()
+		var token_rect_for_capture := home_token_button.get_global_rect()
+		var viewport_rect_for_capture := get_viewport().get_visible_rect()
+		_check(is_instance_valid(materials_scroll_for_capture) and scroll_rect_for_capture.size.y >= token_rect_for_capture.size.y * 0.95, "Residential material cards must fit vertically inside the gameplay tray.")
+		_check(token_rect_for_capture.position.y >= tray_rect_for_capture.position.y - 1.0 and token_rect_for_capture.end.y <= tray_rect_for_capture.end.y + 1.0, "The complete residential material card must remain visible inside the tray.")
+		_check(tray_rect_for_capture.position.y >= viewport_rect_for_capture.position.y and tray_rect_for_capture.end.y <= viewport_rect_for_capture.end.y + 1.0, "The residential gameplay tray must remain inside the visible landscape viewport.")
 		# Capture the actual in-game residential tray, not a mockup or a source-only assertion.
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
