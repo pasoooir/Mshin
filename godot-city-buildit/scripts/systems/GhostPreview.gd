@@ -274,7 +274,9 @@ func play_placement_confirmation() -> void:
 	if not is_instance_valid(confirmation_ring):
 		return
 	var material := confirmation_ring.material_override as StandardMaterial3D
-	material.albedo_color.a = 0.72
+	var ring_color := material.albedo_color
+	ring_color.a = 0.72
+	material.albedo_color = ring_color
 	confirmation_ring.visible = true
 	confirmation_ring.scale = Vector3.ONE * 0.45
 	var tween := create_tween().set_parallel(true)
