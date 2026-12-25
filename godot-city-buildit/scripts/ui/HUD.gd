@@ -4388,6 +4388,8 @@ func _update_residential_orbit_projection() -> void:
 	var reward_x := home_screen.x + 142.0 * _ui_scale
 	if reward_x + 178.0 * _ui_scale > viewport_size.x - 8.0:
 		reward_x = home_screen.x - 142.0 * _ui_scale - 178.0 * _ui_scale
+	else:
+		reward_x = maxf(reward_x, viewport_size.x * 0.52)
 	reward_x = clampf(reward_x, 8.0, viewport_size.x - 178.0 * _ui_scale - 8.0)
 	var rewards_height := _residential_rewards_panel.size.y if is_instance_valid(_residential_rewards_panel) else 154.0 * _ui_scale
 	var services_height := _residential_service_panel.size.y if is_instance_valid(_residential_service_panel) else 80.0 * _ui_scale
