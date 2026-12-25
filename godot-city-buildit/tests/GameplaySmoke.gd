@@ -622,10 +622,16 @@ func _test_residential_reward_contract() -> void:
 	_check(residential_catalog_audit.get("empty_upgrade_transitions", []).is_empty(), "Every home must have a non-empty bill for all five upgrade transitions.")
 	_check(residential_catalog_audit.get("unlock_gate_violations", []).is_empty(), "No home upgrade bill may demand a product before its effective production gate, including supplier buildings and transitive recipe inputs; unresolved products must remain in approved final-tier bills.")
 	_check(int(residential_catalog_audit.get("duplicate_item_references", -1)) == 0 and int(residential_catalog_audit.get("item_reference_count", 0)) == 101, "Each of the 101 raw and crafted products must be allocated exactly once across the 60 home-stage bills.")
+	_check(residential_catalog_audit.get("invalid_requirement_quantities", []).is_empty(), "Every residential upgrade bill must request a positive quantity for each material.")
+	_check(int(residential_catalog_audit.get("total_required_units", 0)) == 165, "The current 60 residential bills must expose the audited total of 165 physical material units.")
 	var home_transition_counts: Dictionary = residential_catalog_audit.get("per_home_transition_counts", {})
+	var home_stage_units: Dictionary = residential_catalog_audit.get("per_home_stage_units", {})
 	for home_id_variant in ProductionManager.RESIDENTIAL_HOME_LEVELS:
 		var home_id := str(home_id_variant)
 		_check(int(home_transition_counts.get(home_id, 0)) == 5, "%s must have five populated upgrade bills." % home_id)
+		var stage_units: Dictionary = home_stage_units.get(home_id, {})
+		for from_stage in range(1, 6):
+			_check(int(stage_units.get(str(from_stage), 0)) > 0, "%s stage %d must have a positive, auditable material-unit total." % [home_id, from_stage])
 
 	# Products whose official Mayor Level is undocumented must still be
 	# fulfillable through explicit Mshin fallback gates at their supplier unlock.
