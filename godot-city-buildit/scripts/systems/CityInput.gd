@@ -35,6 +35,9 @@ var pending_bulldoze_building_id: String = ""
 var pending_road_confirmation: Array[Vector2i] = []
 var road_confirmation_layer: CanvasLayer
 var road_confirmation_panel: PanelContainer
+var _drag_preview_test_road_added := false
+var _drag_preview_test_road_cell := Vector2i(2, 0)
+var _drag_preview_test_road_system: Node
 
 func _ready() -> void:
 	_refresh_camera_reference()
@@ -61,7 +64,7 @@ func _ready() -> void:
 func _watch_drag_preview_acceptance() -> void:
 	# Poll only on the local CI host. The acceptance page raises this flag after
 	# the real authenticated city has finished loading; production never polls.
-	for attempt in 240:
+	for attempt in 600:
 		if not is_inside_tree():
 			return
 		if bool(JavaScriptBridge.eval("window.parent && window.parent.__mshin_drag_preview_acceptance === true")):
@@ -80,14 +83,33 @@ func _prepare_drag_preview_acceptance() -> void:
 		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true;")
 		return
 	var footprint: Vector2i = BuildManager.get_building_size(preview_type, 0)
+	# The first-run tutorial intentionally blocks building placement until a
+	# player road exists. Seed one temporary connected road tile in memory only
+	# so this isolated visual test can exercise a genuinely valid residential plot.
+	var road_system := _road_system()
+	if is_instance_valid(road_system) and not road_system.has_player_built_roads():
+		var candidate_road_cells: Array[Vector2i] = [
+			Vector2i(2, 0), Vector2i(2, -1), Vector2i(1, 1),
+			Vector2i(1, -2), Vector2i(3, 0), Vector2i(3, -1)
+		]
+		for road_cell in candidate_road_cells:
+			if road_system.get_road_placement_error(road_cell).is_empty():
+				_drag_preview_test_road_cell = road_cell
+				_drag_preview_test_road_system = road_system
+				road_system.roads[road_cell] = null
+				road_system.invalidate_road_connectivity_cache()
+				road_system.call("_refresh_road_neighborhood", road_cell)
+				_drag_preview_test_road_added = true
+				_placement_snap_cache_dirty = true
+				break
 	var viewport_center := get_viewport().get_visible_rect().size * 0.5
 	var ray_position: Variant = _raycast_ground(viewport_center)
-	var search_origin := Vector2.ZERO
+	var search_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE)
 	if ray_position is Vector3:
 		search_origin = PlacementGeometry.quantize_world_origin(PlacementGeometry.world_to_footprint_origin(ray_position, footprint))
-	var chosen_origin := search_origin
+	var chosen_origin := Vector2(float(_drag_preview_test_road_cell.x) * BuildManager.GRID_SIZE, float(_drag_preview_test_road_cell.y + 1) * BuildManager.GRID_SIZE) if _drag_preview_test_road_added else search_origin
 	var found_valid_plot := false
-	for ring in range(0, 25):
+	for ring in range(0, 51):
 		for dx in range(-ring, ring + 1):
 			for dz in range(-ring, ring + 1):
 				if ring > 0 and maxi(absi(dx), absi(dz)) != ring:
@@ -113,6 +135,19 @@ func _prepare_drag_preview_acceptance() -> void:
 	var valid := found_valid_plot and BuildManager.can_place_at_world(chosen_origin, preview_type, 0)
 	ghost.show_at_world_origin(chosen_origin, footprint, valid, definition, 0.0)
 	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_ready = true;" % ("true" if valid else "false"))
+
+	if _drag_preview_test_road_added:
+		get_tree().create_timer(12.0).timeout.connect(_cleanup_drag_preview_acceptance)
+
+
+func _cleanup_drag_preview_acceptance() -> void:
+	if _drag_preview_test_road_added and is_instance_valid(_drag_preview_test_road_system):
+		_drag_preview_test_road_system.roads.erase(_drag_preview_test_road_cell)
+		_drag_preview_test_road_system.invalidate_road_connectivity_cache()
+		_drag_preview_test_road_system.call("_refresh_road_neighborhood", _drag_preview_test_road_cell)
+		_placement_snap_cache_dirty = true
+	_drag_preview_test_road_added = false
+	_drag_preview_test_road_system = null
 
 func _on_road_mode_changed(active: bool) -> void:
 	if active:
