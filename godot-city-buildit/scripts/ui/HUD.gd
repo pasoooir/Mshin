@@ -4342,7 +4342,7 @@ func _update_production_orbit_projection() -> void:
 
 
 func _update_residential_orbit_projection() -> void:
-	if _residential_orbit_buttons.is_empty() or not is_instance_valid(_residential_building):
+	if not is_instance_valid(_residential_building):
 		return
 	var camera := get_viewport().get_camera_3d()
 	if not is_instance_valid(camera):
@@ -4387,12 +4387,19 @@ func _update_residential_orbit_projection() -> void:
 	if reward_x + 178.0 * _ui_scale > viewport_size.x - 8.0:
 		reward_x = home_screen.x - 142.0 * _ui_scale - 178.0 * _ui_scale
 	reward_x = clampf(reward_x, 8.0, viewport_size.x - 178.0 * _ui_scale - 8.0)
-	var reward_y := clampf(home_screen.y - 70.0 * _ui_scale, 66.0, viewport_size.y - 170.0 * _ui_scale)
+	var rewards_height := _residential_rewards_panel.size.y if is_instance_valid(_residential_rewards_panel) else 154.0 * _ui_scale
+	var services_height := _residential_service_panel.size.y if is_instance_valid(_residential_service_panel) else 80.0 * _ui_scale
+	var stack_height := rewards_height + services_height + 7.0 * _ui_scale
+	var reward_y := clampf(home_screen.y - stack_height * 0.5, 58.0, maxf(58.0, viewport_size.y - stack_height - 10.0))
 	if is_instance_valid(_residential_rewards_panel):
 		_residential_rewards_panel.position = Vector2(reward_x, reward_y)
+		_residential_rewards_panel.pivot_offset = _residential_rewards_panel.size * 0.5
+		_residential_rewards_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6))
 	if is_instance_valid(_residential_service_panel):
-		var service_y := reward_y + (_residential_rewards_panel.size.y + 7.0 * _ui_scale if is_instance_valid(_residential_rewards_panel) else 160.0 * _ui_scale)
+		var service_y := reward_y + rewards_height + 7.0 * _ui_scale
 		_residential_service_panel.position = Vector2(reward_x, service_y)
+		_residential_service_panel.pivot_offset = _residential_service_panel.size * 0.5
+		_residential_service_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.6 + 0.8))
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
 
 
