@@ -411,7 +411,7 @@ func _create_button(data: Dictionary) -> BaseButton:
 			button.pressed.connect(_on_building_attention_pressed.bind(str(data.building.building_id)))
 	return button
 
-	func _update_positions() -> void:
+func _update_positions() -> void:
 	if _residential_focus_mode:
 		for entry in _entries.values():
 			var focused_button: Control = entry.get("button")
