@@ -160,6 +160,12 @@ var _residential_drag_start_position: Vector2 = Vector2.ZERO
 var _residential_drag_pointer: Vector2 = Vector2.ZERO
 var _residential_drag_preview: TextureRect = null
 var _residential_drag_trail: Line2D = null
+var _residential_touch_drag_active := false
+var _residential_touch_drag_index := -1
+var _residential_touch_drag_card: Button = null
+var _residential_touch_drag_home: Building = null
+var _residential_touch_drag_item_id := ""
+var _residential_touch_drag_required_amount := 0
 var _residential_drop_highlight: Node2D = null
 var _residential_drop_ring: Line2D = null
 var _residential_rewards_panel: PanelContainer = null
@@ -3679,6 +3685,54 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# Residential material cards need a dedicated native-touch path. The generic
+	# UI router treats a gesture as a scroll/tap and consumes ScreenDrag before
+	# Control.gui_input can receive it on mobile WebGL.
+	if _residential_touch_drag_active:
+		if event is InputEventScreenDrag and event.index == _residential_touch_drag_index:
+			if not _residential_dragging and _residential_drag_start_position.distance_to(event.position) >= 14.0 * _ui_scale:
+				_start_residential_drag_preview(_residential_touch_drag_card, _residential_touch_drag_item_id)
+			if _residential_dragging:
+				_residential_drag_pointer = event.position
+				_update_residential_drag_preview(event.position)
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventScreenTouch and not event.pressed and event.index == _residential_touch_drag_index:
+			var was_dragged := _residential_dragging
+			if not event.canceled:
+				if was_dragged:
+					_complete_residential_material_drop(_residential_touch_drag_home, _residential_touch_drag_item_id, _residential_touch_drag_required_amount, event.position)
+				else:
+					_on_residential_material_card_pressed(_residential_touch_drag_home, _residential_touch_drag_item_id, _residential_touch_drag_required_amount)
+			else:
+				_clear_residential_drag_preview()
+			_residential_touch_drag_active = false
+			_residential_touch_drag_index = -1
+			_residential_touch_drag_card = null
+			_residential_touch_drag_home = null
+			_residential_touch_drag_item_id = ""
+			_residential_touch_drag_required_amount = 0
+			get_viewport().set_input_as_handled()
+			return
+
+	if event is InputEventScreenTouch and event.pressed and is_instance_valid(residential_overlay) and residential_overlay.is_visible_in_tree() and is_instance_valid(_residential_building):
+		for card_variant in _residential_orbit_buttons:
+			var card := card_variant as Button
+			if not is_instance_valid(card) or card.disabled or not _native_ui_control_has_point(card, event.position):
+				continue
+			_residential_touch_drag_active = true
+			_residential_touch_drag_index = event.index
+			_residential_touch_drag_card = card
+			_residential_touch_drag_home = _residential_building
+			_residential_touch_drag_item_id = str(card.get_meta("residential_item_id", ""))
+			_residential_touch_drag_required_amount = int(card.get_meta("residential_required_amount", 0))
+			_residential_drag_item_id = _residential_touch_drag_item_id
+			_residential_dragging = false
+			_residential_drag_start_position = event.position
+			_residential_drag_pointer = event.position
+			get_viewport().set_input_as_handled()
+			return
+
 	# The redesigned factory grid is a screen-space UI, not a world-space orbit.
 	# Resolve its native touch directly on touch-down so a tap starts the batch
 	# immediately; do not wait for a drag/release gesture or the legacy orbit list.
@@ -4359,19 +4413,30 @@ func _update_residential_orbit_projection() -> void:
 		if _residential_spotlight.material is ShaderMaterial:
 			var spotlight_material := _residential_spotlight.material as ShaderMaterial
 			spotlight_material.set_shader_parameter("focus_position", home_screen / viewport_size)
+			spotlight_material.set_shader_parameter("focus_radius", 0.22)
+			spotlight_material.set_shader_parameter("softness", 0.24)
 			spotlight_material.set_shader_parameter("aspect_ratio", viewport_size.x / maxf(1.0, viewport_size.y))
 	var first_button: Control = _residential_orbit_buttons[0] as Control if not _residential_orbit_buttons.is_empty() else null
 	var button_size := Vector2(124.0, 128.0) * _ui_scale
 	if is_instance_valid(first_button):
 		button_size = first_button.size
 	var count := _residential_orbit_buttons.size()
-	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22)
+	var panel_width := maxf(178.0 * _ui_scale, _residential_rewards_panel.size.x if is_instance_valid(_residential_rewards_panel) else 178.0 * _ui_scale)
+	var panel_gap := 14.0 * _ui_scale
+	var right_panel_x := viewport_size.x - panel_width - 10.0 * _ui_scale
+	var left_panel_x := 10.0 * _ui_scale
+	var right_clearance := right_panel_x - home_screen.x - button_size.x * 0.5 - panel_gap
+	var left_clearance := home_screen.x - (left_panel_x + panel_width) - button_size.x * 0.5 - panel_gap
+	var panel_on_right := right_clearance >= 0.0 or right_clearance >= left_clearance
+	var reward_x := right_panel_x if panel_on_right else left_panel_x
+	var available_orbit_radius := right_clearance if panel_on_right else left_clearance
+	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22, maxf(28.0 * _ui_scale, available_orbit_radius))
 	for index in range(count):
 		var button := _residential_orbit_buttons[index] as Control
 		if not is_instance_valid(button):
 			continue
 		var t := 0.0 if count <= 1 else (float(index) / float(count - 1) - 0.5) * 2.0
-		var base := home_screen + Vector2(t * radius_x, -118.0 * _ui_scale - (1.0 - absf(t)) * 18.0 * _ui_scale) - button_size * 0.5
+		var base := home_screen + Vector2(t * radius_x, -126.0 * _ui_scale - (1.0 - absf(t)) * 12.0 * _ui_scale) - button_size * 0.5
 		base.x = clampf(base.x, 6.0, viewport_size.x - button_size.x - 6.0)
 		base.y = clampf(base.y, 52.0, viewport_size.y - button_size.y - 8.0)
 		button.set_meta("orbit_base_position", base)
@@ -4381,17 +4446,11 @@ func _update_residential_orbit_projection() -> void:
 		var title_size := _residential_title_panel.size
 		_residential_title_panel.position = Vector2(
 			clampf(home_screen.x - title_size.x * 0.5, 8.0, viewport_size.x - title_size.x - 8.0),
-			clampf(home_screen.y - 210.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
+			clampf(home_screen.y - 226.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0) + float(_residential_title_panel.get_meta("entrance_offset_y", 0.0))
 		)
 		_residential_title_panel.pivot_offset = title_size * 0.5
 		_residential_title_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.7))
-	var reward_x := home_screen.x + 142.0 * _ui_scale
-	if reward_x + 178.0 * _ui_scale > viewport_size.x - 8.0:
-		reward_x = home_screen.x - 142.0 * _ui_scale - 178.0 * _ui_scale
-	else:
-		reward_x = maxf(reward_x, viewport_size.x * 0.52)
-	reward_x = clampf(reward_x, 8.0, viewport_size.x - 178.0 * _ui_scale - 8.0)
-	var rewards_height := _residential_rewards_panel.size.y if is_instance_valid(_residential_rewards_panel) else 154.0 * _ui_scale
+	var rewards_height := _residential_rewards_panel.size.y if is_instance_valid(_residential_rewards_panel) else 96.0 * _ui_scale
 	var services_height := _residential_service_panel.size.y if is_instance_valid(_residential_service_panel) else 80.0 * _ui_scale
 	var stack_height := rewards_height + services_height + 7.0 * _ui_scale
 	var reward_y := clampf(home_screen.y - stack_height * 0.5, 58.0, maxf(58.0, viewport_size.y - stack_height - 10.0))
@@ -5055,7 +5114,7 @@ func open_residential_panel(building: Building) -> void:
 
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(112.0, 116.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = true
@@ -5073,7 +5132,7 @@ func open_residential_panel(building: Building) -> void:
 		material_content.z_index = 2
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(78, 78) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(70, 70) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
@@ -5093,13 +5152,13 @@ func open_residential_panel(building: Building) -> void:
 		# Draw a true rhombus behind the upright material artwork and quantity.
 		var diamond := Polygon2D.new()
 		diamond.name = "ResidentialMaterialDiamond"
-		diamond.polygon = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale])
+		diamond.polygon = PackedVector2Array([Vector2(56, 0) * _ui_scale, Vector2(112, 58) * _ui_scale, Vector2(56, 116) * _ui_scale, Vector2(0, 58) * _ui_scale])
 		diamond.color = Color("#E7F1F7") if owned < amount else Color("#E4F4E8")
 		diamond.z_index = -1
 		material_button.add_child(diamond)
 		var diamond_outline := Line2D.new()
 		diamond_outline.name = "ResidentialMaterialDiamondGlow"
-		diamond_outline.points = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale, Vector2(62, 0) * _ui_scale])
+		diamond_outline.points = PackedVector2Array([Vector2(56, 0) * _ui_scale, Vector2(112, 58) * _ui_scale, Vector2(56, 116) * _ui_scale, Vector2(0, 58) * _ui_scale, Vector2(56, 0) * _ui_scale])
 		diamond_outline.width = 3.0 * _ui_scale
 		diamond_outline.default_color = Color("#80B9D2") if owned < amount else Color("#73C98D")
 		diamond_outline.antialiased = true
@@ -5107,6 +5166,8 @@ func open_residential_panel(building: Building) -> void:
 		material_button.add_child(diamond_outline)
 
 		material_button.disabled = false
+		material_button.set_meta("residential_item_id", item_id)
+		material_button.set_meta("residential_required_amount", amount)
 		material_button.tooltip_text = "Drag toward the home, or tap to open the supplier."
 		material_button.pressed.connect(_on_residential_material_card_pressed.bind(building, item_id, amount))
 		material_button.gui_input.connect(_on_residential_material_drag_input.bind(building, item_id, amount, material_button))
@@ -5125,6 +5186,8 @@ func open_residential_panel(building: Building) -> void:
 	progress_column.add_theme_constant_override("separation", 5)
 	rewards_panel.add_child(progress_column)
 
+	progress_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var rewards_heading := Label.new()
 	rewards_heading.text = "UPGRADE REWARDS"
 	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(13))
@@ -5269,7 +5332,7 @@ func open_residential_panel(building: Building) -> void:
 			_residential_orbit_buttons.append(card)
 			card.set_meta("orbit_base_position", Vector2.ZERO)
 		if is_instance_valid(card):
-			card.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
+			card.custom_minimum_size = Vector2(112.0, 116.0) * _ui_scale
 			card.size = card.custom_minimum_size
 	if is_instance_valid(materials_scroll):
 		content_row.remove_child(materials_scroll)
@@ -5355,7 +5418,11 @@ func open_residential_panel(building: Building) -> void:
 		progress_column.remove_child(child)
 		service_column.add_child(child)
 	service_panel.custom_minimum_size.y = 0.0
+	service_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	service_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	service_panel.size = service_panel.get_combined_minimum_size()
+	rewards_panel.custom_minimum_size = Vector2(178.0, 96.0) * _ui_scale
+	rewards_panel.size = Vector2(178.0, 96.0) * _ui_scale
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
 		animated_panel.modulate.a = 0.0
