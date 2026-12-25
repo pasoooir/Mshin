@@ -21,6 +21,7 @@ var footprint_fill_material: ShaderMaterial
 var footprint_edge_material: StandardMaterial3D
 var footprint_corner_material: StandardMaterial3D
 var confirmation_ring: MeshInstance3D
+var _confirmation_base_scale := Vector3.ONE
 var coverage_preview_root: Node3D
 var coverage_disc: MeshInstance3D
 var coverage_ring: MeshInstance3D
@@ -212,6 +213,7 @@ void fragment() {
 func _update_footprint_geometry(size: Vector2i) -> void:
 	var width := maxf(0.5, float(size.x) * BuildManager.GRID_SIZE)
 	var depth := maxf(0.5, float(size.y) * BuildManager.GRID_SIZE)
+	_confirmation_base_scale = Vector3(width * 0.55, 1.0, depth * 0.55)
 	var fill_plane := footprint_fill.mesh as PlaneMesh
 	fill_plane.size = Vector2(width, depth)
 	var glow_plane := footprint_glow.mesh as PlaneMesh
@@ -282,9 +284,9 @@ func play_placement_confirmation() -> void:
 	ring_color.a = 0.72
 	material.albedo_color = ring_color
 	confirmation_ring.visible = true
-	confirmation_ring.scale = Vector3.ONE * 0.45
+	confirmation_ring.scale = _confirmation_base_scale * 0.45
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(confirmation_ring, "scale", Vector3.ONE * 1.55, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(confirmation_ring, "scale", _confirmation_base_scale * 1.55, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(material, "albedo_color:a", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func _build_smart_guides() -> void:
