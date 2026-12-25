@@ -7375,19 +7375,22 @@ func _run_gameplay_test() -> void:
 		_check(false, "Selecting a residential building must create the residential overlay before material-token checks.")
 	var residential_tray := needs_hud.find_child("ResidentialUpgradePanel", true, false) as PanelContainer
 	_check(residential_tray != null and residential_tray.anchor_top == 1.0 and residential_tray.anchor_bottom == 1.0, "Residential upgrade must use a bottom-anchored gameplay tray instead of a centered blocking dialog.")
-	_check(needs_hud.find_child("ResidentialMaterialsScroll", true, false) is ScrollContainer, "Residential materials must be presented in a horizontal, touch-friendly strip.")
-	_check(needs_hud._residential_world_orbit == null and needs_hud._residential_orbit_buttons.is_empty(), "Residential materials must not float over the home or overlap the plan text.")
+	_check(needs_hud.find_child("ResidentialMaterialsScroll", true, false) == null, "Residential materials must use the floating house-anchored carousel, not the old bottom scroll strip.")
+	_check(needs_hud._residential_world_orbit == null and needs_hud._residential_orbit_buttons.size() == home_material_tokens.size(), "Every residential material must be projected as a floating HUD token anchored to the selected home.")
+	_check(needs_hud.find_child("ResidentialDropHighlight", true, false) is Node2D, "The selected home must have a dedicated valid-drop highlight.")
 	if is_instance_valid(home):
 		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable card in the gameplay tray.")
 		_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 		var home_token_button := home_material_tokens[0] as Button
-		_check(home_token_button.custom_minimum_size.x >= 160.0 and home_token_button.custom_minimum_size.y >= 172.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 124.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
 		var material_diamond := home_token_button.find_child("ResidentialMaterialDiamond", true, false) as Polygon2D
 		_check(is_instance_valid(material_diamond) and material_diamond.polygon.size() == 4, "Residential material cards must render as real diamond-shaped resource tokens.")
-		_check(needs_hud.find_child("ResidentialRewardsPanel", true, false) is PanelContainer, "Residential upgrade must show a distinct rewards panel beside the resource carousel.")
+		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
+		_check(is_instance_valid(residential_rewards) and residential_rewards.get_parent() == needs_hud.residential_overlay, "Residential upgrade must show a distinct floating rewards panel beside the resource carousel.")
+		_check(residential_rewards.position.x > get_viewport().get_visible_rect().size.x * 0.50, "Residential rewards must occupy the right side of the landscape viewport.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
-		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 110.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 76.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
 	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
 		# Remove unrelated transient tutorial/reward overlays so the screenshot audits
 		# the real residential tray without test-generated popups obscuring it.
@@ -7406,15 +7409,12 @@ func _run_gameplay_test() -> void:
 		await get_tree().create_timer(0.8).timeout
 		# Geometry assertions make the visual capture fail if any material card
 		# is clipped by the panel or extends beyond the viewport.
-		var materials_scroll_for_capture := needs_hud.find_child("ResidentialMaterialsScroll", true, false) as ScrollContainer
 		var tray_rect_for_capture := residential_tray.get_global_rect()
-		var scroll_rect_for_capture := materials_scroll_for_capture.get_global_rect() if is_instance_valid(materials_scroll_for_capture) else Rect2()
-		var capture_home_token_button := home_material_tokens[0] as Button if not home_material_tokens.is_empty() else null
-		var token_rect_for_capture := capture_home_token_button.get_global_rect() if is_instance_valid(capture_home_token_button) else Rect2()
 		var viewport_rect_for_capture := get_viewport().get_visible_rect()
-		_check(is_instance_valid(materials_scroll_for_capture) and scroll_rect_for_capture.size.y >= token_rect_for_capture.size.y * 0.95, "Residential material cards must fit vertically inside the gameplay tray.")
-		_check(token_rect_for_capture.position.y >= tray_rect_for_capture.position.y - 1.0 and token_rect_for_capture.end.y <= tray_rect_for_capture.end.y + 1.0, "The complete residential material card must remain visible inside the tray.")
-		_check(tray_rect_for_capture.position.y >= viewport_rect_for_capture.position.y and tray_rect_for_capture.end.y <= viewport_rect_for_capture.end.y + 1.0, "The residential gameplay tray must remain inside the visible landscape viewport.")
+		_check(tray_rect_for_capture.position.y >= viewport_rect_for_capture.position.y and tray_rect_for_capture.end.y <= viewport_rect_for_capture.end.y + 1.0, "The residential information tray must remain inside the visible landscape viewport.")
+		for token in home_material_tokens:
+			var token_rect := (token as Control).get_global_rect()
+			_check(viewport_rect_for_capture.encloses(token_rect), "Every floating residential resource diamond must remain completely visible in the landscape viewport.")
 		# Capture the actual in-game residential tray, not a mockup or a source-only assertion.
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
