@@ -5073,7 +5073,7 @@ func open_residential_panel(building: Building) -> void:
 		upgrade.text = "UPGRADE HOME"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#78D58B"), Color("#B5F1B8")))
 		upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
-	elif not missing_item_id.is_empty() and upgrade_block_reason.is_empty():
+	elif not missing_item_id.is_empty():
 		upgrade.text = "GET MATERIALS"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#F0C65E"), Color("#FFE29A")))
 		upgrade.pressed.connect(_on_residential_material_pressed.bind(building, missing_item_id))
