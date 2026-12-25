@@ -4350,28 +4350,49 @@ func _update_residential_orbit_projection() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var home_world := _residential_building.global_position + Vector3.UP * 0.9
 	var home_screen := camera.unproject_position(home_world)
-	var behind := camera.is_position_behind(home_world)
+	if camera.is_position_behind(home_world):
+		if is_instance_valid(_residential_spotlight):
+			_residential_spotlight.visible = false
+		return
+	if is_instance_valid(_residential_spotlight):
+		_residential_spotlight.visible = true
+		if _residential_spotlight.material is ShaderMaterial:
+			var spotlight_material := _residential_spotlight.material as ShaderMaterial
+			spotlight_material.set_shader_parameter("focus_position", home_screen / viewport_size)
+			spotlight_material.set_shader_parameter("aspect_ratio", viewport_size.x / maxf(1.0, viewport_size.y))
 	var first_button := _residential_orbit_buttons[0] as Control
-	var button_size := first_button.size if is_instance_valid(first_button) else Vector2(124.0, 128.0) * _ui_scale
-	var gap := 8.0 * _ui_scale
-	var total_width := float(_residential_orbit_buttons.size()) * button_size.x + float(maxi(0, _residential_orbit_buttons.size() - 1)) * gap
-	var center_x := viewport_size.x * 0.5
-	var row_y := viewport_size.y * 0.46
-	if not behind and home_screen.y > viewport_size.y * 0.22 and home_screen.y < viewport_size.y * 0.82:
-		center_x = clampf(home_screen.x, total_width * 0.5 + 8.0, viewport_size.x - total_width * 0.5 - 8.0)
-		row_y = clampf(home_screen.y - button_size.y - 34.0 * _ui_scale, 66.0 * _ui_scale, viewport_size.y - button_size.y - 16.0 * _ui_scale)
-	var start_x := center_x - total_width * 0.5
-	for index in range(_residential_orbit_buttons.size()):
+	var button_size := first_button.size if is_instance_valid(first_button) else Vector2(82.0, 88.0) * _ui_scale
+	var count := _residential_orbit_buttons.size()
+	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22)
+	for index in range(count):
 		var button := _residential_orbit_buttons[index] as Control
 		if not is_instance_valid(button):
 			continue
-		var base := Vector2(start_x + float(index) * (button_size.x + gap), row_y)
+		var t := 0.0 if count <= 1 else (float(index) / float(count - 1) - 0.5) * 2.0
+		var base := home_screen + Vector2(t * radius_x, -118.0 * _ui_scale - (1.0 - absf(t)) * 18.0 * _ui_scale) - button_size * 0.5
+		base.x = clampf(base.x, 6.0, viewport_size.x - button_size.x - 6.0)
+		base.y = clampf(base.y, 52.0, viewport_size.y - button_size.y - 8.0)
 		button.set_meta("orbit_base_position", base)
 		button.position = base
 		button.visible = true
+	if is_instance_valid(_residential_title_panel):
+		var title_size := _residential_title_panel.size
+		_residential_title_panel.position = Vector2(
+			clampf(home_screen.x - title_size.x * 0.5, 8.0, viewport_size.x - title_size.x - 8.0),
+			clampf(home_screen.y - 210.0 * _ui_scale, 8.0, viewport_size.y - title_size.y - 8.0)
+		)
+		_residential_title_panel.pivot_offset = title_size * 0.5
+		_residential_title_panel.scale = Vector2.ONE * (1.0 + 0.012 * sin(_residential_carousel_elapsed * 1.7))
+	var reward_x := home_screen.x + 142.0 * _ui_scale
+	if reward_x + 178.0 * _ui_scale > viewport_size.x - 8.0:
+		reward_x = home_screen.x - 142.0 * _ui_scale - 178.0 * _ui_scale
+	reward_x = clampf(reward_x, 8.0, viewport_size.x - 178.0 * _ui_scale - 8.0)
+	var reward_y := clampf(home_screen.y - 70.0 * _ui_scale, 66.0, viewport_size.y - 170.0 * _ui_scale)
 	if is_instance_valid(_residential_rewards_panel):
-		var reward_size := _residential_rewards_panel.size
-		_residential_rewards_panel.position = Vector2(maxf(8.0, viewport_size.x - reward_size.x - 12.0), clampf(viewport_size.y * 0.48, 72.0, viewport_size.y - reward_size.y - 72.0))
+		_residential_rewards_panel.position = Vector2(reward_x, reward_y)
+	if is_instance_valid(_residential_service_panel):
+		var service_y := reward_y + (_residential_rewards_panel.size.y + 7.0 * _ui_scale if is_instance_valid(_residential_rewards_panel) else 160.0 * _ui_scale)
+		_residential_service_panel.position = Vector2(reward_x, service_y)
 	_update_residential_drop_feedback(_residential_drag_pointer if _residential_dragging else Vector2(-10000, -10000))
 
 
@@ -5023,7 +5044,7 @@ func open_residential_panel(building: Building) -> void:
 
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
+		material_button.custom_minimum_size = Vector2(82.0, 88.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = true
@@ -5041,33 +5062,33 @@ func open_residential_panel(building: Building) -> void:
 		material_content.z_index = 2
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(78, 78) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(48, 48) * _ui_scale)
 		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
 		var material_name := Label.new()
 		material_name.text = CityDemandManager.get_item_name(item_id)
 		material_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_name.add_theme_font_size_override("font_size", _popup_font_size(13))
+		material_name.add_theme_font_size_override("font_size", _popup_font_size(10))
 		material_name.add_theme_color_override("font_color", Color("#183B50"))
 		material_content.add_child(material_name)
 		var material_stock := Label.new()
 		material_stock.text = "%d / %d" % [owned, amount]
 		material_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_stock.add_theme_font_size_override("font_size", _popup_font_size(13))
+		material_stock.add_theme_font_size_override("font_size", _popup_font_size(10))
 		material_stock.add_theme_color_override("font_color", Color("#287A49") if owned >= amount else Color("#B34B43"))
 		material_content.add_child(material_stock)
 
 		# Draw a true rhombus behind the upright material artwork and quantity.
 		var diamond := Polygon2D.new()
 		diamond.name = "ResidentialMaterialDiamond"
-		diamond.polygon = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale])
+		diamond.polygon = PackedVector2Array([Vector2(41, 0) * _ui_scale, Vector2(82, 44) * _ui_scale, Vector2(41, 88) * _ui_scale, Vector2(0, 44) * _ui_scale])
 		diamond.color = Color("#E7F1F7") if owned < amount else Color("#E4F4E8")
 		diamond.z_index = -1
 		material_button.add_child(diamond)
 		var diamond_outline := Line2D.new()
 		diamond_outline.name = "ResidentialMaterialDiamondGlow"
-		diamond_outline.points = PackedVector2Array([Vector2(62, 0) * _ui_scale, Vector2(124, 64) * _ui_scale, Vector2(62, 128) * _ui_scale, Vector2(0, 64) * _ui_scale, Vector2(62, 0) * _ui_scale])
+		diamond_outline.points = PackedVector2Array([Vector2(41, 0) * _ui_scale, Vector2(82, 44) * _ui_scale, Vector2(41, 88) * _ui_scale, Vector2(0, 44) * _ui_scale, Vector2(41, 0) * _ui_scale])
 		diamond_outline.width = 3.0 * _ui_scale
 		diamond_outline.default_color = Color("#80B9D2") if owned < amount else Color("#73C98D")
 		diamond_outline.antialiased = true
@@ -5237,7 +5258,7 @@ func open_residential_panel(building: Building) -> void:
 			_residential_orbit_buttons.append(card)
 			card.set_meta("orbit_base_position", Vector2.ZERO)
 		if is_instance_valid(card):
-			card.custom_minimum_size = Vector2(124.0, 128.0) * _ui_scale
+			card.custom_minimum_size = Vector2(82.0, 88.0) * _ui_scale
 			card.size = card.custom_minimum_size
 	if is_instance_valid(materials_scroll):
 		content_row.remove_child(materials_scroll)
@@ -5245,7 +5266,7 @@ func open_residential_panel(building: Building) -> void:
 	if is_instance_valid(rewards_panel):
 		content_row.remove_child(rewards_panel)
 		residential_overlay.add_child(rewards_panel)
-		rewards_panel.custom_minimum_size = Vector2(188.0, 154.0) * _ui_scale
+		rewards_panel.custom_minimum_size = Vector2(178.0, 154.0) * _ui_scale
 		rewards_panel.size = rewards_panel.custom_minimum_size
 		rewards_panel.z_index = 32
 	# Keep only the compact home identity strip at the bottom; the resources,
