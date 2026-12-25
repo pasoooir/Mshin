@@ -5415,7 +5415,8 @@ func open_residential_panel(building: Building) -> void:
 		if child == rewards_heading or child == population_reward or child == coins_reward or child == xp_reward:
 			continue
 		if child.name == "ResidentialMaterialProgress" or child.name == "ResidentialPlanStatus":
-			child.visible = false
+			progress_column.remove_child(child)
+			child.queue_free()
 			continue
 		progress_column.remove_child(child)
 		service_column.add_child(child)
