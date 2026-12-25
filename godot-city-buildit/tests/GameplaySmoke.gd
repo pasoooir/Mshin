@@ -7399,6 +7399,8 @@ func _run_gameplay_test() -> void:
 				reward_child_diagnostics.append("%s visible=%s min=%s" % [reward_leaf.name, reward_leaf.visible, str(reward_leaf.get_combined_minimum_size())])
 		print("[GameplaySmoke] Residential rewards rendered size=", residential_rewards.size, " minimum=", residential_rewards.get_combined_minimum_size(), " children=", reward_child_diagnostics, " scale=", needs_hud._ui_scale)
 		_check(residential_rewards.size.y <= 150.0, "The rendered rewards card must stay compact, not only declare a small minimum height.")
+		_check(residential_rewards.size.x >= 184.0, "Residential rewards must retain enough width for all three reward values and the heading.")
+		_check(residential_services.size.x >= 184.0, "Residential service demand must retain enough width for its status and action button.")
 		var residential_card_count := 0
 		for card_variant in needs_hud._residential_orbit_buttons:
 			var residential_card := card_variant as Control
