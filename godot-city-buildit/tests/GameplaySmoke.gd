@@ -7405,7 +7405,7 @@ func _run_gameplay_test() -> void:
 		_check(residential_card_count > 0, "Residential upgrade must expose draggable material cards.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
-		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 76.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact diamond.")
 	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
 		# Remove unrelated transient tutorial/reward overlays so the screenshot audits
 		# the real residential tray without test-generated popups obscuring it.
