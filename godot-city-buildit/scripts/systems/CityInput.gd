@@ -54,8 +54,20 @@ func _ready() -> void:
 		road_system.road_mode_changed.connect(_on_road_mode_changed)
 		if road_system.is_road_mode:
 			call_deferred("_show_idle_road_preview")
-	if OS.has_feature("web") and bool(JavaScriptBridge.eval("window.parent && window.parent.__mshin_drag_preview_acceptance === true")):
-		call_deferred("_prepare_drag_preview_acceptance")
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("window.parent && (window.parent.location.hostname === '127.0.0.1' || window.parent.location.hostname === 'localhost')")):
+		call_deferred("_watch_drag_preview_acceptance")
+
+
+func _watch_drag_preview_acceptance() -> void:
+	# Poll only on the local CI host. The acceptance page raises this flag after
+	# the real authenticated city has finished loading; production never polls.
+	for attempt in 240:
+		if not is_inside_tree():
+			return
+		if bool(JavaScriptBridge.eval("window.parent && window.parent.__mshin_drag_preview_acceptance === true")):
+			await _prepare_drag_preview_acceptance()
+			return
+		await get_tree().create_timer(0.25).timeout
 
 
 func _prepare_drag_preview_acceptance() -> void:
@@ -100,11 +112,6 @@ func _prepare_drag_preview_acceptance() -> void:
 	var definition: Dictionary = BuildManager.building_types[preview_type]
 	var valid := found_valid_plot and BuildManager.can_place_at_world(chosen_origin, preview_type, 0)
 	ghost.show_at_world_origin(chosen_origin, footprint, valid, definition, 0.0)
-	if found_valid_plot:
-		var center := Vector3(chosen_origin.x + float(footprint.x) * BuildManager.GRID_SIZE * 0.5, 0.0, chosen_origin.y + float(footprint.y) * BuildManager.GRID_SIZE * 0.5)
-		var camera_rig = scene.get_node_or_null("CameraRig")
-		if is_instance_valid(camera_rig) and camera_rig.has_method("focus_on"):
-			camera_rig.call("focus_on", center, 18.0)
 	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_ready = true;" % ("true" if valid else "false"))
 
 func _on_road_mode_changed(active: bool) -> void:
