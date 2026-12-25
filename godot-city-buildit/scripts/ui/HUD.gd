@@ -2091,6 +2091,11 @@ func _set_residential_focus_mode(enabled: bool) -> void:
 	_residential_focus_mode = enabled
 	if is_instance_valid(_building_notification_layer) and _building_notification_layer.has_method("set_residential_focus_mode"):
 		_building_notification_layer.call("set_residential_focus_mode", enabled)
+	# Suppress rotating citizen complaints/hints while the player is choosing
+	# residential upgrade materials. Restore them when the panel closes.
+	var citizen_feedback := get_tree().current_scene.get_node_or_null("CitizenFeedback") if get_tree().current_scene else null
+	if is_instance_valid(citizen_feedback) and citizen_feedback.has_method("set_residential_focus_mode"):
+		citizen_feedback.call("set_residential_focus_mode", enabled)
 	if is_instance_valid(service_warning_panel):
 		var warning_data: Dictionary = HappinessManager.get_city_service_warnings()
 		service_warning_panel.visible = not str(warning_data.get("summary", "")).is_empty() and not enabled
