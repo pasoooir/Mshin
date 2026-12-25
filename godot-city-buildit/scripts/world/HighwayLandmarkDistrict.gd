@@ -14,7 +14,10 @@ const DISTRICT_CENTER := Vector3(-164.0, 0.0, 4.0)
 const DISTRICT_HALF_EXTENTS := Vector2(48.0, 66.0)
 const BILLBOARD_POSITION := Vector3(-127.0, 0.0, 42.0)
 const TOWER_ASSET_TYPES := ["la_glass_tower", "la_dome_tower", "la_office_tower"]
-const TOWER_SCALES := [5.2, 4.8, 5.5]
+# These are system-generated showcase props, not player buildings. Keep their
+# silhouettes recognisable while bringing them closer to the scale of the
+# player's starter-city buildings. Preserve each model's aspect ratio.
+const TOWER_SCALES := [2.4, 2.2, 2.5]
 const TOWER_Z_OFFSETS := [-28.0, 0.0, 28.0]
 
 
