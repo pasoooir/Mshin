@@ -5424,7 +5424,10 @@ func open_residential_panel(building: Building) -> void:
 	service_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	service_panel.size = service_panel.get_combined_minimum_size()
 	rewards_panel.custom_minimum_size = Vector2(178.0, 96.0) * _ui_scale
+	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	rewards_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	rewards_panel.size = Vector2(178.0, 96.0) * _ui_scale
+	rewards_panel.clip_contents = true
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
 		animated_panel.modulate.a = 0.0
