@@ -1538,7 +1538,7 @@ for contract in ["func begin_move(", "func can_move_to(", "func preview_move_at(
 for contract in ["LONG_PRESS_SECONDS", "_begin_move_from_screen(", "_update_move_from_screen(", "BuildManager.finish_move()", "BuildManager.cancel_move()"]:
     if contract not in city_input_source:
         errors.append(f"Mouse/touch Move input contract is missing: {contract}")
-for contract in ["func set_move_preview(", "func _apply_move_transparency(", "TRANSPARENCY_ALPHA", "position.y = 0.55", "Color(0.20, 1.0, 0.36, 0.95)", "Color(1.0, 0.16, 0.12, 0.95)"]:
+for contract in ["func set_move_preview(", "func _apply_move_transparency(", "TRANSPARENCY_ALPHA", "position.y = 0.55", "FootprintFill", "FootprintCorner", "Color(0.20, 0.92, 0.72, 0.82)", "Color(1.0, 0.38, 0.24, 0.82)"]:
     if contract not in move_building_source:
         errors.append(f"Building move highlight contract is missing: {contract}")
 if "var was_moving: bool = BuildManager.is_moving" not in hud_source or "BuildManager.cancel_move()" not in hud_source:
