@@ -4836,7 +4836,7 @@ func open_residential_panel(building: Building) -> void:
 	residential_overlay.add_child(shade)
 
 	var viewport_size := get_viewport().get_visible_rect().size
-	var tray_height := clampf(viewport_size.y * 0.34, 214.0, 258.0)
+	var tray_height := clampf(viewport_size.y * 0.46 / maxf(_ui_scale, 0.62), 280.0, 360.0)
 	var tray := PanelContainer.new()
 	tray.name = "ResidentialUpgradePanel"
 	tray.anchor_left = 0.025
