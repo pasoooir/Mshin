@@ -81,9 +81,13 @@ func _ready() -> void:
 		"uniform float darkness",
 		"ResidentialZoneLevel",
 		"ResidentialServiceDemandPanel",
-		"set_shader_parameter(\"focus_position\", home_screen / viewport_size)",
+		"uniform vec2 focus_radius",
+		"set_shader_parameter(\"focus_position\", focus_center / viewport_size)",
+		"set_shader_parameter(\"softness\", 0.28)",
+		"ResidentialRewardValues",
+		"_residential_touch_drag_active",
 		"func _residential_floating_style()",
-		"Vector2(124.0, 128.0) * _ui_scale"
+		"Vector2(112.0, 116.0) * _ui_scale"
 	]:
 		if not hud_source.contains(residential_contract):
 			push_error("[VisualPresentationSmoke] Focused residential upgrade composition is missing: " + residential_contract)

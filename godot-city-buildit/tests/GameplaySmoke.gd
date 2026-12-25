@@ -7382,20 +7382,66 @@ func _run_gameplay_test() -> void:
 		_check(home_material_tokens.size() == ProductionManager.get_upgrade_requirements(home.upgrade_stage).size(), "Every residential upgrade material must have a tappable card in the gameplay tray.")
 		_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 		var home_token_button := home_material_tokens[0] as Button
-		_check(home_token_button.custom_minimum_size.x >= 120.0 and home_token_button.custom_minimum_size.y >= 124.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		_check(home_token_button.custom_minimum_size.x >= 108.0 and home_token_button.custom_minimum_size.y >= 112.0, "Residential material diamond hit targets must remain comfortably tappable on mobile.")
 		var material_diamond := home_token_button.find_child("ResidentialMaterialDiamond", true, false) as Polygon2D
 		_check(is_instance_valid(material_diamond) and material_diamond.polygon.size() == 4, "Residential material cards must render as real diamond-shaped resource tokens.")
 		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
 		_check(is_instance_valid(residential_rewards) and residential_rewards.get_parent() == needs_hud.residential_overlay, "Residential upgrade must show a distinct floating rewards panel beside the resource carousel.")
 		_check(residential_rewards.position.x > get_viewport().get_visible_rect().size.x * 0.50, "Residential rewards must occupy the right side of the landscape viewport.")
-		_check(residential_rewards.custom_minimum_size.y <= 110.0 * needs_hud._ui_scale + 1.0, "Residential rewards must remain a compact card instead of expanding into a tall action panel.")
+		_check(residential_rewards.custom_minimum_size.y <= 130.0 * needs_hud._ui_scale + 1.0, "Residential rewards must remain a compact card instead of expanding into a tall action panel.")
 		var residential_services := needs_hud.find_child("ResidentialServiceDemandPanel", true, false) as PanelContainer
 		_check(is_instance_valid(residential_services) and residential_services.get_parent() == needs_hud.residential_overlay, "Residential service demand must appear as a separate floating card.")
 		var residential_upgrade_action := residential_services.find_child("ResidentialUpgradeButton", true, false) as Button
 		_check(is_instance_valid(residential_upgrade_action) and residential_upgrade_action.get_parent().get_parent() == residential_services, "The upgrade action must remain accessible inside the lower service card.")
+		var reward_child_diagnostics: Array[String] = []
+		for reward_child in residential_rewards.get_children():
+			for reward_leaf in reward_child.get_children():
+				reward_child_diagnostics.append("%s visible=%s min=%s" % [reward_leaf.name, reward_leaf.visible, str(reward_leaf.get_combined_minimum_size())])
+		print("[GameplaySmoke] Residential rewards rendered size=", residential_rewards.size, " minimum=", residential_rewards.get_combined_minimum_size(), " children=", reward_child_diagnostics, " scale=", needs_hud._ui_scale)
+		_check(residential_rewards.size.y <= 150.0, "The rendered rewards card must stay compact, not only declare a small minimum height.")
+		_check(residential_rewards.size.x >= 236.0, "Residential rewards must retain enough width for all three reward values and the heading.")
+		_check(residential_services.size.x >= 236.0, "Residential service demand must retain enough width for its status and action button.")
+		var residential_viewport_size := needs_hud.get_viewport().get_visible_rect().size
+		_check(residential_rewards.get_global_rect().end.x <= residential_viewport_size.x + 1.0, "Residential rewards must stay fully inside the right edge of the landscape viewport.")
+		_check(residential_services.get_global_rect().end.x <= residential_viewport_size.x + 1.0, "Residential service demand must stay fully inside the right edge of the landscape viewport.")
+		var residential_card_count := 0
+		for card_variant in needs_hud._residential_orbit_buttons:
+			var residential_card := card_variant as Control
+			if not is_instance_valid(residential_card):
+				continue
+			residential_card_count += 1
+			_check(str(residential_card.get_meta("residential_item_id", "")).length() > 0 and int(residential_card.get_meta("residential_required_amount", 0)) > 0, "Every residential material card must expose item and quantity metadata to the native touch-drag handler.")
+			_check(not residential_card.get_global_rect().intersects(residential_rewards.get_global_rect()), "Residential rewards must not cover any required material diamond.")
+		_check(residential_card_count > 0, "Residential upgrade must expose draggable material cards.")
+		if residential_card_count > 0:
+			var drag_card := needs_hud._residential_orbit_buttons[0] as Button
+			var touch_down := InputEventScreenTouch.new()
+			touch_down.index = 91
+			touch_down.pressed = true
+			touch_down.position = drag_card.get_global_rect().get_center()
+			needs_hud._input(touch_down)
+			_check(needs_hud._residential_touch_drag_active and needs_hud._residential_touch_drag_index == 91, "Touch-down on a material diamond must reserve its pointer for the complete drag session.")
+			var touch_move := InputEventScreenDrag.new()
+			touch_move.index = 91
+			touch_move.position = touch_down.position + Vector2(32.0, 0.0)
+			needs_hud._input(touch_move)
+			_check(needs_hud._residential_dragging and is_instance_valid(needs_hud._residential_drag_preview), "Native mobile touch movement must create a visible residential material drag preview.")
+			var touch_cancel := InputEventScreenTouch.new()
+			touch_cancel.index = 91
+			touch_cancel.pressed = false
+			touch_cancel.canceled = true
+			touch_cancel.position = touch_move.position
+			needs_hud._input(touch_cancel)
+			_check(not needs_hud._residential_dragging and not is_instance_valid(needs_hud._residential_drag_preview), "Canceling a native residential drag must clean up its preview and state.")
+			var invalid_drop_item := str(drag_card.get_meta("residential_item_id", ""))
+			var invalid_drop_amount := int(drag_card.get_meta("residential_required_amount", 0))
+			needs_hud._start_residential_drag_preview(drag_card, invalid_drop_item)
+			_check(needs_hud._residential_dragging and is_instance_valid(needs_hud._residential_drag_preview), "Residential drag preview must be active before testing an unavailable drop target.")
+			needs_hud._complete_residential_material_drop(null, invalid_drop_item, invalid_drop_amount, Vector2.ZERO)
+			_check(not needs_hud._residential_dragging and not is_instance_valid(needs_hud._residential_drag_preview) and needs_hud._residential_drag_item_id.is_empty(), "An unavailable residential drop target must clear the preview and all drag state.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
-		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 76.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
+		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact diamond.")
 	if OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") == "1":
 		# Remove unrelated transient tutorial/reward overlays so the screenshot audits
 		# the real residential tray without test-generated popups obscuring it.
