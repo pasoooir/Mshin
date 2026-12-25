@@ -7393,7 +7393,11 @@ func _run_gameplay_test() -> void:
 		_check(is_instance_valid(residential_services) and residential_services.get_parent() == needs_hud.residential_overlay, "Residential service demand must appear as a separate floating card.")
 		var residential_upgrade_action := residential_services.find_child("ResidentialUpgradeButton", true, false) as Button
 		_check(is_instance_valid(residential_upgrade_action) and residential_upgrade_action.get_parent().get_parent() == residential_services, "The upgrade action must remain accessible inside the lower service card.")
-		print("[GameplaySmoke] Residential rewards rendered size=", residential_rewards.size, " minimum=", residential_rewards.get_combined_minimum_size(), " scale=", needs_hud._ui_scale)
+		var reward_child_diagnostics: Array[String] = []
+		for reward_child in residential_rewards.get_children():
+			for reward_leaf in reward_child.get_children():
+				reward_child_diagnostics.append("%s visible=%s min=%s" % [reward_leaf.name, reward_leaf.visible, str(reward_leaf.get_combined_minimum_size())])
+		print("[GameplaySmoke] Residential rewards rendered size=", residential_rewards.size, " minimum=", residential_rewards.get_combined_minimum_size(), " children=", reward_child_diagnostics, " scale=", needs_hud._ui_scale)
 		_check(residential_rewards.size.y <= 150.0, "The rendered rewards card must stay compact, not only declare a small minimum height.")
 		var residential_card_count := 0
 		for card_variant in needs_hud._residential_orbit_buttons:
