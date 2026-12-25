@@ -30,6 +30,7 @@ var smart_guide_x: MeshInstance3D
 var smart_guide_z: MeshInstance3D
 var _target_position := Vector3.ZERO
 var _target_rotation := 0.0
+var _local_footprint_size := Vector2i(2, 2)
 var _has_target := false
 var _elapsed := 0.0
 var _hide_tween: Tween
@@ -308,9 +309,9 @@ func set_smart_guides(data: Dictionary) -> void:
 	smart_guide_x.visible = bool(data.get("guide_x", false))
 	smart_guide_z.visible = bool(data.get("guide_z", false))
 	if smart_guide_x.visible:
-		smart_guide_x.position = Vector3(-0.5, 0.09, 0.0)
+		smart_guide_x.position = Vector3(-float(_local_footprint_size.x) * BuildManager.GRID_SIZE * 0.5, 0.09, 0.0)
 	if smart_guide_z.visible:
-		smart_guide_z.position = Vector3(0.0, 0.09, -0.5)
+		smart_guide_z.position = Vector3(0.0, 0.09, -float(_local_footprint_size.y) * BuildManager.GRID_SIZE * 0.5)
 
 func _build_coverage_preview() -> void:
 	coverage_preview_root = Node3D.new()
@@ -398,10 +399,15 @@ func show_at_world_origin(origin: Vector2, size: Vector2i, valid: bool = true, d
 		return
 	if footprint_root == null:
 		return
+	if is_instance_valid(_hide_tween):
+		_hide_tween.kill()
+		_hide_tween = null
+	scale = Vector3.ONE
 	if not definition.is_empty():
 		set_building_definition(definition, rotation_y)
 	var rotated := posmod(roundi(rotation_y / (PI * 0.5)), 2) == 1
 	var local_size := Vector2i(size.y, size.x) if rotated else size
+	_local_footprint_size = local_size
 	_update_footprint_geometry(local_size)
 	_target_position = Vector3(origin.x + float(size.x) * BuildManager.GRID_SIZE * 0.5, 0.0, origin.y + float(size.y) * BuildManager.GRID_SIZE * 0.5)
 	_target_rotation = rotation_y
@@ -426,7 +432,7 @@ func hide_ghost() -> void:
 	if is_instance_valid(_hide_tween):
 		_hide_tween.kill()
 	_hide_tween = create_tween()
-	_hide_tween.tween_property(self, "scale", Vector3.ONE * 0.94, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_hide_tween.tween_property(self, "scale", Vector3.ONE * 0.94, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_hide_tween.tween_callback(func():
 		visible = false
 		scale = Vector3.ONE
