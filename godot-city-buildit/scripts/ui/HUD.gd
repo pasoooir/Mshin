@@ -163,6 +163,9 @@ var _residential_drag_trail: Line2D = null
 var _residential_drop_highlight: Node2D = null
 var _residential_drop_ring: Line2D = null
 var _residential_rewards_panel: PanelContainer = null
+var _residential_service_panel: PanelContainer = null
+var _residential_title_panel: PanelContainer = null
+var _residential_spotlight: ColorRect = null
 var _residential_material_cards: Array[Control] = []
 var _residential_carousel_elapsed: float = 0.0
 var _residential_building: Building = null
@@ -4892,10 +4895,16 @@ func open_residential_panel(building: Building) -> void:
 	# Keep the selected home visible and make the upgrade interaction feel like
 	# a premium city-builder resource carousel rather than a paperwork dialog.
 	var shade := ColorRect.new()
-	shade.name = "ResidentialUpgradeBackdrop"
+	shade.name = "ResidentialSpotlightOverlay"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.008, 0.018, 0.028, 0.10)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spotlight_shader := Shader.new()
+	spotlight_shader.code = "shader_type canvas_item;\nuniform vec2 focus_position = vec2(0.5, 0.5);\nuniform float focus_radius = 0.17;\nuniform float softness = 0.16;\nuniform float darkness = 0.0;\nuniform float aspect_ratio = 1.777;\nvoid fragment() {\n vec2 delta = UV - focus_position;\n delta.x *= aspect_ratio;\n float d = length(delta);\n float mask = smoothstep(focus_radius, focus_radius + softness, d);\n COLOR = vec4(0.006, 0.012, 0.022, mask * darkness);\n}"
+	var spotlight_material := ShaderMaterial.new()
+	spotlight_material.shader = spotlight_shader
+	spotlight_material.set_shader_parameter("darkness", 0.0)
+	_residential_spotlight = shade
+	shade.material = spotlight_material
 	residential_overlay.add_child(shade)
 
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -5412,16 +5421,29 @@ func _complete_residential_material_drop(home: Building, item_id: String, requir
 
 
 func _residential_rewards_style() -> StyleBoxFlat:
+	return _residential_floating_style()
+
+func _residential_floating_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.105, 0.16, 0.94)
-	style.border_color = Color("#4C7890")
+	style.bg_color = Color(0.035, 0.065, 0.09, 0.80)
+	style.border_color = Color(0.82, 0.91, 0.98, 0.20)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(14)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+	style.set_corner_radius_all(12)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	style.shadow_size = 9
+	style.shadow_offset = Vector2(0, 4)
+	style.content_margin_left = 9
+	style.content_margin_right = 9
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
 	return style
+
+func _set_residential_spotlight_darkness(value: float) -> void:
+	if not is_instance_valid(_residential_spotlight):
+		return
+	var spotlight_material := _residential_spotlight.material as ShaderMaterial
+	if is_instance_valid(spotlight_material):
+		spotlight_material.set_shader_parameter("darkness", value)
 
 
 func _residential_diamond_hit_style() -> StyleBoxFlat:
