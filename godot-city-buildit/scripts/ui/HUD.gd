@@ -5269,20 +5269,78 @@ func open_residential_panel(building: Building) -> void:
 		rewards_panel.custom_minimum_size = Vector2(178.0, 154.0) * _ui_scale
 		rewards_panel.size = rewards_panel.custom_minimum_size
 		rewards_panel.z_index = 32
-	# Keep only the compact home identity strip at the bottom; the resources,
-	# rewards and upgrade action now frame the selected home in the city view.
+	# The old full-width tray is retained only as a hidden action host. The
+	# visible composition is a compact tag, material arc and two stacked cards.
 	content_row.visible = false
-	tray.offset_top = -112.0 * _ui_scale - 12.0
-	tray.offset_bottom = -12.0
+	tray.visible = false
+
+	var title_panel := PanelContainer.new()
+	title_panel.name = "ResidentialZoneTag"
+	title_panel.add_theme_stylebox_override("panel", _residential_floating_style())
+	title_panel.z_index = 34
+	title_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	title_panel.add_child(title_row)
+	var zone_title := Label.new()
+	zone_title.name = "ResidentialZoneLevel"
+	zone_title.text = "Residential Zone – Lvl. %d/6" % stage
+	zone_title.add_theme_font_size_override("font_size", _popup_font_size(13))
+	zone_title.add_theme_color_override("font_color", Color("#F3F8FC"))
+	title_row.add_child(zone_title)
+	var close_floating := Button.new()
+	close_floating.name = "ResidentialZoneClose"
+	close_floating.text = "×"
+	close_floating.custom_minimum_size = Vector2(28, 28) * _ui_scale
+	close_floating.add_theme_font_size_override("font_size", _popup_font_size(21))
+	close_floating.add_theme_color_override("font_color", Color("#FFFFFF"))
+	close_floating.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	close_floating.pressed.connect(_close_residential_panel)
+	title_row.add_child(close_floating)
+	residential_overlay.add_child(title_panel)
+	_residential_title_panel = title_panel
+
+	var service_panel := PanelContainer.new()
+	service_panel.name = "ResidentialServiceDemandPanel"
+	service_panel.custom_minimum_size = Vector2(178.0, 0.0) * _ui_scale
+	service_panel.add_theme_stylebox_override("panel", _residential_floating_style())
+	service_panel.z_index = 32
+	service_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var service_column := VBoxContainer.new()
+	service_column.add_theme_constant_override("separation", 4)
+	service_panel.add_child(service_column)
+	var service_heading := Label.new()
+	service_heading.text = "SERVICE DEMAND"
+	service_heading.add_theme_font_size_override("font_size", _popup_font_size(11))
+	service_heading.add_theme_color_override("font_color", Color("#F7D77B"))
+	service_column.add_child(service_heading)
+	var service_statuses: Array = building.get_residential_upgrade_service_status()
+	if service_statuses.is_empty():
+		var service_note := Label.new()
+		service_note.text = "No additional services required yet"
+		service_note.add_theme_font_size_override("font_size", _popup_font_size(10))
+		service_note.add_theme_color_override("font_color", Color("#D9E7EF"))
+		service_column.add_child(service_note)
+	else:
+		for service in service_statuses:
+			var service_line := Label.new()
+			service_line.name = "ResidentialService_" + str(service.get("group", "service"))
+			service_line.text = "%s  %s" % [str(service.get("label", "Service")), ("✓" if bool(service.get("served", false)) else "—")]
+			service_line.add_theme_font_size_override("font_size", _popup_font_size(10))
+			service_line.add_theme_color_override("font_color", Color("#A9E8B8") if bool(service.get("served", false)) else Color("#F1C18D"))
+			service_column.add_child(service_line)
+	residential_overlay.add_child(service_panel)
+	_residential_service_panel = service_panel
+
+	for animated_panel in [title_panel, rewards_panel, service_panel]:
+		animated_panel.modulate.a = 0.0
+		var fade := animated_panel.create_tween()
+		fade.tween_property(animated_panel, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_ensure_residential_drop_highlight()
 	_update_residential_orbit_projection()
-
-	for service in building.get_residential_upgrade_service_status():
-		var hidden_service := Label.new()
-		hidden_service.name = "ResidentialService_" + str(service.get("group", "service"))
-		hidden_service.text = str(service.get("label", "Service")) + ": " + ("COVERED" if bool(service.get("served", false)) else "NOT COVERED")
-		hidden_service.visible = false
-		layout.add_child(hidden_service)
+	if is_instance_valid(_residential_spotlight):
+		var spotlight_tween := create_tween()
+		spotlight_tween.tween_method(_set_residential_spotlight_darkness, 0.0, 0.72, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _update_residential_material_carousel(delta: float) -> void:
@@ -5294,11 +5352,11 @@ func _update_residential_material_carousel(delta: float) -> void:
 		if not is_instance_valid(card):
 			continue
 		card.pivot_offset = card.size * 0.5
-		var phase := _residential_carousel_elapsed * 0.72 + float(index) * 0.62
+		var phase := _residential_carousel_elapsed * 0.58 + float(index) * 0.62
 		var base: Vector2 = card.get_meta("orbit_base_position", card.position)
-		card.position = base + Vector2(0.0, sin(phase * 1.8) * 4.0 * _ui_scale)
-		# Horizontal squash simulates a gentle turn around the vertical axis.
-		card.scale = Vector2(0.82 + 0.18 * absf(cos(phase)), 1.0 + 0.012 * sin(phase * 2.0))
+		card.position = base + Vector2(0.0, sin(phase * 1.7) * 3.2 * _ui_scale)
+		var breathe := 1.0 + 0.025 * sin(phase * 2.0)
+		card.scale = Vector2((0.82 + 0.18 * absf(cos(phase))) * breathe, breathe)
 
 
 
@@ -5781,6 +5839,11 @@ func _get_residential_utility_load_preview(building: Building) -> String:
 
 
 func _close_residential_panel() -> void:
+	_set_residential_spotlight_darkness(0.0)
+	_residential_spotlight = null
+	_residential_title_panel = null
+	_residential_service_panel = null
+	_residential_rewards_panel = null
 	_restore_camera_focus()
 	_residential_building = null
 	_residential_drag_item_id = ""
