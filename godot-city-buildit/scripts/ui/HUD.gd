@@ -4356,7 +4356,7 @@ func _update_residential_orbit_projection() -> void:
 	var row_y := viewport_size.y * 0.46
 	if not behind and home_screen.y > viewport_size.y * 0.22 and home_screen.y < viewport_size.y * 0.82:
 		center_x = clampf(home_screen.x, total_width * 0.5 + 8.0, viewport_size.x - total_width * 0.5 - 8.0)
-		row_y = clampf(home_screen.y - button_size.y - 34.0 * _ui_scale, viewport_size.y * 0.20, viewport_size.y * 0.68)
+		row_y = clampf(home_screen.y - button_size.y - 34.0 * _ui_scale, 66.0 * _ui_scale, viewport_size.y - button_size.y - 16.0 * _ui_scale)
 	var start_x := center_x - total_width * 0.5
 	for index in range(_residential_orbit_buttons.size()):
 		var button := _residential_orbit_buttons[index] as Control
@@ -5245,6 +5245,7 @@ func open_residential_panel(building: Building) -> void:
 	tray.offset_top = -112.0 * _ui_scale - 12.0
 	tray.offset_bottom = -12.0
 	_ensure_residential_drop_highlight()
+	_update_residential_orbit_projection()
 
 	for service in building.get_residential_upgrade_service_status():
 		var hidden_service := Label.new()
