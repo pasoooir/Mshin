@@ -76,6 +76,11 @@ func _ready() -> void:
 		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	for residential_contract in [
+		"_set_residential_focus_mode(true)",
+		"service_warning_panel.visible = not summary.is_empty() and not _residential_focus_mode",
+		"set_residential_focus_mode(enabled: bool)",
+		"button.visible = not _residential_focus_mode",
+
 		"ResidentialSpotlightOverlay",
 		"uniform vec2 focus_position",
 		"uniform float darkness",
