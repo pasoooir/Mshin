@@ -6723,7 +6723,7 @@ func _test_tutorial_guide_contract() -> void:
 						await get_tree().process_frame
 						await get_tree().process_frame
 						guide._update_finger_pointer()
-						if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1":
+						if OS.get_environment("MSHIN_CAPTURE_FACTORY_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_STORE_PANEL") != "1" and OS.get_environment("MSHIN_CAPTURE_RESIDENTIAL_PANEL") != "1":
 							_check(_finger_points_to_control(finger, small_house_button), "After opening Residential, the finger must move to the actual Small House catalog card.")
 						await _tap_native_control(small_house_button)
 						_check(hud.catalog_info_panel.visible, "A real touch on the Small House catalog item must open its information card.")
@@ -7391,10 +7391,13 @@ func _run_gameplay_test() -> void:
 		if is_instance_valid(needs_hud._unlock_advisor_root):
 			needs_hud._unlock_advisor_root.queue_free()
 			needs_hud._unlock_advisor_root = null
-		var level_up_overlay := needs_hud.find_child("LevelUpCelebration", true, false)
+		var level_up_overlay := get_tree().current_scene.find_child("LevelUpCelebration", true, false)
 		if is_instance_valid(level_up_overlay):
 			level_up_overlay.queue_free()
-		var citizen_bubbles := needs_hud.find_child("CitizenFeedbackBubbles", true, false) as CanvasItem
+		var building_notifications := get_tree().current_scene.find_child("BuildingNotificationLayer", true, false) as CanvasItem
+		if is_instance_valid(building_notifications):
+			building_notifications.visible = false
+		var citizen_bubbles := get_tree().current_scene.find_child("CitizenFeedbackBubbles", true, false) as CanvasItem
 		if is_instance_valid(citizen_bubbles):
 			citizen_bubbles.visible = false
 		await get_tree().create_timer(0.8).timeout
