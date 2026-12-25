@@ -174,6 +174,13 @@ func _ready() -> void:
 			push_error("[VisualPresentationSmoke] Western motorway landmark implementation is missing: " + landmark_contract)
 			get_tree().quit(1)
 			return
+	# The system-generated highway showcase towers must stay at the reduced,
+	# uniform scale and keep their original ground positions. Player-built assets
+	# are not touched by this presentation-only district setting.
+	if HighwayLandmarkDistrictScript.TOWER_SCALES != [2.4, 2.2, 2.5] or HighwayLandmarkDistrictScript.TOWER_Z_OFFSETS != [-28.0, 0.0, 28.0]:
+		push_error("[VisualPresentationSmoke] System showcase towers must retain the reduced scale and original spacing")
+		get_tree().quit(1)
+		return
 	if landmark_source.contains("StylizedFoliageSystem") or landmark_source.contains("LandmarkLowPolyFoliage") or landmark_source.contains("_build_landscaping"):
 		push_error("[VisualPresentationSmoke] Landmark district must not generate vegetation meshes")
 		get_tree().quit(1)
