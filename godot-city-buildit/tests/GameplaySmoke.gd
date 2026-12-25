@@ -7394,7 +7394,7 @@ func _run_gameplay_test() -> void:
 		var level_up_overlay := needs_hud.find_child("LevelUpCelebration", true, false)
 		if is_instance_valid(level_up_overlay):
 			level_up_overlay.queue_free()
-		var citizen_bubbles := needs_hud.find_child("CitizenFeedbackBubbles", true, false)
+		var citizen_bubbles := needs_hud.find_child("CitizenFeedbackBubbles", true, false) as CanvasItem
 		if is_instance_valid(citizen_bubbles):
 			citizen_bubbles.visible = false
 		await get_tree().create_timer(0.8).timeout
