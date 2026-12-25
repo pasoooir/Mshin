@@ -75,12 +75,20 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	var building_notification_source := FileAccess.get_file_as_string("res://scripts/ui/BuildingNotificationLayer.gd")
+	for notification_contract in [
+		"func set_residential_focus_mode(enabled: bool)",
+		"button.visible = not _residential_focus_mode",
+		"anchor.visible = not _residential_focus_mode",
+		"if _residential_focus_mode:"
+	]:
+		if not building_notification_source.contains(notification_contract):
+			push_error("[VisualPresentationSmoke] Residential focus must suppress unrelated building alerts: " + notification_contract)
+			get_tree().quit(1)
+			return
 	for residential_contract in [
 		"_set_residential_focus_mode(true)",
 		"service_warning_panel.visible = not summary.is_empty() and not _residential_focus_mode",
-		"set_residential_focus_mode(enabled: bool)",
-		"button.visible = not _residential_focus_mode",
-
 		"ResidentialSpotlightOverlay",
 		"uniform vec2 focus_position",
 		"uniform float darkness",
