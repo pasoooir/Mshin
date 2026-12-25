@@ -5116,7 +5116,7 @@ func open_residential_panel(building: Building) -> void:
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
-	rewards_panel.custom_minimum_size.x = 214.0 * _ui_scale
+	rewards_panel.custom_minimum_size = Vector2(178.0, 108.0) * _ui_scale
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
 	var progress_column := VBoxContainer.new()
@@ -5277,7 +5277,7 @@ func open_residential_panel(building: Building) -> void:
 	if is_instance_valid(rewards_panel):
 		content_row.remove_child(rewards_panel)
 		residential_overlay.add_child(rewards_panel)
-		rewards_panel.custom_minimum_size = Vector2(178.0, 154.0) * _ui_scale
+		rewards_panel.custom_minimum_size = Vector2(178.0, 108.0) * _ui_scale
 		rewards_panel.size = rewards_panel.custom_minimum_size
 		rewards_panel.z_index = 32
 	# The old full-width tray is retained only as a hidden action host. The
@@ -5316,7 +5316,7 @@ func open_residential_panel(building: Building) -> void:
 	service_panel.custom_minimum_size = Vector2(178.0, 0.0) * _ui_scale
 	service_panel.add_theme_stylebox_override("panel", _residential_floating_style())
 	service_panel.z_index = 32
-	service_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	service_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var service_column := VBoxContainer.new()
 	service_column.add_theme_constant_override("separation", 4)
 	service_panel.add_child(service_column)
@@ -5342,6 +5342,18 @@ func open_residential_panel(building: Building) -> void:
 			service_column.add_child(service_line)
 	residential_overlay.add_child(service_panel)
 	_residential_service_panel = service_panel
+
+	# Keep Rewards genuinely compact: only the three reward values stay in the
+	# upper card. Move the live upgrade/progress actions into Service Demand.
+	for child in progress_column.get_children():
+		if child == rewards_heading or child == population_reward or child == coins_reward or child == xp_reward:
+			continue
+		if child.name == "ResidentialMaterialProgress" or child.name == "ResidentialPlanStatus":
+			child.visible = false
+			continue
+		progress_column.remove_child(child)
+		service_column.add_child(child)
+	service_panel.custom_minimum_size.y = 0.0
 
 	for animated_panel in [title_panel, rewards_panel, service_panel]:
 		animated_panel.modulate.a = 0.0
