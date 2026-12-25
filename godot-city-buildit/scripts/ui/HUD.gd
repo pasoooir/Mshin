@@ -4805,10 +4805,7 @@ func open_residential_panel(building: Building) -> void:
 		return
 	if str(building.definition.get("category", "")) != "residential":
 		return
-	# Tear down the previous home panel before assigning the new owner. queue_free
-	# alone leaves the old high-z Control alive until the end of the frame.
 	_close_residential_panel()
-	# Switching to a home always tears down every competing building modal.
 	_close_city_needs_panel()
 	_close_production_panel()
 	_close_storage_panel()
@@ -4829,237 +4826,217 @@ func open_residential_panel(building: Building) -> void:
 	residential_overlay.z_index = 125
 	residential_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(residential_overlay)
+
+	# Keep the city visible. This is a gameplay tray, not a blocking paperwork dialog.
 	var shade := ColorRect.new()
+	shade.name = "ResidentialUpgradeBackdrop"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.015, 0.025, 0.035, 0.62)
+	shade.color = Color(0.008, 0.018, 0.028, 0.16)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	residential_overlay.add_child(shade)
+
 	var viewport_size := get_viewport().get_visible_rect().size
-	var width := minf(600.0 * _ui_scale, viewport_size.x * 0.90)
-	var height := minf(680.0 * _ui_scale, viewport_size.y * 0.94)
-	var panel := PanelContainer.new()
-	panel.name = "ResidentialUpgradePanel"
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -width * 0.5
-	panel.offset_right = width * 0.5
-	panel.offset_top = -height * 0.5
-	panel.offset_bottom = height * 0.5
-	panel.add_theme_stylebox_override("panel", _city_panel_style())
-	residential_overlay.add_child(panel)
+	var tray_height := clampf(viewport_size.y * 0.34, 214.0, 258.0)
+	var tray := PanelContainer.new()
+	tray.name = "ResidentialUpgradePanel"
+	tray.anchor_left = 0.025
+	tray.anchor_right = 0.975
+	tray.anchor_top = 1.0
+	tray.anchor_bottom = 1.0
+	tray.offset_top = -tray_height - 16.0
+	tray.offset_bottom = -16.0
+	tray.add_theme_stylebox_override("panel", _residential_tray_style())
+	tray.mouse_filter = Control.MOUSE_FILTER_STOP
+	residential_overlay.add_child(tray)
+
 	var layout := VBoxContainer.new()
+	layout.name = "ResidentialUpgradeLayout"
 	layout.add_theme_constant_override("separation", 8)
-	panel.add_child(layout)
-	_city_panel_heading(layout, "RESIDENTIAL UPGRADE PLAN", _close_residential_panel)
-	# Keep the action area visible on short mobile viewports. Long plan details
-	# scroll independently instead of pushing the primary action below the panel.
-	var details_scroll := ScrollContainer.new()
-	details_scroll.name = "ResidentialUpgradeDetailsScroll"
-	details_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	details_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layout.add_child(details_scroll)
-	var details_content := VBoxContainer.new()
-	details_content.name = "ResidentialUpgradeDetails"
-	details_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details_content.add_theme_constant_override("separation", 8)
-	details_scroll.add_child(details_content)
-	var action_footer := VBoxContainer.new()
-	action_footer.name = "ResidentialUpgradeActions"
-	action_footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_footer.add_theme_constant_override("separation", 6)
-	var plan_icon := Icons.make_icon("hard_hat", Vector2(38, 38) * _ui_scale)
-	plan_icon.name = "ResidentialPlanHardHat"
-	plan_icon.modulate = Color("#3D9DE5")
-	details_content.add_child(plan_icon)
+	tray.add_child(layout)
+
 	var stage := int(building.upgrade_stage)
 	var is_upgrading := bool(building.upgrade_in_progress)
 	var requirements: Array = [] if is_upgrading else ProductionManager.get_upgrade_requirements(stage, building.building_type)
-	# Home upgrade materials are shown as the same raised 3D hex tokens around
-	# the selected house. Tapping a shortage token opens its actual supplier and
-	# submits the corresponding production order when that supplier can accept it.
-	_residential_world_orbit = Node3D.new()
-	_residential_world_orbit.name = "ResidentialWorldOrbit"
-	var scene_root := get_tree().current_scene
-	if scene_root:
-		scene_root.add_child(_residential_world_orbit)
+	var all_available := not requirements.is_empty() and not is_upgrading
+	var upgrade_block_reason: String = building.get_residential_upgrade_block_reason() if not is_upgrading else ""
+	if not upgrade_block_reason.is_empty():
+		all_available = false
+
+	# Header: home identity, level progression and concise rewards.
+	var header := HBoxContainer.new()
+	header.name = "ResidentialUpgradeHeader"
+	header.add_theme_constant_override("separation", 12)
+	layout.add_child(header)
+	var home_icon := Icons.make_icon("hard_hat", Vector2(42, 42) * _ui_scale)
+	home_icon.name = "ResidentialPlanHardHat"
+	home_icon.modulate = Color("#F3C54D")
+	header.add_child(home_icon)
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation", 0)
+	header.add_child(identity)
+	var title := Label.new()
+	title.name = "ResidentialHomeTitle"
+	title.text = "%s   ·   LEVEL %d → %d" % [str(building.definition.get("name", "Home")), stage, mini(stage + 1, 6)]
+	title.add_theme_font_size_override("font_size", _popup_font_size(20))
+	title.add_theme_color_override("font_color", Color("#F5FAFD"))
+	identity.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "RESIDENTIAL ZONE  ·  UPGRADE MATERIALS"
+	subtitle.add_theme_font_size_override("font_size", _popup_font_size(11))
+	subtitle.add_theme_color_override("font_color", Color("#A9C0D0"))
+	identity.add_child(subtitle)
+
+	var upgrade_rewards: Dictionary = ProductionManager.get_residential_upgrade_rewards(stage, int(building.current_population))
+	var reward_text := Label.new()
+	reward_text.name = "ResidentialUpgradeRewardPreview"
+	if bool(upgrade_rewards.get("available", false)):
+		reward_text.text = "POPULATION  +%d     XP  +%d     SIMOLEONS  +%d" % [int(upgrade_rewards.population_gain), int(upgrade_rewards.xp), int(upgrade_rewards.simoleons)]
+	else:
+		reward_text.text = "MAXIMUM LEVEL"
+	reward_text.add_theme_font_size_override("font_size", _popup_font_size(14))
+	reward_text.add_theme_color_override("font_color", Color("#F4D477"))
+	reward_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(reward_text)
+
+	var close := Button.new()
+	close.name = "WindowCloseButton"
+	close.text = "×"
+	close.custom_minimum_size = Vector2(44, 44) * _ui_scale
+	close.add_theme_font_size_override("font_size", _popup_font_size(30))
+	close.add_theme_color_override("font_color", Color("#F5FAFD"))
+	close.add_theme_stylebox_override("normal", _toolbar_style(Color("#344F62"), Color("#6F8B9D")))
+	close.pressed.connect(_close_residential_panel)
+	header.add_child(close)
+
+	var separator := ColorRect.new()
+	separator.custom_minimum_size.y = 1.0
+	separator.color = Color(0.55, 0.70, 0.80, 0.34)
+	layout.add_child(separator)
+
+	# Material cards stay in a single horizontal strip, with large artwork and
+	# an immediate stock count. Tapping a missing item opens its real supplier.
+	var content_row := HBoxContainer.new()
+	content_row.name = "ResidentialUpgradeContent"
+	content_row.add_theme_constant_override("separation", 12)
+	content_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(content_row)
+
+	var materials_scroll := ScrollContainer.new()
+	materials_scroll.name = "ResidentialMaterialsScroll"
+	materials_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	materials_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	materials_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	materials_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content_row.add_child(materials_scroll)
+	var materials_row := HBoxContainer.new()
+	materials_row.name = "ResidentialMaterialsRow"
+	materials_row.add_theme_constant_override("separation", 10)
+	materials_scroll.add_child(materials_row)
+
+	var missing_item_id := ""
+	var ready_count := 0
 	for requirement_index in range(requirements.size()):
 		var requirement: Dictionary = requirements[requirement_index]
 		var item_id := str(requirement.get("item", ""))
 		if item_id.is_empty():
 			continue
 		var amount := int(requirement.get("amount", 0))
-		# A home's plan must read physical City Storage directly. CityDemandManager
-		# allocates shared stock for dashboard planning; that allocation must never
-		# hide real inventory or disable a material token in the selected home's panel.
 		var owned := StorageManager.get_count(item_id)
-		var footprint_size: Vector2i = building.definition.get("size", Vector2i(2, 2))
-		var orbit_camera := get_viewport().get_camera_3d()
-		var orbit_right := orbit_camera.global_transform.basis.x.normalized() if is_instance_valid(orbit_camera) else Vector3.RIGHT
-		var orbit_up := orbit_camera.global_transform.basis.y.normalized() if is_instance_valid(orbit_camera) else Vector3.UP
-		var orbit_spacing := maxf(2.8, float(maxi(footprint_size.x, footprint_size.y)) * 0.85)
-		var orbit_horizontal_offset := (float(requirement_index) - float(requirements.size() - 1) * 0.5) * orbit_spacing
-		var orbit_position := building.global_position + orbit_right * orbit_horizontal_offset + orbit_up * 3.2
-		_create_world_hex_platform(_residential_world_orbit, "ResidentialHex_%d" % requirement_index, orbit_position)
+		var shortage := maxi(0, amount - owned)
+		if shortage > 0:
+			all_available = false
+			if missing_item_id.is_empty():
+				missing_item_id = item_id
+		else:
+			ready_count += 1
+
 		var material_button := Button.new()
 		material_button.name = "ResidentialNeed_%s" % item_id
-		material_button.custom_minimum_size = Vector2(168.0, 180.0) * _ui_scale
-		# Residential buttons are projected children of a plain Control as well;
-		# give them an explicit touch rectangle instead of only a minimum size.
+		material_button.custom_minimum_size = Vector2(176.0, 174.0) * _ui_scale
 		material_button.size = material_button.custom_minimum_size
 		material_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		material_button.flat = false
 		material_button.focus_mode = Control.FOCUS_NONE
 		material_button.z_index = 30
-		material_button.add_theme_stylebox_override("normal", _production_product_tile_style(Color("#FFFFFF"), Color("#C7D8E2")))
-		material_button.add_theme_stylebox_override("hover", _production_product_tile_style(Color("#F0FAFF"), Color("#4A9BC4")))
-		material_button.add_theme_stylebox_override("pressed", _production_product_tile_style(Color("#E1F2FA"), Color("#D8AD4A")))
-		material_button.add_theme_stylebox_override("disabled", _production_product_tile_style(Color("#EEF1F3"), Color("#C6CDD1")))
+		material_button.add_theme_stylebox_override("normal", _residential_material_style(owned >= amount))
+		material_button.add_theme_stylebox_override("hover", _residential_material_style(true, true))
+		material_button.add_theme_stylebox_override("pressed", _residential_material_style(true, false, true))
+		material_button.add_theme_stylebox_override("disabled", _residential_material_style(true))
 		var material_content := VBoxContainer.new()
 		material_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		material_content.alignment = BoxContainer.ALIGNMENT_CENTER
+		material_content.add_theme_constant_override("separation", 1)
 		material_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_button.add_child(material_content)
 		var material_icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(128, 128) * _ui_scale)
+		var material_icon := Icons.make_item_icon(material_icon_type, item_id, Vector2(108, 108) * _ui_scale)
+		material_icon.name = "ResidentialMaterialArtwork"
 		material_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material_content.add_child(material_icon)
 		var material_name := Label.new()
 		material_name.text = CityDemandManager.get_item_name(item_id)
 		material_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_name.add_theme_font_size_override("font_size", _popup_font_size(12))
-		material_name.add_theme_color_override("font_color", Color("#263F4B"))
+		material_name.add_theme_font_size_override("font_size", _popup_font_size(13))
+		material_name.add_theme_color_override("font_color", Color("#F3F8FC"))
 		material_content.add_child(material_name)
 		var material_stock := Label.new()
 		material_stock.text = "%d / %d" % [owned, amount]
 		material_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		material_stock.add_theme_font_size_override("font_size", _popup_font_size(10))
-		material_stock.add_theme_color_override("font_color", Color("#34734D") if owned >= amount else Color("#A13F35"))
+		material_stock.add_theme_font_size_override("font_size", _popup_font_size(13))
+		material_stock.add_theme_color_override("font_color", Color("#8FE0A5") if owned >= amount else Color("#FFB1A8"))
 		material_content.add_child(material_stock)
 		material_button.disabled = owned >= amount
-		material_button.tooltip_text = "Already stored" if owned >= amount else "Tap to open supplier and start this material"
-		material_button.set_meta("orbit_world_position", orbit_position)
+		material_button.tooltip_text = "Already collected" if owned >= amount else "Open supplier for " + CityDemandManager.get_item_name(item_id)
 		material_button.pressed.connect(_on_residential_material_pressed.bind(building, item_id))
-		residential_overlay.add_child(material_button)
-		_residential_orbit_buttons.append(material_button)
-	_update_residential_orbit_projection()
-	var title := Label.new()
-	title.text = "%s  ·  LEVEL %d → %d" % [str(building.definition.get("name", "Home")), stage, mini(stage + 1, 6)]
-	title.add_theme_font_size_override("font_size", _popup_font_size(19))
-	title.add_theme_color_override("font_color", Color("#24485B"))
-	details_content.add_child(title)
-	var upgrade_rewards: Dictionary = ProductionManager.get_residential_upgrade_rewards(stage, int(building.current_population))
-	var reward := Label.new()
-	reward.name = "ResidentialUpgradeRewardPreview"
-	if bool(upgrade_rewards.get("available", false)):
-		reward.text = "POPULATION +%d   ·   XP +%d   ·   SIMOLEONS +%d" % [int(upgrade_rewards.population_gain), int(upgrade_rewards.xp), int(upgrade_rewards.simoleons)]
+		materials_row.add_child(material_button)
+
+	var progress_column := VBoxContainer.new()
+	progress_column.name = "ResidentialUpgradeActions"
+	progress_column.custom_minimum_size.x = 224.0 * _ui_scale
+	progress_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	progress_column.add_theme_constant_override("separation", 7)
+	content_row.add_child(progress_column)
+
+	var material_progress := Label.new()
+	material_progress.name = "ResidentialMaterialProgress"
+	material_progress.text = "MATERIALS  %d / %d" % [ready_count, requirements.size()]
+	material_progress.add_theme_font_size_override("font_size", _popup_font_size(13))
+	material_progress.add_theme_color_override("font_color", Color("#D6E6EF"))
+	progress_column.add_child(material_progress)
+
+	var plan_status := Label.new()
+	plan_status.name = "ResidentialPlanStatus"
+	plan_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	plan_status.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if is_upgrading:
+		plan_status.text = "HOME UPGRADE IN PROGRESS"
+		plan_status.add_theme_color_override("font_color", Color("#8CCCF1"))
+	elif stage >= 6:
+		plan_status.text = "MAXIMUM RESIDENTIAL LEVEL"
+		plan_status.add_theme_color_override("font_color", Color("#F4D477"))
+	elif all_available:
+		plan_status.text = "ALL MATERIALS COLLECTED"
+		plan_status.add_theme_color_override("font_color", Color("#8FE0A5"))
 	else:
-		reward.text = "MAXIMUM LEVEL · NO FURTHER UPGRADE REWARDS"
-	reward.add_theme_font_size_override("font_size", _popup_font_size(15))
-	reward.add_theme_color_override("font_color", Color("#34734D"))
-	details_content.add_child(reward)
+		plan_status.text = "COLLECT THE MISSING MATERIALS"
+		plan_status.add_theme_color_override("font_color", Color("#FFCC8A"))
+	plan_status.add_theme_font_size_override("font_size", _popup_font_size(13))
+	progress_column.add_child(plan_status)
+
+	# Keep detailed rule data available to automated diagnostics without
+	# displaying engineering notes and utility explanations in the game UI.
 	var utility_load_summary := Label.new()
 	utility_load_summary.name = "ResidentialUtilityLoadSummary"
 	utility_load_summary.text = _get_residential_utility_load_preview(building)
-	utility_load_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	utility_load_summary.add_theme_font_size_override("font_size", _popup_font_size(12))
-	utility_load_summary.add_theme_color_override("font_color", Color("#587487"))
-	details_content.add_child(utility_load_summary)
+	utility_load_summary.visible = false
+	layout.add_child(utility_load_summary)
 	var plan_note := Label.new()
 	plan_note.name = "ResidentialPlanDataNote"
 	plan_note.text = ProductionManager.get_upgrade_plan_note(stage, building.building_type)
-	plan_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	plan_note.add_theme_font_size_override("font_size", _popup_font_size(13))
-	plan_note.add_theme_color_override("font_color", Color("#8A672B"))
-	details_content.add_child(plan_note)
-	if is_upgrading:
-		var upgrade_status := Label.new()
-		upgrade_status.name = "ResidentialUpgradeInProgress"
-		upgrade_status.text = "SCAFFOLDING IN PROGRESS  ·  %d SECONDS REMAINING" % building.get_upgrade_remaining_seconds()
-		upgrade_status.add_theme_font_size_override("font_size", _popup_font_size(15))
-		upgrade_status.add_theme_color_override("font_color", Color("#315C8A"))
-		details_content.add_child(upgrade_status)
-	var all_available := not requirements.is_empty() and not is_upgrading
-	var shortage_lines: Array[String] = []
-	var upgrade_block_reason: String = building.get_residential_upgrade_block_reason() if not is_upgrading else ""
-	if not is_upgrading and not upgrade_block_reason.is_empty():
-		all_available = false
-	# Service coverage is informational here. HappinessManager continues to
-	# score these services, but they never disable a material-complete upgrade.
-	for service in building.get_residential_upgrade_service_status():
-		var service_name := str(service.get("label", service.get("group", "Service")))
-		var is_served := bool(service.get("served", false))
-		var service_row := HBoxContainer.new()
-		service_row.add_theme_constant_override("separation", 8)
-		details_content.add_child(service_row)
-		var service_icon := Label.new()
-		service_icon.text = "✓" if is_served else "!"
-		service_icon.add_theme_font_size_override("font_size", _popup_font_size(18))
-		service_icon.add_theme_color_override("font_color", Color("#34734D") if is_served else Color("#A13F35"))
-		service_row.add_child(service_icon)
-		var service_label := Label.new()
-		service_label.text = "%s coverage  ·  %s  ·  AFFECTS CITY HAPPINESS, NOT UPGRADE" % [service_name, "COVERED" if is_served else "NOT COVERED"]
-		service_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		service_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		service_label.add_theme_font_size_override("font_size", _popup_font_size(12))
-		service_label.add_theme_color_override("font_color", Color("#34734D") if is_served else Color("#8A672B"))
-		service_row.add_child(service_label)
-	for requirement in requirements:
-		var item_id := str(requirement.get("item", ""))
-		var amount := int(requirement.get("amount", 0))
-		# Residential readiness is based only on items physically collected in
-		# City Storage. In-production and ready-to-collect batches are not stock.
-		var owned := StorageManager.get_count(item_id)
-		var shortage := maxi(0, amount - owned)
-		if owned < amount:
-			all_available = false
-			shortage_lines.append("%s ×%d" % [CityDemandManager.get_item_name(item_id), maxi(0, amount - owned)])
-		var need_status := "READY"
-		var need_color := Color("#34734D")
-		if owned < amount:
-			need_status = "SHORT %d" % shortage
-			need_color = Color("#A13F35")
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		details_content.add_child(row)
-		var icon_type := "raw" if ProductionManager.raw_materials.has(item_id) else "crafted"
-		row.add_child(Icons.make_item_icon(icon_type, item_id, Vector2(46, 46) * _ui_scale))
-		var item_label := Label.new()
-		item_label.text = "%s   ·   %d / %d   ·   %s" % [CityDemandManager.get_item_name(item_id), owned, amount, need_status]
-		item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		item_label.add_theme_font_size_override("font_size", _popup_font_size(16))
-		item_label.add_theme_color_override("font_color", need_color)
-		row.add_child(item_label)
-		var supplier_rows: Array = CityDemandManager.get_suppliers_for_item(item_id)
-		var supplier_line := Label.new()
-		supplier_line.text = "SUPPLIER  " + (str(supplier_rows[0].get("name", "Unknown")) if not supplier_rows.is_empty() else "No registered supplier")
-		supplier_line.add_theme_font_size_override("font_size", _popup_font_size(13))
-		supplier_line.add_theme_color_override("font_color", Color("#607989"))
-		details_content.add_child(supplier_line)
-	var plan_status := Label.new()
-	plan_status.name = "ResidentialPlanStatus"
-	plan_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	plan_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if is_upgrading:
-		plan_status.text = "MSHIN TEMPORARY CONSTRUCTION · %d SEC LEFT" % building.get_upgrade_remaining_seconds()
-		plan_status.add_theme_color_override("font_color", Color("#315C8A"))
-	elif stage >= 6:
-		plan_status.text = "MAXIMUM RESIDENTIAL LEVEL"
-		plan_status.add_theme_color_override("font_color", Color("#587487"))
-	elif all_available:
-		plan_status.text = "ALL REQUIRED MATERIALS READY · HOME CAN BE UPGRADED"
-		plan_status.add_theme_color_override("font_color", Color("#34734D"))
-	else:
-		var missing_parts: Array[String] = []
-		if not shortage_lines.is_empty():
-			missing_parts.append("Materials: " + ", ".join(shortage_lines))
-		if missing_parts.is_empty() and not upgrade_block_reason.is_empty():
-			missing_parts.append(upgrade_block_reason)
-		plan_status.text = "UPGRADE BLOCKED · " + (" · ".join(missing_parts) if not missing_parts.is_empty() else "CHECK REQUIRED ITEMS")
-		plan_status.add_theme_color_override("font_color", Color("#A13F35"))
-	plan_status.add_theme_font_size_override("font_size", _popup_font_size(14))
-	details_content.add_child(plan_status)
+	plan_note.visible = false
+	layout.add_child(plan_note)
+
 	if is_upgrading:
 		var upgrade_progress := ProgressBar.new()
 		upgrade_progress.name = "ResidentialUpgradeProgress"
@@ -5068,44 +5045,52 @@ func open_residential_panel(building: Building) -> void:
 		upgrade_progress.show_percentage = false
 		var remaining_seconds := building.get_upgrade_remaining_seconds()
 		upgrade_progress.value = clampf(1.0 - float(remaining_seconds) / 4.0, 0.0, 1.0)
-		upgrade_progress.custom_minimum_size.y = 10.0 * _ui_scale
-		details_content.add_child(upgrade_progress)
+		upgrade_progress.custom_minimum_size.y = 9.0 * _ui_scale
+		progress_column.add_child(upgrade_progress)
 		if remaining_seconds > 0:
 			var progress_tween := upgrade_progress.create_tween()
 			progress_tween.tween_property(upgrade_progress, "value", 1.0, float(remaining_seconds))
-	if is_upgrading:
-		var refund_total := 0
-		var refund_parts: Array[String] = []
-		for item_id in building.upgrade_reserved_bom:
-			var amount := int(building.upgrade_reserved_bom[item_id])
-			refund_total += amount
-			refund_parts.append("%s ×%d" % [str(item_id).capitalize(), amount])
 		var cancel_upgrade := Button.new()
 		cancel_upgrade.name = "ResidentialCancelUpgradeButton"
-		cancel_upgrade.text = "CANCEL UPGRADE · REFUND MATERIALS"
-		cancel_upgrade.disabled = false
-		cancel_upgrade.tooltip_text = "Return: " + ", ".join(refund_parts) + " · Tap to review any storage requirement."
-		cancel_upgrade.custom_minimum_size.y = 44 * _ui_scale
-		cancel_upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#C65C52"), Color("#F0A49C")))
+		cancel_upgrade.text = "CANCEL UPGRADE"
+		cancel_upgrade.custom_minimum_size.y = 40.0 * _ui_scale
+		cancel_upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#A94C49"), Color("#E48B80")))
 		cancel_upgrade.pressed.connect(_cancel_residential_upgrade_from_panel.bind(building))
-		action_footer.add_child(cancel_upgrade)
+		progress_column.add_child(cancel_upgrade)
+
 	var upgrade := Button.new()
 	upgrade.name = "ResidentialUpgradeButton"
-	upgrade.text = "CONSTRUCTION IN PROGRESS" if is_upgrading else ("DELIVER MATERIALS & UPGRADE" if all_available else ("ROAD ACCESS MISSING" if upgrade_block_reason.to_lower().contains("road") else ("MATERIALS MISSING" if stage < 6 else "MAXIMUM LEVEL")))
-	upgrade.disabled = is_upgrading or stage >= 6
-	upgrade.tooltip_text = "" if all_available or is_upgrading else upgrade_block_reason
-	upgrade.custom_minimum_size.y = 44 * _ui_scale
-	upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#55B96A"), Color("#A6E4A9")))
-	upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
-	action_footer.add_child(upgrade)
+	upgrade.custom_minimum_size.y = 44.0 * _ui_scale
+	upgrade.add_theme_font_size_override("font_size", _popup_font_size(14))
+	upgrade.add_theme_color_override("font_color", Color("#102C3B"))
+	if is_upgrading:
+		upgrade.text = "UPGRADING…"
+		upgrade.disabled = true
+	elif stage >= 6:
+		upgrade.text = "MAX LEVEL"
+		upgrade.disabled = true
+	elif all_available:
+		upgrade.text = "UPGRADE HOME"
+		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#78D58B"), Color("#B5F1B8")))
+		upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
+	elif not missing_item_id.is_empty() and upgrade_block_reason.is_empty():
+		upgrade.text = "GET MATERIALS"
+		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#F0C65E"), Color("#FFE29A")))
+		upgrade.pressed.connect(_on_residential_material_pressed.bind(building, missing_item_id))
+	else:
+		upgrade.text = "ROAD ACCESS REQUIRED" if upgrade_block_reason.to_lower().contains("road") else "CHECK REQUIREMENTS"
+		upgrade.disabled = true
+	upgrade.tooltip_text = upgrade_block_reason
+	progress_column.add_child(upgrade)
+
 	if stage >= 6:
 		var epic_action := Button.new()
 		epic_action.name = "EpicProjectAction"
-		epic_action.custom_minimum_size.y = 42 * _ui_scale
+		epic_action.custom_minimum_size.y = 38.0 * _ui_scale
 		if building.is_epic_building:
 			epic_action.text = "EPIC BUILDING · TOKEN PARTS"
 		elif str(EpicProjectManager.active_project.get("building_id", "")) == building.building_id:
-			epic_action.text = "VIEW ACTIVE EPIC PROJECT"
+			epic_action.text = "VIEW EPIC PROJECT"
 		else:
 			var epic_reason := EpicProjectManager.get_start_block_reason(building)
 			epic_action.text = "START EPIC PROJECT" if epic_reason.is_empty() else "EPIC PROJECT LOCKED"
@@ -5114,8 +5099,50 @@ func open_residential_panel(building: Building) -> void:
 		epic_action.add_theme_stylebox_override("normal", _toolbar_style(Color("#B68A35"), Color("#F2D27B")))
 		epic_action.add_theme_color_override("font_color", Color("#34280B"))
 		epic_action.pressed.connect(_open_epic_project_panel.bind(building))
-		action_footer.add_child(epic_action)
-	layout.add_child(action_footer)
+		progress_column.add_child(epic_action)
+
+	# Service coverage remains represented by the city happiness indicators;
+	# it is intentionally not mixed into the material-delivery interaction.
+	for service in building.get_residential_upgrade_service_status():
+		var hidden_service := Label.new()
+		hidden_service.name = "ResidentialService_" + str(service.get("group", "service"))
+		hidden_service.text = str(service.get("label", "Service")) + ": " + ("COVERED" if bool(service.get("served", false)) else "NOT COVERED")
+		hidden_service.visible = false
+		layout.add_child(hidden_service)
+
+
+func _residential_tray_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.095, 0.13, 0.96)
+	style.border_color = Color("#8BA9BA")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+	style.shadow_size = 18
+	style.shadow_offset = Vector2(0, 6)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	return style
+
+
+func _residential_material_style(ready: bool, hovered: bool = false, pressed: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#36566A") if not ready else Color("#315C4B")
+	if hovered:
+		style.bg_color = Color("#47758D")
+	if pressed:
+		style.bg_color = Color("#243E50")
+	style.border_color = Color("#8EB4C8") if not ready else Color("#8AD7A1")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(13)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	return style
+
 
 func _upgrade_residential_from_panel(building: Building) -> void:
 	if not is_instance_valid(building) or _residential_building != building or not is_instance_valid(residential_overlay):
