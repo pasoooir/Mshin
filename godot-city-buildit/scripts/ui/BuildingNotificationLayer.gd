@@ -16,6 +16,7 @@ var _entries: Dictionary = {}
 var _world_anchors: Dictionary = {}
 var _hud: Node
 var _building_alerts_enabled := true
+var _residential_focus_mode := false
 
 func _ready() -> void:
 	var preferences := ConfigFile.new()
@@ -62,6 +63,18 @@ func set_building_alerts_enabled(enabled: bool) -> void:
 
 func are_building_alerts_enabled() -> bool:
 	return _building_alerts_enabled
+
+func set_residential_focus_mode(enabled: bool) -> void:
+	_residential_focus_mode = enabled
+	for entry in _entries.values():
+		var button: Control = entry.get("button")
+		if is_instance_valid(button):
+			button.visible = not enabled
+	for anchor in _world_anchors.values():
+		if is_instance_valid(anchor):
+			anchor.visible = not enabled
+	if not enabled:
+		refresh_now()
 
 func _clear_notification_entries() -> void:
 	for entry in _entries.values():
@@ -148,6 +161,7 @@ func _sync_notifications() -> void:
 		entry["stock_ready"] = bool(data.get("stock_ready", false))
 		_entries[key] = entry
 		var button: BaseButton = entry.button
+		button.visible = not _residential_focus_mode
 		match str(data.kind):
 			"product":
 				button.tooltip_text = "Tap to collect %s" % _item_name(str(data.item_id))
@@ -203,6 +217,7 @@ func _sync_world_anchors(wanted: Dictionary) -> void:
 		var roof_anchor := _get_roof_anchor(building)
 		anchor.set_anchor_position(Vector3(0.0, roof_anchor.y - building.global_position.y + 1.15, 0.0))
 		anchor.set_notifications(grouped[building_id])
+		anchor.visible = not _residential_focus_mode
 
 func _on_world_notification_pressed(notification) -> void:
 	if notification == null:
@@ -396,7 +411,16 @@ func _create_button(data: Dictionary) -> BaseButton:
 			button.pressed.connect(_on_building_attention_pressed.bind(str(data.building.building_id)))
 	return button
 
-func _update_positions() -> void:
+	func _update_positions() -> void:
+	if _residential_focus_mode:
+		for entry in _entries.values():
+			var focused_button: Control = entry.get("button")
+			if is_instance_valid(focused_button):
+				focused_button.hide()
+		for anchor in _world_anchors.values():
+			if is_instance_valid(anchor):
+				anchor.hide()
+		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		for entry in _entries.values():
