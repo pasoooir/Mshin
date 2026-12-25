@@ -1581,18 +1581,30 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 	var plan_count := 0
 	var empty_transitions: Array[String] = []
 	var unlock_gate_violations: Array[String] = []
+	var invalid_requirement_quantities: Array[String] = []
 	var per_home_transition_counts: Dictionary = {}
+	var per_home_stage_units: Dictionary = {}
+	var total_required_units := 0
 	for home_id in RESIDENTIAL_HOME_LEVELS:
-		per_home_transition_counts[str(home_id)] = 0
+		var home_key := str(home_id)
+		per_home_transition_counts[home_key] = 0
+		per_home_stage_units[home_key] = {}
 		for from_stage in range(1, 6):
 			plan_count += 1
 			var bill: Array = _residential_upgrade_plan_cache[home_id][from_stage]
+			var stage_units := 0
 			if bill.is_empty():
-				empty_transitions.append("%s:%d" % [str(home_id), from_stage])
+				empty_transitions.append("%s:%d" % [home_key, from_stage])
 			else:
-				per_home_transition_counts[str(home_id)] += 1
+				per_home_transition_counts[home_key] += 1
 			for requirement in bill:
 				var item_id := str(requirement.get("item", ""))
+				var amount := int(requirement.get("amount", 0))
+				if amount <= 0:
+					invalid_requirement_quantities.append("%s:%d has invalid quantity %d for %s" % [home_key, from_stage, amount, item_id])
+				else:
+					stage_units += amount
+					total_required_units += amount
 				used[item_id] = int(used.get(item_id, 0)) + 1
 				reference_count += 1
 				var item_level := get_item_effective_unlock_level(item_id)
@@ -1618,6 +1630,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 					unlock_gate_violations.append("%s:%d has no usable item/supplier/input unlock gate" % [str(home_id), from_stage, item_id])
 				elif item_level > allowed_level:
 					unlock_gate_violations.append("%s:%d requires level-%d item/supplier/input %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
+			per_home_stage_units[home_key][str(from_stage)] = stage_units
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
@@ -1652,7 +1665,10 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 		"duplicate_item_references": duplicate_item_references,
 		"empty_upgrade_transitions": empty_transitions,
 		"unlock_gate_violations": unlock_gate_violations,
+		"invalid_requirement_quantities": invalid_requirement_quantities,
+		"total_required_units": total_required_units,
 		"per_home_transition_counts": per_home_transition_counts,
+		"per_home_stage_units": per_home_stage_units,
 		"expected_store_count": expected_stores.size(),
 		"used_store_count": used_stores.size(),
 		"missing_items": missing,
