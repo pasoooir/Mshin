@@ -7382,6 +7382,9 @@ func _run_gameplay_test() -> void:
 		_check(needs_hud._popup_font_size(8) >= 16 and needs_hud._popup_font_size(12) >= 16, "Popup text must enforce a readable 16 px minimum for low-vision and senior players.")
 		var home_token_button := home_material_tokens[0] as Button
 		_check(home_token_button.custom_minimum_size.x >= 160.0 and home_token_button.custom_minimum_size.y >= 172.0, "Residential material diamond hit targets must be enlarged for low-vision mobile players.")
+		var material_diamond := home_token_button.find_child("ResidentialMaterialDiamond", true, false) as Polygon2D
+		_check(is_instance_valid(material_diamond) and material_diamond.polygon.size() == 4, "Residential material cards must render as real diamond-shaped resource tokens.")
+		_check(needs_hud.find_child("ResidentialRewardsPanel", true, false) is PanelContainer, "Residential upgrade must show a distinct rewards panel beside the resource carousel.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 110.0, "Residential material artwork must be enlarged, not only its surrounding hit target.")
