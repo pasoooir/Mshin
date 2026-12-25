@@ -7404,6 +7404,25 @@ func _run_gameplay_test() -> void:
 			_check(str(residential_card.get_meta("residential_item_id", "")).length() > 0 and int(residential_card.get_meta("residential_required_amount", 0)) > 0, "Every residential material card must expose item and quantity metadata to the native touch-drag handler.")
 			_check(not residential_card.get_global_rect().intersects(residential_rewards.get_global_rect()), "Residential rewards must not cover any required material diamond.")
 		_check(residential_card_count > 0, "Residential upgrade must expose draggable material cards.")
+		if residential_card_count > 0:
+			var drag_card := needs_hud._residential_orbit_buttons[0] as Button
+			var touch_down := InputEventScreenTouch.new()
+			touch_down.index = 91
+			touch_down.pressed = true
+			touch_down.position = drag_card.get_global_rect().get_center()
+			needs_hud._input(touch_down)
+			var touch_move := InputEventScreenDrag.new()
+			touch_move.index = 91
+			touch_move.position = touch_down.position + Vector2(32.0, 0.0)
+			needs_hud._input(touch_move)
+			_check(needs_hud._residential_dragging and is_instance_valid(needs_hud._residential_drag_preview), "Native mobile touch movement must create a visible residential material drag preview.")
+			var touch_cancel := InputEventScreenTouch.new()
+			touch_cancel.index = 91
+			touch_cancel.pressed = false
+			touch_cancel.canceled = true
+			touch_cancel.position = touch_move.position
+			needs_hud._input(touch_cancel)
+			_check(not needs_hud._residential_dragging and not is_instance_valid(needs_hud._residential_drag_preview), "Canceling a native residential drag must clean up its preview and state.")
 		var home_token_content := home_token_button.get_child(0) as VBoxContainer
 		var home_token_icon := home_token_content.get_child(0) as TextureRect if is_instance_valid(home_token_content) and home_token_content.get_child_count() > 0 else null
 		_check(is_instance_valid(home_token_icon) and home_token_icon.custom_minimum_size.x >= 68.0, "Residential material artwork must remain large enough to read inside the compact diamond.")
