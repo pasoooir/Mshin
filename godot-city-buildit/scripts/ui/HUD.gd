@@ -5185,31 +5185,35 @@ func open_residential_panel(building: Building) -> void:
 	var progress_column := VBoxContainer.new()
 	progress_column.name = "ResidentialUpgradeActions"
 	progress_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	progress_column.add_theme_constant_override("separation", 5)
+	progress_column.add_theme_constant_override("separation", 2)
 	rewards_panel.add_child(progress_column)
 
 	progress_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var rewards_heading := Label.new()
-	rewards_heading.text = "UPGRADE REWARDS"
+	rewards_heading.text = "REWARDS"
+	rewards_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(13))
 	rewards_heading.add_theme_color_override("font_color", Color("#F7D77B"))
 	progress_column.add_child(rewards_heading)
 	var population_reward := Label.new()
 	population_reward.name = "ResidentialPopulationReward"
-	population_reward.text = "●  POPULATION  +%d" % int(upgrade_rewards.get("population_gain", 0))
+	population_reward.text = "POP +%d" % int(upgrade_rewards.get("population_gain", 0))
+	population_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
 	population_reward.add_theme_font_size_override("font_size", _popup_font_size(12))
 	population_reward.add_theme_color_override("font_color", Color("#F1F7FA"))
 	progress_column.add_child(population_reward)
 	var coins_reward := Label.new()
 	coins_reward.name = "ResidentialCoinsReward"
-	coins_reward.text = "●  COINS  +%d" % int(upgrade_rewards.get("simoleons", 0))
+	coins_reward.text = "COINS +%d" % int(upgrade_rewards.get("simoleons", 0))
+	coins_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
 	coins_reward.add_theme_font_size_override("font_size", _popup_font_size(12))
 	coins_reward.add_theme_color_override("font_color", Color("#F1F7FA"))
 	progress_column.add_child(coins_reward)
 	var xp_reward := Label.new()
 	xp_reward.name = "ResidentialXPReward"
-	xp_reward.text = "★  XP  +%d" % int(upgrade_rewards.get("xp", 0))
+	xp_reward.text = "XP +%d" % int(upgrade_rewards.get("xp", 0))
+	xp_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
 	xp_reward.add_theme_font_size_override("font_size", _popup_font_size(12))
 	xp_reward.add_theme_color_override("font_color", Color("#F1F7FA"))
 	progress_column.add_child(xp_reward)
@@ -5431,7 +5435,7 @@ func open_residential_panel(building: Building) -> void:
 	service_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	service_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	service_panel.size = service_panel.get_combined_minimum_size()
-	rewards_panel.custom_minimum_size = Vector2(178.0, 96.0) * _ui_scale
+	rewards_panel.custom_minimum_size = Vector2(178.0, 128.0) * _ui_scale
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	rewards_panel.size = Vector2(178.0, 96.0) * _ui_scale
