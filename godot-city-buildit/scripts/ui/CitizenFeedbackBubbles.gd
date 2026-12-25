@@ -27,6 +27,7 @@ var _elapsed := 0.0
 var _priority_offsets: Dictionary = {}
 var _dialogue_cycle := 0
 var _city_updates_enabled := true
+var _residential_focus_mode := false
 
 func _ready() -> void:
 	var preferences := ConfigFile.new()
@@ -53,8 +54,21 @@ func set_city_updates_enabled(enabled: bool) -> void:
 func are_city_updates_enabled() -> bool:
 	return _city_updates_enabled
 
+func set_residential_focus_mode(enabled: bool) -> void:
+	_residential_focus_mode = enabled
+	# Remove already visible hints immediately; do not let the next rotation
+	# recreate them until the residential upgrade panel has closed.
+	_clear_bubbles()
+	_showing = false
+	_elapsed = 0.0
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(_overlay):
+		return
+	if _residential_focus_mode:
+		_clear_bubbles()
+		_showing = false
+		_elapsed = 0.0
 		return
 	if not _city_updates_enabled:
 		_clear_bubbles()

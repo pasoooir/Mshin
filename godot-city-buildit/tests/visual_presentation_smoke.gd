@@ -76,6 +76,17 @@ func _ready() -> void:
 		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
 	var building_notification_source := FileAccess.get_file_as_string("res://scripts/ui/BuildingNotificationLayer.gd")
+	var citizen_feedback_source := FileAccess.get_file_as_string("res://scripts/ui/CitizenFeedbackBubbles.gd")
+	for focus_contract in [
+		"func set_residential_focus_mode(enabled: bool)",
+		"if _residential_focus_mode:",
+		"_clear_bubbles()",
+		"citizen_feedback.call(\"set_residential_focus_mode\", enabled)"
+	]:
+		if not hud_source.contains(focus_contract) and not citizen_feedback_source.contains(focus_contract):
+			push_error("[VisualPresentationSmoke] Residential focus must suppress citizen feedback: " + focus_contract)
+			get_tree().quit(1)
+			return
 	for notification_contract in [
 		"func set_residential_focus_mode(enabled: bool)",
 		"button.visible = not _residential_focus_mode",
