@@ -5239,9 +5239,11 @@ func open_residential_panel(building: Building) -> void:
 		rewards_panel.custom_minimum_size = Vector2(188.0, 154.0) * _ui_scale
 		rewards_panel.size = rewards_panel.custom_minimum_size
 		rewards_panel.z_index = 32
-	# Keep the plan header and upgrade action in the lower HUD tray; the material
-	# carousel and reward summary now frame the selected house in the city view.
+	# Keep only the compact home identity strip at the bottom; the resources,
+	# rewards and upgrade action now frame the selected home in the city view.
 	content_row.visible = false
+	tray.offset_top = -112.0 * _ui_scale - 12.0
+	tray.offset_bottom = -12.0
 	_ensure_residential_drop_highlight()
 
 	for service in building.get_residential_upgrade_service_status():
