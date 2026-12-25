@@ -4992,7 +4992,8 @@ func open_residential_panel(building: Building) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var spotlight_shader := Shader.new()
-	spotlight_shader.code = "shader_type canvas_item;\nuniform vec2 focus_position = vec2(0.5, 0.5);\nuniform vec2 focus_radius = vec2(0.34, 0.46);\nuniform float softness = 0.28;\nuniform float darkness = 0.0;\nvoid fragment() {\n vec2 delta = (UV - focus_position) / max(focus_radius, vec2(0.001));\n float d = length(delta);\n float mask = smoothstep(1.0, 1.0 + softness, d);\n COLOR = vec4(0.006, 0.012, 0.022, mask * darkness);\n}"	var spotlight_material := ShaderMaterial.new()
+	spotlight_shader.code = "shader_type canvas_item;\nuniform vec2 focus_position = vec2(0.5, 0.5);\nuniform vec2 focus_radius = vec2(0.34, 0.46);\nuniform float softness = 0.28;\nuniform float darkness = 0.0;\nvoid fragment() {\n vec2 delta = (UV - focus_position) / max(focus_radius, vec2(0.001));\n float d = length(delta);\n float mask = smoothstep(1.0, 1.0 + softness, d);\n COLOR = vec4(0.006, 0.012, 0.022, mask * darkness);\n}"
+	var spotlight_material := ShaderMaterial.new()
 	spotlight_material.shader = spotlight_shader
 	spotlight_material.set_shader_parameter("darkness", 0.0)
 	_residential_spotlight = shade
