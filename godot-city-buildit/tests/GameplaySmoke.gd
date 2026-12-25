@@ -7403,7 +7403,8 @@ func _run_gameplay_test() -> void:
 		var materials_scroll_for_capture := needs_hud.find_child("ResidentialMaterialsScroll", true, false) as ScrollContainer
 		var tray_rect_for_capture := residential_tray.get_global_rect()
 		var scroll_rect_for_capture := materials_scroll_for_capture.get_global_rect() if is_instance_valid(materials_scroll_for_capture) else Rect2()
-		var token_rect_for_capture := home_token_button.get_global_rect()
+		var capture_home_token_button := home_material_tokens[0] as Button if not home_material_tokens.is_empty() else null
+		var token_rect_for_capture := capture_home_token_button.get_global_rect() if is_instance_valid(capture_home_token_button) else Rect2()
 		var viewport_rect_for_capture := get_viewport().get_visible_rect()
 		_check(is_instance_valid(materials_scroll_for_capture) and scroll_rect_for_capture.size.y >= token_rect_for_capture.size.y * 0.95, "Residential material cards must fit vertically inside the gameplay tray.")
 		_check(token_rect_for_capture.position.y >= tray_rect_for_capture.position.y - 1.0 and token_rect_for_capture.end.y <= tray_rect_for_capture.end.y + 1.0, "The complete residential material card must remain visible inside the tray.")
