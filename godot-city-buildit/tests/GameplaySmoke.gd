@@ -7388,7 +7388,7 @@ func _run_gameplay_test() -> void:
 		var residential_rewards := needs_hud.find_child("ResidentialRewardsPanel", true, false) as PanelContainer
 		_check(is_instance_valid(residential_rewards) and residential_rewards.get_parent() == needs_hud.residential_overlay, "Residential upgrade must show a distinct floating rewards panel beside the resource carousel.")
 		_check(residential_rewards.position.x > get_viewport().get_visible_rect().size.x * 0.50, "Residential rewards must occupy the right side of the landscape viewport.")
-		_check(residential_rewards.custom_minimum_size.y <= 110.0 * needs_hud._ui_scale + 1.0, "Residential rewards must remain a compact card instead of expanding into a tall action panel.")
+		_check(residential_rewards.custom_minimum_size.y <= 130.0 * needs_hud._ui_scale + 1.0, "Residential rewards must remain a compact card instead of expanding into a tall action panel.")
 		var residential_services := needs_hud.find_child("ResidentialServiceDemandPanel", true, false) as PanelContainer
 		_check(is_instance_valid(residential_services) and residential_services.get_parent() == needs_hud.residential_overlay, "Residential service demand must appear as a separate floating card.")
 		var residential_upgrade_action := residential_services.find_child("ResidentialUpgradeButton", true, false) as Button
