@@ -4426,7 +4426,7 @@ func _update_residential_orbit_projection() -> void:
 	var panel_on_right := right_clearance >= 0.0 or right_clearance >= left_clearance
 	var reward_x := right_panel_x if panel_on_right else left_panel_x
 	var available_orbit_radius := right_clearance if panel_on_right else left_clearance
-	var radius_x := minf(170.0 * _ui_scale, viewport_size.x * 0.22, maxf(0.0, available_orbit_radius))
+	var radius_x := minf(minf(170.0 * _ui_scale, viewport_size.x * 0.22), maxf(0.0, available_orbit_radius))
 	for index in range(count):
 		var button := _residential_orbit_buttons[index] as Control
 		if not is_instance_valid(button):
