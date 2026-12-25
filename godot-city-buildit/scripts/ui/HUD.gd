@@ -3712,6 +3712,7 @@ func _input(event: InputEvent) -> void:
 			_residential_touch_drag_home = null
 			_residential_touch_drag_item_id = ""
 			_residential_touch_drag_required_amount = 0
+			_residential_drag_item_id = ""
 			get_viewport().set_input_as_handled()
 			return
 
@@ -5603,6 +5604,8 @@ func _clear_residential_drag_preview() -> void:
 func _complete_residential_material_drop(home: Building, item_id: String, required_amount: int, drop_point: Vector2) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if not is_instance_valid(camera) or not is_instance_valid(home):
+		_clear_residential_drag_preview()
+		_residential_drag_item_id = ""
 		return
 	var home_point: Vector2 = camera.unproject_position(home.global_position + Vector3.UP * 0.8)
 	if camera.is_position_behind(home.global_position) or drop_point.distance_to(home_point) > 150.0 * _ui_scale:
