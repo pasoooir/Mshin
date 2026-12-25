@@ -5054,6 +5054,7 @@ func open_residential_panel(building: Building) -> void:
 		cancel_upgrade.name = "ResidentialCancelUpgradeButton"
 		cancel_upgrade.text = "CANCEL UPGRADE"
 		cancel_upgrade.custom_minimum_size.y = 40.0 * _ui_scale
+		cancel_upgrade.disabled = false
 		cancel_upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#A94C49"), Color("#E48B80")))
 		cancel_upgrade.pressed.connect(_cancel_residential_upgrade_from_panel.bind(building))
 		progress_column.add_child(cancel_upgrade)
@@ -5061,6 +5062,7 @@ func open_residential_panel(building: Building) -> void:
 	var upgrade := Button.new()
 	upgrade.name = "ResidentialUpgradeButton"
 	upgrade.custom_minimum_size.y = 44.0 * _ui_scale
+	upgrade.disabled = is_upgrading or stage >= 6
 	upgrade.add_theme_font_size_override("font_size", _popup_font_size(14))
 	upgrade.add_theme_color_override("font_color", Color("#102C3B"))
 	if is_upgrading:
@@ -5070,10 +5072,12 @@ func open_residential_panel(building: Building) -> void:
 		upgrade.text = "MAX LEVEL"
 		upgrade.disabled = true
 	elif all_available:
+		upgrade.disabled = false
 		upgrade.text = "UPGRADE HOME"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#78D58B"), Color("#B5F1B8")))
 		upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
 	elif not missing_item_id.is_empty():
+		upgrade.disabled = false
 		upgrade.text = "GET MATERIALS"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#F0C65E"), Color("#FFE29A")))
 		upgrade.pressed.connect(_on_residential_material_pressed.bind(building, missing_item_id))
