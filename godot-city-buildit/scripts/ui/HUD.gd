@@ -4996,14 +4996,14 @@ func open_residential_panel(building: Building) -> void:
 		# Draw a true rhombus behind the upright material artwork and quantity.
 		var diamond := Polygon2D.new()
 		diamond.name = "ResidentialMaterialDiamond"
-		diamond.polygon = PackedVector2Array([Vector2(88, 0), Vector2(176, 87), Vector2(88, 174), Vector2(0, 87)])
+		diamond.polygon = PackedVector2Array([Vector2(88, 0) * _ui_scale, Vector2(176, 87) * _ui_scale, Vector2(88, 174) * _ui_scale, Vector2(0, 87) * _ui_scale])
 		diamond.color = Color("#E7F1F7") if owned < amount else Color("#E4F4E8")
 		diamond.z_index = -1
 		material_button.add_child(diamond)
 		var diamond_outline := Line2D.new()
 		diamond_outline.name = "ResidentialMaterialDiamondGlow"
-		diamond_outline.points = PackedVector2Array([Vector2(88, 0), Vector2(176, 87), Vector2(88, 174), Vector2(0, 87), Vector2(88, 0)])
-		diamond_outline.width = 3.0
+		diamond_outline.points = PackedVector2Array([Vector2(88, 0) * _ui_scale, Vector2(176, 87) * _ui_scale, Vector2(88, 174) * _ui_scale, Vector2(0, 87) * _ui_scale, Vector2(88, 0) * _ui_scale])
+		diamond_outline.width = 3.0 * _ui_scale
 		diamond_outline.default_color = Color("#80B9D2") if owned < amount else Color("#73C98D")
 		diamond_outline.antialiased = true
 		diamond_outline.z_index = -1
@@ -5171,7 +5171,13 @@ func open_residential_panel(building: Building) -> void:
 func _on_residential_material_drag_input(event: InputEvent, home: Building, item_id: String, card: Button) -> void:
 	if not is_instance_valid(home) or not is_instance_valid(card) or not is_instance_valid(residential_overlay):
 		return
-	var pointer := card.get_global_transform_with_canvas() * event.position
+	var pointer := Vector2.ZERO
+	if event is InputEventMouse:
+		pointer = card.get_global_transform_with_canvas() * (event as InputEventMouse).position
+	elif event is InputEventScreenTouch:
+		pointer = (event as InputEventScreenTouch).position
+	elif event is InputEventScreenDrag:
+		pointer = (event as InputEventScreenDrag).position
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_residential_drag_item_id = item_id
@@ -5181,9 +5187,10 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 		elif _residential_drag_item_id == item_id:
 			var was_dragging := _residential_dragging
 			var drop_point := pointer
-			_clear_residential_drag_preview()
 			if was_dragging:
 				_complete_residential_material_drop(home, item_id, drop_point)
+			else:
+				_clear_residential_drag_preview()
 			_residential_drag_item_id = ""
 	elif event is InputEventMouseMotion and _residential_drag_item_id == item_id:
 		_residential_drag_pointer = pointer
@@ -5200,9 +5207,10 @@ func _on_residential_material_drag_input(event: InputEvent, home: Building, item
 		elif _residential_drag_item_id == item_id:
 			var was_touch_dragging := _residential_dragging
 			var touch_drop_point := pointer
-			_clear_residential_drag_preview()
 			if was_touch_dragging:
 				_complete_residential_material_drop(home, item_id, touch_drop_point)
+			else:
+				_clear_residential_drag_preview()
 			_residential_drag_item_id = ""
 	elif event is InputEventScreenDrag and _residential_drag_item_id == item_id:
 		_residential_drag_pointer = pointer
@@ -5266,20 +5274,21 @@ func _complete_residential_material_drop(home: Building, item_id: String, drop_p
 		return
 	var home_point := camera.unproject_position(home.global_position + Vector3.UP * 0.8)
 	if camera.is_position_behind(home.global_position) or drop_point.distance_to(home_point) > 150.0 * _ui_scale:
+		_clear_residential_drag_preview()
 		return
 	var owned := StorageManager.get_count(item_id)
 	if owned <= 0:
+		_clear_residential_drag_preview()
 		_on_residential_material_pressed(home, item_id)
 		return
 	if is_instance_valid(status_label):
 		status_label.text = "%s is ready for this home's upgrade. Materials are deducted when you confirm the upgrade." % CityDemandManager.get_item_name(item_id)
-	var home_target := home_point
 	if is_instance_valid(_residential_drag_preview):
 		var tween := create_tween()
-		tween.tween_property(_residential_drag_preview, "position", home_target - _residential_drag_preview.size * 0.5, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		await tween.finished
-	if is_instance_valid(residential_overlay):
-		open_residential_panel(home)
+		tween.tween_property(_residential_drag_preview, "position", home_point - _residential_drag_preview.size * 0.5, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_callback(_clear_residential_drag_preview)
+	else:
+		_clear_residential_drag_preview()
 
 
 func _residential_rewards_style() -> StyleBoxFlat:
