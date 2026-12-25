@@ -4360,7 +4360,7 @@ func _update_residential_orbit_projection() -> void:
 			var spotlight_material := _residential_spotlight.material as ShaderMaterial
 			spotlight_material.set_shader_parameter("focus_position", home_screen / viewport_size)
 			spotlight_material.set_shader_parameter("aspect_ratio", viewport_size.x / maxf(1.0, viewport_size.y))
-	var first_button := _residential_orbit_buttons[0] as Control
+	var first_button: Control = _residential_orbit_buttons[0] as Control if not _residential_orbit_buttons.is_empty() else null
 	var button_size := Vector2(124.0, 128.0) * _ui_scale
 	if is_instance_valid(first_button):
 		button_size = first_button.size
