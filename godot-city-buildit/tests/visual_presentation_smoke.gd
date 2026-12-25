@@ -75,6 +75,20 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var hud_source := FileAccess.get_file_as_string("res://scripts/ui/HUD.gd")
+	for residential_contract in [
+		"ResidentialSpotlightOverlay",
+		"uniform vec2 focus_position",
+		"uniform float darkness",
+		"ResidentialZoneLevel",
+		"ResidentialServiceDemandPanel",
+		"set_shader_parameter(\"focus_position\", home_screen / viewport_size)",
+		"func _residential_floating_style()",
+		"Vector2(82.0, 88.0) * _ui_scale"
+	]:
+		if not hud_source.contains(residential_contract):
+			push_error("[VisualPresentationSmoke] Focused residential upgrade composition is missing: " + residential_contract)
+			get_tree().quit(1)
+			return
 	for toolbar_contract in [
 		"var width := 116.0 * scale_factor",
 		"var toolbar_width := 116.0 * _ui_scale",
