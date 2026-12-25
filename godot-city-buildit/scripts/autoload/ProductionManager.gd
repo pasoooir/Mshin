@@ -1607,7 +1607,6 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 					total_required_units += amount
 				used[item_id] = int(used.get(item_id, 0)) + 1
 				reference_count += 1
-			per_home_stage_units[home_key][str(from_stage)] = stage_units
 				var item_level := get_item_effective_unlock_level(item_id)
 				var unresolved_gate := false
 				if raw_materials.has(item_id):
@@ -1631,6 +1630,7 @@ func get_residential_upgrade_catalog_audit() -> Dictionary:
 					unlock_gate_violations.append("%s:%d has no usable item/supplier/input unlock gate" % [str(home_id), from_stage, item_id])
 				elif item_level > allowed_level:
 					unlock_gate_violations.append("%s:%d requires level-%d item/supplier/input %s above its level-%d progression gate" % [str(home_id), from_stage, item_level, item_id, allowed_level])
+			per_home_stage_units[home_key][str(from_stage)] = stage_units
 	var expected: Dictionary = {}
 	for item_id in raw_materials:
 		expected[str(item_id)] = true
