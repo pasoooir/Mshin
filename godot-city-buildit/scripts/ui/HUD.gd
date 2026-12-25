@@ -5414,9 +5414,16 @@ func open_residential_panel(building: Building) -> void:
 	for child in progress_column.get_children():
 		if child == rewards_heading or child == population_reward or child == coins_reward or child == xp_reward:
 			continue
-		if child.name == "ResidentialMaterialProgress" or child.name == "ResidentialPlanStatus":
+		if child.name == "ResidentialMaterialProgress":
 			progress_column.remove_child(child)
 			child.queue_free()
+			continue
+		if child.name == "ResidentialPlanStatus":
+			progress_column.remove_child(child)
+			child.autowrap_mode = TextServer.AUTOWRAP_OFF
+			child.text = "MATERIALS MISSING — tap a diamond" if not all_available else "MATERIALS READY"
+			child.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			service_column.add_child(child)
 			continue
 		progress_column.remove_child(child)
 		service_column.add_child(child)
