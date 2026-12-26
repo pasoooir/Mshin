@@ -360,7 +360,7 @@ func _create_button(data: Dictionary) -> BaseButton:
 		var badge_style := StyleBoxFlat.new()
 		badge_style.bg_color = Color("#20B86B")
 		badge_style.border_color = Color("#F3FFF7")
-		badge_style.set_border_width_all(1.5)
+		badge_style.set_border_width_all(2)
 		badge_style.set_corner_radius_all(9)
 		badge_style.shadow_color = Color(0.02, 0.12, 0.07, 0.58)
 		badge_style.shadow_size = 5
