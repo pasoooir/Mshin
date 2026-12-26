@@ -471,9 +471,11 @@ func _has_building_detail_modal_open() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	# CI-only event telemetry distinguishes browser delivery from preview/raycast failures.
 	if _drag_preview_acceptance_active and OS.has_feature("web") and (event is InputEventScreenTouch or event is InputEventScreenDrag):
-		var touch_kind := "drag" if event is InputEventScreenDrag else "start" if event.pressed else "end"
-		var touch_position: Vector2 = event.position
-		var touch_index: int = event.index
+		var screen_touch := event as InputEventScreenTouch
+		var screen_drag := event as InputEventScreenDrag
+		var touch_kind := "drag" if screen_drag != null else "start" if screen_touch.pressed else "end"
+		var touch_position: Vector2 = screen_drag.position if screen_drag != null else screen_touch.position
+		var touch_index: int = screen_drag.index if screen_drag != null else screen_touch.index
 		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_touch_events.push({kind:'%s',index:%d,x:%f,y:%f,pointers:%d,placing:%s});" % [touch_kind, touch_index, touch_position.x, touch_position.y, pointer_start.size(), "true" if BuildManager.is_placing else "false"])
 	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
 		_refresh_camera_reference()
