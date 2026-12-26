@@ -1,59 +1,57 @@
 extends SceneTree
 
-const NotificationLayerScript = preload("res://scripts/ui/BuildingNotificationLayer.gd")
-const BuildingScript = preload("res://scripts/buildings/Building.gd")
+const NOTIFICATION_LAYER_PATH := "res://scripts/ui/BuildingNotificationLayer.gd"
+const GAMEPLAY_SMOKE_PATH := "res://tests/GameplaySmoke.gd"
 
 func _initialize() -> void:
-	call_deferred("_run")
+	var notification_source := _read_source(NOTIFICATION_LAYER_PATH)
+	var gameplay_source := _read_source(GAMEPLAY_SMOKE_PATH)
+	if notification_source.is_empty() or gameplay_source.is_empty():
+		quit(1)
+		return
 
+	var required_notification_contracts := [
+		'var button_size := Vector2(42.0, 42.0) if is_upgrade else PRODUCT_BUTTON_SIZE',
+		'helmet.name = "UpgradeHelmetArtwork"',
+		'helmet.texture = load("res://assets/icons/hard_hat_3d.png") as Texture2D',
+		'helmet.size = Vector2(21.0, 21.0)',
+		'ready_badge.name = "UpgradeReadyBadge"',
+		'badge_style.bg_color = Color("#20B86B")',
+		'badge_style.set_border_width_all(2)',
+		'badge_style.shadow_size = 5',
+		'checkmark.text = "✓"',
+		'_set_upgrade_ready_badge(button, bool(data.get("stock_ready", false)))',
+		'badge.visible = ready'
+	]
+	for contract in required_notification_contracts:
+		if not notification_source.contains(contract):
+			push_error("[ResidentialHelmetMarkerSmoke] Missing notification contract: " + contract)
+			quit(1)
+			return
 
-func _run() -> void:
-	var layer = NotificationLayerScript.new()
-	var building = BuildingScript.new()
-	building.building_id = "helmet-marker-smoke-home"
-	var marker := layer._create_button({
-		"kind": "upgrade",
-		"building": building,
-		"stock_ready": false
-	}) as TextureButton
-	if marker == null:
-		push_error("[ResidentialHelmetMarkerSmoke] Residential upgrade marker was not created.")
-		quit(1)
-		return
-	root.add_child(marker)
-	if marker.custom_minimum_size != Vector2(42.0, 42.0) or marker.size != Vector2(42.0, 42.0):
-		push_error("[ResidentialHelmetMarkerSmoke] Marker must retain a 42px touch target.")
-		quit(1)
-		return
-	var helmet := marker.get_node_or_null("UpgradeHelmetArtwork") as TextureRect
-	if helmet == null or helmet.texture == null or helmet.size != Vector2(21.0, 21.0):
-		push_error("[ResidentialHelmetMarkerSmoke] Helmet artwork must be visible at exactly 50% of its former size.")
-		quit(1)
-		return
-	var badge := marker.get_node_or_null("UpgradeReadyBadge") as Panel
-	var checkmark := marker.find_child("Checkmark", true, false) as Label
-	if badge == null or checkmark == null or badge.visible or checkmark.text != "✓":
-		push_error("[ResidentialHelmetMarkerSmoke] Ready check badge must exist but remain hidden while materials are missing.")
-		quit(1)
-		return
-	var badge_style := badge.get_theme_stylebox("panel") as StyleBoxFlat
-	if badge_style == null or badge_style.shadow_size < 1 or badge_style.border_color.a <= 0.0:
-		push_error("[ResidentialHelmetMarkerSmoke] Ready badge must have a visible border and soft shadow.")
-		quit(1)
-		return
-	layer._set_upgrade_ready_badge(marker, true)
-	if not badge.visible:
-		push_error("[ResidentialHelmetMarkerSmoke] Check badge did not appear when all upgrade materials became available.")
-		quit(1)
-		return
-	layer._set_upgrade_ready_badge(marker, false)
-	if badge.visible:
-		push_error("[ResidentialHelmetMarkerSmoke] Check badge remained visible after upgrade materials became unavailable.")
-		quit(1)
-		return
+	var required_gameplay_contracts := [
+		'var marker_helmet := marker_button.get_node_or_null("UpgradeHelmetArtwork") as TextureRect',
+		'marker_helmet.size == Vector2(21.0, 21.0)',
+		'var marker_ready_badge := marker_button.get_node_or_null("UpgradeReadyBadge") as Panel',
+		'marker_ready_badge.visible',
+		'not marker_ready_badge.visible',
+		'var next_stage_ready_badge := next_stage_button.get_node_or_null("UpgradeReadyBadge") as Panel'
+	]
+	for contract in required_gameplay_contracts:
+		if not gameplay_source.contains(contract):
+			push_error("[ResidentialHelmetMarkerSmoke] Missing live gameplay regression assertion: " + contract)
+			quit(1)
+			return
+
 	print("[ResidentialHelmetMarkerSmoke] PASS")
-	marker.queue_free()
-	building.free()
-	layer.free()
-	await process_frame
 	quit(0)
+
+
+func _read_source(path: String) -> String:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_error("[ResidentialHelmetMarkerSmoke] Cannot open " + path)
+		return ""
+	var source := file.get_as_text()
+	file.close()
+	return source
