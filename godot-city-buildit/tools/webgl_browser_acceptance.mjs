@@ -178,7 +178,7 @@ const reloadGameFrameWithSyntheticAuth = async url => {
     const frame = document.getElementById('game-frame');
     frame.contentWindow.mshinCompleteAuthenticatedLoading();
     document.getElementById('mshin-google-signin-overlay')?.remove();
-    frame.contentWindow.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);
+    frame.contentWindow.eval("window.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);");
   });
   await page.waitForFunction(() => {
     const frame = document.getElementById('game-frame');
@@ -341,7 +341,7 @@ await page.evaluate(() => {
   const frame = document.getElementById('game-frame');
   frame.contentWindow.mshinCompleteAuthenticatedLoading?.();
   document.getElementById('mshin-google-signin-overlay')?.remove();
-  frame.contentWindow.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);
+  frame.contentWindow.eval("window.parent.postMessage({ type: 'mshin-authenticated' }, location.origin);");
 });
 await page.waitForFunction(() => document.getElementById('game-frame')?.style.pointerEvents === 'auto', null, { timeout: 5000, polling: 50 });
 const completedLoading = await gameFrame.evaluate(frame => ({
