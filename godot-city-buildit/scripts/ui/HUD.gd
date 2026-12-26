@@ -5472,8 +5472,6 @@ func open_residential_panel(building: Building) -> void:
 		service_column.add_child(service_note)
 	else:
 		for service in service_statuses:
-			var service_line := Label.new()
-			service_line.name = "ResidentialService_" + str(service.get("group", "service"))
 			var service_row := HBoxContainer.new()
 			service_row.name = "ResidentialServiceRow_" + str(service.get("group", "service"))
 			service_row.add_theme_constant_override("separation", 6)
