@@ -217,6 +217,10 @@ func _apply_volumes() -> void:
 		player.volume_db = linear_to_db(maxf(sfx_volume, 0.001))
 	if is_instance_valid(_music_player):
 		_music_player.volume_db = linear_to_db(maxf(music_volume, 0.001))
+		if not music_enabled:
+			_music_player.stop()
+		elif music_ready and not _music_player.playing:
+			_play_current_music_track()
 
 
 func set_master_volume(value: float) -> void:
