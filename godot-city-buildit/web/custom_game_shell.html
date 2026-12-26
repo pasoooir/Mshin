@@ -244,14 +244,16 @@
             if (!controlled) console.warn('Mshin cache worker did not control this page; continuing with network loading.');
             return controlled;
           })();
+          const cacheWaitMs = typeof DecompressionStream === 'function' ? 3500 : 1500;
+          window.__mshinGzipWasmSupported = typeof DecompressionStream === 'function';
           const result = await Promise.race([
             preparation,
             new Promise(resolve => {
-              timeoutId = window.setTimeout(() => resolve(null), 1500);
+              timeoutId = window.setTimeout(() => resolve(null), cacheWaitMs);
             })
           ]);
           if (result === null) {
-            console.warn('Mshin cache preparation exceeded 1500 ms; starting the game without waiting for offline caching.');
+            console.warn('Mshin cache preparation exceeded ' + cacheWaitMs + ' ms; starting the game without waiting for offline caching.');
             window.__mshinCachePreparationTimedOutAt = performance.now();
             phase.textContent = 'Starting game without waiting for offline cache…';
             window.__mshinCacheWorkerControlled = Boolean(navigator.serviceWorker.controller);
