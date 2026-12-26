@@ -594,17 +594,35 @@ await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchStart',
   touchPoints: [touch(21, dragStartX, dragStartY)]
 });
-await page.waitForFunction(() => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === 'start'), null, { timeout: 5000, polling: 50 });
+const waitForTouchEvent = async kind => {
+  try {
+    await page.waitForFunction(expected => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === expected), kind, { timeout: 5000, polling: 50 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      events: window.__mshin_drag_preview_touch_events || null,
+      preview: window.__mshin_drag_preview_screen || null,
+      valid: window.__mshin_drag_preview_valid,
+      placing: window.__mshin_drag_preview_ready
+    }));
+    throw new Error('Godot did not receive expected ' + kind + ' touch event: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+  }
+};
+await waitForTouchEvent('start');
 await page.waitForTimeout(100);
 await touchSession.send('Input.dispatchTouchEvent', {
   type: 'touchMove',
   touchPoints: [touch(21, dragStartX + 24, dragStartY + 12)]
 });
-await page.waitForFunction(() => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === 'drag'), null, { timeout: 5000, polling: 50 });
-await page.waitForFunction(({ x, y }) => {
-  const point = window.__mshin_drag_preview_screen;
-  return !!point && (Math.abs(point.x - x) > 2 || Math.abs(point.y - y) > 2);
-}, { x: dragPreviewDiagnostics.screen.x, y: dragPreviewDiagnostics.screen.y }, { timeout: 5000, polling: 50 });
+await waitForTouchEvent('drag');
+try {
+  await page.waitForFunction(({ x, y }) => {
+    const point = window.__mshin_drag_preview_screen;
+    return !!point && (Math.abs(point.x - x) > 2 || Math.abs(point.y - y) > 2);
+  }, { x: dragPreviewDiagnostics.screen.x, y: dragPreviewDiagnostics.screen.y }, { timeout: 5000, polling: 50 });
+} catch (error) {
+  const diagnostic = await page.evaluate(() => ({ events: window.__mshin_drag_preview_touch_events || null, preview: window.__mshin_drag_preview_screen || null, valid: window.__mshin_drag_preview_valid }));
+  throw new Error('Godot received touch events but drag preview did not move: ' + JSON.stringify(diagnostic) + '; ' + error.message);
+}
 await page.waitForTimeout(280);
 await capture('artifacts/visual-acceptance/drag-preview-moving.png');
 await touchSession.send('Input.dispatchTouchEvent', {
