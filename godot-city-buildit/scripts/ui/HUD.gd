@@ -175,6 +175,8 @@ var _residential_spotlight: ColorRect = null
 var _residential_material_cards: Array[Control] = []
 var _residential_carousel_elapsed: float = 0.0
 var _residential_building: Building = null
+var _residential_home_navigator: HBoxContainer = null
+var _residential_navigation_busy := false
 var _touch_selected_production_item := ""
 var _touch_selected_production_building_id := 0
 var _production_touch_drag_active := false
@@ -1993,6 +1995,11 @@ func _close_building_submenu(cancel_placement: bool = true) -> void:
 		submenu_scroll.hide()
 
 func _unhandled_input(event: InputEvent) -> void:
+	var residential_open := is_instance_valid(residential_overlay) and residential_overlay.is_visible_in_tree()
+	if should_close_residential_panel(event, residential_open):
+		_close_residential_panel()
+		get_viewport().set_input_as_handled()
+		return
 	var production_open := is_instance_valid(production_overlay) and production_overlay.is_visible_in_tree()
 	var build_menu_open := submenu_scroll != null and submenu_scroll.visible
 	var escape_action := escape_tool_action(event, production_open, build_menu_open, _has_active_city_tool())
@@ -2018,6 +2025,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_on_cancel_pressed()
 		get_viewport().set_input_as_handled()
+
+static func should_close_residential_panel(event: InputEvent, panel_open: bool) -> bool:
+	if not panel_open or not (event is InputEventKey):
+		return false
+	return event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACKSPACE)
+
 
 static func escape_tool_action(event: InputEvent, production_panel_open: bool, build_menu_open: bool, active_tool: bool) -> String:
 	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
@@ -4455,6 +4468,24 @@ func _update_residential_orbit_projection() -> void:
 		button.set_meta("orbit_base_position", base)
 		button.position = base
 		button.visible = not bool(button.get_meta("residential_material_delivered", false))
+	if is_instance_valid(_residential_home_navigator):
+		var homes := _get_residential_navigation_buildings()
+		var current_index := homes.find(_residential_building)
+		var counter := _residential_home_navigator.get_node_or_null("ResidentialHomeCounter") as Label
+		var previous_button := _residential_home_navigator.get_node_or_null("ResidentialPreviousHome") as Button
+		var next_button := _residential_home_navigator.get_node_or_null("ResidentialNextHome") as Button
+		if is_instance_valid(counter):
+			counter.text = "%d / %d" % [current_index + 1, homes.size()] if current_index >= 0 else "— / %d" % homes.size()
+		if is_instance_valid(previous_button):
+			previous_button.disabled = homes.size() <= 1 or _residential_navigation_busy
+		if is_instance_valid(next_button):
+			next_button.disabled = homes.size() <= 1 or _residential_navigation_busy
+		var navigator_size := _residential_home_navigator.get_combined_minimum_size()
+		_residential_home_navigator.size = navigator_size
+		_residential_home_navigator.position = Vector2(
+			clampf(home_screen.x - navigator_size.x * 0.5, 8.0, viewport_size.x - navigator_size.x - 8.0),
+			clampf(home_screen.y - 218.0 * _ui_scale, 8.0, viewport_size.y - navigator_size.y - 8.0)
+		)
 	if is_instance_valid(_residential_title_panel):
 		var title_size := _residential_title_panel.size
 		_residential_title_panel.position = Vector2(
@@ -4972,6 +5003,60 @@ func _close_city_needs_panel() -> void:
 		city_needs_overlay.queue_free()
 	city_needs_overlay = null
 
+static func wrapped_residential_index(current_index: int, direction: int, item_count: int) -> int:
+	if item_count <= 0:
+		return -1
+	return posmod(current_index + direction, item_count)
+
+
+func _get_residential_navigation_buildings() -> Array[Building]:
+	var homes: Array[Building] = []
+	for candidate in BuildManager.buildings.values():
+		if candidate is Building and is_instance_valid(candidate) and candidate.status == "completed" and str(candidate.definition.get("category", "")) == "residential":
+			homes.append(candidate)
+	homes.sort_custom(func(a: Building, b: Building) -> bool:
+		return a.building_id.naturalnocasecmp_to(b.building_id) < 0
+	)
+	return homes
+
+
+func _navigate_residential_building(direction: int) -> void:
+	if _residential_navigation_busy or not is_instance_valid(_residential_building) or not is_instance_valid(residential_overlay):
+		return
+	var homes := _get_residential_navigation_buildings()
+	if homes.size() <= 1:
+		return
+	var current_index := homes.find(_residential_building)
+	if current_index < 0:
+		return
+	var next_index := wrapped_residential_index(current_index, direction, homes.size())
+	if next_index < 0 or next_index == current_index:
+		return
+	var next_home := homes[next_index]
+	_residential_navigation_busy = true
+	_residential_drag_item_id = ""
+	_clear_residential_drag_preview()
+	residential_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fade_out := create_tween()
+	fade_out.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	fade_out.tween_property(residential_overlay, "modulate:a", 0.0, 0.16)
+	await fade_out.finished
+	if not is_instance_valid(next_home):
+		_residential_navigation_busy = false
+		return
+	open_residential_panel(next_home)
+	_residential_navigation_busy = true
+	if not is_instance_valid(residential_overlay):
+		_residential_navigation_busy = false
+		return
+	residential_overlay.modulate.a = 0.0
+	var fade_in := create_tween()
+	fade_in.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	fade_in.tween_property(residential_overlay, "modulate:a", 1.0, 0.24)
+	await fade_in.finished
+	_residential_navigation_busy = false
+
+
 func open_residential_panel(building: Building) -> void:
 	if not is_instance_valid(building) or building.status != "completed":
 		return
@@ -5463,13 +5548,68 @@ func open_residential_panel(building: Building) -> void:
 	zone_title.add_theme_constant_override("shadow_offset_x", 2)
 	zone_title.add_theme_constant_override("shadow_offset_y", 3)
 	title_row.add_child(zone_title)
+	var navigator := HBoxContainer.new()
+	navigator.name = "ResidentialHomeNavigator"
+	navigator.alignment = BoxContainer.ALIGNMENT_CENTER
+	navigator.add_theme_constant_override("separation", 10)
+	navigator.z_index = 36
+	navigator.mouse_filter = Control.MOUSE_FILTER_STOP
+	var previous_home := Button.new()
+	previous_home.name = "ResidentialPreviousHome"
+	previous_home.text = "‹"
+	previous_home.custom_minimum_size = Vector2(52, 48)
+	previous_home.add_theme_font_size_override("font_size", 34)
+	previous_home.add_theme_color_override("font_color", Color("#FFFFFF"))
+	previous_home.add_theme_stylebox_override("normal", _toolbar_style(Color("#173D54"), Color("#75CBE7")))
+	previous_home.add_theme_stylebox_override("hover", _toolbar_style(Color("#245B78"), Color("#B5EDFF")))
+	previous_home.add_theme_stylebox_override("pressed", _toolbar_style(Color("#102C3B"), Color("#75CBE7")))
+	previous_home.focus_mode = Control.FOCUS_ALL
+	previous_home.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	previous_home.tooltip_text = "Previous residential building"
+	previous_home.pressed.connect(_navigate_residential_building.bind(-1))
+	navigator.add_child(previous_home)
+	var home_counter := Label.new()
+	home_counter.name = "ResidentialHomeCounter"
+	home_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	home_counter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	home_counter.custom_minimum_size.x = 64
+	home_counter.add_theme_font_size_override("font_size", 16)
+	home_counter.add_theme_color_override("font_color", Color("#FFFFFF"))
+	navigator.add_child(home_counter)
+	var next_home := Button.new()
+	next_home.name = "ResidentialNextHome"
+	next_home.text = "›"
+	next_home.custom_minimum_size = Vector2(52, 48)
+	next_home.add_theme_font_size_override("font_size", 34)
+	next_home.add_theme_color_override("font_color", Color("#FFFFFF"))
+	next_home.add_theme_stylebox_override("normal", _toolbar_style(Color("#173D54"), Color("#75CBE7")))
+	next_home.add_theme_stylebox_override("hover", _toolbar_style(Color("#245B78"), Color("#B5EDFF")))
+	next_home.add_theme_stylebox_override("pressed", _toolbar_style(Color("#102C3B"), Color("#75CBE7")))
+	next_home.focus_mode = Control.FOCUS_ALL
+	next_home.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	next_home.tooltip_text = "Next residential building"
+	next_home.pressed.connect(_navigate_residential_building.bind(1))
+	navigator.add_child(next_home)
+	_residential_home_navigator = navigator
+	residential_overlay.add_child(navigator)
+
 	var close_floating := Button.new()
 	close_floating.name = "ResidentialZoneClose"
-	close_floating.text = "×"
-	close_floating.custom_minimum_size = Vector2(34, 34) * _ui_scale
-	close_floating.add_theme_font_size_override("font_size", _popup_font_size(21))
+	close_floating.text = "×  CLOSE"
+	# This is a primary navigation control, not a decorative icon. Keep its
+	# touch target at a fixed physical UI size instead of shrinking it with the
+	# compact HUD scale used by world-anchored labels.
+	var residential_exit_scale := maxf(_ui_scale, 0.62)
+	close_floating.custom_minimum_size = Vector2(116, 52) / residential_exit_scale
+	close_floating.add_theme_font_size_override("font_size", roundi(float(maxi(18, _popup_font_size(18))) / residential_exit_scale))
 	close_floating.add_theme_color_override("font_color", Color("#FFFFFF"))
-	close_floating.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	close_floating.add_theme_stylebox_override("normal", _toolbar_style(Color("#B83E4A"), Color("#FFD8DC")))
+	close_floating.add_theme_stylebox_override("hover", _toolbar_style(Color("#D65360"), Color("#FFFFFF")))
+	close_floating.add_theme_stylebox_override("pressed", _toolbar_style(Color("#8F2D38"), Color("#FFD8DC")))
+	close_floating.add_theme_stylebox_override("focus", _toolbar_style(Color("#B83E4A"), Color("#FFFFFF")))
+	close_floating.focus_mode = Control.FOCUS_ALL
+	close_floating.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	close_floating.tooltip_text = "Close home requirements and return to the city"
 	close_floating.pressed.connect(_close_residential_panel)
 	title_row.add_child(close_floating)
 	title_panel.size = title_panel.get_combined_minimum_size()
@@ -6124,6 +6264,8 @@ func _close_residential_panel() -> void:
 	_residential_spotlight = null
 	_residential_title_panel = null
 	_residential_service_panel = null
+	_residential_home_navigator = null
+	_residential_navigation_busy = false
 	_residential_rewards_panel = null
 	_restore_camera_focus()
 	_residential_building = null

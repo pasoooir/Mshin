@@ -1266,6 +1266,12 @@ func _test_hud_touch_session_ownership() -> void:
 	_check(HUDScript.escape_tool_action(escape, false, true, true) == "close_build_menu", "Escape must close the build menu before cancelling its tool.")
 	_check(HUDScript.escape_tool_action(escape, false, false, true) == "cancel_tool", "Escape must cancel an active city tool.")
 	_check(HUDScript.escape_tool_action(escape, false, false, false).is_empty(), "Escape must not trigger a destructive action when no panel or tool is active.")
+	_check(HUDScript.should_close_residential_panel(escape, true), "Escape must close the residential requirements state when it owns the UI.")
+	_check(not HUDScript.should_close_residential_panel(escape, false), "Escape must not close a residential panel that is not open.")
+	var backspace := InputEventKey.new()
+	backspace.pressed = true
+	backspace.keycode = KEY_BACKSPACE
+	_check(HUDScript.should_close_residential_panel(backspace, true), "Backspace must provide a keyboard exit from residential requirements.")
 	var other_key := InputEventKey.new()
 	other_key.pressed = true
 	other_key.keycode = KEY_ENTER
@@ -7383,6 +7389,22 @@ func _run_gameplay_test() -> void:
 	_check(needs_hud.find_child("ResidentialUpgradePanel", true, false) != null, "Selecting a residential building must open its detailed upgrade plan.")
 	_check(needs_hud.find_child("ResidentialUpgradeButton", true, false) is Button, "Residential plan must expose an explicit upgrade action.")
 	_check(needs_hud.find_child("ResidentialPlanStatus", true, false) is Label, "Residential plan must clearly show whether materials are missing or the home is ready.")
+	_check(HUDScript.wrapped_residential_index(0, -1, 3) == 2 and HUDScript.wrapped_residential_index(2, 1, 3) == 0, "Residential home navigation must wrap in both directions at the first and last homes.")
+	_check(HUDScript.wrapped_residential_index(0, 1, 0) == -1, "Residential home navigation must safely handle an empty city.")
+	var residential_home_navigator := needs_hud.find_child("ResidentialHomeNavigator", true, false) as HBoxContainer
+	var residential_previous_home := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	var residential_next_home := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	var residential_home_counter := needs_hud.find_child("ResidentialHomeCounter", true, false) as Label
+	_check(is_instance_valid(residential_home_navigator) and is_instance_valid(residential_previous_home) and is_instance_valid(residential_next_home) and is_instance_valid(residential_home_counter), "Residential requirements must expose clear previous/next navigation controls above the material carousel.")
+	var initial_residential_homes := needs_hud._get_residential_navigation_buildings()
+	var initial_home_index := initial_residential_homes.find(home)
+	_check(is_instance_valid(residential_home_counter) and initial_home_index >= 0 and residential_home_counter.text == "%d / %d" % [initial_home_index + 1, initial_residential_homes.size()], "Residential navigation must show the current home position and total completed homes.")
+	var residential_close_button := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
+	_check(is_instance_valid(residential_close_button), "Residential requirements must expose a dedicated, visible close control.")
+	if is_instance_valid(residential_close_button):
+		_check(residential_close_button.text.contains("CLOSE") and residential_close_button.text.contains("×"), "Residential exit must use a clear icon plus an explicit CLOSE label, not an unexplained tiny X.")
+		_check(residential_close_button.custom_minimum_size.x * needs_hud._ui_scale >= 110.0 and residential_close_button.custom_minimum_size.y * needs_hud._ui_scale >= 50.0, "Residential exit must retain at least a 110×50 rendered touch target after compact mobile HUD scaling.")
+		_check(residential_close_button.get_theme_stylebox("normal") is StyleBoxFlat and residential_close_button.get_theme_stylebox("hover") is StyleBoxFlat, "Residential exit must have a high-contrast visible button surface and hover feedback.")
 	var utility_load_preview := needs_hud.find_child("ResidentialUtilityLoadSummary", true, false) as Label
 	_check(utility_load_preview != null and utility_load_preview.text.contains("UTILITY LOAD (CURRENT → AFTER)") and utility_load_preview.text.contains("remains constant"), "The selected-home upgrade plan must disclose the current per-home utility load and avoid implying an unsupported level-based increase.")
 	var home_material_tokens: Array = []
@@ -7535,7 +7557,44 @@ func _run_gameplay_test() -> void:
 		residential_supplier_factory.production_component.from_save_array(saved_home_supplier_slots)
 		StorageManager.from_save_dict(saved_home_material_storage)
 	StorageManager.from_save_dict(saved_home_material_storage)
-	needs_hud._close_residential_panel()
+	# Add a temporary second completed home to exercise real forward/back navigation,
+	# including a complete content rebuild and the fade transition.
+	var nav_fixture := BuildingScene.instantiate() as Building
+	nav_fixture.name = "ResidentialNavigationFixture"
+	nav_fixture.building_id = "zz_test_residential_navigation"
+	nav_fixture.building_type = "residential_1"
+	nav_fixture.definition = BuildManager.building_types.get("residential_1", {}).duplicate(true)
+	nav_fixture.status = "completed"
+	nav_fixture.upgrade_stage = 1
+	nav_fixture.max_stage = 6
+	nav_fixture.current_population = home.current_population
+	nav_fixture.global_position = home.global_position + Vector3(3.0, 0.0, 0.0)
+	get_tree().current_scene.add_child(nav_fixture)
+	BuildManager.buildings[nav_fixture.building_id] = nav_fixture
+	var homes_with_navigation_fixture := needs_hud._get_residential_navigation_buildings()
+	var home_index_with_fixture := homes_with_navigation_fixture.find(home)
+	var expected_next_home := homes_with_navigation_fixture[HUDScript.wrapped_residential_index(home_index_with_fixture, 1, homes_with_navigation_fixture.size())] as Building
+	needs_hud.open_residential_panel(home)
+	var forward_home_button := needs_hud.find_child("ResidentialNextHome", true, false) as Button
+	_check(is_instance_valid(forward_home_button) and not forward_home_button.disabled, "Next-home navigation must activate when the city has more than one completed residential building.")
+	if is_instance_valid(forward_home_button):
+		forward_home_button.emit_signal("pressed")
+	await get_tree().create_timer(0.55).timeout
+	_check(needs_hud._residential_building == expected_next_home and needs_hud._residential_building != home, "Next-home navigation must select the next completed residential building and rebuild its complete requirements view.")
+	var backward_home_button := needs_hud.find_child("ResidentialPreviousHome", true, false) as Button
+	if is_instance_valid(backward_home_button):
+		backward_home_button.emit_signal("pressed")
+	await get_tree().create_timer(0.55).timeout
+	_check(needs_hud._residential_building == home, "Previous-home navigation must return to the previous home without leaving requirements mode.")
+	BuildManager.buildings.erase(nav_fixture.building_id)
+	nav_fixture.queue_free()
+	needs_hud.open_residential_panel(home)
+	var final_residential_exit := needs_hud.find_child("ResidentialZoneClose", true, false) as Button
+	_check(is_instance_valid(final_residential_exit), "The residential exit button must still be present after supplier navigation returns to the city.")
+	if is_instance_valid(final_residential_exit):
+		final_residential_exit.emit_signal("pressed")
+	await get_tree().process_frame
+	_check(not is_instance_valid(needs_hud.residential_overlay) and not needs_hud._residential_focus_mode, "Pressing CLOSE must exit requirements mode, restore city focus, and remove the blocking overlay.")
 	var factory = residential_supplier_factory
 	_check(home != null and home.status == "completed", "House construction did not finish.")
 	_check(factory != null and factory.status == "completed", "Factory construction did not finish.")
