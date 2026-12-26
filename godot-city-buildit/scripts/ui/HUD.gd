@@ -5197,12 +5197,16 @@ func open_residential_panel(building: Building) -> void:
 		_residential_material_cards.append(material_button)
 
 	var residential_panel_width := maxf(178.0 * _ui_scale, 236.0)
-	var rewards_panel := Panel.new()
+	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
-	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 108.0 * _ui_scale)
+	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
+	var rewards_content_root := Control.new()
+	rewards_content_root.name = "ResidentialRewardsContentRoot"
+	rewards_content_root.custom_minimum_size = Vector2(residential_panel_width, 128.0 * _ui_scale)
+	rewards_panel.add_child(rewards_content_root)
 	var progress_column := VBoxContainer.new()
 	progress_column.name = "ResidentialUpgradeActions"
 	progress_column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -5210,9 +5214,9 @@ func open_residential_panel(building: Building) -> void:
 	progress_column.offset_top = 8.0 * _ui_scale
 	progress_column.offset_right = -12.0 * _ui_scale
 	progress_column.offset_bottom = -8.0 * _ui_scale
-	progress_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	progress_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	progress_column.add_theme_constant_override("separation", 2)
-	rewards_panel.add_child(progress_column)
+	rewards_content_root.add_child(progress_column)
 
 	progress_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rewards_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -5220,7 +5224,7 @@ func open_residential_panel(building: Building) -> void:
 	rewards_heading.name = "ResidentialBenefitsHeading"
 	rewards_heading.text = "UPGRADE BENEFITS"
 	rewards_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
-	rewards_heading.add_theme_font_size_override("font_size", maxi(12, roundi(12.0 * _ui_scale)))
+	rewards_heading.add_theme_font_size_override("font_size", _popup_font_size(12))
 	rewards_heading.add_theme_color_override("font_color", Color("#F7D77B"))
 	progress_column.add_child(rewards_heading)
 	var rewards_subtitle := Label.new()
@@ -5228,7 +5232,7 @@ func open_residential_panel(building: Building) -> void:
 	rewards_subtitle.text = "Next level gains"
 	rewards_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rewards_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rewards_subtitle.add_theme_font_size_override("font_size", maxi(11, roundi(10.0 * _ui_scale)))
+	rewards_subtitle.add_theme_font_size_override("font_size", _popup_font_size(10))
 	rewards_subtitle.add_theme_color_override("font_color", Color("#D6E6EF"))
 	progress_column.add_child(rewards_subtitle)
 	var reward_divider := ColorRect.new()
@@ -5254,7 +5258,7 @@ func open_residential_panel(building: Building) -> void:
 		reward_name.text = str(reward_entry.name)
 		reward_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		reward_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		reward_name.add_theme_font_size_override("font_size", maxi(12, roundi(12.0 * _ui_scale)))
+		reward_name.add_theme_font_size_override("font_size", _popup_font_size(12))
 		reward_name.add_theme_color_override("font_color", Color("#EAF3F8"))
 		reward_line.add_child(reward_name)
 		var reward_value := Label.new()
@@ -5262,7 +5266,7 @@ func open_residential_panel(building: Building) -> void:
 		reward_value.text = str(reward_entry.value)
 		reward_value.autowrap_mode = TextServer.AUTOWRAP_OFF
 		reward_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		reward_value.add_theme_font_size_override("font_size", maxi(12, roundi(12.0 * _ui_scale)))
+		reward_value.add_theme_font_size_override("font_size", _popup_font_size(12))
 		reward_value.add_theme_color_override("font_color", Color("#FFFFFF"))
 		reward_line.add_child(reward_value)
 
