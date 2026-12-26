@@ -74,6 +74,7 @@
         ...details
       }));
       let activeGoogleNonce = '';
+      let silentPromptFallbackTimer = null;
       let playStarted = false;
       let pendingGoogleChooser = false;
       let pendingAuthUnavailable = false;
@@ -227,6 +228,10 @@
       const finishGoogleSignIn = (frame, nonce, credential) => {
         if (activeGoogleNonce !== nonce) return;
         startupTrace('google_credential_forwarded', { credentialPresent: typeof credential === 'string' && credential.length > 0 });
+        if (silentPromptFallbackTimer !== null) {
+          window.clearTimeout(silentPromptFallbackTimer);
+          silentPromptFallbackTimer = null;
+        }
         activeGoogleNonce = '';
         const overlay = document.getElementById('mshin-google-signin-overlay');
         if (overlay) overlay.remove();
@@ -346,11 +351,27 @@
             }
           });
           if (request.autoSelect === true) {
+            // Some mobile browsers never deliver the One Tap moment callback.
+            // Do not let that silent attempt hold the game at its 70% auth gate.
+            silentPromptFallbackTimer = window.setTimeout(() => {
+              if (activeGoogleNonce !== nonce) return;
+              silentPromptFallbackTimer = null;
+              startupTrace('google_silent_prompt_fallback', { delayMs: 10000 });
+              pendingGoogleChooser = true;
+              const ui = ensureGoogleSignInOverlay();
+              if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in did not respond. Choose your Google account to continue.';
+              if (playStarted) showGoogleChooser();
+            }, 10000);
             window.google.accounts.id.prompt(moment => {
               if (moment && (moment.isNotDisplayed() || moment.isSkippedMoment())) {
+                if (silentPromptFallbackTimer !== null) {
+                  window.clearTimeout(silentPromptFallbackTimer);
+                  silentPromptFallbackTimer = null;
+                }
                 // Silent Google selection is best-effort. If browser privacy
                 // settings or Google policy block it, keep the same nonce alive
                 // and expose the normal chooser instead of failing the login.
+                startupTrace('google_silent_prompt_unavailable');
                 pendingGoogleChooser = true;
                 const ui = ensureGoogleSignInOverlay();
                 if (ui.subtitle) ui.subtitle.textContent = 'Automatic sign-in is unavailable. Choose your Google account to continue.';
