@@ -81,6 +81,11 @@ func _build_music_player() -> void:
 
 
 func start_background_music() -> void:
+	# The road-rendering acceptance scene is not an audio test. Keeping its
+	# dummy-device renderer free of active MP3 playback also avoids retaining
+	# a native audio playback resource while that visual-only process exits.
+	if OS.get_environment("MSHIN_DISABLE_BACKGROUND_MUSIC") == "1":
+		return
 	# Called only after the city and its presentation have finished loading.
 	if music_loading_started:
 		return
