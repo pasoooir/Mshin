@@ -142,8 +142,8 @@ const completeSyntheticAuthGate = async page => {
     const warmHitsVerified = coreAssets.every(ext => warmResult.coreCacheResponses.some(item =>
       item.url.toLowerCase().endsWith('.' + ext) && item.cacheStatus === 'HIT'
     ));
-    const coldWasmResponse = coldResult.coreCacheResponses.find(item => /\\.wasm$/i.test(item.url));
-    const coldWasmResource = coldResult.resources.find(item => /\\.wasm(?:$|\\?)/i.test(item.url));
+    const coldWasmResponse = coldResult.coreCacheResponses.find(item => /\.wasm$/i.test(item.url));
+    const coldWasmResource = coldResult.resources.find(item => /\.wasm(?:$|\?)/i.test(item.url));
     const wasmCompressionVerified = Boolean(coldWasmResponse && coldWasmResource
       && coldWasmResponse.compression === 'gzip'
       && coldWasmResponse.payloadBytes > 0
