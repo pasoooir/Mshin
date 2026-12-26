@@ -598,12 +598,23 @@ const waitForTouchEvent = async kind => {
   try {
     await page.waitForFunction(expected => (window.__mshin_drag_preview_touch_events || []).some(event => event.kind === expected), kind, { timeout: 5000, polling: 50 });
   } catch (error) {
-    const diagnostic = await page.evaluate(() => ({
-      events: window.__mshin_drag_preview_touch_events || null,
-      preview: window.__mshin_drag_preview_screen || null,
-      valid: window.__mshin_drag_preview_valid,
-      placing: window.__mshin_drag_preview_ready
-    }));
+    const diagnostic = await page.evaluate(({ x, y }) => {
+      const frame = document.getElementById('game-frame');
+      const rect = frame?.getBoundingClientRect();
+      const outerTarget = document.elementFromPoint(x, y);
+      const innerTarget = frame?.contentDocument?.elementFromPoint(x - (rect?.left || 0), y - (rect?.top || 0));
+      const describe = element => element ? { tag: element.tagName, id: element.id, className: String(element.className || ''), pointerEvents: getComputedStyle(element).pointerEvents, touchAction: getComputedStyle(element).touchAction } : null;
+      return {
+        events: frame?.contentWindow?.__mshin_drag_preview_touch_events || null,
+        preview: frame?.contentWindow?.__mshin_drag_preview_screen || null,
+        valid: frame?.contentWindow?.__mshin_drag_preview_valid,
+        placing: frame?.contentWindow?.__mshin_drag_preview_ready,
+        frameRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+        outerTarget: describe(outerTarget),
+        innerTarget: describe(innerTarget),
+        canvasRect: (() => { const canvas = frame?.contentDocument?.querySelector('canvas'); const r = canvas?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; })()
+      };
+    }, { x: dragStartX, y: dragStartY });
     throw new Error('Godot did not receive expected ' + kind + ' touch event: ' + JSON.stringify(diagnostic) + '; ' + error.message);
   }
 };
