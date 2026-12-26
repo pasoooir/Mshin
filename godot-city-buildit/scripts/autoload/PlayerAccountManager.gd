@@ -155,7 +155,7 @@ func _request_json(url: String, method: int, headers: PackedStringArray = Packed
 	var endpoint_label := url.trim_prefix(_api_base()).trim_prefix(_auth_url())
 	if endpoint_label == url:
 		endpoint_label = url.get_file()
-	var method_label := ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "TRACE", "CONNECT", "PATCH"][clampi(method, 0, 8)]
+	var method_label: String = str(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "TRACE", "CONNECT", "PATCH"][clampi(method, 0, 8)])
 	var request_started_ms := Time.get_ticks_msec()
 	print("[MshinStartupTrace] request_start endpoint=%s method=%s" % [endpoint_label, method_label])
 	var request_error := request_node.request(url, request_headers, method, body)
