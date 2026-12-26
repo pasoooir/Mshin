@@ -424,24 +424,30 @@ func _build_terrain(rebuild_coastal_water: bool = true) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var divisions := int(_quality_preset().get("terrain_divisions", TERRAIN_DIVISIONS))
+	# Share each grid vertex between adjacent triangles. The previous unindexed
+	# mesh emitted six copies per cell (up to 221,184 vertices at High quality),
+	# multiplying upload and vertex-processing costs on mobile/WebGL GPUs.
+	var row_stride := divisions + 1
+	for z_index in range(divisions + 1):
+		var z := -TERRAIN_HALF_DEPTH + (float(z_index) / divisions) * TERRAIN_HALF_DEPTH * 2.0
+		var coast_x := _coastline(z)
+		for x_index in range(divisions + 1):
+			var u := float(x_index) / divisions
+			var x := lerpf(TERRAIN_LEFT, coast_x, u)
+			_add_terrain_vertex(surface, Vector3(x, 0.0, z))
 	for z_index in range(divisions):
-		var z0 := -TERRAIN_HALF_DEPTH + (float(z_index) / divisions) * TERRAIN_HALF_DEPTH * 2.0
-		var z1 := -TERRAIN_HALF_DEPTH + (float(z_index + 1) / divisions) * TERRAIN_HALF_DEPTH * 2.0
-		var coast0 := _coastline(z0)
-		var coast1 := _coastline(z1)
 		for x_index in range(divisions):
-			var u0 := float(x_index) / divisions
-			var u1 := float(x_index + 1) / divisions
-			var x00 := lerpf(TERRAIN_LEFT, coast0, u0)
-			var x10 := lerpf(TERRAIN_LEFT, coast0, u1)
-			var x01 := lerpf(TERRAIN_LEFT, coast1, u0)
-			var x11 := lerpf(TERRAIN_LEFT, coast1, u1)
-			_add_terrain_vertex(surface, Vector3(x00, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
-			_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x10, 0.0, z0))
-			_add_terrain_vertex(surface, Vector3(x01, 0.0, z1))
-			_add_terrain_vertex(surface, Vector3(x11, 0.0, z1))
+			var top_left := z_index * row_stride + x_index
+			var top_right := top_left + 1
+			var bottom_left := top_left + row_stride
+			var bottom_right := bottom_left + 1
+			# Preserve the original triangle winding and coastline topology.
+			surface.add_index(top_left)
+			surface.add_index(bottom_left)
+			surface.add_index(top_right)
+			surface.add_index(top_right)
+			surface.add_index(bottom_left)
+			surface.add_index(bottom_right)
 	surface.generate_normals()
 	var terrain := MeshInstance3D.new()
 	terrain.name = "NaturalTerrain"
