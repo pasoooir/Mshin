@@ -193,7 +193,8 @@ func _publish_drag_preview_acceptance_state(ghost: Node, valid: bool) -> void:
 	var valid_js := "true" if valid else "false"
 	var visual_js := "true" if visual_ready else "false"
 	var viewport_size := get_viewport().get_visible_rect().size
-	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_visual_ready = %s; window.parent.__mshin_drag_preview_screen = {x:%f,y:%f}; window.parent.__mshin_drag_preview_viewport = {x:%f,y:%f};" % [valid_js, visual_js, screen_position.x, screen_position.y, viewport_size.x, viewport_size.y])
+	var touch_offset_y := touch_preview_vertical_offset(viewport_size.y, viewport_size.y)
+	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_visual_ready = %s; window.parent.__mshin_drag_preview_screen = {x:%f,y:%f}; window.parent.__mshin_drag_preview_viewport = {x:%f,y:%f}; window.parent.__mshin_drag_preview_touch_offset_y = %f;" % [valid_js, visual_js, screen_position.x, screen_position.y, viewport_size.x, viewport_size.y, touch_offset_y])
 
 
 func _cleanup_drag_preview_acceptance() -> void:
