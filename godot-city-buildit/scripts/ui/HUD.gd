@@ -5344,10 +5344,17 @@ func open_residential_panel(building: Building) -> void:
 		upgrade.text = "MAX LEVEL"
 		upgrade.disabled = true
 	elif all_available:
-		upgrade.disabled = false
-		upgrade.text = "UPGRADE HOME"
+		var all_materials_delivered := not requirements.is_empty()
+		for requirement in requirements:
+			var required_id := str(requirement.get("item", ""))
+			if required_id.is_empty() or not bool(delivered_materials.get(required_id, false)):
+				all_materials_delivered = false
+				break
+		upgrade.disabled = not all_materials_delivered
+		upgrade.text = "UPGRADE HOME" if all_materials_delivered else "DRAG MATERIALS TO HOME"
 		upgrade.add_theme_stylebox_override("normal", _toolbar_style(Color("#78D58B"), Color("#B5F1B8")))
-		upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
+		if all_materials_delivered:
+			upgrade.pressed.connect(_upgrade_residential_from_panel.bind(building))
 	elif not missing_item_id.is_empty():
 		upgrade.disabled = false
 		upgrade.text = "FIND MISSING ITEMS"
