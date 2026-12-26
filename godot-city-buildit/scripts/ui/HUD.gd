@@ -5195,13 +5195,13 @@ func open_residential_panel(building: Building) -> void:
 		materials_row.add_child(material_button)
 		_residential_material_cards.append(material_button)
 
-	var residential_panel_width := maxf(178.0 * _ui_scale, 236.0)
 	var rewards_panel := PanelContainer.new()
 	rewards_panel.name = "ResidentialRewardsPanel"
 	_residential_rewards_panel = rewards_panel
 	rewards_panel.custom_minimum_size = Vector2(residential_panel_width, 108.0 * _ui_scale)
 	rewards_panel.add_theme_stylebox_override("panel", _residential_rewards_style())
 	content_row.add_child(rewards_panel)
+	var residential_panel_width := maxf(178.0 * _ui_scale, 236.0)
 	var progress_column := VBoxContainer.new()
 	progress_column.name = "ResidentialUpgradeActions"
 	progress_column.custom_minimum_size.x = maxf(120.0, residential_panel_width - 24.0 * _ui_scale)
