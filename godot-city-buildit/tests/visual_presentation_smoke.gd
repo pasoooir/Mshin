@@ -735,6 +735,14 @@ func _ready() -> void:
 		push_error("[VisualPresentationSmoke] Permanent land ownership ground overlays must remain disabled")
 		get_tree().quit(1)
 		return
+	# This acceptance test validates rendering geometry, not audio. Disable music before
+	# instantiating the live main scene so AudioManager never decodes/starts MP3 playback;
+	# otherwise Godot 4.3 can retain an AudioStreamMP3 playback resource at headless exit.
+	OS.set_environment("MSHIN_DISABLE_BACKGROUND_MUSIC", "1")
+	if OS.get_environment("MSHIN_DISABLE_BACKGROUND_MUSIC") != "1":
+		push_error("[VisualPresentationSmoke] Headless visual validation must disable background music before main-scene startup")
+		get_tree().quit(1)
+		return
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	if main_scene == null:
 		push_error("[VisualPresentationSmoke] Main scene must load for far-clip visibility validation")
