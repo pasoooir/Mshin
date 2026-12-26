@@ -166,7 +166,7 @@ func _prepare_drag_preview_acceptance() -> void:
 	var preview_model := ghost.get("preview_building") as Node3D
 	var preview_mesh_root: Node = preview_model.get_node_or_null("MeshRoot") if is_instance_valid(preview_model) else null
 	var preview_footprint := ghost.get("footprint_root") as Node3D
-	var visual_ready := ghost.visible and is_instance_valid(preview_model) and preview_model.visible and is_instance_valid(preview_mesh_root) and preview_mesh_root.get_child_count() > 0 and is_instance_valid(preview_footprint) and preview_footprint.visible
+	var visual_ready: bool = ghost.visible and is_instance_valid(preview_model) and preview_model.visible and is_instance_valid(preview_mesh_root) and preview_mesh_root.get_child_count() > 0 and is_instance_valid(preview_footprint) and preview_footprint.visible
 	if not visual_ready:
 		JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = false; window.parent.__mshin_drag_preview_ready = true; window.parent.__mshin_drag_preview_error = 'Ghost model or footprint nodes are not visibly initialized.';")
 		return
@@ -186,7 +186,7 @@ func _publish_drag_preview_acceptance_state(ghost: Node, valid: bool) -> void:
 	var model := ghost.get("preview_building") as Node3D
 	var model_root: Node = model.get_node_or_null("MeshRoot") if is_instance_valid(model) else null
 	var footprint := ghost.get("footprint_root") as Node3D
-	var visual_ready := ghost.visible and is_instance_valid(model) and model.visible and is_instance_valid(model_root) and model_root.get_child_count() > 0 and is_instance_valid(footprint) and footprint.visible
+	var visual_ready: bool = ghost.visible and is_instance_valid(model) and model.visible and is_instance_valid(model_root) and model_root.get_child_count() > 0 and is_instance_valid(footprint) and footprint.visible
 	var valid_js := "true" if valid else "false"
 	var visual_js := "true" if visual_ready else "false"
 	JavaScriptBridge.eval("window.parent.__mshin_drag_preview_valid = %s; window.parent.__mshin_drag_preview_visual_ready = %s; window.parent.__mshin_drag_preview_screen = {x:%f,y:%f};" % [valid_js, visual_js, screen_position.x, screen_position.y])
