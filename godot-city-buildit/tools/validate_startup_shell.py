@@ -40,8 +40,8 @@ def main() -> int:
         errors.append("WebAssembly sidecar delivery must decode gzip in the service worker and preserve a raw-asset fallback.")
     if 'headers.set("X-Mshin-Asset-Compression", "gzip")' not in worker:
         errors.append("Compressed WebAssembly responses must expose verifiable compression diagnostics.")
-    if "await cache.put(" in worker or "event.waitUntil(cacheWrite)" not in worker:
-        errors.append("Core asset caching must run in the background without delaying the game response.")
+    if "await cache.put(" in worker or "event.waitUntil(cacheWriteLifetime)" not in worker or "completeCacheLifetime(cacheWrite)" not in worker:
+        errors.append("Core asset caching must run in the background with a synchronously registered lifetime promise.")
 
     if "return cacheResponses;" not in profiler or "visit = async (kind, page, cacheResponses)" not in profiler:
         errors.append("WebGL cache response diagnostics must be passed into each measured visit.")
