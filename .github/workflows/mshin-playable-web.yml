@@ -203,7 +203,9 @@ jobs:
           python3 godot-city-buildit/tools/startup_profile_server.py --directory site --port 4174 >/tmp/mshin-startup-profile-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
-          timeout --signal=TERM --kill-after=15s 780s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html" "https://pasoooir.github.io/Mshin/game/latest/index.html"
+          # This job runs before Pages deployment; measure only the artifact
+          # built from this commit. The deploy job verifies the live sidecar after publish.
+          timeout --signal=TERM --kill-after=15s 780s node godot-city-buildit/tools/startup_profile_web.mjs "http://127.0.0.1:4174/game/$GITHUB_SHA/index.html"
 
       - name: Upload real WebGL visual acceptance captures
         if: always()
@@ -233,3 +235,14 @@ jobs:
       - name: Deploy game to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify published WebGL compressed assets
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          GAME_URL="${PAGE_URL%/}/game/$GITHUB_SHA"
+          for asset in index.html index.wasm index.wasm.gz index.pck mshin-cache-sw.js; do
+            curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused "$GAME_URL/$asset" -o /dev/null
+          done
+          echo "[LiveWebGLAssets] PASS: current build, compressed WASM sidecar, PCK and service worker are published."
